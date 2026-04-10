@@ -89,3 +89,8 @@
 - Registry-wide `status` runs should not make users infer health only by reading each collection block.
 - A top-level aggregate `registry` section should summarize coverage, tracked files/lines/bytes, snapshot-state buckets, and drift counts in both human and `--json` output.
 - Per-collection detail still matters, but the aggregate view is now part of the stable status contract for registry-backed lifecycle work.
+
+## 2026-04-10 — Runnable lexical `search` should collapse to the best hit per document and prefer strongest query coverage
+- The compatibility-first lexical slice should not emit multiple same-document hits when qmd would surface one best document hit.
+- When multiple documents match a multi-term query, the current runnable subset should prefer documents with the strongest matched-term coverage before keeping weaker partial matches.
+- This keeps raw retrieval honest while narrowing the broader-query parity gap without pretending the direct-scan lexical path is already a full qmd clone.

@@ -34,21 +34,21 @@
 
 - **Issue**: `search` output parity is still incomplete.
   - **Impact**: Agents or users expecting qmd's `search --json` contract still cannot treat smart-query as a drop-in replacement yet, even though the fixture top hit is now much closer and more fully locked.
-  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, and JSON score drift within 0.01 on the current fixture corpus. Remaining drift is now broader-query evidence plus any lingering second-decimal stability drift rather than the basic JSON score schema.
+  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. The lexical path now also collapses same-document hits to one best document hit and prefers the strongest matched-term coverage for multi-term queries, which fixed the obvious broader-query drift where weaker partial matches leaked into results. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and six additional single-result queries on the new four-file expanded parity corpus. Remaining drift is now broader multi-document ordering plus some second-decimal score stability rather than the basic JSON score schema.
   - **Status**: open
-  - **Next action**: widen the live comparison coverage now that the JSON contract carries qmd-style docids, exact snippet text, normalized `score`, structured `score_percent`, preserved `raw_score`, and current fixture ordering.
+  - **Next action**: widen the live comparison coverage from the new expanded single-result queries into harder multi-document ordering and score-stability cases.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
-  - **Evidence**: The current lexical engine scans files directly and scores individual lines from `fixtures/corpus`, with smoke fixtures in `fixtures/queries/smoke-queries.json`.
+  - **Evidence**: The current lexical engine still scans files directly and scores individual lines, but the deterministic parity evidence now includes both the original two-file fixture corpus and a new four-file expanded parity corpus under `fixtures/corpus-expanded`.
   - **Status**: open
-  - **Next action**: expand corpus coverage, add broader scanning cases, and decide the next chunking step before hybrid retrieval lands.
+  - **Next action**: add broader multi-document and lifecycle/output cases on top of the expanded corpus, then decide the next chunking step before hybrid retrieval lands.
 
 - **Issue**: Side-by-side qmd compatibility coverage is still partial.
   - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a two-file fixture corpus and the current live harness is still stricter for some commands than others.
-  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, default-output score percents, and JSON score drift within 0.01 on the current fixture corpus. There is still no benchmark corpus, and broader-query parity is still not locked.
+  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, default-output score percents, and JSON score drift within 0.01 on the original fixture corpus, plus six additional single-result queries on the new four-file expanded parity corpus. There is still no benchmark corpus, and broader multi-document ordering parity is still not locked.
   - **Status**: open
-  - **Next action**: broaden the corpus further and keep the newer JSON-score comparison green while widening query coverage.
+  - **Next action**: keep the new expanded-corpus search harness green and widen it again into multi-document ordering coverage.
 
 - **Issue**: The corpus loader eagerly reads every file as UTF-8 text on each command.
   - **Impact**: Larger or mixed corpora will be slow and brittle, and non-UTF8 files will fail hard instead of being filtered or modeled explicitly.

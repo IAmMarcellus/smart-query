@@ -54,6 +54,10 @@ struct HarnessWorkspace {
 
 impl HarnessWorkspace {
     fn setup() -> Result<Self, String> {
+        Self::setup_with_fixture_dir("fixtures/corpus")
+    }
+
+    fn setup_with_fixture_dir(fixture_dir: &str) -> Result<Self, String> {
         let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
         let collection_name = format!(
             "sq-fixtures-side-by-side-{}",
@@ -63,7 +67,7 @@ impl HarnessWorkspace {
                 .as_nanos()
         );
 
-        copy_fixture_corpus(dir.path())?;
+        copy_fixture_corpus(dir.path(), fixture_dir)?;
         fs::create_dir_all(dir.path().join("state")).map_err(|error| error.to_string())?;
         fs::write(
             dir.path().join("state/collections.json"),
@@ -166,6 +170,55 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     assert_eq!(smart_query.has_index, qmd.has_index);
     assert_eq!(smart_query.has_models, qmd.has_models);
     assert_eq!(smart_query.has_device, qmd.has_device);
+
+    Ok(())
+}
+
+#[test]
+fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in [
+        "deterministic corpus",
+        "snippet stability",
+        "registry health",
+        "health",
+        "aggregate registry health",
+        "snapshot drift",
+    ] {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd(
+            harness.path(),
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+
+        let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+        let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+        assert_eq!(
+            smart_query, qmd,
+            "expanded-corpus drift for query `{query}`"
+        );
+    }
 
     Ok(())
 }
@@ -504,14 +557,23 @@ fn run_qmd(cwd: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
-fn copy_fixture_corpus(target_root: &Path) -> Result<(), String> {
-    let source_root = repo_root().join("fixtures/corpus");
+fn copy_fixture_corpus(target_root: &Path, fixture_dir: &str) -> Result<(), String> {
+    let source_root = repo_root().join(fixture_dir);
     let target_corpus = target_root.join("fixtures/corpus");
     fs::create_dir_all(&target_corpus).map_err(|error| error.to_string())?;
 
-    for file_name in ["memory-notes.md", "release-checklist.md"] {
-        fs::copy(source_root.join(file_name), target_corpus.join(file_name))
-            .map_err(|error| error.to_string())?;
+    for entry in fs::read_dir(&source_root).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+
+        let Some(file_name) = path.file_name() else {
+            continue;
+        };
+
+        fs::copy(&path, target_corpus.join(file_name)).map_err(|error| error.to_string())?;
     }
 
     Ok(())

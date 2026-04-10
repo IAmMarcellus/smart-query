@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-aggregate-registry-health-status-summary-glob-aware-registered-collection-lifecycle-live-qmd-side-by-side-harness-and-persisted-per-file-registry-metadata
+- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-and-aggregate-registry-health-status-summary
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -37,6 +37,8 @@
   - The selected-collection lifecycle path now also compares saved snapshot metadata against a live filesystem rescan, so `status --collection <name>` can report `metadata snapshot current` vs `metadata snapshot stale`, and `ls --json` can expose per-file freshness state plus snapshot-vs-live metadata.
   - Whole-registry `status` now also performs those live freshness checks for every registered collection with snapshot metadata, so non-selected collections can surface drift or live-check failures too.
   - Whole-registry `status` should also emit a top-level aggregate `registry` summary in both human and `--json` output so registry health is visible even when no single collection is selected.
+  - Runnable lexical `search` now collapses same-document matches to one best document hit and prefers the strongest matched-term coverage for multi-term queries before keeping weaker partial matches.
+  - The live qmd harness now also covers six additional single-result `search` queries on a new four-file expanded parity corpus under `fixtures/corpus-expanded`.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -59,6 +61,7 @@
   - Whole-registry `status` should also expose a top-level aggregate registry-health summary so registry-wide coverage, drift, and snapshot-state counts are visible without reading each collection block.
   - Live qmd integration tests must serialize qmd access because qmd mutates shared global collection/index state and parallel test execution otherwise causes false failures.
   - `search` should keep both a qmd-like human-default path and a qmd-style `--json` structured path without hiding raw retrieval evidence; the structured payload should now use qmd-like normalized `score`, preserve raw lexical evidence separately as `raw_score`, and keep `score_percent` as the human-display-oriented helper while the remaining parity work moves to broader query coverage and minor second-decimal drift.
+  - The current compatibility-first lexical slice should also keep one best hit per document and prefer stronger matched-term coverage for multi-term queries, because the broader qmd parity corpus does not treat weaker partial matches as equally eligible results.
 - artifacts_written:
   - Cargo.toml
   - Cargo.lock
@@ -98,12 +101,12 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && cargo run -q -p smart-query-cli -- search trust --collection sq-fixtures --json && cargo run -q -p smart-query-cli -- search 'line mapping' --collection sq-fixtures --json"
+- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture && cargo test -p smart-query-core lexical_search_prefers_documents_with_stronger_query_coverage -- --nocapture && cargo run -q -p smart-query-cli -- search 'line mapping' --collection sq-fixtures --json"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata, selected-collection freshness checks, whole-registry per-collection freshness/error rendering, a top-level aggregate registry-health summary in human and `--json` status output, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus, with search coverage now widened to both the trust query and the multi-hit `line mapping` query plus current tied-hit ordering, score-percent checks, and JSON-score drift checks.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata, selected-collection freshness checks, whole-registry per-collection freshness/error rendering, a top-level aggregate registry-health summary in human and `--json` status output, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, new best-hit-per-document plus strongest-query-coverage filtering on the runnable lexical slice, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the new expanded four-file parity corpus.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
@@ -114,7 +117,7 @@ Rust quality gates remain green, the fixture-backed retrieval slice now has runn
 - how closely smart-query should keep matching qmd's `multi-get --md` block formatting beyond the new live key-contract comparison test
 - how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer behind the new placeholders
 - whether smart-query should keep its extra line-suffixed glob behavior for `multi-get` or align more strictly with qmd's current glob semantics
-- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around second-decimal stability on broader queries and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
+- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around broader multi-document ordering, second-decimal stability on expanded queries, and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
 
 ## Decision needed
 - none right now

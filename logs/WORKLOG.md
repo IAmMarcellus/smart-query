@@ -71,3 +71,6 @@
 - Added a top-level aggregate registry-health summary to `status` so whole-registry runs now expose coverage, tracked files/lines/bytes, snapshot-health buckets, and aggregate drift counts in both human and `--json` output.
 - Added focused CLI regression coverage for registry aggregation, then re-ran live `smart-query status --json`, live `smart-query status`, and full `make check`; all passed and the workspace now has 52 passing tests.
 - Reconciled the project memory files around the new aggregate `registry` contract and shifted the next focus back to broader `search` parity and corpus evidence.
+- Tightened broader-query lexical `search` parity by collapsing same-document matches to one best document hit and preferring strongest matched-term coverage for multi-term queries before keeping weaker partial matches.
+- Added focused core regressions for the new search filtering behavior plus a new four-file expanded parity corpus and six additional live qmd side-by-side `search` queries.
+- Re-ran `cargo test -p smart-query-core --lib retrieval::tests -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and full `make check`; all passed and the workspace now has 55 passing tests.

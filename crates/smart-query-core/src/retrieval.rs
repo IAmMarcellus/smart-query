@@ -25,20 +25,44 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
     for document in documents {
         for line_number in 1..=document.line_count() {
             let line = document.line_text(line_number)?;
-            let Some(score) = lexical_line_score(&line, &query_terms) else {
+            let Some(match_score) = lexical_line_score(&line, &query_terms) else {
                 continue;
             };
 
-            hits.push(RawHit::from_document(
-                document,
-                line_number,
-                line_number,
-                score,
-                HitSource::Lexical,
-            )?);
+            hits.push(ScoredRawHit {
+                matched_terms: match_score.matched_terms,
+                hit: RawHit::from_document(
+                    document,
+                    line_number,
+                    line_number,
+                    match_score.score,
+                    HitSource::Lexical,
+                )?,
+            });
         }
     }
 
+    hits.sort_by(|left, right| compare_hits(&left.hit, &right.hit));
+
+    let mut best_hits_by_document = Vec::new();
+    let mut seen_paths = BTreeSet::new();
+    for scored_hit in hits {
+        if seen_paths.insert(scored_hit.hit.source.path.clone()) {
+            best_hits_by_document.push(scored_hit);
+        }
+    }
+
+    let max_matched_terms = best_hits_by_document
+        .iter()
+        .map(|scored_hit| scored_hit.matched_terms)
+        .max()
+        .unwrap_or(0);
+
+    let mut hits = best_hits_by_document
+        .into_iter()
+        .filter(|scored_hit| scored_hit.matched_terms == max_matched_terms)
+        .map(|scored_hit| scored_hit.hit)
+        .collect::<Vec<_>>();
     hits.sort_by(compare_hits);
     hits.truncate(request.limit);
 
@@ -91,7 +115,19 @@ fn compare_hits(left: &RawHit, right: &RawHit) -> Ordering {
         .then_with(|| left.source.start_line.cmp(&right.source.start_line))
 }
 
-fn lexical_line_score(line: &str, query_terms: &[String]) -> Option<f32> {
+#[derive(Debug, Clone, PartialEq)]
+struct LineMatchScore {
+    score: f32,
+    matched_terms: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct ScoredRawHit {
+    hit: RawHit,
+    matched_terms: usize,
+}
+
+fn lexical_line_score(line: &str, query_terms: &[String]) -> Option<LineMatchScore> {
     let normalized_line = line.to_lowercase();
     let token_set = normalized_terms(&normalized_line)
         .into_iter()
@@ -119,7 +155,10 @@ fn lexical_line_score(line: &str, query_terms: &[String]) -> Option<f32> {
     // over-rewarding shorter lines even when the term coverage contract was the
     // same. Until a fuller scorer lands, prefer exact coverage/occurrence score
     // buckets and let compare_hits break ties consistently by path and line.
-    Some((matched_terms as f32 * 100.0) + (exact_occurrences as f32 * 10.0))
+    Some(LineMatchScore {
+        score: (matched_terms as f32 * 100.0) + (exact_occurrences as f32 * 10.0),
+        matched_terms,
+    })
 }
 
 fn normalized_terms(input: &str) -> Vec<String> {
@@ -266,6 +305,50 @@ mod tests {
         assert_eq!(hits[0].source.start_line, 4);
         assert_eq!(hits[1].source.path, "fixtures/corpus/release-checklist.md");
         assert_eq!(hits[1].source.start_line, 4);
+    }
+
+    #[test]
+    fn lexical_search_keeps_only_the_best_hit_per_document() {
+        let documents = vec![crate::TextDocument::new(
+            "fixtures/corpus/registry-health.md",
+            "# Registry Health\n\nAggregate registry health summaries should stay honest.\nSnapshot drift must remain visible in status output.\n",
+        )];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "registry health").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/registry-health.md");
+        assert_eq!(hits[0].source.start_line, 1);
+        assert_eq!(hits[0].source.end_line, 1);
+    }
+
+    #[test]
+    fn lexical_search_prefers_documents_with_stronger_query_coverage() {
+        let documents = vec![
+            crate::TextDocument::new(
+                "fixtures/corpus/release-checklist.md",
+                "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/search-playbook.md",
+                "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\nBroader query coverage matters for side by side parity.\n",
+            ),
+        ];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "snippet stability").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/search-playbook.md");
+        assert_eq!(hits[0].source.start_line, 3);
+        assert_eq!(hits[0].source.end_line, 3);
     }
 
     fn fixture_documents() -> Vec<crate::TextDocument> {
