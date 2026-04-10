@@ -55,3 +55,6 @@
 - Corrected the deterministic smoke fixture so the `line mapping` query now expects the qmd-ordered `memory-notes.md` hit first instead of preserving stale pre-parity ordering.
 - Added a live qmd-backed ordering test for the tied `line mapping` query plus a core regression test for equal-score path/line tie-breaking.
 - Re-ran `cargo fmt --all`, targeted core and live qmd ordering tests, manual qmd-vs-smart-query `search "line mapping"` comparisons, and full `make check`; all passed and the workspace now has 39 passing tests.
+- Tightened `search` score-display parity again: default human output now prints qmd-like percent scores while still preserving the raw lexical score in parentheses, and structured `search` output now also carries `score_percent`.
+- Added fixture-level `score_percent` regression coverage plus a live qmd side-by-side default-output score-percent test for `trust` and `line mapping`, and hardened the qmd harness lock against poisoned mutex state.
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, the targeted live qmd score-percent test, and full `make check`; all passed and the workspace now has 41 passing tests.

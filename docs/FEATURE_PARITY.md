@@ -9,7 +9,7 @@ Legend:
 
 ## Evidence gathered on 2026-04-10
 - smart-query still passes `make check` after the latest parity-review pass.
-- The workspace now has 39 passing tests, including registry/lifecycle coverage, collection-registry refresh coverage, persisted per-file metadata coverage, dedicated search JSON/human-output contract tests, and seven live qmd side-by-side tests for `search`, `get`, `ls`, `multi-get --md`, and `status`.
+- The workspace now has 41 passing tests, including registry/lifecycle coverage, collection-registry refresh coverage, persisted per-file metadata coverage, dedicated search JSON/human-output contract tests, and eight live qmd side-by-side tests for `search`, `get`, `ls`, `multi-get --md`, and `status`.
 - Live `qmd` on the same two-file fixture corpus was previously exercised again with a temporary named index via `collection add --name`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, `status`, and `collection remove`.
 - Live `qmd` behavior on that corpus confirms these important contracts:
   - indexed files are addressed as `qmd://<collection>/<file>` URIs
@@ -36,6 +36,7 @@ Legend:
 - smart-query `search` now defaults to qmd-like human-readable hit blocks and accepts `--json` as the explicit structured-output path; the JSON payload still emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` fields while preserving raw `source`, `score`, `hit_source`, and `raw_snippet` details.
 - smart-query now also has live qmd-backed side-by-side tests that lock fixture-corpus contracts for `search`, exact `get`, exact `ls` rows, `multi-get --md`, and `status`, and `search` now has both a trust-query top-hit contract test plus a two-hit `line mapping` contract test.
 - smart-query now also has live qmd-backed ordering coverage for the tied two-hit `line mapping` query, and the current coarse scorer intentionally collapses those equal-coverage hits into the same score bucket so deterministic path ordering matches qmd on the current fixture corpus.
+- smart-query `search` now also exposes a heuristic `score_percent` field, renders default human scores as `NN% (<raw> raw)`, and has a live qmd-backed side-by-side check that keeps the current fixture-corpus default-output score percents within a one-point tolerance for `trust` and `line mapping`.
 - The `ls` human-output padding drift found in the previous implementation is now fixed, so the current fixture-corpus `ls` rows match live qmd exactly.
 - `status` now accurately reports `update` in the implemented-command list instead of under-reporting the runnable surface.
 - smart-query still lacks real persistent per-file index metadata and qmd-level model/device state backed by actual indexing or embedding layers.
@@ -47,8 +48,8 @@ Legend:
   - smart-query status: no functional implementation yet.
 - [~] `search` lexical/BM25 search
   - QMD baseline: live smoke test returned qmd docids, qmd URI paths, titles, and diff-style snippets from an indexed collection.
-  - smart-query status: runnable fixture-backed lexical search with deterministic smoke tests, live CLI verification, qmd-like human-default result blocks, qmd-style `docid` / `file` / `title` / exact snippet fields in JSON, preserved raw line-range/hit-source metadata, and live qmd side-by-side tests that now lock the trust-query top hit plus both `line mapping` hits by docid, URI path, title, exact snippet text, and current fixture ordering.
-  - remaining gaps: direct-scan and line-based only, no representative broader-corpus evidence, and the remaining drift is now in score semantics and honest raw-score display instead of qmd-like percent scores.
+  - smart-query status: runnable fixture-backed lexical search with deterministic smoke tests, live CLI verification, qmd-like human-default result blocks, qmd-style `docid` / `file` / `title` / exact snippet fields in JSON, preserved raw line-range/hit-source metadata, structured `score_percent`, and live qmd side-by-side tests that now lock the trust-query top hit plus both `line mapping` hits by docid, URI path, title, exact snippet text, current fixture ordering, and default-output score percents within a one-point tolerance.
+  - remaining gaps: direct-scan and line-based only, no representative broader-corpus evidence, and the remaining drift is now in exact structured score semantics versus qmd JSON score behavior.
 - [ ] `vsearch` vector-only search
   - QMD baseline: command present in live CLI help.
   - smart-query status: command surface scaffolded, no functional implementation.
@@ -105,8 +106,8 @@ Legend:
   - smart-query status: `get` now returns plain-text slices by default, with `--json` as an explicit opt-in.
 - [~] qmd-like default human output for `search`
   - QMD baseline: human-readable hit blocks with `file:line`, `docid`, title, percent score, and diff-style snippets.
-  - smart-query status: `search` now defaults to human-readable hit blocks with `file:line`, `docid`, title, raw score display, and qmd-like snippets, while `--json` remains available for structured parity/testing.
-  - remaining gaps: score display is still raw lexical output rather than qmd-like normalized percent scores.
+  - smart-query status: `search` now defaults to human-readable hit blocks with `file:line`, `docid`, title, qmd-like percent score display plus preserved raw score in parentheses, and qmd-like snippets, while `--json` remains available for structured parity/testing.
+  - remaining gaps: the display path is now much closer, but the percent is still heuristic and the structured score contract still differs from qmd.
 - [~] qmd-like default human output for `status`
   - QMD baseline: metadata-rich `status`.
   - smart-query status: `status` now defaults to a human-readable summary with explicit `--json`, it now has explicit index/model/device sections, persisted scan-summary lifecycle metadata, and a live qmd-backed test that confirms those sections stay present on the fixture corpus.
@@ -140,5 +141,5 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, and it is no longer search being JSON-only by default. The next real gap is tightening the remaining search score/raw-score-display drift, then extending the new per-file metadata snapshots into richer index/health semantics on a less toy corpus.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer search being JSON-only by default, and it is no longer search showing only raw lexical scores on the human path. The next real gap is tightening exact structured score semantics, then extending the new per-file metadata snapshots into richer index/health semantics on a less toy corpus.
 - Collection lifecycle follow-through, search-output parity, update semantics, and broader-corpus comparison evidence should stay ahead of any stronger parity claims.

@@ -95,7 +95,9 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -136,7 +138,9 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -168,7 +172,9 @@ fn get_matches_live_qmd_output() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -204,7 +210,9 @@ fn ls_matches_live_qmd_rows() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -230,7 +238,9 @@ fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -263,13 +273,51 @@ fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
 }
 
 #[test]
+fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in ["trust", "line mapping"] {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &["search", query, "--collection", &harness.collection_name],
+        )?;
+        let qmd_output = run_qmd(harness.path(), &["search", query, &harness.collection_name])?;
+        let smart_query_scores = parse_search_score_percents(&smart_query_output)?;
+        let qmd_scores = parse_search_score_percents(&qmd_output)?;
+
+        assert_eq!(smart_query_scores.len(), qmd_scores.len());
+
+        for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
+            assert!(
+                smart_query_score.abs_diff(*qmd_score) <= 1,
+                "search score percent drift for `{query}` was too large: smart-query={smart_query_score}, qmd={qmd_score}"
+            );
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
 fn search_line_mapping_query_matches_live_qmd_hit_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -305,7 +353,9 @@ fn search_line_mapping_query_matches_live_qmd_ordering() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock().lock().unwrap();
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -554,6 +604,28 @@ fn normalize_output_lines(output: &str) -> Vec<String> {
     output
         .lines()
         .map(|line| line.trim_end().to_owned())
+        .collect()
+}
+
+fn parse_search_score_percents(output: &str) -> Result<Vec<u8>, String> {
+    output
+        .lines()
+        .filter(|line| line.trim_start().starts_with("Score:"))
+        .map(|line| {
+            let trimmed = line.trim();
+            let percent_text = trimmed
+                .strip_prefix("Score:")
+                .ok_or_else(|| format!("search score line is missing prefix: {trimmed}"))?
+                .trim()
+                .split('%')
+                .next()
+                .ok_or_else(|| format!("search score line is missing percent value: {trimmed}"))?
+                .trim();
+
+            percent_text.parse::<u8>().map_err(|error| {
+                format!("failed to parse search score percent `{percent_text}`: {error}")
+            })
+        })
         .collect()
 }
 

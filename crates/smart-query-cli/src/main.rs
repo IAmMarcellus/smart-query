@@ -152,14 +152,15 @@ fn run(command: Commands) -> Result<(), String> {
 fn run_search(args: SearchArgs) -> Result<(), String> {
     let loaded = load_corpus(&args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
+    let query = args.query.clone();
     let hits = lexical_search(
         &loaded.documents,
-        &SearchRequest::new(SearchMode::Search, args.query).with_limit(args.limit),
+        &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(args.limit),
     )
     .map_err(|error| error.to_string())?;
     let hits = hits
         .into_iter()
-        .map(|hit| build_search_hit_output(hit, &loaded.documents, &path_formatter))
+        .map(|hit| build_search_hit_output(hit, &query, &loaded.documents, &path_formatter))
         .collect::<Result<Vec<_>, _>>()?;
 
     println!("{}", render_search_output(&hits, args.json)?);
@@ -188,7 +189,10 @@ fn render_search_hit_human(hit: &SearchHitOutput) -> String {
         lines.push(format!("Title: {title}"));
     }
 
-    lines.push(format!("Score:  {:.2} raw", hit.score));
+    lines.push(format!(
+        "Score:  {}% ({:.2} raw)",
+        hit.score_percent, hit.score
+    ));
     lines.push(String::new());
     lines.push(hit.snippet.clone());
 
@@ -349,6 +353,7 @@ fn render_multi_get_markdown(
 
 fn build_search_hit_output(
     mut hit: RawHit,
+    query: &str,
     documents: &[TextDocument],
     path_formatter: &PathFormatter,
 ) -> Result<SearchHitOutput, String> {
@@ -367,6 +372,7 @@ fn build_search_hit_output(
         .or_else(|| Some(fallback_title_from_path(document.collection_path())));
     let raw_snippet = hit.snippet.clone();
     let snippet = render_search_snippet(document, hit.source.start_line);
+    let score_percent = estimate_search_score_percent(query, documents, document);
 
     hit.source.path = file.clone();
 
@@ -377,9 +383,101 @@ fn build_search_hit_output(
         snippet,
         source: hit.source,
         score: hit.score,
+        score_percent,
         hit_source: hit.hit_source,
         raw_snippet,
     })
+}
+
+fn estimate_search_score_percent(
+    query: &str,
+    documents: &[TextDocument],
+    document: &TextDocument,
+) -> u8 {
+    let query_terms = normalized_display_terms(query);
+    if query_terms.is_empty() {
+        return 0;
+    }
+
+    let corpus_tokens = documents
+        .iter()
+        .map(|document| display_tokens(document.text()))
+        .collect::<Vec<_>>();
+    let document_tokens = display_tokens(document.text());
+    let average_document_length = corpus_tokens.iter().map(Vec::len).sum::<usize>().max(1) as f32
+        / corpus_tokens.len().max(1) as f32;
+
+    let bm25_score = query_terms
+        .iter()
+        .map(|term| {
+            bm25ish_term_score(
+                term,
+                &document_tokens,
+                &corpus_tokens,
+                average_document_length,
+            )
+        })
+        .sum::<f32>();
+    let normalized_score = normalize_display_score(bm25_score, query_terms.len());
+
+    (normalized_score * 100.0).round().clamp(0.0, 100.0) as u8
+}
+
+fn normalized_display_terms(input: &str) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+
+    display_tokens(input)
+        .into_iter()
+        .filter(|term| seen.insert(term.clone()))
+        .collect()
+}
+
+fn display_tokens(input: &str) -> Vec<String> {
+    input
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|term| !term.is_empty())
+        .map(|term| term.to_lowercase())
+        .collect()
+}
+
+fn bm25ish_term_score(
+    term: &str,
+    document_tokens: &[String],
+    corpus_tokens: &[Vec<String>],
+    average_document_length: f32,
+) -> f32 {
+    let term_frequency = document_tokens
+        .iter()
+        .map(|token| token.matches(term).count() as f32)
+        .sum::<f32>();
+    if term_frequency == 0.0 {
+        return 0.0;
+    }
+
+    let document_frequency = corpus_tokens
+        .iter()
+        .filter(|tokens| tokens.iter().any(|token| token.contains(term)))
+        .count() as f32;
+    let corpus_size = corpus_tokens.len() as f32;
+    let idf = (1.0 + (corpus_size - document_frequency + 0.5) / (document_frequency + 0.5)).ln();
+    let document_length = document_tokens.len().max(1) as f32;
+    const BM25_K1: f32 = 1.2;
+    const BM25_B: f32 = 0.0;
+    let denominator = term_frequency
+        + BM25_K1 * (1.0 - BM25_B + BM25_B * (document_length / average_document_length.max(1.0)));
+
+    idf * (term_frequency * (BM25_K1 + 1.0)) / denominator
+}
+
+fn normalize_display_score(bm25_score: f32, query_term_count: usize) -> f32 {
+    if bm25_score <= 0.0 {
+        return 0.0;
+    }
+
+    let transformed_score = bm25_score.powf(0.4);
+    let baseline = 0.118 + (query_term_count.saturating_sub(1) as f32 * 0.009);
+
+    (transformed_score / (transformed_score + baseline)).clamp(0.0, 1.0)
 }
 
 fn render_search_snippet(document: &TextDocument, best_line: usize) -> String {
@@ -1273,6 +1371,7 @@ struct SearchHitOutput {
     snippet: String,
     source: smart_query_core::SourceRange,
     score: f32,
+    score_percent: u8,
     hit_source: smart_query_core::HitSource,
     raw_snippet: String,
 }
@@ -1445,9 +1544,10 @@ mod tests {
         CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, SearchHitOutput,
         StatusCollection, StatusCollectionFile, StatusDevice, StatusIndex, StatusModels,
         StatusOutput, build_search_hit_output, collection_name_from_target,
-        collection_name_from_targets, expand_multi_get_targets, human_size, load_corpus_from,
-        ls_entries_from_scan, render_get_output, render_ls_output, render_multi_get_markdown,
-        render_search_output, render_status_output, resolve_multi_get_targets,
+        collection_name_from_targets, estimate_search_score_percent, expand_multi_get_targets,
+        human_size, load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
+        render_multi_get_markdown, render_search_output, render_status_output,
+        resolve_multi_get_targets,
     };
 
     #[test]
@@ -1633,7 +1733,13 @@ mod tests {
             "memory-notes.md",
             "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
         );
-        let formatter = PathFormatter::new(&[document.clone()], Some("sq-fixtures"));
+        let other_document = TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        );
+        let documents = vec![document.clone(), other_document];
+        let formatter = PathFormatter::new(&documents, Some("sq-fixtures"));
         let output = build_search_hit_output(
             RawHit {
                 source: SourceRange {
@@ -1645,7 +1751,8 @@ mod tests {
                 snippet: "Cell wants trustworthy retrieval over vague synthesis.".to_owned(),
                 hit_source: HitSource::Lexical,
             },
-            &[document],
+            "trust",
+            &documents,
             &formatter,
         )
         .unwrap();
@@ -1664,6 +1771,40 @@ mod tests {
         assert_eq!(output.source.path, "qmd://sq-fixtures/memory-notes.md");
         assert_eq!(output.source.start_line, 3);
         assert_eq!(output.source.end_line, 3);
+        assert_eq!(output.score_percent, 88);
+    }
+
+    #[test]
+    fn score_percent_heuristic_tracks_current_fixture_queries() {
+        let documents = vec![
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/memory-notes.md",
+                "memory-notes.md",
+                "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/release-checklist.md",
+                "release-checklist.md",
+                "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+            ),
+        ];
+
+        assert_eq!(
+            estimate_search_score_percent("trust", &documents, &documents[0]),
+            88
+        );
+        assert_eq!(
+            estimate_search_score_percent("line mapping", &documents, &documents[0]),
+            84
+        );
+        assert_eq!(
+            estimate_search_score_percent("line mapping", &documents, &documents[1]),
+            84
+        );
+        assert_eq!(
+            estimate_search_score_percent("trustworthy retrieval", &documents, &documents[0]),
+            90
+        );
     }
 
     #[test]
@@ -1680,6 +1821,7 @@ mod tests {
                     end_line: 4,
                 },
                 score: 220.0,
+                score_percent: 84,
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
@@ -1689,7 +1831,7 @@ mod tests {
 
         assert!(output.contains("qmd://sq-fixtures/memory-notes.md:4 #b77865"));
         assert!(output.contains("Title: Memory Notes"));
-        assert!(output.contains("Score:  220.00 raw"));
+        assert!(output.contains("Score:  84% (220.00 raw)"));
         assert!(output.contains("@@ -3,3 @@ (2 before, 0 after)"));
     }
 
@@ -1707,6 +1849,7 @@ mod tests {
                     end_line: 4,
                 },
                 score: 220.0,
+                score_percent: 84,
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
@@ -1717,6 +1860,7 @@ mod tests {
         assert!(output.contains("\"docid\": \"#b77865\""));
         assert!(output.contains("\"file\": \"qmd://sq-fixtures/memory-notes.md\""));
         assert!(output.contains("\"score\": 220.0"));
+        assert!(output.contains("\"score_percent\": 84"));
     }
 
     #[test]

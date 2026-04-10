@@ -2,10 +2,10 @@
 
 ## NOW
 1. **Tighten `search` parity on the runnable subset**
-   - `search` now defaults to qmd-like human result blocks and emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json` while preserving raw `source`, `score`, `hit_source`, and `raw_snippet`; keep narrowing the remaining drift instead of reopening the contract decision.
-   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits, and the current tied-hit ordering on that fixture query.
-   - The next concrete `search` drift is score semantics and human score presentation, especially whether smart-query should expose a qmd-like percent view without hiding raw retrieval evidence.
-   - Keep the corrected line-mapping smoke fixture plus search-path, docid/title/snippet, and ordering regressions green while this contract tightens.
+   - `search` now defaults to qmd-like human result blocks, emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json`, and now also exposes a qmd-like `score_percent` view without hiding raw `source`, `score`, `hit_source`, and `raw_snippet` evidence.
+   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits, the current tied-hit ordering on that fixture query, and current default-output score-percent drift within a tight tolerance.
+   - The next concrete `search` drift is exact score semantics on the structured path, especially how closely smart-query should mirror qmd JSON score behavior versus keeping normalized display score and raw retrieval score separate.
+   - Keep the corrected line-mapping smoke fixture plus search-path, docid/title/snippet, ordering, and score-percent regressions green while this contract tightens.
 
 2. **Deepen lifecycle and index-health metadata on top of the registry-backed `update` path**
    - `update` now persists scan summaries plus per-file metadata snapshots in `state/collections.json`.

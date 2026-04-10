@@ -71,9 +71,14 @@
 - Added live qmd-backed ordering coverage for the `line mapping` query and a core regression test that locks equal-score path/line tie-breaking in `smart-query-core`
 - Flipped `search` to qmd-like human-default result blocks and made `--json` the explicit structured-output path instead of a no-op compatibility flag
 - Re-ran `cargo fmt --all`, targeted live qmd search side-by-side coverage for both hit-contract and ordering checks, manual live qmd-vs-smart-query default-search comparison on the registered `sq-fixtures` collection, and full `make check`; all passed and the workspace now has 39 passing tests
+- Tightened the remaining human `search` score-display drift again: the default output now prints qmd-like percent scores while still surfacing the raw lexical score in parentheses for trust/debuggability
+- Added a heuristic `score_percent` field to structured `search` output so the human-display normalization is visible to tests and automation without overwriting raw `score`
+- Added focused regression coverage for the current fixture queries plus a live qmd side-by-side test that keeps default-output search score percents within a one-point tolerance on the fixture corpus
+- Hardened the live qmd harness against poisoned mutex state so one failed side-by-side run does not cascade into false failures in later runs
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, `cargo test -p smart-query-cli --test qmd_side_by_side search_default_output_matches_live_qmd_score_percents -- --nocapture`, and `make check`; all passed and the workspace now has 41 passing tests
 
 ## Next
-- Tighten the remaining `search` drift beyond the new qmd-style `docid` / `file` / `title` / exact snippet contract, especially around score semantics and honest raw-score display versus qmd percent scores on the new human-default path
+- Tighten the remaining `search` drift beyond the new qmd-style `docid` / `file` / `title` / exact snippet contract, especially around exact structured-score semantics now that the human-default path carries qmd-like percent display plus preserved raw score evidence
 - Decide the next metadata increment beyond the per-file snapshot layer, likely collection pattern/update-command/index-health state rather than more placeholder text
 - Keep the new search contract and persisted file-metadata path covered while widening lifecycle metadata on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
@@ -82,7 +87,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or the remaining `search` parity gaps around score semantics and percent-style score display
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or the remaining `search` parity gaps around exact score semantics on the structured path
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, qmd-like `multi-get --md` headings/titles/truncation, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields with preserved raw line-mapping detail, live qmd-backed ordering coverage on the current multi-hit fixture, and the next tightening pass on the remaining score/raw-score-display drift plus richer non-placeholder lifecycle/index metadata.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, qmd-like `multi-get --md` headings/titles/truncation, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, preserved raw line-mapping and raw-score detail, qmd-like default score-percent display with structured `score_percent`, live qmd-backed ordering plus score-percent coverage on the current fixture queries, and the next tightening pass on exact structured-score semantics plus richer non-placeholder lifecycle/index metadata.”
