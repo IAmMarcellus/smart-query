@@ -152,3 +152,18 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Added `search_expanded_corpus_scores_stay_within_live_qmd_tolerance` to the live qmd side-by-side harness, covering eighteen expanded-corpus JSON-score probes with explicit per-query drift tolerances.
   - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `cargo test --workspace`, and full `make check`; all passed.
   - The workspace now passes 60 tests total, including 11 live qmd side-by-side tests.
+- Testing/review follow-up (20:28 UTC):
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` and full `make check`; both passed again.
+  - The workspace is still green at 61 passing tests total (30 CLI/unit-level checks in `src/main.rs`, 20 core tests, 11 live qmd side-by-side tests).
+  - Promoted three newly observed expanded-corpus score drifts from ad hoc manual probes into the live qmd tolerance harness: `cell wants`, `corpus`, and `memory`.
+  - Fresh parity findings from those live checks:
+    - `cell wants` still drifts by about 0.07 in JSON score (`smart-query=0.91`, `qmd=0.84`).
+    - `corpus` still drifts by about 0.05 in JSON score (`smart-query=0.86`, `qmd=0.91`).
+    - `memory` still drifts by about 0.08 in JSON score (`smart-query=0.90`, `qmd=0.82`).
+  - Tightened one small test-quality issue while doing that work: the fixture-corpus `search_json_scores_match_live_qmd` assertion now allows a tiny floating-point epsilon (`0.011`) so exact 0.01 parity does not fail spuriously on rounding noise.
+  - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.
+- Testing/review follow-up (late 2026-04-10 UTC):
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` and `make check`; both stayed green with the same 61 passing-test total (`30` CLI/unit tests, `20` core tests, `11` live qmd side-by-side tests).
+  - Confirmed the live qmd parity picture did not materially change after the documentation/state reconciliation pass: the explicit remaining JSON-score drift is still centered on `cell wants`, `corpus`, and `memory`.
+  - Re-reviewed the key Rust architecture files (`crates/smart-query-cli/src/main.rs`, `crates/smart-query-core/src/retrieval.rs`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs`). No new contained code fix was safer than the already-landed test/doc tightening; the main maintainability risk is still that `src/main.rs` is carrying too much command wiring plus output-formatting responsibility in one file.
+  - Re-confirmed there is still no project-native benchmark harness in-repo (`BENCHMARK_HARNESS=absent`), so this pass remained a tests-and-review lane rather than a benchmark lane.

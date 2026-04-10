@@ -24,9 +24,9 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, registry-backed qmd-style addressing on the runnable command subset, persisted per-file metadata snapshots behind `update`, real collection-glob filtering, freshness-aware lifecycle/index-health metadata in `status --collection <name>` and `ls --json`, whole-registry per-collection drift/error rendering, and a top-level aggregate registry-health summary in `status` human and `--json` output.
 
 ## Current focus
-1. Broaden side-by-side qmd compatibility evidence beyond the original fixture queries and the first ten expanded-corpus search probes, especially into harder inflection, snippet-selection, and score-stability cases.
-2. Keep the newer best-hit-per-document / strongest-query-coverage search behavior, simple plural canonicalization, and canonical-only fallback-snippet behavior green while the remaining score drift gets tightened.
-3. Keep the new aggregate registry-health summary and JSON contract green as lifecycle metadata gets richer.
+1. Broaden side-by-side qmd compatibility evidence beyond the original fixture queries and the currently locked expanded-corpus hit plus score-tolerance probes, especially into harder inflection, snippet-selection, ordering, and score-stability cases.
+2. Tighten or explain the now-explicit expanded-corpus score drift envelope for `cell wants`, `corpus`, and `memory` without regressing the already calibrated hit/snippet and score probes.
+3. Keep the newer best-hit-per-document / strongest-query-coverage search behavior, simple plural canonicalization, canonical-only fallback-snippet behavior, and aggregate registry-health summary green as lifecycle metadata gets richer.
 
 ## Initial implementation priorities
 - corpus scanning
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the current fixture-backed partial parity slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, whole-registry per-collection freshness/error reporting, the aggregate registry-health summary, the qmd-style `search` score/docid/snippet contract, the newer best-hit-per-document / strongest-query-coverage search behavior, and canonical-only fallback-snippet behavior into a broader evidence-backed parity layer by tightening expanded-corpus score calibration and widening coverage beyond the currently locked fixture and four-file expanded-corpus cases.
+Turn the current fixture-backed partial parity slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, whole-registry per-collection freshness/error reporting, the aggregate registry-health summary, the qmd-style `search` score/docid/snippet contract, the newer best-hit-per-document / strongest-query-coverage search behavior, canonical-only fallback-snippet behavior, and the explicit expanded-corpus `cell wants` / `corpus` / `memory` score envelope into a broader evidence-backed parity layer by tightening those remaining score cases and widening coverage beyond the currently locked fixture and four-file expanded-corpus cases.
