@@ -1,0 +1,89 @@
+# smart-query
+
+smart-query is a standalone, local-first Rust retrieval engine.
+
+## Build decision
+
+smart-query is being built as:
+- a Rust rewrite and replacement for QMD
+- a standalone retrieval product with its own CLI, library, and optional daemon/API modes
+- the retrieval engine used by **OpenMem**
+- a system designed to preserve qmd-style retrieval behavior while improving reliability, portability, and long-term maintainability
+
+In the broader memory architecture:
+- **step 1:** fork and patch OpenClaw so `memory-core` supports pluggable backends
+- **smart-query** becomes the new retrieval engine
+- **OpenMem** imports smart-query and adds modeled memory on top
+- patched OpenClaw `memory-core` keeps dreaming and orchestration active while using OpenMem as the backend
+
+## Main goal
+
+Build a fast, local-first retrieval engine that can replace QMD without regressing the raw search experience agents already depend on.
+
+smart-query should provide:
+- indexing
+- chunking
+- lexical search
+- vector search
+- reranking
+- raw retrieval results
+- qmd-compatible search semantics where needed for migration
+
+## Motivation
+
+QMD is strong conceptually, but a Rust rewrite opens up better control over:
+- runtime reliability
+- packaging and deployment
+- process startup and daemon behavior
+- cross-platform support
+- performance tuning
+- long-term maintainability
+
+smart-query exists to be the retrieval foundation that OpenMem and other tools can trust.
+
+## Ideal final product
+
+The ideal final product is an agent-agnostic retrieval engine that can:
+- index Markdown, transcripts, and other text corpora locally
+- support lexical and vector retrieval in one engine
+- rerank and return high-quality raw evidence snippets
+- expose CLI, library, daemon, MCP, or HTTP interfaces as needed
+- act as a drop-in successor to QMD-style retrieval flows
+- remain useful on its own even when OpenMem is not present
+
+## Product boundary
+
+### smart-query owns
+- corpus ingestion and indexing
+- chunking and document mapping
+- lexical search
+- vector search
+- reranking
+- result ranking and snippet extraction
+- qmd-compatible retrieval behavior and migration fixtures
+
+### smart-query does not own
+- user, agent, or relationship modeling
+- cross-session profile materialization
+- confidence and contradiction handling for modeled memory
+- context packet generation beyond retrieval-oriented output
+
+Those higher-order functions belong to **OpenMem**.
+
+## MVP scope
+
+The MVP will prove that:
+1. smart-query can replace QMD as a local retrieval engine
+2. smart-query can match or exceed QMD-style raw retrieval behavior on core memory workloads
+3. smart-query can be embedded or called cleanly by OpenMem
+4. smart-query can support the patched OpenClaw + OpenMem architecture without degrading the agent-facing raw search experience
+
+## Document map
+
+- `docs/PRD.md` — product definition and locked MVP scope
+- `docs/ARCHITECTURE.md` — chosen architecture, storage and indexing design, interfaces, and roadmap
+- `docs/INTEGRATIONS.md` — chosen role in the smart-query + OpenMem + patched-OpenClaw stack
+- `docs/TASKS.md` — phased roadmap and prioritized implementation work
+- `docs/RISKS.md` — major risks, failure modes, and mitigations
+- `docs/STATUS.md` — current project state
+- `docs/PIPELINE_RUN.md` — execution guidance for future implementation runs
