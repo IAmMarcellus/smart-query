@@ -8,8 +8,8 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-10
-- smart-query still passes `make check` after the glob-style `multi-get` pass.
-- The workspace now has 20 passing tests, including new glob-expansion coverage in the CLI and the earlier registry/lifecycle coverage in both core and CLI.
+- smart-query still passes `make check` after the human-readable `status` parity pass.
+- The workspace now has 25 passing tests, including the earlier registry/lifecycle and glob-expansion coverage plus new `status` human-default / `--json` coverage in the CLI.
 - Live `qmd` on the same two-file fixture corpus was previously exercised again with a temporary named index via `collection add --name`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, `status`, and `collection remove`.
 - Live `qmd` behavior on that corpus confirms these important contracts:
   - indexed files are addressed as `qmd://<collection>/<file>` URIs
@@ -27,7 +27,7 @@ Legend:
 - smart-query `get` now defaults to qmd-like plain-text slices, while `--json` preserves explicit structured output for tests and programmatic workflows.
 - smart-query `ls` now defaults to qmd-like size/mtime/path rows, while `--json` preserves explicit structured output for tests and programmatic workflows.
 - smart-query now expands glob-style `multi-get` targets on the runnable subset and returns explicit no-match errors for unmatched glob patterns.
-- smart-query still lacks richer file/index metadata, `update`, and qmd-like default human output semantics for `multi-get` and `status`.
+- smart-query still lacks richer file/index metadata, `update`, qmd-like `multi-get` human output, and qmd-level `status` health/model/device metadata.
 - Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download.
 
 ## Core search commands
@@ -64,7 +64,7 @@ Legend:
   - smart-query status: no implementation.
 - [~] `status`
   - QMD baseline: live smoke test reported index size, collection health, models, and device info.
-  - smart-query status: runnable status output for corpus root, registry-backed collection name/root/display-root/qmd prefix, document count, line count, and implemented-vs-stub command surface.
+  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, document count, line count, latest-update timestamps, and implemented-vs-stub command surface.
   - remaining gaps: no persistent index health, no model/device info, no embedding state.
 - [ ] `update`
   - QMD baseline: live smoke test re-indexed the temporary collection.
@@ -91,9 +91,12 @@ Legend:
 - [x] qmd-like default human output for `get`
   - QMD baseline: plain text `get`.
   - smart-query status: `get` now returns plain-text slices by default, with `--json` as an explicit opt-in.
-- [ ] qmd-like default human output for `multi-get` and `status`
-  - QMD baseline: metadata-rich `status` and title-aware Markdown `multi-get`.
-  - smart-query status: `multi-get` and `status` still remain thinner and more JSON-centric than qmd, even though `ls` now has qmd-like human default output and `multi-get` target selection is broader.
+- [~] qmd-like default human output for `status`
+  - QMD baseline: metadata-rich `status`.
+  - smart-query status: `status` now defaults to a human-readable summary with explicit `--json`, but it is still thinner than qmd's index/model/device report.
+- [ ] qmd-like default human output for `multi-get`
+  - QMD baseline: title-aware Markdown `multi-get`.
+  - smart-query status: `multi-get --md` still emits thinner URI-and-range headings instead of qmd's bare-file-heading plus title/truncation contract.
 
 ## AI and integration surface
 - [ ] clean library interface for OpenMem
@@ -119,5 +122,5 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, and it is no longer glob-style `multi-get` target selection. It is the remaining `multi-get` / `status` output parity plus richer lifecycle/index metadata.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, and it is no longer `status` being JSON-only. It is the remaining `multi-get` output parity plus richer lifecycle/index and `status` metadata.
 - Collection lifecycle follow-through, update semantics, output-parity work, and a comparison harness should stay ahead of broader parity claims.

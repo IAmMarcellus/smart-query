@@ -65,3 +65,12 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - `ls` is no longer JSON-only on the runnable subset and now matches qmd's human-first direction more closely.
     - `status` remains the thinnest default-output mismatch.
     - `multi-get --md` still needs title/truncation-oriented output work to feel qmd-compatible.
+- Builder status-parity follow-up (10:45 UTC):
+  - Added qmd-like human-default output for `status` plus an explicit `--json` escape hatch.
+  - Enriched `status` with registry-backed collection file counts, line counts, and latest-update timestamps.
+  - Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli`, live smart-query `status --collection sq-fixtures` and `status --collection sq-fixtures --json`, and `make check`; all passed.
+  - The workspace now passes 25 tests total (14 CLI, 11 core).
+  - Fresh parity findings:
+    - `status` is no longer JSON-only on the runnable subset and now has a stable human/default plus structured/JSON split like `get` and `ls`.
+    - `status` still lacks qmd-level persistent-index, model, embedding, and device reporting.
+    - `multi-get --md` is now the clearest remaining human-output mismatch on the runnable subset.

@@ -2,9 +2,9 @@
 
 ## NOW
 1. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
-   - `get` now defaults to qmd-like plain-text output, and `ls` now defaults to qmd-like plain-text rows with `--json` kept as the explicit structured-output escape hatch.
-   - Narrow the remaining default-output and metadata drift for `multi-get` and `status`.
-   - Keep qmd URI resolution, qmd-like `ls` output, and the new glob-style `multi-get` target expansion green with explicit regression coverage.
+   - `get`, `ls`, and `status` now default to human-first output, with `--json` kept as the explicit structured-output escape hatch where implemented.
+   - Narrow the remaining human-output drift for `multi-get --md` and the remaining metadata drift in `status`, especially collection health, persistent-index state, and future model/device placeholders.
+   - Keep qmd URI resolution, qmd-like `ls`, human-readable `status`, and glob-style `multi-get` target expansion green with explicit regression coverage.
    - Decide how closely `multi-get` should mirror qmd's bare-file-heading Markdown output for glob targets versus keeping qmd URIs visible in smart-query output.
 
 2. **Build a side-by-side compatibility harness**
@@ -46,4 +46,4 @@
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
-- qmd-style URI behavior is now metadata-backed for registered collections, `get` now matches qmd's plain-text default more closely, and glob-style `multi-get` target selection now works on the runnable subset, but richer `multi-get` / `ls` / `status` lifecycle and default-output parity remain open compatibility blockers.
+- qmd-style URI behavior is now metadata-backed for registered collections, `get`, `ls`, and `status` now default to human-readable output more like qmd, and glob-style `multi-get` target selection now works on the runnable subset, but richer `multi-get` Markdown parity plus deeper `status` lifecycle/index metadata remain open compatibility blockers.

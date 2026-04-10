@@ -27,3 +27,6 @@
 - Narrowed another default-output parity gap: `ls` now defaults to qmd-like plain-text size/mtime/path rows, with an explicit `--json` escape hatch for structured output.
 - Added CLI regression coverage for default `ls` rows, explicit `ls --json`, and the new small-size formatting helper.
 - Re-ran `cargo fmt --all`, `cargo test --workspace`, live `cargo run ... ls` / `ls --json` smoke checks, and `make check`; all passed.
+- Narrowed the `status` parity gap: `status` now defaults to a human-readable summary, `status --json` preserves structured output, and the report now includes registry-backed collection file/line/update metadata.
+- Added CLI regression coverage for default `status` output and explicit `status --json`.
+- Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli`, live `cargo run ... status` / `status --json` smoke checks, and `make check`; all passed.

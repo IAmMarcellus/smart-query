@@ -40,7 +40,7 @@ enum Commands {
         command: CollectionCommands,
     },
     Ls(LsArgs),
-    Status(CorpusArgs),
+    Status(StatusArgs),
     Update,
     Embed,
     Cleanup,
@@ -87,6 +87,14 @@ struct MultiGetArgs {
 
 #[derive(Debug, Args)]
 struct LsArgs {
+    #[arg(long)]
+    json: bool,
+    #[command(flatten)]
+    corpus: CorpusArgs,
+}
+
+#[derive(Debug, Args)]
+struct StatusArgs {
     #[arg(long)]
     json: bool,
     #[command(flatten)]
@@ -354,8 +362,20 @@ fn format_timestamp_for_ls(timestamp: SystemTime) -> Result<String, String> {
         .map_err(|error| format!("failed to format timestamp: {error}"))
 }
 
-fn run_status(args: CorpusArgs) -> Result<(), String> {
-    let loaded = load_corpus(&args, None)?;
+fn format_timestamp_for_status(timestamp: SystemTime) -> Result<String, String> {
+    let format = format_description!(
+        "[year]-[month repr:numerical padding:zero]-[day padding:zero] [hour]:[minute] UTC"
+    );
+    let timestamp = OffsetDateTime::from(timestamp).to_offset(UtcOffset::UTC);
+
+    timestamp
+        .format(&format)
+        .map_err(|error| format!("failed to format timestamp: {error}"))
+}
+
+fn run_status(args: StatusArgs) -> Result<(), String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    let loaded = load_corpus_from(&cwd, &args.corpus, None)?;
     let stats = corpus_stats(&loaded.documents);
     let collection_name = loaded.collection_name().map(str::to_owned);
     let qmd_uri_prefix = collection_name
@@ -364,29 +384,160 @@ fn run_status(args: CorpusArgs) -> Result<(), String> {
     let collection_root = loaded
         .collection
         .as_ref()
-        .map(|collection| &collection.root);
+        .map(|collection| collection.root.clone());
     let display_root = loaded
         .collection
         .as_ref()
-        .map(|collection| &collection.display_root);
+        .map(|collection| collection.display_root.clone());
+    let latest_modified = latest_modified_timestamp(&loaded)?;
+    let registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
+    let registered_collections = registry
+        .list()
+        .into_iter()
+        .filter(|record| {
+            collection_name
+                .as_deref()
+                .map(|name| record.name == name)
+                .unwrap_or(true)
+        })
+        .map(|record| build_status_collection(&cwd, &record))
+        .collect::<Result<Vec<_>, _>>()?;
 
-    let status = serde_json::json!({
-        "corpus_root": loaded.corpus_root,
-        "collection": collection_name,
-        "collection_root": collection_root,
-        "display_root": display_root,
-        "qmd_uri_prefix": qmd_uri_prefix,
-        "document_count": stats.document_count,
-        "total_lines": stats.total_lines,
-        "implemented_commands": ["search", "get", "multi-get", "collection", "ls", "status"],
-        "scaffold_commands": ["query", "vsearch", "update", "embed", "cleanup"],
-    });
+    let status = StatusOutput {
+        corpus_root: loaded.corpus_root,
+        collection: collection_name,
+        collection_root,
+        display_root,
+        qmd_uri_prefix,
+        document_count: stats.document_count,
+        total_lines: stats.total_lines,
+        latest_modified_at: latest_modified.map(format_timestamp_iso).transpose()?,
+        latest_modified_display: latest_modified
+            .map(format_timestamp_for_status)
+            .transpose()?,
+        indexing_mode: "direct-scan-fixture-corpus",
+        implemented_commands: vec!["search", "get", "multi-get", "collection", "ls", "status"],
+        scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
+        registered_collections,
+    };
 
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&status).map_err(|error| error.to_string())?
-    );
+    println!("{}", render_status_output(&status, args.json)?);
     Ok(())
+}
+
+fn latest_modified_timestamp(loaded: &LoadedCorpus) -> Result<Option<SystemTime>, String> {
+    loaded
+        .documents
+        .iter()
+        .map(|document| {
+            let path = loaded.corpus_root.join(document.collection_path());
+            fs::metadata(&path)
+                .map_err(|error| format!("failed to read file metadata for {:?}: {error}", path))?
+                .modified()
+                .map_err(|error| format!("failed to read modified time for {:?}: {error}", path))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|timestamps| timestamps.into_iter().max())
+}
+
+fn build_status_collection(
+    repo_root: &Path,
+    record: &CollectionRecord,
+) -> Result<StatusCollection, String> {
+    let resolved = CollectionRegistry::load(repo_root)
+        .map_err(|error| error.to_string())?
+        .resolve(&record.name)
+        .map_err(|error| error.to_string())?;
+    let documents = load_text_documents(&resolved.root, &resolved.display_root)
+        .map_err(|error| error.to_string())?;
+    let stats = corpus_stats(&documents);
+    let latest_modified = documents
+        .iter()
+        .map(|document| {
+            let path = resolved.root.join(document.collection_path());
+            fs::metadata(&path)
+                .map_err(|error| format!("failed to read file metadata for {:?}: {error}", path))?
+                .modified()
+                .map_err(|error| format!("failed to read modified time for {:?}: {error}", path))
+        })
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .max();
+
+    Ok(StatusCollection {
+        name: record.name.clone(),
+        root: resolved.root,
+        display_root: resolved.display_root,
+        qmd_uri_prefix: format!("qmd://{}/", record.name),
+        document_count: stats.document_count,
+        total_lines: stats.total_lines,
+        latest_modified_at: latest_modified.map(format_timestamp_iso).transpose()?,
+        latest_modified_display: latest_modified
+            .map(format_timestamp_for_status)
+            .transpose()?,
+        lifecycle_state: "registry-backed direct scan (no persistent index yet)",
+    })
+}
+
+fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, String> {
+    if json {
+        serde_json::to_string_pretty(status).map_err(|error| error.to_string())
+    } else {
+        let collection_section = if status.registered_collections.is_empty() {
+            "Collections\n  None registered".to_owned()
+        } else {
+            let lines = status
+                .registered_collections
+                .iter()
+                .flat_map(|collection| {
+                    vec![
+                        format!("  {} ({})", collection.name, collection.qmd_uri_prefix),
+                        format!("    Root:     {}", collection.root.display()),
+                        format!("    Display:  {}", collection.display_root.display()),
+                        format!("    Files:    {}", collection.document_count),
+                        format!("    Lines:    {}", collection.total_lines),
+                        format!(
+                            "    Updated:  {}",
+                            collection
+                                .latest_modified_display
+                                .as_deref()
+                                .unwrap_or("unknown")
+                        ),
+                        format!("    State:    {}", collection.lifecycle_state),
+                    ]
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+
+            format!("Collections\n{lines}")
+        };
+
+        Ok([
+            "smart-query status".to_owned(),
+            String::new(),
+            "Corpus".to_owned(),
+            format!("  Root:      {}", status.corpus_root.display()),
+            format!("  Indexing:  {}", status.indexing_mode),
+            format!(
+                "  Updated:   {}",
+                status
+                    .latest_modified_display
+                    .as_deref()
+                    .unwrap_or("unknown")
+            ),
+            String::new(),
+            "Documents".to_owned(),
+            format!("  Total:     {} files loaded", status.document_count),
+            format!("  Lines:     {} total lines", status.total_lines),
+            String::new(),
+            collection_section,
+            String::new(),
+            "Commands".to_owned(),
+            format!("  Implemented: {}", status.implemented_commands.join(", ")),
+            format!("  Scaffold:    {}", status.scaffold_commands.join(", ")),
+        ]
+        .join("\n"))
+    }
 }
 
 fn run_collection(command: CollectionCommands) -> Result<(), String> {
@@ -657,6 +808,36 @@ struct LsEntry {
     modified_display: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusCollection {
+    name: String,
+    root: PathBuf,
+    display_root: PathBuf,
+    qmd_uri_prefix: String,
+    document_count: usize,
+    total_lines: usize,
+    latest_modified_at: Option<String>,
+    latest_modified_display: Option<String>,
+    lifecycle_state: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusOutput {
+    corpus_root: PathBuf,
+    collection: Option<String>,
+    collection_root: Option<PathBuf>,
+    display_root: Option<PathBuf>,
+    qmd_uri_prefix: Option<String>,
+    document_count: usize,
+    total_lines: usize,
+    latest_modified_at: Option<String>,
+    latest_modified_display: Option<String>,
+    indexing_mode: &'static str,
+    implemented_commands: Vec<&'static str>,
+    scaffold_commands: Vec<&'static str>,
+    registered_collections: Vec<StatusCollection>,
+}
+
 struct PathFormatter {
     collection_name: Option<String>,
     collection_paths_by_repo: BTreeMap<String, String>,
@@ -736,9 +917,10 @@ mod tests {
     use smart_query_core::{SourceRange, TextDocument};
 
     use super::{
-        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, collection_name_from_target,
-        collection_name_from_targets, expand_multi_get_targets, human_size, load_corpus_from,
-        render_get_output, render_ls_output, resolve_multi_get_targets,
+        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection, StatusOutput,
+        collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
+        human_size, load_corpus_from, render_get_output, render_ls_output, render_status_output,
+        resolve_multi_get_targets,
     };
 
     #[test]
@@ -952,6 +1134,95 @@ mod tests {
         assert!(output.contains("\"path\": \"qmd://sq-fixtures/memory-notes.md\""));
         assert!(output.contains("\"size_bytes\": 124"));
         assert!(output.contains("\"modified_at\": \"2026-04-10T04:48:00Z\""));
+    }
+
+    #[test]
+    fn status_output_defaults_to_human_summary() {
+        let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+                collection_root: Some(Path::new("fixtures/corpus").to_path_buf()),
+                display_root: Some(Path::new(".").to_path_buf()),
+                qmd_uri_prefix: Some("qmd://sq-fixtures/".to_owned()),
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                indexing_mode: "direct-scan-fixture-corpus",
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "sq-fixtures".to_owned(),
+                    root: Path::new("fixtures/corpus").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
+                    document_count: 2,
+                    total_lines: 11,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    lifecycle_state: "registry-backed direct scan (no persistent index yet)",
+                }],
+            },
+            false,
+        )
+        .unwrap();
+
+        assert!(output.contains("smart-query status"));
+        assert!(output.contains("Indexing:  direct-scan-fixture-corpus"));
+        assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
+        assert!(output.contains("State:    registry-backed direct scan (no persistent index yet)"));
+    }
+
+    #[test]
+    fn status_output_supports_explicit_json() {
+        let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+                collection_root: Some(Path::new("fixtures/corpus").to_path_buf()),
+                display_root: Some(Path::new(".").to_path_buf()),
+                qmd_uri_prefix: Some("qmd://sq-fixtures/".to_owned()),
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                indexing_mode: "direct-scan-fixture-corpus",
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "sq-fixtures".to_owned(),
+                    root: Path::new("fixtures/corpus").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
+                    document_count: 2,
+                    total_lines: 11,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    lifecycle_state: "registry-backed direct scan (no persistent index yet)",
+                }],
+            },
+            true,
+        )
+        .unwrap();
+
+        assert!(output.contains("\"collection\": \"sq-fixtures\""));
+        assert!(output.contains("\"indexing_mode\": \"direct-scan-fixture-corpus\""));
+        assert!(output.contains("\"registered_collections\""));
     }
 
     #[test]

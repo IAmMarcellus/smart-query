@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-qmd-like-ls-and-glob-multi-get",
+  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-human-readable-status-qmd-like-ls-and-glob-multi-get",
   "currentFocus": [
-    "Narrow the remaining default-output drift and richer lifecycle/status metadata gaps on the runnable command subset now that registry-backed qmd addressing, qmd-like plain-text `get`, qmd-like plain-text `ls`, and glob-style `multi-get` target selection are real",
+    "Narrow the remaining output drift on `multi-get --md` and the richer lifecycle/status metadata gaps now that registry-backed qmd addressing plus human-default `get` / `ls` / `status` are real",
     "Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus",
     "Implement update semantics and richer file/index metadata on top of the new collection registry"
   ],
-  "nextPriority": "Keep `make check` green while narrowing the remaining default-output drift on `multi-get`/`status`, turning the current manual qmd smoke checks into an automated comparison harness, and extending the new collection registry into `update` plus richer file/index metadata.",
+  "nextPriority": "Keep `make check` green while narrowing the remaining `multi-get --md` drift, deepening `status` metadata beyond file/line/update summaries, turning the current manual qmd smoke checks into an automated comparison harness, and extending the registry into `update` plus richer file/index metadata.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-get-ls-and-glob-multi-get-parity-improved",
-      "lastRunAt": "2026-04-10T10:23:29Z",
-      "currentObjective": "Use the registry-backed lifecycle, qmd-like plain-text `get`, qmd-like plain-text `ls`, and glob-style `multi-get` target selection as the base for remaining `multi-get` / `status` output-parity work and follow-on update/file-metadata work."
+      "status": "green-foundation-with-human-status-qmd-like-get-ls-and-glob-multi-get-selection",
+      "lastRunAt": "2026-04-10T10:45:00Z",
+      "currentObjective": "Use the registry-backed lifecycle, human-default `get` / `ls` / `status`, and glob-style `multi-get` target selection as the base for remaining `multi-get` output-parity work and follow-on update/file-metadata work."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-after-ls-parity-update",
-      "lastRunAt": "2026-04-10T10:23:29Z",
-      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new qmd-like `ls` default output plus the remaining lifecycle and output-parity gaps."
+      "status": "durable-memory-reconciled-after-status-parity-update",
+      "lastRunAt": "2026-04-10T10:45:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new human-readable `status` default plus the remaining lifecycle and `multi-get` output-parity gaps."
     },
     "testingReview": {
-      "status": "reviewed-ls-parity-improved",
-      "lastRunAt": "2026-04-10T10:23:29Z",
-      "currentObjective": "Keep `make check` green, automate side-by-side qmd comparisons, and close the remaining `multi-get` / `status` output and `update` parity gaps on the implemented commands."
+      "status": "reviewed-status-parity-improved",
+      "lastRunAt": "2026-04-10T10:45:00Z",
+      "currentObjective": "Keep `make check` green, automate side-by-side qmd comparisons, and close the remaining `multi-get` output and `update`/metadata parity gaps on the implemented commands."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated and glob-style multi-get target support, runnable registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like plain-text default output for `get`, and qmd-like plain-text size/mtime/path default output for `ls`, both with explicit `--json` escape hatches. The main remaining parity blockers are `multi-get` / `status` output drift, richer file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated and glob-style multi-get target support, runnable registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `get`, qmd-like size/mtime/path default output for `ls`, and human-readable default output plus explicit `--json` for `status`, both backed by registry-aware collection metadata. The main remaining parity blockers are `multi-get --md` output drift, richer persistent file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T10:23:29Z"
+  "lastUpdated": "2026-04-10T10:45:00Z"
 }
