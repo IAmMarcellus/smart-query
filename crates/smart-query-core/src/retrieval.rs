@@ -67,6 +67,15 @@ pub fn list_document_paths(documents: &[TextDocument]) -> Vec<String> {
     paths
 }
 
+pub fn list_collection_paths(documents: &[TextDocument]) -> Vec<String> {
+    let mut paths = documents
+        .iter()
+        .map(|document| document.collection_path().display().to_string())
+        .collect::<Vec<_>>();
+    paths.sort();
+    paths
+}
+
 pub fn corpus_stats(documents: &[TextDocument]) -> CorpusStats {
     CorpusStats {
         document_count: documents.len(),
@@ -118,24 +127,36 @@ fn normalized_terms(input: &str) -> Vec<String> {
 }
 
 fn parse_target_reference(target: &str) -> Result<(String, usize)> {
-    match target.rsplit_once(':') {
+    let (path, start_line) = match target.rsplit_once(':') {
         Some((path, line_text))
             if !path.is_empty() && line_text.chars().all(|ch| ch.is_ascii_digit()) =>
         {
             let start_line = line_text
                 .parse::<usize>()
                 .map_err(|_| SmartQueryError::InvalidTargetReference(target.to_owned()))?;
-            Ok((path.to_owned(), start_line))
+            (path.to_owned(), start_line)
         }
-        Some((_path, _line_text)) => Ok((target.to_owned(), 1)),
-        None => Ok((target.to_owned(), 1)),
-    }
+        Some((_path, _line_text)) => (target.to_owned(), 1),
+        None => (target.to_owned(), 1),
+    };
+
+    Ok((normalize_target_path(&path), start_line))
+}
+
+fn normalize_target_path(path: &str) -> String {
+    path.strip_prefix("qmd://")
+        .and_then(|rest| rest.split_once('/'))
+        .map(|(_collection, collection_path)| collection_path.to_owned())
+        .unwrap_or_else(|| path.to_owned())
 }
 
 fn find_document<'a>(documents: &'a [TextDocument], path: &str) -> Result<&'a TextDocument> {
     documents
         .iter()
-        .find(|document| document.path().display().to_string() == path)
+        .find(|document| {
+            document.path().display().to_string() == path
+                || document.collection_path().display().to_string() == path
+        })
         .ok_or_else(|| SmartQueryError::DocumentNotFound {
             path: path.to_owned(),
         })
@@ -147,7 +168,9 @@ mod tests {
 
     use serde::Deserialize;
 
-    use super::{corpus_stats, get_slice, lexical_search, list_document_paths};
+    use super::{
+        corpus_stats, get_slice, lexical_search, list_collection_paths, list_document_paths,
+    };
     use crate::{SearchMode, SearchRequest, load_text_documents};
 
     #[derive(Debug, Deserialize)]
@@ -190,6 +213,10 @@ mod tests {
             slice.snippet,
             "Ship the Cargo workspace scaffold.\nValidate snippet and line-range mapping."
         );
+
+        let qmd_slice =
+            get_slice(&documents, "qmd://sq-fixtures/release-checklist.md:3", 2).unwrap();
+        assert_eq!(qmd_slice, slice);
     }
 
     #[test]
@@ -201,6 +228,13 @@ mod tests {
             vec![
                 "fixtures/corpus/memory-notes.md".to_owned(),
                 "fixtures/corpus/release-checklist.md".to_owned(),
+            ]
+        );
+        assert_eq!(
+            list_collection_paths(&documents),
+            vec![
+                "memory-notes.md".to_owned(),
+                "release-checklist.md".to_owned(),
             ]
         );
         assert_eq!(

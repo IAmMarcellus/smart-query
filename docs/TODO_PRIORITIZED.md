@@ -1,10 +1,11 @@
 # Prioritized TODO
 
 ## NOW
-1. **Close addressing and output-parity gaps on the runnable command subset**
-   - Add qmd-style `qmd://<collection>/<file>` addressing for `get`, `multi-get`, search results, and `ls`.
+1. **Close collection-backed addressing and output-parity gaps on the runnable command subset**
+   - Keep the new qmd-style URI support green for `get`, `multi-get`, search results, `ls`, and `status` when `--collection` is provided.
+   - Replace the temporary `--collection` path-formatting shim with real collection metadata and lifecycle-backed addressing.
    - Narrow default-output drift for `get`, `multi-get`, `ls`, and `status`.
-   - Keep the new comma-separated bare-path `multi-get` support green and add regression coverage for qmd URI and glob-style inputs.
+   - Add regression coverage for qmd URI and glob-style `multi-get` inputs.
 
 2. **Build a side-by-side compatibility harness**
    - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
@@ -45,4 +46,4 @@
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
-- qmd-style URI addressing and qmd-like default outputs remain open compatibility blockers even on the already-runnable commands.
+- qmd-style URI behavior is now partially implemented via `--collection`, but metadata-backed addressing and qmd-like default outputs remain open compatibility blockers.

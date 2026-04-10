@@ -20,17 +20,17 @@
   - **Status**: open
   - **Next action**: implement collection/update plumbing next, then keep shrinking the remaining MVP stub surface.
 
-- **Issue**: qmd-style collection URI addressing is still unsupported.
-  - **Impact**: Current target workflows are not drop-in compatible because qmd users and agents address documents as `qmd://<collection>/<file>`.
-  - **Evidence**: During this run, `cargo run -q -p smart-query-cli -- get 'qmd://sq-fixtures/memory-notes.md:3' -l 2` failed with `document not found in corpus`.
+- **Issue**: qmd-style collection URI addressing is only partially implemented.
+  - **Impact**: The current runnable commands are closer to qmd workflows, but the behavior is still not metadata-backed or fully drop-in compatible.
+  - **Evidence**: `get` and `multi-get` now resolve `qmd://sq-fixtures/<file>` targets on the fixture corpus, and `ls` / `search` / `get` / `multi-get` / `status` can emit qmd-style URIs when `--collection sq-fixtures` is supplied. There is still no persisted collection metadata or lifecycle-driven addressing layer.
   - **Status**: open
-  - **Next action**: add collection-aware document addressing for `get`, `multi-get`, search results, and `ls` output.
+  - **Next action**: replace the temporary `--collection` shim with real collection metadata and lifecycle-backed URI behavior.
 
 - **Issue**: `multi-get` parity is still incomplete.
-  - **Impact**: Batch-fetch workflows still differ from qmd even though a small compatibility improvement landed.
-  - **Evidence**: This run added support for comma-separated bare-path targets, but qmd URI lists and glob-style batch selection still fail, and smart-query's Markdown output does not match qmd's title/truncation-oriented format.
+  - **Impact**: Batch-fetch workflows still differ from qmd even though compatibility improved again.
+  - **Evidence**: smart-query now supports comma-separated bare-path lists and comma-separated qmd URI lists, but glob-style batch selection still fails and the Markdown output does not yet match qmd's title/truncation-oriented format.
   - **Status**: open
-  - **Next action**: keep the new comma-list support green, then add qmd URI and glob-pattern handling plus output-parity tests.
+  - **Next action**: add glob-pattern handling and output-parity coverage.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index, no collection metadata, and no broader-corpus behavior yet.
@@ -40,7 +40,7 @@
 
 - **Issue**: No side-by-side qmd compatibility harness or benchmark corpus exists.
   - **Impact**: “match or beat QMD” still remains mostly an aspiration, not a testable claim.
-  - **Evidence**: There are deterministic smoke fixtures and fresh manual qmd comparisons, but still no automated comparison against local `qmd` behavior and no benchmark harness.
+  - **Evidence**: There are deterministic smoke fixtures, fresh manual qmd comparisons, and live smart-query smoke checks, but still no automated comparison against local `qmd` behavior and no benchmark harness.
   - **Status**: open
   - **Next action**: expand the current fixtures into automated comparison tests and add a benchmark corpus.
 
@@ -51,8 +51,8 @@
   - **Next action**: introduce collection metadata plus a more explicit ingestion/index boundary before broadening corpus scope.
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
-  - **Impact**: Even where commands exist, user and agent expectations will still break because output shape and addressing do not line up with qmd.
-  - **Evidence**: This run reconfirmed that qmd `get` defaults to plain text, `ls` includes metadata and qmd URIs, `status` reports model/device state, and `multi-get --md` emits title-aware truncated Markdown, while smart-query remains JSON-centric with thinner metadata.
+  - **Impact**: Even where commands exist, user and agent expectations will still break because output shape and lifecycle semantics do not line up with qmd.
+  - **Evidence**: smart-query now exposes `collection` and `qmd_uri_prefix` in `status` when requested and can emit qmd URIs for the implemented commands, but `get` still defaults to JSON, `ls` still lacks qmd-style metadata, and `multi-get --md` remains thinner than qmd's output.
   - **Status**: open
   - **Next action**: add explicit output-mode parity tests and narrow the default-output mismatches on the implemented command subset.
 

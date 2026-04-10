@@ -8,17 +8,28 @@ use crate::{Result, SmartQueryError};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextDocument {
     path: PathBuf,
+    collection_path: PathBuf,
     text: String,
     line_map: LineMap,
 }
 
 impl TextDocument {
     pub fn new(path: impl Into<PathBuf>, text: impl Into<String>) -> Self {
+        let path = path.into();
+        Self::new_with_collection_path(path.clone(), path, text)
+    }
+
+    pub fn new_with_collection_path(
+        path: impl Into<PathBuf>,
+        collection_path: impl Into<PathBuf>,
+        text: impl Into<String>,
+    ) -> Self {
         let text = text.into();
         let line_map = LineMap::new(&text);
 
         Self {
             path: path.into(),
+            collection_path: collection_path.into(),
             text,
             line_map,
         }
@@ -26,6 +37,10 @@ impl TextDocument {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    pub fn collection_path(&self) -> &Path {
+        &self.collection_path
     }
 
     pub fn text(&self) -> &str {
@@ -81,7 +96,16 @@ pub fn load_text_documents(
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|_| path.clone());
 
-            Ok(TextDocument::new(display_path, text))
+            let collection_path = path
+                .strip_prefix(&root)
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|_| path.clone());
+
+            Ok(TextDocument::new_with_collection_path(
+                display_path,
+                collection_path,
+                text,
+            ))
         })
         .collect()
 }
@@ -228,8 +252,12 @@ mod tests {
         let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let documents = load_text_documents(repo_root.join("fixtures/corpus"), &repo_root).unwrap();
         let paths: Vec<_> = documents
-            .into_iter()
+            .iter()
             .map(|document| document.path().display().to_string())
+            .collect();
+        let collection_paths: Vec<_> = documents
+            .iter()
+            .map(|document| document.collection_path().display().to_string())
             .collect();
 
         assert_eq!(
@@ -237,6 +265,13 @@ mod tests {
             vec![
                 "fixtures/corpus/memory-notes.md".to_owned(),
                 "fixtures/corpus/release-checklist.md".to_owned(),
+            ]
+        );
+        assert_eq!(
+            collection_paths,
+            vec![
+                "memory-notes.md".to_owned(),
+                "release-checklist.md".to_owned(),
             ]
         );
     }

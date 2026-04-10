@@ -23,12 +23,19 @@
   - runnable CLI handlers for `search`, `get`, `multi-get`, `ls`, and `status`
   - regression tests driven by `fixtures/queries/smoke-queries.json`
 - Verified the current smart-query CLI live with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`
-- Re-ran `make check` successfully during this review pass
+- Re-ran `make check` successfully during the earlier review pass
 - Ran fresh side-by-side qmd smoke checks against the same fixture corpus using a temporary named index
 - Added a small contained parity improvement: `multi-get` now accepts comma-separated bare-path target lists and has a dedicated CLI unit test
+- Added collection-aware path plumbing for the runnable subset:
+  - the corpus loader now preserves both repo-relative and collection-relative paths
+  - `get` and `multi-get` now resolve `qmd://<collection>/<file>` targets against the current corpus
+  - `ls`, `search`, `get`, `multi-get`, and `status` can emit qmd-style URIs when `--collection <name>` is supplied
+- Re-ran `make check` successfully after the qmd-URI compatibility pass
+- Live-verified qmd-style `ls`, `search`, `get`, `multi-get`, and `status` behavior on the fixture corpus with `--collection sq-fixtures`
 
 ## Next
-- Add qmd-style collection URI addressing and narrow output-format drift for the already-runnable commands
+- Replace the temporary `--collection` formatting/addressing shim with real collection metadata and lifecycle-backed URI behavior
+- Narrow default-output drift for the already-runnable commands, especially `get`, `multi-get`, `ls`, and `status`
 - Build an automated side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
 - Implement collection metadata plus `update` semantics on top of the corpus loader
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
@@ -37,7 +44,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on `qmd://...` URIs, collection metadata, or qmd-like default outputs
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on persisted collection metadata, lifecycle commands, or qmd-like default human outputs
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with qmd-style addressing/output parity for the implemented commands, plus an automated comparison harness and collection/update plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with metadata-backed qmd-style addressing for the implemented commands, narrower default-output drift, plus an automated comparison harness and collection/update plumbing.”

@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-reviewed-against-qmd
+- current_stage: fixture-backed-lexical-slice-with-optional-qmd-uri-addressing
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -21,6 +21,7 @@
   - The initial codebase should prove path/line/snippet trust before hybrid retrieval complexity lands.
   - A tiny deterministic corpus is acceptable for the first runnable slice, but it is no longer enough evidence for parity claims.
   - qmd-style collection URI addressing and output behavior matter for target workflows, not just command names.
+  - The current qmd-style URI behavior is still a temporary CLI-level shim until collection metadata exists.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -68,12 +69,12 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "make check && cargo run -q -p smart-query-cli -- multi-get 'fixtures/corpus/memory-notes.md,fixtures/corpus/release-checklist.md' -l 2 --md"
+- next_command: "make check && cargo run -q -p smart-query-cli -- multi-get 'qmd://sq-fixtures/memory-notes.md,qmd://sq-fixtures/release-checklist.md' -l 2 --md --collection sq-fixtures"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed raw retrieval slice still runs, fresh qmd side-by-side evidence has been captured on the same corpus, and smart-query now supports comma-separated bare-path `multi-get` targets.
+Rust quality gates remain green, the fixture-backed retrieval slice now understands qmd-style URI targets on the current corpus, and the implemented commands can emit qmd-style URIs when a collection name is supplied.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP

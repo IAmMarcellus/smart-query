@@ -29,3 +29,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - qmd `get` defaults to plain text and `multi-get --md` returns title/truncation-oriented Markdown; smart-query remains JSON-centric with thinner Markdown formatting.
     - smart-query now supports comma-separated bare-path lists for `multi-get`, but qmd URI lists and glob-style batch selection are still missing.
   - No benchmark harness exists yet in smart-query, so no project-native benchmark run was possible this pass.
+- Builder compatibility follow-up (08:45 UTC):
+  - Ran `cargo fmt --all` and `make check`; the workspace is still green.
+  - `cargo test --workspace` now passes 11 tests after adding coverage for qmd-style target resolution and collection-path URI formatting.
+  - Live smart-query smoke checks now pass for `ls`, `search`, `get`, `multi-get --md`, and `status` with `--collection sq-fixtures`.
+  - Fresh parity findings:
+    - `get` and `multi-get` now resolve `qmd://<collection>/<file>` targets on the current fixture corpus.
+    - Implemented-command outputs can now emit qmd-style URIs when `--collection` is provided.
+    - The main remaining compatibility gaps on the runnable subset are metadata-backed collection lifecycle, glob-style `multi-get`, and qmd-like default human outputs.

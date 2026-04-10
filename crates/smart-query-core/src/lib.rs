@@ -9,5 +9,6 @@ pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{MVP_COMMANDS, SearchMode, SearchRequest};
 pub use crate::result::{DocumentSlice, HitSource, RawHit, SourceRange};
 pub use crate::retrieval::{
-    CorpusStats, corpus_stats, get_slice, lexical_search, list_document_paths,
+    CorpusStats, corpus_stats, get_slice, lexical_search, list_collection_paths,
+    list_document_paths,
 };

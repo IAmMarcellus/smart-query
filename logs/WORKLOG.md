@@ -14,3 +14,7 @@
 - Wired `smart-query-cli` so `search`, `get`, `multi-get`, `ls`, and `status` now run against the deterministic fixture corpus.
 - Live-verified the new CLI slice with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`.
 - Memory-management pass consolidated the parity-first focus into canonical docs, added missing open questions around default-output fidelity, metadata layout, and chunking strategy, and removed duplicated backlog wording around corpus expansion.
+- Added collection-aware path plumbing so the loader now preserves both repo-relative and collection-relative paths for the fixture corpus.
+- Implemented qmd-style `qmd://<collection>/<file>` target resolution for `get` and `multi-get` on the current single-corpus loader.
+- Added CLI path rewriting so `ls`, `search`, `get`, `multi-get`, and `status` can emit qmd-style URIs when `--collection <name>` is supplied.
+- Re-ran `make check` and live smoke-checked `ls`, `search`, `get`, `multi-get`, and `status` with `--collection sq-fixtures`; all passed.
