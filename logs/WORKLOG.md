@@ -18,3 +18,6 @@
 - Implemented qmd-style `qmd://<collection>/<file>` target resolution for `get` and `multi-get` on the current single-corpus loader.
 - Added CLI path rewriting so `ls`, `search`, `get`, `multi-get`, and `status` can emit qmd-style URIs when `--collection <name>` is supplied.
 - Re-ran `make check` and live smoke-checked `ls`, `search`, `get`, `multi-get`, and `status` with `--collection sq-fixtures`; all passed.
+- Added a real collection registry in `state/collections.json` plus core lifecycle helpers for add/show/list/rename/remove.
+- Implemented runnable `smart-query collection ...` commands and switched CLI collection loading from a temporary shim to registry-backed resolution.
+- Live-verified `collection add`, `collection list`, `get qmd://sq-fixtures/...` without `--collection`, and `status --collection sq-fixtures`; `make check` stayed green.

@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-optional-qmd-uri-addressing",
+  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-addressing",
   "currentFocus": [
-    "Replace the temporary --collection shim with metadata-backed qmd-style addressing and collection lifecycle behavior",
-    "Narrow default-output drift on the runnable command subset",
-    "Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus"
+    "Narrow default-output drift on the runnable command subset now that collection-backed qmd addressing is real",
+    "Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus",
+    "Implement update semantics and richer file/index metadata on top of the new collection registry"
   ],
-  "nextPriority": "Keep `make check` green while replacing the temporary `--collection` URI shim with real collection metadata, narrowing default-output drift on `get`/`multi-get`/`ls`/`status`, and turning the current manual qmd smoke checks into an automated comparison harness.",
+  "nextPriority": "Keep `make check` green while narrowing default-output drift on `get`/`multi-get`/`ls`/`status`, turning the current manual qmd smoke checks into an automated comparison harness, and extending the new collection registry into `update` plus richer file/index metadata.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-optional-qmd-uri-compat",
-      "lastRunAt": "2026-04-10T08:45:00Z",
-      "currentObjective": "Turn the temporary qmd URI compatibility shim into metadata-backed collection behavior while keeping the implemented commands green."
+      "status": "green-foundation-with-registered-collection-addressing",
+      "lastRunAt": "2026-04-10T09:15:00Z",
+      "currentObjective": "Use the new collection registry as the base for output-parity fixes and follow-on update/file-metadata work."
     },
     "memoryManagement": {
       "status": "updated",
-      "lastRunAt": "2026-04-10T08:45:00Z",
-      "currentObjective": "Keep canonical memory, parity notes, and open issues aligned with the partial qmd-URI compatibility progress."
+      "lastRunAt": "2026-04-10T09:15:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, and open issues aligned with the new registry-backed collection lifecycle progress."
     },
     "testingReview": {
       "status": "reviewed-partial-gaps-confirmed",
-      "lastRunAt": "2026-04-10T08:45:00Z",
-      "currentObjective": "Keep `make check` green, automate side-by-side qmd comparisons, and close the remaining lifecycle/output parity gaps on the implemented commands."
+      "lastRunAt": "2026-04-10T09:15:00Z",
+      "currentObjective": "Keep `make check` green, automate side-by-side qmd comparisons, and close the remaining output/update parity gaps on the implemented commands."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`ls`/`status`, comma-separated multi-get target support, and partial qmd-style URI compatibility on the current corpus via `--collection`. The main remaining parity blockers are persisted collection metadata/lifecycle, default-output drift, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated multi-get target support, and registry-backed qmd-style URI compatibility on the current corpus. The main remaining parity blockers are default-output drift, richer file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T08:45:00Z"
+  "lastUpdated": "2026-04-10T09:15:00Z"
 }

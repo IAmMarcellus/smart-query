@@ -27,10 +27,10 @@ This file stores implementation guidance, quality notes, and review findings for
 ## 2026-04-10 review findings
 - The repository has a clean small-workspace shape: `smart-query-core` owns corpus/result/retrieval logic and `smart-query-cli` stays thin.
 - `make check` is green after this run.
-- The test count is now 11 passing tests after adding coverage for qmd-style target resolution and collection-path URI formatting.
-- The latest compatibility slice was still well-contained: the corpus loader now tracks both repo-relative and collection-relative paths, while CLI formatting rewrites implemented-command outputs into qmd-style URIs when `--collection` is supplied.
+- The test count is now 16 passing tests after adding collection-registry coverage in both core and CLI.
+- The latest compatibility slice stayed well-contained: the new collection registry lives in `smart-query-core`, while the CLI resolves qmd-style addressing through stored collection metadata instead of a formatting-only shim.
 - Typed errors and line-mapping helpers remain the strongest part of the current implementation. That is still the right trust-first foundation.
-- Fresh smart-query smoke checks show the biggest remaining quality risk is no longer raw URI parsing. It is the temporary nature of the CLI shim plus the remaining default-output drift versus qmd.
+- Fresh smart-query smoke checks show the biggest remaining quality risk is no longer raw URI parsing. It is default-output drift plus the still-thin lifecycle/index metadata versus qmd.
 - `load_text_documents` still eagerly walks and reads every file as UTF-8 text on every command. That is acceptable for the tiny fixture corpus, but it is not a modern production retrieval architecture for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.
@@ -38,7 +38,6 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## Standards to add before implementation lands further
 - Add CLI integration tests that lock qmd-style addressing and output behavior, not just core helper behavior.
-- Replace the temporary `--collection` formatting/addressing shim with collection metadata and lifecycle-backed behavior.
 - Add side-by-side comparison fixtures against local qmd for `search`, `get`, `multi-get`, `ls`, and `status`.
 - Add collection/update tests as soon as metadata exists so lifecycle behavior does not drift.
 - Introduce an indexed/metadata-backed corpus boundary before widening the corpus much further.

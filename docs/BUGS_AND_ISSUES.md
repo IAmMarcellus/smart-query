@@ -15,16 +15,16 @@
   - **Next action**: keep the pinned toolchain and continue using `make check` as the baseline gate.
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
-  - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, collection lifecycle, `update`, `embed`, and `cleanup` remain scaffold stubs.
-  - **Evidence**: `search`, `get`, `multi-get`, `ls`, and `status` run against the deterministic fixture corpus, but the remaining MVP commands still return the scaffold/unimplemented message.
+  - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `update`, `embed`, and `cleanup` remain scaffold stubs.
+  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, and `status` now run against the deterministic fixture corpus, but the remaining MVP commands still return the scaffold/unimplemented message.
   - **Status**: open
-  - **Next action**: implement collection/update plumbing next, then keep shrinking the remaining MVP stub surface.
+  - **Next action**: implement `update` next, then keep shrinking the remaining MVP stub surface.
 
 - **Issue**: qmd-style collection URI addressing is only partially implemented.
-  - **Impact**: The current runnable commands are closer to qmd workflows, but the behavior is still not metadata-backed or fully drop-in compatible.
-  - **Evidence**: `get` and `multi-get` now resolve `qmd://sq-fixtures/<file>` targets on the fixture corpus, and `ls` / `search` / `get` / `multi-get` / `status` can emit qmd-style URIs when `--collection sq-fixtures` is supplied. There is still no persisted collection metadata or lifecycle-driven addressing layer.
+  - **Impact**: The current runnable commands are materially closer to qmd workflows, but the behavior is still only partially compatible because richer lifecycle/output semantics remain missing.
+  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename`, resolves `qmd://sq-fixtures/<file>` targets through that registry, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
-  - **Next action**: replace the temporary `--collection` shim with real collection metadata and lifecycle-backed URI behavior.
+  - **Next action**: keep the registry-backed behavior green while layering richer `ls` / `status` metadata and `update` semantics on top.
 
 - **Issue**: `multi-get` parity is still incomplete.
   - **Impact**: Batch-fetch workflows still differ from qmd even though compatibility improved again.
@@ -33,7 +33,7 @@
   - **Next action**: add glob-pattern handling and output-parity coverage.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
-  - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index, no collection metadata, and no broader-corpus behavior yet.
+  - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
   - **Evidence**: The current lexical engine scans files directly and scores individual lines from `fixtures/corpus`, with smoke fixtures in `fixtures/queries/smoke-queries.json`.
   - **Status**: open
   - **Next action**: expand corpus coverage, add broader scanning cases, and decide the next chunking step before hybrid retrieval lands.
@@ -52,7 +52,7 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations will still break because output shape and lifecycle semantics do not line up with qmd.
-  - **Evidence**: smart-query now exposes `collection` and `qmd_uri_prefix` in `status` when requested and can emit qmd URIs for the implemented commands, but `get` still defaults to JSON, `ls` still lacks qmd-style metadata, and `multi-get --md` remains thinner than qmd's output.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, but `get` still defaults to JSON, `ls` still lacks qmd-style metadata, and `multi-get --md` remains thinner than qmd's output.
   - **Status**: open
   - **Next action**: add explicit output-mode parity tests and narrow the default-output mismatches on the implemented command subset.
 

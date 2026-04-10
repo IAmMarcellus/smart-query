@@ -32,19 +32,24 @@
   - `ls`, `search`, `get`, `multi-get`, and `status` can emit qmd-style URIs when `--collection <name>` is supplied
 - Re-ran `make check` successfully after the qmd-URI compatibility pass
 - Live-verified qmd-style `ls`, `search`, `get`, `multi-get`, and `status` behavior on the fixture corpus with `--collection sq-fixtures`
+- Replaced the temporary collection shim with a real on-disk collection registry in `state/collections.json`
+- Implemented runnable `collection add/list/remove/show/rename` commands
+- Registered the fixture corpus as `sq-fixtures` and verified lifecycle-backed addressing live:
+  - `get qmd://sq-fixtures/...` now resolves through the stored collection registry even without `--collection`
+  - `ls` and `status` now resolve collection root/display-root from stored metadata rather than an output-only CLI flag
+  - `make check` remains green after the collection-registry pass
 
 ## Next
-- Replace the temporary `--collection` formatting/addressing shim with real collection metadata and lifecycle-backed URI behavior
 - Narrow default-output drift for the already-runnable commands, especially `get`, `multi-get`, `ls`, and `status`
 - Build an automated side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
-- Implement collection metadata plus `update` semantics on top of the corpus loader
+- Implement `update` semantics plus richer file/index metadata on top of the new collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on persisted collection metadata, lifecycle commands, or qmd-like default human outputs
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `ls` / `status` metadata, `update`, glob-style `multi-get`, or qmd-like default human outputs
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with metadata-backed qmd-style addressing for the implemented commands, narrower default-output drift, plus an automated comparison harness and collection/update plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with real collection registry + lifecycle-backed qmd addressing, plus narrower default-output drift, an automated comparison harness, and initial `update` plumbing.”

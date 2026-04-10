@@ -1,9 +1,14 @@
-use std::{collections::BTreeMap, env, path::PathBuf, process::ExitCode};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use clap::{Args, Parser, Subcommand};
 use smart_query_core::{
-    MVP_COMMANDS, RawHit, SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice,
-    lexical_search, load_text_documents,
+    CollectionRecord, CollectionRegistry, MVP_COMMANDS, RawHit, ResolvedCollection, SearchMode,
+    SearchRequest, TextDocument, corpus_stats, get_slice, lexical_search, load_text_documents,
 };
 
 #[derive(Debug, Parser)]
@@ -102,7 +107,7 @@ fn run(command: Commands) -> Result<(), String> {
         Commands::Status(args) => run_status(args),
         Commands::Query(_) => unimplemented_command("query"),
         Commands::Vsearch(_) => unimplemented_command("vsearch"),
-        Commands::Collection { .. } => unimplemented_command("collection"),
+        Commands::Collection { command } => run_collection(command),
         Commands::Update => unimplemented_command("update"),
         Commands::Embed => unimplemented_command("embed"),
         Commands::Cleanup => unimplemented_command("cleanup"),
@@ -110,10 +115,10 @@ fn run(command: Commands) -> Result<(), String> {
 }
 
 fn run_search(args: SearchArgs) -> Result<(), String> {
-    let documents = load_corpus(&args.corpus)?;
-    let path_formatter = PathFormatter::new(&documents, args.corpus.collection.as_deref());
+    let loaded = load_corpus(&args.corpus, None)?;
+    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let hits = lexical_search(
-        &documents,
+        &loaded.documents,
         &SearchRequest::new(SearchMode::Search, args.query).with_limit(args.limit),
     )
     .map_err(|error| error.to_string())?;
@@ -130,10 +135,13 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
 }
 
 fn run_get(args: GetArgs) -> Result<(), String> {
-    let documents = load_corpus(&args.corpus)?;
-    let path_formatter = PathFormatter::new(&documents, args.corpus.collection.as_deref());
-    let slice =
-        get_slice(&documents, &args.target, args.lines).map_err(|error| error.to_string())?;
+    let loaded = load_corpus(
+        &args.corpus,
+        collection_name_from_target(&args.target).as_deref(),
+    )?;
+    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
+    let slice = get_slice(&loaded.documents, &args.target, args.lines)
+        .map_err(|error| error.to_string())?;
     let slice = path_formatter.rewrite_slice(slice);
 
     println!(
@@ -144,12 +152,15 @@ fn run_get(args: GetArgs) -> Result<(), String> {
 }
 
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
-    let documents = load_corpus(&args.corpus)?;
-    let path_formatter = PathFormatter::new(&documents, args.corpus.collection.as_deref());
     let targets = expand_multi_get_targets(&args.targets);
+    let loaded = load_corpus(
+        &args.corpus,
+        collection_name_from_targets(&targets)?.as_deref(),
+    )?;
+    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let slices = targets
         .iter()
-        .map(|target| get_slice(&documents, target, args.lines))
+        .map(|target| get_slice(&loaded.documents, target, args.lines))
         .collect::<smart_query_core::Result<Vec<_>>>()
         .map_err(|error| error.to_string())?
         .into_iter()
@@ -187,9 +198,10 @@ fn expand_multi_get_targets(targets: &[String]) -> Vec<String> {
 }
 
 fn run_ls(args: CorpusArgs) -> Result<(), String> {
-    let documents = load_corpus(&args)?;
-    let path_formatter = PathFormatter::new(&documents, args.collection.as_deref());
-    let mut paths = documents
+    let loaded = load_corpus(&args, None)?;
+    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
+    let mut paths = loaded
+        .documents
         .iter()
         .map(|document| path_formatter.display_document_path(document))
         .collect::<Vec<_>>();
@@ -203,21 +215,31 @@ fn run_ls(args: CorpusArgs) -> Result<(), String> {
 }
 
 fn run_status(args: CorpusArgs) -> Result<(), String> {
-    let documents = load_corpus(&args)?;
-    let stats = corpus_stats(&documents);
-    let qmd_uri_prefix = args
-        .collection
+    let loaded = load_corpus(&args, None)?;
+    let stats = corpus_stats(&loaded.documents);
+    let collection_name = loaded.collection_name().map(str::to_owned);
+    let qmd_uri_prefix = collection_name
         .as_ref()
         .map(|collection| format!("qmd://{collection}/"));
+    let collection_root = loaded
+        .collection
+        .as_ref()
+        .map(|collection| &collection.root);
+    let display_root = loaded
+        .collection
+        .as_ref()
+        .map(|collection| &collection.display_root);
 
     let status = serde_json::json!({
-        "corpus_root": args.corpus_root,
-        "collection": args.collection,
+        "corpus_root": loaded.corpus_root,
+        "collection": collection_name,
+        "collection_root": collection_root,
+        "display_root": display_root,
         "qmd_uri_prefix": qmd_uri_prefix,
         "document_count": stats.document_count,
         "total_lines": stats.total_lines,
-        "implemented_commands": ["search", "get", "multi-get", "ls", "status"],
-        "scaffold_commands": ["query", "vsearch", "collection", "update", "embed", "cleanup"],
+        "implemented_commands": ["search", "get", "multi-get", "collection", "ls", "status"],
+        "scaffold_commands": ["query", "vsearch", "update", "embed", "cleanup"],
     });
 
     println!(
@@ -227,11 +249,171 @@ fn run_status(args: CorpusArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn load_corpus(args: &CorpusArgs) -> Result<Vec<smart_query_core::TextDocument>, String> {
+fn run_collection(command: CollectionCommands) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
-    let corpus_root = cwd.join(&args.corpus_root);
+    let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
 
-    load_text_documents(corpus_root, cwd).map_err(|error| error.to_string())
+    match command {
+        CollectionCommands::Add { name, path } => {
+            let record = registry
+                .add(name, PathBuf::from(path), PathBuf::from("."))
+                .map_err(|error| error.to_string())?;
+            registry.save().map_err(|error| error.to_string())?;
+            print_collection_record(&cwd, &record)?;
+        }
+        CollectionCommands::Remove { name } => {
+            let record = registry.remove(&name).map_err(|error| error.to_string())?;
+            registry.save().map_err(|error| error.to_string())?;
+            print_collection_record(&cwd, &record)?;
+        }
+        CollectionCommands::Rename { from, to } => {
+            let record = registry
+                .rename(&from, to)
+                .map_err(|error| error.to_string())?;
+            registry.save().map_err(|error| error.to_string())?;
+            print_collection_record(&cwd, &record)?;
+        }
+        CollectionCommands::Show { name } => {
+            let record = registry.show(&name).map_err(|error| error.to_string())?;
+            print_collection_record(&cwd, &record)?;
+        }
+        CollectionCommands::List => {
+            let payload = registry
+                .list()
+                .iter()
+                .map(|record| collection_record_json(&cwd, record))
+                .collect::<Vec<_>>();
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&payload).map_err(|error| error.to_string())?
+            );
+        }
+    }
+
+    Ok(())
+}
+
+fn print_collection_record(repo_root: &Path, record: &CollectionRecord) -> Result<(), String> {
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&collection_record_json(repo_root, record))
+            .map_err(|error| error.to_string())?
+    );
+
+    Ok(())
+}
+
+fn collection_record_json(repo_root: &Path, record: &CollectionRecord) -> serde_json::Value {
+    let resolved_root = resolve_record_path(repo_root, &record.root);
+    let resolved_display_root = resolve_record_path(repo_root, &record.display_root);
+
+    serde_json::json!({
+        "name": record.name,
+        "root": record.root,
+        "display_root": record.display_root,
+        "resolved_root": resolved_root,
+        "resolved_display_root": resolved_display_root,
+        "qmd_uri_prefix": format!("qmd://{}/", record.name),
+    })
+}
+
+fn resolve_record_path(repo_root: &Path, path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        repo_root.join(path)
+    }
+}
+
+fn load_corpus(
+    args: &CorpusArgs,
+    inferred_collection: Option<&str>,
+) -> Result<LoadedCorpus, String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    load_corpus_from(&cwd, args, inferred_collection)
+}
+
+fn load_corpus_from(
+    cwd: &Path,
+    args: &CorpusArgs,
+    inferred_collection: Option<&str>,
+) -> Result<LoadedCorpus, String> {
+    let collection_name = select_collection_name(args.collection.as_deref(), inferred_collection)?;
+
+    let (corpus_root, display_root, collection) = match collection_name.as_deref() {
+        Some(name) => {
+            let resolved = CollectionRegistry::load(cwd)
+                .map_err(|error| error.to_string())?
+                .resolve(name)
+                .map_err(|error| error.to_string())?;
+            (
+                resolved.root.clone(),
+                resolved.display_root.clone(),
+                Some(resolved),
+            )
+        }
+        None => (cwd.join(&args.corpus_root), cwd.to_path_buf(), None),
+    };
+
+    let documents =
+        load_text_documents(&corpus_root, &display_root).map_err(|error| error.to_string())?;
+
+    Ok(LoadedCorpus {
+        documents,
+        corpus_root,
+        collection,
+    })
+}
+
+fn select_collection_name(
+    explicit: Option<&str>,
+    inferred: Option<&str>,
+) -> Result<Option<String>, String> {
+    match (explicit, inferred) {
+        (Some(explicit), Some(inferred)) if explicit != inferred => Err(format!(
+            "target collection `{inferred}` does not match --collection `{explicit}`"
+        )),
+        (Some(explicit), _) => Ok(Some(explicit.to_owned())),
+        (None, Some(inferred)) => Ok(Some(inferred.to_owned())),
+        (None, None) => Ok(None),
+    }
+}
+
+fn collection_name_from_targets(targets: &[String]) -> Result<Option<String>, String> {
+    let collections = targets
+        .iter()
+        .filter_map(|target| collection_name_from_target(target))
+        .collect::<BTreeSet<_>>();
+
+    if collections.len() > 1 {
+        return Err(format!(
+            "smart-query currently supports one collection per command, but received {}",
+            collections.into_iter().collect::<Vec<_>>().join(", ")
+        ));
+    }
+
+    Ok(collections.into_iter().next())
+}
+
+fn collection_name_from_target(target: &str) -> Option<String> {
+    target
+        .strip_prefix("qmd://")
+        .and_then(|rest| rest.split_once('/'))
+        .map(|(collection, _)| collection.to_owned())
+}
+
+struct LoadedCorpus {
+    documents: Vec<smart_query_core::TextDocument>,
+    corpus_root: PathBuf,
+    collection: Option<ResolvedCollection>,
+}
+
+impl LoadedCorpus {
+    fn collection_name(&self) -> Option<&str> {
+        self.collection
+            .as_ref()
+            .map(|collection| collection.name.as_str())
+    }
 }
 
 struct PathFormatter {
@@ -306,9 +488,16 @@ fn unimplemented_command(command_name: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::{fs, path::Path};
+
+    use tempfile::tempdir;
+
     use smart_query_core::TextDocument;
 
-    use super::{PathFormatter, expand_multi_get_targets};
+    use super::{
+        CorpusArgs, PathFormatter, collection_name_from_target, collection_name_from_targets,
+        expand_multi_get_targets, load_corpus_from,
+    };
 
     #[test]
     fn multi_get_accepts_repeated_and_comma_separated_targets() {
@@ -343,6 +532,72 @@ mod tests {
         assert_eq!(
             formatter.display_path("fixtures/corpus/memory-notes.md"),
             "qmd://sq-fixtures/memory-notes.md"
+        );
+    }
+
+    #[test]
+    fn qmd_targets_infer_collection_name() {
+        assert_eq!(
+            collection_name_from_target("qmd://sq-fixtures/memory-notes.md:3"),
+            Some("sq-fixtures".to_owned())
+        );
+        assert_eq!(
+            collection_name_from_target("fixtures/corpus/memory-notes.md"),
+            None
+        );
+    }
+
+    #[test]
+    fn multi_get_rejects_mixed_qmd_collections() {
+        let targets = vec![
+            "qmd://alpha/one.md".to_owned(),
+            "qmd://beta/two.md".to_owned(),
+        ];
+
+        let error = collection_name_from_targets(&targets).unwrap_err();
+        assert!(error.contains("one collection per command"));
+    }
+
+    #[test]
+    fn registered_collection_overrides_corpus_root_loading() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrust\n",
+        )
+        .unwrap();
+        fs::create_dir_all(repo.path().join("state")).unwrap();
+        fs::write(
+            repo.path().join("state/collections.json"),
+            r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": "."
+    }
+  ]
+}
+"#,
+        )
+        .unwrap();
+
+        let loaded = load_corpus_from(
+            repo.path(),
+            &CorpusArgs {
+                corpus_root: Path::new("does/not/matter").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(loaded.collection_name(), Some("sq-fixtures"));
+        assert_eq!(loaded.documents.len(), 1);
+        assert_eq!(
+            loaded.documents[0].path().display().to_string(),
+            "fixtures/corpus/memory-notes.md"
         );
     }
 }

@@ -24,6 +24,16 @@ pub enum SmartQueryError {
     InvalidTargetReference(String),
     #[error("document not found in corpus: {path}")]
     DocumentNotFound { path: String },
+    #[error("collection already exists: {name}")]
+    CollectionAlreadyExists { name: String },
+    #[error("collection not found: {name}")]
+    CollectionNotFound { name: String },
+    #[error("collection registry at {path:?} is invalid: {source}")]
+    InvalidRegistryState {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, SmartQueryError>;

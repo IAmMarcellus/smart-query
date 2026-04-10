@@ -37,3 +37,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - `get` and `multi-get` now resolve `qmd://<collection>/<file>` targets on the current fixture corpus.
     - Implemented-command outputs can now emit qmd-style URIs when `--collection` is provided.
     - The main remaining compatibility gaps on the runnable subset are metadata-backed collection lifecycle, glob-style `multi-get`, and qmd-like default human outputs.
+- Builder collection-registry follow-up (09:15 UTC):
+  - Re-ran `cargo fmt --all` and `make check`; the workspace is still green.
+  - `cargo test --workspace` now passes 16 tests after adding collection-registry coverage in core and CLI.
+  - Live smart-query smoke checks now pass for `collection add`, `collection list`, `get qmd://sq-fixtures/...` without `--collection`, and `status --collection sq-fixtures`.
+  - Fresh parity findings:
+    - qmd-style addressing on the runnable subset is now backed by a real registry file in `state/collections.json`.
+    - `collection add/list/remove/show/rename` now exist, but the registry still lacks qmd-like health/index metadata.
+    - The main remaining compatibility gaps on the runnable subset are default human output parity, glob-style `multi-get`, and `update` semantics.

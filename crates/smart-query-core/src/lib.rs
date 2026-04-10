@@ -1,9 +1,11 @@
+pub mod collection;
 pub mod corpus;
 pub mod error;
 pub mod query;
 pub mod result;
 pub mod retrieval;
 
+pub use crate::collection::{CollectionRecord, CollectionRegistry, ResolvedCollection};
 pub use crate::corpus::{LineMap, TextDocument, load_text_documents};
 pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{MVP_COMMANDS, SearchMode, SearchRequest};

@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-optional-qmd-uri-addressing
+- current_stage: fixture-backed-lexical-slice-with-registered-collection-addressing
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -21,7 +21,7 @@
   - The initial codebase should prove path/line/snippet trust before hybrid retrieval complexity lands.
   - A tiny deterministic corpus is acceptable for the first runnable slice, but it is no longer enough evidence for parity claims.
   - qmd-style collection URI addressing and output behavior matter for target workflows, not just command names.
-  - The current qmd-style URI behavior is still a temporary CLI-level shim until collection metadata exists.
+  - Registered collections now provide the source of truth for qmd-style URI resolution on the runnable command subset.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -66,21 +66,22 @@
   - docs/TODO_PRIORITIZED.md
   - logs/TESTING_LOG.md
   - logs/WORKLOG.md
+  - state/collections.json
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "make check && cargo run -q -p smart-query-cli -- multi-get 'qmd://sq-fixtures/memory-notes.md,qmd://sq-fixtures/release-checklist.md' -l 2 --md --collection sq-fixtures"
+- next_command: "make check && cargo run -q -p smart-query-cli -- collection list && cargo run -q -p smart-query-cli -- get qmd://sq-fixtures/memory-notes.md:3 -l 2"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now understands qmd-style URI targets on the current corpus, and the implemented commands can emit qmd-style URIs when a collection name is supplied.
+Rust quality gates remain green, the fixture-backed retrieval slice now resolves qmd-style URI targets through a real collection registry, and the implemented command subset can prove lifecycle-backed addressing against a registered `sq-fixtures` collection.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
 - whether line-based hits remain the right first chunking strategy once the corpus grows
 - exact compatibility surface required for the target OpenMem workflows beyond the frozen MVP matrix
-- what persistent collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly
+- what richer collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly
 - how closely the default CLI output should mimic qmd before introducing optional smart-query-native formats
 
 ## Decision needed

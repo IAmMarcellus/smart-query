@@ -1,0 +1,9 @@
+{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": "."
+    }
+  ]
+}
