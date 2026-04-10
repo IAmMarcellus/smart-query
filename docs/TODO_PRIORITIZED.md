@@ -3,9 +3,9 @@
 ## NOW
 1. **Tighten `search` parity on the runnable subset**
    - `search` now defaults to qmd-like human result blocks and emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json` while preserving raw `source`, `score`, `hit_source`, and `raw_snippet`; keep narrowing the remaining drift instead of reopening the contract decision.
-   - Expand the live qmd side-by-side harness beyond the single top-hit trust case. The fixture corpus now also has two-hit `line mapping` contract coverage, so the next drift to tighten is score semantics, ranking/order behavior, and the remaining human-output score-display drift.
-   - The next concrete `search` drift is score semantics, ranking/order behavior, and whether the human path should grow a qmd-like percent score presentation without hiding the raw retrieval evidence.
-   - Keep search-path, docid/title/snippet, and line-mapping regressions green while this contract tightens.
+   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits, and the current tied-hit ordering on that fixture query.
+   - The next concrete `search` drift is score semantics and human score presentation, especially whether smart-query should expose a qmd-like percent view without hiding raw retrieval evidence.
+   - Keep the corrected line-mapping smoke fixture plus search-path, docid/title/snippet, and ordering regressions green while this contract tightens.
 
 2. **Deepen lifecycle and index-health metadata on top of the registry-backed `update` path**
    - `update` now persists scan summaries plus per-file metadata snapshots in `state/collections.json`.

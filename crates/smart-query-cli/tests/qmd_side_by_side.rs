@@ -298,6 +298,42 @@ fn search_line_mapping_query_matches_live_qmd_hit_contracts() -> Result<(), Stri
     Ok(())
 }
 
+#[test]
+fn search_line_mapping_query_matches_live_qmd_ordering() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock().lock().unwrap();
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd(
+        harness.path(),
+        &["search", "line mapping", &harness.collection_name, "--json"],
+    )?;
+
+    let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+    let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+    assert_eq!(smart_query.len(), 2);
+    assert_eq!(smart_query, qmd);
+
+    Ok(())
+}
+
 fn qmd_available() -> bool {
     Command::new("qmd")
         .arg("--help")
@@ -548,31 +584,39 @@ fn parse_qmd_search(output: &str) -> Result<SearchContract, String> {
 }
 
 fn parse_smart_query_search_hits(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
+    let mut contracts = parse_smart_query_search_hits_in_order(output)?;
+    contracts.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(contracts)
+}
+
+fn parse_smart_query_search_hits_in_order(
+    output: &str,
+) -> Result<Vec<SearchHitKeyContract>, String> {
     let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
     let hits = value
         .as_array()
         .ok_or_else(|| "smart-query search output is not a JSON array".to_owned())?;
 
-    let mut contracts = hits
-        .iter()
+    hits.iter()
         .map(parse_smart_query_search_hit)
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()
+}
+
+fn parse_qmd_search_hits(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
+    let mut contracts = parse_qmd_search_hits_in_order(output)?;
     contracts.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(contracts)
 }
 
-fn parse_qmd_search_hits(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
+fn parse_qmd_search_hits_in_order(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
     let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
     let hits = value
         .as_array()
         .ok_or_else(|| "qmd search output is not a JSON array".to_owned())?;
 
-    let mut contracts = hits
-        .iter()
+    hits.iter()
         .map(parse_qmd_search_hit)
-        .collect::<Result<Vec<_>, _>>()?;
-    contracts.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok(contracts)
+        .collect::<Result<Vec<_>, _>>()
 }
 
 fn parse_smart_query_search_hit(hit: &Value) -> Result<SearchHitKeyContract, String> {

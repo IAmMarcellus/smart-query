@@ -51,3 +51,7 @@
 - Re-ran `cargo fmt --all`, targeted qmd side-by-side search coverage, targeted CLI unit coverage for the new search contract, live `smart-query search trust --collection sq-fixtures --json`, and full `make check`; all passed and the workspace now has 34 passing tests.
 - Expanded the live qmd search harness beyond the single trust query by adding a second `line mapping` side-by-side test that locks both fixture hits by `docid`, qmd URI path, title, and exact snippet text while intentionally leaving score and ranking-order drift visible as the next narrowing target.
 - Re-ran `cargo fmt --all`, targeted live qmd search tests for both queries, live `smart-query search "line mapping" --collection sq-fixtures --json`, and full `make check`; all passed and the workspace now has 35 passing tests.
+- Tightened the current `line mapping` search-order drift by simplifying the coarse lexical scorer so equal-coverage hits collapse into the same score bucket and deterministic path/line tie-breaking now matches live qmd on the fixture corpus.
+- Corrected the deterministic smoke fixture so the `line mapping` query now expects the qmd-ordered `memory-notes.md` hit first instead of preserving stale pre-parity ordering.
+- Added a live qmd-backed ordering test for the tied `line mapping` query plus a core regression test for equal-score path/line tie-breaking.
+- Re-ran `cargo fmt --all`, targeted core and live qmd ordering tests, manual qmd-vs-smart-query `search "line mapping"` comparisons, and full `make check`; all passed and the workspace now has 39 passing tests.

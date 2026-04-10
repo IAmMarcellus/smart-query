@@ -114,8 +114,12 @@ fn lexical_line_score(line: &str, query_terms: &[String]) -> Option<f32> {
         return None;
     }
 
-    let density = matched_terms as f32 / token_set.len().max(1) as f32;
-    Some((matched_terms as f32 * 100.0) + (exact_occurrences as f32 * 10.0) + density)
+    // Keep the first lexical scorer coarse and deterministic.
+    // A density bonus made tiny fixture queries drift from qmd ordering by
+    // over-rewarding shorter lines even when the term coverage contract was the
+    // same. Until a fuller scorer lands, prefer exact coverage/occurrence score
+    // buckets and let compare_hits break ties consistently by path and line.
+    Some((matched_terms as f32 * 100.0) + (exact_occurrences as f32 * 10.0))
 }
 
 fn normalized_terms(input: &str) -> Vec<String> {
@@ -244,6 +248,24 @@ mod tests {
                 total_lines: 11,
             }
         );
+    }
+
+    #[test]
+    fn lexical_search_breaks_equal_scores_by_path_then_line() {
+        let documents = fixture_documents();
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "line mapping").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].score, hits[1].score);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/memory-notes.md");
+        assert_eq!(hits[0].source.start_line, 4);
+        assert_eq!(hits[1].source.path, "fixtures/corpus/release-checklist.md");
+        assert_eq!(hits[1].source.start_line, 4);
     }
 
     fn fixture_documents() -> Vec<crate::TextDocument> {

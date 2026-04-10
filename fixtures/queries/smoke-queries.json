@@ -11,7 +11,7 @@
     "name": "mapping-priority",
     "mode": "search",
     "query": "line mapping",
-    "expected_path": "fixtures/corpus/release-checklist.md",
+    "expected_path": "fixtures/corpus/memory-notes.md",
     "expected_start_line": 4,
     "expected_end_line": 4
   }

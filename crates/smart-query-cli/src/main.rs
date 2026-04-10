@@ -1679,7 +1679,7 @@ mod tests {
                     start_line: 4,
                     end_line: 4,
                 },
-                score: 220.22,
+                score: 220.0,
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
@@ -1689,7 +1689,7 @@ mod tests {
 
         assert!(output.contains("qmd://sq-fixtures/memory-notes.md:4 #b77865"));
         assert!(output.contains("Title: Memory Notes"));
-        assert!(output.contains("Score:  220.22 raw"));
+        assert!(output.contains("Score:  220.00 raw"));
         assert!(output.contains("@@ -3,3 @@ (2 before, 0 after)"));
     }
 
@@ -1706,7 +1706,7 @@ mod tests {
                     start_line: 4,
                     end_line: 4,
                 },
-                score: 220.22,
+                score: 220.0,
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
@@ -1716,7 +1716,7 @@ mod tests {
 
         assert!(output.contains("\"docid\": \"#b77865\""));
         assert!(output.contains("\"file\": \"qmd://sq-fixtures/memory-notes.md\""));
-        assert!(output.contains("\"score\": 220.22"));
+        assert!(output.contains("\"score\": 220.0"));
     }
 
     #[test]
