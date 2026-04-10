@@ -128,8 +128,8 @@
 - Re-ran targeted core retrieval tests, the new plural-query CLI unit coverage, the targeted expanded-corpus live qmd side-by-side harness, and full `make check`; all passed and the workspace now has 59 passing tests
 
 ## Next
-- Expand `search` parity evidence beyond the current trust plus `line mapping` fixture queries now that the structured score contract is much closer to qmd
-- Expand the deterministic corpus and regression coverage again, especially into broader inflection, snippet-selection, and multi-document ordering cases now that the four-file expanded parity corpus includes the first locked multi-document ordering case plus the first locked plural and canonical-only fallback-snippet cases
+- Tighten expanded-corpus `search` score calibration beyond the already-locked trust / `line mapping` fixture checks and the current ten-query four-file expanded-corpus contract
+- Expand deterministic corpus and regression coverage again, especially into broader inflection, snippet-selection, multi-document ordering, path-formatting, line-mapping, and glob-style `multi-get` cases beyond the current original-fixture plus four-file expanded-corpus evidence
 - Find and lock the next expanded-corpus score-stability or uncovered inflection/snippet-selection drift beyond `snippet`, `registries`, `matters`, and `summary`
 - Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
 - Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry

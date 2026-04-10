@@ -56,14 +56,14 @@
   - **Status**: resolved
   - **Next action**: keep the new regression green and probe for broader canonical-only inflection cases plus remaining score drift.
 
-- **Issue**: The current runnable retrieval slice is fixture-only and line-based.
-  - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
+- **Issue**: The current runnable retrieval slice is still fixture-scoped and line-based.
+  - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and broader-corpus evidence is still limited to fixture-style corpora.
   - **Evidence**: The current lexical engine still scans files directly and scores individual lines, but the deterministic parity evidence now includes both the original two-file fixture corpus and a new four-file expanded parity corpus under `fixtures/corpus-expanded`.
   - **Status**: open
   - **Next action**: add broader multi-document and lifecycle/output cases on top of the expanded corpus, then decide the next chunking step before hybrid retrieval lands.
 
 - **Issue**: Side-by-side qmd compatibility coverage is still partial.
-  - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a small fixture corpus and the current live harness is still stricter for some commands than others.
+  - **Impact**: “match or beat QMD” is more testable now, but most automated evidence is still concentrated in the original fixture corpus plus a small expanded-corpus search set, and the current live harness is still stricter for some commands than others.
   - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, default-output score percents, and JSON score drift within 0.01 on the original fixture corpus, plus ten expanded-corpus queries on the new four-file parity corpus, including the explicit multi-document `snippet` ordering case plus the explicit `registries`, `matters`, and `summary` inflection/snippet-selection cases. There is still no benchmark corpus, and broader inflection/snippet-selection plus multi-document ordering parity is still only partially locked.
   - **Status**: open
   - **Next action**: keep the new expanded-corpus search harness green and widen it again into additional inflection/snippet-selection and multi-document ordering coverage.
