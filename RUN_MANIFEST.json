@@ -1,0 +1,70 @@
+{
+  "project_name": "smart-query",
+  "execution_mode": "autonomous-build",
+  "project_root": "/home/marcellus/.openclaw/workspace/repos/memory-projects/smart-query",
+  "memory_system": {
+    "canonical_files": [
+      "docs/MEMORY_SYSTEM.md",
+      "docs/PROJECT_MEMORY.md",
+      "docs/DECISIONS.md",
+      "docs/OPEN_QUESTIONS.md",
+      "docs/TODO_PRIORITIZED.md",
+      "docs/BUGS_AND_ISSUES.md",
+      "docs/BUILD_QUALITY_NOTES.md",
+      "docs/FEATURE_PARITY.md",
+      "docs/STATUS.md",
+      "docs/PIPELINE_RUN.md",
+      "logs/WORKLOG.md",
+      "logs/TESTING_LOG.md",
+      "state/project_state.json"
+    ],
+    "append_only_logs": [
+      "logs/WORKLOG.md",
+      "logs/TESTING_LOG.md"
+    ],
+    "machine_state": "state/project_state.json"
+  },
+  "lanes": {
+    "builder": {
+      "goal": "Make concrete implementation progress on patched OpenClaw backend support and smart-query retrieval code.",
+      "must_update": [
+        "docs/TODO_PRIORITIZED.md",
+        "docs/STATUS.md",
+        "docs/PIPELINE_RUN.md",
+        "logs/WORKLOG.md",
+        "state/project_state.json"
+      ]
+    },
+    "memory_management": {
+      "goal": "Consolidate durable project memory and keep project understanding coherent across autonomous runs.",
+      "must_update": [
+        "docs/PROJECT_MEMORY.md",
+        "docs/DECISIONS.md",
+        "docs/OPEN_QUESTIONS.md",
+        "docs/BUILD_QUALITY_NOTES.md",
+        "docs/BUGS_AND_ISSUES.md",
+        "docs/FEATURE_PARITY.md",
+        "state/project_state.json"
+      ]
+    },
+    "testing_review": {
+      "goal": "Test the project, enforce modern Rust standards, and drive parity with the current QMD feature set.",
+      "must_update": [
+        "docs/FEATURE_PARITY.md",
+        "docs/BUILD_QUALITY_NOTES.md",
+        "docs/BUGS_AND_ISSUES.md",
+        "docs/STATUS.md",
+        "docs/TODO_PRIORITIZED.md",
+        "logs/TESTING_LOG.md",
+        "state/project_state.json"
+      ]
+    }
+  },
+  "guardrails": [
+    "Preserve raw retrieval trust.",
+    "Keep smart-query focused on retrieval, not modeled memory.",
+    "Track feature parity explicitly against the current QMD project.",
+    "Follow modern Rust development practices.",
+    "Make focused local git commits when files change."
+  ]
+}

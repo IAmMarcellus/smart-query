@@ -24,6 +24,7 @@
   - OpenMem imports smart-query directly.
   - patched OpenClaw `memory-core` stays active above OpenMem, preserving dreaming.
   - smart-query must preserve the raw retrieval behaviors users and agents rely on.
+  - smart-query now uses a dedicated project-memory system with canonical markdown memory files, append-only logs, and `state/project_state.json`.
 - artifacts_written:
   - README.md
   - docs/PRD.md
@@ -35,7 +36,7 @@
   - docs/PIPELINE_RUN.md
 - blockers:
   - none
-- next_command: "Create the Rust workspace scaffold and implement corpus scanning plus lexical retrieval with qmd-compatible raw result formatting."
+- next_command: "Patch OpenClaw memory-core for pluggable backends, then create the Rust workspace scaffold and implement corpus scanning plus lexical retrieval with qmd-compatible raw result formatting."
 - bus_last_seq: none
 - bus_last_event_type: none
 

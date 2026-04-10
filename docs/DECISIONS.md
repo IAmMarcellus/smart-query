@@ -1,0 +1,21 @@
+# Decisions
+
+## 2026-04-10 — Build smart-query as a standalone Rust retrieval engine
+- smart-query is the Rust rewrite and replacement for QMD.
+- It remains independently useful as a retrieval product, not just an internal library.
+
+## 2026-04-10 — Keep retrieval and modeled memory separate
+- smart-query owns retrieval only.
+- OpenMem owns user/agent/relationship modeling and unified response composition.
+
+## 2026-04-10 — Patch OpenClaw memory-core first
+- The first implementation step for the broader stack is to fork and patch OpenClaw so `memory-core` supports pluggable backends.
+- This preserves dreaming and memory orchestration while allowing OpenMem to become a backend.
+
+## 2026-04-10 — smart-query is the raw retrieval substrate for OpenMem
+- OpenMem imports smart-query directly.
+- OpenClaw agents should keep getting trustworthy raw retrieval through smart-query even when OpenMem augments results.
+
+## 2026-04-10 — Preserve qmd-compatible result behavior where it matters
+- The goal is not byte-for-byte cloning of QMD internals.
+- The goal is preserving the retrieval behavior contract users and agents depend on: good hits, good snippets, path and line mapping, and hybrid search quality.

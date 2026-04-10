@@ -1,0 +1,39 @@
+{
+  "projectName": "smart-query",
+  "memorySystemVersion": 1,
+  "currentStage": "planning-complete",
+  "currentFocus": [
+    "Patch OpenClaw memory-core for pluggable backends",
+    "Define the smart-query retrieval contract",
+    "Scaffold the Rust workspace"
+  ],
+  "nextPriority": "Create the patched OpenClaw backend contract and start the Rust workspace scaffold.",
+  "architecture": {
+    "retrievalEngine": "smart-query",
+    "modeledMemoryLayer": "OpenMem",
+    "openclawMemoryCorePatched": true,
+    "dreamingExpectedToRemainActive": true
+  },
+  "laneState": {
+    "builder": {
+      "status": "ready",
+      "lastRunAt": null,
+      "currentObjective": "Patch OpenClaw memory-core for pluggable backends and scaffold smart-query core retrieval work."
+    },
+    "memoryManagement": {
+      "status": "ready",
+      "lastRunAt": null,
+      "currentObjective": "Keep project memory, decisions, questions, parity, and quality notes in sync with actual work."
+    },
+    "testingReview": {
+      "status": "ready",
+      "lastRunAt": null,
+      "currentObjective": "Validate modern Rust quality, benchmark expectations, and parity versus current QMD behavior."
+    }
+  },
+  "parityStatus": {
+    "overall": "not-started",
+    "notes": "Parity tracking initialized; implementation not started yet."
+  },
+  "lastUpdated": "2026-04-10T04:01:00Z"
+}
