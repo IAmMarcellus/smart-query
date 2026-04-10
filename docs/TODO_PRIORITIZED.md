@@ -11,11 +11,10 @@
    - The next concrete `search` gap is broader evidence beyond those newly tightened named cases: widen coverage for additional second-decimal score-sensitive queries like `qmd evidence`, `aggregate registry health`, and `snapshot drift`, plus still-unlocked phrase-ordering and broader-corpus `multi-get` cases without regressing the locked probes.
    - Keep the corrected line-mapping smoke fixture, the best-hit-per-document / strongest-coverage regressions, the earlier-line tie-break regression, the plural-variant regressions, the canonical-only fallback-snippet behavior, and the expanded-corpus live qmd contract green while evidence broadens.
 
-2. **Broaden parity evidence beyond the current locked fixture and expanded-corpus cases**
-   - A four-file expanded parity corpus now exists for broader `search` comparisons (`memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`).
-   - The next gap is broader regression coverage for inflection handling, multi-document ordering, snippet selection, score calibration, path formatting, line mapping, and glob-style `multi-get` behavior beyond the current original-fixture evidence plus the eleven exact-hit and twenty-eight score-tolerance expanded-corpus probes.
-   - Live qmd and smart-query now both reject line-suffixed glob targets like `qmd://<collection>/*.md:2` as no-match patterns, so the remaining `multi-get` glob gap is broader corpus/output evidence, not extra smart-query-only expansion behavior.
-   - Keep the new mixed-corpus collection-loading regression green so registered `*.md` collections do not regress on ignored binary files while the corpus broadens.
+2. **Broaden non-search parity evidence on the expanded corpus**
+   - A four-file expanded parity corpus now exists for broader command-surface comparisons (`memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`).
+   - The next gap is broader regression coverage for path formatting, line mapping, and `multi-get --md` behavior beyond the current original-fixture evidence plus the already aligned line-suffixed glob no-match case.
+   - Keep the mixed-corpus collection-loading regression green so registered `*.md` collections do not regress on ignored binary files while the corpus broadens.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.
 
 3. **Keep the new aggregate registry-health summary and JSON contract green**

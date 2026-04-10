@@ -10,7 +10,7 @@
 - Which parts of the QMD CLI and result contract are required for the first usable migration target?
 - How closely should smart-query keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized `score` exist, especially around second-decimal stability on broader queries and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence?
 - What persistent collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly?
-- How strictly should smart-query align its glob-target semantics with qmd, especially around the current extra line-suffixed glob behavior?
+- How far should smart-query keep matching qmd's broader glob-target and `multi-get --md` formatting behavior now that plain glob selection and line-suffixed glob no-match semantics are aligned?
 - How much broader side-by-side evidence is enough before claiming meaningful parity outside the tiny deterministic fixture corpus?
 
 ## Integration shape
