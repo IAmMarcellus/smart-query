@@ -104,3 +104,8 @@
 - The broader expanded-corpus qmd parity pass now shows real cases like `matters` and `summary` where qmd still returns the right document after singular/plural normalization, but anchors the visible snippet at the document start when the exact query form never appears in that document.
 - smart-query should therefore treat “canonical-only” matches as a document-level compatibility fallback, not as proof that the canonicalized body line was the exact qmd-like snippet anchor.
 - This keeps the current deterministic lexical slice closer to live qmd on the expanded corpus while preserving the simpler line-based retrieval internals for now.
+
+## 2026-04-10 — Line-suffixed `multi-get` globs should follow qmd's no-match behavior
+- Live qmd treats targets like `qmd://<collection>/*.md:2` as no-match patterns instead of expanding them into per-file line-target lists.
+- smart-query should therefore reject those line-suffixed glob targets with the same `No files matched pattern: ...` behavior instead of preserving extra smart-query-only expansion semantics.
+- This keeps raw retrieval and compatibility behavior more trustworthy by avoiding a surprising non-qmd batch-target variant.

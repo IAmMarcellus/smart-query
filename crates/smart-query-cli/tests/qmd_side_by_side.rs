@@ -141,6 +141,35 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
 }
 
 #[test]
+fn multi_get_line_suffixed_glob_matches_live_qmd_no_match_behavior() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/*.md:2", harness.collection_name);
+    let smart_query_error =
+        run_smart_query_expect_failure(harness.path(), &["multi-get", "--md", &target, "-l", "4"])?;
+    let qmd_error =
+        run_qmd_expect_failure(harness.path(), &["multi-get", &target, "--md", "-l", "4"])?;
+
+    assert_eq!(smart_query_error, qmd_error);
+    assert_eq!(
+        smart_query_error,
+        format!("No files matched pattern: {target}")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -197,6 +226,8 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("summaries", 0.04),
     ("health", 0.03),
     ("aggregate registry health", 0.02),
+    ("aggregate registry", 0.01),
+    ("snapshot", 0.01),
     ("line mapping", 0.08),
     ("trust", 0.05),
     ("trustworthy retrieval", 0.03),
@@ -642,6 +673,42 @@ fn run_qmd(cwd: &Path, args: &[&str]) -> Result<String, String> {
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+fn run_smart_query_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new(env!("CARGO_BIN_EXE_smart-query"))
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+
+    if output.status.success() {
+        return Err(format!(
+            "smart-query command unexpectedly succeeded: {}\nstdout:\n{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout)
+        ));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+}
+
+fn run_qmd_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("qmd")
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+
+    if output.status.success() {
+        return Err(format!(
+            "qmd command unexpectedly succeeded: {}\nstdout:\n{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout)
+        ));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stderr).trim().to_owned())
 }
 
 fn copy_fixture_corpus(target_root: &Path, fixture_dir: &str) -> Result<(), String> {

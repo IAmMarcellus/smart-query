@@ -311,10 +311,7 @@ fn resolve_multi_get_targets(
             .collect::<Vec<_>>();
 
         if matches.is_empty() {
-            return Err(format!(
-                "multi-get pattern `{}` matched no documents",
-                reference.raw_path()
-            ));
+            return Err(format!("No files matched pattern: {}", target));
         }
 
         resolved.extend(matches);
@@ -430,7 +427,13 @@ fn estimate_search_score(
         .unwrap_or_default();
 
     let score = if query_terms.len() == 1 {
-        estimate_single_term_score(&query_terms[0], document, &title_tokens, &corpus_tokens)
+        estimate_single_term_score(
+            &query_terms[0],
+            document,
+            &title_tokens,
+            &corpus_tokens,
+            best_line,
+        )
     } else {
         estimate_multi_term_score(&query_terms, &best_line_tokens, best_line, &corpus_tokens)
     };
@@ -443,6 +446,7 @@ fn estimate_single_term_score(
     document: &TextDocument,
     title_tokens: &[String],
     corpus_tokens: &[Vec<String>],
+    best_line: usize,
 ) -> f32 {
     let mut score: f32 = 0.84;
     let raw_title_tokens = extract_markdown_title(document.text())
@@ -454,12 +458,15 @@ fn estimate_single_term_score(
         .skip(1)
         .flat_map(raw_display_tokens)
         .collect::<Vec<_>>();
-    let canonical_body_tokens = document
-        .text()
-        .lines()
-        .skip(1)
-        .flat_map(display_tokens)
+    let body_lines = document.text().lines().skip(1).collect::<Vec<_>>();
+    let canonical_body_tokens = body_lines
+        .iter()
+        .flat_map(|line| display_tokens(line))
         .collect::<Vec<_>>();
+    let nonempty_body_line_count = body_lines
+        .iter()
+        .filter(|line| !line.trim().is_empty())
+        .count();
     let raw_exact_in_title = raw_title_tokens.iter().any(|token| token == term);
     let raw_exact_in_body = raw_body_tokens.iter().any(|token| token == term);
     let canonical_exact_in_title = title_tokens.iter().any(|token| token == term);
@@ -492,6 +499,9 @@ fn estimate_single_term_score(
     }
     if corpus_size <= 2 {
         score += 0.02;
+    }
+    if raw_exact_in_body && !raw_exact_in_title && nonempty_body_line_count <= 2 && best_line >= 4 {
+        score -= 0.03;
     }
 
     score.clamp(0.0, 1.0)
@@ -563,6 +573,15 @@ fn two_term_position_adjustment(
     let min_position = positions.iter().copied().min().unwrap_or(0);
     let max_position = positions.iter().copied().max().unwrap_or(0);
     let spread = max_position.saturating_sub(min_position);
+
+    if spread <= 1
+        && min_position == 0
+        && best_line <= 3
+        && best_line_tokens.len() <= 7
+        && query_terms.iter().all(|term| term.len() >= 5)
+    {
+        return 0.03;
+    }
 
     if spread <= 1 && min_position <= 1 && best_line <= 3 && best_line_tokens.len() >= 8 {
         return 0.02;
@@ -1899,11 +1918,17 @@ struct ParsedTargetReference {
     qmd_collection: Option<String>,
 }
 
+fn contains_glob_pattern(path: &str) -> bool {
+    path.contains('*') || path.contains('?') || path.contains('[')
+}
+
 impl ParsedTargetReference {
     fn parse(target: &str) -> Result<Self, String> {
         let (raw_path, start_line) = match target.rsplit_once(':') {
             Some((path, line_text))
-                if !path.is_empty() && line_text.chars().all(|ch| ch.is_ascii_digit()) =>
+                if !path.is_empty()
+                    && line_text.chars().all(|ch| ch.is_ascii_digit())
+                    && !contains_glob_pattern(path) =>
             {
                 let start_line = line_text.parse::<usize>().map_err(|error| {
                     format!("invalid multi-get line reference `{target}`: {error}")
@@ -1942,9 +1967,7 @@ impl ParsedTargetReference {
     }
 
     fn is_glob(&self) -> bool {
-        self.match_path.contains('*')
-            || self.match_path.contains('?')
-            || self.match_path.contains('[')
+        contains_glob_pattern(&self.match_path)
     }
 
     fn matches_document(
@@ -2386,7 +2409,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_get_expands_glob_targets_for_registered_collections() {
+    fn multi_get_expands_plain_glob_targets_for_registered_collections() {
         let documents = vec![
             TextDocument::new_with_collection_path(
                 "fixtures/corpus/memory-notes.md",
@@ -2402,7 +2425,7 @@ mod tests {
 
         let targets = resolve_multi_get_targets(
             &documents,
-            &["qmd://sq-fixtures/*.md:2".to_owned()],
+            &["qmd://sq-fixtures/*.md".to_owned()],
             Some("sq-fixtures"),
         )
         .unwrap();
@@ -2410,10 +2433,35 @@ mod tests {
         assert_eq!(
             targets,
             vec![
-                "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
-                "qmd://sq-fixtures/release-checklist.md:2".to_owned(),
+                "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                "qmd://sq-fixtures/release-checklist.md".to_owned(),
             ]
         );
+    }
+
+    #[test]
+    fn multi_get_rejects_line_suffixed_glob_targets_for_registered_collections() {
+        let documents = vec![
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/memory-notes.md",
+                "memory-notes.md",
+                "# Memory Notes\ntrust\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/release-checklist.md",
+                "release-checklist.md",
+                "# Release Checklist\nship\n",
+            ),
+        ];
+
+        let error = resolve_multi_get_targets(
+            &documents,
+            &["qmd://sq-fixtures/*.md:2".to_owned()],
+            Some("sq-fixtures"),
+        )
+        .unwrap_err();
+
+        assert!(error.contains("No files matched pattern: qmd://sq-fixtures/*.md:2"));
     }
 
     #[test]
@@ -2589,6 +2637,14 @@ mod tests {
         assert_eq!(
             estimate_search_score("aggregate registry health", &documents, &documents[3], 3),
             0.96
+        );
+        assert_eq!(
+            estimate_search_score("aggregate registry", &documents, &documents[3], 3),
+            0.94
+        );
+        assert_eq!(
+            estimate_search_score("snapshot", &documents, &documents[3], 4),
+            0.88
         );
         assert_eq!(
             estimate_search_score("deterministic corpus", &documents, &documents[2], 3),
