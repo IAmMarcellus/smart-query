@@ -9,6 +9,7 @@
 - Which parts of the QMD CLI and result contract are required for the first usable migration target?
 - How much structured query support should the MVP include immediately versus later?
 - How much of collections/context/update/embed behavior must exist for OpenMem integration to be credible?
+- Should `get` switch to qmd-like plain-text default output immediately, or should human-output changes stay behind an explicit formatting flag until the wider parity layer settles?
 - How closely should the default CLI output mimic qmd before introducing optional smart-query-native formats?
 - What persistent collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly?
 

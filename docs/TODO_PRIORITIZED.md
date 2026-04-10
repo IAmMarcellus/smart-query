@@ -1,10 +1,9 @@
 # Prioritized TODO
 
 ## NOW
-1. **Close the remaining output-parity gaps on the runnable command subset**
-   - Keep the new metadata-backed qmd URI support green for `get`, `multi-get`, search results, `ls`, and `status`.
+1. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
    - Narrow default-output drift for `get`, `multi-get`, `ls`, and `status`.
-   - Add regression coverage for qmd URI and glob-style `multi-get` inputs.
+   - Add regression coverage that keeps qmd URI resolution green while covering glob-style `multi-get` inputs.
    - Decide whether `get` should flip to qmd-like plain-text default output now or behind an explicit formatting flag.
 
 2. **Build a side-by-side compatibility harness**
@@ -15,10 +14,9 @@
 3. **Implement corpus lifecycle plumbing on top of the new collection registry**
    - Add `update` semantics for rescans.
    - Extend collection metadata with file/index state that can support richer `ls` and `status` output.
-   - Keep `collection add/list/remove/show/rename` covered with regression tests as the registry grows.
-   - Add broader corpus-scanning cases, snippet/line regression fixtures, and result-ordering tests once the ingestion/index boundary is explicit.
-   - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora.
-   - Keep path and line mapping trustworthy while broadening beyond the tiny fixture corpus.
+   - Keep `collection add/list/remove/show/rename/update` covered with regression tests as the registry grows.
+   - Define the next ingestion/index boundary, then add broader corpus-scanning, snippet/line, and result-ordering regression fixtures.
+   - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora while keeping path and line mapping trustworthy.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

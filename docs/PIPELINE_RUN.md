@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-registered-collection-addressing
+- current_stage: fixture-backed-lexical-slice-with-registered-collection-lifecycle-and-addressing
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -22,6 +22,7 @@
   - A tiny deterministic corpus is acceptable for the first runnable slice, but it is no longer enough evidence for parity claims.
   - qmd-style collection URI addressing and output behavior matter for target workflows, not just command names.
   - Registered collections now provide the source of truth for qmd-style URI resolution on the runnable command subset.
+  - Runnable collection lifecycle now exists, but richer file/index metadata and `update` semantics still need to land on top of that registry.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -70,12 +71,12 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "make check && cargo run -q -p smart-query-cli -- collection list && cargo run -q -p smart-query-cli -- get qmd://sq-fixtures/memory-notes.md:3 -l 2"
+- next_command: "make check && cargo run -q -p smart-query-cli -- status --collection sq-fixtures && cargo run -q -p smart-query-cli -- get qmd://sq-fixtures/memory-notes.md:3 -l 2"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now resolves qmd-style URI targets through a real collection registry, and the implemented command subset can prove lifecycle-backed addressing against a registered `sq-fixtures` collection.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, and the implemented command subset can prove lifecycle-backed addressing against a registered `sq-fixtures` collection.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP

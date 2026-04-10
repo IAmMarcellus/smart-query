@@ -21,3 +21,4 @@
 - Added a real collection registry in `state/collections.json` plus core lifecycle helpers for add/show/list/rename/remove.
 - Implemented runnable `smart-query collection ...` commands and switched CLI collection loading from a temporary shim to registry-backed resolution.
 - Live-verified `collection add`, `collection list`, `get qmd://sq-fixtures/...` without `--collection`, and `status --collection sq-fixtures`; `make check` stayed green.
+- Memory-management pass reconciled the durable docs and machine state around the new registry-backed collection lifecycle/addressing reality, tightened the parity backlog toward output + metadata gaps, and promoted runnable qmd-style URI addressing from a partial gap to an evidenced feature on the implemented subset.

@@ -70,10 +70,10 @@ Legend:
   - smart-query status: command surface scaffolded, no functional implementation.
 
 ## Addressing and output compatibility
-- [~] qmd-style `qmd://collection/file` addressing
+- [x] qmd-style `qmd://collection/file` addressing on the runnable subset
   - QMD baseline: used consistently across `ls`, `get`, `multi-get`, and search results.
-  - smart-query status: input/output URI behavior now works through stored collection metadata for the current corpus.
-  - remaining gaps: no persistent index/file-state metadata and no drop-in parity yet for broader workflows.
+  - smart-query status: input/output URI behavior now works through stored collection metadata for `ls`, `search`, `get`, `multi-get`, and `status` on the current corpus.
+  - remaining gaps: broader lifecycle, file-state, and human-output parity gaps still remain elsewhere.
 - [x] comma-separated `multi-get` target lists
   - QMD baseline: supported.
   - smart-query status: supported for bare paths and qmd URI lists.
@@ -104,7 +104,7 @@ Legend:
 - [ ] competitive ranking quality on representative memory queries
   - Status: still unproven until smart-query has broader fixtures, collection-aware search, and side-by-side qmd comparisons beyond the tiny corpus.
 - [ ] no obvious regression versus QMD on target workflows
-  - Status: still false for lifecycle/default-output parity. The current implementation is more compatible than before, but not yet drop-in compatible for workflows that depend on real collection metadata, lifecycle commands, or qmd-like human outputs.
+  - Status: still false for lifecycle/default-output parity. The current implementation is more compatible than before, but not yet drop-in compatible for workflows that depend on richer collection metadata, `update` behavior, or qmd-like human outputs.
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.

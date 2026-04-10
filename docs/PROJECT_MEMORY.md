@@ -21,12 +21,12 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 - the feature surface is at least on par with the original QMD project for the targeted workflows
 
 ## Current stage
-The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates.
+The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, and registry-backed qmd-style addressing on the runnable command subset.
 
 ## Current focus
-1. Close qmd-style URI addressing and default-output parity gaps on the runnable command subset.
+1. Close default-output and richer lifecycle/status metadata parity gaps on the runnable command subset.
 2. Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus.
-3. Add collection metadata and update plumbing before broadening the corpus much further.
+3. Add richer collection metadata and `update` plumbing before broadening the corpus much further.
 
 ## Initial implementation priorities
 - corpus scanning
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the fixture-backed lexical slice into a broader partial parity layer by adding qmd-style addressing, narrowing output drift on the implemented commands, automating side-by-side comparisons, and adding collection/update plumbing.
+Turn the fixture-backed lexical slice with registered collection lifecycle/addressing into a broader partial parity layer by narrowing output drift on the implemented commands, automating side-by-side comparisons, and adding richer collection/update plumbing.

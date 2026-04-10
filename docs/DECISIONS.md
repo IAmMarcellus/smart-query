@@ -33,3 +33,8 @@
 - smart-query should not claim meaningful qmd compatibility just because matching command names exist.
 - Parity claims must be backed by live qmd comparisons, deterministic fixtures, and coverage for addressing and default-output behavior.
 - Interface drift on already-runnable commands is important enough to prioritize before broader parity claims.
+
+## 2026-04-10 — Registered collections are the source of truth for qmd-style addressing on the runnable subset
+- smart-query stores registered collection metadata in `state/collections.json`.
+- `qmd://<collection>/<file>` resolution for `get`, `multi-get`, `ls`, `search`, and `status` should use stored collection metadata, not transient CLI-only shims.
+- Future lifecycle and file-state work should extend that registry-backed path instead of reintroducing formatting-only collection assumptions.

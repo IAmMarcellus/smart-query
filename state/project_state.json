@@ -1,9 +1,9 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-addressing",
+  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-and-addressing",
   "currentFocus": [
-    "Narrow default-output drift on the runnable command subset now that collection-backed qmd addressing is real",
+    "Narrow default-output drift and richer lifecycle/status metadata gaps on the runnable command subset now that registry-backed qmd addressing is real",
     "Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus",
     "Implement update semantics and richer file/index metadata on top of the new collection registry"
   ],
@@ -16,14 +16,14 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-registered-collection-addressing",
+      "status": "green-foundation-with-registered-collection-lifecycle-and-addressing",
       "lastRunAt": "2026-04-10T09:15:00Z",
-      "currentObjective": "Use the new collection registry as the base for output-parity fixes and follow-on update/file-metadata work."
+      "currentObjective": "Use the new collection registry and runnable lifecycle commands as the base for output-parity fixes and follow-on update/file-metadata work."
     },
     "memoryManagement": {
-      "status": "updated",
-      "lastRunAt": "2026-04-10T09:15:00Z",
-      "currentObjective": "Keep canonical memory, parity notes, and open issues aligned with the new registry-backed collection lifecycle progress."
+      "status": "durable-memory-reconciled",
+      "lastRunAt": "2026-04-10T09:27:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the registry-backed collection lifecycle/addressing reality."
     },
     "testingReview": {
       "status": "reviewed-partial-gaps-confirmed",
@@ -33,7 +33,7 @@
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated multi-get target support, and registry-backed qmd-style URI compatibility on the current corpus. The main remaining parity blockers are default-output drift, richer file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated multi-get target support, runnable registered-collection lifecycle commands, and registry-backed qmd-style URI compatibility on the current corpus. The main remaining parity blockers are default-output drift, richer file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T09:15:00Z"
+  "lastUpdated": "2026-04-10T09:27:00Z"
 }

@@ -52,4 +52,4 @@
 - The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `ls` / `status` metadata, `update`, glob-style `multi-get`, or qmd-like default human outputs
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with real collection registry + lifecycle-backed qmd addressing, plus narrower default-output drift, an automated comparison harness, and initial `update` plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle + registry-backed qmd addressing already in place, plus narrower default-output drift, an automated comparison harness, and initial `update`/file-metadata plumbing.”

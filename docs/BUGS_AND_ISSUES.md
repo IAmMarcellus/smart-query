@@ -20,8 +20,8 @@
   - **Status**: open
   - **Next action**: implement `update` next, then keep shrinking the remaining MVP stub surface.
 
-- **Issue**: qmd-style collection URI addressing is only partially implemented.
-  - **Impact**: The current runnable commands are materially closer to qmd workflows, but the behavior is still only partially compatible because richer lifecycle/output semantics remain missing.
+- **Issue**: qmd-style collection lifecycle and metadata parity is still partial.
+  - **Impact**: The runnable commands now resolve qmd-style URIs through a real registry, but qmd-like workflows still diverge because richer lifecycle, file-state, and health metadata are missing.
   - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename`, resolves `qmd://sq-fixtures/<file>` targets through that registry, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
   - **Next action**: keep the registry-backed behavior green while layering richer `ls` / `status` metadata and `update` semantics on top.

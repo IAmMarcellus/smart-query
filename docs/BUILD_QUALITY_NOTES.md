@@ -29,6 +29,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - `make check` is green after this run.
 - The test count is now 16 passing tests after adding collection-registry coverage in both core and CLI.
 - The latest compatibility slice stayed well-contained: the new collection registry lives in `smart-query-core`, while the CLI resolves qmd-style addressing through stored collection metadata instead of a formatting-only shim.
+- The collection registry should stay the source of truth for future lifecycle/file-state work too. Output-polish changes should not sneak collection behavior back into transient CLI-only flags.
 - Typed errors and line-mapping helpers remain the strongest part of the current implementation. That is still the right trust-first foundation.
 - Fresh smart-query smoke checks show the biggest remaining quality risk is no longer raw URI parsing. It is default-output drift plus the still-thin lifecycle/index metadata versus qmd.
 - `load_text_documents` still eagerly walks and reads every file as UTF-8 text on every command. That is acceptable for the tiny fixture corpus, but it is not a modern production retrieval architecture for mixed or larger corpora.
