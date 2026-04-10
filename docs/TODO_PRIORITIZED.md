@@ -2,9 +2,9 @@
 
 ## NOW
 1. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
-   - `get` now defaults to qmd-like plain-text output, with `--json` kept as the explicit structured-output escape hatch.
-   - Narrow the remaining default-output and metadata drift for `multi-get`, `ls`, and `status`.
-   - Keep qmd URI resolution and the new glob-style `multi-get` target expansion green with explicit regression coverage.
+   - `get` now defaults to qmd-like plain-text output, and `ls` now defaults to qmd-like plain-text rows with `--json` kept as the explicit structured-output escape hatch.
+   - Narrow the remaining default-output and metadata drift for `multi-get` and `status`.
+   - Keep qmd URI resolution, qmd-like `ls` output, and the new glob-style `multi-get` target expansion green with explicit regression coverage.
    - Decide how closely `multi-get` should mirror qmd's bare-file-heading Markdown output for glob targets versus keeping qmd URIs visible in smart-query output.
 
 2. **Build a side-by-side compatibility harness**

@@ -57,3 +57,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - qmd supports glob-style `multi-get`, but its human-facing Markdown uses bare file headings plus title/truncation blocks; smart-query now matches target selection but not that output contract.
     - qmd did not match `qmd://sq-fixtures/*.md:2` in the live check, so smart-query's current line-suffixed glob expansion should be treated as extra behavior rather than parity evidence.
   - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.
+- Builder parity follow-up (10:23 UTC):
+  - Added qmd-like default human output for `ls`: size/mtime/path rows now render by default, and `--json` preserves structured output.
+  - Added three CLI tests, bringing the workspace to 23 passing tests total (12 CLI, 11 core).
+  - Re-ran `cargo fmt --all`, `cargo test --workspace`, live smart-query `ls --collection sq-fixtures` and `ls --collection sq-fixtures --json`, and `make check`; all passed.
+  - Fresh parity findings:
+    - `ls` is no longer JSON-only on the runnable subset and now matches qmd's human-first direction more closely.
+    - `status` remains the thinnest default-output mismatch.
+    - `multi-get --md` still needs title/truncation-oriented output work to feel qmd-compatible.

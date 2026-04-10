@@ -41,11 +41,12 @@
 - Flipped `get` to qmd-like plain-text default output and added an explicit `--json` flag for structured output parity/testing
 - Re-ran `make check` and live-verified both default `get` output and `get --json` against the registered `sq-fixtures` collection
 - Added glob-style `multi-get` target expansion on the runnable subset, including `qmd://sq-fixtures/*.md` coverage and explicit no-match errors for unmatched glob patterns
-- Re-ran `make check` successfully after the glob-style `multi-get` pass; the workspace now has 20 passing tests
+- Flipped `ls` to qmd-like plain-text default output with size and mtime rows, and added `--json` as the explicit structured-output escape hatch
+- Re-ran `make check` successfully after the `ls` parity pass; the workspace now has 23 passing tests
 - Live-verified current qmd baseline behavior again for `ls`, `status`, `multi-get --md`, and `search --json` on the same fixture corpus
 
 ## Next
-- Narrow the remaining default-output drift for the already-runnable commands, especially `multi-get`, `ls`, and `status`
+- Narrow the remaining default-output drift for the already-runnable commands, especially `multi-get` and `status`
 - Build an automated side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
 - Implement `update` semantics plus richer file/index metadata on top of the new collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
@@ -54,7 +55,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `ls` / `status` metadata, `update`, or qmd-like `multi-get` human output
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `status` metadata, `update`, or qmd-like `multi-get` human output
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, registry-backed qmd addressing, qmd-like plain-text `get`, and glob-style `multi-get` target selection already in place, plus narrower `multi-get` / `ls` / `status` output drift, an automated comparison harness, and initial `update`/file-metadata plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, registry-backed qmd addressing, qmd-like plain-text `get`, qmd-like plain-text `ls`, and glob-style `multi-get` target selection already in place, plus narrower `multi-get` / `status` output drift, an automated comparison harness, and initial `update`/file-metadata plumbing.”

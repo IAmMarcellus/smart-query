@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-registered-collection-lifecycle-addressing-and-glob-multi-get
+- current_stage: fixture-backed-lexical-slice-with-registered-collection-lifecycle-qmd-like-ls-and-glob-multi-get
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -23,7 +23,8 @@
   - qmd-style collection URI addressing and output behavior matter for target workflows, not just command names.
   - Registered collections now provide the source of truth for qmd-style URI resolution on the runnable command subset.
   - `get` should default to qmd-like plain text on the runnable subset, with explicit JSON output reserved for opt-in structured workflows.
-  - Runnable collection lifecycle now exists, glob-style `multi-get` target selection now works on the runnable subset, and richer file/index metadata plus `update` semantics still need to land on top of that registry.
+  - `ls` should also default to qmd-like human rows, with explicit JSON output reserved for structured workflows.
+  - Runnable collection lifecycle now exists, glob-style `multi-get` target selection now works on the runnable subset, `ls` now emits qmd-like size/mtime/path rows by default, and richer file/index metadata plus `update` semantics still need to land on top of that registry.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -35,9 +36,11 @@
   - The initial workspace baseline is Rust edition 2024 with a pinned 1.85.0 toolchain target.
   - `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup` are the MVP compatibility set. `mcp` and `bench` are follow-up phases.
   - `get` now follows qmd more closely by defaulting to plain-text slices, while `--json` preserves explicit structured output.
+  - `ls` now follows qmd more closely by defaulting to size/mtime/path rows, while `--json` preserves explicit structured output.
   - `multi-get` now expands glob-style targets on the runnable subset, but its human-facing Markdown still diverges from qmd.
 - artifacts_written:
   - Cargo.toml
+  - Cargo.lock
   - rust-toolchain.toml
   - .cargo/config.toml
   - .gitignore
@@ -74,19 +77,19 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "make check && cargo run -q -p smart-query-cli -- multi-get --md 'qmd://sq-fixtures/*.md' -l 4 && cargo run -q -p smart-query-cli -- ls --collection sq-fixtures && cargo run -q -p smart-query-cli -- status --collection sq-fixtures"
+- next_command: "make check && cargo run -q -p smart-query-cli -- status --collection sq-fixtures && cargo run -q -p smart-query-cli -- multi-get --md 'qmd://sq-fixtures/*.md' -l 4 && cargo run -q -p smart-query-cli -- ls --collection sq-fixtures --json"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, qmd-like plain-text `get`, and glob-style `multi-get` target selection against a registered `sq-fixtures` collection.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, qmd-like plain-text `get`, qmd-like plain-text `ls` with size/mtime rows, and glob-style `multi-get` target selection against a registered `sq-fixtures` collection.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
 - whether line-based hits remain the right first chunking strategy once the corpus grows
 - exact compatibility surface required for the target OpenMem workflows beyond the frozen MVP matrix
 - what richer collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly
-- how closely the remaining default CLI outputs for `multi-get`, `ls`, and `status` should mimic qmd before introducing optional smart-query-native formats
+- how closely the remaining default CLI outputs for `multi-get` and `status` should mimic qmd before introducing optional smart-query-native formats
 - whether smart-query should keep its extra line-suffixed glob behavior for `multi-get` or align more strictly with qmd's current glob semantics
 
 ## Decision needed

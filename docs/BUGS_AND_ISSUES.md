@@ -52,9 +52,9 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations will still break because output shape and lifecycle semantics do not line up with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, `get` now defaults to qmd-like plain-text slices with an explicit `--json` escape hatch, and `multi-get` now expands glob-style patterns on the runnable subset. `ls` still lacks qmd-style size/mtime rows, `status` remains thinner than qmd's index/model/device report, and `multi-get --md` still diverges from qmd's title/truncation-oriented output.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, `get` now defaults to qmd-like plain-text slices with an explicit `--json` escape hatch, `ls` now defaults to qmd-like size/mtime/path rows with an explicit `--json` escape hatch, and `multi-get` now expands glob-style patterns on the runnable subset. `status` remains thinner than qmd's index/model/device report, and `multi-get --md` still diverges from qmd's title/truncation-oriented output.
   - **Status**: open
-  - **Next action**: add explicit output-mode parity tests and narrow the remaining `multi-get` / `ls` / `status` mismatches on the implemented command subset.
+  - **Next action**: add explicit output-mode parity tests and narrow the remaining `multi-get` / `status` mismatches on the implemented command subset.
 
 ## What belongs here
 - incorrect path or line mapping

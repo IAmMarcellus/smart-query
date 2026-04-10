@@ -24,3 +24,6 @@
 - Memory-management pass reconciled the durable docs and machine state around the new registry-backed collection lifecycle/addressing reality, tightened the parity backlog toward output + metadata gaps, and promoted runnable qmd-style URI addressing from a partial gap to an evidenced feature on the implemented subset.
 - Flipped `get` to qmd-like plain-text default output, added an explicit `--json` flag for structured output, and added CLI regression tests for both modes.
 - Re-ran `cargo test -p smart-query-cli`, `cargo test -p smart-query-core`, live `cargo run ... get` / `get --json` smoke checks, and `make check`; all passed.
+- Narrowed another default-output parity gap: `ls` now defaults to qmd-like plain-text size/mtime/path rows, with an explicit `--json` escape hatch for structured output.
+- Added CLI regression coverage for default `ls` rows, explicit `ls --json`, and the new small-size formatting helper.
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, live `cargo run ... ls` / `ls --json` smoke checks, and `make check`; all passed.

@@ -25,8 +25,9 @@ Legend:
 - smart-query now resolves qmd URI targets for `get` and `multi-get` through a registered collection in `state/collections.json`.
 - smart-query can now emit qmd-style URI paths for `ls`, `search`, `get`, `multi-get`, and `status` from stored collection metadata.
 - smart-query `get` now defaults to qmd-like plain-text slices, while `--json` preserves explicit structured output for tests and programmatic workflows.
+- smart-query `ls` now defaults to qmd-like size/mtime/path rows, while `--json` preserves explicit structured output for tests and programmatic workflows.
 - smart-query now expands glob-style `multi-get` targets on the runnable subset and returns explicit no-match errors for unmatched glob patterns.
-- smart-query still lacks richer file/index metadata, `update`, and qmd-like default human output semantics for `multi-get`, `ls`, and `status`.
+- smart-query still lacks richer file/index metadata, `update`, and qmd-like default human output semantics for `multi-get` and `status`.
 - Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download.
 
 ## Core search commands
@@ -56,8 +57,8 @@ Legend:
   - remaining gaps: output semantics still differ from qmd, and registry metadata does not yet include indexed file state or update/health information.
 - [~] `ls` indexed file inspection
   - QMD baseline: live smoke test listed qmd URIs plus file size and mtime metadata.
-  - smart-query status: runnable file listing for the loaded deterministic corpus, and it now resolves qmd URIs through registered collection metadata.
-  - remaining gaps: no file metadata and no persistent index/file-state layer.
+  - smart-query status: runnable file listing for the loaded deterministic corpus, it resolves qmd URIs through registered collection metadata, and it now defaults to qmd-like size/mtime/path rows with `--json` as an explicit structured-output escape hatch.
+  - remaining gaps: still no persistent index/file-state layer, and the CLI shape still differs from qmd's positional collection syntax.
 - [ ] context add/list/rm
   - QMD baseline: exposed in live CLI help.
   - smart-query status: no implementation.
@@ -90,9 +91,9 @@ Legend:
 - [x] qmd-like default human output for `get`
   - QMD baseline: plain text `get`.
   - smart-query status: `get` now returns plain-text slices by default, with `--json` as an explicit opt-in.
-- [ ] qmd-like default human output for `multi-get`, `ls`, and `status`
-  - QMD baseline: metadata-rich `ls`/`status` and title-aware Markdown `multi-get`.
-  - smart-query status: `multi-get`, `ls`, and `status` remain thinner and more JSON-centric than qmd, even though `multi-get` target selection is broader now.
+- [ ] qmd-like default human output for `multi-get` and `status`
+  - QMD baseline: metadata-rich `status` and title-aware Markdown `multi-get`.
+  - smart-query status: `multi-get` and `status` still remain thinner and more JSON-centric than qmd, even though `ls` now has qmd-like human default output and `multi-get` target selection is broader.
 
 ## AI and integration surface
 - [ ] clean library interface for OpenMem
@@ -118,5 +119,5 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, and it is no longer glob-style `multi-get` target selection. It is the remaining `multi-get` / `ls` / `status` output parity plus richer lifecycle/index metadata.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, and it is no longer glob-style `multi-get` target selection. It is the remaining `multi-get` / `status` output parity plus richer lifecycle/index metadata.
 - Collection lifecycle follow-through, update semantics, output-parity work, and a comparison harness should stay ahead of broader parity claims.

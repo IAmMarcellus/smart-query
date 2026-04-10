@@ -1,17 +1,21 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env,
+    env, fs,
     path::{Path, PathBuf},
     process::ExitCode,
+    time::SystemTime,
 };
 
 use clap::{Args, Parser, Subcommand};
 use glob::Pattern;
+use serde::Serialize;
 use smart_query_core::{
     CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS, RawHit, ResolvedCollection,
     SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice, lexical_search,
     load_text_documents,
 };
+use time::macros::format_description;
+use time::{OffsetDateTime, UtcOffset};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -35,7 +39,7 @@ enum Commands {
         #[command(subcommand)]
         command: CollectionCommands,
     },
-    Ls(CorpusArgs),
+    Ls(LsArgs),
     Status(CorpusArgs),
     Update,
     Embed,
@@ -77,6 +81,14 @@ struct MultiGetArgs {
     lines: usize,
     #[arg(long)]
     md: bool,
+    #[command(flatten)]
+    corpus: CorpusArgs,
+}
+
+#[derive(Debug, Args)]
+struct LsArgs {
+    #[arg(long)]
+    json: bool,
     #[command(flatten)]
     corpus: CorpusArgs,
 }
@@ -251,21 +263,95 @@ fn resolve_multi_get_targets(
     Ok(resolved)
 }
 
-fn run_ls(args: CorpusArgs) -> Result<(), String> {
-    let loaded = load_corpus(&args, None)?;
+fn run_ls(args: LsArgs) -> Result<(), String> {
+    let loaded = load_corpus(&args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let mut paths = loaded
+    let entries = build_ls_entries(&loaded, &path_formatter)?;
+
+    println!("{}", render_ls_output(&entries, args.json)?);
+    Ok(())
+}
+
+fn build_ls_entries(
+    loaded: &LoadedCorpus,
+    path_formatter: &PathFormatter,
+) -> Result<Vec<LsEntry>, String> {
+    let mut entries = loaded
         .documents
         .iter()
-        .map(|document| path_formatter.display_document_path(document))
-        .collect::<Vec<_>>();
-    paths.sort();
+        .map(|document| -> Result<LsEntry, String> {
+            let file_path = loaded.corpus_root.join(document.collection_path());
+            let metadata = fs::metadata(&file_path).map_err(|error| {
+                format!("failed to read file metadata for {:?}: {error}", file_path)
+            })?;
+            let modified_at = metadata.modified().map_err(|error| {
+                format!("failed to read modified time for {:?}: {error}", file_path)
+            })?;
 
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&paths).map_err(|error| error.to_string())?
+            Ok(LsEntry {
+                path: path_formatter.display_document_path(document),
+                size_bytes: metadata.len(),
+                modified_at: format_timestamp_iso(modified_at)?,
+                modified_display: format_timestamp_for_ls(modified_at)?,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    entries.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(entries)
+}
+
+fn render_ls_output(entries: &[LsEntry], json: bool) -> Result<String, String> {
+    if json {
+        serde_json::to_string_pretty(entries).map_err(|error| error.to_string())
+    } else {
+        Ok(entries
+            .iter()
+            .map(|entry| {
+                format!(
+                    "{:>6}  {}  {}",
+                    human_size(entry.size_bytes),
+                    entry.modified_display,
+                    entry.path
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+}
+
+fn human_size(size_bytes: u64) -> String {
+    const UNITS: &[(&str, u64)] = &[("GB", 1_073_741_824), ("MB", 1_048_576), ("KB", 1024)];
+
+    for (unit, divisor) in UNITS {
+        if size_bytes >= *divisor {
+            let value = size_bytes as f64 / *divisor as f64;
+            return format!("{value:.1} {unit}");
+        }
+    }
+
+    format!("{size_bytes} B")
+}
+
+fn format_timestamp_iso(timestamp: SystemTime) -> Result<String, String> {
+    let timestamp = OffsetDateTime::from(timestamp).to_offset(UtcOffset::UTC);
+    let format = format_description!(
+        "[year]-[month repr:numerical padding:zero]-[day padding:zero]T[hour]:[minute]:[second]Z"
     );
-    Ok(())
+
+    timestamp
+        .format(&format)
+        .map_err(|error| format!("failed to format timestamp: {error}"))
+}
+
+fn format_timestamp_for_ls(timestamp: SystemTime) -> Result<String, String> {
+    let format = format_description!("[month repr:short] [day padding:space] [hour]:[minute]");
+    let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
+    let timestamp = OffsetDateTime::from(timestamp).to_offset(local_offset);
+
+    timestamp
+        .format(&format)
+        .map_err(|error| format!("failed to format timestamp: {error}"))
 }
 
 fn run_status(args: CorpusArgs) -> Result<(), String> {
@@ -563,6 +649,14 @@ impl LoadedCorpus {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct LsEntry {
+    path: String,
+    size_bytes: u64,
+    modified_at: String,
+    modified_display: String,
+}
+
 struct PathFormatter {
     collection_name: Option<String>,
     collection_paths_by_repo: BTreeMap<String, String>,
@@ -642,9 +736,9 @@ mod tests {
     use smart_query_core::{SourceRange, TextDocument};
 
     use super::{
-        CorpusArgs, ParsedTargetReference, PathFormatter, collection_name_from_target,
-        collection_name_from_targets, expand_multi_get_targets, load_corpus_from,
-        render_get_output, resolve_multi_get_targets,
+        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, collection_name_from_target,
+        collection_name_from_targets, expand_multi_get_targets, human_size, load_corpus_from,
+        render_get_output, render_ls_output, resolve_multi_get_targets,
     };
 
     #[test]
@@ -821,5 +915,47 @@ mod tests {
         assert!(
             output.contains("\"snippet\": \"trust the path mapping\\nkeep raw retrieval visible\"")
         );
+    }
+
+    #[test]
+    fn ls_output_defaults_to_plain_text_rows() {
+        let output = render_ls_output(
+            &[LsEntry {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                size_bytes: 124,
+                modified_at: "2026-04-10T04:48:00Z".to_owned(),
+                modified_display: "Apr 10 04:48".to_owned(),
+            }],
+            false,
+        )
+        .unwrap();
+
+        assert_eq!(
+            output,
+            " 124 B  Apr 10 04:48  qmd://sq-fixtures/memory-notes.md"
+        );
+    }
+
+    #[test]
+    fn ls_output_supports_explicit_json() {
+        let output = render_ls_output(
+            &[LsEntry {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                size_bytes: 124,
+                modified_at: "2026-04-10T04:48:00Z".to_owned(),
+                modified_display: "Apr 10 04:48".to_owned(),
+            }],
+            true,
+        )
+        .unwrap();
+
+        assert!(output.contains("\"path\": \"qmd://sq-fixtures/memory-notes.md\""));
+        assert!(output.contains("\"size_bytes\": 124"));
+        assert!(output.contains("\"modified_at\": \"2026-04-10T04:48:00Z\""));
+    }
+
+    #[test]
+    fn human_size_keeps_small_byte_units_unscaled() {
+        assert_eq!(human_size(124), "124 B");
     }
 }
