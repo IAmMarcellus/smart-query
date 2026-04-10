@@ -109,3 +109,13 @@
 - Live qmd treats targets like `qmd://<collection>/*.md:2` as no-match patterns instead of expanding them into per-file line-target lists.
 - smart-query should therefore reject those line-suffixed glob targets with the same `No files matched pattern: ...` behavior instead of preserving extra smart-query-only expansion semantics.
 - This keeps raw retrieval and compatibility behavior more trustworthy by avoiding a surprising non-qmd batch-target variant.
+
+## 2026-04-10 — qmd-like phrase scoring should de-emphasize filler connector terms and compact late-start phrases
+- Broader live-qmd phrase probes now show that treating connector terms like `and`, `the`, and `by` as full-weight score evidence keeps some expanded-corpus phrase scores artificially high.
+- qmd-like score estimation should therefore drop those filler terms when real query terms remain, strengthen penalties when broader 3+ term phrases include multiple non-rare terms, and penalize compact short-line rare phrases when the evidence starts late or is spread out.
+- This keeps the compatibility score closer to live qmd on cases like `ship cargo workspace`, `cargo workspace scaffold`, and `path and line mapping` without changing the underlying trust-first lexical retrieval path.
+
+## 2026-04-10 — qmd-like phrase scoring should still reward exact mixed-frequency and filler-bridge phrases
+- Broader live-qmd phrase probes also show that some exact phrases deserve a small cohesion boost even after filler-term filtering, especially when one term is common but the combined phrase is still distinctive or when filler words bridge a verbatim phrase that qmd clearly treats as one unit.
+- smart-query should therefore add a small mixed-frequency exact-phrase boost for short early two-term phrases like `snippet stability`, and a small raw exact-phrase bridge boost for filtered two-term cases like `side by side parity` where the full raw phrase appears verbatim on the matching line.
+- This keeps the compatibility score closer to live qmd on those broader phrase cases without backing away from the earlier filler-term de-emphasis or changing raw retrieval behavior.

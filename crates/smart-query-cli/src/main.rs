@@ -414,6 +414,7 @@ fn estimate_search_score(
         return 0.0;
     }
 
+    let raw_query_terms = raw_display_tokens(query);
     let corpus_tokens = documents
         .iter()
         .map(|document| display_tokens(document.text()))
@@ -425,6 +426,10 @@ fn estimate_search_score(
         .line_text(best_line)
         .map(|line| display_tokens(&line))
         .unwrap_or_default();
+    let raw_best_line_tokens = document
+        .line_text(best_line)
+        .map(|line| raw_display_tokens(&line))
+        .unwrap_or_default();
 
     let score = if query_terms.len() == 1 {
         estimate_single_term_score(
@@ -435,7 +440,14 @@ fn estimate_search_score(
             best_line,
         )
     } else {
-        estimate_multi_term_score(&query_terms, &best_line_tokens, best_line, &corpus_tokens)
+        estimate_multi_term_score(
+            &query_terms,
+            &raw_query_terms,
+            &best_line_tokens,
+            &raw_best_line_tokens,
+            best_line,
+            &corpus_tokens,
+        )
     };
 
     round_qmd_score(score)
@@ -509,7 +521,9 @@ fn estimate_single_term_score(
 
 fn estimate_multi_term_score(
     query_terms: &[String],
+    raw_query_terms: &[String],
     best_line_tokens: &[String],
+    raw_best_line_tokens: &[String],
     best_line: usize,
     corpus_tokens: &[Vec<String>],
 ) -> f32 {
@@ -529,12 +543,21 @@ fn estimate_multi_term_score(
     }
     if common_term_count >= 2 {
         score -= 0.05;
+        if query_terms.len() >= 3 {
+            score -= 0.04;
+        }
         if corpus_tokens.len() <= 2 {
             score += 0.03;
         }
     }
 
     if query_terms.len() == 2 {
+        score += mixed_frequency_phrase_adjustment(
+            query_terms,
+            best_line_tokens,
+            best_line,
+            &document_frequencies,
+        );
         score += two_term_position_adjustment(
             query_terms,
             best_line_tokens,
@@ -547,9 +570,109 @@ fn estimate_multi_term_score(
             best_line,
             all_terms_are_rare,
         );
+        score += filler_bridge_phrase_adjustment(
+            query_terms,
+            raw_query_terms,
+            raw_best_line_tokens,
+            all_terms_are_rare,
+        );
+    } else {
+        score +=
+            compact_multi_term_line_adjustment(query_terms, best_line_tokens, all_terms_are_rare);
     }
 
     score.clamp(0.0, 1.0)
+}
+
+fn mixed_frequency_phrase_adjustment(
+    query_terms: &[String],
+    best_line_tokens: &[String],
+    best_line: usize,
+    document_frequencies: &[usize],
+) -> f32 {
+    if query_terms.len() != 2 || best_line > 3 || best_line_tokens.len() > 8 {
+        return 0.0;
+    }
+
+    let common_term_count = document_frequencies
+        .iter()
+        .filter(|frequency| **frequency > 1)
+        .count();
+    if common_term_count != 1 {
+        return 0.0;
+    }
+
+    let positions = query_terms
+        .iter()
+        .map(|term| position_of_canonical_term(best_line_tokens, term))
+        .collect::<Option<Vec<_>>>();
+    let Some(positions) = positions else {
+        return 0.0;
+    };
+
+    let min_position = positions.iter().copied().min().unwrap_or(0);
+    let max_position = positions.iter().copied().max().unwrap_or(0);
+    let spread = max_position.saturating_sub(min_position);
+
+    if spread <= 1 && min_position >= 4 {
+        0.04
+    } else {
+        0.0
+    }
+}
+
+fn filler_bridge_phrase_adjustment(
+    query_terms: &[String],
+    raw_query_terms: &[String],
+    raw_best_line_tokens: &[String],
+    all_terms_are_rare: bool,
+) -> f32 {
+    if !all_terms_are_rare
+        || query_terms.len() != 2
+        || raw_query_terms.len() <= query_terms.len()
+        || !raw_query_terms
+            .iter()
+            .any(|term| is_score_filler_term(term))
+    {
+        return 0.0;
+    }
+
+    if contains_exact_raw_phrase(raw_best_line_tokens, raw_query_terms) {
+        0.02
+    } else {
+        0.0
+    }
+}
+
+fn compact_multi_term_line_adjustment(
+    query_terms: &[String],
+    best_line_tokens: &[String],
+    all_terms_are_rare: bool,
+) -> f32 {
+    if !all_terms_are_rare
+        || query_terms.len() < 3
+        || best_line_tokens.len() > query_terms.len() + 2
+    {
+        return 0.0;
+    }
+
+    let positions = query_terms
+        .iter()
+        .map(|term| position_of_canonical_term(best_line_tokens, term))
+        .collect::<Option<Vec<_>>>();
+    let Some(positions) = positions else {
+        return 0.0;
+    };
+
+    let min_position = positions.iter().copied().min().unwrap_or(0);
+    let max_position = positions.iter().copied().max().unwrap_or(0);
+    let spread = max_position.saturating_sub(min_position);
+
+    if spread >= query_terms.len() || min_position >= 2 {
+        -0.07
+    } else {
+        0.0
+    }
 }
 
 fn two_term_position_adjustment(
@@ -650,6 +773,14 @@ fn position_of_canonical_term(tokens: &[String], term: &str) -> Option<usize> {
     tokens.iter().position(|token| token.contains(term))
 }
 
+fn contains_exact_raw_phrase(tokens: &[String], phrase: &[String]) -> bool {
+    if phrase.is_empty() || tokens.len() < phrase.len() {
+        return false;
+    }
+
+    tokens.windows(phrase.len()).any(|window| window == phrase)
+}
+
 fn round_qmd_score(score: f32) -> f32 {
     (score * 100.0).round() / 100.0
 }
@@ -659,12 +790,31 @@ fn score_percent_from_score(score: f32) -> u8 {
 }
 
 fn normalized_display_terms(input: &str) -> Vec<String> {
+    let deduped = deduped_display_terms(input);
+    let filtered = deduped
+        .iter()
+        .filter(|term| !is_score_filler_term(term))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    if filtered.is_empty() {
+        deduped
+    } else {
+        filtered
+    }
+}
+
+fn deduped_display_terms(input: &str) -> Vec<String> {
     let mut seen = BTreeSet::new();
 
     display_tokens(input)
         .into_iter()
         .filter(|term| seen.insert(term.clone()))
         .collect()
+}
+
+fn is_score_filler_term(term: &str) -> bool {
+    matches!(term, "and" | "the" | "by")
 }
 
 fn display_tokens(input: &str) -> Vec<String> {
@@ -2635,6 +2785,22 @@ mod tests {
             0.89
         );
         assert_eq!(
+            estimate_search_score("snippet stability", &documents, &documents[2], 3),
+            0.91
+        );
+        assert_eq!(
+            estimate_search_score("path and line mapping", &documents, &documents[0], 4),
+            0.83
+        );
+        assert_eq!(
+            estimate_search_score("ship cargo workspace", &documents, &documents[1], 3),
+            0.89
+        );
+        assert_eq!(
+            estimate_search_score("cargo workspace scaffold", &documents, &documents[1], 3),
+            0.89
+        );
+        assert_eq!(
             estimate_search_score("aggregate registry health", &documents, &documents[3], 3),
             0.96
         );
@@ -2665,6 +2831,22 @@ mod tests {
         assert_eq!(
             estimate_search_score("summary", &documents, &documents[3], 3),
             0.87
+        );
+        assert_eq!(
+            estimate_search_score("side by side parity", &documents, &documents[2], 4),
+            0.91
+        );
+    }
+
+    #[test]
+    fn normalized_display_terms_drop_filler_terms_when_real_terms_exist() {
+        assert_eq!(
+            super::normalized_display_terms("path and line mapping"),
+            vec!["path", "line", "mapping"]
+        );
+        assert_eq!(
+            super::normalized_display_terms("by and the"),
+            vec!["by", "and", "the"]
         );
     }
 

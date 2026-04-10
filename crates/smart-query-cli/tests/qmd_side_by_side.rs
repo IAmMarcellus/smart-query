@@ -207,6 +207,7 @@ const EXPANDED_CORPUS_HIT_QUERIES: &[&str] = &[
     "deterministic corpus",
     "snippet",
     "snippet stability",
+    "side by side parity",
     "registry health",
     "health",
     "aggregate registry health",
@@ -218,6 +219,8 @@ const EXPANDED_CORPUS_HIT_QUERIES: &[&str] = &[
 
 const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("snippet", 0.02),
+    ("snippet stability", 0.01),
+    ("side by side parity", 0.01),
     ("registry", 0.01),
     ("registries", 0.01),
     ("matter", 0.03),
@@ -240,6 +243,9 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("cell wants", 0.01),
     ("corpus", 0.01),
     ("memory", 0.01),
+    ("path and line mapping", 0.02),
+    ("ship cargo workspace", 0.01),
+    ("cargo workspace scaffold", 0.01),
 ];
 
 #[test]
