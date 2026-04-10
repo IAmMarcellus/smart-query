@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "planning-complete-pre-implementation-review",
+  "currentStage": "workspace-scaffolded-awaiting-toolchain-verification",
   "currentFocus": [
-    "Scaffold Rust workspace and baseline quality gates",
+    "Restore Rust toolchain access and verify the scaffold with fmt/clippy/test",
     "Freeze the qmd compatibility matrix from live baseline evidence",
     "Build parity fixtures and a benchmark corpus"
   ],
-  "nextPriority": "Create the Cargo workspace, smoke-test corpus, and first compatibility harness before any further parity claims.",
+  "nextPriority": "Restore a Rust toolchain on PATH, run the scaffold through `make check`, then build the first fixture-backed lexical search path and compatibility harness.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,9 +16,9 @@
   },
   "laneState": {
     "builder": {
-      "status": "ready",
-      "lastRunAt": null,
-      "currentObjective": "Create the Cargo workspace, baseline crates, and first compatibility fixtures."
+      "status": "toolchain-blocked",
+      "lastRunAt": "2026-04-10T04:45:00Z",
+      "currentObjective": "Verify the new Rust scaffold, then implement lexical retrieval on top of the line-mapping/result-contract base."
     },
     "memoryManagement": {
       "status": "ready",
@@ -32,8 +32,8 @@
     }
   },
   "parityStatus": {
-    "overall": "not-started",
-    "notes": "Live qmd baseline was captured on 2026-04-10, but smart-query still has no Cargo workspace, runnable CLI, or benchmark harness."
+    "overall": "scaffold-only",
+    "notes": "Live qmd baseline was captured on 2026-04-10. smart-query now has a Cargo workspace, typed result/line-mapping primitives, and a frozen MVP CLI surface, but no functional retrieval engine or verified cargo run yet."
   },
-  "lastUpdated": "2026-04-10T04:13:00Z"
+  "lastUpdated": "2026-04-10T04:45:00Z"
 }

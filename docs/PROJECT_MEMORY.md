@@ -21,7 +21,7 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 - the feature surface is at least on par with the original QMD project for the targeted workflows
 
 ## Current stage
-Planning complete, implementation not yet started.
+Initial Rust workspace scaffold is in place. The next milestone is verifying the scaffold with live Rust quality gates and then implementing the first fixture-backed lexical search path.
 
 ## Current focus
 1. Patch OpenClaw `memory-core` for pluggable backends so the stack has a clean integration point.
@@ -51,4 +51,4 @@ Planning complete, implementation not yet started.
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Create the Rust workspace scaffold and formalize the retrieval/result contract plus compatibility fixtures.
+Run the scaffold through `fmt`/`clippy`/`test` once Rust is available on the host, then turn the current result-contract and fixture skeleton into a real lexical retrieval slice.

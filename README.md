@@ -78,6 +78,20 @@ The MVP will prove that:
 3. smart-query can be embedded or called cleanly by OpenMem
 4. smart-query can support the patched OpenClaw + OpenMem architecture without degrading the agent-facing raw search experience
 
+## Workspace scaffold status
+
+The repository now includes an initial Rust workspace scaffold with:
+- `crates/smart-query-core` for retrieval contracts, result types, and line-mapping primitives
+- `crates/smart-query-cli` for a compatibility-first CLI surface that mirrors the MVP qmd command matrix
+- `fixtures/` for deterministic corpus and smoke-query fixtures
+- `rust-toolchain.toml`, `.cargo/config.toml`, and `Makefile` for repeatable local quality gates
+
+Baseline commands once Rust is available on the host:
+- `make fmt-check`
+- `make clippy`
+- `make test`
+- `make check`
+
 ## Document map
 
 - `docs/PRD.md` — product definition and locked MVP scope

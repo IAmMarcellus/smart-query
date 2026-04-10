@@ -1,18 +1,18 @@
 # Prioritized TODO
 
 ## NOW
-1. **Scaffold the Rust workspace and quality gates**
-   - Add the root Cargo workspace and initial crate layout.
-   - Add `src/` or `crates/` plus `tests/` so the project is actually runnable.
-   - Pin the toolchain/MSRV and baseline `fmt`/`clippy`/`test` commands.
+1. **Run and harden the scaffolded Rust workspace**
+   - Restore a working Rust toolchain on the host so `cargo` and `rustc` are on PATH.
+   - Run `make fmt-check`, `make clippy`, and `make test`.
+   - Fix any compile, lint, or test issues in the initial scaffold before layering more functionality on top.
 
 2. **Freeze the QMD compatibility matrix from live baseline evidence**
    - Decide which QMD commands are MVP-critical: `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup`.
    - Decide whether `mcp` and `bench` are MVP items or clearly documented follow-up phases.
-   - Lock the result contract for path, line range, snippet, score, and output modes.
+   - Lock the result contract for path, line range, snippet, score, and output modes now that the CLI surface and raw-hit types exist in code.
 
 3. **Build compatibility fixtures and a benchmark corpus**
-   - Create a tiny deterministic corpus for smoke tests.
+   - Expand the new tiny deterministic corpus into fixture coverage for `search`, `get`, and `multi-get`.
    - Add side-by-side checks against local `qmd` for target workflows.
    - Add regression snapshots for snippets and line mapping.
 
@@ -44,7 +44,7 @@
 4. Performance tuning and packaging polish
 
 ## BLOCKED / WATCH
-- Meaningful testing-lane progress is blocked until smart-query has a Cargo workspace and runnable commands.
+- Live verification is blocked on this host until a Rust toolchain is available on PATH.
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.

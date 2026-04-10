@@ -1,0 +1,18 @@
+[
+  {
+    "name": "lexical-trust",
+    "mode": "search",
+    "query": "trustworthy retrieval",
+    "expected_path": "fixtures/corpus/memory-notes.md",
+    "expected_start_line": 3,
+    "expected_end_line": 3
+  },
+  {
+    "name": "mapping-priority",
+    "mode": "search",
+    "query": "line mapping",
+    "expected_path": "fixtures/corpus/release-checklist.md",
+    "expected_start_line": 4,
+    "expected_end_line": 4
+  }
+]

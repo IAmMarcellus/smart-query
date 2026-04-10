@@ -19,3 +19,7 @@
 ## 2026-04-10 — Preserve qmd-compatible result behavior where it matters
 - The goal is not byte-for-byte cloning of QMD internals.
 - The goal is preserving the retrieval behavior contract users and agents depend on: good hits, good snippets, path and line mapping, and hybrid search quality.
+
+## 2026-04-10 — Pin the initial Rust baseline to edition 2024 / MSRV 1.85
+- The first runnable scaffold uses Rust edition 2024.
+- The initial pinned MSRV/toolchain target is Rust 1.85.0 so the CLI/library scaffold and quality gates stay deterministic.

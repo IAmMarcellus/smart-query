@@ -10,3 +10,7 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Collected live QMD baseline evidence from local CLI help and smoke-tested a temporary named index with `collection add`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, and `status`.
   - Observed that `qmd query` attempts a first-run generation-model download on this host, which is relevant for future operational parity review.
   - Conclusion: smart-query parity remains at zero implemented features. Highest priority is now workspace scaffolding plus compatibility fixtures.
+- Builder scaffold follow-up:
+  - Added a real Cargo workspace, core/CLI crates, deterministic fixtures, and line-mapping/raw-hit contract tests.
+  - Could not run `cargo fmt`, `cargo clippy`, or `cargo test` because `rustc` and `cargo` are not available on PATH on this host.
+  - Performed lightweight static validation by parsing the new TOML manifests and JSON fixture successfully with `python3`.

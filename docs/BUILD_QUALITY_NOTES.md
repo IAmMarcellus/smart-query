@@ -25,15 +25,14 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-10 review findings
-- The repository is still documentation only. Missing `Cargo.toml`, `src/`, `crates/`, and `tests/` means there is nothing to run through `cargo fmt`, `clippy`, tests, or benchmarks yet.
-- The CLI compatibility surface needed to be expanded this run to match live QMD expectations. The docs now reflect a compatibility-first command matrix, but the entire surface is still unimplemented.
-- Parity claims are currently untestable because there is no compatibility corpus, no fixture-driven comparison harness, and no benchmark harness in the repo.
-- The first quality milestone should be infrastructure, not optimization: workspace scaffold, pinned toolchain/MSRV, deterministic fixtures, and repeatable quality gates.
+- The repository now has a real Cargo workspace scaffold with a core crate, CLI crate, deterministic fixtures, and repeatable quality-gate commands.
+- The initial code establishes typed result contracts and line-mapping helpers, which is the right foundation for trusted path/line/snippet behavior.
+- The CLI compatibility surface is now frozen in code for the MVP commands, but every handler is still a scaffold stub.
+- Parity claims remain untestable end to end because there is still no retrieval engine, no side-by-side qmd harness, and no benchmark harness.
+- Live cargo verification is currently blocked because the host does not have `rustc` or `cargo` on PATH.
 
 ## Standards to add before implementation lands
-- Add a root Cargo workspace manifest and initial crate layout.
-- Pin a Rust toolchain or MSRV explicitly so CI and local runs are deterministic.
-- Add baseline commands that must stay green: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
+- Add a side-by-side qmd comparison harness on top of the new fixture corpus.
 - Decide early whether to use `cargo-nextest` and `criterion`, or document the chosen alternatives, so test and benchmark commands stabilize quickly.
 - Add regression fixtures for snippet formatting, path mapping, and line-range mapping before implementing hybrid retrieval.
 - Use structured logging/tracing and typed error boundaries from the start so CLI and library integration remain debuggable.

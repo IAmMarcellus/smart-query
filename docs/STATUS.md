@@ -12,16 +12,19 @@
 - Created a dedicated project-memory system for smart-query modeled after the HubSpot project memory loop
 - Added canonical memory docs, append-only logs, machine-readable state, and a feature-parity tracker
 - Ran the first evidence-based testing/review pass and captured live QMD baseline behavior plus the current parity gaps
+- Scaffolded the initial Rust workspace with `smart-query-core` and `smart-query-cli`
+- Pinned the initial Rust baseline with `rust-toolchain.toml`, cargo aliases, and `Makefile` quality-gate commands
+- Added the first retrieval/result contract types, line-mapping primitives, CLI command-surface skeleton, and deterministic smoke fixtures
 
 ## Next
-- Scaffold the Rust workspace and baseline quality gates
-- Freeze the MVP QMD compatibility matrix from live baseline evidence
-- Add deterministic corpus fixtures and a side-by-side compatibility harness
-- Implement corpus scanning, chunking, and lexical retrieval
+- Restore a working Rust toolchain on the host and run the scaffold through `fmt`, `clippy`, and tests
+- Freeze the MVP QMD compatibility matrix from live baseline evidence now that the CLI surface exists in code
+- Expand deterministic fixtures into a side-by-side compatibility harness
+- Implement corpus scanning, chunking, and lexical retrieval on top of the current line-mapping/result-contract base
 - Add vector retrieval and reranking after the raw-search base works
 
 ## Blocked
-- Meaningful smart-query testing and parity validation are blocked until a Cargo workspace and runnable CLI/library exist
+- Live smart-query verification is blocked on this host because `rustc` and `cargo` are not currently available on PATH
 
 ## ETA
-ETA: planning complete, still pre-implementation. The next useful milestone is “workspace scaffold + first smoke tests”.
+ETA: implementation has started with the workspace scaffold. The next useful milestone is “toolchain restored + scaffold passes quality gates + first fixture-backed lexical search”.
