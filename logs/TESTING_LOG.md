@@ -14,3 +14,8 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Added a real Cargo workspace, core/CLI crates, deterministic fixtures, and line-mapping/raw-hit contract tests.
   - Could not run `cargo fmt`, `cargo clippy`, or `cargo test` because `rustc` and `cargo` are not available on PATH on this host.
   - Performed lightweight static validation by parsing the new TOML manifests and JSON fixture successfully with `python3`.
+- Builder implementation follow-up:
+  - Installed Rust 1.85.0 through mise shims and verified `cargo` / `rustc` on PATH.
+  - Ran `make check` successfully.
+  - `cargo test --workspace` now passes 9 tests covering line mapping, fixture loading, lexical search smoke fixtures, direct slice retrieval, and helper reporting.
+  - Live CLI smoke checks passed for `search`, `get`, `multi-get --md`, `ls`, and `status` against the deterministic fixture corpus.

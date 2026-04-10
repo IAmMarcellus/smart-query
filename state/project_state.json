@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "workspace-scaffolded-awaiting-toolchain-verification",
+  "currentStage": "fixture-backed-lexical-slice-live-verified",
   "currentFocus": [
-    "Restore Rust toolchain access and verify the scaffold with fmt/clippy/test",
-    "Freeze the qmd compatibility matrix from live baseline evidence",
-    "Build parity fixtures and a benchmark corpus"
+    "Expand the first runnable raw-search slice beyond the tiny deterministic corpus",
+    "Freeze the MVP qmd compatibility matrix and keep parity claims evidence-backed",
+    "Build side-by-side qmd compatibility fixtures before moving deeper into hybrid retrieval"
   ],
-  "nextPriority": "Restore a Rust toolchain on PATH, run the scaffold through `make check`, then build the first fixture-backed lexical search path and compatibility harness.",
+  "nextPriority": "Keep `make check` green while expanding the fixture-backed lexical slice into broader corpus coverage, collection/update plumbing, and qmd comparison fixtures.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "toolchain-blocked",
-      "lastRunAt": "2026-04-10T04:45:00Z",
-      "currentObjective": "Verify the new Rust scaffold, then implement lexical retrieval on top of the line-mapping/result-contract base."
+      "status": "green-foundation",
+      "lastRunAt": "2026-04-10T07:56:00Z",
+      "currentObjective": "Expand the runnable lexical slice from deterministic fixtures to broader compatibility coverage and collection/update behavior."
     },
     "memoryManagement": {
-      "status": "ready",
-      "lastRunAt": null,
-      "currentObjective": "Keep project memory, decisions, questions, parity, and quality notes in sync with actual work."
+      "status": "updated",
+      "lastRunAt": "2026-04-10T07:56:00Z",
+      "currentObjective": "Keep project memory, decisions, parity, and quality notes aligned with the now-runnable retrieval slice."
     },
     "testingReview": {
-      "status": "reviewed",
-      "lastRunAt": "2026-04-10T04:13:00Z",
-      "currentObjective": "Track concrete qmd parity gaps and keep parity claims evidence-backed."
+      "status": "green-verified",
+      "lastRunAt": "2026-04-10T07:56:00Z",
+      "currentObjective": "Keep `make check` green and add side-by-side qmd compatibility evidence on top of the fixture corpus."
     }
   },
   "parityStatus": {
-    "overall": "scaffold-only",
-    "notes": "Live qmd baseline was captured on 2026-04-10. smart-query now has a Cargo workspace, typed result/line-mapping primitives, and a frozen MVP CLI surface, but no functional retrieval engine or verified cargo run yet."
+    "overall": "partial-fixture-backed",
+    "notes": "smart-query now has a Cargo workspace, passing quality gates, recursive document loading, and runnable `search`/`get`/`multi-get`/`ls`/`status` commands on the deterministic fixture corpus. Collection lifecycle, update, embed, vsearch, and query remain unimplemented."
   },
-  "lastUpdated": "2026-04-10T04:45:00Z"
+  "lastUpdated": "2026-04-10T07:56:00Z"
 }

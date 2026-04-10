@@ -23,3 +23,8 @@
 ## 2026-04-10 — Pin the initial Rust baseline to edition 2024 / MSRV 1.85
 - The first runnable scaffold uses Rust edition 2024.
 - The initial pinned MSRV/toolchain target is Rust 1.85.0 so the CLI/library scaffold and quality gates stay deterministic.
+
+## 2026-04-10 — Freeze the MVP compatibility matrix and defer `mcp` / `bench`
+- MVP compatibility commands are `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup`.
+- `mcp` and `bench` are explicitly follow-up phases, not part of the first drop-in parity target.
+- Early implementation should keep making partial progress inside that MVP set rather than expanding sideways.

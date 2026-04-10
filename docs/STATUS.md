@@ -15,16 +15,26 @@
 - Scaffolded the initial Rust workspace with `smart-query-core` and `smart-query-cli`
 - Pinned the initial Rust baseline with `rust-toolchain.toml`, cargo aliases, and `Makefile` quality-gate commands
 - Added the first retrieval/result contract types, line-mapping primitives, CLI command-surface skeleton, and deterministic smoke fixtures
+- Restored a working Rust 1.85.0 toolchain on this host via mise shims
+- Ran `make check` successfully (`fmt-check`, `clippy`, and `test` all pass)
+- Implemented the first fixture-backed raw-search slice:
+  - recursive text document loading with repo-relative path preservation
+  - deterministic lexical search over line-mapped documents
+  - qmd-style `path:start_line` resolution for `get` / `multi-get`
+  - runnable CLI handlers for `search`, `get`, `multi-get`, `ls`, and `status`
+  - regression tests driven by `fixtures/queries/smoke-queries.json`
+- Verified the new CLI slice live with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`
 
 ## Next
-- Restore a working Rust toolchain on the host and run the scaffold through `fmt`, `clippy`, and tests
-- Freeze the MVP QMD compatibility matrix from live baseline evidence now that the CLI surface exists in code
-- Expand deterministic fixtures into a side-by-side compatibility harness
-- Implement corpus scanning, chunking, and lexical retrieval on top of the current line-mapping/result-contract base
-- Add vector retrieval and reranking after the raw-search base works
+- Freeze the MVP QMD compatibility matrix in the project docs now that part of the CLI surface is actually runnable
+- Expand the deterministic corpus and regression coverage so the lexical slice is not just two happy-path fixture files
+- Add a side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
+- Implement collection metadata plus `update` semantics on top of the new corpus loader
+- Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
-- Live smart-query verification is blocked on this host because `rustc` and `cargo` are not currently available on PATH
+- No immediate blocker
+- Open design work remains for vector indexing, reranking, and persistent collection/index storage
 
 ## ETA
-ETA: implementation has started with the workspace scaffold. The next useful milestone is “toolchain restored + scaffold passes quality gates + first fixture-backed lexical search”.
+ETA: the project is past scaffold-only status. The next useful milestone is “partial QMD-compatible raw retrieval slice with fixture comparisons and collection/update plumbing.”

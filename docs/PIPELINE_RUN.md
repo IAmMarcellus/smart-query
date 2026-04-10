@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: workspace-scaffolded-awaiting-toolchain-verification
+- current_stage: fixture-backed-lexical-slice-live-verified
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -19,6 +19,7 @@
   - CLI and library interfaces are first-class in the MVP.
   - parity claims must be backed by live QMD comparisons and fixtures, not planning language.
   - The initial codebase should prove path/line/snippet trust before hybrid retrieval complexity lands.
+  - A tiny deterministic corpus is acceptable for the first runnable slice, but it is no longer enough evidence for parity claims.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -28,6 +29,7 @@
   - smart-query must preserve the raw retrieval behaviors users and agents rely on.
   - smart-query now uses a dedicated project-memory system with canonical markdown memory files, append-only logs, and `state/project_state.json`.
   - The initial workspace baseline is Rust edition 2024 with a pinned 1.85.0 toolchain target.
+  - `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup` are the MVP compatibility set. `mcp` and `bench` are follow-up phases.
 - artifacts_written:
   - Cargo.toml
   - rust-toolchain.toml
@@ -40,6 +42,7 @@
   - crates/smart-query-core/src/corpus.rs
   - crates/smart-query-core/src/query.rs
   - crates/smart-query-core/src/result.rs
+  - crates/smart-query-core/src/retrieval.rs
   - crates/smart-query-cli/Cargo.toml
   - crates/smart-query-cli/src/main.rs
   - fixtures/corpus/memory-notes.md
@@ -63,22 +66,22 @@
   - logs/WORKLOG.md
   - state/project_state.json
 - blockers:
-  - `rustc` and `cargo` are not available on PATH on this host, so the new scaffold could not be verified with live Cargo commands this run
-- next_command: "Restore a Rust toolchain on PATH, run `make check`, then implement the first fixture-backed lexical search path and side-by-side qmd compatibility harness."
+  - none immediate
+- next_command: "make check && cargo run -q -p smart-query-cli -- status && cargo run -q -p smart-query-cli -- search 'trustworthy retrieval' --limit 2"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Initial smart-query planning package plus the first Rust workspace scaffold, line-mapping/result contracts, and deterministic smoke fixtures.
+Rust toolchain restored, workspace quality gates passing, and the first fixture-backed lexical retrieval slice running through `search`, `get`, `multi-get`, `ls`, and `status`.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
-- exact compatibility surface required for the target OpenMem workflows
-- whether daemon mode should land before or after OpenMem integration hardening
-- whether Rust should be installed directly on this host or exposed through an existing toolchain manager path
+- whether line-based hits remain the right first chunking strategy once the corpus grows
+- exact compatibility surface required for the target OpenMem workflows beyond the frozen MVP matrix
+- what persistent collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly
 
 ## Decision needed
-- none right now, unless restoring Rust on the host requires choosing between direct install and an existing toolchain-manager path
+- none right now
 
 ## Next actor
 DenzBot

@@ -1,26 +1,25 @@
 # Prioritized TODO
 
 ## NOW
-1. **Run and harden the scaffolded Rust workspace**
-   - Restore a working Rust toolchain on the host so `cargo` and `rustc` are on PATH.
-   - Run `make fmt-check`, `make clippy`, and `make test`.
-   - Fix any compile, lint, or test issues in the initial scaffold before layering more functionality on top.
+1. **Expand the first runnable raw-search slice beyond the tiny deterministic corpus**
+   - Keep the new fixture-backed `search` / `get` / `multi-get` / `ls` / `status` path green.
+   - Add broader corpus-scanning cases, snippet/line regression fixtures, and result-ordering tests.
+   - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora.
 
-2. **Freeze the QMD compatibility matrix from live baseline evidence**
-   - Decide which QMD commands are MVP-critical: `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup`.
-   - Decide whether `mcp` and `bench` are MVP items or clearly documented follow-up phases.
-   - Lock the result contract for path, line range, snippet, score, and output modes now that the CLI surface and raw-hit types exist in code.
+2. **Freeze the MVP QMD compatibility matrix from live baseline evidence**
+   - Lock MVP-critical commands: `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup`.
+   - Explicitly defer `mcp` and `bench` to follow-up phases.
+   - Document the current partial implementation clearly: `search`, `get`, `multi-get`, `ls`, and `status` now run on fixture corpora; the rest are still scaffold stubs.
 
-3. **Build compatibility fixtures and a benchmark corpus**
-   - Expand the new tiny deterministic corpus into fixture coverage for `search`, `get`, and `multi-get`.
-   - Add side-by-side checks against local `qmd` for target workflows.
-   - Add regression snapshots for snippets and line mapping.
+3. **Build a side-by-side compatibility harness**
+   - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
+   - Compare smart-query outputs against local `qmd` for target workflows.
+   - Add regression snapshots for snippets, path formatting, and line mapping.
 
-4. **Implement the raw-search foundation**
-   - Corpus scanning
-   - Chunking
-   - Reliable path and line-range mapping
-   - Lexical retrieval
+4. **Implement corpus lifecycle plumbing on top of the new loader**
+   - Add collection metadata and `collection add/list/remove/show/rename` behavior.
+   - Add `update` semantics for rescans.
+   - Keep path and line mapping trustworthy while broadening beyond the tiny fixture corpus.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**
@@ -44,7 +43,8 @@
 4. Performance tuning and packaging polish
 
 ## BLOCKED / WATCH
-- Live verification is blocked on this host until a Rust toolchain is available on PATH.
+- No immediate toolchain blocker remains. Rust 1.85.0 is installed via mise shims and `make check` is green on this host.
+- The current runnable implementation is fixture-corpus only. There is still no persistent index or collection metadata layer.
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.

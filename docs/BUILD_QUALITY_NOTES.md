@@ -27,16 +27,18 @@ This file stores implementation guidance, quality notes, and review findings for
 ## 2026-04-10 review findings
 - The repository now has a real Cargo workspace scaffold with a core crate, CLI crate, deterministic fixtures, and repeatable quality-gate commands.
 - The initial code establishes typed result contracts and line-mapping helpers, which is the right foundation for trusted path/line/snippet behavior.
-- The CLI compatibility surface is now frozen in code for the MVP commands, but every handler is still a scaffold stub.
-- Parity claims remain untestable end to end because there is still no retrieval engine, no side-by-side qmd harness, and no benchmark harness.
-- Live cargo verification is currently blocked because the host does not have `rustc` or `cargo` on PATH.
+- Rust 1.85.0 is now available on this host through mise shims, and `make check` passes.
+- The codebase now has a first runnable retrieval slice: recursive document loading, deterministic lexical search, direct document slicing, and runnable CLI handlers for `search`, `get`, `multi-get`, `ls`, and `status`.
+- The current lexical implementation is intentionally simple and line-based. That is acceptable for a first trust-building slice, but it is not yet enough for wider parity claims.
+- Parity claims remain incomplete because there is still no side-by-side qmd harness, no broader corpus coverage, no collection metadata, and no benchmark harness.
 
-## Standards to add before implementation lands
+## Standards to add before implementation lands further
 - Add a side-by-side qmd comparison harness on top of the new fixture corpus.
-- Decide early whether to use `cargo-nextest` and `criterion`, or document the chosen alternatives, so test and benchmark commands stabilize quickly.
-- Add regression fixtures for snippet formatting, path mapping, and line-range mapping before implementing hybrid retrieval.
+- Expand regression fixtures for snippet formatting, path mapping, and line-range mapping before implementing hybrid retrieval.
+- Add collection/update tests as soon as metadata exists so lifecycle behavior does not drift.
 - Use structured logging/tracing and typed error boundaries from the start so CLI and library integration remain debuggable.
 - Consider property-based tests for chunk and line mapping, because those invariants are easy to get subtly wrong.
+- Decide early whether to keep one-line hits as the first searchable unit or move to grouped chunks for better ranking on broader corpora.
 
 ## Notes
 - Do not claim parity or “modern Rust quality” from planning docs alone. Require runnable code, fixtures, and repeatable gates.

@@ -1,7 +1,10 @@
-use std::process::ExitCode;
+use std::{env, path::PathBuf, process::ExitCode};
 
 use clap::{Args, Parser, Subcommand};
-use smart_query_core::MVP_COMMANDS;
+use smart_query_core::{
+    MVP_COMMANDS, SearchMode, SearchRequest, corpus_stats, get_slice, lexical_search,
+    list_document_paths, load_text_documents,
+};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -25,11 +28,17 @@ enum Commands {
         #[command(subcommand)]
         command: CollectionCommands,
     },
-    Ls,
-    Status,
+    Ls(CorpusArgs),
+    Status(CorpusArgs),
     Update,
     Embed,
     Cleanup,
+}
+
+#[derive(Debug, Args)]
+struct CorpusArgs {
+    #[arg(long, default_value = "fixtures/corpus")]
+    corpus_root: PathBuf,
 }
 
 #[derive(Debug, Args)]
@@ -37,6 +46,8 @@ struct SearchArgs {
     query: String,
     #[arg(short, long, default_value_t = 10)]
     limit: usize,
+    #[command(flatten)]
+    corpus: CorpusArgs,
 }
 
 #[derive(Debug, Args)]
@@ -44,13 +55,19 @@ struct GetArgs {
     target: String,
     #[arg(short = 'l', long = "lines", default_value_t = 20)]
     lines: usize,
+    #[command(flatten)]
+    corpus: CorpusArgs,
 }
 
 #[derive(Debug, Args)]
 struct MultiGetArgs {
     targets: Vec<String>,
+    #[arg(short = 'l', long = "lines", default_value_t = 20)]
+    lines: usize,
     #[arg(long)]
     md: bool,
+    #[command(flatten)]
+    corpus: CorpusArgs,
 }
 
 #[derive(Debug, Subcommand)]
@@ -75,20 +92,115 @@ fn main() -> ExitCode {
 }
 
 fn run(command: Commands) -> Result<(), String> {
-    let command_name = match command {
-        Commands::Query(_) => "query",
-        Commands::Search(_) => "search",
-        Commands::Vsearch(_) => "vsearch",
-        Commands::Get(_) => "get",
-        Commands::MultiGet(_) => "multi-get",
-        Commands::Collection { .. } => "collection",
-        Commands::Ls => "ls",
-        Commands::Status => "status",
-        Commands::Update => "update",
-        Commands::Embed => "embed",
-        Commands::Cleanup => "cleanup",
-    };
+    match command {
+        Commands::Search(args) => run_search(args),
+        Commands::Get(args) => run_get(args),
+        Commands::MultiGet(args) => run_multi_get(args),
+        Commands::Ls(args) => run_ls(args),
+        Commands::Status(args) => run_status(args),
+        Commands::Query(_) => unimplemented_command("query"),
+        Commands::Vsearch(_) => unimplemented_command("vsearch"),
+        Commands::Collection { .. } => unimplemented_command("collection"),
+        Commands::Update => unimplemented_command("update"),
+        Commands::Embed => unimplemented_command("embed"),
+        Commands::Cleanup => unimplemented_command("cleanup"),
+    }
+}
 
+fn run_search(args: SearchArgs) -> Result<(), String> {
+    let documents = load_corpus(&args.corpus)?;
+    let hits = lexical_search(
+        &documents,
+        &SearchRequest::new(SearchMode::Search, args.query).with_limit(args.limit),
+    )
+    .map_err(|error| error.to_string())?;
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&hits).map_err(|error| error.to_string())?
+    );
+    Ok(())
+}
+
+fn run_get(args: GetArgs) -> Result<(), String> {
+    let documents = load_corpus(&args.corpus)?;
+    let slice =
+        get_slice(&documents, &args.target, args.lines).map_err(|error| error.to_string())?;
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&slice).map_err(|error| error.to_string())?
+    );
+    Ok(())
+}
+
+fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
+    let documents = load_corpus(&args.corpus)?;
+    let slices = args
+        .targets
+        .iter()
+        .map(|target| get_slice(&documents, target, args.lines))
+        .collect::<smart_query_core::Result<Vec<_>>>()
+        .map_err(|error| error.to_string())?;
+
+    if args.md {
+        for (index, slice) in slices.iter().enumerate() {
+            if index > 0 {
+                println!();
+            }
+            println!(
+                "## {}:{}-{}\n{}",
+                slice.source.path, slice.source.start_line, slice.source.end_line, slice.snippet
+            );
+        }
+    } else {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&slices).map_err(|error| error.to_string())?
+        );
+    }
+
+    Ok(())
+}
+
+fn run_ls(args: CorpusArgs) -> Result<(), String> {
+    let documents = load_corpus(&args)?;
+    let paths = list_document_paths(&documents);
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&paths).map_err(|error| error.to_string())?
+    );
+    Ok(())
+}
+
+fn run_status(args: CorpusArgs) -> Result<(), String> {
+    let documents = load_corpus(&args)?;
+    let stats = corpus_stats(&documents);
+
+    let status = serde_json::json!({
+        "corpus_root": args.corpus_root,
+        "document_count": stats.document_count,
+        "total_lines": stats.total_lines,
+        "implemented_commands": ["search", "get", "multi-get", "ls", "status"],
+        "scaffold_commands": ["query", "vsearch", "collection", "update", "embed", "cleanup"],
+    });
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&status).map_err(|error| error.to_string())?
+    );
+    Ok(())
+}
+
+fn load_corpus(args: &CorpusArgs) -> Result<Vec<smart_query_core::TextDocument>, String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    let corpus_root = cwd.join(&args.corpus_root);
+
+    load_text_documents(corpus_root, cwd).map_err(|error| error.to_string())
+}
+
+fn unimplemented_command(command_name: &str) -> Result<(), String> {
     Err(format!(
         "smart-query scaffold created, but `{command_name}` is not implemented yet. Frozen MVP surface: {}",
         MVP_COMMANDS.join(", ")

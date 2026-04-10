@@ -7,3 +7,9 @@
 - Scaffolded the initial Rust workspace with `smart-query-core` and `smart-query-cli`.
 - Added pinned toolchain metadata, cargo aliases, a `Makefile`, deterministic fixtures, and first-pass line-mapping/result-contract tests.
 - Hit an environment blocker: `rustc` and `cargo` are not available on PATH on this host, so live Cargo verification is still pending.
+- Restored Rust 1.85.0 on the host via mise shims and confirmed `cargo` / `rustc` resolve on PATH.
+- Ran `make check` successfully and cleared the scaffold from “toolchain blocked” to green quality gates.
+- Added recursive text-document loading with repo-relative path preservation plus typed IO/target/document lookup errors.
+- Implemented the first fixture-backed lexical retrieval path in `smart-query-core`, including smoke-fixture-driven tests and qmd-style `path:start_line` slicing.
+- Wired `smart-query-cli` so `search`, `get`, `multi-get`, `ls`, and `status` now run against the deterministic fixture corpus.
+- Live-verified the new CLI slice with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`.

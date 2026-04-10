@@ -1,0 +1,226 @@
+use std::{cmp::Ordering, collections::BTreeSet};
+
+use crate::{
+    DocumentSlice, HitSource, RawHit, Result, SearchRequest, SmartQueryError, TextDocument,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CorpusStats {
+    pub document_count: usize,
+    pub total_lines: usize,
+}
+
+pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Result<Vec<RawHit>> {
+    if request.limit == 0 {
+        return Ok(Vec::new());
+    }
+
+    let query_terms = normalized_terms(&request.query);
+    if query_terms.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut hits = Vec::new();
+
+    for document in documents {
+        for line_number in 1..=document.line_count() {
+            let line = document.line_text(line_number)?;
+            let Some(score) = lexical_line_score(&line, &query_terms) else {
+                continue;
+            };
+
+            hits.push(RawHit::from_document(
+                document,
+                line_number,
+                line_number,
+                score,
+                HitSource::Lexical,
+            )?);
+        }
+    }
+
+    hits.sort_by(compare_hits);
+    hits.truncate(request.limit);
+
+    Ok(hits)
+}
+
+pub fn get_slice(
+    documents: &[TextDocument],
+    target: &str,
+    line_count: usize,
+) -> Result<DocumentSlice> {
+    let (path, start_line) = parse_target_reference(target)?;
+    let document = find_document(documents, &path)?;
+    let span = line_count.max(1);
+    let end_line = (start_line + span.saturating_sub(1)).min(document.line_count());
+
+    DocumentSlice::from_document(document, start_line, end_line)
+}
+
+pub fn list_document_paths(documents: &[TextDocument]) -> Vec<String> {
+    let mut paths = documents
+        .iter()
+        .map(|document| document.path().display().to_string())
+        .collect::<Vec<_>>();
+    paths.sort();
+    paths
+}
+
+pub fn corpus_stats(documents: &[TextDocument]) -> CorpusStats {
+    CorpusStats {
+        document_count: documents.len(),
+        total_lines: documents.iter().map(TextDocument::line_count).sum(),
+    }
+}
+
+fn compare_hits(left: &RawHit, right: &RawHit) -> Ordering {
+    right
+        .score
+        .total_cmp(&left.score)
+        .then_with(|| left.source.path.cmp(&right.source.path))
+        .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+}
+
+fn lexical_line_score(line: &str, query_terms: &[String]) -> Option<f32> {
+    let normalized_line = line.to_lowercase();
+    let token_set = normalized_terms(&normalized_line)
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    let mut matched_terms = 0usize;
+    let mut exact_occurrences = 0usize;
+
+    for term in query_terms {
+        let occurrences = normalized_line.match_indices(term).count();
+        if occurrences > 0 {
+            matched_terms += 1;
+            exact_occurrences += occurrences;
+        } else if token_set.contains(term) {
+            matched_terms += 1;
+            exact_occurrences += 1;
+        }
+    }
+
+    if matched_terms == 0 {
+        return None;
+    }
+
+    let density = matched_terms as f32 / token_set.len().max(1) as f32;
+    Some((matched_terms as f32 * 100.0) + (exact_occurrences as f32 * 10.0) + density)
+}
+
+fn normalized_terms(input: &str) -> Vec<String> {
+    input
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|term| !term.is_empty())
+        .map(|term| term.to_lowercase())
+        .collect()
+}
+
+fn parse_target_reference(target: &str) -> Result<(String, usize)> {
+    match target.rsplit_once(':') {
+        Some((path, line_text))
+            if !path.is_empty() && line_text.chars().all(|ch| ch.is_ascii_digit()) =>
+        {
+            let start_line = line_text
+                .parse::<usize>()
+                .map_err(|_| SmartQueryError::InvalidTargetReference(target.to_owned()))?;
+            Ok((path.to_owned(), start_line))
+        }
+        Some((_path, _line_text)) => Ok((target.to_owned(), 1)),
+        None => Ok((target.to_owned(), 1)),
+    }
+}
+
+fn find_document<'a>(documents: &'a [TextDocument], path: &str) -> Result<&'a TextDocument> {
+    documents
+        .iter()
+        .find(|document| document.path().display().to_string() == path)
+        .ok_or_else(|| SmartQueryError::DocumentNotFound {
+            path: path.to_owned(),
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::PathBuf};
+
+    use serde::Deserialize;
+
+    use super::{corpus_stats, get_slice, lexical_search, list_document_paths};
+    use crate::{SearchMode, SearchRequest, load_text_documents};
+
+    #[derive(Debug, Deserialize)]
+    struct SmokeQueryFixture {
+        query: String,
+        expected_path: String,
+        expected_start_line: usize,
+        expected_end_line: usize,
+    }
+
+    #[test]
+    fn lexical_search_matches_smoke_fixtures() {
+        let fixtures = load_smoke_queries();
+        let documents = fixture_documents();
+
+        for fixture in fixtures {
+            let hits = lexical_search(
+                &documents,
+                &SearchRequest::new(SearchMode::Search, fixture.query).with_limit(3),
+            )
+            .unwrap();
+
+            let top_hit = hits.first().expect("expected lexical hit");
+            assert_eq!(top_hit.source.path, fixture.expected_path);
+            assert_eq!(top_hit.source.start_line, fixture.expected_start_line);
+            assert_eq!(top_hit.source.end_line, fixture.expected_end_line);
+        }
+    }
+
+    #[test]
+    fn get_slice_resolves_qmd_style_targets() {
+        let documents = fixture_documents();
+
+        let slice = get_slice(&documents, "fixtures/corpus/release-checklist.md:3", 2).unwrap();
+
+        assert_eq!(slice.source.path, "fixtures/corpus/release-checklist.md");
+        assert_eq!(slice.source.start_line, 3);
+        assert_eq!(slice.source.end_line, 4);
+        assert_eq!(
+            slice.snippet,
+            "Ship the Cargo workspace scaffold.\nValidate snippet and line-range mapping."
+        );
+    }
+
+    #[test]
+    fn corpus_helpers_report_sorted_paths_and_line_totals() {
+        let documents = fixture_documents();
+
+        assert_eq!(
+            list_document_paths(&documents),
+            vec![
+                "fixtures/corpus/memory-notes.md".to_owned(),
+                "fixtures/corpus/release-checklist.md".to_owned(),
+            ]
+        );
+        assert_eq!(
+            corpus_stats(&documents),
+            super::CorpusStats {
+                document_count: 2,
+                total_lines: 11,
+            }
+        );
+    }
+
+    fn fixture_documents() -> Vec<crate::TextDocument> {
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        load_text_documents(repo_root.join("fixtures/corpus"), &repo_root).unwrap()
+    }
+
+    fn load_smoke_queries() -> Vec<SmokeQueryFixture> {
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let file =
+            fs::read_to_string(repo_root.join("fixtures/queries/smoke-queries.json")).unwrap();
+        serde_json::from_str(&file).unwrap()
+    }
+}

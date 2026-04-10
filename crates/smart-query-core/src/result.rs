@@ -16,6 +16,37 @@ pub enum HitSource {
     Hybrid,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentSlice {
+    pub source: SourceRange,
+    pub snippet: String,
+}
+
+impl DocumentSlice {
+    pub fn from_document(
+        document: &TextDocument,
+        start_line: usize,
+        end_line: usize,
+    ) -> Result<Self> {
+        let path = document
+            .path()
+            .to_str()
+            .ok_or_else(|| SmartQueryError::NonUtf8Path(document.path().to_path_buf()))?
+            .to_owned();
+
+        let snippet = document.slice_lines(start_line, end_line)?;
+
+        Ok(Self {
+            source: SourceRange {
+                path,
+                start_line,
+                end_line,
+            },
+            snippet,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawHit {
     pub source: SourceRange,
@@ -55,7 +86,7 @@ impl RawHit {
 
 #[cfg(test)]
 mod tests {
-    use super::{HitSource, RawHit};
+    use super::{DocumentSlice, HitSource, RawHit};
     use crate::TextDocument;
 
     #[test]
@@ -71,5 +102,18 @@ mod tests {
         assert_eq!(hit.source.start_line, 2);
         assert_eq!(hit.source.end_line, 3);
         assert_eq!(hit.snippet, "ship fixtures\nvalidate line mapping");
+    }
+
+    #[test]
+    fn document_slice_omits_search_specific_fields() {
+        let document = TextDocument::new(
+            "fixtures/corpus/memory-notes.md",
+            "# Memories\ntrust the path mapping\n",
+        );
+
+        let slice = DocumentSlice::from_document(&document, 2, 2).unwrap();
+
+        assert_eq!(slice.source.path, "fixtures/corpus/memory-notes.md");
+        assert_eq!(slice.snippet, "trust the path mapping");
     }
 }

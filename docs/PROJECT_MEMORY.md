@@ -21,12 +21,12 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 - the feature surface is at least on par with the original QMD project for the targeted workflows
 
 ## Current stage
-Initial Rust workspace scaffold is in place. The next milestone is verifying the scaffold with live Rust quality gates and then implementing the first fixture-backed lexical search path.
+The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates.
 
 ## Current focus
-1. Patch OpenClaw `memory-core` for pluggable backends so the stack has a clean integration point.
-2. Define the smart-query retrieval contract that OpenMem and patched OpenClaw will depend on.
-3. Build the core smart-query retrieval engine in Rust.
+1. Expand the first runnable raw-search slice beyond the tiny deterministic corpus.
+2. Freeze the MVP QMD compatibility matrix and keep parity claims evidence-backed.
+3. Add side-by-side qmd compatibility fixtures before moving deeper into hybrid retrieval.
 
 ## Initial implementation priorities
 - corpus scanning
@@ -51,4 +51,4 @@ Initial Rust workspace scaffold is in place. The next milestone is verifying the
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Run the scaffold through `fmt`/`clippy`/`test` once Rust is available on the host, then turn the current result-contract and fixture skeleton into a real lexical retrieval slice.
+Turn the fixture-backed lexical slice into a broader partial parity layer by adding compatibility comparisons, more corpus coverage, and collection/update plumbing.

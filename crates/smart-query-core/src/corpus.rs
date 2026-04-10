@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::{Result, SmartQueryError};
 
@@ -37,17 +40,78 @@ impl TextDocument {
         self.line_map.line_for_offset(offset)
     }
 
+    pub fn line_text(&self, line_number: usize) -> Result<String> {
+        self.slice_lines(line_number, line_number)
+    }
+
     pub fn slice_lines(&self, start_line: usize, end_line: usize) -> Result<String> {
         self.line_map.validate_range(start_line, end_line)?;
 
-        let start = self.line_map.start_offset(start_line).expect("validated range");
-        let end = self
+        let start = self
             .line_map
-            .end_offset(end_line)
+            .start_offset(start_line)
             .expect("validated range");
+        let end = self.line_map.end_offset(end_line).expect("validated range");
 
         Ok(self.text[start..end].trim_end_matches('\n').to_owned())
     }
+}
+
+pub fn load_text_documents(
+    root: impl AsRef<Path>,
+    display_root: impl AsRef<Path>,
+) -> Result<Vec<TextDocument>> {
+    let root = canonicalize(root.as_ref())?;
+    let display_root = canonicalize(display_root.as_ref())?;
+    let mut files = Vec::new();
+
+    collect_files(&root, &mut files)?;
+    files.sort();
+
+    files
+        .into_iter()
+        .map(|path| {
+            let text = fs::read_to_string(&path).map_err(|source| SmartQueryError::Io {
+                path: path.clone(),
+                source,
+            })?;
+
+            let display_path = path
+                .strip_prefix(&display_root)
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|_| path.clone());
+
+            Ok(TextDocument::new(display_path, text))
+        })
+        .collect()
+}
+
+fn collect_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in fs::read_dir(dir).map_err(|source| SmartQueryError::Io {
+        path: dir.to_path_buf(),
+        source,
+    })? {
+        let entry = entry.map_err(|source| SmartQueryError::Io {
+            path: dir.to_path_buf(),
+            source,
+        })?;
+        let path = entry.path();
+
+        if path.is_dir() {
+            collect_files(&path, files)?;
+        } else if path.is_file() {
+            files.push(path);
+        }
+    }
+
+    Ok(())
+}
+
+fn canonicalize(path: &Path) -> Result<PathBuf> {
+    path.canonicalize().map_err(|source| SmartQueryError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,7 +155,9 @@ impl LineMap {
     }
 
     pub fn start_offset(&self, line_number: usize) -> Option<usize> {
-        self.line_start_offsets.get(line_number.checked_sub(1)?).copied()
+        self.line_start_offsets
+            .get(line_number.checked_sub(1)?)
+            .copied()
     }
 
     pub fn end_offset(&self, line_number: usize) -> Option<usize> {
@@ -106,7 +172,8 @@ impl LineMap {
     }
 
     pub fn validate_range(&self, start_line: usize, end_line: usize) -> Result<()> {
-        if start_line == 0 || end_line == 0 || start_line > end_line || end_line > self.line_count() {
+        if start_line == 0 || end_line == 0 || start_line > end_line || end_line > self.line_count()
+        {
             return Err(SmartQueryError::InvalidLineRange {
                 requested_start: start_line,
                 requested_end: end_line,
@@ -120,7 +187,9 @@ impl LineMap {
 
 #[cfg(test)]
 mod tests {
-    use super::{LineMap, TextDocument};
+    use std::path::PathBuf;
+
+    use super::{LineMap, TextDocument, load_text_documents};
 
     #[test]
     fn line_map_tracks_offsets_including_trailing_newline() {
@@ -140,7 +209,10 @@ mod tests {
         );
 
         assert_eq!(document.line_count(), 4);
-        assert_eq!(document.slice_lines(2, 3).unwrap(), "first line\nsecond line");
+        assert_eq!(
+            document.slice_lines(2, 3).unwrap(),
+            "first line\nsecond line"
+        );
     }
 
     #[test]
@@ -149,5 +221,23 @@ mod tests {
 
         let error = document.slice_lines(2, 4).unwrap_err();
         assert!(error.to_string().contains("outside document"));
+    }
+
+    #[test]
+    fn fixture_loader_preserves_repo_relative_paths() {
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let documents = load_text_documents(repo_root.join("fixtures/corpus"), &repo_root).unwrap();
+        let paths: Vec<_> = documents
+            .into_iter()
+            .map(|document| document.path().display().to_string())
+            .collect();
+
+        assert_eq!(
+            paths,
+            vec![
+                "fixtures/corpus/memory-notes.md".to_owned(),
+                "fixtures/corpus/release-checklist.md".to_owned(),
+            ]
+        );
     }
 }
