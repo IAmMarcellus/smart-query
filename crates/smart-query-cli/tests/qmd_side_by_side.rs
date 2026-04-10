@@ -47,6 +47,13 @@ struct SearchScoreContract {
     score: f32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CommandCapture {
+    success: bool,
+    stdout: String,
+    stderr: String,
+}
+
 struct HarnessWorkspace {
     dir: TempDir,
     collection_name: String,
@@ -165,6 +172,109 @@ fn multi_get_line_suffixed_glob_matches_live_qmd_no_match_behavior() -> Result<(
         smart_query_error,
         format!("No files matched pattern: {target}")
     );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "multi-get",
+            "--md",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+    let qmd_output = run_qmd(
+        harness.path(),
+        &[
+            "multi-get",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "--md",
+            "-l",
+            "4",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_markdown_sections(&smart_query_output),
+        parse_markdown_sections(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/memory-notes.md,qmd://{}/search-playbook.md",
+        harness.collection_name, harness.collection_name
+    );
+    let smart_query_output =
+        run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "4"])?;
+    let qmd_output = run_qmd(harness.path(), &["multi-get", &target, "--md", "-l", "4"])?;
+
+    assert_eq!(
+        parse_markdown_sections(&smart_query_output),
+        parse_markdown_sections(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_explicit_line_targets_match_live_qmd_missing_file_behavior() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/memory-notes.md:2,qmd://{}/registry-health.md:2",
+        harness.collection_name, harness.collection_name
+    );
+    let smart_query =
+        run_smart_query_capture(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
+    let qmd = run_qmd_capture(harness.path(), &["multi-get", &target, "--md", "-l", "3"])?;
+
+    assert_eq!(smart_query.success, qmd.success);
+    assert_eq!(smart_query.stdout, qmd.stdout);
+    assert_eq!(smart_query.stderr, qmd.stderr);
 
     Ok(())
 }
@@ -648,41 +758,61 @@ fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
 }
 
 fn run_smart_query(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let output = run_smart_query_capture(cwd, args)?;
+
+    if !output.success {
+        return Err(format!(
+            "smart-query command failed: {}\nstdout:\n{}\nstderr:\n{}",
+            args.join(" "),
+            output.stdout,
+            output.stderr
+        ));
+    }
+
+    Ok(output.stdout)
+}
+
+fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> {
     let output = Command::new(env!("CARGO_BIN_EXE_smart-query"))
         .current_dir(cwd)
         .args(args)
         .output()
         .map_err(|error| error.to_string())?;
 
-    if !output.status.success() {
-        return Err(format!(
-            "smart-query command failed: {}\nstdout:\n{}\nstderr:\n{}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    Ok(CommandCapture {
+        success: output.status.success(),
+        stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+    })
 }
 
 fn run_qmd(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let output = run_qmd_capture(cwd, args)?;
+
+    if !output.success {
+        return Err(format!(
+            "qmd command failed: {}\nstdout:\n{}\nstderr:\n{}",
+            args.join(" "),
+            output.stdout,
+            output.stderr
+        ));
+    }
+
+    Ok(output.stdout)
+}
+
+fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> {
     let output = Command::new("qmd")
         .current_dir(cwd)
         .args(args)
         .output()
         .map_err(|error| error.to_string())?;
 
-    if !output.status.success() {
-        return Err(format!(
-            "qmd command failed: {}\nstdout:\n{}\nstderr:\n{}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    Ok(CommandCapture {
+        success: output.status.success(),
+        stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+    })
 }
 
 fn run_smart_query_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, String> {

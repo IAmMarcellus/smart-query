@@ -237,6 +237,15 @@ fn render_get_output(slice: &DocumentSlice, json: bool) -> Result<String, String
 
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     let requested_targets = expand_multi_get_targets(&args.targets);
+    let missing_targets = collect_missing_multi_get_targets(&requested_targets)?;
+
+    if !missing_targets.is_empty() {
+        for target in missing_targets {
+            eprintln!("File not found: {target}");
+        }
+        return Ok(());
+    }
+
     let loaded = load_corpus(
         &args.corpus,
         collection_name_from_targets(&requested_targets)?.as_deref(),
@@ -249,14 +258,14 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let raw_slices = targets
         .iter()
-        .map(|target| get_slice(&loaded.documents, target, args.lines))
+        .map(|target| get_slice(&loaded.documents, &target.slice_target, args.lines))
         .collect::<smart_query_core::Result<Vec<_>>>()
         .map_err(|error| error.to_string())?;
 
     if args.md {
         println!(
             "{}",
-            render_multi_get_markdown(&raw_slices, &loaded.documents, loaded.collection_name())?
+            render_multi_get_markdown(&raw_slices, &targets, &loaded.documents)?
         );
     } else {
         let slices = raw_slices
@@ -283,17 +292,31 @@ fn expand_multi_get_targets(targets: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn collect_missing_multi_get_targets(targets: &[String]) -> Result<Vec<String>, String> {
+    targets
+        .iter()
+        .map(|target| {
+            let reference = ParsedTargetReference::parse(target)?;
+            Ok((!reference.is_glob() && reference.start_line.is_some()).then(|| target.clone()))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|targets| targets.into_iter().flatten().collect())
+}
+
 fn resolve_multi_get_targets(
     documents: &[TextDocument],
     targets: &[String],
     collection_name: Option<&str>,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<ResolvedMultiGetTarget>, String> {
     let mut resolved = Vec::new();
 
     for target in targets {
         let reference = ParsedTargetReference::parse(target)?;
         if !reference.is_glob() {
-            resolved.push(target.clone());
+            resolved.push(ResolvedMultiGetTarget {
+                slice_target: target.clone(),
+                markdown_heading: target.clone(),
+            });
             continue;
         }
 
@@ -307,7 +330,10 @@ fn resolve_multi_get_targets(
         let matches = documents
             .iter()
             .filter(|document| reference.matches_document(document, &pattern, collection_name))
-            .map(|document| reference.render_document_target(document, collection_name))
+            .map(|document| ResolvedMultiGetTarget {
+                slice_target: reference.render_document_target(document, collection_name),
+                markdown_heading: reference.render_markdown_heading(document, collection_name),
+            })
             .collect::<Vec<_>>();
 
         if matches.is_empty() {
@@ -320,14 +346,29 @@ fn resolve_multi_get_targets(
     Ok(resolved)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ResolvedMultiGetTarget {
+    slice_target: String,
+    markdown_heading: String,
+}
+
 fn render_multi_get_markdown(
     slices: &[DocumentSlice],
+    targets: &[ResolvedMultiGetTarget],
     documents: &[TextDocument],
-    collection_name: Option<&str>,
 ) -> Result<String, String> {
+    if slices.len() != targets.len() {
+        return Err(format!(
+            "multi-get markdown rendering expected {} headings for {} slices",
+            targets.len(),
+            slices.len()
+        ));
+    }
+
     slices
         .iter()
-        .map(|slice| {
+        .zip(targets.iter())
+        .map(|(slice, target)| {
             let document = documents
                 .iter()
                 .find(|document| document.path().display().to_string() == slice.source.path)
@@ -337,18 +378,12 @@ fn render_multi_get_markdown(
                         slice.source.path
                     )
                 })?;
-            let heading = match collection_name {
-                Some(_) => document.collection_path().display().to_string(),
-                None => document.path().display().to_string(),
-            };
+            let heading = target.markdown_heading.as_str();
             let title = extract_markdown_title(document.text())
                 .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
             let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
             let truncation = if truncated_lines > 0 {
-                format!(
-                    "\n\n[... truncated {truncated_lines} more line{}]",
-                    if truncated_lines == 1 { "" } else { "s" }
-                )
+                format!("\n\n[... truncated {truncated_lines} more lines]")
             } else {
                 String::new()
             };
@@ -2155,6 +2190,18 @@ impl ParsedTargetReference {
             None => base,
         }
     }
+
+    fn render_markdown_heading(
+        &self,
+        document: &TextDocument,
+        collection_name: Option<&str>,
+    ) -> String {
+        if self.qmd_collection.is_some() || collection_name.is_some() {
+            document.collection_path().display().to_string()
+        } else {
+            document.path().display().to_string()
+        }
+    }
 }
 
 struct LoadedCorpus {
@@ -2398,14 +2445,14 @@ mod tests {
 
     use super::{
         CollectionFreshnessStatus, CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter,
-        SearchHitOutput, StatusCollection, StatusCollectionFile, StatusCollectionFreshness,
-        StatusDevice, StatusIndex, StatusModels, StatusOutput, StatusRegistry,
-        StatusRegistryHealth, build_search_hit_output, build_status_collection,
-        build_status_registry, collection_freshness_status, collection_name_from_target,
-        collection_name_from_targets, estimate_search_score, expand_multi_get_targets, human_size,
-        load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
-        render_multi_get_markdown, render_search_output, render_status_output,
-        resolve_multi_get_targets, round_qmd_score, score_percent_from_score,
+        ResolvedMultiGetTarget, SearchHitOutput, StatusCollection, StatusCollectionFile,
+        StatusCollectionFreshness, StatusDevice, StatusIndex, StatusModels, StatusOutput,
+        StatusRegistry, StatusRegistryHealth, build_search_hit_output, build_status_collection,
+        build_status_registry, collect_missing_multi_get_targets, collection_freshness_status,
+        collection_name_from_target, collection_name_from_targets, estimate_search_score,
+        expand_multi_get_targets, human_size, load_corpus_from, ls_entries_from_scan,
+        render_get_output, render_ls_output, render_multi_get_markdown, render_search_output,
+        render_status_output, resolve_multi_get_targets, round_qmd_score, score_percent_from_score,
     };
 
     #[test]
@@ -2583,8 +2630,14 @@ mod tests {
         assert_eq!(
             targets,
             vec![
-                "qmd://sq-fixtures/memory-notes.md".to_owned(),
-                "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                },
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    markdown_heading: "release-checklist.md".to_owned(),
+                },
             ]
         );
     }
@@ -2612,6 +2665,23 @@ mod tests {
         .unwrap_err();
 
         assert!(error.contains("No files matched pattern: qmd://sq-fixtures/*.md:2"));
+    }
+
+    #[test]
+    fn multi_get_reports_explicit_line_targets_as_missing_files() {
+        let missing = collect_missing_multi_get_targets(&[
+            "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
+            "qmd://sq-fixtures/registry-health.md:2".to_owned(),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            missing,
+            vec![
+                "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
+                "qmd://sq-fixtures/registry-health.md:2".to_owned(),
+            ]
+        );
     }
 
     #[test]
@@ -3180,17 +3250,54 @@ mod tests {
                     snippet: "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.".to_owned(),
                 },
             ],
+            &[
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                },
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    markdown_heading: "release-checklist.md".to_owned(),
+                },
+            ],
             &documents,
-            Some("sq-fixtures"),
         )
         .unwrap();
 
         assert!(output.contains("## memory-notes.md"));
         assert!(output.contains("**Title:** Memory Notes"));
-        assert!(output.contains("[... truncated 1 more line]"));
+        assert!(output.contains("[... truncated 1 more lines]"));
         assert!(output.contains("## release-checklist.md"));
         assert!(output.contains("[... truncated 2 more lines]"));
         assert!(!output.contains("qmd://sq-fixtures/"));
+    }
+
+    #[test]
+    fn multi_get_markdown_preserves_qmd_uri_headings_for_explicit_qmd_targets() {
+        let documents = vec![TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        )];
+
+        let output = render_multi_get_markdown(
+            &[DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/memory-notes.md".to_owned(),
+                    start_line: 1,
+                    end_line: 4,
+                },
+                snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+            }],
+            &[ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            }],
+            &documents,
+        )
+        .unwrap();
+
+        assert!(output.contains("## qmd://sq-fixtures/memory-notes.md"));
     }
 
     #[test]

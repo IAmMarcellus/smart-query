@@ -13,7 +13,9 @@
 
 2. **Broaden non-search parity evidence on the expanded corpus**
    - A four-file expanded parity corpus now exists for broader command-surface comparisons (`memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`).
-   - The next gap is broader regression coverage for path formatting, line mapping, and `multi-get --md` behavior beyond the current original-fixture evidence plus the already aligned line-suffixed glob no-match case.
+   - The live qmd harness now also locks broader expanded-corpus `multi-get --md` behavior for `qmd://<collection>/*.md`, explicit qmd URI lists, and explicit line-suffixed qmd URI lists.
+   - The newest broader-corpus parity fix keeps explicit qmd URI list headings as `qmd://...` blocks when qmd does, and matches qmd's `File not found: ...` stderr contract for explicit line-suffixed qmd targets with rc `0`.
+   - The next gap is broader regression coverage for additional path-formatting and target-shape cases beyond the current original-fixture evidence plus the newly locked expanded-corpus glob, explicit-list, and explicit line-target behaviors.
    - Keep the mixed-corpus collection-loading regression green so registered `*.md` collections do not regress on ignored binary files while the corpus broadens.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.
 
