@@ -61,7 +61,7 @@
 - Re-ran `cargo fmt --all`, `make check`, live qmd side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures --json`, and live `smart-query ls --collection sq-fixtures --json`; all passed and the workspace now has 33 passing tests
 - Tightened `search` JSON toward qmd compatibility without dropping raw retrieval detail:
   - `search` now emits qmd-style `docid`, `file`, `title`, and contextual `snippet` fields
-  - the output still preserves `source`, raw `score`, `hit_source`, and `raw_snippet` for trust/debuggability
+  - the output still preserves `source`, `raw_score`, `hit_source`, and `raw_snippet` for trust/debuggability
   - `search --json` is now the explicit structured-output path on the runnable subset
 - Tightened `search` snippet fidelity again: the runnable search renderer now follows qmd's current snippet window/header behavior much more closely, including exact diff-style header/body output on the fixture-backed trust case
 - Tightened live search parity coverage again: the qmd side-by-side search test now locks top-hit `docid`, URI path, title, and exact snippet text instead of only normalized snippet lines
@@ -72,7 +72,7 @@
 - Flipped `search` to qmd-like human-default result blocks and made `--json` the explicit structured-output path instead of a no-op compatibility flag
 - Re-ran `cargo fmt --all`, targeted live qmd search side-by-side coverage for both hit-contract and ordering checks, manual live qmd-vs-smart-query default-search comparison on the registered `sq-fixtures` collection, and full `make check`; all passed and the workspace now has 39 passing tests
 - Tightened the remaining human `search` score-display drift again: the default output now prints qmd-like percent scores while still surfacing the raw lexical score in parentheses for trust/debuggability
-- Added a heuristic `score_percent` field to structured `search` output so the human-display normalization is visible to tests and automation without overwriting raw `score`
+- Added a heuristic `score_percent` field to structured `search` output so the human-display normalization is visible to tests and automation without overwriting preserved `raw_score`
 - Added focused regression coverage for the current fixture queries plus a live qmd side-by-side test that keeps default-output search score percents within a one-point tolerance on the fixture corpus
 - Hardened the live qmd harness against poisoned mutex state so one failed side-by-side run does not cascade into false failures in later runs
 - Re-ran `cargo fmt --all`, `cargo test --workspace`, `cargo test -p smart-query-cli --test qmd_side_by_side search_default_output_matches_live_qmd_score_percents -- --nocapture`, and `make check`; all passed and the workspace now has 41 passing tests

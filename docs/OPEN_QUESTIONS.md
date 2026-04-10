@@ -8,7 +8,7 @@
 
 ## Compatibility and migration
 - Which parts of the QMD CLI and result contract are required for the first usable migration target?
-- Should smart-query move `search --json` closer to qmd's `file` / `title` / diff-style snippet contract, or should the richer current hit shape be documented as an intentional compatibility boundary?
+- How closely should smart-query keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized `score` exist, especially around second-decimal stability on broader queries and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence?
 - What persistent collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly?
 - How strictly should smart-query align its glob-target semantics with qmd, especially around the current extra line-suffixed glob behavior?
 - How much broader side-by-side evidence is enough before claiming meaningful parity outside the tiny deterministic fixture corpus?

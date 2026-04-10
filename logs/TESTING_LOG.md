@@ -122,3 +122,8 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - The human search path is now much closer to qmd on file/docid/title/snippet framing.
     - The remaining visible `search` drift is still score semantics, ranking order, and raw-score display versus qmd percent scores.
   - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.
+- Testing/review follow-up (16:16 UTC):
+  - Re-ran `cargo test --workspace --quiet`; all passed and the workspace still reports 49 tests total (25 core, 9 CLI unit, 15 live/CLI integration).
+  - Memory-management review confirmed the canonical docs were already aligned with the freshness-aware lifecycle pass, but still had stale wording around the resolved `search --json` contract.
+  - Reconciled the durable docs to treat qmd-like normalized `score` plus preserved `raw_score` as the canonical search-output contract and narrowed the remaining open question to broader-query/score-stability evidence instead of re-litigating the already-landed docid/title/snippet shape.
+  - No benchmark harness exists yet in smart-query, so there was still no project-native benchmark run to execute this pass.

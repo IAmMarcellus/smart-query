@@ -72,7 +72,7 @@
 
 ## 2026-04-10 — `search` JSON should expose qmd-style fields without hiding raw retrieval evidence
 - Runnable `search` should now surface qmd-style `docid`, `file`, `title`, and exact qmd-like `snippet` fields.
-- Raw trust/debug fields should stay visible too through `source`, `score`, `hit_source`, and `raw_snippet`.
+- The structured compatibility payload should use a qmd-like normalized `score`, while raw trust/debug evidence stays visible through `source`, `raw_score`, `hit_source`, and `raw_snippet`.
 - Remaining parity work is now narrower search drift in score/order/default-output behavior, not whether qmd-style docid/title/snippet fields belong in the contract.
 
 ## 2026-04-10 — The collection registry should also own collection glob scope and lifecycle-source metadata
