@@ -389,7 +389,7 @@ fn render_ls_output(entries: &[LsEntry], json: bool) -> Result<String, String> {
             .iter()
             .map(|entry| {
                 format!(
-                    "{:>6}  {}  {}",
+                    "{}  {}  {}",
                     human_size(entry.size_bytes),
                     entry.modified_display,
                     entry.path
@@ -557,7 +557,15 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
                 "current runnable slice is a direct lexical scan with no accelerator integration"
                     .to_owned(),
         },
-        implemented_commands: vec!["search", "get", "multi-get", "collection", "ls", "status"],
+        implemented_commands: vec![
+            "search",
+            "get",
+            "multi-get",
+            "collection",
+            "ls",
+            "status",
+            "update",
+        ],
         scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
         registered_collections,
     };
@@ -1376,7 +1384,7 @@ mod tests {
 
         assert_eq!(
             output,
-            " 124 B  Apr 10 04:48  qmd://sq-fixtures/memory-notes.md"
+            "124 B  Apr 10 04:48  qmd://sq-fixtures/memory-notes.md"
         );
     }
 
@@ -1484,6 +1492,7 @@ mod tests {
                     "collection",
                     "ls",
                     "status",
+                    "update",
                 ],
                 scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
                 registered_collections: vec![StatusCollection {
@@ -1553,6 +1562,7 @@ mod tests {
                     "collection",
                     "ls",
                     "status",
+                    "update",
                 ],
                 scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
                 registered_collections: vec![StatusCollection {

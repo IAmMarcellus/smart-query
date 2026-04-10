@@ -32,6 +32,12 @@
   - **Status**: open
   - **Next action**: add automated qmd comparison fixtures for `multi-get --md` and decide whether to keep or remove the extra line-suffixed glob behavior.
 
+- **Issue**: `search` output parity is still incomplete.
+  - **Impact**: Agents or users expecting qmd's `search --json` contract cannot treat smart-query as a drop-in replacement yet, even though the top hit is now side-by-side checked.
+  - **Evidence**: live qmd-backed tests now confirm matching top-hit qmd URI path and first evidence line on the fixture corpus, but qmd returns `file`, `title`, and a diff-style snippet while smart-query returns `source.path`, line ranges, `hit_source`, and a single-line raw snippet.
+  - **Status**: open
+  - **Next action**: decide whether to align smart-query to qmd's JSON/search presentation or document the divergence as an intentional compatibility boundary, then tighten the test accordingly.
+
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
   - **Evidence**: The current lexical engine scans files directly and scores individual lines from `fixtures/corpus`, with smoke fixtures in `fixtures/queries/smoke-queries.json`.
@@ -39,10 +45,10 @@
   - **Next action**: expand corpus coverage, add broader scanning cases, and decide the next chunking step before hybrid retrieval lands.
 
 - **Issue**: Side-by-side qmd compatibility coverage is still partial.
-  - **Impact**: “match or beat QMD” is now more testable for the current `multi-get --md` and `status` fixture workflows, but the broader command surface is still not under live comparison.
-  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `multi-get --md` and `status`, but `search`, `get`, and `ls` still rely on manual comparison notes rather than automated side-by-side coverage, and there is still no benchmark corpus.
+  - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a two-file fixture corpus and the current live harness is still stricter for some commands than others.
+  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` currently locks only the top-hit URI path and first evidence line because smart-query's JSON contract still diverges from qmd's title-plus-diff-style snippet shape. There is still no benchmark corpus.
   - **Status**: open
-  - **Next action**: extend the harness to `search`, `get`, and `ls`, then add a benchmark corpus.
+  - **Next action**: broaden the corpus and tighten the `search` comparison from key-contract coverage into fuller output-contract checks.
 
 - **Issue**: The corpus loader eagerly reads every file as UTF-8 text on each command.
   - **Impact**: Larger or mixed corpora will be slow and brittle, and non-UTF8 files will fail hard instead of being filtered or modeled explicitly.
@@ -52,9 +58,9 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations can still break because output shape and lifecycle semantics are only partially aligned with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the live harness locks key `multi-get --md` plus `status` contracts on the fixture corpus. The remaining drift is concentrated in broader side-by-side fidelity and in the lack of real persistent index/model/device backing.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus. The remaining drift is concentrated in `search` JSON/title/snippet semantics and in the lack of real persistent index/model/device backing.
   - **Status**: open
-  - **Next action**: extend the live comparison harness to `search`, `get`, and `ls`, then deepen the new scan summaries into richer registry/index-backed values.
+  - **Next action**: tighten `search` output parity, then deepen the new scan summaries into richer registry/index-backed values.
 
 ## What belongs here
 - incorrect path or line mapping

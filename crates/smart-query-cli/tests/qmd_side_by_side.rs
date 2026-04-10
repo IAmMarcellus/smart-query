@@ -2,9 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    sync::{Mutex, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use serde_json::Value;
 use tempfile::TempDir;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +24,13 @@ struct StatusContract {
     has_index: bool,
     has_models: bool,
     has_device: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchContract {
+    path: String,
+    title: Option<String>,
+    snippet_lines: Vec<String>,
 }
 
 struct HarnessWorkspace {
@@ -77,6 +86,8 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
         return Ok(());
     }
 
+    let _guard = qmd_test_lock().lock().unwrap();
+
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
 
@@ -116,6 +127,8 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
         return Ok(());
     }
 
+    let _guard = qmd_test_lock().lock().unwrap();
+
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
 
@@ -139,12 +152,112 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn get_matches_live_qmd_output() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock().lock().unwrap();
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "get",
+            &format!("qmd://{}/memory-notes.md:1", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+    let qmd_output = run_qmd(
+        harness.path(),
+        &[
+            "get",
+            &format!("qmd://{}/memory-notes.md:1", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+
+    assert_eq!(smart_query_output, qmd_output);
+
+    Ok(())
+}
+
+#[test]
+fn ls_matches_live_qmd_rows() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock().lock().unwrap();
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["ls", "--collection", &harness.collection_name],
+    )?;
+    let qmd_output = run_qmd(harness.path(), &["ls", &harness.collection_name])?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock().lock().unwrap();
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["search", "trust", "--collection", &harness.collection_name],
+    )?;
+    let qmd_output = run_qmd(
+        harness.path(),
+        &["search", "trust", &harness.collection_name, "--json"],
+    )?;
+
+    let smart_query = parse_smart_query_search(&smart_query_output)?;
+    let qmd = parse_qmd_search(&qmd_output)?;
+
+    assert_eq!(smart_query.path, qmd.path);
+    assert!(!smart_query.snippet_lines.is_empty());
+    assert!(!qmd.snippet_lines.is_empty());
+    assert_eq!(smart_query.snippet_lines[0], qmd.snippet_lines[0]);
+    assert!(qmd.title.is_some());
+
+    Ok(())
+}
+
 fn qmd_available() -> bool {
     Command::new("qmd")
         .arg("--help")
         .output()
         .map(|output| output.status.success())
         .unwrap_or(false)
+}
+
+fn qmd_test_lock() -> &'static Mutex<()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
 }
 
 fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
@@ -348,4 +461,69 @@ fn parse_collection_file_count(output: &str, collection_name: &str) -> Option<us
     }
 
     None
+}
+
+fn normalize_output_lines(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .map(|line| line.trim_end().to_owned())
+        .collect()
+}
+
+fn parse_smart_query_search(output: &str) -> Result<SearchContract, String> {
+    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let hit = value
+        .as_array()
+        .and_then(|hits| hits.first())
+        .ok_or_else(|| "smart-query search returned no hits".to_owned())?;
+    let path = hit
+        .get("source")
+        .and_then(|source| source.get("path"))
+        .and_then(Value::as_str)
+        .ok_or_else(|| "smart-query search hit is missing source.path".to_owned())?
+        .to_owned();
+    let snippet = hit
+        .get("snippet")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "smart-query search hit is missing snippet".to_owned())?;
+
+    Ok(SearchContract {
+        path,
+        title: None,
+        snippet_lines: normalize_search_snippet(snippet),
+    })
+}
+
+fn parse_qmd_search(output: &str) -> Result<SearchContract, String> {
+    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let hit = value
+        .as_array()
+        .and_then(|hits| hits.first())
+        .ok_or_else(|| "qmd search returned no hits".to_owned())?;
+    let path = hit
+        .get("file")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "qmd search hit is missing file".to_owned())?
+        .to_owned();
+    let title = hit.get("title").and_then(Value::as_str).map(str::to_owned);
+    let snippet = hit
+        .get("snippet")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "qmd search hit is missing snippet".to_owned())?;
+
+    Ok(SearchContract {
+        path,
+        title,
+        snippet_lines: normalize_search_snippet(snippet),
+    })
+}
+
+fn normalize_search_snippet(snippet: &str) -> Vec<String> {
+    snippet
+        .lines()
+        .filter(|line| !line.starts_with("@@ "))
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
 }

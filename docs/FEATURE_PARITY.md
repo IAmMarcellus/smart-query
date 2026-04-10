@@ -8,8 +8,8 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-10
-- smart-query still passes `make check` after the latest registry-scan-summary and `update` pass.
-- The workspace now has 29 passing tests, including the earlier registry/lifecycle and glob-expansion coverage, the live qmd side-by-side coverage for `multi-get --md` and `status`, and new collection-registry refresh coverage.
+- smart-query still passes `make check` after the latest parity-review pass.
+- The workspace now has 32 passing tests, including registry/lifecycle coverage, collection-registry refresh coverage, and five live qmd side-by-side tests for `search`, `get`, `ls`, `multi-get --md`, and `status`.
 - Live `qmd` on the same two-file fixture corpus was previously exercised again with a temporary named index via `collection add --name`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, `status`, and `collection remove`.
 - Live `qmd` behavior on that corpus confirms these important contracts:
   - indexed files are addressed as `qmd://<collection>/<file>` URIs
@@ -30,7 +30,9 @@ Legend:
 - smart-query `multi-get --md` now emits bare file headings, extracted titles, fenced snippets, and truncation notices that are much closer to qmd's human output.
 - smart-query now has a runnable `update` command that rescans one or all registered collections and persists scan summaries into `state/collections.json`.
 - smart-query `status` now includes explicit index, models, and device sections plus registry-backed collection scan summaries in both human and `--json` output, with a live-scan fallback when a selected collection has not been updated yet.
-- smart-query now also has live qmd-backed side-by-side tests that lock key fixture-corpus contracts for `multi-get --md` and `status`.
+- smart-query now also has live qmd-backed side-by-side tests that lock fixture-corpus contracts for `search`, exact `get`, exact `ls` rows, `multi-get --md`, and `status`.
+- The `ls` human-output padding drift found in the previous implementation is now fixed, so the current fixture-corpus `ls` rows match live qmd exactly.
+- `status` now accurately reports `update` in the implemented-command list instead of under-reporting the runnable surface.
 - smart-query still lacks real persistent per-file index metadata and qmd-level model/device state backed by actual indexing or embedding layers.
 - Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download.
 
@@ -39,16 +41,16 @@ Legend:
   - QMD baseline: command present, typed query-document grammar exposed in CLI help, first-run generation-model download previously observed.
   - smart-query status: no functional implementation yet.
 - [~] `search` lexical/BM25 search
-  - QMD baseline: live smoke test returned qmd URI paths and diff-style snippets from an indexed collection.
-  - smart-query status: runnable fixture-backed lexical search with deterministic smoke tests and live CLI verification.
-  - remaining gaps: direct-scan and line-based only, no collection filters beyond single-registry selection, no representative broader-corpus evidence.
+  - QMD baseline: live smoke test returned qmd URI paths, titles, and diff-style snippets from an indexed collection.
+  - smart-query status: runnable fixture-backed lexical search with deterministic smoke tests, live CLI verification, and a live qmd side-by-side test that now locks the top-hit qmd URI path plus first evidence line on the fixture corpus.
+  - remaining gaps: direct-scan and line-based only, no representative broader-corpus evidence, and the JSON output still diverges from qmd because it exposes line-range/hit-source fields instead of qmd's title-plus-diff-style snippet contract.
 - [ ] `vsearch` vector-only search
   - QMD baseline: command present in live CLI help.
   - smart-query status: command surface scaffolded, no functional implementation.
 - [~] `get` single-document retrieval
   - QMD baseline: live smoke test returned the requested slice as plain text from a `qmd://...` target.
-  - smart-query status: runnable bare-path and qmd-URI resolution with deterministic line slicing and live CLI verification.
-  - remaining gaps: the broader lifecycle/index layer is still thinner than qmd, but default output now matches qmd more closely by returning plain text unless `--json` is requested.
+  - smart-query status: runnable bare-path and qmd-URI resolution with deterministic line slicing, live CLI verification, and a live qmd side-by-side test that matches fixture-corpus output exactly.
+  - remaining gaps: the broader lifecycle/index layer is still thinner than qmd, and evidence is still trapped in the tiny deterministic corpus.
 - [~] `multi-get` batch fetch
   - QMD baseline: live smoke test accepted a comma-separated `qmd://...` list and returned title/truncation-oriented Markdown output.
   - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, now accepts comma-separated bare-path and qmd URI lists, expands glob-style `multi-get` targets on the current corpus, and renders bare file headings, extracted titles, fenced snippets, and truncation notices for the human Markdown path.
@@ -61,14 +63,14 @@ Legend:
   - remaining gaps: output semantics still differ from qmd, and registry metadata is still coarse scan-summary state rather than richer indexed file metadata.
 - [~] `ls` indexed file inspection
   - QMD baseline: live smoke test listed qmd URIs plus file size and mtime metadata.
-  - smart-query status: runnable file listing for the loaded deterministic corpus, it resolves qmd URIs through registered collection metadata, and it now defaults to qmd-like size/mtime/path rows with `--json` as an explicit structured-output escape hatch.
+  - smart-query status: runnable file listing for the loaded deterministic corpus, it resolves qmd URIs through registered collection metadata, it now defaults to qmd-like size/mtime/path rows with `--json` as an explicit structured-output escape hatch, and the current fixture-corpus rows now match live qmd exactly in the side-by-side harness.
   - remaining gaps: still no persistent index/file-state layer, and the CLI shape still differs from qmd's positional collection syntax.
 - [ ] context add/list/rm
   - QMD baseline: exposed in live CLI help.
   - smart-query status: no implementation.
 - [~] `status`
   - QMD baseline: live smoke test reported index size, collection health, models, and device info.
-  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, document count, line count, latest-update timestamps, persisted scan-summary metadata, and explicit index/model/device sections.
+  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, document count, line count, latest-update timestamps, persisted scan-summary metadata, and explicit index/model/device sections. The human summary now also reports `update` in the implemented command list.
   - remaining gaps: it still lacks persistent per-file index metadata, embedding state, and real device/model detection, and the live comparison currently locks section-contract presence rather than full text parity.
 - [~] `update`
   - QMD baseline: live smoke test re-indexed the temporary collection.
@@ -125,9 +127,9 @@ Legend:
 - [ ] competitive ranking quality on representative memory queries
   - Status: still unproven until smart-query has broader fixtures, collection-aware search, and side-by-side qmd comparisons beyond the tiny corpus.
 - [ ] no obvious regression versus QMD on target workflows
-  - Status: still false for lifecycle/default-output parity. The current implementation is more compatible than before, but not yet drop-in compatible for workflows that depend on richer collection metadata, `update` behavior, or qmd-like human outputs.
+  - Status: still false for broader workflow parity. `get` and `ls` now have exact fixture-corpus side-by-side coverage, `search` now has key-contract coverage, and the runnable surface is more compatible than before, but drop-in compatibility still fails for richer collection metadata, persistent index/model/device state, and qmd's fuller search-output contract.
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, and it is no longer a stub-only `update` command. The next real gap is extending the live qmd comparison harness beyond `multi-get --md` and `status`, then deepening the new scan-summary lifecycle data into richer file/index metadata.
-- Collection lifecycle follow-through, update semantics, output-parity work, and a comparison harness should stay ahead of broader parity claims.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, and it is no longer missing live qmd comparison coverage for `search` / `get` / `ls`. The next real gap is tightening search-output parity, then deepening the new scan-summary lifecycle data into richer file/index metadata on a less toy corpus.
+- Collection lifecycle follow-through, search-output parity, update semantics, and broader-corpus comparison evidence should stay ahead of any stronger parity claims.

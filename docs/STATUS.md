@@ -1,4 +1,4 @@
-# Status — smart-query
+# Status - smart-query
 
 ## Done
 - Chose the project direction: standalone Rust retrieval engine and QMD replacement
@@ -47,23 +47,26 @@
 - Live-verified current qmd baseline behavior again for `ls`, `status`, `multi-get --md`, and `search --json` on the same fixture corpus, then live-verified smart-query `status` and `status --json` on `sq-fixtures`
 - Narrowed the `multi-get --md` parity gap again: registered-collection Markdown output now uses bare file headings, extracted title blocks, fenced snippets, and qmd-like truncation notices instead of URI-and-range headings
 - Deepened `status` with explicit index, models, and device sections plus collection health/index-state placeholders in both human and `--json` output
-- Added a live side-by-side qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` that compares key fixture-corpus contracts for `multi-get --md` and `status`
+- Added a live side-by-side qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` that now compares fixture-corpus contracts for `search`, `get`, `ls`, `multi-get --md`, and `status`
 - Implemented registry-backed scan summaries in `state/collections.json` so registered collections now persist document-count, line-count, latest-modified, and last-scanned metadata
 - Implemented a runnable `update` command that rescans one or all registered collections and writes those scan summaries back to the registry
 - Reworked `status` to use the new scan summaries for collection lifecycle/index metadata, with a live-scan fallback when a selected collection has not been updated yet
-- Re-ran `cargo fmt --all`, `cargo test --workspace`, live qmd-backed side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, and `make check`; all passed and the workspace now has 29 passing tests
+- Fixed a small qmd parity drift in `ls` by removing the extra human-output size padding, so fixture-corpus `ls` rows now match live qmd exactly
+- Fixed `status` command reporting so `update` is listed in the implemented command set instead of being omitted from the human status summary
+- Serialized the live qmd integration tests so they do not race on qmd's shared global collection/index state during `cargo test --workspace`
+- Re-ran `cargo fmt --all`, `make check`, the expanded live qmd-backed side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, live `smart-query search trust --collection sq-fixtures`, live `smart-query get qmd://sq-fixtures/memory-notes.md:1 -l 4`, and live `smart-query ls --collection sq-fixtures`; all passed and the workspace now has 32 passing tests
 
 ## Next
-- Extend the live qmd harness from `multi-get --md` and `status` into `search`, `get`, and `ls`
+- Tighten `search` parity beyond the new top-hit path / first-evidence-line side-by-side coverage, especially around qmd's title and diff-style snippet contract
 - Deepen the new registry scan summaries into richer per-file/index metadata so `ls` and `status` can keep moving away from coarse placeholders
-- Keep the new `update` path covered while widening lifecycle metadata on top of the collection registry
+- Keep the new `update` path and expanded qmd harness covered while widening lifecycle metadata on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata or side-by-side-verified behavior beyond the current fixture-corpus `multi-get --md` / `status` harness coverage
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or full search-output parity beyond the current fixture-corpus harness coverage
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted scan-summary `update` plumbing, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `multi-get --md` plus `status`, and the next comparison expansion into `search` / `get` / `ls`.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted scan-summary `update` plumbing, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `search` / `get` / `ls` / `multi-get --md` / `status`, and the next tightening pass on search-output parity plus richer lifecycle metadata.”

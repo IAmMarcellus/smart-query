@@ -1,10 +1,10 @@
 # Prioritized TODO
 
 ## NOW
-1. **Build out the side-by-side compatibility harness**
-   - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
-   - Extend the live qmd comparison tests beyond `multi-get --md` and `status` into `search`, `get`, and `ls` target workflows.
-   - Add regression snapshots for snippets, path formatting, line mapping, output formats, and glob-style `multi-get` behavior.
+1. **Build out the side-by-side compatibility harness beyond the two-file corpus**
+   - Live qmd side-by-side tests now cover `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus.
+   - Tighten `search` parity from top-hit path / first-evidence-line coverage into full title-and-snippet-output parity, or document the divergence as intentional if smart-query keeps a different JSON contract.
+   - Add broader regression snapshots for snippets, path formatting, line mapping, output formats, and glob-style `multi-get` behavior across a less toy corpus.
 
 2. **Deepen lifecycle and metadata parity on top of the new collection registry + update path**
    - `update` now rescans one or all registered collections and persists scan summaries into `state/collections.json`.
@@ -15,8 +15,8 @@
 3. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
    - `get`, `ls`, and `status` now default to human-first output, with `--json` kept as the explicit structured-output escape hatch where implemented.
    - `multi-get --md` now emits qmd-like bare file headings, title blocks, fenced snippets, and truncation notices on the runnable subset.
-   - A live qmd side-by-side harness now locks key fixture-corpus contracts for `multi-get --md` and `status`.
-   - Narrow the remaining drift in `status`, especially around persistent index semantics and the still-honest model/device placeholders.
+   - A live qmd side-by-side harness now locks fixture-corpus contracts for `search`, `get`, `ls`, `multi-get --md`, and `status`.
+   - Narrow the remaining drift in `search` JSON/title/snippet shape and in `status`, especially around persistent index semantics and the still-honest model/device placeholders.
    - Keep `collection add/list/remove/show/rename/update` covered with regression tests as the registry grows.
    - Define the next ingestion/index boundary, then add broader corpus-scanning, snippet/line, and result-ordering regression fixtures.
    - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora while keeping path and line mapping trustworthy.

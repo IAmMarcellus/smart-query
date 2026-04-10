@@ -3,11 +3,11 @@
   "memorySystemVersion": 1,
   "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-and-registry-scan-summaries",
   "currentFocus": [
-    "Extend the live qmd side-by-side harness from `multi-get --md` and `status` into `search`, `get`, and `ls`",
+    "Tighten `search` parity from the new top-hit path / first-evidence-line coverage into fuller qmd-style title and snippet output parity, or document the divergence explicitly",
     "Deepen the new registry scan summaries into richer per-file/index metadata for `ls` and `status`",
     "Expand deterministic corpus coverage so parity claims are backed by more than the two-file fixture corpus"
   ],
-  "nextPriority": "Keep `make check` green while extending live qmd comparison coverage to `search` / `get` / `ls`, then deepen the new registry-backed `update` scan summaries into richer file/index metadata.",
+  "nextPriority": "Keep `make check` green while tightening `search` output parity and deepening the registry-backed `update` scan summaries into richer file/index metadata.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -26,14 +26,14 @@
       "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new `update` command, persisted scan summaries, and remaining comparison gaps."
     },
     "testingReview": {
-      "status": "reviewed-update-path-and-registry-backed-status-metadata",
-      "lastRunAt": "2026-04-10T11:54:00Z",
-      "currentObjective": "Keep `make check` green, extend live qmd comparisons to `search` / `get` / `ls`, and widen lifecycle coverage as richer metadata lands behind `update`."
+      "status": "reviewed-expanded-live-qmd-comparison-harness-and-small-output-drifts",
+      "lastRunAt": "2026-04-10T12:17:00Z",
+      "currentObjective": "Keep `make check` green, tighten `search` output parity beyond the new key-contract coverage, and widen lifecycle coverage as richer metadata lands behind `update`."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-live-qmd-contract-tests-and-runnable-update",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `get` and `ls`, qmd-like `multi-get --md` headings/title/truncation blocks, human-readable `status` plus explicit `--json` with registry-backed scan summaries, and live qmd side-by-side integration tests for `multi-get --md` plus `status` on the deterministic fixture corpus. The main remaining parity blockers are broader live comparison coverage, richer per-file/persistent index metadata behind the coarse scan summaries, broader corpus evidence, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
+    "overall": "partial-fixture-backed-reviewed-with-expanded-live-qmd-contract-tests-and-runnable-update",
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `get` and `ls`, qmd-like `multi-get --md` headings/title/truncation blocks, human-readable `status` plus explicit `--json` with registry-backed scan summaries, and live qmd side-by-side integration tests for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus. The main remaining parity blockers are search JSON/title/snippet drift, richer per-file/persistent index metadata behind the coarse scan summaries, broader corpus evidence, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T11:54:00Z"
+  "lastUpdated": "2026-04-10T12:17:00Z"
 }

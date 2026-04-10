@@ -92,3 +92,15 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - `multi-get --md` is now key-contract locked against live qmd on the deterministic fixture corpus.
     - `status` now has live qmd-backed section-contract coverage, even though its field values remain smart-query-specific placeholders.
     - The remaining automated comparison gap has shifted to `search`, `get`, and `ls`.
+- Testing/review follow-up (12:17 UTC):
+  - Re-ran `cargo fmt --all`, `make check`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all passed.
+  - The workspace now passes 32 tests total (15 CLI unit tests, 12 core tests, 5 live qmd side-by-side tests).
+  - Expanded the live qmd side-by-side harness so it now covers exact `get`, exact `ls` rows, `search` top-hit path plus first-evidence-line contracts, `multi-get --md`, and `status`.
+  - Fixed a small contained parity drift while reviewing: `ls` no longer emits an extra leading size pad, so the current fixture-corpus rows now match live qmd exactly.
+  - Fixed a small contained status-reporting bug: `status` now lists `update` in the implemented command set.
+  - Hardened the live qmd tests by serializing qmd access; qmd's shared global collection/index state was causing racey false failures under parallel Rust test execution.
+  - Live runnable checks passed for `smart-query update sq-fixtures`, `status --collection sq-fixtures`, `search trust --collection sq-fixtures`, `get qmd://sq-fixtures/memory-notes.md:1 -l 4`, and `ls --collection sq-fixtures`.
+  - Fresh parity findings:
+    - `get` and `ls` now have exact fixture-corpus side-by-side coverage against live qmd.
+    - `search` now has live side-by-side key-contract coverage, but its JSON output still diverges from qmd because qmd returns `title` plus a diff-style snippet while smart-query returns line-range/hit-source metadata plus a raw line snippet.
+    - No project-native benchmark harness exists yet, so there was still no benchmark run to execute this pass.
