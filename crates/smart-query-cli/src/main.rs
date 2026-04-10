@@ -136,8 +136,8 @@ fn run_get(args: GetArgs) -> Result<(), String> {
 
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     let documents = load_corpus(&args.corpus)?;
-    let slices = args
-        .targets
+    let targets = expand_multi_get_targets(&args.targets);
+    let slices = targets
         .iter()
         .map(|target| get_slice(&documents, target, args.lines))
         .collect::<smart_query_core::Result<Vec<_>>>()
@@ -161,6 +161,16 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+fn expand_multi_get_targets(targets: &[String]) -> Vec<String> {
+    targets
+        .iter()
+        .flat_map(|target| target.split(','))
+        .map(str::trim)
+        .filter(|target| !target.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn run_ls(args: CorpusArgs) -> Result<(), String> {
@@ -205,4 +215,26 @@ fn unimplemented_command(command_name: &str) -> Result<(), String> {
         "smart-query scaffold created, but `{command_name}` is not implemented yet. Frozen MVP surface: {}",
         MVP_COMMANDS.join(", ")
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expand_multi_get_targets;
+
+    #[test]
+    fn multi_get_accepts_repeated_and_comma_separated_targets() {
+        let targets = vec![
+            "fixtures/corpus/memory-notes.md, fixtures/corpus/release-checklist.md".to_owned(),
+            "fixtures/corpus/memory-notes.md:3".to_owned(),
+        ];
+
+        assert_eq!(
+            expand_multi_get_targets(&targets),
+            vec![
+                "fixtures/corpus/memory-notes.md".to_owned(),
+                "fixtures/corpus/release-checklist.md".to_owned(),
+                "fixtures/corpus/memory-notes.md:3".to_owned(),
+            ]
+        );
+    }
 }

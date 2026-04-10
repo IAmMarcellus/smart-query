@@ -1,25 +1,25 @@
 # Prioritized TODO
 
 ## NOW
-1. **Expand the first runnable raw-search slice beyond the tiny deterministic corpus**
-   - Keep the new fixture-backed `search` / `get` / `multi-get` / `ls` / `status` path green.
-   - Add broader corpus-scanning cases, snippet/line regression fixtures, and result-ordering tests.
-   - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora.
+1. **Close addressing and output-parity gaps on the runnable command subset**
+   - Add qmd-style `qmd://<collection>/<file>` addressing for `get`, `multi-get`, search results, and `ls`.
+   - Narrow default-output drift for `get`, `multi-get`, `ls`, and `status`.
+   - Keep the new comma-separated bare-path `multi-get` support green and add regression coverage for qmd URI and glob-style inputs.
 
-2. **Freeze the MVP QMD compatibility matrix from live baseline evidence**
-   - Lock MVP-critical commands: `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup`.
-   - Explicitly defer `mcp` and `bench` to follow-up phases.
-   - Document the current partial implementation clearly: `search`, `get`, `multi-get`, `ls`, and `status` now run on fixture corpora; the rest are still scaffold stubs.
-
-3. **Build a side-by-side compatibility harness**
+2. **Build a side-by-side compatibility harness**
    - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
    - Compare smart-query outputs against local `qmd` for target workflows.
-   - Add regression snapshots for snippets, path formatting, and line mapping.
+   - Add regression snapshots for snippets, path formatting, line mapping, and output formats.
 
-4. **Implement corpus lifecycle plumbing on top of the new loader**
+3. **Implement corpus lifecycle plumbing on top of the new loader**
    - Add collection metadata and `collection add/list/remove/show/rename` behavior.
    - Add `update` semantics for rescans.
    - Keep path and line mapping trustworthy while broadening beyond the tiny fixture corpus.
+
+4. **Expand the first runnable raw-search slice beyond the tiny deterministic corpus**
+   - Add broader corpus-scanning cases, snippet/line regression fixtures, and result-ordering tests.
+   - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora.
+   - Avoid widening the corpus without an explicit ingestion/index boundary.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**
@@ -44,7 +44,8 @@
 
 ## BLOCKED / WATCH
 - No immediate toolchain blocker remains. Rust 1.85.0 is installed via mise shims and `make check` is green on this host.
-- The current runnable implementation is fixture-corpus only. There is still no persistent index or collection metadata layer.
+- The current runnable implementation is still fixture-corpus only. There is still no persistent index or collection metadata layer.
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
+- qmd-style URI addressing and qmd-like default outputs remain open compatibility blockers even on the already-runnable commands.

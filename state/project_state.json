@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-live-verified",
+  "currentStage": "fixture-backed-lexical-slice-reviewed-against-qmd",
   "currentFocus": [
-    "Expand the first runnable raw-search slice beyond the tiny deterministic corpus",
-    "Freeze the MVP qmd compatibility matrix and keep parity claims evidence-backed",
-    "Build side-by-side qmd compatibility fixtures before moving deeper into hybrid retrieval"
+    "Close qmd-style URI and output-parity gaps on the runnable command subset",
+    "Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus",
+    "Implement collection metadata and update plumbing before broadening the corpus much further"
   ],
-  "nextPriority": "Keep `make check` green while expanding the fixture-backed lexical slice into broader corpus coverage, collection/update plumbing, and qmd comparison fixtures.",
+  "nextPriority": "Keep `make check` green while adding qmd-style collection URI addressing, narrowing output-format drift on `search`/`get`/`multi-get`/`ls`/`status`, and turning the current manual qmd smoke checks into an automated comparison harness.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,7 +18,7 @@
     "builder": {
       "status": "green-foundation",
       "lastRunAt": "2026-04-10T07:56:00Z",
-      "currentObjective": "Expand the runnable lexical slice from deterministic fixtures to broader compatibility coverage and collection/update behavior."
+      "currentObjective": "Expand the runnable lexical slice from deterministic fixtures to collection-aware compatibility behavior and broader coverage."
     },
     "memoryManagement": {
       "status": "updated",
@@ -26,14 +26,14 @@
       "currentObjective": "Keep project memory, decisions, parity, and quality notes aligned with the now-runnable retrieval slice."
     },
     "testingReview": {
-      "status": "green-verified",
-      "lastRunAt": "2026-04-10T07:56:00Z",
-      "currentObjective": "Keep `make check` green and add side-by-side qmd compatibility evidence on top of the fixture corpus."
+      "status": "reviewed-partial-gaps-confirmed",
+      "lastRunAt": "2026-04-10T08:15:00Z",
+      "currentObjective": "Keep `make check` green, close URI/output parity gaps on the implemented commands, and add automated qmd comparison coverage."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed",
-    "notes": "smart-query now has a Cargo workspace, passing quality gates, recursive document loading, and runnable `search`/`get`/`multi-get`/`ls`/`status` commands on the deterministic fixture corpus. Collection lifecycle, update, embed, vsearch, and query remain unimplemented."
+    "overall": "partial-fixture-backed-reviewed",
+    "notes": "smart-query has a green Rust workspace, recursive text loading, and runnable `search`/`get`/`multi-get`/`ls`/`status` commands on the deterministic fixture corpus. This run also added comma-separated bare-path `multi-get` support. The main remaining parity blockers are qmd URI addressing, collection/index lifecycle, output-format drift, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T07:56:00Z"
+  "lastUpdated": "2026-04-10T08:15:00Z"
 }

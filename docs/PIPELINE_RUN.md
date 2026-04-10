@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-live-verified
+- current_stage: fixture-backed-lexical-slice-reviewed-against-qmd
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -20,6 +20,7 @@
   - parity claims must be backed by live QMD comparisons and fixtures, not planning language.
   - The initial codebase should prove path/line/snippet trust before hybrid retrieval complexity lands.
   - A tiny deterministic corpus is acceptable for the first runnable slice, but it is no longer enough evidence for parity claims.
+  - qmd-style collection URI addressing and output behavior matter for target workflows, not just command names.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -67,18 +68,19 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "make check && cargo run -q -p smart-query-cli -- status && cargo run -q -p smart-query-cli -- search 'trustworthy retrieval' --limit 2"
+- next_command: "make check && cargo run -q -p smart-query-cli -- multi-get 'fixtures/corpus/memory-notes.md,fixtures/corpus/release-checklist.md' -l 2 --md"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust toolchain restored, workspace quality gates passing, and the first fixture-backed lexical retrieval slice running through `search`, `get`, `multi-get`, `ls`, and `status`.
+Rust quality gates remain green, the fixture-backed raw retrieval slice still runs, fresh qmd side-by-side evidence has been captured on the same corpus, and smart-query now supports comma-separated bare-path `multi-get` targets.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
 - whether line-based hits remain the right first chunking strategy once the corpus grows
 - exact compatibility surface required for the target OpenMem workflows beyond the frozen MVP matrix
 - what persistent collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly
+- how closely the default CLI output should mimic qmd before introducing optional smart-query-native formats
 
 ## Decision needed
 - none right now

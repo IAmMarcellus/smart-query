@@ -11,30 +11,33 @@
 - Documented major risks and mitigations
 - Created a dedicated project-memory system for smart-query modeled after the HubSpot project memory loop
 - Added canonical memory docs, append-only logs, machine-readable state, and a feature-parity tracker
-- Ran the first evidence-based testing/review pass and captured live QMD baseline behavior plus the current parity gaps
+- Ran evidence-based testing/review passes and captured live QMD baseline behavior plus the current parity gaps
 - Scaffolded the initial Rust workspace with `smart-query-core` and `smart-query-cli`
 - Pinned the initial Rust baseline with `rust-toolchain.toml`, cargo aliases, and `Makefile` quality-gate commands
 - Added the first retrieval/result contract types, line-mapping primitives, CLI command-surface skeleton, and deterministic smoke fixtures
 - Restored a working Rust 1.85.0 toolchain on this host via mise shims
-- Ran `make check` successfully (`fmt-check`, `clippy`, and `test` all pass)
 - Implemented the first fixture-backed raw-search slice:
   - recursive text document loading with repo-relative path preservation
   - deterministic lexical search over line-mapped documents
   - qmd-style `path:start_line` resolution for `get` / `multi-get`
   - runnable CLI handlers for `search`, `get`, `multi-get`, `ls`, and `status`
   - regression tests driven by `fixtures/queries/smoke-queries.json`
-- Verified the new CLI slice live with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`
+- Verified the current smart-query CLI live with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`
+- Re-ran `make check` successfully during this review pass
+- Ran fresh side-by-side qmd smoke checks against the same fixture corpus using a temporary named index
+- Added a small contained parity improvement: `multi-get` now accepts comma-separated bare-path target lists and has a dedicated CLI unit test
 
 ## Next
-- Freeze the MVP QMD compatibility matrix in the project docs now that part of the CLI surface is actually runnable
-- Expand the deterministic corpus and regression coverage so the lexical slice is not just two happy-path fixture files
-- Add a side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
-- Implement collection metadata plus `update` semantics on top of the new corpus loader
+- Add qmd-style collection URI addressing and narrow output-format drift for the already-runnable commands
+- Build an automated side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
+- Implement collection metadata plus `update` semantics on top of the corpus loader
+- Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on `qmd://...` URIs, collection metadata, or qmd-like default outputs
 
 ## ETA
-ETA: the project is past scaffold-only status. The next useful milestone is “partial QMD-compatible raw retrieval slice with fixture comparisons and collection/update plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with qmd-style addressing/output parity for the implemented commands, plus an automated comparison harness and collection/update plumbing.”

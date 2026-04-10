@@ -25,20 +25,27 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-10 review findings
-- The repository now has a real Cargo workspace scaffold with a core crate, CLI crate, deterministic fixtures, and repeatable quality-gate commands.
-- The initial code establishes typed result contracts and line-mapping helpers, which is the right foundation for trusted path/line/snippet behavior.
-- Rust 1.85.0 is now available on this host through mise shims, and `make check` passes.
-- The codebase now has a first runnable retrieval slice: recursive document loading, deterministic lexical search, direct document slicing, and runnable CLI handlers for `search`, `get`, `multi-get`, `ls`, and `status`.
-- The current lexical implementation is intentionally simple and line-based. That is acceptable for a first trust-building slice, but it is not yet enough for wider parity claims.
-- Parity claims remain incomplete because there is still no side-by-side qmd harness, no broader corpus coverage, no collection metadata, and no benchmark harness.
+- The repository has a clean small-workspace shape: `smart-query-core` owns corpus/result/retrieval logic and `smart-query-cli` stays thin.
+- `make check` is green after this run.
+- The test count is now 10 passing tests after adding CLI coverage for comma-separated `multi-get` target expansion.
+- The small parity fix in this run was well-contained: `multi-get` now normalizes repeated and comma-separated bare-path targets before calling core retrieval.
+- Typed errors and line-mapping helpers remain the strongest part of the current implementation. That is the right trust-first foundation.
+- Fresh side-by-side qmd evidence shows that the biggest quality risk is now interface drift, not just missing commands. smart-query's current bare-path, JSON-heavy fixture interface diverges materially from qmd's collection-backed URI and human-output defaults.
+- `load_text_documents` still eagerly walks and reads every file as UTF-8 text on every command. That is acceptable for the tiny fixture corpus, but it is not a modern production retrieval architecture for mixed or larger corpora.
+- The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
+- `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.
+- There is still no benchmark harness, so any performance or retrieval-quality claims beyond the tiny corpus would be premature.
 
 ## Standards to add before implementation lands further
-- Add a side-by-side qmd comparison harness on top of the new fixture corpus.
-- Expand regression fixtures for snippet formatting, path mapping, and line-range mapping before implementing hybrid retrieval.
+- Add CLI integration tests that lock qmd-style addressing and output behavior, not just core helper behavior.
+- Add side-by-side comparison fixtures against local qmd for `search`, `get`, `multi-get`, `ls`, and `status`.
+- Add qmd URI target handling and collection-aware addressing before claiming meaningful workflow parity.
 - Add collection/update tests as soon as metadata exists so lifecycle behavior does not drift.
-- Use structured logging/tracing and typed error boundaries from the start so CLI and library integration remain debuggable.
-- Consider property-based tests for chunk and line mapping, because those invariants are easy to get subtly wrong.
-- Decide early whether to keep one-line hits as the first searchable unit or move to grouped chunks for better ranking on broader corpora.
+- Introduce an indexed/metadata-backed corpus boundary before widening the corpus much further.
+- Decide early whether one-line hits remain the right search unit or whether adjacent lines should be grouped into chunks for better ranking.
+- Add a benchmark harness before making any “fast” or “beats qmd” claims.
+- Consider property-based tests for line and snippet boundaries, because those invariants are easy to get subtly wrong.
 
 ## Notes
-- Do not claim parity or “modern Rust quality” from planning docs alone. Require runnable code, fixtures, and repeatable gates.
+- Do not claim parity or “modern Rust quality” from planning docs alone. Require runnable code, fixtures, repeatable gates, and side-by-side evidence.
+- A green `clippy` run matters, but it is not enough. For this project, interface compatibility and retrieval trust are the real quality bar.

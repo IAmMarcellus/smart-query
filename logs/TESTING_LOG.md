@@ -19,3 +19,13 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Ran `make check` successfully.
   - `cargo test --workspace` now passes 9 tests covering line mapping, fixture loading, lexical search smoke fixtures, direct slice retrieval, and helper reporting.
   - Live CLI smoke checks passed for `search`, `get`, `multi-get --md`, `ls`, and `status` against the deterministic fixture corpus.
+- Testing/review follow-up (08:15 UTC):
+  - Re-ran `make check` after the review pass; the workspace is still green.
+  - `cargo test --workspace` now passes 10 tests after adding CLI coverage for comma-separated `multi-get` targets.
+  - Re-ran live smart-query smoke checks for `status`, `ls`, `search`, `get`, and `multi-get --md`.
+  - Re-ran live qmd smoke checks on the same fixture corpus via a temporary named index: `collection add --name sq-fixtures fixtures/corpus --glob '*.md'`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, `status`, and `collection remove` all worked.
+  - Fresh parity findings:
+    - qmd uses `qmd://<collection>/<file>` URIs across `ls`, search hits, and fetch commands; smart-query still does not.
+    - qmd `get` defaults to plain text and `multi-get --md` returns title/truncation-oriented Markdown; smart-query remains JSON-centric with thinner Markdown formatting.
+    - smart-query now supports comma-separated bare-path lists for `multi-get`, but qmd URI lists and glob-style batch selection are still missing.
+  - No benchmark harness exists yet in smart-query, so no project-native benchmark run was possible this pass.
