@@ -112,3 +112,13 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Fresh parity findings:
     - The new per-file metadata path is stable under both live verification and the side-by-side harness.
     - `search` output parity is now the clearest remaining near-term contract gap on the runnable subset.
+- Testing/review follow-up (14:12 UTC):
+  - Fixed a small contained `search` compatibility issue: the command now defaults to human-readable result blocks and `--json` is now the explicit structured-output path instead of a no-op compatibility flag.
+  - Re-ran `cargo fmt --all`, `make check`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all passed.
+  - The workspace now passes 37 tests total (19 CLI unit tests, 12 core tests, 6 live qmd side-by-side tests).
+  - Re-ran live `smart-query search "line mapping" --collection sq-fixtures`, live `smart-query search "line mapping" --collection sq-fixtures --json`, and a manual qmd-vs-smart-query default-search comparison on the same temporary fixture collection.
+  - Fresh parity findings:
+    - `search` is no longer JSON-only by default on the runnable subset.
+    - The human search path is now much closer to qmd on file/docid/title/snippet framing.
+    - The remaining visible `search` drift is still score semantics, ranking order, and raw-score display versus qmd percent scores.
+  - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.

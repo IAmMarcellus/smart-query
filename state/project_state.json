@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-persisted-per-file-registry-metadata-and-qmd-style-search-docids-plus-exact-snippets",
+  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-persisted-per-file-registry-metadata-and-human-default-search-blocks",
   "currentFocus": [
-    "Tighten `search` parity beyond the current qmd-style `docid` / `file` / `title` / exact snippet contract, especially around score semantics, ranking-order behavior, and default human output",
+    "Tighten `search` parity beyond the current qmd-style `docid` / `file` / `title` / exact snippet contract, especially around score semantics, ranking-order behavior, and raw-score display on the new human-default path",
     "Decide the next metadata increment beyond the current per-file registry snapshots, likely collection pattern, update-command, and index-health state for `ls` and `status`",
     "Expand deterministic corpus coverage so parity claims are backed by more than the trust query plus the two-hit `line mapping` fixture query"
   ],
-  "nextPriority": "Keep `make check` green while tightening `search` score/order/default-output parity and extending the registry-backed `update` path from scan snapshots into richer lifecycle/index-health metadata.",
+  "nextPriority": "Keep `make check` green while tightening `search` score/order/raw-score-display parity and extending the registry-backed `update` path from scan snapshots into richer lifecycle/index-health metadata.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-search-docids-exact-snippets-and-broader-live-qmd-search-coverage",
-      "lastRunAt": "2026-04-10T13:44:18Z",
-      "currentObjective": "Use the broader live qmd search harness as the base for narrowing remaining score/order/default-output drift and for the next lifecycle/index-health metadata increment."
+      "status": "green-foundation-with-human-default-search-and-expanded-live-qmd-search-coverage",
+      "lastRunAt": "2026-04-10T14:12:30Z",
+      "currentObjective": "Use the current live qmd search harness plus the new human-default search path to narrow remaining score/order/raw-score-display drift and to guide the next lifecycle/index-health metadata increment."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-after-search-docid-snippet-and-multi-query-parity-pass",
-      "lastRunAt": "2026-04-10T13:44:18Z",
-      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the current search docid/snippet contract, broader live qmd search evidence, and the remaining score/order/default-output gaps."
+      "status": "durable-memory-reconciled-after-human-default-search-parity-pass",
+      "lastRunAt": "2026-04-10T14:12:30Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the human-default search path, the broader live qmd search evidence, and the remaining score/order/raw-score-display gaps."
     },
     "testingReview": {
-      "status": "reviewed-search-docid-snippet-pass-and-expanded-live-qmd-search-coverage",
-      "lastRunAt": "2026-04-10T13:44:18Z",
-      "currentObjective": "Keep `make check` green, tighten `search` output parity beyond the current exact hit-payload coverage, and widen lifecycle coverage as metadata grows past the current per-file snapshot layer."
+      "status": "reviewed-human-default-search-pass-and-expanded-live-qmd-search-coverage",
+      "lastRunAt": "2026-04-10T14:12:30Z",
+      "currentObjective": "Keep `make check` green, tighten `search` parity beyond the current exact hit-payload coverage, and widen lifecycle coverage as metadata grows past the current per-file snapshot layer."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-expanded-live-qmd-contract-tests-persisted-per-file-registry-metadata-and-qmd-style-search-docids-plus-exact-snippets",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, and live qmd side-by-side integration tests for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus. Search parity evidence now covers the trust query plus the two-hit `line mapping` query at the exact hit-payload level. The main remaining parity blockers are search score/order/default-output drift, richer lifecycle/index-health metadata beyond the current scan snapshots, broader corpus evidence, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
+    "overall": "partial-fixture-backed-reviewed-with-expanded-live-qmd-contract-tests-persisted-per-file-registry-metadata-and-human-default-search-blocks",
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, and live qmd side-by-side integration tests for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus. Search parity evidence now covers the trust query plus the two-hit `line mapping` query at the exact hit-payload level, while the main remaining parity blockers are search score/order/raw-score-display drift, richer lifecycle/index-health metadata beyond the current scan snapshots, broader corpus evidence, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T13:44:18Z"
+  "lastUpdated": "2026-04-10T14:12:30Z"
 }

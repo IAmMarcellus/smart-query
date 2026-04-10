@@ -62,7 +62,7 @@ struct SearchArgs {
     limit: usize,
     #[arg(
         long,
-        help = "Compatibility flag for qmd-style invocation. JSON remains the current default output on the runnable subset."
+        help = "Emit structured JSON search output instead of the default human-readable result blocks."
     )]
     json: bool,
     #[command(flatten)]
@@ -162,11 +162,37 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
         .map(|hit| build_search_hit_output(hit, &loaded.documents, &path_formatter))
         .collect::<Result<Vec<_>, _>>()?;
 
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&hits).map_err(|error| error.to_string())?
-    );
+    println!("{}", render_search_output(&hits, args.json)?);
     Ok(())
+}
+
+fn render_search_output(hits: &[SearchHitOutput], json: bool) -> Result<String, String> {
+    if json {
+        serde_json::to_string_pretty(hits).map_err(|error| error.to_string())
+    } else {
+        Ok(hits
+            .iter()
+            .map(render_search_hit_human)
+            .collect::<Vec<_>>()
+            .join("\n\n"))
+    }
+}
+
+fn render_search_hit_human(hit: &SearchHitOutput) -> String {
+    let mut lines = vec![format!(
+        "{}:{} {}",
+        hit.file, hit.source.start_line, hit.docid
+    )];
+
+    if let Some(title) = hit.title.as_deref() {
+        lines.push(format!("Title: {title}"));
+    }
+
+    lines.push(format!("Score:  {:.2} raw", hit.score));
+    lines.push(String::new());
+    lines.push(hit.snippet.clone());
+
+    lines.join("\n")
 }
 
 fn run_get(args: GetArgs) -> Result<(), String> {
@@ -1416,12 +1442,12 @@ mod tests {
     };
 
     use super::{
-        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection,
-        StatusCollectionFile, StatusDevice, StatusIndex, StatusModels, StatusOutput,
-        build_search_hit_output, collection_name_from_target, collection_name_from_targets,
-        expand_multi_get_targets, human_size, load_corpus_from, ls_entries_from_scan,
-        render_get_output, render_ls_output, render_multi_get_markdown, render_status_output,
-        resolve_multi_get_targets,
+        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, SearchHitOutput,
+        StatusCollection, StatusCollectionFile, StatusDevice, StatusIndex, StatusModels,
+        StatusOutput, build_search_hit_output, collection_name_from_target,
+        collection_name_from_targets, expand_multi_get_targets, human_size, load_corpus_from,
+        ls_entries_from_scan, render_get_output, render_ls_output, render_multi_get_markdown,
+        render_search_output, render_status_output, resolve_multi_get_targets,
     };
 
     #[test]
@@ -1638,6 +1664,59 @@ mod tests {
         assert_eq!(output.source.path, "qmd://sq-fixtures/memory-notes.md");
         assert_eq!(output.source.start_line, 3);
         assert_eq!(output.source.end_line, 3);
+    }
+
+    #[test]
+    fn search_output_defaults_to_human_result_blocks() {
+        let output = render_search_output(
+            &[SearchHitOutput {
+                docid: "#b77865".to_owned(),
+                file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                title: Some("Memory Notes".to_owned()),
+                snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+                source: SourceRange {
+                    path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    start_line: 4,
+                    end_line: 4,
+                },
+                score: 220.22,
+                hit_source: HitSource::Lexical,
+                raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+            }],
+            false,
+        )
+        .unwrap();
+
+        assert!(output.contains("qmd://sq-fixtures/memory-notes.md:4 #b77865"));
+        assert!(output.contains("Title: Memory Notes"));
+        assert!(output.contains("Score:  220.22 raw"));
+        assert!(output.contains("@@ -3,3 @@ (2 before, 0 after)"));
+    }
+
+    #[test]
+    fn search_output_supports_explicit_json() {
+        let output = render_search_output(
+            &[SearchHitOutput {
+                docid: "#b77865".to_owned(),
+                file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                title: Some("Memory Notes".to_owned()),
+                snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+                source: SourceRange {
+                    path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    start_line: 4,
+                    end_line: 4,
+                },
+                score: 220.22,
+                hit_source: HitSource::Lexical,
+                raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+            }],
+            true,
+        )
+        .unwrap();
+
+        assert!(output.contains("\"docid\": \"#b77865\""));
+        assert!(output.contains("\"file\": \"qmd://sq-fixtures/memory-notes.md\""));
+        assert!(output.contains("\"score\": 220.22"));
     }
 
     #[test]

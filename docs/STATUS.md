@@ -62,14 +62,15 @@
 - Tightened `search` JSON toward qmd compatibility without dropping raw retrieval detail:
   - `search` now emits qmd-style `docid`, `file`, `title`, and contextual `snippet` fields
   - the output still preserves `source`, raw `score`, `hit_source`, and `raw_snippet` for trust/debuggability
-  - `search --json` is now accepted as a qmd-style compatibility flag on the runnable subset
+  - `search --json` is now the explicit structured-output path on the runnable subset
 - Tightened `search` snippet fidelity again: the runnable search renderer now follows qmd's current snippet window/header behavior much more closely, including exact diff-style header/body output on the fixture-backed trust case
 - Tightened live search parity coverage again: the qmd side-by-side search test now locks top-hit `docid`, URI path, title, and exact snippet text instead of only normalized snippet lines
 - Expanded live search parity evidence beyond the single trust query: the qmd side-by-side harness now also locks both fixture hits for the `line mapping` query by `docid`, URI path, title, and exact snippet text, while intentionally leaving score and ranking-order drift visible as the next narrowing target
-- Re-ran `cargo fmt --all`, targeted live qmd search side-by-side coverage for both queries, live `smart-query search "line mapping" --collection sq-fixtures --json`, and full `make check`; all passed and the workspace now has 35 passing tests
+- Flipped `search` to qmd-like human-default result blocks and made `--json` the explicit structured-output path instead of a no-op compatibility flag
+- Re-ran `cargo fmt --all`, targeted live qmd search side-by-side coverage for both queries, manual live qmd-vs-smart-query default-search comparison on a temporary collection, live `smart-query search "line mapping" --collection sq-fixtures`, live `smart-query search "line mapping" --collection sq-fixtures --json`, and full `make check`; all passed and the workspace now has 37 passing tests
 
 ## Next
-- Tighten the remaining `search` drift beyond the new qmd-style `docid` / `file` / `title` / exact snippet contract, especially around score semantics, ranking/order behavior on tied multi-hit queries, and eventual human-default output behavior
+- Tighten the remaining `search` drift beyond the new qmd-style `docid` / `file` / `title` / exact snippet contract, especially around score semantics, ranking/order behavior on tied multi-hit queries, and honest raw-score display versus qmd percent scores on the new human-default path
 - Decide the next metadata increment beyond the per-file snapshot layer, likely collection pattern/update-command/index-health state rather than more placeholder text
 - Keep the new search contract and persisted file-metadata path covered while widening lifecycle metadata on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
@@ -78,7 +79,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or the remaining `search` parity gaps around score semantics, ranking/order behavior, and default-output behavior
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or the remaining `search` parity gaps around score semantics, ranking/order behavior, and percent-style score display
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields with preserved raw line-mapping detail, broader live qmd side-by-side search coverage, and the next tightening pass on the remaining score/order/default-output drift plus richer non-placeholder lifecycle/index metadata.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, qmd-like `multi-get --md` headings/titles/truncation, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields with preserved raw line-mapping detail, broader live qmd side-by-side search coverage, and the next tightening pass on the remaining score/order/raw-score-display drift plus richer non-placeholder lifecycle/index metadata.”

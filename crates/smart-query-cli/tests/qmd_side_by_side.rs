@@ -237,7 +237,13 @@ fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
 
     let smart_query_output = run_smart_query(
         harness.path(),
-        &["search", "trust", "--collection", &harness.collection_name],
+        &[
+            "search",
+            "trust",
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
     )?;
     let qmd_output = run_qmd(
         harness.path(),
@@ -275,6 +281,7 @@ fn search_line_mapping_query_matches_live_qmd_hit_contracts() -> Result<(), Stri
             "line mapping",
             "--collection",
             &harness.collection_name,
+            "--json",
         ],
     )?;
     let qmd_output = run_qmd(
