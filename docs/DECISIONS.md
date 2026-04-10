@@ -44,17 +44,28 @@
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.
 - This change narrows compatibility drift without forcing the whole CLI to become JSON-first.
 
+## 2026-04-10 — `ls` and `status` should also default to human-first output, with explicit `--json` escape hatches
+- The runnable subset should follow qmd's human-first direction for `ls` and `status`, not stay JSON-only by default.
+- Structured output still matters for tests and automation, so `--json` remains the explicit opt-in path.
+- This keeps default CLI behavior closer to qmd without removing a stable machine-readable contract.
+
 ## 2026-04-10 — `multi-get --md` should prefer qmd-like human blocks over URI-heavy headings
 - On the runnable subset, `multi-get --md` should render bare file headings, extracted document titles, fenced snippets, and truncation notices instead of URI-and-range headings.
 - qmd-compatibility for the human path matters more here than exposing raw smart-query-specific headings.
 - Exact block fidelity should still be validated with side-by-side qmd comparisons before claiming parity.
+
+## 2026-04-10 — The collection registry owns persisted lifecycle metadata written by `update`
+- `state/collections.json` is not just a naming registry anymore. It is also the persisted home for collection scan summaries and per-file metadata snapshots.
+- `update` is the write path for that lifecycle metadata, and `ls` plus `status` are the main read paths on the runnable subset.
+- smart-query should keep extending this registry-backed lifecycle path until a real persistent index boundary exists, instead of scattering snapshot logic across CLI-only code.
 
 ## 2026-04-10 — `status` may expose placeholder sections before real index/model/device backing exists
 - It is acceptable for smart-query `status` to add explicit index, model, and device sections before those fields have real persistent-index or embedding-backed values.
 - The goal is to create a stable output landing spot for future lifecycle metadata without pretending the underlying systems already exist.
 - Placeholder language should stay honest and clearly distinguish direct-scan reality from future indexed behavior.
 
-## 2026-04-10 — Live qmd side-by-side checks should start as integration tests on the deterministic fixture corpus
+## 2026-04-10 — Live qmd side-by-side checks should be runnable integration tests and must serialize qmd access
 - Parity evidence should move out of one-off shell notes and into runnable integration coverage as soon as a workflow stabilizes.
-- The first live harness scope is `multi-get --md` and `status`, where smart-query now compares against qmd on the same copied fixture corpus with the same temporary collection name.
+- The current live harness scope is `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus.
 - The harness may skip cleanly when `qmd` is unavailable, but when `qmd` is present it should lock key behavior contracts before broader parity claims are made.
+- The tests must serialize qmd access because qmd mutates shared global collection/index state and parallel execution causes false failures.

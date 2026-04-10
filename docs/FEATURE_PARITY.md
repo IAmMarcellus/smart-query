@@ -76,7 +76,7 @@ Legend:
   - remaining gaps: it now exposes persisted per-file metadata, but it still lacks richer index-health, embedding state, and real device/model detection, and the live comparison currently locks section-contract presence rather than full text parity.
 - [~] `update`
   - QMD baseline: live smoke test re-indexed the temporary collection.
-  - smart-query status: runnable rescans for one or all registered collections, persisting document-count, line-count, latest-modified, and last-scanned summaries into the collection registry.
+  - smart-query status: runnable rescans for one or all registered collections, persisting document-count, line-count, total bytes, latest-modified, and last-scanned summaries plus per-file metadata snapshots into the collection registry.
   - remaining gaps: this is still snapshot-oriented direct-scan lifecycle metadata, not a persistent postings/vector index like qmd.
 - [ ] `embed`
   - QMD baseline: exposed in live CLI help and status output.

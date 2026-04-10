@@ -16,7 +16,7 @@
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
-  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and now `update` run against the deterministic fixture corpus / registry path, but the remaining MVP commands still return the scaffold/unimplemented message.
+  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and `update` run against the deterministic fixture corpus / registry path, but the remaining MVP commands still return the scaffold or unimplemented message.
   - **Status**: open
   - **Next action**: keep shrinking the remaining MVP stub surface after the new `update` implementation.
 
@@ -24,13 +24,13 @@
   - **Impact**: The runnable commands now resolve qmd-style URIs through a real registry, but qmd-like workflows still diverge because richer lifecycle, file-state, and health metadata are missing.
   - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries plus per-file metadata through `update`, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
-  - **Next action**: keep the registry-backed behavior green while layering collection pattern/update-command/index-health metadata on top of the new per-file snapshot path.
+  - **Next action**: keep the registry-backed behavior green while layering collection pattern, update-command, and index-health metadata on top of the current snapshot path.
 
 - **Issue**: `multi-get` parity is still incomplete.
   - **Impact**: Batch-fetch workflows are much closer to qmd, but they are not yet side-by-side locked across broader corpora.
-  - **Evidence**: smart-query now supports comma-separated bare-path lists, comma-separated qmd URI lists, glob-style batch selection, and qmd-like bare file headings plus title/truncation-oriented Markdown output on the runnable subset. The remaining drift is in exact block-format fidelity and in smart-query's extra line-suffixed glob behavior.
+  - **Evidence**: smart-query now supports comma-separated bare-path lists, comma-separated qmd URI lists, glob-style batch selection, and qmd-like bare file headings plus title/truncation-oriented Markdown output on the runnable subset. The remaining drift is in exact broader-corpus behavior and in smart-query's extra line-suffixed glob behavior.
   - **Status**: open
-  - **Next action**: add automated qmd comparison fixtures for `multi-get --md` and decide whether to keep or remove the extra line-suffixed glob behavior.
+  - **Next action**: expand broader-corpus comparison coverage for `multi-get --md` and decide whether to keep or remove the extra line-suffixed glob behavior.
 
 - **Issue**: `search` output parity is still incomplete.
   - **Impact**: Agents or users expecting qmd's `search --json` contract cannot treat smart-query as a drop-in replacement yet, even though the top hit is now side-by-side checked.
