@@ -22,9 +22,9 @@
 
 - **Issue**: qmd-style collection lifecycle and metadata parity is still partial.
   - **Impact**: The runnable commands now resolve qmd-style URIs through a real registry, but qmd-like workflows still diverge because richer lifecycle, file-state, and health metadata are missing.
-  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries through `update`, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
+  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries plus per-file metadata through `update`, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
-  - **Next action**: keep the registry-backed behavior green while layering richer per-file/index metadata on top of the new scan-summary lifecycle path.
+  - **Next action**: keep the registry-backed behavior green while layering collection pattern/update-command/index-health metadata on top of the new per-file snapshot path.
 
 - **Issue**: `multi-get` parity is still incomplete.
   - **Impact**: Batch-fetch workflows are much closer to qmd, but they are not yet side-by-side locked across broader corpora.
@@ -58,7 +58,7 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations can still break because output shape and lifecycle semantics are only partially aligned with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus. The remaining drift is concentrated in `search` JSON/title/snippet semantics and in the lack of real persistent index/model/device backing.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary plus per-file metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus. The remaining drift is concentrated in `search` JSON/title/snippet semantics and in the lack of real persistent index/model/device backing.
   - **Status**: open
   - **Next action**: tighten `search` output parity, then deepen the new scan summaries into richer registry/index-backed values.
 

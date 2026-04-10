@@ -10,9 +10,9 @@ use clap::{Args, Parser, Subcommand};
 use glob::Pattern;
 use serde::Serialize;
 use smart_query_core::{
-    CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS, RawHit, ResolvedCollection,
-    SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice, lexical_search,
-    load_text_documents,
+    CollectionFileSummary, CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS,
+    RawHit, ResolvedCollection, SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice,
+    lexical_search, load_text_documents,
 };
 use time::macros::format_description;
 use time::{OffsetDateTime, UtcOffset};
@@ -346,7 +346,20 @@ fn fallback_title_from_path(path: &Path) -> String {
 fn run_ls(args: LsArgs) -> Result<(), String> {
     let loaded = load_corpus(&args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let entries = build_ls_entries(&loaded, &path_formatter)?;
+    let selected_collection_record = match loaded.collection_name() {
+        Some(name) => Some(
+            CollectionRegistry::load(&env::current_dir().map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?
+                .show(name)
+                .map_err(|error| error.to_string())?,
+        ),
+        None => None,
+    };
+    let entries = build_ls_entries(
+        &loaded,
+        &path_formatter,
+        selected_collection_record.as_ref(),
+    )?;
 
     println!("{}", render_ls_output(&entries, args.json)?);
     Ok(())
@@ -355,7 +368,14 @@ fn run_ls(args: LsArgs) -> Result<(), String> {
 fn build_ls_entries(
     loaded: &LoadedCorpus,
     path_formatter: &PathFormatter,
+    selected_collection_record: Option<&CollectionRecord>,
 ) -> Result<Vec<LsEntry>, String> {
+    if let Some(entries) = selected_collection_record
+        .and_then(|record| ls_entries_from_scan(record, loaded.collection_name()))
+    {
+        return Ok(entries);
+    }
+
     let mut entries = loaded
         .documents
         .iter()
@@ -379,6 +399,31 @@ fn build_ls_entries(
 
     entries.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(entries)
+}
+
+fn ls_entries_from_scan(
+    record: &CollectionRecord,
+    collection_name: Option<&str>,
+) -> Option<Vec<LsEntry>> {
+    let collection_name = collection_name?;
+    let scan = record.scan.as_ref()?;
+    if scan.files.is_empty() {
+        return None;
+    }
+
+    Some(
+        scan.files
+            .iter()
+            .map(|file| LsEntry {
+                path: format!("qmd://{collection_name}/{}", file.path.display()),
+                size_bytes: file.size_bytes,
+                modified_at: format_unix_seconds_iso(file.modified_unix_seconds)
+                    .unwrap_or_else(|_| "unknown".to_owned()),
+                modified_display: format_unix_seconds_for_ls(file.modified_unix_seconds)
+                    .unwrap_or_else(|_| "unknown".to_owned()),
+            })
+            .collect(),
+    )
 }
 
 fn render_ls_output(entries: &[LsEntry], json: bool) -> Result<String, String> {
@@ -458,6 +503,10 @@ fn format_unix_seconds_iso(timestamp: u64) -> Result<String, String> {
     format_timestamp_iso(system_time_from_unix_seconds(timestamp)?)
 }
 
+fn format_unix_seconds_for_ls(timestamp: u64) -> Result<String, String> {
+    format_timestamp_for_ls(system_time_from_unix_seconds(timestamp)?)
+}
+
 fn format_unix_seconds_for_status(timestamp: u64) -> Result<String, String> {
     format_timestamp_for_status(system_time_from_unix_seconds(timestamp)?)
 }
@@ -511,8 +560,10 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
                 state: "scan snapshot available".to_owned(),
                 storage: "registry metadata in state/collections.json".to_owned(),
                 size_display: format!(
-                    "{} files / {} lines tracked",
-                    scan.document_count, scan.total_lines
+                    "{} files / {} lines / {} tracked",
+                    scan.document_count,
+                    scan.total_lines,
+                    human_size(scan.total_size_bytes)
                 ),
             },
             None => StatusIndex {
@@ -604,6 +655,12 @@ fn build_status_collection(
         .and_then(|scan| scan.latest_modified_unix_seconds)
         .map(format_unix_seconds_for_status)
         .transpose()?;
+    let last_scanned_at = scan
+        .map(|scan| format_unix_seconds_iso(scan.last_scanned_unix_seconds))
+        .transpose()?;
+    let last_scanned_display = scan
+        .map(|scan| format_unix_seconds_for_status(scan.last_scanned_unix_seconds))
+        .transpose()?;
     let lifecycle_state = match scan {
         Some(scan) => format!(
             "last updated {}",
@@ -629,11 +686,18 @@ fn build_status_collection(
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: scan.map(|scan| scan.document_count).unwrap_or(0),
         total_lines: scan.map(|scan| scan.total_lines).unwrap_or(0),
+        total_size_bytes: scan.map(|scan| scan.total_size_bytes).unwrap_or(0),
         latest_modified_at,
         latest_modified_display,
+        last_scanned_at,
+        last_scanned_display,
         health,
         index_state,
         lifecycle_state,
+        files: scan
+            .map(|scan| build_status_collection_files(&scan.files, &record.name))
+            .transpose()?
+            .unwrap_or_default(),
     })
 }
 
@@ -643,6 +707,8 @@ fn build_live_status_collection(
     latest_modified: Option<SystemTime>,
 ) -> Result<StatusCollection, String> {
     let stats = corpus_stats(&loaded.documents);
+    let live_file_summaries = build_live_collection_file_summaries(loaded)?;
+    let scanned_at = SystemTime::now();
 
     Ok(StatusCollection {
         name: record.name.clone(),
@@ -655,16 +721,71 @@ fn build_live_status_collection(
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: stats.document_count,
         total_lines: stats.total_lines,
+        total_size_bytes: live_file_summaries.iter().map(|file| file.size_bytes).sum(),
         latest_modified_at: latest_modified.map(format_timestamp_iso).transpose()?,
         latest_modified_display: latest_modified
             .map(format_timestamp_for_status)
             .transpose()?,
+        last_scanned_at: Some(format_timestamp_iso(scanned_at)?),
+        last_scanned_display: Some(format_timestamp_for_status(scanned_at)?),
         health: "live scan available".to_owned(),
         index_state: "metadata snapshot not saved yet".to_owned(),
         lifecycle_state:
             "loaded from collection root for this run (run `smart-query update` to persist)"
                 .to_owned(),
+        files: build_status_collection_files(&live_file_summaries, &record.name)?,
     })
+}
+
+fn build_status_collection_files(
+    files: &[CollectionFileSummary],
+    collection_name: &str,
+) -> Result<Vec<StatusCollectionFile>, String> {
+    files
+        .iter()
+        .map(|file| {
+            Ok(StatusCollectionFile {
+                path: format!("qmd://{collection_name}/{}", file.path.display()),
+                size_bytes: file.size_bytes,
+                line_count: file.line_count,
+                modified_at: format_unix_seconds_iso(file.modified_unix_seconds)?,
+                modified_display: format_unix_seconds_for_status(file.modified_unix_seconds)?,
+                title: file.title.clone(),
+            })
+        })
+        .collect()
+}
+
+fn build_live_collection_file_summaries(
+    loaded: &LoadedCorpus,
+) -> Result<Vec<CollectionFileSummary>, String> {
+    let mut files = loaded
+        .documents
+        .iter()
+        .map(|document| {
+            let path = loaded.corpus_root.join(document.collection_path());
+            let metadata = fs::metadata(&path)
+                .map_err(|error| format!("failed to read file metadata for {:?}: {error}", path))?;
+            let modified = metadata
+                .modified()
+                .map_err(|error| format!("failed to read modified time for {:?}: {error}", path))?;
+
+            Ok(CollectionFileSummary {
+                path: document.collection_path().to_path_buf(),
+                size_bytes: metadata.len(),
+                line_count: document.line_count(),
+                modified_unix_seconds: modified
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|error| {
+                        format!("failed to convert modified time for {:?}: {error}", path)
+                    })?
+                    .as_secs(),
+                title: extract_markdown_title(document.text()),
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(files)
 }
 
 fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, String> {
@@ -684,6 +805,7 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                         format!("    Display:  {}", collection.display_root.display()),
                         format!("    Files:    {}", collection.document_count),
                         format!("    Lines:    {}", collection.total_lines),
+                        format!("    Bytes:    {}", human_size(collection.total_size_bytes)),
                         format!(
                             "    Updated:  {}",
                             collection
@@ -691,9 +813,17 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                                 .as_deref()
                                 .unwrap_or("unknown")
                         ),
+                        format!(
+                            "    Scanned:  {}",
+                            collection
+                                .last_scanned_display
+                                .as_deref()
+                                .unwrap_or("unknown")
+                        ),
                         format!("    Health:   {}", collection.health),
                         format!("    Index:    {}", collection.index_state),
                         format!("    State:    {}", collection.lifecycle_state),
+                        format!("    Metadata: {} file snapshot(s)", collection.files.len()),
                     ]
                 })
                 .collect::<Vec<_>>()
@@ -769,8 +899,13 @@ fn run_update(args: UpdateArgs) -> Result<(), String> {
                 .ok_or_else(|| format!("missing scan summary for collection `{}`", record.name))?;
             let updated = format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?;
             Ok(format!(
-                "- {} (qmd://{}/): {} files, {} lines, scanned {}",
-                record.name, record.name, scan.document_count, scan.total_lines, updated
+                "- {} (qmd://{}/): {} files, {} lines, {}, scanned {}",
+                record.name,
+                record.name,
+                scan.document_count,
+                scan.total_lines,
+                human_size(scan.total_size_bytes),
+                updated
             ))
         })
         .collect::<Result<Vec<_>, String>>()?
@@ -1057,11 +1192,25 @@ struct StatusCollection {
     qmd_uri_prefix: String,
     document_count: usize,
     total_lines: usize,
+    total_size_bytes: u64,
     latest_modified_at: Option<String>,
     latest_modified_display: Option<String>,
+    last_scanned_at: Option<String>,
+    last_scanned_display: Option<String>,
     health: String,
     index_state: String,
     lifecycle_state: String,
+    files: Vec<StatusCollectionFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusCollectionFile {
+    path: String,
+    size_bytes: u64,
+    line_count: usize,
+    modified_at: String,
+    modified_display: String,
+    title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1183,14 +1332,16 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use smart_query_core::{DocumentSlice, SourceRange, TextDocument};
+    use smart_query_core::{
+        CollectionFileSummary, CollectionRecord, DocumentSlice, SourceRange, TextDocument,
+    };
 
     use super::{
-        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection, StatusDevice,
-        StatusIndex, StatusModels, StatusOutput, collection_name_from_target,
-        collection_name_from_targets, expand_multi_get_targets, human_size, load_corpus_from,
-        render_get_output, render_ls_output, render_multi_get_markdown, render_status_output,
-        resolve_multi_get_targets,
+        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection,
+        StatusCollectionFile, StatusDevice, StatusIndex, StatusModels, StatusOutput,
+        collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
+        human_size, load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
+        render_multi_get_markdown, render_status_output, resolve_multi_get_targets,
     };
 
     #[test]
@@ -1407,6 +1558,38 @@ mod tests {
     }
 
     #[test]
+    fn ls_can_use_registry_scan_file_metadata() {
+        let entries = ls_entries_from_scan(
+            &CollectionRecord {
+                name: "sq-fixtures".to_owned(),
+                root: Path::new("fixtures/corpus").to_path_buf(),
+                display_root: Path::new(".").to_path_buf(),
+                scan: Some(smart_query_core::CollectionScanSummary {
+                    document_count: 1,
+                    total_lines: 4,
+                    total_size_bytes: 124,
+                    latest_modified_unix_seconds: Some(1_775_796_480),
+                    last_scanned_unix_seconds: 1_775_796_500,
+                    files: vec![CollectionFileSummary {
+                        path: Path::new("memory-notes.md").to_path_buf(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_unix_seconds: 1_775_796_480,
+                        title: Some("Memory Notes".to_owned()),
+                    }],
+                }),
+            },
+            Some("sq-fixtures"),
+        )
+        .unwrap();
+
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].path, "qmd://sq-fixtures/memory-notes.md");
+        assert_eq!(entries[0].size_bytes, 124);
+        assert_eq!(entries[0].modified_at, "2026-04-10T04:48:00Z");
+    }
+
+    #[test]
     fn multi_get_markdown_prefers_qmd_like_headings_titles_and_truncation() {
         let documents = vec![
             TextDocument::new_with_collection_path(
@@ -1470,7 +1653,7 @@ mod tests {
                 index: StatusIndex {
                     state: "scan snapshot available".to_owned(),
                     storage: "registry metadata in state/collections.json".to_owned(),
-                    size_display: "2 files / 11 lines tracked".to_owned(),
+                    size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
                 },
                 models: StatusModels {
                     embedding: "not configured".to_owned(),
@@ -1502,11 +1685,22 @@ mod tests {
                     qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
                     document_count: 2,
                     total_lines: 11,
+                    total_size_bytes: 322,
                     latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
                     health: "scan summary available".to_owned(),
                     index_state: "metadata snapshot only".to_owned(),
                     lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                    files: vec![StatusCollectionFile {
+                        path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_at: "2026-04-10T10:29:00Z".to_owned(),
+                        modified_display: "2026-04-10 10:29 UTC".to_owned(),
+                        title: Some("Memory Notes".to_owned()),
+                    }],
                 }],
             },
             false,
@@ -1517,6 +1711,8 @@ mod tests {
         assert!(output.contains("Indexing:  direct-scan registry-backed collection snapshots"));
         assert!(output.contains("State:     scan snapshot available"));
         assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
+        assert!(output.contains("Bytes:    322 B"));
+        assert!(output.contains("Metadata: 1 file snapshot(s)"));
         assert!(output.contains("Health:   scan summary available"));
         assert!(output.contains("Embedding:   not configured"));
         assert!(output.contains("GPU:      not probed"));
@@ -1540,7 +1736,7 @@ mod tests {
                 index: StatusIndex {
                     state: "scan snapshot available".to_owned(),
                     storage: "registry metadata in state/collections.json".to_owned(),
-                    size_display: "2 files / 11 lines tracked".to_owned(),
+                    size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
                 },
                 models: StatusModels {
                     embedding: "not configured".to_owned(),
@@ -1572,11 +1768,22 @@ mod tests {
                     qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
                     document_count: 2,
                     total_lines: 11,
+                    total_size_bytes: 322,
                     latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
                     health: "scan summary available".to_owned(),
                     index_state: "metadata snapshot only".to_owned(),
                     lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                    files: vec![StatusCollectionFile {
+                        path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_at: "2026-04-10T10:29:00Z".to_owned(),
+                        modified_display: "2026-04-10 10:29 UTC".to_owned(),
+                        title: Some("Memory Notes".to_owned()),
+                    }],
                 }],
             },
             true,
@@ -1593,6 +1800,8 @@ mod tests {
         assert!(output.contains("\"models\""));
         assert!(output.contains("\"device\""));
         assert!(output.contains("\"registered_collections\""));
+        assert!(output.contains("\"files\""));
+        assert!(output.contains("\"total_size_bytes\": 322"));
     }
 
     #[test]

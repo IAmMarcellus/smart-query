@@ -24,9 +24,23 @@ pub struct CollectionRecord {
 pub struct CollectionScanSummary {
     pub document_count: usize,
     pub total_lines: usize,
+    #[serde(default)]
+    pub total_size_bytes: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latest_modified_unix_seconds: Option<u64>,
     pub last_scanned_unix_seconds: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<CollectionFileSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectionFileSummary {
+    pub path: PathBuf,
+    pub size_bytes: u64,
+    pub line_count: usize,
+    pub modified_unix_seconds: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -238,31 +252,49 @@ impl CollectionRegistry {
         let display_root = self.resolve_path(&record.display_root);
         let documents = load_text_documents(&root, &display_root)?;
         let stats = corpus_stats(&documents);
-        let latest_modified_unix_seconds = documents
+        let files = documents
             .iter()
             .map(|document| {
                 let path = root.join(document.collection_path());
-                fs::metadata(&path)
-                    .map_err(|source| SmartQueryError::Io {
-                        path: path.clone(),
-                        source,
-                    })?
-                    .modified()
-                    .map_err(|source| SmartQueryError::Io { path, source })
+                let metadata = fs::metadata(&path).map_err(|source| SmartQueryError::Io {
+                    path: path.clone(),
+                    source,
+                })?;
+                let modified = metadata.modified().map_err(|source| SmartQueryError::Io {
+                    path: path.clone(),
+                    source,
+                })?;
+
+                Ok(CollectionFileSummary {
+                    path: document.collection_path().to_path_buf(),
+                    size_bytes: metadata.len(),
+                    line_count: document.line_count(),
+                    modified_unix_seconds: system_time_to_unix_seconds(modified)?,
+                    title: extract_document_title(document.text()),
+                })
             })
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .max()
-            .map(system_time_to_unix_seconds)
-            .transpose()?;
+            .collect::<Result<Vec<_>>>()?;
+        let latest_modified_unix_seconds =
+            files.iter().map(|file| file.modified_unix_seconds).max();
+        let total_size_bytes = files.iter().map(|file| file.size_bytes).sum();
 
         Ok(CollectionScanSummary {
             document_count: stats.document_count,
             total_lines: stats.total_lines,
+            total_size_bytes,
             latest_modified_unix_seconds,
             last_scanned_unix_seconds: system_time_to_unix_seconds(SystemTime::now())?,
+            files,
         })
     }
+}
+
+fn extract_document_title(text: &str) -> Option<String> {
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix('#').map(str::trim))
+        .filter(|title| !title.is_empty())
+        .map(str::to_owned)
 }
 
 fn system_time_to_unix_seconds(timestamp: SystemTime) -> Result<u64> {
@@ -329,21 +361,21 @@ mod tests {
         let repo = tempdir().unwrap();
         fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
         let file_path = repo.path().join("fixtures/corpus/example.md");
-        fs::write(&file_path, "hello\nworld\n").unwrap();
+        fs::write(&file_path, "# Example\nhello\nworld\n").unwrap();
 
         let mut registry = CollectionRegistry::load(repo.path()).unwrap();
         registry.add("sq-fixtures", "fixtures/corpus", ".").unwrap();
 
-        fs::write(&file_path, "hello\nworld\nagain\n").unwrap();
+        fs::write(&file_path, "# Example\nhello\nworld\nagain\n").unwrap();
         let refreshed = registry.refresh("sq-fixtures").unwrap();
+        let scan = refreshed.scan.as_ref().unwrap();
 
-        assert_eq!(
-            refreshed.scan.as_ref().map(|scan| scan.document_count),
-            Some(1)
-        );
-        assert_eq!(
-            refreshed.scan.as_ref().map(|scan| scan.total_lines),
-            Some(4)
-        );
+        assert_eq!(scan.document_count, 1);
+        assert_eq!(scan.total_lines, 5);
+        assert!(scan.total_size_bytes > 0);
+        assert_eq!(scan.files.len(), 1);
+        assert_eq!(scan.files[0].path, PathBuf::from("example.md"));
+        assert_eq!(scan.files[0].line_count, 5);
+        assert_eq!(scan.files[0].title.as_deref(), Some("Example"));
     }
 }

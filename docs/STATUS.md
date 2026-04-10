@@ -55,11 +55,15 @@
 - Fixed `status` command reporting so `update` is listed in the implemented command set instead of being omitted from the human status summary
 - Serialized the live qmd integration tests so they do not race on qmd's shared global collection/index state during `cargo test --workspace`
 - Re-ran `cargo fmt --all`, `make check`, the expanded live qmd-backed side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, live `smart-query search trust --collection sq-fixtures`, live `smart-query get qmd://sq-fixtures/memory-notes.md:1 -l 4`, and live `smart-query ls --collection sq-fixtures`; all passed and the workspace now has 32 passing tests
+- Deepened the registry-backed lifecycle path again: `update` now persists per-file metadata snapshots (path, bytes, line count, modified time, extracted title) alongside the collection scan summary
+- Reworked `ls` to use persisted registry file metadata when a selected collection has an updated snapshot, so runnable lifecycle behavior is moving closer to indexed-tool semantics instead of live filesystem-only metadata reads
+- Reworked `status` to surface the richer per-file snapshot in `--json` output and to report collection byte totals plus last-scanned metadata in the human summary
+- Re-ran `cargo fmt --all`, `make check`, live qmd side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures --json`, and live `smart-query ls --collection sq-fixtures --json`; all passed and the workspace now has 33 passing tests
 
 ## Next
 - Tighten `search` parity beyond the new top-hit path / first-evidence-line side-by-side coverage, especially around qmd's title and diff-style snippet contract
-- Deepen the new registry scan summaries into richer per-file/index metadata so `ls` and `status` can keep moving away from coarse placeholders
-- Keep the new `update` path and expanded qmd harness covered while widening lifecycle metadata on top of the collection registry
+- Decide the next metadata increment beyond the new per-file snapshot layer, likely collection pattern/update-command/index-health state rather than more placeholder text
+- Keep the new persisted file-metadata path and expanded qmd harness covered while widening lifecycle metadata on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
@@ -69,4 +73,4 @@
 - The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or full search-output parity beyond the current fixture-corpus harness coverage
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted scan-summary `update` plumbing, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `search` / `get` / `ls` / `multi-get --md` / `status`, and the next tightening pass on search-output parity plus richer lifecycle metadata.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `search` / `get` / `ls` / `multi-get --md` / `status`, and the next tightening pass on search-output parity plus richer non-placeholder lifecycle/index metadata.”

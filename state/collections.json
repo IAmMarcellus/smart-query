@@ -7,8 +7,25 @@
       "scan": {
         "document_count": 2,
         "total_lines": 11,
+        "total_size_bytes": 271,
         "latest_modified_unix_seconds": 1775796529,
-        "last_scanned_unix_seconds": 1775823456
+        "last_scanned_unix_seconds": 1775824879,
+        "files": [
+          {
+            "path": "memory-notes.md",
+            "size_bytes": 124,
+            "line_count": 5,
+            "modified_unix_seconds": 1775796529,
+            "title": "Memory Notes"
+          },
+          {
+            "path": "release-checklist.md",
+            "size_bytes": 147,
+            "line_count": 6,
+            "modified_unix_seconds": 1775796529,
+            "title": "Release Checklist"
+          }
+        ]
       }
     }
   ]

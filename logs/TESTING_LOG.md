@@ -104,3 +104,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - `get` and `ls` now have exact fixture-corpus side-by-side coverage against live qmd.
     - `search` now has live side-by-side key-contract coverage, but its JSON output still diverges from qmd because qmd returns `title` plus a diff-style snippet while smart-query returns line-range/hit-source metadata plus a raw line snippet.
     - No project-native benchmark harness exists yet, so there was still no benchmark run to execute this pass.
+- Builder metadata follow-up (12:41 UTC):
+  - Re-ran `make check` and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all passed.
+  - The workspace still passes 33 tests total (16 CLI unit tests, 12 core tests, 5 live qmd side-by-side tests).
+  - Re-ran live `smart-query update sq-fixtures`, `status --collection sq-fixtures --json`, `ls --collection sq-fixtures --json`, and `search trust --collection sq-fixtures`; all passed.
+  - Refreshed evidence from the persisted registry snapshot: `sq-fixtures` still reports 2 files, 11 lines, 271 B tracked, and the file snapshot now shows qmd-style file paths plus stable byte/line/title metadata after the 12:41 UTC update.
+  - Fresh parity findings:
+    - The new per-file metadata path is stable under both live verification and the side-by-side harness.
+    - `search` output parity is now the clearest remaining near-term contract gap on the runnable subset.

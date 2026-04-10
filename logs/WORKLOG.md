@@ -40,3 +40,8 @@
 - Implemented `smart-query update [collection]` to rescan one or all registered collections and write those summaries back into the registry.
 - Reworked `status` to read the new scan summaries for collection lifecycle/index reporting, while falling back to a live scan for the selected collection if it has not been updated yet.
 - Re-ran `cargo fmt --all`, `cargo test --workspace`, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, and `make check`; all passed and the workspace now has 29 passing tests.
+- Extended `state/collections.json` again so `update` now persists per-file metadata snapshots, including collection-relative path, byte size, line count, modified time, and extracted title.
+- Reworked `ls` to consume persisted registry file metadata for selected collections when an updated snapshot exists, while keeping the existing live filesystem fallback for the no-snapshot path.
+- Reworked `status` to surface collection byte totals, last-scanned metadata, and the persisted per-file snapshot in `--json` output.
+- Re-ran `cargo fmt --all`, `make check`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures --json`, and live `smart-query ls --collection sq-fixtures --json`; all passed and the workspace now has 33 passing tests.
+- Final verification pass stayed green: `make check`, the live qmd side-by-side test binary, `update sq-fixtures`, `status --collection sq-fixtures --json`, `ls --collection sq-fixtures --json`, and `search trust --collection sq-fixtures` all passed; the registry snapshot refreshed at 2026-04-10 12:41 UTC.

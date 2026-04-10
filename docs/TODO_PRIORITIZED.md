@@ -9,7 +9,9 @@
 2. **Deepen lifecycle and metadata parity on top of the new collection registry + update path**
    - `update` now rescans one or all registered collections and persists scan summaries into `state/collections.json`.
    - `status` now uses registry-backed scan summaries for collection file/line/update metadata, with a live-scan fallback when a selected collection has not been updated yet.
-   - Extend collection metadata from coarse scan summaries into richer file/index state that can support stronger `ls` and `status` parity.
+   - `update` now also persists per-file metadata snapshots including collection-relative path, byte size, line count, modified time, and extracted title.
+   - `ls` and `status --json` now consume that persisted per-file metadata when a selected collection has an updated registry snapshot.
+   - Extend the new per-file metadata from scan snapshots into richer index/health state that can support stronger `ls` and `status` parity.
    - Keep the new lifecycle path covered with regression tests so `collection add/list/remove/show/rename/update` stays green as metadata grows.
 
 3. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
@@ -44,8 +46,8 @@
 
 ## BLOCKED / WATCH
 - No immediate toolchain blocker remains. Rust 1.85.0 is installed via mise shims and `make check` is green on this host.
-- The current runnable implementation is still fixture-corpus only. The new collection registry plus `update` scan summaries are real, but there is still no persistent index or richer per-file metadata layer.
+- The current runnable implementation is still fixture-corpus only. The new collection registry plus `update` scan summaries now include persisted per-file metadata, but there is still no persistent index or richer health/model backing.
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
-- qmd-style URI behavior is now metadata-backed for registered collections, `get`, `ls`, and `status` now default to human-readable output more like qmd, `multi-get --md` is now much closer to qmd's bare-file-heading/title/truncation contract, `update` now persists registry-backed scan summaries, glob-style `multi-get` target selection now works on the runnable subset, and live qmd side-by-side tests now cover `multi-get --md` plus `status` section contracts, but broader comparison coverage plus richer persistent file/index/model metadata remain open blockers.
+- qmd-style URI behavior is now metadata-backed for registered collections, `get`, `ls`, and `status` now default to human-readable output more like qmd, `multi-get --md` is now much closer to qmd's bare-file-heading/title/truncation contract, `update` now persists registry-backed scan summaries plus per-file metadata, `ls`/`status` can read that persisted file metadata, glob-style `multi-get` target selection now works on the runnable subset, and live qmd side-by-side tests now cover `multi-get --md` plus `status` section contracts, but broader comparison coverage plus richer persistent index/model metadata remain open blockers.

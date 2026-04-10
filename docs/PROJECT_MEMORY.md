@@ -21,12 +21,12 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 - the feature surface is at least on par with the original QMD project for the targeted workflows
 
 ## Current stage
-The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, and registry-backed qmd-style addressing on the runnable command subset.
+The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, registry-backed qmd-style addressing on the runnable command subset, and persisted per-file metadata snapshots behind `update`.
 
 ## Current focus
-1. Close default-output and richer lifecycle/status metadata parity gaps on the runnable command subset.
-2. Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus.
-3. Add richer collection metadata and `update` plumbing before broadening the corpus much further.
+1. Tighten `search` parity, especially qmd-style title and snippet behavior on the runnable subset.
+2. Expand side-by-side qmd compatibility evidence beyond the tiny deterministic corpus.
+3. Extend the new per-file collection metadata into richer lifecycle/index-health state before broadening the corpus much further.
 
 ## Initial implementation priorities
 - corpus scanning
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the fixture-backed lexical slice with registered collection lifecycle/addressing into a broader partial parity layer by narrowing output drift on the implemented commands, automating side-by-side comparisons, and adding richer collection/update plumbing.
+Turn the fixture-backed lexical slice with registered collection lifecycle/addressing and persisted per-file metadata into a broader partial parity layer by tightening `search` output drift, expanding side-by-side comparison evidence, and adding richer lifecycle/index-health metadata.
