@@ -147,3 +147,8 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Widened `search_expanded_corpus_matches_live_qmd_hit_contracts` so the live qmd harness now also locks `matters` and `summary` on the four-file expanded corpus.
   - Re-ran `cargo test -p smart-query-core --lib retrieval::tests -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, and full `make check`; all passed and the workspace now reports 59 passing tests total.
   - The main remaining expanded-corpus drift is now score calibration, not hit-contract selection, for single-term queries like `snippet`, `registry`, `registries`, `matter`, and `summary`.
+- Builder parity follow-up (19:26 UTC):
+  - Fixed the temp expanded-corpus probe setup so smart-query and qmd both read the same named collection through a real temp `state/collections.json` entry.
+  - Added `search_expanded_corpus_scores_stay_within_live_qmd_tolerance` to the live qmd side-by-side harness, covering eighteen expanded-corpus JSON-score probes with explicit per-query drift tolerances.
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `cargo test --workspace`, and full `make check`; all passed.
+  - The workspace now passes 60 tests total, including 11 live qmd side-by-side tests.

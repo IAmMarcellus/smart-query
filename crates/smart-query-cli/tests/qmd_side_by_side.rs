@@ -174,6 +174,40 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     Ok(())
 }
 
+const EXPANDED_CORPUS_HIT_QUERIES: &[&str] = &[
+    "deterministic corpus",
+    "snippet",
+    "snippet stability",
+    "registry health",
+    "health",
+    "aggregate registry health",
+    "snapshot drift",
+    "registries",
+    "matters",
+    "summary",
+];
+
+const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
+    ("snippet", 0.02),
+    ("registry", 0.01),
+    ("registries", 0.01),
+    ("matter", 0.03),
+    ("matters", 0.03),
+    ("summary", 0.04),
+    ("summaries", 0.04),
+    ("health", 0.03),
+    ("aggregate registry health", 0.02),
+    ("line mapping", 0.08),
+    ("trust", 0.05),
+    ("trustworthy retrieval", 0.03),
+    ("deterministic corpus", 0.01),
+    ("query coverage", 0.01),
+    ("cargo workspace", 0.05),
+    ("qmd evidence", 0.05),
+    ("status output", 0.05),
+    ("glossy demos", 0.02),
+];
+
 #[test]
 fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
     if !qmd_available() {
@@ -188,18 +222,7 @@ fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String>
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
 
-    for query in [
-        "deterministic corpus",
-        "snippet",
-        "snippet stability",
-        "registry health",
-        "health",
-        "aggregate registry health",
-        "snapshot drift",
-        "registries",
-        "matters",
-        "summary",
-    ] {
+    for query in EXPANDED_CORPUS_HIT_QUERIES {
         let smart_query_output = run_smart_query(
             harness.path(),
             &[
@@ -222,6 +245,61 @@ fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String>
             smart_query, qmd,
             "expanded-corpus drift for query `{query}`"
         );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    for (query, max_drift) in EXPANDED_CORPUS_SCORE_QUERIES {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd(
+            harness.path(),
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+
+        let smart_query_scores = parse_smart_query_search_scores(&smart_query_output)?;
+        let qmd_scores = parse_qmd_search_scores(&qmd_output)?;
+
+        assert_eq!(
+            smart_query_scores.len(),
+            qmd_scores.len(),
+            "expanded-corpus score result-count drift for `{query}`"
+        );
+
+        for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
+            let observed_drift = (smart_query_score.score - qmd_score.score).abs();
+            assert!(
+                observed_drift <= *max_drift + 0.001,
+                "expanded-corpus search JSON score drift for `{query}` was too large: smart-query={}, qmd={}, observed_drift={}, tolerance={}",
+                smart_query_score.score,
+                qmd_score.score,
+                observed_drift,
+                max_drift,
+            );
+        }
     }
 
     Ok(())

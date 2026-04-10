@@ -125,10 +125,13 @@
 - Expanded live qmd search evidence beyond the tiny original corpus:
   - added `fixtures/corpus-expanded/` with `memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`
   - the live qmd side-by-side harness now locks ten expanded-corpus `search` queries on that broader corpus, including the explicit multi-document `snippet` ordering case plus the explicit `registries`, `matters`, and `summary` inflection/snippet-selection cases
-- Re-ran targeted core retrieval tests, the new plural-query CLI unit coverage, the targeted expanded-corpus live qmd side-by-side harness, and full `make check`; all passed and the workspace now has 59 passing tests
+- Expanded live qmd score evidence on the broader corpus again:
+  - added a new expanded-corpus side-by-side regression that checks eighteen JSON-score probes against live qmd with explicit per-query drift tolerances
+  - this keeps the current score-calibration envelope visible while score tuning continues, instead of relying on one-off manual probes
+- Re-ran the full live qmd side-by-side harness and full `make check`; all passed and the workspace now has 60 passing tests
 
 ## Next
-- Tighten expanded-corpus `search` score calibration beyond the already-locked trust / `line mapping` fixture checks and the current ten-query four-file expanded-corpus contract
+- Tighten the highest-drift expanded-corpus `search` score cases now bounded by the new live tolerance test, especially `line mapping`, `trust`, `cargo workspace`, `qmd evidence`, and nearby probes
 - Expand deterministic corpus and regression coverage again, especially into broader inflection, snippet-selection, multi-document ordering, path-formatting, line-mapping, and glob-style `multi-get` cases beyond the current original-fixture plus four-file expanded-corpus evidence
 - Find and lock the next expanded-corpus score-stability or uncovered inflection/snippet-selection drift beyond `snippet`, `registries`, `matters`, and `summary`
 - Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
@@ -138,7 +141,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader inflection/snippet-selection and multi-document ordering evidence beyond the now-locked `snippet`, `registries`, `matters`, and `summary` cases, or broader `search` parity evidence beyond the current fixture and expanded-corpus contract
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader inflection/snippet-selection and multi-document ordering evidence beyond the now-locked `snippet`, `registries`, `matters`, and `summary` cases, or tighter expanded-corpus score calibration beyond the new score-tolerance envelope
 
 ## ETA
 ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, safe collection-backed glob loading on mixed corpora, live freshness-aware `status` / `ls --json` on top of saved snapshots, whole-registry per-collection freshness/error reporting plus a top-level aggregate registry-health summary, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, best-hit-per-document plus strongest-query-coverage search behavior on the runnable lexical slice, simple plural-query canonicalization on the runnable lexical slice, canonical-only fallback-snippet behavior on the runnable lexical slice, live qmd-backed ordering plus JSON-score coverage on the original fixture queries, the explicit expanded-corpus `snippet`, `registries`, `matters`, and `summary` cases locked green, and the next broader score-calibration / inflection discovery pass beyond those first wider-corpus fixes.”

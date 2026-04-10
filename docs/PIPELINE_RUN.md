@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-and-canonical-fallback-snippet-parity-aggregate-registry-health-status-summary-and-glob-safe-collection-loading
+- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-aggregate-registry-health-status-summary-and-glob-safe-collection-loading
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -42,6 +42,7 @@
   - Simple plural query variants now canonicalize onto the same runnable lexical term as their singular forms during both retrieval and qmd-like display-score estimation, which fixes the explicit expanded-corpus `registries` miss and improves broader probes like `matters` and `summary`.
   - When a document only matches through singular/plural canonicalization and never contains the exact query form, the runnable lexical slice should anchor that compatibility hit at the document start instead of pretending the canonicalized body line was the exact qmd-like snippet anchor.
   - The live qmd harness now also covers ten expanded-corpus `search` queries on the four-file parity corpus under `fixtures/corpus-expanded`, including the explicit multi-document `snippet` ordering case plus the explicit `registries`, `matters`, and `summary` inflection/snippet-selection cases.
+  - The live qmd harness now also bounds eighteen expanded-corpus JSON-score probes on that same four-file parity corpus, so broader score drift fails as a regression before future score-tuning work starts moving numbers around again.
   - Collection-backed loads now apply the registered glob before UTF-8 reads, so ignored non-matching files do not break mixed-corpus `*.md` collections.
 - decisions:
   - Project name is `smart-query`.
@@ -108,24 +109,7 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && python3 - <<'PY'
-import json, os, shutil, subprocess, tempfile, time
-repo=os.getcwd(); bin_path=os.path.join(repo,'target','debug','smart-query'); queries=['snippet','registry','registries','matter','matters','summary','summaries']
-with tempfile.TemporaryDirectory() as td:
-    os.makedirs(os.path.join(td,'fixtures','corpus'), exist_ok=True)
-    for name in os.listdir(os.path.join(repo,'fixtures','corpus-expanded')):
-        shutil.copy2(os.path.join(repo,'fixtures','corpus-expanded',name), os.path.join(td,'fixtures','corpus',name))
-    os.makedirs(os.path.join(td,'state'), exist_ok=True)
-    cname=f'sq-fixtures-scan-{time.time_ns()}'
-    with open(os.path.join(td,'state','collections.json'),'w') as f:
-        json.dump({'collections':[{'name':cname,'root':'fixtures/corpus','display_root':'.'}]}, f); f.write('\\n')
-    subprocess.run(['qmd','collection','add','fixtures/corpus','--name',cname,'--glob','*.md'], cwd=td, check=True)
-    subprocess.run(['qmd','update',cname], cwd=td, check=True)
-    for query in queries:
-        subprocess.run([bin_path,'search',query,'--collection',cname,'--json'], cwd=td, check=True)
-        subprocess.run(['qmd','search',query,cname,'--json'], cwd=td, check=True)
-    subprocess.run(['qmd','collection','remove',cname], cwd=td, check=True)
-PY"
+- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_scores_stay_within_live_qmd_tolerance -- --nocapture && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check"
 - bus_last_seq: none
 - bus_last_event_type: none
 
