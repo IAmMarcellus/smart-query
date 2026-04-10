@@ -133,3 +133,10 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, `make check`, live `smart-query status --collection sq-fixtures --json`, live `smart-query ls --collection sq-fixtures --json`, live `smart-query search 'trustworthy retrieval' --collection sq-fixtures --json`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all passed and the workspace now reports 51 passing tests total.
   - Ran a temp whole-registry smoke check with one valid snapshot-backed collection and one missing-root collection; `status` now surfaced both `metadata snapshot stale` and `metadata snapshot unchecked` / `live check failed` in the same output instead of silently ignoring the broken registry entry.
   - Refreshed local qmd evidence with `qmd --help`; `bench` is still part of qmd's live CLI surface, while fresh repo inspection confirmed smart-query still has no in-repo benchmark harness.
+- Testing/review follow-up (18:10 UTC):
+  - Fixed a small contained mixed-corpus regression: collection-backed loads now apply the registered glob before attempting UTF-8 reads, so ignored non-matching binary files no longer break a `*.md` collection.
+  - Added `corpus::tests::filtered_loader_skips_non_matching_non_utf8_files_before_reading` in `smart-query-core`.
+  - Re-ran `cargo fmt --all`, `make check`, and a manual temp-corpus regression probe; all passed and the workspace now reports 56 passing tests total (28 CLI unit tests, 18 core tests, 10 live qmd side-by-side tests).
+  - Manual mixed-corpus probe result: `smart-query ls --collection sq-fixtures` returned only `qmd://sq-fixtures/note.md` and no longer failed on an ignored `blob.bin` file under the same root.
+  - Manual expanded-corpus parity probe result: query `snippet` still returns the same two documents as qmd, but in the opposite order. smart-query returned `release-checklist.md` then `search-playbook.md`; qmd returned `search-playbook.md` then `release-checklist.md`.
+  - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.

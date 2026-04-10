@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-and-aggregate-registry-health-status-summary
+- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-aggregate-registry-health-status-summary-and-glob-safe-collection-loading
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -39,6 +39,7 @@
   - Whole-registry `status` should also emit a top-level aggregate `registry` summary in both human and `--json` output so registry health is visible even when no single collection is selected.
   - Runnable lexical `search` now collapses same-document matches to one best document hit and prefers the strongest matched-term coverage for multi-term queries before keeping weaker partial matches.
   - The live qmd harness now also covers six additional single-result `search` queries on a new four-file expanded parity corpus under `fixtures/corpus-expanded`.
+  - Collection-backed loads now apply the registered glob before UTF-8 reads, so ignored non-matching files do not break mixed-corpus `*.md` collections.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -101,7 +102,23 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture && cargo test -p smart-query-core lexical_search_prefers_documents_with_stronger_query_coverage -- --nocapture && cargo run -q -p smart-query-cli -- search 'line mapping' --collection sq-fixtures --json"
+- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && python3 - <<'PY'
+import json, os, shutil, subprocess, tempfile, time
+repo=os.getcwd(); bin_path=os.path.join(repo,'target','debug','smart-query'); query='snippet'
+with tempfile.TemporaryDirectory() as td:
+    os.makedirs(os.path.join(td,'fixtures','corpus'), exist_ok=True)
+    for name in os.listdir(os.path.join(repo,'fixtures','corpus-expanded')):
+        shutil.copy2(os.path.join(repo,'fixtures','corpus-expanded',name), os.path.join(td,'fixtures','corpus',name))
+    os.makedirs(os.path.join(td,'state'), exist_ok=True)
+    cname=f'sq-fixtures-scan-{time.time_ns()}'
+    with open(os.path.join(td,'state','collections.json'),'w') as f:
+        json.dump({'collections':[{'name':cname,'root':'fixtures/corpus','display_root':'.'}]}, f); f.write('\\n')
+    subprocess.run(['qmd','collection','add','fixtures/corpus','--name',cname,'--glob','*.md'], cwd=td, check=True)
+    subprocess.run(['qmd','update',cname], cwd=td, check=True)
+    subprocess.run([bin_path,'search',query,'--collection',cname,'--json'], cwd=td, check=True)
+    subprocess.run(['qmd','search',query,cname,'--json'], cwd=td, check=True)
+    subprocess.run(['qmd','collection','remove',cname], cwd=td, check=True)
+PY"
 - bus_last_seq: none
 - bus_last_event_type: none
 
@@ -117,7 +134,7 @@ Rust quality gates remain green, the fixture-backed retrieval slice now has runn
 - how closely smart-query should keep matching qmd's `multi-get --md` block formatting beyond the new live key-contract comparison test
 - how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer behind the new placeholders
 - whether smart-query should keep its extra line-suffixed glob behavior for `multi-get` or align more strictly with qmd's current glob semantics
-- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around broader multi-document ordering, second-decimal stability on expanded queries, and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
+- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around broader multi-document ordering, the explicit `snippet` ordering drift, second-decimal stability on expanded queries, and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
 
 ## Decision needed
 - none right now

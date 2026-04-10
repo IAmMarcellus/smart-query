@@ -8,7 +8,7 @@ use std::{
 use glob::Pattern;
 use serde::{Deserialize, Serialize};
 
-use crate::{Result, SmartQueryError, corpus_stats, load_text_documents};
+use crate::{Result, SmartQueryError, corpus_stats, load_text_documents_matching};
 
 const COLLECTIONS_STATE_PATH: &str = "state/collections.json";
 
@@ -308,10 +308,9 @@ pub fn scan_collection_record(
     let root = resolve_record_path(repo_root, &record.root);
     let display_root = resolve_record_path(repo_root, &record.display_root);
     let glob = compile_collection_glob(&record.name, &record.glob)?;
-    let documents = load_text_documents(&root, &display_root)?
-        .into_iter()
-        .filter(|document| glob.matches_path(document.collection_path()))
-        .collect::<Vec<_>>();
+    let documents = load_text_documents_matching(&root, &display_root, |collection_path| {
+        glob.matches_path(collection_path)
+    })?;
     let stats = corpus_stats(&documents);
     let files = documents
         .iter()

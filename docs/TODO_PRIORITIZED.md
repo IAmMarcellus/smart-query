@@ -6,11 +6,13 @@
    - The runnable lexical path now collapses same-document line matches to one best document hit and prefers the strongest matched-term coverage for multi-term queries, which fixed the obvious broader-query drift where smart-query returned extra weaker partial matches.
    - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits plus their current tied-hit ordering, default-output score-percent drift within a tight tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and six additional single-result queries on a new four-file expanded parity corpus.
    - The next concrete `search` drift is broader multi-document ordering plus any remaining second-decimal stability drift versus live qmd on the expanded corpus.
+   - The first explicit ordering mismatch to lock next is query `snippet`, where smart-query returns `release-checklist.md` before `search-playbook.md` and live qmd returns the reverse order.
    - Keep the corrected line-mapping smoke fixture, the new best-hit-per-document / strongest-coverage regressions, and the expanded-corpus live qmd contract green while this contract tightens.
 
 2. **Expand parity evidence beyond the two-file fixture corpus**
    - A new four-file expanded parity corpus now exists for broader `search` comparisons (`memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`).
    - The next gap is broader regression coverage for multi-document ordering, path formatting, line mapping, and glob-style `multi-get` behavior on something larger than the tiny original fixture set.
+   - Keep the new mixed-corpus collection-loading regression green so registered `*.md` collections do not regress on ignored binary files while the corpus broadens.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.
 
 3. **Keep the new aggregate registry-health summary and JSON contract green**

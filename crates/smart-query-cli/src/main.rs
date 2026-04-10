@@ -15,7 +15,7 @@ use smart_query_core::{
     CollectionRecord, CollectionRegistry, CollectionScanSummary, DocumentSlice, MVP_COMMANDS,
     RawHit, ResolvedCollection, SearchMode, SearchRequest, TextDocument,
     compare_collection_snapshot_to_live, corpus_stats, get_slice, lexical_search,
-    load_text_documents,
+    load_text_documents, load_text_documents_matching,
 };
 use time::macros::format_description;
 use time::{OffsetDateTime, UtcOffset};
@@ -1653,36 +1653,29 @@ fn load_corpus_from(
         None => (cwd.join(&args.corpus_root), cwd.to_path_buf(), None),
     };
 
-    let documents =
-        load_text_documents(&corpus_root, &display_root).map_err(|error| error.to_string())?;
-    let documents = filter_documents_by_collection_glob(documents, collection.as_ref())?;
+    let documents = match collection.as_ref() {
+        Some(collection) => {
+            let pattern = Pattern::new(&collection.glob).map_err(|error| {
+                format!(
+                    "invalid glob `{}` for collection `{}`: {error}",
+                    collection.glob, collection.name
+                )
+            })?;
+            load_text_documents_matching(&corpus_root, &display_root, |collection_path| {
+                pattern.matches_path(collection_path)
+            })
+            .map_err(|error| error.to_string())?
+        }
+        None => {
+            load_text_documents(&corpus_root, &display_root).map_err(|error| error.to_string())?
+        }
+    };
 
     Ok(LoadedCorpus {
         documents,
         corpus_root,
         collection,
     })
-}
-
-fn filter_documents_by_collection_glob(
-    documents: Vec<TextDocument>,
-    collection: Option<&ResolvedCollection>,
-) -> Result<Vec<TextDocument>, String> {
-    let Some(collection) = collection else {
-        return Ok(documents);
-    };
-
-    let pattern = Pattern::new(&collection.glob).map_err(|error| {
-        format!(
-            "invalid glob `{}` for collection `{}`: {error}",
-            collection.glob, collection.name
-        )
-    })?;
-
-    Ok(documents
-        .into_iter()
-        .filter(|document| pattern.matches_path(document.collection_path()))
-        .collect())
 }
 
 fn select_collection_name(

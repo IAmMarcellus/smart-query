@@ -10,7 +10,7 @@ pub use crate::collection::{
     CollectionFreshnessReport, CollectionRecord, CollectionRegistry, CollectionScanSummary,
     ResolvedCollection, compare_collection_snapshot_to_live, scan_collection_record,
 };
-pub use crate::corpus::{LineMap, TextDocument, load_text_documents};
+pub use crate::corpus::{LineMap, TextDocument, load_text_documents, load_text_documents_matching};
 pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{MVP_COMMANDS, SearchMode, SearchRequest};
 pub use crate::result::{DocumentSlice, HitSource, RawHit, SourceRange};

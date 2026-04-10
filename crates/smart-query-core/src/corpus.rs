@@ -76,6 +76,14 @@ pub fn load_text_documents(
     root: impl AsRef<Path>,
     display_root: impl AsRef<Path>,
 ) -> Result<Vec<TextDocument>> {
+    load_text_documents_matching(root, display_root, |_| true)
+}
+
+pub fn load_text_documents_matching(
+    root: impl AsRef<Path>,
+    display_root: impl AsRef<Path>,
+    include_collection_path: impl Fn(&Path) -> bool,
+) -> Result<Vec<TextDocument>> {
     let root = canonicalize(root.as_ref())?;
     let display_root = canonicalize(display_root.as_ref())?;
     let mut files = Vec::new();
@@ -85,7 +93,15 @@ pub fn load_text_documents(
 
     files
         .into_iter()
-        .map(|path| {
+        .map(|path| -> Result<Option<TextDocument>> {
+            let collection_path = path
+                .strip_prefix(&root)
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|_| path.clone());
+            if !include_collection_path(&collection_path) {
+                return Ok(None);
+            }
+
             let text = fs::read_to_string(&path).map_err(|source| SmartQueryError::Io {
                 path: path.clone(),
                 source,
@@ -96,18 +112,14 @@ pub fn load_text_documents(
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|_| path.clone());
 
-            let collection_path = path
-                .strip_prefix(&root)
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|_| path.clone());
-
-            Ok(TextDocument::new_with_collection_path(
+            Ok(Some(TextDocument::new_with_collection_path(
                 display_path,
                 collection_path,
                 text,
-            ))
+            )))
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()
+        .map(|documents| documents.into_iter().flatten().collect())
 }
 
 fn collect_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
@@ -211,9 +223,11 @@ impl LineMap {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
-    use super::{LineMap, TextDocument, load_text_documents};
+    use tempfile::tempdir;
+
+    use super::{LineMap, TextDocument, load_text_documents, load_text_documents_matching};
 
     #[test]
     fn line_map_tracks_offsets_including_trailing_newline() {
@@ -274,5 +288,22 @@ mod tests {
                 "release-checklist.md".to_owned(),
             ]
         );
+    }
+
+    #[test]
+    fn filtered_loader_skips_non_matching_non_utf8_files_before_reading() {
+        let repo = tempdir().unwrap();
+        let corpus_root = repo.path().join("fixtures/corpus");
+        std::fs::create_dir_all(&corpus_root).unwrap();
+        std::fs::write(corpus_root.join("note.md"), "# Note\nhello\n").unwrap();
+        std::fs::write(corpus_root.join("blob.bin"), [0xff_u8, 0xfe, 0x00, 0x01]).unwrap();
+
+        let documents = load_text_documents_matching(&corpus_root, repo.path(), |path| {
+            path.extension().and_then(|ext| ext.to_str()) == Some("md")
+        })
+        .unwrap();
+
+        assert_eq!(documents.len(), 1);
+        assert_eq!(documents[0].collection_path(), Path::new("note.md"));
     }
 }

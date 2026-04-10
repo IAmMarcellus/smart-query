@@ -106,14 +106,23 @@
   - the lexical search path now collapses same-document matches to one best document hit
   - multi-term queries now prefer documents with the strongest matched-term coverage before keeping weaker partial matches
   - added focused core regressions for both behaviors
+- Fixed a small mixed-corpus collection-loading regression:
+  - collection-backed loads now apply the registered glob before attempting UTF-8 file reads
+  - a `*.md` collection no longer fails just because the same root also contains an ignored binary file
+  - added a focused core regression test for the non-UTF8 case
 - Expanded live qmd search evidence beyond the tiny original corpus:
   - added `fixtures/corpus-expanded/` with `memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`
   - the live qmd side-by-side harness now locks six additional single-result `search` queries on that broader corpus
+- Ran a fresh manual expanded-corpus ordering probe and converted one vague concern into an explicit tracked gap:
+  - query `snippet` currently returns the same two documents as qmd
+  - smart-query orders them as `release-checklist.md`, then `search-playbook.md`
+  - live qmd orders them as `search-playbook.md`, then `release-checklist.md`
 - Re-ran `cargo test -p smart-query-core --lib retrieval::tests -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and full `make check`; all passed and the workspace now has 55 passing tests
 
 ## Next
 - Expand `search` parity evidence beyond the current trust plus `line mapping` fixture queries now that the structured score contract is much closer to qmd
 - Expand the deterministic corpus and regression coverage again, especially into broader multi-document ordering cases now that the four-file expanded parity corpus is in place
+- Lock the current expanded-corpus `snippet` ordering drift into the live qmd harness before changing ranking or tie-breaking again
 - Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
 - Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
@@ -121,7 +130,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader multi-document ordering evidence, or broader `search` parity evidence beyond the current fixture and expanded-corpus contract
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader multi-document ordering evidence including the explicit `snippet` drift, or broader `search` parity evidence beyond the current fixture and expanded-corpus contract
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, live freshness-aware `status` / `ls --json` on top of saved snapshots, whole-registry per-collection freshness/error reporting plus a top-level aggregate registry-health summary, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, best-hit-per-document plus strongest-query-coverage search behavior on the runnable lexical slice, live qmd-backed ordering plus JSON-score coverage on the original fixture queries, and the next expanded-corpus multi-document ordering parity pass.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, safe collection-backed glob loading on mixed corpora, live freshness-aware `status` / `ls --json` on top of saved snapshots, whole-registry per-collection freshness/error reporting plus a top-level aggregate registry-health summary, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, best-hit-per-document plus strongest-query-coverage search behavior on the runnable lexical slice, live qmd-backed ordering plus JSON-score coverage on the original fixture queries, and the next expanded-corpus multi-document ordering parity pass starting with `snippet`.”

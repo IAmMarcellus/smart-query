@@ -34,9 +34,15 @@
 
 - **Issue**: `search` output parity is still incomplete.
   - **Impact**: Agents or users expecting qmd's `search --json` contract still cannot treat smart-query as a drop-in replacement yet, even though the fixture top hit is now much closer and more fully locked.
-  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. The lexical path now also collapses same-document hits to one best document hit and prefers the strongest matched-term coverage for multi-term queries, which fixed the obvious broader-query drift where weaker partial matches leaked into results. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and six additional single-result queries on the new four-file expanded parity corpus. Remaining drift is now broader multi-document ordering plus some second-decimal score stability rather than the basic JSON score schema.
+  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. The lexical path now also collapses same-document hits to one best document hit and prefers the strongest matched-term coverage for multi-term queries, which fixed the obvious broader-query drift where weaker partial matches leaked into results. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and six additional single-result queries on the new four-file expanded parity corpus. Remaining drift is now explicit expanded-corpus multi-document ordering, starting with `snippet`, plus some second-decimal score stability rather than the basic JSON score schema.
   - **Status**: open
   - **Next action**: widen the live comparison coverage from the new expanded single-result queries into harder multi-document ordering and score-stability cases.
+
+- **Issue**: Expanded-corpus `search snippet` ordering still diverges from live qmd.
+  - **Impact**: smart-query now returns the same two relevant documents as qmd for at least one broader-corpus multi-document query, but not in qmd's observed order, so parity claims for broader ranking are still incomplete.
+  - **Evidence**: Fresh manual parity probing on 2026-04-10 against a temporary four-file collection found `smart-query search snippet --collection <temp> --json` returned `release-checklist.md` then `search-playbook.md`, while `qmd search snippet <temp> --json` returned `search-playbook.md` then `release-checklist.md`.
+  - **Status**: open
+  - **Next action**: turn this concrete drift into a live side-by-side regression test, then decide whether the fix belongs in tie-breaking, score normalization, or snippet-hit selection.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
@@ -50,11 +56,17 @@
   - **Status**: open
   - **Next action**: keep the new expanded-corpus search harness green and widen it again into multi-document ordering coverage.
 
-- **Issue**: The corpus loader eagerly reads every file as UTF-8 text on each command.
-  - **Impact**: Larger or mixed corpora will be slow and brittle, and non-UTF8 files will fail hard instead of being filtered or modeled explicitly.
-  - **Evidence**: `load_text_documents` recursively walks the corpus root and calls `fs::read_to_string` for every file before each command.
+- **Issue**: The corpus loader still eagerly scans the filesystem on each command.
+  - **Impact**: Larger corpora will still be slow, and unscoped loads remain more brittle than a real ingestion/index boundary.
+  - **Evidence**: `load_text_documents` still recursively walks the corpus root on each command. This run fixed the collection-backed mixed-corpus crash by making glob-scoped loads skip non-matching files before `fs::read_to_string`, but the overall architecture is still direct-scan rather than indexed.
   - **Status**: open
   - **Next action**: introduce collection metadata plus a more explicit ingestion/index boundary before broadening corpus scope.
+
+- **Issue**: Collection-backed loads previously crashed on ignored non-UTF8 files before glob filtering.
+  - **Impact**: A registered `*.md` collection could fail on mixed corpora even when the offending file was outside the collection glob.
+  - **Evidence**: Resolved on 2026-04-10 by moving collection-glob filtering ahead of UTF-8 reads and adding `filtered_loader_skips_non_matching_non_utf8_files_before_reading` coverage in `smart-query-core`.
+  - **Status**: resolved
+  - **Next action**: keep the new regression test green and avoid reintroducing post-read glob filtering in future collection-load refactors.
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations can still break because output shape and lifecycle semantics are only partially aligned with qmd.
