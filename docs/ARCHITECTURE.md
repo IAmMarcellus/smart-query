@@ -196,9 +196,22 @@ Raw retrieval result shape should include:
 
 ## CLI surface
 
-MVP commands:
-- `smart-query index`
+Compatibility-first MVP commands should cover the QMD workflows that matter for migration:
+- `smart-query query`
 - `smart-query search`
+- `smart-query vsearch`
+- `smart-query get`
+- `smart-query multi-get`
+- `smart-query collection ...`
+- `smart-query ls`
+- `smart-query status`
+- `smart-query update`
+- `smart-query embed`
+- `smart-query cleanup`
+
+Possible later-phase commands:
+- `smart-query mcp`
+- `smart-query bench`
 - `smart-query doctor`
 - `smart-query stats`
 - `smart-query compat`

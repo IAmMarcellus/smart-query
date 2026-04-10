@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "planning-complete",
+  "currentStage": "planning-complete-pre-implementation-review",
   "currentFocus": [
-    "Patch OpenClaw memory-core for pluggable backends",
-    "Define the smart-query retrieval contract",
-    "Scaffold the Rust workspace"
+    "Scaffold Rust workspace and baseline quality gates",
+    "Freeze the qmd compatibility matrix from live baseline evidence",
+    "Build parity fixtures and a benchmark corpus"
   ],
-  "nextPriority": "Create the patched OpenClaw backend contract and start the Rust workspace scaffold.",
+  "nextPriority": "Create the Cargo workspace, smoke-test corpus, and first compatibility harness before any further parity claims.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,7 +18,7 @@
     "builder": {
       "status": "ready",
       "lastRunAt": null,
-      "currentObjective": "Patch OpenClaw memory-core for pluggable backends and scaffold smart-query core retrieval work."
+      "currentObjective": "Create the Cargo workspace, baseline crates, and first compatibility fixtures."
     },
     "memoryManagement": {
       "status": "ready",
@@ -26,14 +26,14 @@
       "currentObjective": "Keep project memory, decisions, questions, parity, and quality notes in sync with actual work."
     },
     "testingReview": {
-      "status": "ready",
-      "lastRunAt": null,
-      "currentObjective": "Validate modern Rust quality, benchmark expectations, and parity versus current QMD behavior."
+      "status": "reviewed",
+      "lastRunAt": "2026-04-10T04:13:00Z",
+      "currentObjective": "Track concrete qmd parity gaps and keep parity claims evidence-backed."
     }
   },
   "parityStatus": {
     "overall": "not-started",
-    "notes": "Parity tracking initialized; implementation not started yet."
+    "notes": "Live qmd baseline was captured on 2026-04-10, but smart-query still has no Cargo workspace, runnable CLI, or benchmark harness."
   },
-  "lastUpdated": "2026-04-10T04:01:00Z"
+  "lastUpdated": "2026-04-10T04:13:00Z"
 }

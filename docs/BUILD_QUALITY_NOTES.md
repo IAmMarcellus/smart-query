@@ -24,5 +24,20 @@ This file stores implementation guidance, quality notes, and review findings for
 4. maintainable crate boundaries
 5. performance and startup characteristics
 
+## 2026-04-10 review findings
+- The repository is still documentation only. Missing `Cargo.toml`, `src/`, `crates/`, and `tests/` means there is nothing to run through `cargo fmt`, `clippy`, tests, or benchmarks yet.
+- The CLI compatibility surface needed to be expanded this run to match live QMD expectations. The docs now reflect a compatibility-first command matrix, but the entire surface is still unimplemented.
+- Parity claims are currently untestable because there is no compatibility corpus, no fixture-driven comparison harness, and no benchmark harness in the repo.
+- The first quality milestone should be infrastructure, not optimization: workspace scaffold, pinned toolchain/MSRV, deterministic fixtures, and repeatable quality gates.
+
+## Standards to add before implementation lands
+- Add a root Cargo workspace manifest and initial crate layout.
+- Pin a Rust toolchain or MSRV explicitly so CI and local runs are deterministic.
+- Add baseline commands that must stay green: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
+- Decide early whether to use `cargo-nextest` and `criterion`, or document the chosen alternatives, so test and benchmark commands stabilize quickly.
+- Add regression fixtures for snippet formatting, path mapping, and line-range mapping before implementing hybrid retrieval.
+- Use structured logging/tracing and typed error boundaries from the start so CLI and library integration remain debuggable.
+- Consider property-based tests for chunk and line mapping, because those invariants are easy to get subtly wrong.
+
 ## Notes
-- The testing/review lane should append new concrete findings here whenever it identifies a repeatable best practice, quality gap, or architecture smell.
+- Do not claim parity or “modern Rust quality” from planning docs alone. Require runnable code, fixtures, and repeatable gates.

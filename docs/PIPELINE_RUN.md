@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: planning-complete
+- current_stage: planning-complete-pre-implementation-review
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -17,6 +17,7 @@
   - smart-query should stay focused on retrieval and not absorb OpenMem's modeling responsibilities.
   - qmd-compatible result behavior matters for trust and migration.
   - CLI and library interfaces are first-class in the MVP.
+  - parity claims must be backed by live QMD comparisons and fixtures, not planning language.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -34,14 +35,18 @@
   - docs/RISKS.md
   - docs/STATUS.md
   - docs/PIPELINE_RUN.md
+  - docs/FEATURE_PARITY.md
+  - docs/BUILD_QUALITY_NOTES.md
+  - docs/BUGS_AND_ISSUES.md
+  - logs/TESTING_LOG.md
 - blockers:
-  - none
-- next_command: "Patch OpenClaw memory-core for pluggable backends, then create the Rust workspace scaffold and implement corpus scanning plus lexical retrieval with qmd-compatible raw result formatting."
+  - no Cargo workspace or runnable smart-query implementation exists yet
+- next_command: "Scaffold the Cargo workspace, add smoke-test fixtures, and create a side-by-side qmd compatibility harness before making further parity claims."
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Initial smart-query MVP documentation package aligned to the OpenMem and patched-OpenClaw architecture.
+Initial smart-query planning package plus an evidence-backed pre-implementation testing/review baseline.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP

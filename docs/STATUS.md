@@ -11,17 +11,17 @@
 - Documented major risks and mitigations
 - Created a dedicated project-memory system for smart-query modeled after the HubSpot project memory loop
 - Added canonical memory docs, append-only logs, machine-readable state, and a feature-parity tracker
+- Ran the first evidence-based testing/review pass and captured live QMD baseline behavior plus the current parity gaps
 
 ## Next
-- Fork OpenClaw and patch `memory-core` for pluggable backends
-- Freeze the retrieval and result contract needed by OpenMem and patched `memory-core`
-- Scaffold the Rust workspace and crate layout
-- Implement corpus scanning and chunking
-- Implement lexical retrieval and path/line-aware raw results
+- Scaffold the Rust workspace and baseline quality gates
+- Freeze the MVP QMD compatibility matrix from live baseline evidence
+- Add deterministic corpus fixtures and a side-by-side compatibility harness
+- Implement corpus scanning, chunking, and lexical retrieval
 - Add vector retrieval and reranking after the raw-search base works
 
 ## Blocked
-- none
+- Meaningful smart-query testing and parity validation are blocked until a Cargo workspace and runnable CLI/library exist
 
 ## ETA
-ETA: planning complete, ready for scaffold/build phase
+ETA: planning complete, still pre-implementation. The next useful milestone is “workspace scaffold + first smoke tests”.
