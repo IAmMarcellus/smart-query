@@ -28,9 +28,18 @@ struct StatusContract {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SearchContract {
+    docid: Option<String>,
     path: String,
     title: Option<String>,
-    snippet_lines: Vec<String>,
+    snippet: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchHitKeyContract {
+    docid: Option<String>,
+    path: String,
+    title: Option<String>,
+    snippet: String,
 }
 
 struct HarnessWorkspace {
@@ -238,11 +247,46 @@ fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
     let smart_query = parse_smart_query_search(&smart_query_output)?;
     let qmd = parse_qmd_search(&qmd_output)?;
 
+    assert_eq!(smart_query.docid, qmd.docid);
     assert_eq!(smart_query.path, qmd.path);
-    assert!(!smart_query.snippet_lines.is_empty());
-    assert!(!qmd.snippet_lines.is_empty());
-    assert_eq!(smart_query.snippet_lines[0], qmd.snippet_lines[0]);
-    assert!(qmd.title.is_some());
+    assert_eq!(smart_query.title, qmd.title);
+    assert!(!smart_query.snippet.is_empty());
+    assert_eq!(smart_query.snippet, qmd.snippet);
+
+    Ok(())
+}
+
+#[test]
+fn search_line_mapping_query_matches_live_qmd_hit_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock().lock().unwrap();
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+        ],
+    )?;
+    let qmd_output = run_qmd(
+        harness.path(),
+        &["search", "line mapping", &harness.collection_name, "--json"],
+    )?;
+
+    let smart_query = parse_smart_query_search_hits(&smart_query_output)?;
+    let qmd = parse_qmd_search_hits(&qmd_output)?;
+
+    assert_eq!(smart_query.len(), 2);
+    assert_eq!(smart_query, qmd);
 
     Ok(())
 }
@@ -471,35 +515,88 @@ fn normalize_output_lines(output: &str) -> Vec<String> {
 }
 
 fn parse_smart_query_search(output: &str) -> Result<SearchContract, String> {
-    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
-    let hit = value
-        .as_array()
-        .and_then(|hits| hits.first())
-        .ok_or_else(|| "smart-query search returned no hits".to_owned())?;
-    let path = hit
-        .get("source")
-        .and_then(|source| source.get("path"))
-        .and_then(Value::as_str)
-        .ok_or_else(|| "smart-query search hit is missing source.path".to_owned())?
-        .to_owned();
-    let snippet = hit
-        .get("snippet")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "smart-query search hit is missing snippet".to_owned())?;
-
-    Ok(SearchContract {
-        path,
-        title: None,
-        snippet_lines: normalize_search_snippet(snippet),
-    })
+    parse_smart_query_search_hits(output)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| "smart-query search returned no hits".to_owned())
+        .map(|hit| SearchContract {
+            docid: hit.docid,
+            path: hit.path,
+            title: hit.title,
+            snippet: hit.snippet,
+        })
 }
 
 fn parse_qmd_search(output: &str) -> Result<SearchContract, String> {
+    parse_qmd_search_hits(output)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| "qmd search returned no hits".to_owned())
+        .map(|hit| SearchContract {
+            docid: hit.docid,
+            path: hit.path,
+            title: hit.title,
+            snippet: hit.snippet,
+        })
+}
+
+fn parse_smart_query_search_hits(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
     let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
-    let hit = value
+    let hits = value
         .as_array()
-        .and_then(|hits| hits.first())
-        .ok_or_else(|| "qmd search returned no hits".to_owned())?;
+        .ok_or_else(|| "smart-query search output is not a JSON array".to_owned())?;
+
+    let mut contracts = hits
+        .iter()
+        .map(parse_smart_query_search_hit)
+        .collect::<Result<Vec<_>, _>>()?;
+    contracts.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(contracts)
+}
+
+fn parse_qmd_search_hits(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
+    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let hits = value
+        .as_array()
+        .ok_or_else(|| "qmd search output is not a JSON array".to_owned())?;
+
+    let mut contracts = hits
+        .iter()
+        .map(parse_qmd_search_hit)
+        .collect::<Result<Vec<_>, _>>()?;
+    contracts.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(contracts)
+}
+
+fn parse_smart_query_search_hit(hit: &Value) -> Result<SearchHitKeyContract, String> {
+    let docid = hit.get("docid").and_then(Value::as_str).map(str::to_owned);
+    let path = hit
+        .get("file")
+        .and_then(Value::as_str)
+        .or_else(|| {
+            hit.get("source")
+                .and_then(|source| source.get("path"))
+                .and_then(Value::as_str)
+        })
+        .ok_or_else(|| "smart-query search hit is missing file/source.path".to_owned())?
+        .to_owned();
+    let title = hit.get("title").and_then(Value::as_str).map(str::to_owned);
+    let snippet = hit
+        .get("snippet")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "smart-query search hit is missing snippet".to_owned())?
+        .to_owned();
+
+    Ok(SearchHitKeyContract {
+        docid,
+        path,
+        title,
+        snippet,
+    })
+}
+
+fn parse_qmd_search_hit(hit: &Value) -> Result<SearchHitKeyContract, String> {
+    let docid = hit.get("docid").and_then(Value::as_str).map(str::to_owned);
     let path = hit
         .get("file")
         .and_then(Value::as_str)
@@ -509,21 +606,13 @@ fn parse_qmd_search(output: &str) -> Result<SearchContract, String> {
     let snippet = hit
         .get("snippet")
         .and_then(Value::as_str)
-        .ok_or_else(|| "qmd search hit is missing snippet".to_owned())?;
+        .ok_or_else(|| "qmd search hit is missing snippet".to_owned())?
+        .to_owned();
 
-    Ok(SearchContract {
+    Ok(SearchHitKeyContract {
+        docid,
         path,
         title,
-        snippet_lines: normalize_search_snippet(snippet),
+        snippet,
     })
-}
-
-fn normalize_search_snippet(snippet: &str) -> Vec<String> {
-    snippet
-        .lines()
-        .filter(|line| !line.starts_with("@@ "))
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(str::to_owned)
-        .collect()
 }

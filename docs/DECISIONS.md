@@ -69,3 +69,8 @@
 - The current live harness scope is `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus.
 - The harness may skip cleanly when `qmd` is unavailable, but when `qmd` is present it should lock key behavior contracts before broader parity claims are made.
 - The tests must serialize qmd access because qmd mutates shared global collection/index state and parallel execution causes false failures.
+
+## 2026-04-10 — `search` JSON should expose qmd-style fields without hiding raw retrieval evidence
+- Runnable `search` should now surface qmd-style `docid`, `file`, `title`, and exact qmd-like `snippet` fields.
+- Raw trust/debug fields should stay visible too through `source`, `score`, `hit_source`, and `raw_snippet`.
+- Remaining parity work is now narrower search drift in score/order/default-output behavior, not whether qmd-style docid/title/snippet fields belong in the contract.

@@ -33,10 +33,10 @@
   - **Next action**: expand broader-corpus comparison coverage for `multi-get --md` and decide whether to keep or remove the extra line-suffixed glob behavior.
 
 - **Issue**: `search` output parity is still incomplete.
-  - **Impact**: Agents or users expecting qmd's `search --json` contract cannot treat smart-query as a drop-in replacement yet, even though the top hit is now side-by-side checked.
-  - **Evidence**: live qmd-backed tests now confirm matching top-hit qmd URI path and first evidence line on the fixture corpus, but qmd returns `file`, `title`, and a diff-style snippet while smart-query returns `source.path`, line ranges, `hit_source`, and a single-line raw snippet.
+  - **Impact**: Agents or users expecting qmd's `search --json` contract still cannot treat smart-query as a drop-in replacement yet, even though the fixture top hit is now much closer and more fully locked.
+  - **Evidence**: smart-query `search` now emits qmd-style `docid`, `file`, `title`, and exact qmd-like snippet text while preserving `source`, raw `score`, `hit_source`, and `raw_snippet`, and live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, and exact snippet text. Remaining drift is in score semantics, ranking/order behavior on tied multi-hit queries, and default human-output behavior.
   - **Status**: open
-  - **Next action**: decide whether to align smart-query to qmd's JSON/search presentation or document the divergence as an intentional compatibility boundary, then tighten the test accordingly.
+  - **Next action**: keep tightening the remaining search drift and widen the live comparison coverage now that the JSON contract carries qmd-style docids plus exact snippet text.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
@@ -46,9 +46,9 @@
 
 - **Issue**: Side-by-side qmd compatibility coverage is still partial.
   - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a two-file fixture corpus and the current live harness is still stricter for some commands than others.
-  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` currently locks only the top-hit URI path and first evidence line because smart-query's JSON contract still diverges from qmd's title-plus-diff-style snippet shape. There is still no benchmark corpus.
+  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract. There is still no benchmark corpus, and score/ranking parity is still not locked.
   - **Status**: open
-  - **Next action**: broaden the corpus and tighten the `search` comparison from key-contract coverage into fuller output-contract checks.
+  - **Next action**: broaden the corpus further and tighten `search` ordering/score comparison once the scoring contract is clearer.
 
 - **Issue**: The corpus loader eagerly reads every file as UTF-8 text on each command.
   - **Impact**: Larger or mixed corpora will be slow and brittle, and non-UTF8 files will fail hard instead of being filtered or modeled explicitly.
@@ -58,9 +58,9 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations can still break because output shape and lifecycle semantics are only partially aligned with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary plus per-file metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus. The remaining drift is concentrated in `search` JSON/title/snippet semantics and in the lack of real persistent index/model/device backing.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary plus per-file metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; `search` now carries qmd-style `docid` / `file` / `title` / exact snippet JSON fields and accepts `--json`; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus, including a second multi-hit `search` query. The remaining drift is concentrated in `search` score/ranking/default-output behavior and in the lack of real persistent index/model/device backing.
   - **Status**: open
-  - **Next action**: tighten `search` output parity, then deepen the new scan summaries into richer registry/index-backed values.
+  - **Next action**: tighten the remaining `search` score/default-behavior drift, then deepen the new scan summaries into richer registry/index-backed values.
 
 ## What belongs here
 - incorrect path or line mapping

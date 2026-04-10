@@ -9,6 +9,7 @@ use std::{
 use clap::{Args, Parser, Subcommand};
 use glob::Pattern;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use smart_query_core::{
     CollectionFileSummary, CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS,
     RawHit, ResolvedCollection, SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice,
@@ -59,6 +60,11 @@ struct SearchArgs {
     query: String,
     #[arg(short, long, default_value_t = 10)]
     limit: usize,
+    #[arg(
+        long,
+        help = "Compatibility flag for qmd-style invocation. JSON remains the current default output on the runnable subset."
+    )]
+    json: bool,
     #[command(flatten)]
     corpus: CorpusArgs,
 }
@@ -153,8 +159,8 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
     .map_err(|error| error.to_string())?;
     let hits = hits
         .into_iter()
-        .map(|hit| path_formatter.rewrite_hit(hit))
-        .collect::<Vec<_>>();
+        .map(|hit| build_search_hit_output(hit, &loaded.documents, &path_formatter))
+        .collect::<Result<Vec<_>, _>>()?;
 
     println!(
         "{}",
@@ -313,6 +319,71 @@ fn render_multi_get_markdown(
         })
         .collect::<Result<Vec<_>, _>>()
         .map(|sections| sections.join("\n\n"))
+}
+
+fn build_search_hit_output(
+    mut hit: RawHit,
+    documents: &[TextDocument],
+    path_formatter: &PathFormatter,
+) -> Result<SearchHitOutput, String> {
+    let document = documents
+        .iter()
+        .find(|document| document.path().display().to_string() == hit.source.path)
+        .ok_or_else(|| {
+            format!(
+                "failed to find source document for search hit `{}`",
+                hit.source.path
+            )
+        })?;
+    let docid = format!("#{}", document_docid(document));
+    let file = path_formatter.display_path(&hit.source.path);
+    let title = extract_markdown_title(document.text())
+        .or_else(|| Some(fallback_title_from_path(document.collection_path())));
+    let raw_snippet = hit.snippet.clone();
+    let snippet = render_search_snippet(document, hit.source.start_line);
+
+    hit.source.path = file.clone();
+
+    Ok(SearchHitOutput {
+        docid,
+        file,
+        title,
+        snippet,
+        source: hit.source,
+        score: hit.score,
+        hit_source: hit.hit_source,
+        raw_snippet,
+    })
+}
+
+fn render_search_snippet(document: &TextDocument, best_line: usize) -> String {
+    let lines = qmd_snippet_lines(document);
+    if lines.is_empty() {
+        return String::new();
+    }
+
+    let total_lines = lines.len();
+    let best_line = best_line.clamp(1, total_lines);
+    let snippet_start = best_line.saturating_sub(1).max(1);
+    let snippet_end = (best_line + 2).min(total_lines);
+    let body = lines[(snippet_start - 1)..snippet_end].join("\n");
+    let line_count = snippet_end.saturating_sub(snippet_start).saturating_add(1);
+    let before = snippet_start - 1;
+    let after = total_lines.saturating_sub(snippet_end);
+
+    format!("@@ -{snippet_start},{line_count} @@ ({before} before, {after} after)\n{body}")
+}
+
+fn qmd_snippet_lines(document: &TextDocument) -> Vec<&str> {
+    document.text().split('\n').collect()
+}
+
+fn document_docid(document: &TextDocument) -> String {
+    let mut hash = Sha256::new();
+    hash.update(document.text().as_bytes());
+    let digest = hash.finalize();
+    let hex = format!("{digest:x}");
+    hex[..6].to_owned()
 }
 
 fn extract_markdown_title(text: &str) -> Option<String> {
@@ -1168,6 +1239,18 @@ struct LoadedCorpus {
     collection: Option<ResolvedCollection>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct SearchHitOutput {
+    docid: String,
+    file: String,
+    title: Option<String>,
+    snippet: String,
+    source: smart_query_core::SourceRange,
+    score: f32,
+    hit_source: smart_query_core::HitSource,
+    raw_snippet: String,
+}
+
 impl LoadedCorpus {
     fn collection_name(&self) -> Option<&str> {
         self.collection
@@ -1305,11 +1388,6 @@ impl PathFormatter {
         }
     }
 
-    fn rewrite_hit(&self, mut hit: RawHit) -> RawHit {
-        hit.source.path = self.display_path(&hit.source.path);
-        hit
-    }
-
     fn rewrite_slice(
         &self,
         mut slice: smart_query_core::DocumentSlice,
@@ -1333,15 +1411,17 @@ mod tests {
     use tempfile::tempdir;
 
     use smart_query_core::{
-        CollectionFileSummary, CollectionRecord, DocumentSlice, SourceRange, TextDocument,
+        CollectionFileSummary, CollectionRecord, DocumentSlice, HitSource, RawHit, SourceRange,
+        TextDocument,
     };
 
     use super::{
         CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection,
         StatusCollectionFile, StatusDevice, StatusIndex, StatusModels, StatusOutput,
-        collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
-        human_size, load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
-        render_multi_get_markdown, render_status_output, resolve_multi_get_targets,
+        build_search_hit_output, collection_name_from_target, collection_name_from_targets,
+        expand_multi_get_targets, human_size, load_corpus_from, ls_entries_from_scan,
+        render_get_output, render_ls_output, render_multi_get_markdown, render_status_output,
+        resolve_multi_get_targets,
     };
 
     #[test]
@@ -1518,6 +1598,46 @@ mod tests {
         assert!(
             output.contains("\"snippet\": \"trust the path mapping\\nkeep raw retrieval visible\"")
         );
+    }
+
+    #[test]
+    fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
+        let document = TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        );
+        let formatter = PathFormatter::new(&[document.clone()], Some("sq-fixtures"));
+        let output = build_search_hit_output(
+            RawHit {
+                source: SourceRange {
+                    path: "fixtures/corpus/memory-notes.md".to_owned(),
+                    start_line: 3,
+                    end_line: 3,
+                },
+                score: 110.14286,
+                snippet: "Cell wants trustworthy retrieval over vague synthesis.".to_owned(),
+                hit_source: HitSource::Lexical,
+            },
+            &[document],
+            &formatter,
+        )
+        .unwrap();
+
+        assert_eq!(output.docid, "#b77865");
+        assert_eq!(output.file, "qmd://sq-fixtures/memory-notes.md");
+        assert_eq!(output.title.as_deref(), Some("Memory Notes"));
+        assert_eq!(
+            output.snippet,
+            "@@ -2,4 @@ (1 before, 0 after)\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n"
+        );
+        assert_eq!(
+            output.raw_snippet,
+            "Cell wants trustworthy retrieval over vague synthesis."
+        );
+        assert_eq!(output.source.path, "qmd://sq-fixtures/memory-notes.md");
+        assert_eq!(output.source.start_line, 3);
+        assert_eq!(output.source.end_line, 3);
     }
 
     #[test]

@@ -2,9 +2,9 @@
 
 ## NOW
 1. **Tighten `search` parity on the runnable subset**
-   - Decide whether smart-query should align `search --json` to qmd's title-plus-snippet contract or document the current richer hit shape as an intentional divergence.
-   - Expand the live qmd side-by-side harness from top-hit path / first-evidence-line coverage into stronger `search` output-contract coverage.
-   - Keep search-path, snippet, and line-mapping regressions green while this contract tightens.
+   - `search` now emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body while preserving raw `source`, `score`, `hit_source`, and `raw_snippet`; keep narrowing the remaining drift instead of reopening the contract decision.
+   - Expand the live qmd side-by-side harness beyond the single top-hit trust case. The fixture corpus now also has two-hit `line mapping` contract coverage, so the next drift to tighten is score semantics, ranking/order behavior, and eventual human-default output behavior.
+   - Keep search-path, docid/title/snippet, and line-mapping regressions green while this contract tightens.
 
 2. **Deepen lifecycle and index-health metadata on top of the registry-backed `update` path**
    - `update` now persists scan summaries plus per-file metadata snapshots in `state/collections.json`.
