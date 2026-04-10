@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-glob-aware-registered-collection-lifecycle-live-qmd-side-by-side-harness-persisted-per-file-registry-metadata-and-whole-registry-freshness-aware-status-ls-metadata",
+  "currentStage": "fixture-backed-lexical-slice-with-aggregate-registry-health-status-summary-glob-aware-registered-collection-lifecycle-live-qmd-side-by-side-harness-and-persisted-per-file-registry-metadata",
   "currentFocus": [
-    "Turn the new per-collection whole-registry freshness/error rendering into a stronger aggregate registry/index-health summary and JSON contract",
     "Expand `search` parity evidence beyond the current trust plus ordered two-hit `line mapping` fixture queries now that the JSON score contract is much closer to qmd",
-    "Expand deterministic corpus coverage so parity claims are backed by more than the current fixture score/query checks"
+    "Expand deterministic corpus coverage so parity claims are backed by more than the current fixture score/query checks",
+    "Keep the new aggregate registry-health summary and JSON contract green as lifecycle metadata gets richer"
   ],
-  "nextPriority": "Keep `make check` green while turning the new per-collection whole-registry freshness/error reporting into a stronger aggregate registry-health contract and preserving the newer qmd-like `search` JSON score contract.",
+  "nextPriority": "Keep `make check` green while widening `search` parity evidence and broader corpus coverage on top of the new aggregate registry-health status contract.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-whole-registry-freshness-aware-status-and-qmd-like-search-score-contract",
-      "lastRunAt": "2026-04-10T16:40:00Z",
-      "currentObjective": "Keep the new whole-registry status freshness/error path green while the next pass turns those per-collection signals into a stronger aggregate registry-health summary."
+      "status": "green-foundation-with-aggregate-registry-health-status-summary-and-qmd-like-search-score-contract",
+      "lastRunAt": "2026-04-10T16:59:00Z",
+      "currentObjective": "Widen search parity and corpus evidence without regressing the new top-level registry summary."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-after-whole-registry-status-freshness-pass",
-      "lastRunAt": "2026-04-10T16:40:00Z",
-      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the whole-registry status freshness pass, the normalized-score/raw_score search contract, and the next aggregate registry-health work."
+      "status": "durable-memory-reconciled-after-aggregate-registry-health-status-pass",
+      "lastRunAt": "2026-04-10T16:59:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new aggregate registry summary and the next broader search-parity pass."
     },
     "testingReview": {
-      "status": "reviewed-whole-registry-status-freshness-pass-and-live-qmd-side-by-side-coverage",
-      "lastRunAt": "2026-04-10T16:40:00Z",
-      "currentObjective": "Keep `make check` green, preserve the new whole-registry freshness/error behavior, and widen parity coverage from the current fixture queries into broader query and corpus evidence."
+      "status": "reviewed-aggregate-registry-health-status-pass-and-live-qmd-side-by-side-coverage",
+      "lastRunAt": "2026-04-10T16:59:00Z",
+      "currentObjective": "Keep `make check` green, preserve the new aggregate registry summary plus whole-registry freshness behavior, and widen parity coverage from the current fixture queries into broader query and corpus evidence."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-expanded-live-qmd-contract-ordering-score-and-whole-registry-freshness-aware-lifecycle-metadata-tests-persisted-per-file-registry-metadata-and-human-default-search-blocks",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, stored collection glob scope, selected-collection snapshot-vs-live freshness checks in `status` and `ls --json`, whole-registry per-collection freshness/error rendering for snapshot-backed collections, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score`, preserved `raw_score`, structured `score_percent`, and live qmd side-by-side integration tests for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus. Search parity evidence now covers the trust query plus the two-hit `line mapping` query at the exact hit-payload level, current fixture ordering, default score-percent behavior, and JSON score drift within 0.01, while the main remaining parity blockers are the missing aggregate registry-health summary/JSON contract, broader corpus evidence, the absent benchmark harness, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
+    "overall": "partial-fixture-backed-reviewed-with-expanded-live-qmd-contract-ordering-score-and-aggregate-registry-health-status-metadata-tests-persisted-per-file-registry-metadata-and-human-default-search-blocks",
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, stored collection glob scope, selected-collection snapshot-vs-live freshness checks in `status` and `ls --json`, whole-registry per-collection freshness/error rendering for snapshot-backed collections, a top-level aggregate `registry` summary in `status` human and `--json` output, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score`, preserved `raw_score`, structured `score_percent`, and live qmd side-by-side integration tests for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus. Search parity evidence now covers the trust query plus the two-hit `line mapping` query at the exact hit-payload level, current fixture ordering, default score-percent behavior, and JSON score drift within 0.01, while the main remaining parity blockers are broader corpus evidence, the absent benchmark harness, the lack of real persistent index/model/device backing, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T16:40:00Z"
+  "lastUpdated": "2026-04-10T16:59:00Z"
 }

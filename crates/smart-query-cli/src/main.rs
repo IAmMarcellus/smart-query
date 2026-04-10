@@ -875,6 +875,7 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
             latest_modified,
         )?];
     }
+    let registry = build_status_registry(&registered_collections);
     let index = if let Some(record) = active_collection_record.as_ref() {
         match record.scan.as_ref() {
             Some(scan) => StatusIndex {
@@ -913,6 +914,7 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
         latest_modified_display: latest_modified
             .map(format_timestamp_for_status)
             .transpose()?,
+        registry,
         indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
         index,
         models: StatusModels {
@@ -1264,10 +1266,135 @@ fn build_live_collection_file_summaries(
     Ok(files)
 }
 
+fn build_status_registry(registered_collections: &[StatusCollection]) -> StatusRegistry {
+    let mut registry = StatusRegistry {
+        state: String::new(),
+        registered_collections: registered_collections.len(),
+        snapshot_backed_collections: 0,
+        metadata_only_collections: 0,
+        live_scan_only_collections: 0,
+        tracked_files: 0,
+        tracked_lines: 0,
+        tracked_size_bytes: 0,
+        health: StatusRegistryHealth {
+            current_snapshots: 0,
+            stale_snapshots: 0,
+            unchecked_snapshots: 0,
+            incomplete_snapshots: 0,
+            snapshot_only_collections: 0,
+            unchanged_files: 0,
+            modified_files: 0,
+            added_files: 0,
+            deleted_files: 0,
+        },
+    };
+
+    for collection in registered_collections {
+        registry.tracked_files += collection.files.len();
+        registry.tracked_lines += collection.total_lines;
+        registry.tracked_size_bytes += collection.total_size_bytes;
+
+        match collection.metadata_source.as_str() {
+            "registry metadata only" => registry.metadata_only_collections += 1,
+            "live filesystem scan" => registry.live_scan_only_collections += 1,
+            source if source.starts_with("registry snapshot") => {
+                registry.snapshot_backed_collections += 1
+            }
+            _ => {}
+        }
+
+        if let Some(freshness) = collection.freshness.as_ref() {
+            if freshness.modified_files == 0
+                && freshness.added_files == 0
+                && freshness.deleted_files == 0
+            {
+                registry.health.current_snapshots += 1;
+            } else {
+                registry.health.stale_snapshots += 1;
+            }
+            registry.health.unchanged_files += freshness.unchanged_files;
+            registry.health.modified_files += freshness.modified_files;
+            registry.health.added_files += freshness.added_files;
+            registry.health.deleted_files += freshness.deleted_files;
+            continue;
+        }
+
+        if collection.freshness_error.is_some() {
+            registry.health.unchecked_snapshots += 1;
+            continue;
+        }
+
+        match collection.index_state.as_str() {
+            "metadata snapshot current" => registry.health.current_snapshots += 1,
+            "metadata snapshot stale" => registry.health.stale_snapshots += 1,
+            "metadata snapshot unchecked" => registry.health.unchecked_snapshots += 1,
+            "metadata snapshot incomplete" => registry.health.incomplete_snapshots += 1,
+            "metadata snapshot only" => registry.health.snapshot_only_collections += 1,
+            _ => {}
+        }
+    }
+
+    registry.state = describe_status_registry_state(&registry);
+    registry
+}
+
+fn describe_status_registry_state(registry: &StatusRegistry) -> String {
+    if registry.registered_collections == 0 {
+        "no registered collections".to_owned()
+    } else if registry.health.unchecked_snapshots > 0 || registry.health.incomplete_snapshots > 0 {
+        "attention required".to_owned()
+    } else if registry.health.stale_snapshots > 0 {
+        "drift detected".to_owned()
+    } else if registry.snapshot_backed_collections == 0 && registry.metadata_only_collections > 0 {
+        "update required".to_owned()
+    } else if registry.metadata_only_collections > 0
+        || registry.live_scan_only_collections > 0
+        || registry.health.snapshot_only_collections > 0
+    {
+        "partial snapshot coverage".to_owned()
+    } else {
+        "healthy".to_owned()
+    }
+}
+
 fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, String> {
     if json {
         serde_json::to_string_pretty(status).map_err(|error| error.to_string())
     } else {
+        let registry_coverage = [
+            format!("{} registered", status.registry.registered_collections),
+            format!(
+                "{} snapshot-backed",
+                status.registry.snapshot_backed_collections
+            ),
+            format!(
+                "{} metadata-only",
+                status.registry.metadata_only_collections
+            ),
+            format!(
+                "{} live-scan-only",
+                status.registry.live_scan_only_collections
+            ),
+        ]
+        .join(", ");
+        let registry_snapshots = [
+            format!("{} current", status.registry.health.current_snapshots),
+            format!("{} stale", status.registry.health.stale_snapshots),
+            format!("{} unchecked", status.registry.health.unchecked_snapshots),
+            format!("{} incomplete", status.registry.health.incomplete_snapshots),
+            format!(
+                "{} snapshot-only",
+                status.registry.health.snapshot_only_collections
+            ),
+        ]
+        .join(", ");
+        let registry_drift = [
+            format!("{} unchanged", status.registry.health.unchanged_files),
+            format!("{} modified", status.registry.health.modified_files),
+            format!("{} added", status.registry.health.added_files),
+            format!("{} deleted", status.registry.health.deleted_files),
+        ]
+        .join(", ");
         let collection_section = if status.registered_collections.is_empty() {
             "Collections\n  None registered".to_owned()
         } else {
@@ -1344,6 +1471,18 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
             "Documents".to_owned(),
             format!("  Total:     {} files loaded", status.document_count),
             format!("  Lines:     {} total lines", status.total_lines),
+            String::new(),
+            "Registry".to_owned(),
+            format!("  State:     {}", status.registry.state),
+            format!("  Coverage:  {registry_coverage}"),
+            format!("  Snapshots: {registry_snapshots}"),
+            format!("  Drift:     {registry_drift}"),
+            format!(
+                "  Tracked:   {} files / {} lines / {}",
+                status.registry.tracked_files,
+                status.registry.tracked_lines,
+                human_size(status.registry.tracked_size_bytes)
+            ),
             String::new(),
             collection_section,
             String::new(),
@@ -1792,6 +1931,32 @@ struct StatusDevice {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusRegistry {
+    state: String,
+    registered_collections: usize,
+    snapshot_backed_collections: usize,
+    metadata_only_collections: usize,
+    live_scan_only_collections: usize,
+    tracked_files: usize,
+    tracked_lines: usize,
+    tracked_size_bytes: u64,
+    health: StatusRegistryHealth,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusRegistryHealth {
+    current_snapshots: usize,
+    stale_snapshots: usize,
+    unchecked_snapshots: usize,
+    incomplete_snapshots: usize,
+    snapshot_only_collections: usize,
+    unchanged_files: usize,
+    modified_files: usize,
+    added_files: usize,
+    deleted_files: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StatusOutput {
     corpus_root: PathBuf,
     collection: Option<String>,
@@ -1802,6 +1967,7 @@ struct StatusOutput {
     total_lines: usize,
     latest_modified_at: Option<String>,
     latest_modified_display: Option<String>,
+    registry: StatusRegistry,
     indexing_mode: String,
     index: StatusIndex,
     models: StatusModels,
@@ -1891,8 +2057,9 @@ mod tests {
     use super::{
         CollectionFreshnessStatus, CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter,
         SearchHitOutput, StatusCollection, StatusCollectionFile, StatusCollectionFreshness,
-        StatusDevice, StatusIndex, StatusModels, StatusOutput, build_search_hit_output,
-        build_status_collection, collection_freshness_status, collection_name_from_target,
+        StatusDevice, StatusIndex, StatusModels, StatusOutput, StatusRegistry,
+        StatusRegistryHealth, build_search_hit_output, build_status_collection,
+        build_status_registry, collection_freshness_status, collection_name_from_target,
         collection_name_from_targets, estimate_search_score, expand_multi_get_targets, human_size,
         load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
         render_multi_get_markdown, render_search_output, render_status_output,
@@ -2520,6 +2687,27 @@ mod tests {
                 total_lines: 11,
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "partial snapshot coverage".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 1,
+                    tracked_lines: 11,
+                    tracked_size_bytes: 322,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 0,
+                        unchecked_snapshots: 0,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 1,
+                        unchanged_files: 0,
+                        modified_files: 0,
+                        added_files: 0,
+                        deleted_files: 0,
+                    },
+                },
                 indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
                     state: "metadata snapshot only".to_owned(),
@@ -2585,6 +2773,11 @@ mod tests {
 
         assert!(output.contains("smart-query status"));
         assert!(output.contains("Indexing:  direct-scan registry-backed collection snapshots"));
+        assert!(output.contains("Registry"));
+        assert!(output.contains("State:     partial snapshot coverage"));
+        assert!(output.contains(
+            "Coverage:  1 registered, 1 snapshot-backed, 0 metadata-only, 0 live-scan-only"
+        ));
         assert!(output.contains("State:     metadata snapshot only"));
         assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
         assert!(output.contains("Pattern:  *.md"));
@@ -2611,6 +2804,27 @@ mod tests {
                 total_lines: 11,
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "partial snapshot coverage".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 1,
+                    tracked_lines: 11,
+                    tracked_size_bytes: 322,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 0,
+                        unchecked_snapshots: 0,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 1,
+                        unchanged_files: 0,
+                        modified_files: 0,
+                        added_files: 0,
+                        deleted_files: 0,
+                    },
+                },
                 indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
                     state: "metadata snapshot only".to_owned(),
@@ -2683,6 +2897,8 @@ mod tests {
         assert!(output.contains("\"index\""));
         assert!(output.contains("\"models\""));
         assert!(output.contains("\"device\""));
+        assert!(output.contains("\"registry\""));
+        assert!(output.contains("\"state\": \"partial snapshot coverage\""));
         assert!(output.contains("\"registered_collections\""));
         assert!(output.contains("\"files\""));
         assert!(output.contains("\"glob\": \"*.md\""));
@@ -2704,6 +2920,27 @@ mod tests {
                 total_lines: 11,
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "drift detected".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 0,
+                    tracked_lines: 11,
+                    tracked_size_bytes: 322,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 1,
+                        unchecked_snapshots: 0,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 0,
+                        unchanged_files: 0,
+                        modified_files: 1,
+                        added_files: 1,
+                        deleted_files: 0,
+                    },
+                },
                 indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
                     state: "metadata snapshot stale".to_owned(),
@@ -2767,6 +3004,8 @@ mod tests {
         .unwrap();
 
         assert!(output.contains("\"index_state\": \"metadata snapshot stale\""));
+        assert!(output.contains("\"registry\""));
+        assert!(output.contains("\"stale_snapshots\": 1"));
         assert!(output.contains("\"freshness\""));
         assert!(output.contains("\"modified_files\": 1"));
         assert!(output.contains("\"added_files\": 1"));
@@ -2785,6 +3024,27 @@ mod tests {
                 total_lines: 11,
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "attention required".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 0,
+                    tracked_lines: 4,
+                    tracked_size_bytes: 124,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 0,
+                        unchecked_snapshots: 1,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 0,
+                        unchanged_files: 0,
+                        modified_files: 0,
+                        added_files: 0,
+                        deleted_files: 0,
+                    },
+                },
                 indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
                     state: "direct scan only (no registry snapshot selected)".to_owned(),
@@ -2841,6 +3101,8 @@ mod tests {
         )
         .unwrap();
 
+        assert!(output.contains("Registry"));
+        assert!(output.contains("State:     attention required"));
         assert!(output.contains("Freshness: live check failed (failed to read corpus path)"));
         assert!(output.contains("Source:   registry snapshot (live freshness check failed)"));
     }
@@ -2895,6 +3157,118 @@ mod tests {
                 .unwrap_or_default()
                 .contains("failed to read corpus path")
         );
+    }
+
+    #[test]
+    fn build_status_registry_aggregates_collection_health_counts() {
+        let registry = build_status_registry(&[
+            StatusCollection {
+                name: "current-fixtures".to_owned(),
+                root: Path::new("fixtures/corpus").to_path_buf(),
+                display_root: Path::new(".").to_path_buf(),
+                glob: "*.md".to_owned(),
+                qmd_uri_prefix: "qmd://current-fixtures/".to_owned(),
+                document_count: 2,
+                total_lines: 11,
+                total_size_bytes: 322,
+                latest_modified_at: None,
+                latest_modified_display: None,
+                last_scanned_at: None,
+                last_scanned_display: None,
+                health: "snapshot ready".to_owned(),
+                index_state: "metadata snapshot current".to_owned(),
+                lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                update_command: "smart-query update current-fixtures".to_owned(),
+                metadata_source: "registry snapshot + live freshness check".to_owned(),
+                freshness: Some(StatusCollectionFreshness {
+                    state: "snapshot matches live filesystem".to_owned(),
+                    unchanged_files: 2,
+                    modified_files: 0,
+                    added_files: 0,
+                    deleted_files: 0,
+                }),
+                freshness_error: None,
+                files: vec![StatusCollectionFile {
+                    path: "qmd://current-fixtures/memory-notes.md".to_owned(),
+                    size_bytes: 124,
+                    line_count: 4,
+                    modified_at: "2026-04-10T10:29:00Z".to_owned(),
+                    modified_display: "2026-04-10 10:29 UTC".to_owned(),
+                    title: Some("Memory Notes".to_owned()),
+                }],
+            },
+            StatusCollection {
+                name: "stale-fixtures".to_owned(),
+                root: Path::new("fixtures/corpus").to_path_buf(),
+                display_root: Path::new(".").to_path_buf(),
+                glob: "*.md".to_owned(),
+                qmd_uri_prefix: "qmd://stale-fixtures/".to_owned(),
+                document_count: 2,
+                total_lines: 9,
+                total_size_bytes: 280,
+                latest_modified_at: None,
+                latest_modified_display: None,
+                last_scanned_at: None,
+                last_scanned_display: None,
+                health: "snapshot drift detected (1 modified, 2 added)".to_owned(),
+                index_state: "metadata snapshot stale".to_owned(),
+                lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                update_command: "smart-query update stale-fixtures".to_owned(),
+                metadata_source: "registry snapshot + live freshness check".to_owned(),
+                freshness: Some(StatusCollectionFreshness {
+                    state: "drift detected (1 modified, 2 added)".to_owned(),
+                    unchanged_files: 1,
+                    modified_files: 1,
+                    added_files: 2,
+                    deleted_files: 0,
+                }),
+                freshness_error: None,
+                files: vec![StatusCollectionFile {
+                    path: "qmd://stale-fixtures/release-checklist.md".to_owned(),
+                    size_bytes: 198,
+                    line_count: 5,
+                    modified_at: "2026-04-10T10:28:00Z".to_owned(),
+                    modified_display: "2026-04-10 10:28 UTC".to_owned(),
+                    title: Some("Release Checklist".to_owned()),
+                }],
+            },
+            StatusCollection {
+                name: "needs-update".to_owned(),
+                root: Path::new("fixtures/corpus").to_path_buf(),
+                display_root: Path::new(".").to_path_buf(),
+                glob: "*.md".to_owned(),
+                qmd_uri_prefix: "qmd://needs-update/".to_owned(),
+                document_count: 0,
+                total_lines: 0,
+                total_size_bytes: 0,
+                latest_modified_at: None,
+                latest_modified_display: None,
+                last_scanned_at: None,
+                last_scanned_display: None,
+                health: "update required".to_owned(),
+                index_state: "not built".to_owned(),
+                lifecycle_state: "registered (never updated)".to_owned(),
+                update_command: "smart-query update needs-update".to_owned(),
+                metadata_source: "registry metadata only".to_owned(),
+                freshness: None,
+                freshness_error: None,
+                files: vec![],
+            },
+        ]);
+
+        assert_eq!(registry.state, "drift detected");
+        assert_eq!(registry.registered_collections, 3);
+        assert_eq!(registry.snapshot_backed_collections, 2);
+        assert_eq!(registry.metadata_only_collections, 1);
+        assert_eq!(registry.health.current_snapshots, 1);
+        assert_eq!(registry.health.stale_snapshots, 1);
+        assert_eq!(registry.health.unchanged_files, 3);
+        assert_eq!(registry.health.modified_files, 1);
+        assert_eq!(registry.health.added_files, 2);
+        assert_eq!(registry.health.deleted_files, 0);
+        assert_eq!(registry.tracked_files, 2);
+        assert_eq!(registry.tracked_lines, 20);
+        assert_eq!(registry.tracked_size_bytes, 602);
     }
 
     #[test]

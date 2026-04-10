@@ -98,18 +98,22 @@
   - non-selected collections can now surface `metadata snapshot stale`, `metadata snapshot unchecked`, drift summaries, and live-check failures such as missing or unreadable roots instead of silently looking healthy
   - added focused CLI coverage for missing-root freshness failures and status rendering of those failures
 - Re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, `make check`, live `smart-query status --collection sq-fixtures --json`, live `smart-query ls --collection sq-fixtures --json`, live `smart-query search 'trustworthy retrieval' --collection sq-fixtures --json`, the full live qmd side-by-side harness, and a temp whole-registry broken-root smoke check; all passed and the workspace now has 51 passing tests
+- Added an aggregate registry-health summary on top of the whole-registry freshness path:
+  - `status` now emits a top-level `registry` block in both human and `--json` output with registry coverage, tracked files/lines/bytes, snapshot-health buckets, and aggregate drift counts
+  - added focused CLI aggregation coverage so registry-summary drift fails loudly instead of hiding inside per-collection blocks
+- Re-ran `cargo run -q -p smart-query-cli -- status --json`, `cargo run -q -p smart-query-cli -- status`, and full `make check`; all passed and the workspace now has 52 passing tests
 
 ## Next
-- Turn the new per-collection whole-registry freshness/error rendering into an aggregate registry-health summary and explicit JSON contract
 - Expand `search` parity evidence beyond the current trust plus `line mapping` fixture queries now that the structured score contract is much closer to qmd
-- Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
+- Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
+- Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, an aggregate whole-registry health summary/JSON contract, broader-corpus evidence, or broader `search` parity evidence beyond the current fixture-score/query contract
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or broader `search` parity evidence beyond the current fixture-score/query contract
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, live freshness-aware `status` / `ls --json` on top of saved snapshots, whole-registry per-collection freshness/error reporting, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, live qmd-backed ordering plus JSON-score coverage on the current fixture queries, and the next aggregate registry-health plus broader-corpus parity pass.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, live freshness-aware `status` / `ls --json` on top of saved snapshots, whole-registry per-collection freshness/error reporting plus a top-level aggregate registry-health summary, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, live qmd-backed ordering plus JSON-score coverage on the current fixture queries, and the next broader-corpus parity pass.”

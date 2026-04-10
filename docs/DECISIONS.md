@@ -84,3 +84,8 @@
 - When a registered collection already has snapshot metadata from `update`, `status --collection <name>` and `ls --json` should compare that snapshot against a live filesystem rescan instead of only reporting that a snapshot exists.
 - The compatibility-first goal is not to invent a fake persistent index, it is to make snapshot-backed lifecycle metadata honest enough to say whether it is current or stale.
 - Per-file freshness states belong in structured listing output, while higher-level health/index-state labels belong in `status`.
+
+## 2026-04-10 — Whole-registry `status` should expose a top-level aggregate registry summary
+- Registry-wide `status` runs should not make users infer health only by reading each collection block.
+- A top-level aggregate `registry` section should summarize coverage, tracked files/lines/bytes, snapshot-state buckets, and drift counts in both human and `--json` output.
+- Per-collection detail still matters, but the aggregate view is now part of the stable status contract for registry-backed lifecycle work.
