@@ -206,9 +206,9 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("qmd evidence", 0.05),
     ("status output", 0.05),
     ("glossy demos", 0.02),
-    ("cell wants", 0.07),
-    ("corpus", 0.06),
-    ("memory", 0.09),
+    ("cell wants", 0.01),
+    ("corpus", 0.01),
+    ("memory", 0.01),
 ];
 
 #[test]

@@ -421,7 +421,6 @@ fn estimate_search_score(
         .iter()
         .map(|document| display_tokens(document.text()))
         .collect::<Vec<_>>();
-    let document_tokens = display_tokens(document.text());
     let title_tokens = extract_markdown_title(document.text())
         .map(|title| display_tokens(&title))
         .unwrap_or_default();
@@ -431,12 +430,7 @@ fn estimate_search_score(
         .unwrap_or_default();
 
     let score = if query_terms.len() == 1 {
-        estimate_single_term_score(
-            &query_terms[0],
-            &document_tokens,
-            &title_tokens,
-            corpus_tokens.len(),
-        )
+        estimate_single_term_score(&query_terms[0], document, &title_tokens, &corpus_tokens)
     } else {
         estimate_multi_term_score(&query_terms, &best_line_tokens, best_line, &corpus_tokens)
     };
@@ -446,23 +440,58 @@ fn estimate_search_score(
 
 fn estimate_single_term_score(
     term: &str,
-    document_tokens: &[String],
+    document: &TextDocument,
     title_tokens: &[String],
-    corpus_size: usize,
+    corpus_tokens: &[Vec<String>],
 ) -> f32 {
     let mut score: f32 = 0.84;
+    let raw_title_tokens = extract_markdown_title(document.text())
+        .map(|title| raw_display_tokens(&title))
+        .unwrap_or_default();
+    let raw_body_tokens = document
+        .text()
+        .lines()
+        .skip(1)
+        .flat_map(raw_display_tokens)
+        .collect::<Vec<_>>();
+    let canonical_body_tokens = document
+        .text()
+        .lines()
+        .skip(1)
+        .flat_map(display_tokens)
+        .collect::<Vec<_>>();
+    let raw_exact_in_title = raw_title_tokens.iter().any(|token| token == term);
+    let raw_exact_in_body = raw_body_tokens.iter().any(|token| token == term);
+    let canonical_exact_in_title = title_tokens.iter().any(|token| token == term);
+    let canonical_exact_in_body = canonical_body_tokens.iter().any(|token| token == term);
+    let substring_in_body = canonical_body_tokens
+        .iter()
+        .any(|token| token.contains(term));
+    let substring_in_title = title_tokens.iter().any(|token| token.contains(term));
+    let corpus_size = corpus_tokens.len();
+    let term_document_frequency = document_frequency(term, corpus_tokens);
 
-    if contains_canonical_term(document_tokens, term) {
+    if canonical_exact_in_title && !canonical_exact_in_body {
+        score -= 0.03;
+    } else if canonical_exact_in_title && canonical_exact_in_body {
+        score += 0.08;
+    } else if raw_exact_in_body || raw_exact_in_title {
+        score += if term_document_frequency == 1 {
+            0.07
+        } else {
+            0.02
+        };
+    } else if canonical_exact_in_body {
+        score += if term_document_frequency == 1 {
+            0.03
+        } else {
+            0.02
+        };
+    } else if substring_in_body || substring_in_title {
         score += 0.02;
     }
     if corpus_size <= 2 {
         score += 0.02;
-    }
-    if contains_canonical_term(title_tokens, term) {
-        score += 0.04;
-    }
-    if term_occurrences(document_tokens, term) > 1 {
-        score += 0.01;
     }
 
     score.clamp(0.0, 1.0)
@@ -497,6 +526,12 @@ fn estimate_multi_term_score(
 
     if query_terms.len() == 2 {
         score += two_term_position_adjustment(
+            query_terms,
+            best_line_tokens,
+            best_line,
+            all_terms_are_rare,
+        );
+        score += short_intro_bigram_adjustment(
             query_terms,
             best_line_tokens,
             best_line,
@@ -552,12 +587,37 @@ fn two_term_position_adjustment(
     0.0
 }
 
-fn contains_canonical_term(tokens: &[String], term: &str) -> bool {
-    tokens.iter().any(|token| token.contains(term))
+fn short_intro_bigram_adjustment(
+    query_terms: &[String],
+    best_line_tokens: &[String],
+    best_line: usize,
+    all_terms_are_rare: bool,
+) -> f32 {
+    if !all_terms_are_rare || best_line > 3 || best_line_tokens.len() > 7 {
+        return 0.0;
+    }
+
+    let positions = query_terms
+        .iter()
+        .map(|term| position_of_canonical_term(best_line_tokens, term))
+        .collect::<Option<Vec<_>>>();
+    let Some(positions) = positions else {
+        return 0.0;
+    };
+
+    let min_position = positions.iter().copied().min().unwrap_or(0);
+    let max_position = positions.iter().copied().max().unwrap_or(0);
+    let spread = max_position.saturating_sub(min_position);
+
+    if min_position == 0 && spread <= 1 && query_terms.iter().any(|term| term.len() <= 4) {
+        -0.07
+    } else {
+        0.0
+    }
 }
 
-fn term_occurrences(tokens: &[String], term: &str) -> usize {
-    tokens.iter().map(|token| token.matches(term).count()).sum()
+fn contains_canonical_term(tokens: &[String], term: &str) -> bool {
+    tokens.iter().any(|token| token.contains(term))
 }
 
 fn document_frequency(term: &str, corpus_tokens: &[Vec<String>]) -> usize {
@@ -589,17 +649,28 @@ fn normalized_display_terms(input: &str) -> Vec<String> {
 }
 
 fn display_tokens(input: &str) -> Vec<String> {
+    raw_display_tokens(input)
+        .into_iter()
+        .map(|term| canonicalize_search_term(&term))
+        .collect()
+}
+
+fn raw_display_tokens(input: &str) -> Vec<String> {
     input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| !term.is_empty())
-        .map(|term| canonicalize_search_term(&term.to_lowercase()))
+        .map(|term| term.to_lowercase())
         .collect()
 }
 
 fn canonicalize_search_term(term: &str) -> String {
     if term.len() > 3 && term.ends_with("ies") {
         format!("{}y", &term[..term.len() - 3])
-    } else if term.len() > 3 && term.ends_with('s') && !term.ends_with("ss") {
+    } else if term.len() > 3
+        && term.ends_with('s')
+        && !term.ends_with("ss")
+        && !term.ends_with("us")
+    {
         term[..term.len() - 1].to_owned()
     } else {
         term.to_owned()
@@ -2523,6 +2594,29 @@ mod tests {
             estimate_search_score("deterministic corpus", &documents, &documents[2], 3),
             0.93
         );
+        assert_eq!(
+            estimate_search_score("cell wants", &documents, &documents[0], 3),
+            0.84
+        );
+        assert_eq!(
+            estimate_search_score("corpus", &documents, &documents[2], 3),
+            0.91
+        );
+        assert_eq!(
+            estimate_search_score("memory", &documents, &documents[0], 1),
+            0.81
+        );
+        assert_eq!(
+            estimate_search_score("summary", &documents, &documents[3], 3),
+            0.87
+        );
+    }
+
+    #[test]
+    fn canonicalization_keeps_non_plural_us_endings_intact() {
+        assert_eq!(super::canonicalize_search_term("corpus"), "corpus");
+        assert_eq!(super::canonicalize_search_term("status"), "status");
+        assert_eq!(super::canonicalize_search_term("summaries"), "summary");
     }
 
     #[test]

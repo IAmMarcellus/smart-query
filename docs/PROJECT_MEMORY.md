@@ -25,7 +25,7 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 
 ## Current focus
 1. Broaden side-by-side qmd compatibility evidence beyond the original fixture queries and the currently locked expanded-corpus hit plus score-tolerance probes, especially into harder inflection, snippet-selection, ordering, and score-stability cases.
-2. Tighten or explain the now-explicit expanded-corpus score drift envelope for `cell wants`, `corpus`, and `memory` without regressing the already calibrated hit/snippet and score probes.
+2. Keep the newly tightened expanded-corpus score cases for `cell wants`, `corpus`, and `memory` locked while deciding whether the remaining small second-decimal drift cases need more calibration or only documentation.
 3. Keep the newer best-hit-per-document / strongest-query-coverage search behavior, simple plural canonicalization, canonical-only fallback-snippet behavior, and aggregate registry-health summary green as lifecycle metadata gets richer.
 
 ## Initial implementation priorities
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the current fixture-backed partial parity slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, whole-registry per-collection freshness/error reporting, the aggregate registry-health summary, the qmd-style `search` score/docid/snippet contract, the newer best-hit-per-document / strongest-query-coverage search behavior, canonical-only fallback-snippet behavior, and the explicit expanded-corpus `cell wants` / `corpus` / `memory` score envelope into a broader evidence-backed parity layer by tightening those remaining score cases and widening coverage beyond the currently locked fixture and four-file expanded-corpus cases.
+Turn the current fixture-backed partial parity slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, whole-registry per-collection freshness/error reporting, the aggregate registry-health summary, the qmd-style `search` score/docid/snippet contract, the newer best-hit-per-document / strongest-query-coverage search behavior, canonical-only fallback-snippet behavior, and the newly locked expanded-corpus `cell wants` / `corpus` / `memory` score cases into a broader evidence-backed parity layer by widening coverage beyond the currently locked fixture and four-file expanded-corpus cases.

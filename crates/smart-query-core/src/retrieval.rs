@@ -228,7 +228,11 @@ fn normalized_terms(input: &str) -> Vec<String> {
 fn canonicalize_search_term(term: &str) -> String {
     if term.len() > 3 && term.ends_with("ies") {
         format!("{}y", &term[..term.len() - 3])
-    } else if term.len() > 3 && term.ends_with('s') && !term.ends_with("ss") {
+    } else if term.len() > 3
+        && term.ends_with('s')
+        && !term.ends_with("ss")
+        && !term.ends_with("us")
+    {
         term[..term.len() - 1].to_owned()
     } else {
         term.to_owned()
@@ -278,7 +282,8 @@ mod tests {
     use serde::Deserialize;
 
     use super::{
-        corpus_stats, get_slice, lexical_search, list_collection_paths, list_document_paths,
+        canonicalize_search_term, corpus_stats, get_slice, lexical_search, list_collection_paths,
+        list_document_paths,
     };
     use crate::{SearchMode, SearchRequest, load_text_documents};
 
@@ -501,6 +506,13 @@ mod tests {
             "fixtures/corpus/registry-health.md"
         );
         assert_eq!(summary_hits[0].source.start_line, 1);
+    }
+
+    #[test]
+    fn canonicalization_keeps_non_plural_us_endings_intact() {
+        assert_eq!(canonicalize_search_term("corpus"), "corpus");
+        assert_eq!(canonicalize_search_term("status"), "status");
+        assert_eq!(canonicalize_search_term("summaries"), "summary");
     }
 
     fn fixture_documents() -> Vec<crate::TextDocument> {

@@ -1,14 +1,14 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-aggregate-registry-health-status-summary-glob-safe-collection-loading-and-explicit-next-score-envelope-tracking",
+  "currentStage": "fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-aggregate-registry-health-status-summary-glob-safe-collection-loading-and-locked-former-score-outliers",
   "currentFocus": [
     "Broaden `search` parity beyond the original fixture queries and the current expanded-corpus hit plus score-tolerance contracts, especially into harder inflection, snippet-selection, ordering, and score-stability cases.",
-    "Tighten or explain the now-explicit expanded-corpus score drift envelope for `cell wants`, `corpus`, and `memory` without regressing the already calibrated probes.",
+    "Keep the newly tightened expanded-corpus score cases for `cell wants`, `corpus`, and `memory` locked while deciding whether the remaining small second-decimal drift cases need more calibration or only documentation.",
     "Keep the calibrated qmd-like score heuristic, best-hit-per-document behavior, strongest-query-coverage filtering, simple plural canonicalization, and canonical-only fallback-snippet behavior green while broader parity evidence expands.",
     "Keep the aggregate registry-health summary and JSON contract green as lifecycle metadata gets richer, and keep the glob-safe collection-loading path green on mixed corpora."
   ],
-  "nextPriority": "Keep `make check` green while tightening or explaining the now-explicit `cell wants`, `corpus`, and `memory` live-qmd score drift, without regressing the now-locked hit/snippet contracts or the newer score heuristic.",
+  "nextPriority": "Keep `make check` green while broadening live-qmd evidence beyond the newly locked `cell wants`, `corpus`, and `memory` score cases, without regressing the now-locked hit/snippet contracts or the newer score heuristic.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -17,9 +17,9 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-expanded-corpus-search-parity-calibrated-score-heuristic-and-explicit-next-score-envelope-tracking",
-      "lastRunAt": "2026-04-10T20:28:05Z",
-      "currentObjective": "Tighten or explain the newly explicit `cell wants`, `corpus`, and `memory` live-qmd score drift without regressing the registry summary, strongest-coverage filtering, plural-query canonicalization, canonical-only fallback-snippet behavior, or the glob-safe mixed-corpus collection loading."
+      "status": "green-foundation-with-expanded-corpus-search-parity-calibrated-score-heuristic-and-locked-former-score-outliers",
+      "lastRunAt": "2026-04-10T21:04:07Z",
+      "currentObjective": "Broaden live-qmd search evidence beyond the newly locked `cell wants`, `corpus`, and `memory` score cases without regressing the registry summary, strongest-coverage filtering, plural-query canonicalization, canonical-only fallback-snippet behavior, or the glob-safe mixed-corpus collection loading."
     },
     "memoryManagement": {
       "status": "durable-memory-reconciled-after-expanded-corpus-backlog-and-state-cleanup",
@@ -27,14 +27,14 @@
       "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the broadened expanded-corpus evidence and the remaining score-calibration work."
     },
     "testingReview": {
-      "status": "reviewed-expanded-corpus-search-score-envelope-and-full-qmd-suite",
-      "lastRunAt": "2026-04-10T20:28:05Z",
-      "currentObjective": "Keep `make check` green, preserve the aggregate registry summary and whole-registry freshness behavior, keep mixed-corpus collection loads safe under registered globs, and tighten or explain the newly explicit `cell wants`, `corpus`, and `memory` score drift now that the named score outliers are calibrated."
+      "status": "reviewed-expanded-corpus-search-score-envelope-fixed-named-outliers-and-full-qmd-suite",
+      "lastRunAt": "2026-04-10T21:04:07Z",
+      "currentObjective": "Keep `make check` green, preserve the aggregate registry summary and whole-registry freshness behavior, keep mixed-corpus collection loads safe under registered globs, and broaden evidence beyond the newly fixed `cell wants`, `corpus`, and `memory` score cases."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-expanded-corpus-live-qmd-search-contracts-calibrated-score-heuristic-canonical-fallback-snippet-behavior-best-hit-per-document-filtering-aggregate-registry-health-status-metadata-human-default-search-blocks-and-glob-safe-collection-loading",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, stored collection glob scope, selected-collection snapshot-vs-live freshness checks in `status` and `ls --json`, whole-registry per-collection freshness/error rendering for snapshot-backed collections, a top-level aggregate `registry` summary in `status` human and `--json` output, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score`, preserved `raw_score`, structured `score_percent`, best-hit-per-document collapse, strongest-query-coverage filtering for multi-term queries, simple plural-query canonicalization, canonical-only document-start fallback snippet anchoring when the exact query form never appears in a matched document, and collection-backed glob filtering that now skips ignored non-matching files before UTF-8 reads on mixed corpora. Live qmd side-by-side integration tests still cover `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus. The expanded-corpus score harness now tracks twenty-one explicit probes. The latest score-calibration pass brought the named expanded-corpus drift probes into line with live qmd on the active parity corpus: `line mapping`, `trust`, `cargo workspace`, `query coverage`, and `deterministic corpus` now match, while `qmd evidence` and `aggregate registry health` are down to 0.01 drift. Fresh live-qmd evidence from this run makes the next remaining score drift concrete instead of vague: `cell wants` is still about 0.07 high, `corpus` about 0.05 low, and `memory` about 0.08 high. The main remaining parity blockers are that explicit next score envelope, broader evidence beyond the currently calibrated probes, the absent benchmark harness, the lack of real persistent index/model/device backing, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, stored collection glob scope, selected-collection snapshot-vs-live freshness checks in `status` and `ls --json`, whole-registry per-collection freshness/error rendering for snapshot-backed collections, a top-level aggregate `registry` summary in `status` human and `--json` output, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score`, preserved `raw_score`, structured `score_percent`, best-hit-per-document collapse, strongest-query-coverage filtering for multi-term queries, simple plural-query canonicalization, preserved non-plural `-us` endings like `corpus`, canonical-only document-start fallback snippet anchoring when the exact query form never appears in a matched document, and collection-backed glob filtering that now skips ignored non-matching files before UTF-8 reads on mixed corpora. Live qmd side-by-side integration tests still cover `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus. The expanded-corpus score harness now tracks twenty-one explicit probes. The latest score-calibration passes brought the named expanded-corpus drift probes into line with live qmd on the active parity corpus: `line mapping`, `trust`, `cargo workspace`, `query coverage`, `deterministic corpus`, `cell wants`, `corpus`, and `memory` now match, while `qmd evidence` and `aggregate registry health` are down to 0.01 drift. The main remaining parity blockers are broader evidence beyond the currently calibrated probes, the absent benchmark harness, the lack of real persistent index/model/device backing, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T20:28:05Z"
+  "lastUpdated": "2026-04-10T21:04:07Z"
 }
