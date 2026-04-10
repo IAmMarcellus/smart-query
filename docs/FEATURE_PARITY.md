@@ -20,7 +20,8 @@ Legend:
 - smart-query now runs `search`, `get`, `multi-get`, `collection`, `ls`, and `status` against the fixture corpus.
 - smart-query now resolves qmd URI targets for `get` and `multi-get` through a registered collection in `state/collections.json`.
 - smart-query can now emit qmd-style URI paths for `ls`, `search`, `get`, `multi-get`, and `status` from stored collection metadata.
-- smart-query still lacks richer file/index metadata, glob-style `multi-get`, `update`, and qmd-like default human output semantics.
+- smart-query `get` now defaults to qmd-like plain-text slices, while `--json` preserves explicit structured output for tests and programmatic workflows.
+- smart-query still lacks richer file/index metadata, glob-style `multi-get`, `update`, and qmd-like default human output semantics for `multi-get`, `ls`, and `status`.
 - Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download.
 
 ## Core search commands
@@ -37,7 +38,7 @@ Legend:
 - [~] `get` single-document retrieval
   - QMD baseline: live smoke test returned the requested slice as plain text from a `qmd://...` target.
   - smart-query status: runnable bare-path and qmd-URI resolution with deterministic line slicing and live CLI verification.
-  - remaining gaps: default output is still JSON instead of plain text, and the broader lifecycle/index layer is still thinner than qmd.
+  - remaining gaps: the broader lifecycle/index layer is still thinner than qmd, but default output now matches qmd more closely by returning plain text unless `--json` is requested.
 - [~] `multi-get` batch fetch
   - QMD baseline: live smoke test accepted a comma-separated `qmd://...` list and returned title/truncation-oriented Markdown output.
   - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, and now accepts comma-separated bare-path and qmd URI lists.
@@ -80,9 +81,12 @@ Legend:
 - [ ] glob-style `multi-get` target selection
   - QMD baseline: supported in target workflows.
   - smart-query status: still missing.
-- [ ] qmd-like default human output for `get`, `multi-get`, `ls`, and `status`
-  - QMD baseline: plain text `get`, metadata-rich `ls`/`status`, and title-aware Markdown `multi-get`.
-  - smart-query status: JSON-centric outputs and a thinner markdown formatter.
+- [x] qmd-like default human output for `get`
+  - QMD baseline: plain text `get`.
+  - smart-query status: `get` now returns plain-text slices by default, with `--json` as an explicit opt-in.
+- [ ] qmd-like default human output for `multi-get`, `ls`, and `status`
+  - QMD baseline: metadata-rich `ls`/`status` and title-aware Markdown `multi-get`.
+  - smart-query status: `multi-get`, `ls`, and `status` remain thinner and more JSON-centric than qmd.
 
 ## AI and integration surface
 - [ ] clean library interface for OpenMem
@@ -108,5 +112,5 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing. It is output parity plus richer lifecycle/index metadata.
+- The most important near-term gap is no longer raw collection addressing, and it is no longer `get` default formatting. It is the remaining `multi-get` / `ls` / `status` output parity plus richer lifecycle/index metadata.
 - Collection lifecycle follow-through, update semantics, output-parity work, and a comparison harness should stay ahead of broader parity claims.

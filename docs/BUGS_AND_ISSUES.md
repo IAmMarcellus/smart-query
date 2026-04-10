@@ -52,9 +52,9 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations will still break because output shape and lifecycle semantics do not line up with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, but `get` still defaults to JSON, `ls` still lacks qmd-style metadata, and `multi-get --md` remains thinner than qmd's output.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, and `get` now defaults to qmd-like plain-text slices with an explicit `--json` escape hatch. `ls` still lacks qmd-style metadata, `status` remains thinner than qmd, and `multi-get --md` still diverges from qmd's title/truncation-oriented output.
   - **Status**: open
-  - **Next action**: add explicit output-mode parity tests and narrow the default-output mismatches on the implemented command subset.
+  - **Next action**: add explicit output-mode parity tests and narrow the remaining `multi-get` / `ls` / `status` mismatches on the implemented command subset.
 
 ## What belongs here
 - incorrect path or line mapping

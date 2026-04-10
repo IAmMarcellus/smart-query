@@ -7,8 +7,9 @@ use std::{
 
 use clap::{Args, Parser, Subcommand};
 use smart_query_core::{
-    CollectionRecord, CollectionRegistry, MVP_COMMANDS, RawHit, ResolvedCollection, SearchMode,
-    SearchRequest, TextDocument, corpus_stats, get_slice, lexical_search, load_text_documents,
+    CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS, RawHit, ResolvedCollection,
+    SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice, lexical_search,
+    load_text_documents,
 };
 
 #[derive(Debug, Parser)]
@@ -62,6 +63,8 @@ struct GetArgs {
     target: String,
     #[arg(short = 'l', long = "lines", default_value_t = 20)]
     lines: usize,
+    #[arg(long)]
+    json: bool,
     #[command(flatten)]
     corpus: CorpusArgs,
 }
@@ -144,11 +147,16 @@ fn run_get(args: GetArgs) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let slice = path_formatter.rewrite_slice(slice);
 
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&slice).map_err(|error| error.to_string())?
-    );
+    println!("{}", render_get_output(&slice, args.json)?);
     Ok(())
+}
+
+fn render_get_output(slice: &DocumentSlice, json: bool) -> Result<String, String> {
+    if json {
+        serde_json::to_string_pretty(slice).map_err(|error| error.to_string())
+    } else {
+        Ok(slice.snippet.clone())
+    }
 }
 
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
@@ -492,11 +500,11 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use smart_query_core::TextDocument;
+    use smart_query_core::{SourceRange, TextDocument};
 
     use super::{
         CorpusArgs, PathFormatter, collection_name_from_target, collection_name_from_targets,
-        expand_multi_get_targets, load_corpus_from,
+        expand_multi_get_targets, load_corpus_from, render_get_output,
     };
 
     #[test]
@@ -598,6 +606,43 @@ mod tests {
         assert_eq!(
             loaded.documents[0].path().display().to_string(),
             "fixtures/corpus/memory-notes.md"
+        );
+    }
+
+    #[test]
+    fn get_output_defaults_to_plain_text() {
+        let slice = smart_query_core::DocumentSlice {
+            source: SourceRange {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                start_line: 2,
+                end_line: 3,
+            },
+            snippet: "trust the path mapping\nkeep raw retrieval visible".to_owned(),
+        };
+
+        assert_eq!(
+            render_get_output(&slice, false).unwrap(),
+            "trust the path mapping\nkeep raw retrieval visible"
+        );
+    }
+
+    #[test]
+    fn get_output_supports_explicit_json() {
+        let slice = smart_query_core::DocumentSlice {
+            source: SourceRange {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                start_line: 2,
+                end_line: 3,
+            },
+            snippet: "trust the path mapping\nkeep raw retrieval visible".to_owned(),
+        };
+
+        let output = render_get_output(&slice, true).unwrap();
+
+        assert!(output.contains("\"path\": \"qmd://sq-fixtures/memory-notes.md\""));
+        assert!(output.contains("\"start_line\": 2"));
+        assert!(
+            output.contains("\"snippet\": \"trust the path mapping\\nkeep raw retrieval visible\"")
         );
     }
 }

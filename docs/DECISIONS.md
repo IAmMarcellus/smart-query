@@ -38,3 +38,8 @@
 - smart-query stores registered collection metadata in `state/collections.json`.
 - `qmd://<collection>/<file>` resolution for `get`, `multi-get`, `ls`, `search`, and `status` should use stored collection metadata, not transient CLI-only shims.
 - Future lifecycle and file-state work should extend that registry-backed path instead of reintroducing formatting-only collection assumptions.
+
+## 2026-04-10 — `get` defaults to qmd-like plain-text output, with `--json` opt-in
+- The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
+- Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.
+- This change narrows compatibility drift without forcing the whole CLI to become JSON-first.

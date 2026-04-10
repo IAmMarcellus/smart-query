@@ -38,9 +38,11 @@
   - `get qmd://sq-fixtures/...` now resolves through the stored collection registry even without `--collection`
   - `ls` and `status` now resolve collection root/display-root from stored metadata rather than an output-only CLI flag
   - `make check` remains green after the collection-registry pass
+- Flipped `get` to qmd-like plain-text default output and added an explicit `--json` flag for structured output parity/testing
+- Re-ran `make check` and live-verified both default `get` output and `get --json` against the registered `sq-fixtures` collection
 
 ## Next
-- Narrow default-output drift for the already-runnable commands, especially `get`, `multi-get`, `ls`, and `status`
+- Narrow the remaining default-output drift for the already-runnable commands, especially `multi-get`, `ls`, and `status`
 - Build an automated side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
 - Implement `update` semantics plus richer file/index metadata on top of the new collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
@@ -49,7 +51,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `ls` / `status` metadata, `update`, glob-style `multi-get`, or qmd-like default human outputs
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `ls` / `status` metadata, `update`, glob-style `multi-get`, or qmd-like `multi-get` human output
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle + registry-backed qmd addressing already in place, plus narrower default-output drift, an automated comparison harness, and initial `update`/file-metadata plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, registry-backed qmd addressing, and qmd-like plain-text `get` already in place, plus narrower `multi-get` / `ls` / `status` output drift, an automated comparison harness, and initial `update`/file-metadata plumbing.”

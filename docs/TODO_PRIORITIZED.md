@@ -2,9 +2,9 @@
 
 ## NOW
 1. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
-   - Narrow default-output drift for `get`, `multi-get`, `ls`, and `status`.
+   - `get` now defaults to qmd-like plain-text output, with `--json` kept as the explicit structured-output escape hatch.
+   - Narrow the remaining default-output and metadata drift for `multi-get`, `ls`, and `status`.
    - Add regression coverage that keeps qmd URI resolution green while covering glob-style `multi-get` inputs.
-   - Decide whether `get` should flip to qmd-like plain-text default output now or behind an explicit formatting flag.
 
 2. **Build a side-by-side compatibility harness**
    - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
@@ -45,4 +45,4 @@
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
-- qmd-style URI behavior is now metadata-backed for registered collections, but qmd-like default outputs, glob-style `multi-get`, and richer lifecycle/status parity remain open compatibility blockers.
+- qmd-style URI behavior is now metadata-backed for registered collections, and `get` now matches qmd's plain-text default more closely, but glob-style `multi-get` and richer `multi-get` / `ls` / `status` lifecycle parity remain open compatibility blockers.
