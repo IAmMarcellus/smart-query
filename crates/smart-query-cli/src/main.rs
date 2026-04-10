@@ -6,6 +6,7 @@ use std::{
 };
 
 use clap::{Args, Parser, Subcommand};
+use glob::Pattern;
 use smart_query_core::{
     CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS, RawHit, ResolvedCollection,
     SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice, lexical_search,
@@ -160,10 +161,15 @@ fn render_get_output(slice: &DocumentSlice, json: bool) -> Result<String, String
 }
 
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
-    let targets = expand_multi_get_targets(&args.targets);
+    let requested_targets = expand_multi_get_targets(&args.targets);
     let loaded = load_corpus(
         &args.corpus,
-        collection_name_from_targets(&targets)?.as_deref(),
+        collection_name_from_targets(&requested_targets)?.as_deref(),
+    )?;
+    let targets = resolve_multi_get_targets(
+        &loaded.documents,
+        &requested_targets,
+        loaded.collection_name(),
     )?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let slices = targets
@@ -203,6 +209,46 @@ fn expand_multi_get_targets(targets: &[String]) -> Vec<String> {
         .filter(|target| !target.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+fn resolve_multi_get_targets(
+    documents: &[TextDocument],
+    targets: &[String],
+    collection_name: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let mut resolved = Vec::new();
+
+    for target in targets {
+        let reference = ParsedTargetReference::parse(target)?;
+        if !reference.is_glob() {
+            resolved.push(target.clone());
+            continue;
+        }
+
+        let pattern = Pattern::new(reference.match_path()).map_err(|error| {
+            format!(
+                "invalid multi-get glob pattern `{}`: {error}",
+                reference.raw_path()
+            )
+        })?;
+
+        let matches = documents
+            .iter()
+            .filter(|document| reference.matches_document(document, &pattern, collection_name))
+            .map(|document| reference.render_document_target(document, collection_name))
+            .collect::<Vec<_>>();
+
+        if matches.is_empty() {
+            return Err(format!(
+                "multi-get pattern `{}` matched no documents",
+                reference.raw_path()
+            ));
+        }
+
+        resolved.extend(matches);
+    }
+
+    Ok(resolved)
 }
 
 fn run_ls(args: CorpusArgs) -> Result<(), String> {
@@ -410,6 +456,99 @@ fn collection_name_from_target(target: &str) -> Option<String> {
         .map(|(collection, _)| collection.to_owned())
 }
 
+#[derive(Debug)]
+struct ParsedTargetReference {
+    raw_path: String,
+    match_path: String,
+    start_line: Option<usize>,
+    qmd_collection: Option<String>,
+}
+
+impl ParsedTargetReference {
+    fn parse(target: &str) -> Result<Self, String> {
+        let (raw_path, start_line) = match target.rsplit_once(':') {
+            Some((path, line_text))
+                if !path.is_empty() && line_text.chars().all(|ch| ch.is_ascii_digit()) =>
+            {
+                let start_line = line_text.parse::<usize>().map_err(|error| {
+                    format!("invalid multi-get line reference `{target}`: {error}")
+                })?;
+                (path.to_owned(), Some(start_line))
+            }
+            _ => (target.to_owned(), None),
+        };
+
+        let (qmd_collection, match_path) = match raw_path.strip_prefix("qmd://") {
+            Some(rest) => match rest.split_once('/') {
+                Some((collection, path)) => (Some(collection.to_owned()), path.to_owned()),
+                None => {
+                    return Err(format!(
+                        "invalid qmd target `{raw_path}`; expected qmd://<collection>/<path>"
+                    ));
+                }
+            },
+            None => (None, raw_path.clone()),
+        };
+
+        Ok(Self {
+            raw_path,
+            match_path,
+            start_line,
+            qmd_collection,
+        })
+    }
+
+    fn raw_path(&self) -> &str {
+        &self.raw_path
+    }
+
+    fn match_path(&self) -> &str {
+        &self.match_path
+    }
+
+    fn is_glob(&self) -> bool {
+        self.match_path.contains('*')
+            || self.match_path.contains('?')
+            || self.match_path.contains('[')
+    }
+
+    fn matches_document(
+        &self,
+        document: &TextDocument,
+        pattern: &Pattern,
+        collection_name: Option<&str>,
+    ) -> bool {
+        if self.qmd_collection.is_some() || collection_name.is_some() {
+            pattern.matches_path(document.collection_path())
+        } else {
+            pattern.matches_path(document.path())
+                || pattern.matches_path(document.collection_path())
+        }
+    }
+
+    fn render_document_target(
+        &self,
+        document: &TextDocument,
+        collection_name: Option<&str>,
+    ) -> String {
+        let base = match self.qmd_collection.as_deref().or(collection_name) {
+            Some(collection) if self.qmd_collection.is_some() => {
+                format!(
+                    "qmd://{collection}/{}",
+                    document.collection_path().display()
+                )
+            }
+            Some(_) => document.collection_path().display().to_string(),
+            None => document.path().display().to_string(),
+        };
+
+        match self.start_line {
+            Some(start_line) => format!("{base}:{start_line}"),
+            None => base,
+        }
+    }
+}
+
 struct LoadedCorpus {
     documents: Vec<smart_query_core::TextDocument>,
     corpus_root: PathBuf,
@@ -503,8 +642,9 @@ mod tests {
     use smart_query_core::{SourceRange, TextDocument};
 
     use super::{
-        CorpusArgs, PathFormatter, collection_name_from_target, collection_name_from_targets,
-        expand_multi_get_targets, load_corpus_from, render_get_output,
+        CorpusArgs, ParsedTargetReference, PathFormatter, collection_name_from_target,
+        collection_name_from_targets, expand_multi_get_targets, load_corpus_from,
+        render_get_output, resolve_multi_get_targets,
     };
 
     #[test]
@@ -607,6 +747,43 @@ mod tests {
             loaded.documents[0].path().display().to_string(),
             "fixtures/corpus/memory-notes.md"
         );
+    }
+
+    #[test]
+    fn multi_get_expands_glob_targets_for_registered_collections() {
+        let documents = vec![
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/memory-notes.md",
+                "memory-notes.md",
+                "# Memory Notes\ntrust\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/release-checklist.md",
+                "release-checklist.md",
+                "# Release Checklist\nship\n",
+            ),
+        ];
+
+        let targets = resolve_multi_get_targets(
+            &documents,
+            &["qmd://sq-fixtures/*.md:2".to_owned()],
+            Some("sq-fixtures"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            targets,
+            vec![
+                "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
+                "qmd://sq-fixtures/release-checklist.md:2".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn parsed_target_reference_rejects_invalid_qmd_globs() {
+        let error = ParsedTargetReference::parse("qmd://sq-fixtures").unwrap_err();
+        assert!(error.contains("expected qmd://<collection>/<path>"));
     }
 
     #[test]

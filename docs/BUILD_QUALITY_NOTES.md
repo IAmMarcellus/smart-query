@@ -27,12 +27,14 @@ This file stores implementation guidance, quality notes, and review findings for
 ## 2026-04-10 review findings
 - The repository has a clean small-workspace shape: `smart-query-core` owns corpus/result/retrieval logic and `smart-query-cli` stays thin.
 - `make check` is green after this run.
-- The test count is now 16 passing tests after adding collection-registry coverage in both core and CLI.
+- The test count is now 20 passing tests after adding glob-expansion coverage on top of the earlier collection-registry coverage.
 - The latest compatibility slice stayed well-contained: the new collection registry lives in `smart-query-core`, while the CLI resolves qmd-style addressing through stored collection metadata instead of a formatting-only shim.
+- The new glob-style `multi-get` support is also reasonably contained at the CLI boundary: target expansion now happens before slice resolution, and unmatched glob patterns fail explicitly instead of falling through to a less helpful document-not-found path.
 - The collection registry should stay the source of truth for future lifecycle/file-state work too. Output-polish changes should not sneak collection behavior back into transient CLI-only flags.
 - Typed errors and line-mapping helpers remain the strongest part of the current implementation. That is still the right trust-first foundation.
-- Fresh smart-query smoke checks show the biggest remaining quality risk is no longer raw URI parsing, and it is no longer `get` default formatting. It is the remaining `multi-get` / `ls` / `status` output drift plus the still-thin lifecycle/index metadata versus qmd.
+- Fresh smart-query smoke checks show the biggest remaining quality risk is no longer raw URI parsing, it is no longer `get` default formatting, and it is no longer glob-style `multi-get` target selection. It is the remaining `multi-get` / `ls` / `status` output drift plus the still-thin lifecycle/index metadata versus qmd.
 - The new `get --json` flag is a good compatibility compromise: human defaults now track qmd more closely, while explicit structured output remains available for tests and automation.
+- One architecture risk is now easier to see: multi-get target parsing exists in both `smart-query-core::retrieval` and the CLI's new `ParsedTargetReference`. That duplication is acceptable for a small step, but it should be consolidated into core before the command surface widens further.
 - `load_text_documents` still eagerly walks and reads every file as UTF-8 text on every command. That is acceptable for the tiny fixture corpus, but it is not a modern production retrieval architecture for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.
@@ -42,6 +44,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - Add CLI integration tests that lock qmd-style addressing and output behavior, not just core helper behavior.
 - Add side-by-side comparison fixtures against local qmd for `search`, `get`, `multi-get`, `ls`, and `status`.
 - Add collection/update tests as soon as metadata exists so lifecycle behavior does not drift.
+- Add dedicated regression coverage for qmd glob-target behavior and its human-facing output, not just successful target expansion.
 - Introduce an indexed/metadata-backed corpus boundary before widening the corpus much further.
 - Decide early whether one-line hits remain the right search unit or whether adjacent lines should be grouped into chunks for better ranking.
 - Add a benchmark harness before making any “fast” or “beats qmd” claims.

@@ -28,9 +28,9 @@
 
 - **Issue**: `multi-get` parity is still incomplete.
   - **Impact**: Batch-fetch workflows still differ from qmd even though compatibility improved again.
-  - **Evidence**: smart-query now supports comma-separated bare-path lists and comma-separated qmd URI lists, but glob-style batch selection still fails and the Markdown output does not yet match qmd's title/truncation-oriented format.
+  - **Evidence**: smart-query now supports comma-separated bare-path lists, comma-separated qmd URI lists, and glob-style batch selection on the runnable subset. The remaining drift is in human output: qmd's glob-based Markdown output uses bare file headings plus title/truncation blocks, while smart-query still emits thinner URI-and-range headings.
   - **Status**: open
-  - **Next action**: add glob-pattern handling and output-parity coverage.
+  - **Next action**: keep glob-pattern handling green, then narrow the Markdown/output-parity drift.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
@@ -52,7 +52,7 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations will still break because output shape and lifecycle semantics do not line up with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, and `get` now defaults to qmd-like plain-text slices with an explicit `--json` escape hatch. `ls` still lacks qmd-style metadata, `status` remains thinner than qmd, and `multi-get --md` still diverges from qmd's title/truncation-oriented output.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, and `qmd_uri_prefix` in `status`, `get` now defaults to qmd-like plain-text slices with an explicit `--json` escape hatch, and `multi-get` now expands glob-style patterns on the runnable subset. `ls` still lacks qmd-style size/mtime rows, `status` remains thinner than qmd's index/model/device report, and `multi-get --md` still diverges from qmd's title/truncation-oriented output.
   - **Status**: open
   - **Next action**: add explicit output-mode parity tests and narrow the remaining `multi-get` / `ls` / `status` mismatches on the implemented command subset.
 

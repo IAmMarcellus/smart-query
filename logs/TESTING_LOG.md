@@ -45,3 +45,15 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - qmd-style addressing on the runnable subset is now backed by a real registry file in `state/collections.json`.
     - `collection add/list/remove/show/rename` now exist, but the registry still lacks qmd-like health/index metadata.
     - The main remaining compatibility gaps on the runnable subset are default human output parity, glob-style `multi-get`, and `update` semantics.
+- Testing/review follow-up (10:13 UTC):
+  - Added a small contained parity fix: smart-query `multi-get` now expands glob-style targets on the runnable subset and returns explicit no-match errors for unmatched glob patterns.
+  - Re-ran `cargo fmt --all` and `make check`; the workspace is still green.
+  - `cargo test --workspace -- --nocapture` now passes 20 tests total (9 CLI, 11 core).
+  - Live smart-query verification passed for `multi-get --md 'qmd://sq-fixtures/*.md' -l 4`, `ls --collection sq-fixtures`, `status --collection sq-fixtures`, and `search trust --collection sq-fixtures`.
+  - Live qmd baseline verification passed again for `ls`, `status`, `multi-get --md`, and `search --json` on the same temporary `sq-fixtures` collection.
+  - Fresh parity findings:
+    - qmd `ls` defaults to plain-text size/mtime/path rows, while smart-query `ls` is still JSON-only.
+    - qmd `status` is a human-readable index/model/device report, while smart-query `status` is still a thinner JSON summary.
+    - qmd supports glob-style `multi-get`, but its human-facing Markdown uses bare file headings plus title/truncation blocks; smart-query now matches target selection but not that output contract.
+    - qmd did not match `qmd://sq-fixtures/*.md:2` in the live check, so smart-query's current line-suffixed glob expansion should be treated as extra behavior rather than parity evidence.
+  - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.

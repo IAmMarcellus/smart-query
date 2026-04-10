@@ -4,12 +4,13 @@
 1. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
    - `get` now defaults to qmd-like plain-text output, with `--json` kept as the explicit structured-output escape hatch.
    - Narrow the remaining default-output and metadata drift for `multi-get`, `ls`, and `status`.
-   - Add regression coverage that keeps qmd URI resolution green while covering glob-style `multi-get` inputs.
+   - Keep qmd URI resolution and the new glob-style `multi-get` target expansion green with explicit regression coverage.
+   - Decide how closely `multi-get` should mirror qmd's bare-file-heading Markdown output for glob targets versus keeping qmd URIs visible in smart-query output.
 
 2. **Build a side-by-side compatibility harness**
    - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
    - Compare smart-query outputs against local `qmd` for target workflows.
-   - Add regression snapshots for snippets, path formatting, line mapping, and output formats.
+   - Add regression snapshots for snippets, path formatting, line mapping, output formats, and glob-style `multi-get` behavior.
 
 3. **Implement corpus lifecycle plumbing on top of the new collection registry**
    - Add `update` semantics for rescans.
@@ -45,4 +46,4 @@
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
-- qmd-style URI behavior is now metadata-backed for registered collections, and `get` now matches qmd's plain-text default more closely, but glob-style `multi-get` and richer `multi-get` / `ls` / `status` lifecycle parity remain open compatibility blockers.
+- qmd-style URI behavior is now metadata-backed for registered collections, `get` now matches qmd's plain-text default more closely, and glob-style `multi-get` target selection now works on the runnable subset, but richer `multi-get` / `ls` / `status` lifecycle and default-output parity remain open compatibility blockers.

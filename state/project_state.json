@@ -1,9 +1,9 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-and-addressing",
+  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-addressing-and-glob-multi-get",
   "currentFocus": [
-    "Narrow the remaining default-output drift and richer lifecycle/status metadata gaps on the runnable command subset now that registry-backed qmd addressing is real and `get` defaults to plain text",
+    "Narrow the remaining default-output drift and richer lifecycle/status metadata gaps on the runnable command subset now that registry-backed qmd addressing, qmd-like plain-text `get`, and glob-style `multi-get` target selection are real",
     "Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus",
     "Implement update semantics and richer file/index metadata on top of the new collection registry"
   ],
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-get-default-output-parity-improved",
-      "lastRunAt": "2026-04-10T09:49:22Z",
-      "currentObjective": "Use the registry-backed lifecycle and new qmd-like plain-text `get` default as the base for remaining `multi-get` / `ls` / `status` output-parity work and follow-on update/file-metadata work."
+      "status": "green-foundation-with-get-and-glob-multi-get-parity-improved",
+      "lastRunAt": "2026-04-10T10:13:11Z",
+      "currentObjective": "Use the registry-backed lifecycle, qmd-like plain-text `get`, and glob-style `multi-get` target selection as the base for remaining `multi-get` / `ls` / `status` output-parity work and follow-on update/file-metadata work."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-after-get-output-update",
-      "lastRunAt": "2026-04-10T09:49:22Z",
-      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new qmd-like plain-text `get` default and the remaining registry-backed lifecycle/addressing gaps."
+      "status": "durable-memory-reconciled-after-glob-multi-get-update",
+      "lastRunAt": "2026-04-10T10:13:11Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new glob-style `multi-get` support plus the remaining lifecycle and output-parity gaps."
     },
     "testingReview": {
-      "status": "reviewed-get-output-parity-improved",
-      "lastRunAt": "2026-04-10T09:49:22Z",
+      "status": "reviewed-glob-multi-get-parity-improved",
+      "lastRunAt": "2026-04-10T10:13:11Z",
       "currentObjective": "Keep `make check` green, automate side-by-side qmd comparisons, and close the remaining `multi-get` / `ls` / `status` output and `update` parity gaps on the implemented commands."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated multi-get target support, runnable registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, and qmd-like plain-text default output for `get` with an explicit `--json` escape hatch. The main remaining parity blockers are `multi-get` / `ls` / `status` output drift, richer file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search`/`get`/`multi-get`/`collection`/`ls`/`status`, comma-separated and glob-style multi-get target support, runnable registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, and qmd-like plain-text default output for `get` with an explicit `--json` escape hatch. The main remaining parity blockers are `multi-get` / `ls` / `status` output drift, richer file/index metadata, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T09:49:22Z"
+  "lastUpdated": "2026-04-10T10:13:11Z"
 }
