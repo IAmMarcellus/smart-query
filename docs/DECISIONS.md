@@ -28,3 +28,8 @@
 - MVP compatibility commands are `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `ls`, `status`, `update`, `embed`, and `cleanup`.
 - `mcp` and `bench` are explicitly follow-up phases, not part of the first drop-in parity target.
 - Early implementation should keep making partial progress inside that MVP set rather than expanding sideways.
+
+## 2026-04-10 — Require evidence-backed parity claims, not command-name parity
+- smart-query should not claim meaningful qmd compatibility just because matching command names exist.
+- Parity claims must be backed by live qmd comparisons, deterministic fixtures, and coverage for addressing and default-output behavior.
+- Interface drift on already-runnable commands is important enough to prioritize before broader parity claims.

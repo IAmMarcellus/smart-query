@@ -24,9 +24,9 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates.
 
 ## Current focus
-1. Expand the first runnable raw-search slice beyond the tiny deterministic corpus.
-2. Freeze the MVP QMD compatibility matrix and keep parity claims evidence-backed.
-3. Add side-by-side qmd compatibility fixtures before moving deeper into hybrid retrieval.
+1. Close qmd-style URI addressing and default-output parity gaps on the runnable command subset.
+2. Build side-by-side qmd compatibility fixtures and comparisons on top of the current corpus.
+3. Add collection metadata and update plumbing before broadening the corpus much further.
 
 ## Initial implementation priorities
 - corpus scanning
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the fixture-backed lexical slice into a broader partial parity layer by adding compatibility comparisons, more corpus coverage, and collection/update plumbing.
+Turn the fixture-backed lexical slice into a broader partial parity layer by adding qmd-style addressing, narrowing output drift on the implemented commands, automating side-by-side comparisons, and adding collection/update plumbing.

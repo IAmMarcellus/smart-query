@@ -14,12 +14,9 @@
 3. **Implement corpus lifecycle plumbing on top of the new loader**
    - Add collection metadata and `collection add/list/remove/show/rename` behavior.
    - Add `update` semantics for rescans.
-   - Keep path and line mapping trustworthy while broadening beyond the tiny fixture corpus.
-
-4. **Expand the first runnable raw-search slice beyond the tiny deterministic corpus**
-   - Add broader corpus-scanning cases, snippet/line regression fixtures, and result-ordering tests.
+   - Add broader corpus-scanning cases, snippet/line regression fixtures, and result-ordering tests once the ingestion/index boundary is explicit.
    - Decide whether the next chunking step stays one-line-per-hit or groups adjacent lines for wider corpora.
-   - Avoid widening the corpus without an explicit ingestion/index boundary.
+   - Keep path and line mapping trustworthy while broadening beyond the tiny fixture corpus.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

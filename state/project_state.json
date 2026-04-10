@@ -22,8 +22,8 @@
     },
     "memoryManagement": {
       "status": "updated",
-      "lastRunAt": "2026-04-10T07:56:00Z",
-      "currentObjective": "Keep project memory, decisions, parity, and quality notes aligned with the now-runnable retrieval slice."
+      "lastRunAt": "2026-04-10T08:27:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, and open questions aligned with the parity-first focus of the now-runnable retrieval slice."
     },
     "testingReview": {
       "status": "reviewed-partial-gaps-confirmed",
@@ -35,5 +35,5 @@
     "overall": "partial-fixture-backed-reviewed",
     "notes": "smart-query has a green Rust workspace, recursive text loading, and runnable `search`/`get`/`multi-get`/`ls`/`status` commands on the deterministic fixture corpus. This run also added comma-separated bare-path `multi-get` support. The main remaining parity blockers are qmd URI addressing, collection/index lifecycle, output-format drift, broader corpus evidence, and the unimplemented `query`/`vsearch`/`update`/`embed`/`cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T08:15:00Z"
+  "lastUpdated": "2026-04-10T08:27:00Z"
 }
