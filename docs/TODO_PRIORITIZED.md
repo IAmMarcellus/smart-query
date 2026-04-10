@@ -2,11 +2,12 @@
 
 ## NOW
 1. **Deepen lifecycle and index-health metadata on top of the registry-backed `update` path**
-   - Registered collections now store a real `glob` scope, `update` honors it, and collection-backed command loads now honor it too so snapshot metadata and live command behavior stay aligned.
-   - `status` now surfaces collection `glob`, derived `update_command`, `metadata_source`, and clearer snapshot health/state labels; `ls --json` now exposes `metadata_source`, `collection_glob`, and `last_scanned_at` for snapshot-backed rows.
-   - `status --collection <name>` now compares the saved snapshot against the live filesystem, promotes index state from the old generic `metadata snapshot only` label into `metadata snapshot current` vs `metadata snapshot stale`, and exposes freshness counts plus drift-aware lifecycle text. `ls --json` now exposes per-file freshness state and snapshot-vs-live metadata when a registry snapshot exists.
-   - The next concrete metadata gap is broadening those freshness checks beyond the active selected collection into richer all-collection/index-health semantics, especially root-missing, unreadable-path, and broader stale-snapshot reporting.
-   - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` covered with regression tests as the registry grows.
+  - Registered collections now store a real `glob` scope, `update` honors it, and collection-backed command loads now honor it too so snapshot metadata and live command behavior stay aligned.
+  - `status` now surfaces collection `glob`, derived `update_command`, `metadata_source`, and clearer snapshot health/state labels; `ls --json` now exposes `metadata_source`, `collection_glob`, and `last_scanned_at` for snapshot-backed rows.
+  - `status --collection <name>` now compares the saved snapshot against the live filesystem, promotes index state from the old generic `metadata snapshot only` label into `metadata snapshot current` vs `metadata snapshot stale`, and exposes freshness counts plus drift-aware lifecycle text. `ls --json` now exposes per-file freshness state and snapshot-vs-live metadata when a registry snapshot exists.
+  - Whole-registry `status` now also performs live freshness checks for every registered collection with saved snapshot metadata, including root-missing or unreadable-path failures on non-selected collections.
+  - The next concrete metadata gap is turning those new per-collection whole-registry signals into a stronger aggregate registry/index-health summary and JSON contract instead of only repeating them inside collection blocks.
+  - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` covered with regression tests as the registry grows.
 
 2. **Tighten `search` parity on the runnable subset**
    - `search` now defaults to qmd-like human result blocks, emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json`, and now exposes a qmd-like normalized JSON `score` while preserving trust/debug fields as `raw_score`, `source`, `hit_source`, `raw_snippet`, and `score_percent`.

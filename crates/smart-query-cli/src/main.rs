@@ -844,12 +844,7 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
         .transpose()?;
     let active_collection_freshness = active_collection_record
         .as_ref()
-        .and_then(|record| record.scan.as_ref().map(|_| record))
-        .map(|record| {
-            compare_collection_snapshot_to_live(&cwd, record).map_err(|error| error.to_string())
-        })
-        .transpose()?
-        .flatten();
+        .and_then(|record| collection_freshness_status(&cwd, record));
     let mut registered_collections = registry
         .list()
         .into_iter()
@@ -860,10 +855,14 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
                 .unwrap_or(true)
         })
         .map(|record| {
-            let freshness = active_collection_freshness
-                .as_ref()
-                .filter(|_| collection_name.as_deref() == Some(record.name.as_str()));
-            build_status_collection(&cwd, &record, freshness)
+            let owned_freshness = if collection_name.as_deref() == Some(record.name.as_str()) {
+                active_collection_freshness.clone()
+            } else if collection_name.is_none() {
+                collection_freshness_status(&cwd, &record)
+            } else {
+                None
+            };
+            build_status_collection(&cwd, &record, owned_freshness.as_ref())
         })
         .collect::<Result<Vec<_>, _>>()?;
     if let Some(record) = active_collection_record
@@ -965,7 +964,7 @@ fn latest_modified_timestamp(loaded: &LoadedCorpus) -> Result<Option<SystemTime>
 fn build_status_collection(
     repo_root: &Path,
     record: &CollectionRecord,
-    freshness: Option<&CollectionFreshnessReport>,
+    freshness: Option<&CollectionFreshnessStatus>,
 ) -> Result<StatusCollection, String> {
     let root = resolve_record_path(repo_root, &record.root);
     let display_root = resolve_record_path(repo_root, &record.display_root);
@@ -989,7 +988,7 @@ fn build_status_collection(
             "last updated {}{}",
             format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?,
             freshness
-                .map(|report| format!(" ({})", describe_collection_freshness_state(report)))
+                .map(|status| format!(" ({})", describe_collection_freshness_status(status)))
                 .unwrap_or_default()
         ),
         None => "registered (never updated)".to_owned(),
@@ -998,6 +997,10 @@ fn build_status_collection(
         Some(scan) => describe_collection_snapshot(scan, freshness),
         None => ("update required".to_owned(), "not built".to_owned()),
     };
+    let freshness_error = freshness.and_then(|status| match status {
+        CollectionFreshnessStatus::Report(_) => None,
+        CollectionFreshnessStatus::Error(error) => Some(error.clone()),
+    });
 
     Ok(StatusCollection {
         name: record.name.clone(),
@@ -1016,14 +1019,27 @@ fn build_status_collection(
         index_state,
         lifecycle_state,
         update_command: format!("smart-query update {}", record.name),
-        metadata_source: if freshness.is_some() {
-            "registry snapshot + live freshness check".to_owned()
+        metadata_source: if let Some(status) = freshness {
+            match status {
+                CollectionFreshnessStatus::Report(_) => {
+                    "registry snapshot + live freshness check".to_owned()
+                }
+                CollectionFreshnessStatus::Error(_) => {
+                    "registry snapshot (live freshness check failed)".to_owned()
+                }
+            }
         } else if scan.is_some() {
             "registry snapshot".to_owned()
         } else {
             "registry metadata only".to_owned()
         },
-        freshness: freshness.map(build_status_collection_freshness),
+        freshness: freshness.and_then(|status| match status {
+            CollectionFreshnessStatus::Report(report) => {
+                Some(build_status_collection_freshness(report))
+            }
+            CollectionFreshnessStatus::Error(_) => None,
+        }),
+        freshness_error,
         files: scan
             .map(|scan| build_status_collection_files(&scan.files, &record.name))
             .transpose()?
@@ -1067,13 +1083,14 @@ fn build_live_status_collection(
         update_command: format!("smart-query update {}", record.name),
         metadata_source: "live filesystem scan".to_owned(),
         freshness: None,
+        freshness_error: None,
         files: build_status_collection_files(&live_file_summaries, &record.name)?,
     })
 }
 
 fn describe_collection_snapshot(
     scan: &CollectionScanSummary,
-    freshness: Option<&CollectionFreshnessReport>,
+    freshness: Option<&CollectionFreshnessStatus>,
 ) -> (String, String) {
     if scan.document_count == 0 {
         (
@@ -1089,20 +1106,28 @@ fn describe_collection_snapshot(
             ),
             "metadata snapshot incomplete".to_owned(),
         )
-    } else if let Some(report) = freshness {
-        if report.is_in_sync() {
-            (
-                "snapshot ready".to_owned(),
-                "metadata snapshot current".to_owned(),
-            )
-        } else {
-            (
-                format!(
-                    "snapshot drift detected ({})",
-                    format_collection_drift_counts(report)
-                ),
-                "metadata snapshot stale".to_owned(),
-            )
+    } else if let Some(status) = freshness {
+        match status {
+            CollectionFreshnessStatus::Report(report) => {
+                if report.is_in_sync() {
+                    (
+                        "snapshot ready".to_owned(),
+                        "metadata snapshot current".to_owned(),
+                    )
+                } else {
+                    (
+                        format!(
+                            "snapshot drift detected ({})",
+                            format_collection_drift_counts(report)
+                        ),
+                        "metadata snapshot stale".to_owned(),
+                    )
+                }
+            }
+            CollectionFreshnessStatus::Error(error) => (
+                format!("snapshot live check failed ({error})"),
+                "metadata snapshot unchecked".to_owned(),
+            ),
         }
     } else {
         (
@@ -1133,6 +1158,30 @@ fn describe_collection_freshness_state(report: &CollectionFreshnessReport) -> St
             format_collection_drift_counts(report)
         )
     }
+}
+
+fn describe_collection_freshness_status(status: &CollectionFreshnessStatus) -> String {
+    match status {
+        CollectionFreshnessStatus::Report(report) => describe_collection_freshness_state(report),
+        CollectionFreshnessStatus::Error(error) => {
+            format!("live freshness check failed: {error}")
+        }
+    }
+}
+
+fn collection_freshness_status(
+    repo_root: &Path,
+    record: &CollectionRecord,
+) -> Option<CollectionFreshnessStatus> {
+    record.scan.as_ref()?;
+
+    Some(
+        match compare_collection_snapshot_to_live(repo_root, record) {
+            Ok(Some(report)) => CollectionFreshnessStatus::Report(report),
+            Ok(None) => return None,
+            Err(error) => CollectionFreshnessStatus::Error(error.to_string()),
+        },
+    )
 }
 
 fn format_collection_drift_counts(report: &CollectionFreshnessReport) -> String {
@@ -1254,6 +1303,11 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                     ];
                     if let Some(freshness) = collection.freshness.as_ref() {
                         lines.push(format!("    Freshness: {}", freshness.state));
+                    }
+                    if let Some(freshness_error) = collection.freshness_error.as_deref() {
+                        lines.push(format!(
+                            "    Freshness: live check failed ({freshness_error})"
+                        ));
                     }
                     lines.extend([
                         format!("    Refresh:  {}", collection.update_command),
@@ -1685,6 +1739,7 @@ struct StatusCollection {
     update_command: String,
     metadata_source: String,
     freshness: Option<StatusCollectionFreshness>,
+    freshness_error: Option<String>,
     files: Vec<StatusCollectionFile>,
 }
 
@@ -1695,6 +1750,12 @@ struct StatusCollectionFreshness {
     modified_files: usize,
     added_files: usize,
     deleted_files: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CollectionFreshnessStatus {
+    Report(CollectionFreshnessReport),
+    Error(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1828,13 +1889,14 @@ mod tests {
     };
 
     use super::{
-        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, SearchHitOutput,
-        StatusCollection, StatusCollectionFile, StatusCollectionFreshness, StatusDevice,
-        StatusIndex, StatusModels, StatusOutput, build_search_hit_output,
-        collection_name_from_target, collection_name_from_targets, estimate_search_score,
-        expand_multi_get_targets, human_size, load_corpus_from, ls_entries_from_scan,
-        render_get_output, render_ls_output, render_multi_get_markdown, render_search_output,
-        render_status_output, resolve_multi_get_targets, round_qmd_score, score_percent_from_score,
+        CollectionFreshnessStatus, CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter,
+        SearchHitOutput, StatusCollection, StatusCollectionFile, StatusCollectionFreshness,
+        StatusDevice, StatusIndex, StatusModels, StatusOutput, build_search_hit_output,
+        build_status_collection, collection_freshness_status, collection_name_from_target,
+        collection_name_from_targets, estimate_search_score, expand_multi_get_targets, human_size,
+        load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
+        render_multi_get_markdown, render_search_output, render_status_output,
+        resolve_multi_get_targets, round_qmd_score, score_percent_from_score,
     };
 
     #[test]
@@ -2506,6 +2568,7 @@ mod tests {
                     update_command: "smart-query update sq-fixtures".to_owned(),
                     metadata_source: "registry snapshot".to_owned(),
                     freshness: None,
+                    freshness_error: None,
                     files: vec![StatusCollectionFile {
                         path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                         size_bytes: 124,
@@ -2596,6 +2659,7 @@ mod tests {
                     update_command: "smart-query update sq-fixtures".to_owned(),
                     metadata_source: "registry snapshot".to_owned(),
                     freshness: None,
+                    freshness_error: None,
                     files: vec![StatusCollectionFile {
                         path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                         size_bytes: 124,
@@ -2694,6 +2758,7 @@ mod tests {
                         added_files: 1,
                         deleted_files: 0,
                     }),
+                    freshness_error: None,
                     files: vec![],
                 }],
             },
@@ -2705,6 +2770,131 @@ mod tests {
         assert!(output.contains("\"freshness\""));
         assert!(output.contains("\"modified_files\": 1"));
         assert!(output.contains("\"added_files\": 1"));
+    }
+
+    #[test]
+    fn status_output_can_surface_live_freshness_check_failures() {
+        let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: None,
+                collection_root: None,
+                display_root: None,
+                qmd_uri_prefix: None,
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+                index: StatusIndex {
+                    state: "direct scan only (no registry snapshot selected)".to_owned(),
+                    storage: "ephemeral filesystem walk per command".to_owned(),
+                    size_display: "not built".to_owned(),
+                },
+                models: StatusModels {
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
+                },
+                device: StatusDevice {
+                    gpu: "not probed".to_owned(),
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
+                },
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                    "update",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "broken-fixtures".to_owned(),
+                    root: Path::new("fixtures/missing").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
+                    qmd_uri_prefix: "qmd://broken-fixtures/".to_owned(),
+                    document_count: 1,
+                    total_lines: 4,
+                    total_size_bytes: 124,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "snapshot live check failed (failed to read corpus path)".to_owned(),
+                    index_state: "metadata snapshot unchecked".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC (live freshness check failed: failed to read corpus path)".to_owned(),
+                    update_command: "smart-query update broken-fixtures".to_owned(),
+                    metadata_source: "registry snapshot (live freshness check failed)".to_owned(),
+                    freshness: None,
+                    freshness_error: Some("failed to read corpus path".to_owned()),
+                    files: vec![],
+                }],
+            },
+            false,
+        )
+        .unwrap();
+
+        assert!(output.contains("Freshness: live check failed (failed to read corpus path)"));
+        assert!(output.contains("Source:   registry snapshot (live freshness check failed)"));
+    }
+
+    #[test]
+    fn collection_freshness_status_and_status_collection_handle_missing_roots() {
+        let repo = tempdir().unwrap();
+        let record = CollectionRecord {
+            name: "broken-fixtures".to_owned(),
+            root: Path::new("fixtures/missing").to_path_buf(),
+            display_root: Path::new(".").to_path_buf(),
+            glob: "*.md".to_owned(),
+            scan: Some(smart_query_core::CollectionScanSummary {
+                document_count: 1,
+                total_lines: 4,
+                total_size_bytes: 124,
+                latest_modified_unix_seconds: Some(1_775_796_600),
+                last_scanned_unix_seconds: 1_775_796_610,
+                files: vec![CollectionFileSummary {
+                    path: Path::new("memory-notes.md").to_path_buf(),
+                    size_bytes: 124,
+                    line_count: 4,
+                    modified_unix_seconds: 1_775_796_600,
+                    title: Some("Memory Notes".to_owned()),
+                }],
+            }),
+        };
+
+        let freshness = collection_freshness_status(repo.path(), &record);
+        assert!(matches!(
+            freshness,
+            Some(CollectionFreshnessStatus::Error(ref error)) if error.contains("failed to read corpus path")
+        ));
+
+        let status_collection =
+            build_status_collection(repo.path(), &record, freshness.as_ref()).unwrap();
+        assert_eq!(status_collection.index_state, "metadata snapshot unchecked");
+        assert!(
+            status_collection
+                .health
+                .contains("snapshot live check failed")
+        );
+        assert_eq!(
+            status_collection.metadata_source,
+            "registry snapshot (live freshness check failed)"
+        );
+        assert!(status_collection.freshness.is_none());
+        assert!(
+            status_collection
+                .freshness_error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("failed to read corpus path")
+        );
     }
 
     #[test]

@@ -9,7 +9,7 @@ Legend:
 
 ## Evidence gathered on 2026-04-10
 - smart-query still passes `make check` after the latest parity-review pass.
-- The workspace now has 49 passing tests, including registry/lifecycle coverage, collection-registry refresh coverage, glob-filter coverage, persisted per-file metadata coverage, freshness/drift coverage, dedicated search JSON/human-output contract tests, score-rounding and raw-vs-normalized-score coverage, and nine live qmd side-by-side tests for `search`, `get`, `ls`, `multi-get --md`, and `status`.
+- The workspace now has 51 passing tests, including registry/lifecycle coverage, collection-registry refresh coverage, glob-filter coverage, persisted per-file metadata coverage, selected-collection freshness/drift coverage, new whole-registry live-freshness failure coverage, dedicated search JSON/human-output contract tests, score-rounding and raw-vs-normalized-score coverage, and nine live qmd side-by-side tests for `search`, `get`, `ls`, `multi-get --md`, and `status`.
 - Live `qmd` on the same two-file fixture corpus was previously exercised again with a temporary named index via `collection add --name`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, `status`, and `collection remove`.
 - Live `qmd` behavior on that corpus confirms these important contracts:
   - indexed files are addressed as `qmd://<collection>/<file>` URIs
@@ -35,6 +35,7 @@ Legend:
 - smart-query `ls` can now use that persisted per-file metadata for selected collections, and `status --json` now exposes the same snapshot directly.
 - smart-query registered collections now also store a real `glob` scope, `update` honors it, collection-backed command loads honor it, `status` exposes `glob` plus `update_command` and `metadata_source`, and `ls --json` now exposes row-level lifecycle metadata like `metadata_source`, `collection_glob`, and `last_scanned_at`.
 - smart-query now also compares saved snapshot metadata against the live filesystem for the active selected collection, so `status --collection <name>` can report `metadata snapshot current` vs `metadata snapshot stale`, and `ls --json` can expose per-file freshness state plus snapshot-vs-live metadata.
+- smart-query `status` now also performs live freshness checks for every registered collection with saved snapshot metadata during whole-registry runs, so non-selected collections can surface drift and unreadable or missing-root failures instead of silently looking healthy.
 - smart-query `search` now defaults to qmd-like human-readable hit blocks and accepts `--json` as the explicit structured-output path; the JSON payload still emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` fields while preserving raw `source`, `raw_score`, `hit_source`, and `raw_snippet` details.
 - smart-query now also has live qmd-backed side-by-side tests that lock fixture-corpus contracts for `search`, exact `get`, exact `ls` rows, `multi-get --md`, and `status`, and `search` now has both a trust-query top-hit contract test plus a two-hit `line mapping` contract test.
 - smart-query now also has live qmd-backed ordering coverage for the tied two-hit `line mapping` query, and the current coarse scorer intentionally collapses those equal-coverage hits into the same score bucket so deterministic path ordering matches qmd on the current fixture corpus.
@@ -42,7 +43,7 @@ Legend:
 - The `ls` human-output padding drift found in the previous implementation is now fixed, so the current fixture-corpus `ls` rows match live qmd exactly.
 - `status` now accurately reports `update` in the implemented-command list instead of under-reporting the runnable surface.
 - smart-query still lacks real persistent per-file index metadata and qmd-level model/device state backed by actual indexing or embedding layers.
-- Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download.
+- Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download. Fresh repo inspection this run also confirmed smart-query still has no in-repo benchmark harness or `benches/` tree.
 
 ## Core search commands
 - [ ] `query` hybrid search
@@ -67,19 +68,19 @@ Legend:
 ## Index and maintenance
 - [~] collection add/list/remove/rename/show
   - QMD baseline: add/update/remove verified live, full family exposed in CLI help.
-  - smart-query status: implemented with a real registry file in `state/collections.json`, registry-backed scan summaries, stored collection glob scope, selected-collection freshness checks against the live filesystem, and live verification on the `sq-fixtures` corpus.
-  - remaining gaps: output semantics still differ from qmd, and registry metadata is richer than before but still stops short of broader whole-registry stale-snapshot reporting and real persistent index-health state.
+  - smart-query status: implemented with a real registry file in `state/collections.json`, registry-backed scan summaries, stored collection glob scope, selected-collection freshness checks against the live filesystem, whole-registry per-collection freshness/error rendering for snapshot-backed collections, and live verification on the `sq-fixtures` corpus.
+  - remaining gaps: output semantics still differ from qmd, and registry metadata now surfaces per-collection whole-registry problems but still stops short of an aggregate registry-health summary, a stronger JSON health contract, and real persistent index-health state.
 - [~] `ls` indexed file inspection
   - QMD baseline: live smoke test listed qmd URIs plus file size and mtime metadata.
   - smart-query status: runnable file listing for the loaded deterministic corpus, it resolves qmd URIs through registered collection metadata, it now defaults to qmd-like size/mtime/path rows with `--json` as an explicit structured-output escape hatch, the current fixture-corpus rows now match live qmd exactly in the side-by-side harness, and `ls --json` now exposes snapshot source/glob/scanned-at metadata plus per-file freshness state and snapshot-vs-live metadata for registry-backed rows.
-  - remaining gaps: the persisted file metadata is still snapshot-based rather than a real index/file-state layer, whole-registry freshness is not surfaced yet, and the CLI shape still differs from qmd's positional collection syntax.
+  - remaining gaps: the persisted file metadata is still snapshot-based rather than a real index/file-state layer, aggregate whole-registry health is not surfaced yet, and the CLI shape still differs from qmd's positional collection syntax.
 - [ ] context add/list/rm
   - QMD baseline: exposed in live CLI help.
   - smart-query status: no implementation.
 - [~] `status`
   - QMD baseline: live smoke test reported index size, collection health, models, and device info.
-  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, collection `glob`, derived `update_command`, `metadata_source`, selected-collection freshness summaries, document count, line count, latest-update timestamps, persisted scan-summary metadata, and explicit index/model/device sections. The human summary now also reports `update` in the implemented command list.
-  - remaining gaps: it now exposes persisted per-file metadata, clearer lifecycle/source labels, and selected-collection freshness/index-state semantics, but it still lacks broader whole-registry index-health, embedding state, real device/model detection, and full-text side-by-side parity.
+  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, collection `glob`, derived `update_command`, `metadata_source`, selected-collection freshness summaries, whole-registry per-collection drift/error rendering for snapshot-backed collections, document count, line count, latest-update timestamps, persisted scan-summary metadata, and explicit index/model/device sections. The human summary now also reports `update` in the implemented command list.
+  - remaining gaps: it now exposes persisted per-file metadata, clearer lifecycle/source labels, selected-collection freshness/index-state semantics, and non-selected per-collection live-check failures, but it still lacks an aggregate whole-registry health summary/JSON contract, embedding state, real device/model detection, and full-text side-by-side parity.
 - [~] `update`
   - QMD baseline: live smoke test re-indexed the temporary collection.
   - smart-query status: runnable rescans for one or all registered collections, persisting document-count, line-count, total bytes, latest-modified, and last-scanned summaries plus per-file metadata snapshots into the collection registry.
@@ -127,7 +128,7 @@ Legend:
   - smart-query status: explicitly deferred beyond MVP.
 - [ ] `bench` or equivalent benchmark harness
   - QMD baseline: exposed in live CLI help.
-  - smart-query status: explicitly deferred and still absent.
+  - smart-query status: explicitly deferred and still absent; fresh repo inspection still found no `benches/` tree or project-native benchmark harness.
 
 ## Result-quality expectations
 - [x] trustworthy path output inside the fixture corpus
@@ -143,5 +144,5 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer the basic collection-pattern/update-command lifecycle surface, it is no longer search being JSON-only by default, and it is no longer the basic search JSON score schema. The next real gap is broadening the new freshness/index-health metadata beyond the active selected collection plus broader-corpus search evidence beyond the current fixture-score/query contract.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer the basic collection-pattern/update-command lifecycle surface, it is no longer search being JSON-only by default, and it is no longer the basic search JSON score schema. The next real gap is turning the new per-collection whole-registry freshness/error signals into a stronger aggregate registry-health contract, plus broader-corpus search evidence beyond the current fixture-score/query contract.
 - Collection lifecycle follow-through, search-output parity, update semantics, and broader-corpus comparison evidence should stay ahead of any stronger parity claims.
