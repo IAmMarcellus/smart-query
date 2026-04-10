@@ -28,6 +28,12 @@ pub enum SmartQueryError {
     CollectionAlreadyExists { name: String },
     #[error("collection not found: {name}")]
     CollectionNotFound { name: String },
+    #[error("invalid glob `{glob}` for collection `{name}`: {message}")]
+    InvalidCollectionGlob {
+        name: String,
+        glob: String,
+        message: String,
+    },
     #[error("collection registry at {path:?} is invalid: {source}")]
     InvalidRegistryState {
         path: PathBuf,

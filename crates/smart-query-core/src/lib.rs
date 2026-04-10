@@ -6,8 +6,9 @@ pub mod result;
 pub mod retrieval;
 
 pub use crate::collection::{
-    CollectionFileSummary, CollectionRecord, CollectionRegistry, CollectionScanSummary,
-    ResolvedCollection,
+    CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
+    CollectionFreshnessReport, CollectionRecord, CollectionRegistry, CollectionScanSummary,
+    ResolvedCollection, compare_collection_snapshot_to_live, scan_collection_record,
 };
 pub use crate::corpus::{LineMap, TextDocument, load_text_documents};
 pub use crate::error::{Result, SmartQueryError};

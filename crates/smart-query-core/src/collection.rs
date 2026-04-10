@@ -5,17 +5,24 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use glob::Pattern;
 use serde::{Deserialize, Serialize};
 
 use crate::{Result, SmartQueryError, corpus_stats, load_text_documents};
 
 const COLLECTIONS_STATE_PATH: &str = "state/collections.json";
 
+fn default_collection_glob() -> String {
+    "**/*".to_owned()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollectionRecord {
     pub name: String,
     pub root: PathBuf,
     pub display_root: PathBuf,
+    #[serde(default = "default_collection_glob")]
+    pub glob: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan: Option<CollectionScanSummary>,
 }
@@ -44,10 +51,46 @@ pub struct CollectionFileSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollectionFreshnessReport {
+    pub files: Vec<CollectionFileFreshness>,
+    pub unchanged_files: usize,
+    pub modified_files: usize,
+    pub added_files: usize,
+    pub deleted_files: usize,
+}
+
+impl CollectionFreshnessReport {
+    pub fn drifted_files(&self) -> usize {
+        self.modified_files + self.added_files + self.deleted_files
+    }
+
+    pub fn is_in_sync(&self) -> bool {
+        self.drifted_files() == 0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollectionFileFreshness {
+    pub path: PathBuf,
+    pub state: CollectionFileFreshnessState,
+    pub snapshot: Option<CollectionFileSummary>,
+    pub live: Option<CollectionFileSummary>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollectionFileFreshnessState {
+    InSync,
+    Modified,
+    Added,
+    Deleted,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedCollection {
     pub name: String,
     pub root: PathBuf,
     pub display_root: PathBuf,
+    pub glob: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -111,6 +154,7 @@ impl CollectionRegistry {
         name: impl Into<String>,
         root: impl AsRef<Path>,
         display_root: impl AsRef<Path>,
+        glob: impl Into<String>,
     ) -> Result<CollectionRecord> {
         let name = name.into();
         if self.collections.contains_key(&name) {
@@ -119,11 +163,14 @@ impl CollectionRegistry {
 
         let root = self.ensure_directory(root.as_ref())?;
         let display_root = self.ensure_directory(display_root.as_ref())?;
+        let glob = glob.into();
+        compile_collection_glob(&name, &glob)?;
 
         let record = CollectionRecord {
             name: name.clone(),
             root: self.store_path(&root),
             display_root: self.store_path(&display_root),
+            glob,
             scan: None,
         };
         let mut record = record;
@@ -185,6 +232,7 @@ impl CollectionRegistry {
             name: record.name,
             root: self.resolve_path(&record.root),
             display_root: self.resolve_path(&record.display_root),
+            glob: record.glob,
         })
     }
 
@@ -248,45 +296,150 @@ impl CollectionRegistry {
     }
 
     fn scan_record(&self, record: &CollectionRecord) -> Result<CollectionScanSummary> {
-        let root = self.resolve_path(&record.root);
-        let display_root = self.resolve_path(&record.display_root);
-        let documents = load_text_documents(&root, &display_root)?;
-        let stats = corpus_stats(&documents);
-        let files = documents
-            .iter()
-            .map(|document| {
-                let path = root.join(document.collection_path());
-                let metadata = fs::metadata(&path).map_err(|source| SmartQueryError::Io {
-                    path: path.clone(),
-                    source,
-                })?;
-                let modified = metadata.modified().map_err(|source| SmartQueryError::Io {
-                    path: path.clone(),
-                    source,
-                })?;
-
-                Ok(CollectionFileSummary {
-                    path: document.collection_path().to_path_buf(),
-                    size_bytes: metadata.len(),
-                    line_count: document.line_count(),
-                    modified_unix_seconds: system_time_to_unix_seconds(modified)?,
-                    title: extract_document_title(document.text()),
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let latest_modified_unix_seconds =
-            files.iter().map(|file| file.modified_unix_seconds).max();
-        let total_size_bytes = files.iter().map(|file| file.size_bytes).sum();
-
-        Ok(CollectionScanSummary {
-            document_count: stats.document_count,
-            total_lines: stats.total_lines,
-            total_size_bytes,
-            latest_modified_unix_seconds,
-            last_scanned_unix_seconds: system_time_to_unix_seconds(SystemTime::now())?,
-            files,
-        })
+        scan_collection_record(&self.repo_root, record)
     }
+}
+
+pub fn scan_collection_record(
+    repo_root: impl AsRef<Path>,
+    record: &CollectionRecord,
+) -> Result<CollectionScanSummary> {
+    let repo_root = repo_root.as_ref();
+    let root = resolve_record_path(repo_root, &record.root);
+    let display_root = resolve_record_path(repo_root, &record.display_root);
+    let glob = compile_collection_glob(&record.name, &record.glob)?;
+    let documents = load_text_documents(&root, &display_root)?
+        .into_iter()
+        .filter(|document| glob.matches_path(document.collection_path()))
+        .collect::<Vec<_>>();
+    let stats = corpus_stats(&documents);
+    let files = documents
+        .iter()
+        .map(|document| summarize_document_file(&root, document.collection_path(), document))
+        .collect::<Result<Vec<_>>>()?;
+    let latest_modified_unix_seconds = files.iter().map(|file| file.modified_unix_seconds).max();
+    let total_size_bytes = files.iter().map(|file| file.size_bytes).sum();
+
+    Ok(CollectionScanSummary {
+        document_count: stats.document_count,
+        total_lines: stats.total_lines,
+        total_size_bytes,
+        latest_modified_unix_seconds,
+        last_scanned_unix_seconds: system_time_to_unix_seconds(SystemTime::now())?,
+        files,
+    })
+}
+
+pub fn compare_collection_snapshot_to_live(
+    repo_root: impl AsRef<Path>,
+    record: &CollectionRecord,
+) -> Result<Option<CollectionFreshnessReport>> {
+    let Some(snapshot) = record.scan.as_ref() else {
+        return Ok(None);
+    };
+
+    let live_scan = scan_collection_record(repo_root, record)?;
+    let snapshot_files = snapshot
+        .files
+        .iter()
+        .cloned()
+        .map(|file| (file.path.clone(), file))
+        .collect::<BTreeMap<_, _>>();
+    let live_files = live_scan
+        .files
+        .into_iter()
+        .map(|file| (file.path.clone(), file))
+        .collect::<BTreeMap<_, _>>();
+    let all_paths = snapshot_files
+        .keys()
+        .chain(live_files.keys())
+        .cloned()
+        .collect::<std::collections::BTreeSet<_>>();
+
+    let mut files = Vec::with_capacity(all_paths.len());
+    let mut unchanged_files = 0;
+    let mut modified_files = 0;
+    let mut added_files = 0;
+    let mut deleted_files = 0;
+
+    for path in all_paths {
+        let snapshot = snapshot_files.get(&path).cloned();
+        let live = live_files.get(&path).cloned();
+        let state = match (&snapshot, &live) {
+            (Some(snapshot), Some(live)) if snapshot == live => {
+                unchanged_files += 1;
+                CollectionFileFreshnessState::InSync
+            }
+            (Some(_), Some(_)) => {
+                modified_files += 1;
+                CollectionFileFreshnessState::Modified
+            }
+            (None, Some(_)) => {
+                added_files += 1;
+                CollectionFileFreshnessState::Added
+            }
+            (Some(_), None) => {
+                deleted_files += 1;
+                CollectionFileFreshnessState::Deleted
+            }
+            (None, None) => continue,
+        };
+
+        files.push(CollectionFileFreshness {
+            path,
+            state,
+            snapshot,
+            live,
+        });
+    }
+
+    Ok(Some(CollectionFreshnessReport {
+        files,
+        unchanged_files,
+        modified_files,
+        added_files,
+        deleted_files,
+    }))
+}
+
+fn summarize_document_file(
+    root: &Path,
+    collection_path: &Path,
+    document: &crate::TextDocument,
+) -> Result<CollectionFileSummary> {
+    let path = root.join(collection_path);
+    let metadata = fs::metadata(&path).map_err(|source| SmartQueryError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    let modified = metadata.modified().map_err(|source| SmartQueryError::Io {
+        path: path.clone(),
+        source,
+    })?;
+
+    Ok(CollectionFileSummary {
+        path: collection_path.to_path_buf(),
+        size_bytes: metadata.len(),
+        line_count: document.line_count(),
+        modified_unix_seconds: system_time_to_unix_seconds(modified)?,
+        title: extract_document_title(document.text()),
+    })
+}
+
+fn resolve_record_path(repo_root: &Path, path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        repo_root.join(path)
+    }
+}
+
+fn compile_collection_glob(name: &str, glob: &str) -> Result<Pattern> {
+    Pattern::new(glob).map_err(|error| SmartQueryError::InvalidCollectionGlob {
+        name: name.to_owned(),
+        glob: glob.to_owned(),
+        message: error.to_string(),
+    })
 }
 
 fn extract_document_title(text: &str) -> Option<String> {
@@ -309,11 +462,13 @@ fn system_time_to_unix_seconds(timestamp: SystemTime) -> Result<u64> {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::PathBuf};
+    use std::{fs, path::PathBuf, thread, time::Duration};
 
     use tempfile::tempdir;
 
-    use super::CollectionRegistry;
+    use super::{
+        CollectionFileFreshnessState, CollectionRegistry, compare_collection_snapshot_to_live,
+    };
 
     #[test]
     fn collection_registry_round_trips_relative_paths() {
@@ -326,9 +481,12 @@ mod tests {
         .unwrap();
 
         let mut registry = CollectionRegistry::load(repo.path()).unwrap();
-        let record = registry.add("sq-fixtures", "fixtures/corpus", ".").unwrap();
+        let record = registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
         assert_eq!(record.root, PathBuf::from("fixtures/corpus"));
         assert_eq!(record.display_root, PathBuf::from("."));
+        assert_eq!(record.glob, "*.md");
         assert_eq!(
             record.scan.as_ref().map(|scan| scan.document_count),
             Some(1)
@@ -347,7 +505,9 @@ mod tests {
         fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
 
         let mut registry = CollectionRegistry::load(repo.path()).unwrap();
-        registry.add("before", "fixtures/corpus", ".").unwrap();
+        registry
+            .add("before", "fixtures/corpus", ".", "**/*")
+            .unwrap();
         registry.rename("before", "after").unwrap();
         assert!(registry.resolve("after").is_ok());
 
@@ -364,7 +524,9 @@ mod tests {
         fs::write(&file_path, "# Example\nhello\nworld\n").unwrap();
 
         let mut registry = CollectionRegistry::load(repo.path()).unwrap();
-        registry.add("sq-fixtures", "fixtures/corpus", ".").unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
 
         fs::write(&file_path, "# Example\nhello\nworld\nagain\n").unwrap();
         let refreshed = registry.refresh("sq-fixtures").unwrap();
@@ -377,5 +539,69 @@ mod tests {
         assert_eq!(scan.files[0].path, PathBuf::from("example.md"));
         assert_eq!(scan.files[0].line_count, 5);
         assert_eq!(scan.files[0].title.as_deref(), Some("Example"));
+    }
+
+    #[test]
+    fn collection_registry_refresh_honors_glob_filter() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/example.md"),
+            "# Example\nmd\n",
+        )
+        .unwrap();
+        fs::write(repo.path().join("fixtures/corpus/notes.txt"), "ignore me\n").unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let record = registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+
+        let scan = record.scan.unwrap();
+        assert_eq!(scan.document_count, 1);
+        assert_eq!(scan.files.len(), 1);
+        assert_eq!(scan.files[0].path, PathBuf::from("example.md"));
+    }
+
+    #[test]
+    fn collection_snapshot_freshness_detects_added_modified_and_deleted_files() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        let keep_path = repo.path().join("fixtures/corpus/keep.md");
+        let remove_path = repo.path().join("fixtures/corpus/remove.md");
+        fs::write(&keep_path, "# Keep\nhello\n").unwrap();
+        fs::write(&remove_path, "# Remove\nbye\n").unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let record = registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+
+        thread::sleep(Duration::from_secs(1));
+        fs::write(&keep_path, "# Keep\nhello again\n").unwrap();
+        fs::remove_file(&remove_path).unwrap();
+        fs::write(repo.path().join("fixtures/corpus/add.md"), "# Add\nnew\n").unwrap();
+
+        let report = compare_collection_snapshot_to_live(repo.path(), &record)
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(report.unchanged_files, 0);
+        assert_eq!(report.modified_files, 1);
+        assert_eq!(report.added_files, 1);
+        assert_eq!(report.deleted_files, 1);
+        assert_eq!(report.drifted_files(), 3);
+        assert!(!report.is_in_sync());
+
+        assert_eq!(report.files.len(), 3);
+        assert_eq!(report.files[0].path, PathBuf::from("add.md"));
+        assert_eq!(report.files[0].state, CollectionFileFreshnessState::Added);
+        assert_eq!(report.files[1].path, PathBuf::from("keep.md"));
+        assert_eq!(
+            report.files[1].state,
+            CollectionFileFreshnessState::Modified
+        );
+        assert_eq!(report.files[2].path, PathBuf::from("remove.md"));
+        assert_eq!(report.files[2].state, CollectionFileFreshnessState::Deleted);
     }
 }

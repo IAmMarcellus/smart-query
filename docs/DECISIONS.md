@@ -74,3 +74,13 @@
 - Runnable `search` should now surface qmd-style `docid`, `file`, `title`, and exact qmd-like `snippet` fields.
 - Raw trust/debug fields should stay visible too through `source`, `score`, `hit_source`, and `raw_snippet`.
 - Remaining parity work is now narrower search drift in score/order/default-output behavior, not whether qmd-style docid/title/snippet fields belong in the contract.
+
+## 2026-04-10 — The collection registry should also own collection glob scope and lifecycle-source metadata
+- Registered collections should store the glob/pattern that defines their scope, not just root/display paths.
+- `update` and collection-backed command loads should honor that stored glob so registry metadata and live command behavior stay aligned.
+- `status` and `ls --json` should say whether metadata came from a persisted registry snapshot or a live filesystem scan, and they should expose the derived refresh command instead of hiding that lifecycle boundary.
+
+## 2026-04-10 — Selected-collection lifecycle output should compare saved snapshots against the live filesystem
+- When a registered collection already has snapshot metadata from `update`, `status --collection <name>` and `ls --json` should compare that snapshot against a live filesystem rescan instead of only reporting that a snapshot exists.
+- The compatibility-first goal is not to invent a fake persistent index, it is to make snapshot-backed lifecycle metadata honest enough to say whether it is current or stale.
+- Per-file freshness states belong in structured listing output, while higher-level health/index-state labels belong in `status`.

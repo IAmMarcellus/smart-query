@@ -11,9 +11,11 @@ use glob::Pattern;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use smart_query_core::{
-    CollectionFileSummary, CollectionRecord, CollectionRegistry, DocumentSlice, MVP_COMMANDS,
-    RawHit, ResolvedCollection, SearchMode, SearchRequest, TextDocument, corpus_stats, get_slice,
-    lexical_search, load_text_documents,
+    CollectionFileFreshnessState, CollectionFileSummary, CollectionFreshnessReport,
+    CollectionRecord, CollectionRegistry, CollectionScanSummary, DocumentSlice, MVP_COMMANDS,
+    RawHit, ResolvedCollection, SearchMode, SearchRequest, TextDocument,
+    compare_collection_snapshot_to_live, corpus_stats, get_slice, lexical_search,
+    load_text_documents,
 };
 use time::macros::format_description;
 use time::{OffsetDateTime, UtcOffset};
@@ -114,10 +116,22 @@ struct UpdateArgs {
 
 #[derive(Debug, Subcommand)]
 enum CollectionCommands {
-    Add { name: String, path: String },
-    Remove { name: String },
-    Rename { from: String, to: String },
-    Show { name: String },
+    Add {
+        name: String,
+        path: String,
+        #[arg(long, default_value = "**/*")]
+        glob: String,
+    },
+    Remove {
+        name: String,
+    },
+    Rename {
+        from: String,
+        to: String,
+    },
+    Show {
+        name: String,
+    },
     List,
 }
 
@@ -191,7 +205,7 @@ fn render_search_hit_human(hit: &SearchHitOutput) -> String {
 
     lines.push(format!(
         "Score:  {}% ({:.2} raw)",
-        hit.score_percent, hit.score
+        hit.score_percent, hit.raw_score
     ));
     lines.push(String::new());
     lines.push(hit.snippet.clone());
@@ -372,7 +386,9 @@ fn build_search_hit_output(
         .or_else(|| Some(fallback_title_from_path(document.collection_path())));
     let raw_snippet = hit.snippet.clone();
     let snippet = render_search_snippet(document, hit.source.start_line);
-    let score_percent = estimate_search_score_percent(query, documents, document);
+    let qmd_score = estimate_search_score(query, documents, document);
+    let score_percent = score_percent_from_score(qmd_score);
+    let raw_score = hit.score;
 
     hit.source.path = file.clone();
 
@@ -382,21 +398,18 @@ fn build_search_hit_output(
         title,
         snippet,
         source: hit.source,
-        score: hit.score,
+        score: qmd_score,
         score_percent,
+        raw_score,
         hit_source: hit.hit_source,
         raw_snippet,
     })
 }
 
-fn estimate_search_score_percent(
-    query: &str,
-    documents: &[TextDocument],
-    document: &TextDocument,
-) -> u8 {
+fn estimate_search_score(query: &str, documents: &[TextDocument], document: &TextDocument) -> f32 {
     let query_terms = normalized_display_terms(query);
     if query_terms.is_empty() {
-        return 0;
+        return 0.0;
     }
 
     let corpus_tokens = documents
@@ -420,7 +433,15 @@ fn estimate_search_score_percent(
         .sum::<f32>();
     let normalized_score = normalize_display_score(bm25_score, query_terms.len());
 
-    (normalized_score * 100.0).round().clamp(0.0, 100.0) as u8
+    round_qmd_score(normalized_score)
+}
+
+fn round_qmd_score(score: f32) -> f32 {
+    (score * 100.0).round() / 100.0
+}
+
+fn score_percent_from_score(score: f32) -> u8 {
+    (score * 100.0).round().clamp(0.0, 100.0) as u8
 }
 
 fn normalized_display_terms(input: &str) -> Vec<String> {
@@ -541,19 +562,29 @@ fn fallback_title_from_path(path: &Path) -> String {
 fn run_ls(args: LsArgs) -> Result<(), String> {
     let loaded = load_corpus(&args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let selected_collection_record = match loaded.collection_name() {
         Some(name) => Some(
-            CollectionRegistry::load(&env::current_dir().map_err(|error| error.to_string())?)
+            CollectionRegistry::load(&cwd)
                 .map_err(|error| error.to_string())?
                 .show(name)
                 .map_err(|error| error.to_string())?,
         ),
         None => None,
     };
+    let selected_collection_freshness = selected_collection_record
+        .as_ref()
+        .and_then(|record| record.scan.as_ref().map(|_| record))
+        .map(|record| {
+            compare_collection_snapshot_to_live(&cwd, record).map_err(|error| error.to_string())
+        })
+        .transpose()?
+        .flatten();
     let entries = build_ls_entries(
         &loaded,
         &path_formatter,
         selected_collection_record.as_ref(),
+        selected_collection_freshness.as_ref(),
     )?;
 
     println!("{}", render_ls_output(&entries, args.json)?);
@@ -564,10 +595,15 @@ fn build_ls_entries(
     loaded: &LoadedCorpus,
     path_formatter: &PathFormatter,
     selected_collection_record: Option<&CollectionRecord>,
+    selected_collection_freshness: Option<&CollectionFreshnessReport>,
 ) -> Result<Vec<LsEntry>, String> {
-    if let Some(entries) = selected_collection_record
-        .and_then(|record| ls_entries_from_scan(record, loaded.collection_name()))
-    {
+    if let Some(entries) = selected_collection_record.and_then(|record| {
+        ls_entries_from_scan(
+            record,
+            loaded.collection_name(),
+            selected_collection_freshness,
+        )
+    }) {
         return Ok(entries);
     }
 
@@ -588,6 +624,13 @@ fn build_ls_entries(
                 size_bytes: metadata.len(),
                 modified_at: format_timestamp_iso(modified_at)?,
                 modified_display: format_timestamp_for_ls(modified_at)?,
+                metadata_source: "live filesystem metadata".to_owned(),
+                collection_glob: selected_collection_record.map(|record| record.glob.clone()),
+                last_scanned_at: None,
+                freshness_state: None,
+                snapshot_size_bytes: None,
+                snapshot_modified_at: None,
+                snapshot_modified_display: None,
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -599,15 +642,73 @@ fn build_ls_entries(
 fn ls_entries_from_scan(
     record: &CollectionRecord,
     collection_name: Option<&str>,
+    freshness: Option<&CollectionFreshnessReport>,
 ) -> Option<Vec<LsEntry>> {
     let collection_name = collection_name?;
     let scan = record.scan.as_ref()?;
-    if scan.files.is_empty() {
+    if scan.files.is_empty() && freshness.is_none_or(|report| report.files.is_empty()) {
         return None;
     }
 
-    Some(
-        scan.files
+    let mut entries = match freshness {
+        Some(report) => report
+            .files
+            .iter()
+            .map(|file| {
+                let effective = match file.state {
+                    CollectionFileFreshnessState::Deleted => file.snapshot.as_ref(),
+                    CollectionFileFreshnessState::InSync
+                    | CollectionFileFreshnessState::Modified
+                    | CollectionFileFreshnessState::Added => {
+                        file.live.as_ref().or(file.snapshot.as_ref())
+                    }
+                }?;
+                let snapshot_modified_at = file
+                    .snapshot
+                    .as_ref()
+                    .map(|snapshot| format_unix_seconds_iso(snapshot.modified_unix_seconds))
+                    .transpose()
+                    .unwrap_or_else(|_| Some("unknown".to_owned()));
+                let snapshot_modified_display = file
+                    .snapshot
+                    .as_ref()
+                    .map(|snapshot| format_unix_seconds_for_ls(snapshot.modified_unix_seconds))
+                    .transpose()
+                    .unwrap_or_else(|_| Some("unknown".to_owned()));
+
+                Some(LsEntry {
+                    path: format!("qmd://{collection_name}/{}", file.path.display()),
+                    size_bytes: effective.size_bytes,
+                    modified_at: format_unix_seconds_iso(effective.modified_unix_seconds)
+                        .unwrap_or_else(|_| "unknown".to_owned()),
+                    modified_display: format_unix_seconds_for_ls(effective.modified_unix_seconds)
+                        .unwrap_or_else(|_| "unknown".to_owned()),
+                    metadata_source: match file.state {
+                        CollectionFileFreshnessState::InSync => {
+                            "registry snapshot + live freshness check".to_owned()
+                        }
+                        CollectionFileFreshnessState::Modified
+                        | CollectionFileFreshnessState::Added => {
+                            "live filesystem metadata + snapshot freshness check".to_owned()
+                        }
+                        CollectionFileFreshnessState::Deleted => {
+                            "registry snapshot (missing on disk)".to_owned()
+                        }
+                    },
+                    collection_glob: Some(record.glob.clone()),
+                    last_scanned_at: Some(
+                        format_unix_seconds_iso(scan.last_scanned_unix_seconds)
+                            .unwrap_or_else(|_| "unknown".to_owned()),
+                    ),
+                    freshness_state: Some(describe_file_freshness_state(file.state).to_owned()),
+                    snapshot_size_bytes: file.snapshot.as_ref().map(|snapshot| snapshot.size_bytes),
+                    snapshot_modified_at,
+                    snapshot_modified_display,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?,
+        None => scan
+            .files
             .iter()
             .map(|file| LsEntry {
                 path: format!("qmd://{collection_name}/{}", file.path.display()),
@@ -616,9 +717,22 @@ fn ls_entries_from_scan(
                     .unwrap_or_else(|_| "unknown".to_owned()),
                 modified_display: format_unix_seconds_for_ls(file.modified_unix_seconds)
                     .unwrap_or_else(|_| "unknown".to_owned()),
+                metadata_source: "registry snapshot".to_owned(),
+                collection_glob: Some(record.glob.clone()),
+                last_scanned_at: Some(
+                    format_unix_seconds_iso(scan.last_scanned_unix_seconds)
+                        .unwrap_or_else(|_| "unknown".to_owned()),
+                ),
+                freshness_state: None,
+                snapshot_size_bytes: None,
+                snapshot_modified_at: None,
+                snapshot_modified_display: None,
             })
             .collect(),
-    )
+    };
+    entries.sort_by(|left, right| left.path.cmp(&right.path));
+
+    Some(entries)
 }
 
 fn render_ls_output(entries: &[LsEntry], json: bool) -> Result<String, String> {
@@ -728,6 +842,14 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
         .as_deref()
         .map(|name| registry.show(name).map_err(|error| error.to_string()))
         .transpose()?;
+    let active_collection_freshness = active_collection_record
+        .as_ref()
+        .and_then(|record| record.scan.as_ref().map(|_| record))
+        .map(|record| {
+            compare_collection_snapshot_to_live(&cwd, record).map_err(|error| error.to_string())
+        })
+        .transpose()?
+        .flatten();
     let mut registered_collections = registry
         .list()
         .into_iter()
@@ -737,7 +859,12 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
                 .map(|name| record.name == name)
                 .unwrap_or(true)
         })
-        .map(|record| build_status_collection(&cwd, &record))
+        .map(|record| {
+            let freshness = active_collection_freshness
+                .as_ref()
+                .filter(|_| collection_name.as_deref() == Some(record.name.as_str()));
+            build_status_collection(&cwd, &record, freshness)
+        })
         .collect::<Result<Vec<_>, _>>()?;
     if let Some(record) = active_collection_record
         .as_ref()
@@ -752,7 +879,7 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
     let index = if let Some(record) = active_collection_record.as_ref() {
         match record.scan.as_ref() {
             Some(scan) => StatusIndex {
-                state: "scan snapshot available".to_owned(),
+                state: describe_collection_snapshot(scan, active_collection_freshness.as_ref()).1,
                 storage: "registry metadata in state/collections.json".to_owned(),
                 size_display: format!(
                     "{} files / {} lines / {} tracked",
@@ -838,6 +965,7 @@ fn latest_modified_timestamp(loaded: &LoadedCorpus) -> Result<Option<SystemTime>
 fn build_status_collection(
     repo_root: &Path,
     record: &CollectionRecord,
+    freshness: Option<&CollectionFreshnessReport>,
 ) -> Result<StatusCollection, String> {
     let root = resolve_record_path(repo_root, &record.root);
     let display_root = resolve_record_path(repo_root, &record.display_root);
@@ -858,26 +986,24 @@ fn build_status_collection(
         .transpose()?;
     let lifecycle_state = match scan {
         Some(scan) => format!(
-            "last updated {}",
-            format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?
+            "last updated {}{}",
+            format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?,
+            freshness
+                .map(|report| format!(" ({})", describe_collection_freshness_state(report)))
+                .unwrap_or_default()
         ),
         None => "registered (never updated)".to_owned(),
     };
-    let health = if scan.is_some() {
-        "scan summary available".to_owned()
-    } else {
-        "update required".to_owned()
-    };
-    let index_state = if scan.is_some() {
-        "metadata snapshot only".to_owned()
-    } else {
-        "not built".to_owned()
+    let (health, index_state) = match scan {
+        Some(scan) => describe_collection_snapshot(scan, freshness),
+        None => ("update required".to_owned(), "not built".to_owned()),
     };
 
     Ok(StatusCollection {
         name: record.name.clone(),
         root,
         display_root,
+        glob: record.glob.clone(),
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: scan.map(|scan| scan.document_count).unwrap_or(0),
         total_lines: scan.map(|scan| scan.total_lines).unwrap_or(0),
@@ -889,6 +1015,15 @@ fn build_status_collection(
         health,
         index_state,
         lifecycle_state,
+        update_command: format!("smart-query update {}", record.name),
+        metadata_source: if freshness.is_some() {
+            "registry snapshot + live freshness check".to_owned()
+        } else if scan.is_some() {
+            "registry snapshot".to_owned()
+        } else {
+            "registry metadata only".to_owned()
+        },
+        freshness: freshness.map(build_status_collection_freshness),
         files: scan
             .map(|scan| build_status_collection_files(&scan.files, &record.name))
             .transpose()?
@@ -913,6 +1048,7 @@ fn build_live_status_collection(
             .as_ref()
             .map(|collection| collection.display_root.clone())
             .unwrap_or_else(|| PathBuf::from(".")),
+        glob: record.glob.clone(),
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: stats.document_count,
         total_lines: stats.total_lines,
@@ -923,13 +1059,109 @@ fn build_live_status_collection(
             .transpose()?,
         last_scanned_at: Some(format_timestamp_iso(scanned_at)?),
         last_scanned_display: Some(format_timestamp_for_status(scanned_at)?),
-        health: "live scan available".to_owned(),
+        health: "live scan only".to_owned(),
         index_state: "metadata snapshot not saved yet".to_owned(),
         lifecycle_state:
             "loaded from collection root for this run (run `smart-query update` to persist)"
                 .to_owned(),
+        update_command: format!("smart-query update {}", record.name),
+        metadata_source: "live filesystem scan".to_owned(),
+        freshness: None,
         files: build_status_collection_files(&live_file_summaries, &record.name)?,
     })
+}
+
+fn describe_collection_snapshot(
+    scan: &CollectionScanSummary,
+    freshness: Option<&CollectionFreshnessReport>,
+) -> (String, String) {
+    if scan.document_count == 0 {
+        (
+            "empty snapshot".to_owned(),
+            "metadata snapshot only".to_owned(),
+        )
+    } else if scan.files.len() != scan.document_count {
+        (
+            format!(
+                "snapshot incomplete ({} of {} file records)",
+                scan.files.len(),
+                scan.document_count
+            ),
+            "metadata snapshot incomplete".to_owned(),
+        )
+    } else if let Some(report) = freshness {
+        if report.is_in_sync() {
+            (
+                "snapshot ready".to_owned(),
+                "metadata snapshot current".to_owned(),
+            )
+        } else {
+            (
+                format!(
+                    "snapshot drift detected ({})",
+                    format_collection_drift_counts(report)
+                ),
+                "metadata snapshot stale".to_owned(),
+            )
+        }
+    } else {
+        (
+            "snapshot ready".to_owned(),
+            "metadata snapshot only".to_owned(),
+        )
+    }
+}
+
+fn build_status_collection_freshness(
+    report: &CollectionFreshnessReport,
+) -> StatusCollectionFreshness {
+    StatusCollectionFreshness {
+        state: describe_collection_freshness_state(report),
+        unchanged_files: report.unchanged_files,
+        modified_files: report.modified_files,
+        added_files: report.added_files,
+        deleted_files: report.deleted_files,
+    }
+}
+
+fn describe_collection_freshness_state(report: &CollectionFreshnessReport) -> String {
+    if report.is_in_sync() {
+        "snapshot matches live filesystem".to_owned()
+    } else {
+        format!(
+            "drift detected ({})",
+            format_collection_drift_counts(report)
+        )
+    }
+}
+
+fn format_collection_drift_counts(report: &CollectionFreshnessReport) -> String {
+    let mut parts = Vec::new();
+
+    if report.modified_files > 0 {
+        parts.push(format!("{} modified", report.modified_files));
+    }
+    if report.added_files > 0 {
+        parts.push(format!("{} added", report.added_files));
+    }
+    if report.deleted_files > 0 {
+        parts.push(format!("{} deleted", report.deleted_files));
+    }
+
+    if parts.is_empty() {
+        format!("{} unchanged", report.unchanged_files)
+    } else {
+        parts.join(", ")
+    }
+}
+
+fn describe_file_freshness_state(state: CollectionFileFreshnessState) -> &'static str {
+    match state {
+        CollectionFileFreshnessState::InSync => "in sync with snapshot",
+        CollectionFileFreshnessState::Modified => "modified since snapshot",
+        CollectionFileFreshnessState::Added => "added since snapshot",
+        CollectionFileFreshnessState::Deleted => "missing since snapshot",
+    }
 }
 
 fn build_status_collection_files(
@@ -994,10 +1226,11 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                 .registered_collections
                 .iter()
                 .flat_map(|collection| {
-                    vec![
+                    let mut lines = vec![
                         format!("  {} ({})", collection.name, collection.qmd_uri_prefix),
                         format!("    Root:     {}", collection.root.display()),
                         format!("    Display:  {}", collection.display_root.display()),
+                        format!("    Pattern:  {}", collection.glob),
                         format!("    Files:    {}", collection.document_count),
                         format!("    Lines:    {}", collection.total_lines),
                         format!("    Bytes:    {}", human_size(collection.total_size_bytes)),
@@ -1018,8 +1251,16 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                         format!("    Health:   {}", collection.health),
                         format!("    Index:    {}", collection.index_state),
                         format!("    State:    {}", collection.lifecycle_state),
+                    ];
+                    if let Some(freshness) = collection.freshness.as_ref() {
+                        lines.push(format!("    Freshness: {}", freshness.state));
+                    }
+                    lines.extend([
+                        format!("    Refresh:  {}", collection.update_command),
+                        format!("    Source:   {}", collection.metadata_source),
                         format!("    Metadata: {} file snapshot(s)", collection.files.len()),
-                    ]
+                    ]);
+                    lines
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
@@ -1115,9 +1356,9 @@ fn run_collection(command: CollectionCommands) -> Result<(), String> {
     let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
 
     match command {
-        CollectionCommands::Add { name, path } => {
+        CollectionCommands::Add { name, path, glob } => {
             let record = registry
-                .add(name, PathBuf::from(path), PathBuf::from("."))
+                .add(name, PathBuf::from(path), PathBuf::from("."), glob)
                 .map_err(|error| error.to_string())?;
             registry.save().map_err(|error| error.to_string())?;
             print_collection_record(&cwd, &record)?;
@@ -1172,10 +1413,12 @@ fn collection_record_json(repo_root: &Path, record: &CollectionRecord) -> serde_
         "name": record.name,
         "root": record.root,
         "display_root": record.display_root,
+        "glob": record.glob,
         "scan": record.scan,
         "resolved_root": resolved_root,
         "resolved_display_root": resolved_display_root,
         "qmd_uri_prefix": format!("qmd://{}/", record.name),
+        "update_command": format!("smart-query update {}", record.name),
     })
 }
 
@@ -1219,12 +1462,34 @@ fn load_corpus_from(
 
     let documents =
         load_text_documents(&corpus_root, &display_root).map_err(|error| error.to_string())?;
+    let documents = filter_documents_by_collection_glob(documents, collection.as_ref())?;
 
     Ok(LoadedCorpus {
         documents,
         corpus_root,
         collection,
     })
+}
+
+fn filter_documents_by_collection_glob(
+    documents: Vec<TextDocument>,
+    collection: Option<&ResolvedCollection>,
+) -> Result<Vec<TextDocument>, String> {
+    let Some(collection) = collection else {
+        return Ok(documents);
+    };
+
+    let pattern = Pattern::new(&collection.glob).map_err(|error| {
+        format!(
+            "invalid glob `{}` for collection `{}`: {error}",
+            collection.glob, collection.name
+        )
+    })?;
+
+    Ok(documents
+        .into_iter()
+        .filter(|document| pattern.matches_path(document.collection_path()))
+        .collect())
 }
 
 fn select_collection_name(
@@ -1372,6 +1637,7 @@ struct SearchHitOutput {
     source: smart_query_core::SourceRange,
     score: f32,
     score_percent: u8,
+    raw_score: f32,
     hit_source: smart_query_core::HitSource,
     raw_snippet: String,
 }
@@ -1390,6 +1656,13 @@ struct LsEntry {
     size_bytes: u64,
     modified_at: String,
     modified_display: String,
+    metadata_source: String,
+    collection_glob: Option<String>,
+    last_scanned_at: Option<String>,
+    freshness_state: Option<String>,
+    snapshot_size_bytes: Option<u64>,
+    snapshot_modified_at: Option<String>,
+    snapshot_modified_display: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1397,6 +1670,7 @@ struct StatusCollection {
     name: String,
     root: PathBuf,
     display_root: PathBuf,
+    glob: String,
     qmd_uri_prefix: String,
     document_count: usize,
     total_lines: usize,
@@ -1408,7 +1682,19 @@ struct StatusCollection {
     health: String,
     index_state: String,
     lifecycle_state: String,
+    update_command: String,
+    metadata_source: String,
+    freshness: Option<StatusCollectionFreshness>,
     files: Vec<StatusCollectionFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusCollectionFreshness {
+    state: String,
+    unchanged_files: usize,
+    modified_files: usize,
+    added_files: usize,
+    deleted_files: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1536,18 +1822,19 @@ mod tests {
     use tempfile::tempdir;
 
     use smart_query_core::{
-        CollectionFileSummary, CollectionRecord, DocumentSlice, HitSource, RawHit, SourceRange,
+        CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
+        CollectionFreshnessReport, CollectionRecord, DocumentSlice, HitSource, RawHit, SourceRange,
         TextDocument,
     };
 
     use super::{
         CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, SearchHitOutput,
-        StatusCollection, StatusCollectionFile, StatusDevice, StatusIndex, StatusModels,
-        StatusOutput, build_search_hit_output, collection_name_from_target,
-        collection_name_from_targets, estimate_search_score_percent, expand_multi_get_targets,
-        human_size, load_corpus_from, ls_entries_from_scan, render_get_output, render_ls_output,
-        render_multi_get_markdown, render_search_output, render_status_output,
-        resolve_multi_get_targets,
+        StatusCollection, StatusCollectionFile, StatusCollectionFreshness, StatusDevice,
+        StatusIndex, StatusModels, StatusOutput, build_search_hit_output,
+        collection_name_from_target, collection_name_from_targets, estimate_search_score,
+        expand_multi_get_targets, human_size, load_corpus_from, ls_entries_from_scan,
+        render_get_output, render_ls_output, render_multi_get_markdown, render_search_output,
+        render_status_output, resolve_multi_get_targets, round_qmd_score, score_percent_from_score,
     };
 
     #[test]
@@ -1649,6 +1936,54 @@ mod tests {
         assert_eq!(
             loaded.documents[0].path().display().to_string(),
             "fixtures/corpus/memory-notes.md"
+        );
+    }
+
+    #[test]
+    fn registered_collection_glob_filters_loaded_documents() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrust\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/ignore.txt"),
+            "this should not load\n",
+        )
+        .unwrap();
+        fs::create_dir_all(repo.path().join("state")).unwrap();
+        fs::write(
+            repo.path().join("state/collections.json"),
+            r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": ".",
+      "glob": "*.md"
+    }
+  ]
+}
+"#,
+        )
+        .unwrap();
+
+        let loaded = load_corpus_from(
+            repo.path(),
+            &CorpusArgs {
+                corpus_root: Path::new("does/not/matter").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(loaded.documents.len(), 1);
+        assert_eq!(
+            loaded.documents[0].collection_path(),
+            Path::new("memory-notes.md")
         );
     }
 
@@ -1771,11 +2106,13 @@ mod tests {
         assert_eq!(output.source.path, "qmd://sq-fixtures/memory-notes.md");
         assert_eq!(output.source.start_line, 3);
         assert_eq!(output.source.end_line, 3);
+        assert!((output.score - 0.88).abs() < f32::EPSILON);
         assert_eq!(output.score_percent, 88);
+        assert!((output.raw_score - 110.14286).abs() < 0.0001);
     }
 
     #[test]
-    fn score_percent_heuristic_tracks_current_fixture_queries() {
+    fn score_heuristic_tracks_current_fixture_queries() {
         let documents = vec![
             TextDocument::new_with_collection_path(
                 "fixtures/corpus/memory-notes.md",
@@ -1790,21 +2127,58 @@ mod tests {
         ];
 
         assert_eq!(
-            estimate_search_score_percent("trust", &documents, &documents[0]),
-            88
+            estimate_search_score("trust", &documents, &documents[0]),
+            0.88
         );
         assert_eq!(
-            estimate_search_score_percent("line mapping", &documents, &documents[0]),
-            84
+            estimate_search_score("line mapping", &documents, &documents[0]),
+            0.84
         );
         assert_eq!(
-            estimate_search_score_percent("line mapping", &documents, &documents[1]),
-            84
+            estimate_search_score("line mapping", &documents, &documents[1]),
+            0.84
         );
         assert_eq!(
-            estimate_search_score_percent("trustworthy retrieval", &documents, &documents[0]),
-            90
+            estimate_search_score("trustworthy retrieval", &documents, &documents[0]),
+            0.9
         );
+        assert_eq!(score_percent_from_score(0.88), 88);
+        assert_eq!(score_percent_from_score(0.84), 84);
+        assert_eq!(score_percent_from_score(0.9), 90);
+    }
+
+    #[test]
+    fn qmd_like_score_is_rounded_to_two_decimals() {
+        assert_eq!(round_qmd_score(0.8751), 0.88);
+        assert_eq!(round_qmd_score(0.8449), 0.84);
+        assert_eq!(round_qmd_score(0.0), 0.0);
+    }
+
+    #[test]
+    fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
+        let hit = SearchHitOutput {
+            docid: "#b77865".to_owned(),
+            file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            title: Some("Memory Notes".to_owned()),
+            snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+            source: SourceRange {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                start_line: 4,
+                end_line: 4,
+            },
+            score: 0.88,
+            score_percent: 88,
+            raw_score: 110.0,
+            hit_source: HitSource::Lexical,
+            raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+        };
+
+        let json = render_search_output(std::slice::from_ref(&hit), true).unwrap();
+        let human = render_search_output(&[hit], false).unwrap();
+
+        assert!(json.contains("\"score\": 0.88"));
+        assert!(json.contains("\"raw_score\": 110.0"));
+        assert!(human.contains("Score:  88% (110.00 raw)"));
     }
 
     #[test]
@@ -1820,8 +2194,9 @@ mod tests {
                     start_line: 4,
                     end_line: 4,
                 },
-                score: 220.0,
+                score: 0.84,
                 score_percent: 84,
+                raw_score: 220.0,
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
@@ -1848,8 +2223,9 @@ mod tests {
                     start_line: 4,
                     end_line: 4,
                 },
-                score: 220.0,
+                score: 0.84,
                 score_percent: 84,
+                raw_score: 220.0,
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
@@ -1859,8 +2235,9 @@ mod tests {
 
         assert!(output.contains("\"docid\": \"#b77865\""));
         assert!(output.contains("\"file\": \"qmd://sq-fixtures/memory-notes.md\""));
-        assert!(output.contains("\"score\": 220.0"));
+        assert!(output.contains("\"score\": 0.84"));
         assert!(output.contains("\"score_percent\": 84"));
+        assert!(output.contains("\"raw_score\": 220.0"));
     }
 
     #[test]
@@ -1871,6 +2248,13 @@ mod tests {
                 size_bytes: 124,
                 modified_at: "2026-04-10T04:48:00Z".to_owned(),
                 modified_display: "Apr 10 04:48".to_owned(),
+                metadata_source: "registry snapshot".to_owned(),
+                collection_glob: Some("*.md".to_owned()),
+                last_scanned_at: Some("2026-04-10T04:49:00Z".to_owned()),
+                freshness_state: None,
+                snapshot_size_bytes: None,
+                snapshot_modified_at: None,
+                snapshot_modified_display: None,
             }],
             false,
         )
@@ -1890,6 +2274,13 @@ mod tests {
                 size_bytes: 124,
                 modified_at: "2026-04-10T04:48:00Z".to_owned(),
                 modified_display: "Apr 10 04:48".to_owned(),
+                metadata_source: "registry snapshot".to_owned(),
+                collection_glob: Some("*.md".to_owned()),
+                last_scanned_at: Some("2026-04-10T04:49:00Z".to_owned()),
+                freshness_state: None,
+                snapshot_size_bytes: None,
+                snapshot_modified_at: None,
+                snapshot_modified_display: None,
             }],
             true,
         )
@@ -1898,6 +2289,8 @@ mod tests {
         assert!(output.contains("\"path\": \"qmd://sq-fixtures/memory-notes.md\""));
         assert!(output.contains("\"size_bytes\": 124"));
         assert!(output.contains("\"modified_at\": \"2026-04-10T04:48:00Z\""));
+        assert!(output.contains("\"metadata_source\": \"registry snapshot\""));
+        assert!(output.contains("\"collection_glob\": \"*.md\""));
     }
 
     #[test]
@@ -1907,6 +2300,7 @@ mod tests {
                 name: "sq-fixtures".to_owned(),
                 root: Path::new("fixtures/corpus").to_path_buf(),
                 display_root: Path::new(".").to_path_buf(),
+                glob: "*.md".to_owned(),
                 scan: Some(smart_query_core::CollectionScanSummary {
                     document_count: 1,
                     total_lines: 4,
@@ -1923,6 +2317,7 @@ mod tests {
                 }),
             },
             Some("sq-fixtures"),
+            None,
         )
         .unwrap();
 
@@ -1930,6 +2325,77 @@ mod tests {
         assert_eq!(entries[0].path, "qmd://sq-fixtures/memory-notes.md");
         assert_eq!(entries[0].size_bytes, 124);
         assert_eq!(entries[0].modified_at, "2026-04-10T04:48:00Z");
+        assert_eq!(entries[0].metadata_source, "registry snapshot");
+        assert_eq!(entries[0].collection_glob.as_deref(), Some("*.md"));
+        assert_eq!(entries[0].freshness_state, None);
+    }
+
+    #[test]
+    fn ls_can_surface_snapshot_freshness_drift_in_json_metadata() {
+        let entries = ls_entries_from_scan(
+            &CollectionRecord {
+                name: "sq-fixtures".to_owned(),
+                root: Path::new("fixtures/corpus").to_path_buf(),
+                display_root: Path::new(".").to_path_buf(),
+                glob: "*.md".to_owned(),
+                scan: Some(smart_query_core::CollectionScanSummary {
+                    document_count: 1,
+                    total_lines: 4,
+                    total_size_bytes: 124,
+                    latest_modified_unix_seconds: Some(1_775_796_480),
+                    last_scanned_unix_seconds: 1_775_796_500,
+                    files: vec![CollectionFileSummary {
+                        path: Path::new("memory-notes.md").to_path_buf(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_unix_seconds: 1_775_796_480,
+                        title: Some("Memory Notes".to_owned()),
+                    }],
+                }),
+            },
+            Some("sq-fixtures"),
+            Some(&CollectionFreshnessReport {
+                files: vec![CollectionFileFreshness {
+                    path: Path::new("memory-notes.md").to_path_buf(),
+                    state: CollectionFileFreshnessState::Modified,
+                    snapshot: Some(CollectionFileSummary {
+                        path: Path::new("memory-notes.md").to_path_buf(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_unix_seconds: 1_775_796_480,
+                        title: Some("Memory Notes".to_owned()),
+                    }),
+                    live: Some(CollectionFileSummary {
+                        path: Path::new("memory-notes.md").to_path_buf(),
+                        size_bytes: 150,
+                        line_count: 5,
+                        modified_unix_seconds: 1_775_796_540,
+                        title: Some("Memory Notes".to_owned()),
+                    }),
+                }],
+                unchanged_files: 0,
+                modified_files: 1,
+                added_files: 0,
+                deleted_files: 0,
+            }),
+        )
+        .unwrap();
+
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].size_bytes, 150);
+        assert_eq!(
+            entries[0].metadata_source,
+            "live filesystem metadata + snapshot freshness check"
+        );
+        assert_eq!(
+            entries[0].freshness_state.as_deref(),
+            Some("modified since snapshot")
+        );
+        assert_eq!(entries[0].snapshot_size_bytes, Some(124));
+        assert_eq!(
+            entries[0].snapshot_modified_at.as_deref(),
+            Some("2026-04-10T04:48:00Z")
+        );
     }
 
     #[test]
@@ -1994,7 +2460,7 @@ mod tests {
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
                 indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
-                    state: "scan snapshot available".to_owned(),
+                    state: "metadata snapshot only".to_owned(),
                     storage: "registry metadata in state/collections.json".to_owned(),
                     size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
                 },
@@ -2025,6 +2491,7 @@ mod tests {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
                     display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
                     qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
                     document_count: 2,
                     total_lines: 11,
@@ -2033,9 +2500,12 @@ mod tests {
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
                     last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
                     last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
-                    health: "scan summary available".to_owned(),
+                    health: "snapshot ready".to_owned(),
                     index_state: "metadata snapshot only".to_owned(),
                     lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                    update_command: "smart-query update sq-fixtures".to_owned(),
+                    metadata_source: "registry snapshot".to_owned(),
+                    freshness: None,
                     files: vec![StatusCollectionFile {
                         path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                         size_bytes: 124,
@@ -2052,11 +2522,14 @@ mod tests {
 
         assert!(output.contains("smart-query status"));
         assert!(output.contains("Indexing:  direct-scan registry-backed collection snapshots"));
-        assert!(output.contains("State:     scan snapshot available"));
+        assert!(output.contains("State:     metadata snapshot only"));
         assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
+        assert!(output.contains("Pattern:  *.md"));
         assert!(output.contains("Bytes:    322 B"));
         assert!(output.contains("Metadata: 1 file snapshot(s)"));
-        assert!(output.contains("Health:   scan summary available"));
+        assert!(output.contains("Health:   snapshot ready"));
+        assert!(output.contains("Refresh:  smart-query update sq-fixtures"));
+        assert!(output.contains("Source:   registry snapshot"));
         assert!(output.contains("Embedding:   not configured"));
         assert!(output.contains("GPU:      not probed"));
         assert!(output.contains("State:    last updated 2026-04-10 10:30 UTC"));
@@ -2077,7 +2550,7 @@ mod tests {
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
                 indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
-                    state: "scan snapshot available".to_owned(),
+                    state: "metadata snapshot only".to_owned(),
                     storage: "registry metadata in state/collections.json".to_owned(),
                     size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
                 },
@@ -2108,6 +2581,7 @@ mod tests {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
                     display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
                     qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
                     document_count: 2,
                     total_lines: 11,
@@ -2116,9 +2590,12 @@ mod tests {
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
                     last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
                     last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
-                    health: "scan summary available".to_owned(),
+                    health: "snapshot ready".to_owned(),
                     index_state: "metadata snapshot only".to_owned(),
                     lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                    update_command: "smart-query update sq-fixtures".to_owned(),
+                    metadata_source: "registry snapshot".to_owned(),
+                    freshness: None,
                     files: vec![StatusCollectionFile {
                         path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                         size_bytes: 124,
@@ -2144,7 +2621,90 @@ mod tests {
         assert!(output.contains("\"device\""));
         assert!(output.contains("\"registered_collections\""));
         assert!(output.contains("\"files\""));
+        assert!(output.contains("\"glob\": \"*.md\""));
+        assert!(output.contains("\"update_command\": \"smart-query update sq-fixtures\""));
+        assert!(output.contains("\"metadata_source\": \"registry snapshot\""));
         assert!(output.contains("\"total_size_bytes\": 322"));
+    }
+
+    #[test]
+    fn status_output_can_surface_snapshot_freshness_summary() {
+        let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+                collection_root: Some(Path::new("fixtures/corpus").to_path_buf()),
+                display_root: Some(Path::new(".").to_path_buf()),
+                qmd_uri_prefix: Some("qmd://sq-fixtures/".to_owned()),
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+                index: StatusIndex {
+                    state: "metadata snapshot stale".to_owned(),
+                    storage: "registry metadata in state/collections.json".to_owned(),
+                    size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
+                },
+                models: StatusModels {
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
+                },
+                device: StatusDevice {
+                    gpu: "not probed".to_owned(),
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
+                },
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                    "update",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "sq-fixtures".to_owned(),
+                    root: Path::new("fixtures/corpus").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
+                    qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
+                    document_count: 2,
+                    total_lines: 11,
+                    total_size_bytes: 322,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "snapshot drift detected (1 modified, 1 added)".to_owned(),
+                    index_state: "metadata snapshot stale".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC (drift detected (1 modified, 1 added))".to_owned(),
+                    update_command: "smart-query update sq-fixtures".to_owned(),
+                    metadata_source: "registry snapshot + live freshness check".to_owned(),
+                    freshness: Some(StatusCollectionFreshness {
+                        state: "drift detected (1 modified, 1 added)".to_owned(),
+                        unchanged_files: 0,
+                        modified_files: 1,
+                        added_files: 1,
+                        deleted_files: 0,
+                    }),
+                    files: vec![],
+                }],
+            },
+            true,
+        )
+        .unwrap();
+
+        assert!(output.contains("\"index_state\": \"metadata snapshot stale\""));
+        assert!(output.contains("\"freshness\""));
+        assert!(output.contains("\"modified_files\": 1"));
+        assert!(output.contains("\"added_files\": 1"));
     }
 
     #[test]

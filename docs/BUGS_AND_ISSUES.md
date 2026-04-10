@@ -22,9 +22,9 @@
 
 - **Issue**: qmd-style collection lifecycle and metadata parity is still partial.
   - **Impact**: The runnable commands now resolve qmd-style URIs through a real registry, but qmd-like workflows still diverge because richer lifecycle, file-state, and health metadata are missing.
-  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries plus per-file metadata through `update`, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
+  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries plus per-file metadata through `update`, stores a real collection `glob` scope, compares saved snapshot metadata against the live filesystem for the active selected collection, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata while surfacing `metadata_source`, `update_command`, `freshness`, and snapshot-health labels. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
-  - **Next action**: keep the registry-backed behavior green while layering collection pattern, update-command, and index-health metadata on top of the current snapshot path.
+  - **Next action**: keep the registry-backed behavior green while broadening freshness/index-health semantics beyond the active selected collection into stronger whole-registry health reporting.
 
 - **Issue**: `multi-get` parity is still incomplete.
   - **Impact**: Batch-fetch workflows are much closer to qmd, but they are not yet side-by-side locked across broader corpora.
@@ -34,9 +34,9 @@
 
 - **Issue**: `search` output parity is still incomplete.
   - **Impact**: Agents or users expecting qmd's `search --json` contract still cannot treat smart-query as a drop-in replacement yet, even though the fixture top hit is now much closer and more fully locked.
-  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, and a heuristic `score_percent` while preserving `source`, raw `score`, `hit_source`, and `raw_snippet`. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, and default-output score percents within a one-point tolerance. Remaining drift is in exact structured score semantics versus qmd JSON score behavior.
+  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, and JSON score drift within 0.01 on the current fixture corpus. Remaining drift is now broader-query evidence plus any lingering second-decimal stability drift rather than the basic JSON score schema.
   - **Status**: open
-  - **Next action**: keep tightening the remaining search drift and widen the live comparison coverage now that the JSON contract carries qmd-style docids, exact snippet text, structured `score_percent`, and current fixture ordering.
+  - **Next action**: widen the live comparison coverage now that the JSON contract carries qmd-style docids, exact snippet text, normalized `score`, structured `score_percent`, preserved `raw_score`, and current fixture ordering.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
@@ -46,9 +46,9 @@
 
 - **Issue**: Side-by-side qmd compatibility coverage is still partial.
   - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a two-file fixture corpus and the current live harness is still stricter for some commands than others.
-  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, and default-output score percents. There is still no benchmark corpus, and exact structured-score parity is still not locked.
+  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, default-output score percents, and JSON score drift within 0.01 on the current fixture corpus. There is still no benchmark corpus, and broader-query parity is still not locked.
   - **Status**: open
-  - **Next action**: broaden the corpus further and tighten `search` structured-score comparison once the scoring contract is clearer.
+  - **Next action**: broaden the corpus further and keep the newer JSON-score comparison green while widening query coverage.
 
 - **Issue**: The corpus loader eagerly reads every file as UTF-8 text on each command.
   - **Impact**: Larger or mixed corpora will be slow and brittle, and non-UTF8 files will fail hard instead of being filtered or modeled explicitly.
@@ -58,9 +58,9 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations can still break because output shape and lifecycle semantics are only partially aligned with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary plus per-file metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, `status`, and now `search` default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; `search` now carries qmd-style `docid` / `file` / `title` / exact snippet JSON fields plus structured `score_percent`; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus, including the second multi-hit `search` query, its current ordering, and default-output score-percent drift. The remaining drift is concentrated in exact structured-score semantics and in the lack of real persistent index/model/device backing.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary plus per-file metadata from `update`, collection `glob`, derived refresh commands, snapshot metadata source, selected-collection freshness/drift summaries, and explicit index/model/device sections in `status`; `get`, `ls`, `status`, and now `search` default to human-readable output with explicit `--json` escape hatches; `ls --json` now exposes snapshot-vs-live lifecycle metadata plus per-file freshness state; `multi-get --md` now follows qmd much more closely; `search` now carries qmd-style `docid` / `file` / `title` / exact snippet JSON fields, a qmd-like normalized `score`, structured `score_percent`, and preserved `raw_score`; and the live harness now covers `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus, including the second multi-hit `search` query, its current ordering, default-output score-percent drift, and JSON score drift. The remaining drift is concentrated in broader-corpus behavior, whole-registry health semantics, and the lack of real persistent index/model/device backing.
   - **Status**: open
-  - **Next action**: tighten the remaining `search` structured-score drift, then deepen the new scan summaries into richer registry/index-backed values.
+  - **Next action**: extend the new freshness checks beyond the selected collection and keep widening the search/query evidence beyond the tiny current fixture corpus.
 
 ## What belongs here
 - incorrect path or line mapping

@@ -76,18 +76,35 @@
 - Added focused regression coverage for the current fixture queries plus a live qmd side-by-side test that keeps default-output search score percents within a one-point tolerance on the fixture corpus
 - Hardened the live qmd harness against poisoned mutex state so one failed side-by-side run does not cascade into false failures in later runs
 - Re-ran `cargo fmt --all`, `cargo test --workspace`, `cargo test -p smart-query-cli --test qmd_side_by_side search_default_output_matches_live_qmd_score_percents -- --nocapture`, and `make check`; all passed and the workspace now has 41 passing tests
+- Tightened `search` structured-score parity again:
+  - `search --json` now uses a qmd-like normalized `score` field instead of exposing the raw lexical score under the compatibility name
+  - raw lexical evidence is still preserved explicitly as `raw_score`
+  - the live qmd side-by-side harness now checks JSON score drift on `trust` and `line mapping` and keeps it within 0.01 on the fixture corpus
+- Added focused regression coverage for score rounding, score-percent derivation, and the split between human raw-score display vs qmd-like JSON score output
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, `cargo test -p smart-query-cli --test qmd_side_by_side search_json_scores_match_live_qmd -- --nocapture`, and `make check`; all passed and the workspace now has 44 passing tests
+- Deepened the registry-backed lifecycle path again:
+  - registered collections now store a real `glob` scope and both `update` and collection-backed command loads honor it
+  - `status` now surfaces collection `glob`, derived refresh commands, metadata source, and clearer snapshot health/state labels
+  - `ls --json` now exposes whether rows came from a registry snapshot or live filesystem metadata, plus the collection glob and snapshot timestamp when available
+- Added regression coverage for collection-glob filtering, snapshot-backed `ls` lifecycle metadata, registry glob persistence, and the new status metadata surface
+- Live-verified `smart-query update sq-fixtures`, `smart-query status --collection sq-fixtures --json`, and `smart-query ls --collection sq-fixtures --json`; the workspace now has 46 passing tests and `make check` is still green
+- Deepened lifecycle metadata one more step with real freshness/drift checks on top of the saved registry snapshot:
+  - `smart-query-core` now compares saved snapshot file metadata against a live filesystem rescan and reports unchanged / modified / added / deleted files
+  - `status --collection <name>` now reports `metadata snapshot current` vs `metadata snapshot stale`, adds freshness counts, and makes lifecycle text explicit when the snapshot matches or drifts from disk
+  - `ls --json` now exposes per-file freshness state plus snapshot-vs-live metadata for clean, modified, added, and missing files
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, `make check`, and live `status --collection sq-fixtures --json` plus `ls --collection sq-fixtures --json`; all passed and the workspace now has 49 passing tests
 
 ## Next
-- Tighten the remaining `search` drift beyond the new qmd-style `docid` / `file` / `title` / exact snippet contract, especially around exact structured-score semantics now that the human-default path carries qmd-like percent display plus preserved raw score evidence
-- Decide the next metadata increment beyond the per-file snapshot layer, likely collection pattern/update-command/index-health state rather than more placeholder text
-- Keep the new search contract and persisted file-metadata path covered while widening lifecycle metadata on top of the collection registry
+- Broaden the new freshness/drift checks beyond the active selected collection into stronger all-collection index-health semantics
+- Expand `search` parity evidence beyond the current trust plus `line mapping` fixture queries now that the structured score contract is much closer to qmd
+- Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, broader-corpus evidence, or the remaining `search` parity gaps around exact score semantics on the structured path
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, freshness/index-health semantics beyond the currently selected collection, broader-corpus evidence, or broader `search` parity evidence beyond the current fixture-score/query contract
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, qmd-like `multi-get --md` headings/titles/truncation, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, preserved raw line-mapping and raw-score detail, qmd-like default score-percent display with structured `score_percent`, live qmd-backed ordering plus score-percent coverage on the current fixture queries, and the next tightening pass on exact structured-score semantics plus richer non-placeholder lifecycle/index metadata.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, live freshness-aware `status` / `ls --json` on top of saved snapshots, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, live qmd-backed ordering plus JSON-score coverage on the current fixture queries, and the next broader stale-snapshot/index-health pass on a less toy corpus.”

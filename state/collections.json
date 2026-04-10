@@ -4,12 +4,13 @@
       "name": "sq-fixtures",
       "root": "fixtures/corpus",
       "display_root": ".",
+      "glob": "*.md",
       "scan": {
         "document_count": 2,
         "total_lines": 11,
         "total_size_bytes": 271,
         "latest_modified_unix_seconds": 1775796529,
-        "last_scanned_unix_seconds": 1775824879,
+        "last_scanned_unix_seconds": 1775836007,
         "files": [
           {
             "path": "memory-notes.md",

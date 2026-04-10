@@ -1,16 +1,18 @@
 # Prioritized TODO
 
 ## NOW
-1. **Tighten `search` parity on the runnable subset**
-   - `search` now defaults to qmd-like human result blocks, emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json`, and now also exposes a qmd-like `score_percent` view without hiding raw `source`, `score`, `hit_source`, and `raw_snippet` evidence.
-   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits, the current tied-hit ordering on that fixture query, and current default-output score-percent drift within a tight tolerance.
-   - The next concrete `search` drift is exact score semantics on the structured path, especially how closely smart-query should mirror qmd JSON score behavior versus keeping normalized display score and raw retrieval score separate.
-   - Keep the corrected line-mapping smoke fixture plus search-path, docid/title/snippet, ordering, and score-percent regressions green while this contract tightens.
-
-2. **Deepen lifecycle and index-health metadata on top of the registry-backed `update` path**
-   - `update` now persists scan summaries plus per-file metadata snapshots in `state/collections.json`.
-   - Extend that snapshot layer into richer collection pattern, update-command, and index-health state for `ls` and `status`.
+1. **Deepen lifecycle and index-health metadata on top of the registry-backed `update` path**
+   - Registered collections now store a real `glob` scope, `update` honors it, and collection-backed command loads now honor it too so snapshot metadata and live command behavior stay aligned.
+   - `status` now surfaces collection `glob`, derived `update_command`, `metadata_source`, and clearer snapshot health/state labels; `ls --json` now exposes `metadata_source`, `collection_glob`, and `last_scanned_at` for snapshot-backed rows.
+   - `status --collection <name>` now compares the saved snapshot against the live filesystem, promotes index state from the old generic `metadata snapshot only` label into `metadata snapshot current` vs `metadata snapshot stale`, and exposes freshness counts plus drift-aware lifecycle text. `ls --json` now exposes per-file freshness state and snapshot-vs-live metadata when a registry snapshot exists.
+   - The next concrete metadata gap is broadening those freshness checks beyond the active selected collection into richer all-collection/index-health semantics, especially root-missing, unreadable-path, and broader stale-snapshot reporting.
    - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` covered with regression tests as the registry grows.
+
+2. **Tighten `search` parity on the runnable subset**
+   - `search` now defaults to qmd-like human result blocks, emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json`, and now exposes a qmd-like normalized JSON `score` while preserving trust/debug fields as `raw_score`, `source`, `hit_source`, `raw_snippet`, and `score_percent`.
+   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits, the current tied-hit ordering on that fixture query, default-output score-percent drift within a tight tolerance, and JSON score drift within 0.01 on the current fixture corpus.
+   - The next concrete `search` drift is broader-query coverage plus any remaining second-decimal stability drift versus live qmd.
+   - Keep the corrected line-mapping smoke fixture plus search-path, docid/title/snippet, ordering, default-score-percent, and JSON-score regressions green while this contract tightens.
 
 3. **Expand parity evidence beyond the two-file fixture corpus**
    - Add broader regression fixtures for snippets, path formatting, line mapping, result ordering, and glob-style `multi-get` behavior.

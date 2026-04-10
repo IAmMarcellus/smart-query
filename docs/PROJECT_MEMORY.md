@@ -21,12 +21,12 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 - the feature surface is at least on par with the original QMD project for the targeted workflows
 
 ## Current stage
-The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, registry-backed qmd-style addressing on the runnable command subset, and persisted per-file metadata snapshots behind `update`.
+The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, registry-backed qmd-style addressing on the runnable command subset, persisted per-file metadata snapshots behind `update`, real collection-glob filtering, and freshness-aware lifecycle/index-health metadata surfacing in `status --collection <name>` and `ls --json`.
 
 ## Current focus
-1. Tighten `search` parity beyond the new qmd-style `docid` / `file` / `title` / exact snippet contract, especially remaining score, ordering, and default-output drift on the runnable subset.
+1. Extend the new collection metadata from selected-collection freshness checks into broader whole-registry index-health signals.
 2. Expand side-by-side qmd compatibility evidence beyond the current trust-query plus two-hit `line mapping` coverage on the tiny deterministic corpus.
-3. Extend the new per-file collection metadata into richer lifecycle/index-health state before broadening the corpus much further.
+3. Broaden the deterministic corpus so parity claims are not trapped in a two-file fixture world.
 
 ## Initial implementation priorities
 - corpus scanning
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the fixture-backed lexical slice with registered collection lifecycle/addressing, persisted per-file metadata, and the new qmd-style `search` docid/snippet JSON contract into a broader partial parity layer by tightening the remaining `search` score and ordering drift, expanding side-by-side comparison evidence, and adding richer lifecycle/index-health metadata.
+Turn the fixture-backed lexical slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, and the newer qmd-style `search` score/docid/snippet contract into a broader partial parity layer by broadening stale-snapshot/index-health semantics beyond the active selected collection and expanding side-by-side comparison evidence beyond the current tiny corpus.

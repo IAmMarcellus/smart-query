@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-persisted-per-file-registry-metadata-and-human-default-search-blocks-plus-score-percent-display
+- current_stage: fixture-backed-lexical-slice-with-glob-aware-registered-collection-lifecycle-live-qmd-side-by-side-harness-persisted-per-file-registry-metadata-and-freshness-aware-status-ls-metadata
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -28,10 +28,13 @@
   - Runnable collection lifecycle now exists, glob-style `multi-get` target selection now works on the runnable subset, `ls` now emits qmd-like size/mtime/path rows by default, `multi-get --md` now emits qmd-like bare file headings plus title/truncation blocks, `status` now emits a human-readable summary with explicit index/model/device sections, and live qmd-backed side-by-side tests now cover `search`, `get`, `ls`, `multi-get --md`, and `status` on the fixture corpus.
   - `update` now persists registry-backed scan summaries for registered collections, `status` can use those summaries or fall back to a live scan when the selected collection has not been updated yet, and the `status` command summary now reports `update` in the implemented-command list.
   - The registry snapshot now includes per-file metadata (collection-relative path, byte size, line count, modified time, extracted title), `ls` can read that snapshot for selected collections, and `status --json` now exposes it directly.
-  - `search` now defaults to human-readable hit blocks, accepts `--json` as the explicit structured-output path on the runnable subset, and emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` fields while preserving raw `source`, `score`, `hit_source`, and `raw_snippet` details.
+  - Registered collections now also store a glob/pattern scope, `update` honors it, and collection-backed command loads honor it too so registry snapshot behavior and live command behavior stay aligned.
+  - `search` now defaults to human-readable hit blocks, accepts `--json` as the explicit structured-output path on the runnable subset, and emits qmd-style `docid`, `file`, `title`, exact qmd-like contextual `snippet`, and a qmd-like normalized JSON `score` while preserving raw `source`, `raw_score`, `hit_source`, and `raw_snippet` details.
   - Live qmd side-by-side coverage now includes both the trust-query top-hit contract and a two-hit `line mapping` contract.
   - The coarse lexical scorer now intentionally buckets equal-coverage fixture hits together and relies on deterministic path/line tie-breaking, which fixes the current `line mapping` ordering drift versus live qmd.
-  - `search` now also exposes a heuristic `score_percent` view, uses it in the default human output as `Score:  NN% (<raw> raw)`, and current live qmd side-by-side tests keep fixture-corpus score-percent drift within a one-point tolerance while exact structured-score semantics remain open.
+  - `search` now also exposes a heuristic `score_percent` view, uses it in the default human output as `Score:  NN% (<raw> raw)`, and current live qmd side-by-side tests keep fixture-corpus score-percent drift within a one-point tolerance plus JSON score drift within 0.01 on the current fixture queries.
+  - `status` now surfaces collection glob, refresh command, metadata source, and clearer snapshot health labels, while `ls --json` now surfaces row-level metadata source, collection glob, and last-scanned timestamps.
+  - The selected-collection lifecycle path now also compares saved snapshot metadata against a live filesystem rescan, so `status --collection <name>` can report `metadata snapshot current` vs `metadata snapshot stale`, and `ls --json` can expose per-file freshness state plus snapshot-vs-live metadata.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -48,8 +51,10 @@
   - `multi-get --md` should prefer qmd-like bare file headings, extracted titles, fenced snippets, and truncation notices over URI-and-range headings on the runnable subset.
   - The collection registry should now own persisted scan-summary lifecycle metadata too, with `update` as the write path and `status` as the main read path.
   - The collection registry should also own persisted per-file metadata snapshots so lifecycle-aware commands can move toward indexed semantics without pretending a full persistent index already exists.
+  - The collection registry should also own collection glob scope, and status/listing metadata should expose whether the command is serving a persisted snapshot or a live filesystem scan.
+  - The selected-collection status/listing path should compare snapshot metadata against the live filesystem when possible so lifecycle output can say whether saved metadata is current or stale instead of only saying a snapshot exists.
   - Live qmd integration tests must serialize qmd access because qmd mutates shared global collection/index state and parallel test execution otherwise causes false failures.
-  - `search` should keep both a qmd-like human-default path and a qmd-style `--json` structured path without hiding raw retrieval evidence; `score_percent` is now the normalized display field while raw `score` remains intact, and the remaining parity work is now narrower drift in exact structured score semantics plus broader query coverage.
+  - `search` should keep both a qmd-like human-default path and a qmd-style `--json` structured path without hiding raw retrieval evidence; the structured payload should now use qmd-like normalized `score`, preserve raw lexical evidence separately as `raw_score`, and keep `score_percent` as the human-display-oriented helper while the remaining parity work moves to broader query coverage and minor second-decimal drift.
 - artifacts_written:
   - Cargo.toml
   - Cargo.lock
@@ -89,23 +94,23 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "qmd search \"qmd evidence\" sq-fixtures && cargo run -q -p smart-query-cli -- search \"qmd evidence\" --collection sq-fixtures && qmd search \"qmd evidence\" sq-fixtures --json && cargo run -q -p smart-query-cli -- search \"qmd evidence\" --collection sq-fixtures --json && cargo test -p smart-query-cli --test qmd_side_by_side search_default_output_matches_live_qmd_score_percents -- --nocapture"
+- next_command: "cargo run -q -p smart-query-cli -- status --collection sq-fixtures --json && cargo run -q -p smart-query-cli -- ls --collection sq-fixtures --json && cargo test -p smart-query-cli -- --nocapture ls_can_surface_snapshot_freshness_drift_in_json_metadata && cargo test -p smart-query-cli --test qmd_side_by_side search_json_scores_match_live_qmd -- --nocapture"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, qmd-like `multi-get --md` headings/title/truncation output, a human-readable default `status` summary with registry-backed collection scan summaries, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, `ls`/`status --json` that can consume that persisted file metadata for a registered `sq-fixtures` collection, glob-style `multi-get` target selection, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields with preserved raw line-mapping metadata, structured `score_percent` alongside raw `score`, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus, with search coverage now widened to both the trust query and the multi-hit `line mapping` query plus current tied-hit ordering and score-percent drift checks.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata and selected-collection freshness checks, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on the deterministic fixture corpus, with search coverage now widened to both the trust query and the multi-hit `line mapping` query plus current tied-hit ordering, score-percent checks, and JSON-score drift checks.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
 - whether line-based hits remain the right first chunking strategy once the corpus grows
 - exact compatibility surface required for the target OpenMem workflows beyond the frozen MVP matrix
 - what richer collection/index metadata layout should extend the new scan summaries without copying qmd internals blindly
-- which metadata should land next after the per-file snapshot layer, especially collection pattern/update-command/index-health state
+- how far freshness/drift checks should extend beyond the active selected collection, especially for all-collection summaries, unreadable roots, and missing collection paths
 - how closely smart-query should keep matching qmd's `multi-get --md` block formatting beyond the new live key-contract comparison test
 - how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer behind the new placeholders
 - whether smart-query should keep its extra line-suffixed glob behavior for `multi-get` or align more strictly with qmd's current glob semantics
-- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields exist, especially around exact structured score semantics, broader query coverage, and the boundary between raw `score` evidence and normalized `score_percent` display
+- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around second-decimal stability on broader queries and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
 
 ## Decision needed
 - none right now

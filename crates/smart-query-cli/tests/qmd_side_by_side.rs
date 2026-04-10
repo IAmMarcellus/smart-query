@@ -42,6 +42,11 @@ struct SearchHitKeyContract {
     snippet: String,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+struct SearchScoreContract {
+    score: f32,
+}
+
 struct HarnessWorkspace {
     dir: TempDir,
     collection_name: String,
@@ -301,6 +306,53 @@ fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String>
             assert!(
                 smart_query_score.abs_diff(*qmd_score) <= 1,
                 "search score percent drift for `{query}` was too large: smart-query={smart_query_score}, qmd={qmd_score}"
+            );
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_json_scores_match_live_qmd() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in ["trust", "line mapping"] {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd(
+            harness.path(),
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+        let smart_query_scores = parse_smart_query_search_scores(&smart_query_output)?;
+        let qmd_scores = parse_qmd_search_scores(&qmd_output)?;
+
+        assert_eq!(smart_query_scores.len(), qmd_scores.len());
+
+        for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
+            assert!(
+                (smart_query_score.score - qmd_score.score).abs() <= 0.01,
+                "search JSON score drift for `{query}` was too large: smart-query={}, qmd={}",
+                smart_query_score.score,
+                qmd_score.score
             );
         }
     }
@@ -689,6 +741,44 @@ fn parse_qmd_search_hits_in_order(output: &str) -> Result<Vec<SearchHitKeyContra
     hits.iter()
         .map(parse_qmd_search_hit)
         .collect::<Result<Vec<_>, _>>()
+}
+
+fn parse_smart_query_search_scores(output: &str) -> Result<Vec<SearchScoreContract>, String> {
+    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let hits = value
+        .as_array()
+        .ok_or_else(|| "smart-query search output is not a JSON array".to_owned())?;
+
+    hits.iter()
+        .map(|hit| {
+            Ok(SearchScoreContract {
+                score: hit
+                    .get("score")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| "smart-query search hit is missing score".to_owned())?
+                    as f32,
+            })
+        })
+        .collect()
+}
+
+fn parse_qmd_search_scores(output: &str) -> Result<Vec<SearchScoreContract>, String> {
+    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let hits = value
+        .as_array()
+        .ok_or_else(|| "qmd search output is not a JSON array".to_owned())?;
+
+    hits.iter()
+        .map(|hit| {
+            Ok(SearchScoreContract {
+                score: hit
+                    .get("score")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| "qmd search hit is missing score".to_owned())?
+                    as f32,
+            })
+        })
+        .collect()
 }
 
 fn parse_smart_query_search_hit(hit: &Value) -> Result<SearchHitKeyContract, String> {
