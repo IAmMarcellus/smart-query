@@ -45,11 +45,14 @@
 - Flipped `status` to human-readable default output, added `--json` as the explicit structured-output escape hatch, and enriched it with registry-backed collection file/line/update metadata
 - Re-ran `make check` successfully after the `status` parity pass; the workspace now has 25 passing tests
 - Live-verified current qmd baseline behavior again for `ls`, `status`, `multi-get --md`, and `search --json` on the same fixture corpus, then live-verified smart-query `status` and `status --json` on `sq-fixtures`
+- Narrowed the `multi-get --md` parity gap again: registered-collection Markdown output now uses bare file headings, extracted title blocks, fenced snippets, and qmd-like truncation notices instead of URI-and-range headings
+- Deepened `status` with explicit index, models, and device sections plus collection health/index-state placeholders in both human and `--json` output
+- Added a live side-by-side qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` that compares key fixture-corpus contracts for `multi-get --md` and `status`
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, live qmd-backed side-by-side tests, and `make check`; all passed and the workspace now has 28 passing tests
 
 ## Next
-- Narrow the remaining human-output drift for the already-runnable commands, especially `multi-get --md`
-- Deepen `status` metadata beyond file/line/update summaries so collection health, persistent-index state, and future model/device fields have a stable landing spot
-- Build an automated side-by-side qmd comparison harness for `search`, `get`, `multi-get`, `ls`, and `status`
+- Extend the new side-by-side qmd harness from `multi-get --md` and `status` into `search`, `get`, and `ls`
+- Replace the new `status` placeholder fields with real lifecycle-backed collection and index metadata as `update` and richer registry state land
 - Implement `update` semantics plus richer file/index metadata on top of the new collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
@@ -57,7 +60,7 @@
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on richer `status` health/model/device metadata, `update`, or qmd-like `multi-get` human output
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, `update`, or side-by-side-verified behavior beyond the new fixture-corpus `multi-get --md` / `status` harness coverage
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, and glob-style `multi-get` target selection already in place, plus narrower `multi-get` output drift, deeper `status` metadata, an automated comparison harness, and initial `update`/file-metadata plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `multi-get --md` plus `status`, and initial `update`/file-metadata plumbing.”

@@ -192,26 +192,23 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         loaded.collection_name(),
     )?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let slices = targets
+    let raw_slices = targets
         .iter()
         .map(|target| get_slice(&loaded.documents, target, args.lines))
         .collect::<smart_query_core::Result<Vec<_>>>()
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .map(|slice| path_formatter.rewrite_slice(slice))
-        .collect::<Vec<_>>();
+        .map_err(|error| error.to_string())?;
 
     if args.md {
-        for (index, slice) in slices.iter().enumerate() {
-            if index > 0 {
-                println!();
-            }
-            println!(
-                "## {}:{}-{}\n{}",
-                slice.source.path, slice.source.start_line, slice.source.end_line, slice.snippet
-            );
-        }
+        println!(
+            "{}",
+            render_multi_get_markdown(&raw_slices, &loaded.documents, loaded.collection_name())?
+        );
     } else {
+        let slices = raw_slices
+            .into_iter()
+            .map(|slice| path_formatter.rewrite_slice(slice))
+            .collect::<Vec<_>>();
+
         println!(
             "{}",
             serde_json::to_string_pretty(&slices).map_err(|error| error.to_string())?
@@ -269,6 +266,76 @@ fn resolve_multi_get_targets(
     }
 
     Ok(resolved)
+}
+
+fn render_multi_get_markdown(
+    slices: &[DocumentSlice],
+    documents: &[TextDocument],
+    collection_name: Option<&str>,
+) -> Result<String, String> {
+    slices
+        .iter()
+        .map(|slice| {
+            let document = documents
+                .iter()
+                .find(|document| document.path().display().to_string() == slice.source.path)
+                .ok_or_else(|| {
+                    format!(
+                        "failed to find source document for multi-get slice `{}`",
+                        slice.source.path
+                    )
+                })?;
+            let heading = match collection_name {
+                Some(_) => document.collection_path().display().to_string(),
+                None => document.path().display().to_string(),
+            };
+            let title = extract_markdown_title(document.text())
+                .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
+            let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
+            let truncation = if truncated_lines > 0 {
+                format!(
+                    "\n\n[... truncated {truncated_lines} more line{}]",
+                    if truncated_lines == 1 { "" } else { "s" }
+                )
+            } else {
+                String::new()
+            };
+
+            Ok(format!(
+                "## {heading}\n\n**Title:** {title}\n\n```\n{}{truncation}\n```",
+                slice.snippet
+            ))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|sections| sections.join("\n\n"))
+}
+
+fn extract_markdown_title(text: &str) -> Option<String> {
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix('#').map(str::trim))
+        .filter(|title| !title.is_empty())
+        .map(str::to_owned)
+}
+
+fn fallback_title_from_path(path: &Path) -> String {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .map(|stem| stem.replace(['-', '_'], " "))
+        .map(|stem| {
+            stem.split_whitespace()
+                .map(|word| {
+                    let mut chars = word.chars();
+                    match chars.next() {
+                        Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                        None => String::new(),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|title| !title.is_empty())
+        .unwrap_or_else(|| path.display().to_string())
 }
 
 fn run_ls(args: LsArgs) -> Result<(), String> {
@@ -416,6 +483,23 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
             .map(format_timestamp_for_status)
             .transpose()?,
         indexing_mode: "direct-scan-fixture-corpus",
+        index: StatusIndex {
+            state: "direct scan only (persistent index not built yet)",
+            storage: "ephemeral filesystem walk per command",
+            size_display: "not built",
+        },
+        models: StatusModels {
+            embedding: "not configured",
+            reranking: "not configured",
+            generation: "n/a (retrieval-only engine)",
+        },
+        device: StatusDevice {
+            gpu: "not probed",
+            devices: vec!["host default".to_owned()],
+            vram: "n/a",
+            cpu: "host default",
+            notes: "current runnable slice is a direct lexical scan with no accelerator integration",
+        },
         implemented_commands: vec!["search", "get", "multi-get", "collection", "ls", "status"],
         scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
         registered_collections,
@@ -475,6 +559,8 @@ fn build_status_collection(
         latest_modified_display: latest_modified
             .map(format_timestamp_for_status)
             .transpose()?,
+        health: "readable and scan-ready",
+        index_state: "not built",
         lifecycle_state: "registry-backed direct scan (no persistent index yet)",
     })
 }
@@ -503,6 +589,8 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                                 .as_deref()
                                 .unwrap_or("unknown")
                         ),
+                        format!("    Health:   {}", collection.health),
+                        format!("    Index:    {}", collection.index_state),
                         format!("    State:    {}", collection.lifecycle_state),
                     ]
                 })
@@ -526,11 +614,28 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
                     .unwrap_or("unknown")
             ),
             String::new(),
+            "Index".to_owned(),
+            format!("  State:     {}", status.index.state),
+            format!("  Storage:   {}", status.index.storage),
+            format!("  Size:      {}", status.index.size_display),
+            String::new(),
             "Documents".to_owned(),
             format!("  Total:     {} files loaded", status.document_count),
             format!("  Lines:     {} total lines", status.total_lines),
             String::new(),
             collection_section,
+            String::new(),
+            "Models".to_owned(),
+            format!("  Embedding:   {}", status.models.embedding),
+            format!("  Reranking:   {}", status.models.reranking),
+            format!("  Generation:  {}", status.models.generation),
+            String::new(),
+            "Device".to_owned(),
+            format!("  GPU:      {}", status.device.gpu),
+            format!("  Devices:  {}", status.device.devices.join(", ")),
+            format!("  VRAM:     {}", status.device.vram),
+            format!("  CPU:      {}", status.device.cpu),
+            format!("  Notes:    {}", status.device.notes),
             String::new(),
             "Commands".to_owned(),
             format!("  Implemented: {}", status.implemented_commands.join(", ")),
@@ -818,7 +923,32 @@ struct StatusCollection {
     total_lines: usize,
     latest_modified_at: Option<String>,
     latest_modified_display: Option<String>,
+    health: &'static str,
+    index_state: &'static str,
     lifecycle_state: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusIndex {
+    state: &'static str,
+    storage: &'static str,
+    size_display: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusModels {
+    embedding: &'static str,
+    reranking: &'static str,
+    generation: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StatusDevice {
+    gpu: &'static str,
+    devices: Vec<String>,
+    vram: &'static str,
+    cpu: &'static str,
+    notes: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -833,6 +963,9 @@ struct StatusOutput {
     latest_modified_at: Option<String>,
     latest_modified_display: Option<String>,
     indexing_mode: &'static str,
+    index: StatusIndex,
+    models: StatusModels,
+    device: StatusDevice,
     implemented_commands: Vec<&'static str>,
     scaffold_commands: Vec<&'static str>,
     registered_collections: Vec<StatusCollection>,
@@ -914,12 +1047,13 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use smart_query_core::{SourceRange, TextDocument};
+    use smart_query_core::{DocumentSlice, SourceRange, TextDocument};
 
     use super::{
-        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection, StatusOutput,
-        collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
-        human_size, load_corpus_from, render_get_output, render_ls_output, render_status_output,
+        CorpusArgs, LsEntry, ParsedTargetReference, PathFormatter, StatusCollection, StatusDevice,
+        StatusIndex, StatusModels, StatusOutput, collection_name_from_target,
+        collection_name_from_targets, expand_multi_get_targets, human_size, load_corpus_from,
+        render_get_output, render_ls_output, render_multi_get_markdown, render_status_output,
         resolve_multi_get_targets,
     };
 
@@ -1137,6 +1271,53 @@ mod tests {
     }
 
     #[test]
+    fn multi_get_markdown_prefers_qmd_like_headings_titles_and_truncation() {
+        let documents = vec![
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/memory-notes.md",
+                "memory-notes.md",
+                "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/release-checklist.md",
+                "release-checklist.md",
+                "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+            ),
+        ];
+
+        let output = render_multi_get_markdown(
+            &[
+                DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/memory-notes.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+                },
+                DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/release-checklist.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.".to_owned(),
+                },
+            ],
+            &documents,
+            Some("sq-fixtures"),
+        )
+        .unwrap();
+
+        assert!(output.contains("## memory-notes.md"));
+        assert!(output.contains("**Title:** Memory Notes"));
+        assert!(output.contains("[... truncated 1 more line]"));
+        assert!(output.contains("## release-checklist.md"));
+        assert!(output.contains("[... truncated 2 more lines]"));
+        assert!(!output.contains("qmd://sq-fixtures/"));
+    }
+
+    #[test]
     fn status_output_defaults_to_human_summary() {
         let output = render_status_output(
             &StatusOutput {
@@ -1150,6 +1331,23 @@ mod tests {
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
                 indexing_mode: "direct-scan-fixture-corpus",
+                index: StatusIndex {
+                    state: "direct scan only (persistent index not built yet)",
+                    storage: "ephemeral filesystem walk per command",
+                    size_display: "not built",
+                },
+                models: StatusModels {
+                    embedding: "not configured",
+                    reranking: "not configured",
+                    generation: "n/a (retrieval-only engine)",
+                },
+                device: StatusDevice {
+                    gpu: "not probed",
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a",
+                    cpu: "host default",
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration",
+                },
                 implemented_commands: vec![
                     "search",
                     "get",
@@ -1168,6 +1366,8 @@ mod tests {
                     total_lines: 11,
                     latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "readable and scan-ready",
+                    index_state: "not built",
                     lifecycle_state: "registry-backed direct scan (no persistent index yet)",
                 }],
             },
@@ -1177,7 +1377,11 @@ mod tests {
 
         assert!(output.contains("smart-query status"));
         assert!(output.contains("Indexing:  direct-scan-fixture-corpus"));
+        assert!(output.contains("State:     direct scan only (persistent index not built yet)"));
         assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
+        assert!(output.contains("Health:   readable and scan-ready"));
+        assert!(output.contains("Embedding:   not configured"));
+        assert!(output.contains("GPU:      not probed"));
         assert!(output.contains("State:    registry-backed direct scan (no persistent index yet)"));
     }
 
@@ -1195,6 +1399,23 @@ mod tests {
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
                 indexing_mode: "direct-scan-fixture-corpus",
+                index: StatusIndex {
+                    state: "direct scan only (persistent index not built yet)",
+                    storage: "ephemeral filesystem walk per command",
+                    size_display: "not built",
+                },
+                models: StatusModels {
+                    embedding: "not configured",
+                    reranking: "not configured",
+                    generation: "n/a (retrieval-only engine)",
+                },
+                device: StatusDevice {
+                    gpu: "not probed",
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a",
+                    cpu: "host default",
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration",
+                },
                 implemented_commands: vec![
                     "search",
                     "get",
@@ -1213,6 +1434,8 @@ mod tests {
                     total_lines: 11,
                     latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "readable and scan-ready",
+                    index_state: "not built",
                     lifecycle_state: "registry-backed direct scan (no persistent index yet)",
                 }],
             },
@@ -1222,6 +1445,9 @@ mod tests {
 
         assert!(output.contains("\"collection\": \"sq-fixtures\""));
         assert!(output.contains("\"indexing_mode\": \"direct-scan-fixture-corpus\""));
+        assert!(output.contains("\"index\""));
+        assert!(output.contains("\"models\""));
+        assert!(output.contains("\"device\""));
         assert!(output.contains("\"registered_collections\""));
     }
 

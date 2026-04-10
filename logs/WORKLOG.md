@@ -30,3 +30,9 @@
 - Narrowed the `status` parity gap: `status` now defaults to a human-readable summary, `status --json` preserves structured output, and the report now includes registry-backed collection file/line/update metadata.
 - Added CLI regression coverage for default `status` output and explicit `status --json`.
 - Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli`, live `cargo run ... status` / `status --json` smoke checks, and `make check`; all passed.
+- Narrowed the `multi-get --md` parity gap again by replacing URI-and-range headings with qmd-like bare file headings, extracted title blocks, fenced snippets, and truncation notices on the runnable subset.
+- Deepened `status` with explicit index, models, and device sections plus collection health/index placeholders in both human and `--json` output.
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, live `cargo run ... multi-get --md` / `status` / `status --json` smoke checks, and `make check`; all passed.
+- Added `crates/smart-query-cli/tests/qmd_side_by_side.rs` to turn the manual qmd parity notes into live integration coverage for `multi-get --md` and `status` on a copied fixture corpus.
+- The harness now provisions a temp workspace, registers the same temporary collection in qmd and smart-query, compares normalized Markdown blocks for `multi-get --md`, and locks section/file-count contracts for `status`.
+- Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` and `make check`; all passed.

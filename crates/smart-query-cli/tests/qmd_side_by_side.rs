@@ -1,0 +1,351 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use tempfile::TempDir;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct MarkdownSection {
+    heading: String,
+    title: Option<String>,
+    body: String,
+    truncation_lines: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct StatusContract {
+    has_collection: bool,
+    collection_file_count: Option<usize>,
+    has_index: bool,
+    has_models: bool,
+    has_device: bool,
+}
+
+struct HarnessWorkspace {
+    dir: TempDir,
+    collection_name: String,
+}
+
+impl HarnessWorkspace {
+    fn setup() -> Result<Self, String> {
+        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let collection_name = format!(
+            "sq-fixtures-side-by-side-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(|error| error.to_string())?
+                .as_nanos()
+        );
+
+        copy_fixture_corpus(dir.path())?;
+        fs::create_dir_all(dir.path().join("state")).map_err(|error| error.to_string())?;
+        fs::write(
+            dir.path().join("state/collections.json"),
+            format!(
+                "{{\n  \"collections\": [\n    {{\n      \"name\": \"{collection_name}\",\n      \"root\": \"fixtures/corpus\",\n      \"display_root\": \".\"\n    }}\n  ]\n}}\n"
+            ),
+        )
+        .map_err(|error| error.to_string())?;
+
+        Ok(Self {
+            dir,
+            collection_name,
+        })
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+}
+
+impl Drop for HarnessWorkspace {
+    fn drop(&mut self) {
+        let _ = Command::new("qmd")
+            .current_dir(self.path())
+            .args(["collection", "remove", &self.collection_name])
+            .output();
+    }
+}
+
+#[test]
+fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "multi-get",
+            "--md",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+    let qmd_output = run_qmd(
+        harness.path(),
+        &[
+            "multi-get",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "--md",
+            "-l",
+            "4",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_markdown_sections(&smart_query_output),
+        parse_markdown_sections(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["status", "--collection", &harness.collection_name],
+    )?;
+    let qmd_output = run_qmd(harness.path(), &["status", &harness.collection_name])?;
+
+    let smart_query = parse_smart_query_status(&smart_query_output, &harness.collection_name);
+    let qmd = parse_qmd_status(&qmd_output, &harness.collection_name);
+
+    assert!(smart_query.has_collection);
+    assert!(qmd.has_collection);
+    assert_eq!(smart_query.collection_file_count, Some(2));
+    assert_eq!(qmd.collection_file_count, Some(2));
+    assert_eq!(smart_query.has_index, qmd.has_index);
+    assert_eq!(smart_query.has_models, qmd.has_models);
+    assert_eq!(smart_query.has_device, qmd.has_device);
+
+    Ok(())
+}
+
+fn qmd_available() -> bool {
+    Command::new("qmd")
+        .arg("--help")
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
+    run_qmd(
+        harness.path(),
+        &[
+            "collection",
+            "add",
+            "fixtures/corpus",
+            "--name",
+            &harness.collection_name,
+            "--glob",
+            "*.md",
+        ],
+    )?;
+    run_qmd(harness.path(), &["update", &harness.collection_name])?;
+    Ok(())
+}
+
+fn run_smart_query(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new(env!("CARGO_BIN_EXE_smart-query"))
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "smart-query command failed: {}\nstdout:\n{}\nstderr:\n{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+fn run_qmd(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("qmd")
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "qmd command failed: {}\nstdout:\n{}\nstderr:\n{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+fn copy_fixture_corpus(target_root: &Path) -> Result<(), String> {
+    let source_root = repo_root().join("fixtures/corpus");
+    let target_corpus = target_root.join("fixtures/corpus");
+    fs::create_dir_all(&target_corpus).map_err(|error| error.to_string())?;
+
+    for file_name in ["memory-notes.md", "release-checklist.md"] {
+        fs::copy(source_root.join(file_name), target_corpus.join(file_name))
+            .map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .expect("smart-query repo root")
+        .to_path_buf()
+}
+
+fn parse_markdown_sections(output: &str) -> Vec<MarkdownSection> {
+    let mut sections = Vec::new();
+    let mut current: Option<MarkdownSection> = None;
+    let mut in_code_block = false;
+
+    for line in output.lines() {
+        if let Some(heading) = line.strip_prefix("## ") {
+            if let Some(section) = current.take() {
+                sections.push(section);
+            }
+            current = Some(MarkdownSection {
+                heading: heading.trim().to_owned(),
+                title: None,
+                body: String::new(),
+                truncation_lines: None,
+            });
+            in_code_block = false;
+            continue;
+        }
+
+        let Some(section) = current.as_mut() else {
+            continue;
+        };
+
+        if let Some(title) = line.trim().strip_prefix("**Title:** ") {
+            section.title = Some(title.trim().to_owned());
+            continue;
+        }
+
+        if let Some(truncation_lines) = parse_truncation_line(line) {
+            section.truncation_lines = Some(truncation_lines);
+            continue;
+        }
+
+        if line.trim_start().starts_with("```") {
+            in_code_block = !in_code_block;
+            continue;
+        }
+
+        if in_code_block {
+            if !section.body.is_empty() {
+                section.body.push('\n');
+            }
+            section.body.push_str(line);
+        }
+    }
+
+    if let Some(section) = current.take() {
+        sections.push(section);
+    }
+
+    sections
+}
+
+fn parse_truncation_line(line: &str) -> Option<usize> {
+    let trimmed = line.trim();
+    let prefix = "[... truncated ";
+    let suffix = " more line]";
+    let plural_suffix = " more lines]";
+
+    if let Some(number) = trimmed.strip_prefix(prefix).and_then(|rest| {
+        rest.strip_suffix(suffix)
+            .or_else(|| rest.strip_suffix(plural_suffix))
+    }) {
+        return number.parse::<usize>().ok();
+    }
+
+    None
+}
+
+fn parse_qmd_status(output: &str, collection_name: &str) -> StatusContract {
+    let collection_header = format!("{collection_name} (qmd://{collection_name}/)");
+
+    StatusContract {
+        has_collection: output.lines().any(|line| line.trim() == collection_header),
+        collection_file_count: parse_collection_file_count(output, collection_name),
+        has_index: output
+            .lines()
+            .any(|line| line.trim_start().starts_with("Index:")),
+        has_models: output.lines().any(|line| line.trim() == "Models"),
+        has_device: output.lines().any(|line| line.trim() == "Device"),
+    }
+}
+
+fn parse_smart_query_status(output: &str, collection_name: &str) -> StatusContract {
+    let collection_header = format!("{collection_name} (qmd://{collection_name}/)");
+
+    StatusContract {
+        has_collection: output.lines().any(|line| line.trim() == collection_header),
+        collection_file_count: parse_collection_file_count(output, collection_name),
+        has_index: output.lines().any(|line| line.trim() == "Index"),
+        has_models: output.lines().any(|line| line.trim() == "Models"),
+        has_device: output.lines().any(|line| line.trim() == "Device"),
+    }
+}
+
+fn parse_collection_file_count(output: &str, collection_name: &str) -> Option<usize> {
+    let collection_header = format!("{collection_name} (qmd://{collection_name}/)");
+    let mut in_collection_block = false;
+
+    for line in output.lines() {
+        let trimmed = line.trim();
+
+        if trimmed == collection_header {
+            in_collection_block = true;
+            continue;
+        }
+
+        if !in_collection_block {
+            continue;
+        }
+
+        if !line.starts_with("  ") && !line.starts_with("    ") {
+            break;
+        }
+
+        if let Some(rest) = trimmed.strip_prefix("Files:") {
+            return rest
+                .split_whitespace()
+                .next()
+                .and_then(|value| value.parse::<usize>().ok());
+        }
+    }
+
+    None
+}

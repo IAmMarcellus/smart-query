@@ -8,8 +8,8 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-10
-- smart-query still passes `make check` after the human-readable `status` parity pass.
-- The workspace now has 25 passing tests, including the earlier registry/lifecycle and glob-expansion coverage plus new `status` human-default / `--json` coverage in the CLI.
+- smart-query still passes `make check` after the latest side-by-side harness pass.
+- The workspace now has 28 passing tests, including the earlier registry/lifecycle and glob-expansion coverage plus new live qmd side-by-side coverage for `multi-get --md` and `status` in the CLI integration test suite.
 - Live `qmd` on the same two-file fixture corpus was previously exercised again with a temporary named index via `collection add --name`, `update`, `ls`, `search --json`, `get`, `multi-get --md`, `status`, and `collection remove`.
 - Live `qmd` behavior on that corpus confirms these important contracts:
   - indexed files are addressed as `qmd://<collection>/<file>` URIs
@@ -27,7 +27,10 @@ Legend:
 - smart-query `get` now defaults to qmd-like plain-text slices, while `--json` preserves explicit structured output for tests and programmatic workflows.
 - smart-query `ls` now defaults to qmd-like size/mtime/path rows, while `--json` preserves explicit structured output for tests and programmatic workflows.
 - smart-query now expands glob-style `multi-get` targets on the runnable subset and returns explicit no-match errors for unmatched glob patterns.
-- smart-query still lacks richer file/index metadata, `update`, qmd-like `multi-get` human output, and qmd-level `status` health/model/device metadata.
+- smart-query `multi-get --md` now emits bare file headings, extracted titles, fenced snippets, and truncation notices that are much closer to qmd's human output.
+- smart-query `status` now includes explicit index, models, and device sections plus collection health/index-state placeholders in both human and `--json` output.
+- smart-query now also has live qmd-backed side-by-side tests that lock key fixture-corpus contracts for `multi-get --md` and `status`.
+- smart-query still lacks real persistent file/index metadata, `update`, and qmd-level model/device state backed by actual indexing or embedding layers.
 - Previous evidence from earlier 2026-04-10 runs still stands: local `qmd` exposes `query`, `search`, `vsearch`, `get`, `multi-get`, collection lifecycle, `context`, `ls`, `status`, `update`, `embed`, `cleanup`, `mcp`, and `bench`. `qmd query` on this host also attempted a first-run generation-model download.
 
 ## Core search commands
@@ -47,8 +50,8 @@ Legend:
   - remaining gaps: the broader lifecycle/index layer is still thinner than qmd, but default output now matches qmd more closely by returning plain text unless `--json` is requested.
 - [~] `multi-get` batch fetch
   - QMD baseline: live smoke test accepted a comma-separated `qmd://...` list and returned title/truncation-oriented Markdown output.
-  - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, now accepts comma-separated bare-path and qmd URI lists, and now expands glob-style `multi-get` targets on the current corpus.
-  - remaining gaps: the Markdown output contract still diverges from qmd, especially for glob-driven human output.
+  - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, now accepts comma-separated bare-path and qmd URI lists, expands glob-style `multi-get` targets on the current corpus, and renders bare file headings, extracted titles, fenced snippets, and truncation notices for the human Markdown path.
+  - remaining gaps: the Markdown output is now key-contract locked against live qmd on the two-file fixture corpus, but it is still not covered across broader corpora, and the current line-suffixed glob behavior is still extra behavior rather than parity evidence.
 
 ## Index and maintenance
 - [~] collection add/list/remove/rename/show
@@ -64,8 +67,8 @@ Legend:
   - smart-query status: no implementation.
 - [~] `status`
   - QMD baseline: live smoke test reported index size, collection health, models, and device info.
-  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, document count, line count, latest-update timestamps, and implemented-vs-stub command surface.
-  - remaining gaps: no persistent index health, no model/device info, no embedding state.
+  - smart-query status: runnable human-readable default status output plus explicit `--json`, with corpus root, registry-backed collection name/root/display-root/qmd prefix, document count, line count, latest-update timestamps, collection health/index placeholders, and explicit index/model/device sections.
+  - remaining gaps: placeholder fields are not yet backed by a persistent index, embedding state, or real device/model detection, and the live comparison currently locks section-contract presence rather than full text parity.
 - [ ] `update`
   - QMD baseline: live smoke test re-indexed the temporary collection.
   - smart-query status: command surface scaffolded, no functional implementation.
@@ -87,16 +90,17 @@ Legend:
 - [x] glob-style `multi-get` target selection
   - QMD baseline: supported in target workflows.
   - smart-query status: implemented and live-verified on the registered fixture corpus.
-  - remaining gaps: qmd's human-facing glob output still differs from smart-query's current URI-heavy Markdown, and qmd did not accept a line-suffixed glob in the live check.
+  - remaining gaps: qmd did not accept a line-suffixed glob in the live check, so smart-query should treat that behavior as extra rather than parity evidence.
 - [x] qmd-like default human output for `get`
   - QMD baseline: plain text `get`.
   - smart-query status: `get` now returns plain-text slices by default, with `--json` as an explicit opt-in.
 - [~] qmd-like default human output for `status`
   - QMD baseline: metadata-rich `status`.
-  - smart-query status: `status` now defaults to a human-readable summary with explicit `--json`, but it is still thinner than qmd's index/model/device report.
-- [ ] qmd-like default human output for `multi-get`
+  - smart-query status: `status` now defaults to a human-readable summary with explicit `--json`, it now has explicit index/model/device sections, and a live qmd-backed test now confirms those sections stay present on the fixture corpus, but the fields are still placeholders rather than real runtime/index values.
+- [~] qmd-like default human output for `multi-get`
   - QMD baseline: title-aware Markdown `multi-get`.
-  - smart-query status: `multi-get --md` still emits thinner URI-and-range headings instead of qmd's bare-file-heading plus title/truncation contract.
+  - smart-query status: `multi-get --md` now follows qmd more closely with bare-file headings, extracted titles, fenced snippets, and truncation notices.
+  - remaining gaps: the key fixture-corpus contract is now locked against live qmd, but broader-corpus behavior and stricter whole-block parity snapshots still remain.
 
 ## AI and integration surface
 - [ ] clean library interface for OpenMem
@@ -122,5 +126,5 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, and it is no longer `status` being JSON-only. It is the remaining `multi-get` output parity plus richer lifecycle/index and `status` metadata.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, and it is no longer `status` being JSON-only. The next real gap is extending the new live qmd comparison harness beyond `multi-get --md` and `status`, then replacing placeholder lifecycle/index fields with real backing data.
 - Collection lifecycle follow-through, update semantics, output-parity work, and a comparison harness should stay ahead of broader parity claims.

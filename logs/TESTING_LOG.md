@@ -74,3 +74,21 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - `status` is no longer JSON-only on the runnable subset and now has a stable human/default plus structured/JSON split like `get` and `ls`.
     - `status` still lacks qmd-level persistent-index, model, embedding, and device reporting.
     - `multi-get --md` is now the clearest remaining human-output mismatch on the runnable subset.
+- Builder parity follow-up (11:15 UTC):
+  - Added qmd-like `multi-get --md` rendering for the runnable subset: bare file headings, extracted title blocks, fenced snippets, and truncation notices.
+  - Added explicit `status` index, model, and device sections plus collection health/index placeholders in both human and `--json` output.
+  - Re-ran `cargo fmt --all`, `cargo test --workspace`, live smart-query `multi-get --md 'qmd://sq-fixtures/*.md' -l 4`, `status --collection sq-fixtures`, `status --collection sq-fixtures --json`, and `make check`; all passed.
+  - The workspace now passes 26 tests total (15 CLI, 11 core).
+  - Fresh parity findings:
+    - `multi-get --md` is now much closer to qmd's human-facing Markdown contract, though exact side-by-side fidelity still needs automated comparison coverage.
+    - `status` now has stable landing spots for index/model/device metadata, but they are still honest placeholders rather than real runtime/index values.
+    - qmd still rejects the current line-suffixed glob form, so smart-query should treat that behavior as extra rather than parity evidence.
+- Builder side-by-side harness follow-up (11:15 UTC):
+  - Added `crates/smart-query-cli/tests/qmd_side_by_side.rs` to compare smart-query against live qmd on the same copied fixture corpus with the same temporary collection name.
+  - The new integration coverage normalizes and compares `multi-get --md` headings/titles/body/truncation blocks, and it locks `status` collection presence, collection file counts, plus index/models/device section presence.
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` and `make check`; all passed.
+  - The workspace now passes 28 tests total (17 CLI, 11 core).
+  - Fresh parity findings:
+    - `multi-get --md` is now key-contract locked against live qmd on the deterministic fixture corpus.
+    - `status` now has live qmd-backed section-contract coverage, even though its field values remain smart-query-specific placeholders.
+    - The remaining automated comparison gap has shifted to `search`, `get`, and `ls`.

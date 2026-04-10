@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-registered-collection-lifecycle-human-readable-status-qmd-like-ls-and-glob-multi-get
+- current_stage: fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-and-status-placeholders
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -25,7 +25,7 @@
   - `get` should default to qmd-like plain text on the runnable subset, with explicit JSON output reserved for opt-in structured workflows.
   - `ls` should also default to qmd-like human rows, with explicit JSON output reserved for structured workflows.
   - `status` should also default to human-readable output, with explicit JSON output reserved for structured workflows.
-  - Runnable collection lifecycle now exists, glob-style `multi-get` target selection now works on the runnable subset, `ls` now emits qmd-like size/mtime/path rows by default, `status` now emits a human-readable collection summary by default, and richer file/index metadata plus `update` semantics still need to land on top of that registry.
+  - Runnable collection lifecycle now exists, glob-style `multi-get` target selection now works on the runnable subset, `ls` now emits qmd-like size/mtime/path rows by default, `multi-get --md` now emits qmd-like bare file headings plus title/truncation blocks, `status` now emits a human-readable summary with explicit index/model/device placeholders, and live qmd-backed side-by-side tests now cover key `multi-get --md` and `status` fixture-corpus contracts while richer real file/index metadata plus `update` semantics still need to land on top of that registry.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -39,7 +39,7 @@
   - `get` now follows qmd more closely by defaulting to plain-text slices, while `--json` preserves explicit structured output.
   - `ls` now follows qmd more closely by defaulting to size/mtime/path rows, while `--json` preserves explicit structured output.
   - `status` now follows qmd more closely by defaulting to a human-readable summary, while `--json` preserves explicit structured output.
-  - `multi-get` now expands glob-style targets on the runnable subset, but its human-facing Markdown still diverges from qmd.
+  - `multi-get --md` should prefer qmd-like bare file headings, extracted titles, fenced snippets, and truncation notices over URI-and-range headings on the runnable subset.
 - artifacts_written:
   - Cargo.toml
   - Cargo.lock
@@ -79,21 +79,22 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "make check && cargo run -q -p smart-query-cli -- status --collection sq-fixtures && cargo run -q -p smart-query-cli -- status --collection sq-fixtures --json && cargo run -q -p smart-query-cli -- multi-get --md 'qmd://sq-fixtures/*.md' -l 4"
+- next_command: "make check && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && cargo run -q -p smart-query-cli -- search trust --collection sq-fixtures && cargo run -q -p smart-query-cli -- get qmd://sq-fixtures/memory-notes.md:1 -l 4 && cargo run -q -p smart-query-cli -- ls --collection sq-fixtures"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, a human-readable default `status` summary with registry-backed collection metadata, and glob-style `multi-get` target selection against a registered `sq-fixtures` collection.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, qmd-like `multi-get --md` headings/title/truncation output, a human-readable default `status` summary with registry-backed collection metadata plus placeholder index/model/device sections, glob-style `multi-get` target selection against a registered `sq-fixtures` collection, and a live qmd side-by-side harness for `multi-get --md` plus `status` on the deterministic fixture corpus.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
 - whether line-based hits remain the right first chunking strategy once the corpus grows
 - exact compatibility surface required for the target OpenMem workflows beyond the frozen MVP matrix
 - what richer collection/index metadata layout best preserves qmd-style workflows without copying qmd internals blindly
-- how closely the remaining default CLI output for `multi-get` should mimic qmd before introducing optional smart-query-native formats
-- how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer
+- how closely smart-query should keep matching qmd's `multi-get --md` block formatting beyond the new live key-contract comparison test
+- how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer behind the new placeholders
 - whether smart-query should keep its extra line-suffixed glob behavior for `multi-get` or align more strictly with qmd's current glob semantics
+- what the cleanest harness shape is for extending live qmd comparisons to `search`, `get`, and `ls` without making the default test suite brittle
 
 ## Decision needed
 - none right now

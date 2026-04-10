@@ -43,3 +43,18 @@
 - The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.
 - This change narrows compatibility drift without forcing the whole CLI to become JSON-first.
+
+## 2026-04-10 — `multi-get --md` should prefer qmd-like human blocks over URI-heavy headings
+- On the runnable subset, `multi-get --md` should render bare file headings, extracted document titles, fenced snippets, and truncation notices instead of URI-and-range headings.
+- qmd-compatibility for the human path matters more here than exposing raw smart-query-specific headings.
+- Exact block fidelity should still be validated with side-by-side qmd comparisons before claiming parity.
+
+## 2026-04-10 — `status` may expose placeholder sections before real index/model/device backing exists
+- It is acceptable for smart-query `status` to add explicit index, model, and device sections before those fields have real persistent-index or embedding-backed values.
+- The goal is to create a stable output landing spot for future lifecycle metadata without pretending the underlying systems already exist.
+- Placeholder language should stay honest and clearly distinguish direct-scan reality from future indexed behavior.
+
+## 2026-04-10 — Live qmd side-by-side checks should start as integration tests on the deterministic fixture corpus
+- Parity evidence should move out of one-off shell notes and into runnable integration coverage as soon as a workflow stabilizes.
+- The first live harness scope is `multi-get --md` and `status`, where smart-query now compares against qmd on the same copied fixture corpus with the same temporary collection name.
+- The harness may skip cleanly when `qmd` is unavailable, but when `qmd` is present it should lock key behavior contracts before broader parity claims are made.

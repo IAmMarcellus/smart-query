@@ -3,13 +3,14 @@
 ## NOW
 1. **Close the remaining output and lifecycle-metadata parity gaps on the runnable command subset**
    - `get`, `ls`, and `status` now default to human-first output, with `--json` kept as the explicit structured-output escape hatch where implemented.
-   - Narrow the remaining human-output drift for `multi-get --md` and the remaining metadata drift in `status`, especially collection health, persistent-index state, and future model/device placeholders.
-   - Keep qmd URI resolution, qmd-like `ls`, human-readable `status`, and glob-style `multi-get` target expansion green with explicit regression coverage.
-   - Decide how closely `multi-get` should mirror qmd's bare-file-heading Markdown output for glob targets versus keeping qmd URIs visible in smart-query output.
+   - `multi-get --md` now emits qmd-like bare file headings, title blocks, fenced snippets, and truncation notices on the runnable subset.
+   - A live qmd side-by-side harness now locks key fixture-corpus contracts for `multi-get --md` and `status`.
+   - Narrow the remaining metadata drift in `status`, especially moving from placeholder collection health / index / model / device fields toward real lifecycle-backed values.
+   - Keep qmd URI resolution, qmd-like `ls`, human-readable `status`, qmd-like `multi-get --md`, glob-style `multi-get` target expansion, and the new live qmd comparison coverage green with explicit regression tests.
 
-2. **Build a side-by-side compatibility harness**
+2. **Build out the side-by-side compatibility harness**
    - Expand the deterministic corpus into fixture coverage for `search`, `get`, `multi-get`, `ls`, and `status`.
-   - Compare smart-query outputs against local `qmd` for target workflows.
+   - Extend the new live qmd comparison tests beyond `multi-get --md` and `status` into `search`, `get`, and `ls` target workflows.
    - Add regression snapshots for snippets, path formatting, line mapping, output formats, and glob-style `multi-get` behavior.
 
 3. **Implement corpus lifecycle plumbing on top of the new collection registry**
@@ -46,4 +47,4 @@
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
-- qmd-style URI behavior is now metadata-backed for registered collections, `get`, `ls`, and `status` now default to human-readable output more like qmd, and glob-style `multi-get` target selection now works on the runnable subset, but richer `multi-get` Markdown parity plus deeper `status` lifecycle/index metadata remain open compatibility blockers.
+- qmd-style URI behavior is now metadata-backed for registered collections, `get`, `ls`, and `status` now default to human-readable output more like qmd, `multi-get --md` is now much closer to qmd's bare-file-heading/title/truncation contract, glob-style `multi-get` target selection now works on the runnable subset, and live qmd side-by-side tests now cover `multi-get --md` plus `status` section contracts, but deeper `status` lifecycle/index metadata and broader comparison coverage remain open blockers.
