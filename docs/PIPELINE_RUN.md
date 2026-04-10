@@ -50,7 +50,7 @@
   - Those phrase-scoring adjustments closed `ship cargo workspace` and `cargo workspace scaffold` to exact live-qmd parity at `0.89` and pulled `path and line mapping` down to `0.83` versus live qmd `0.81` instead of the earlier `0.92`.
   - Mixed-frequency exact phrases on short early body lines now also get a small qmd-like cohesion boost, which closes `snippet stability` at `0.91` instead of leaving it at `0.87`.
   - Raw exact phrases that include filler connector words now also keep a small bridge boost when the full phrase appears verbatim on the matching line, which closes `side by side parity` at `0.91` instead of leaving it at `0.89` after filler-term filtering.
-  - The live qmd harness now also bounds eleven expanded-corpus exact-hit queries and twenty-eight expanded-corpus JSON-score probes on the four-file parity corpus, so those broader phrase-score cases are now locked too.
+  - The live qmd harness now also bounds fifteen expanded-corpus exact-hit queries and twenty-eight expanded-corpus JSON-score probes on the four-file parity corpus. The widened exact-hit set now also locks `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, and `status output` alongside the earlier `snippet`, `snippet stability`, `side by side parity`, `registries`, `matters`, and `summary` cases.
   - Collection-backed loads now apply the registered glob before UTF-8 reads, so ignored non-matching files do not break mixed-corpus `*.md` collections.
   - `multi-get` line-suffixed glob targets like `qmd://<collection>/*.md:2` should now no-match with the same `No files matched pattern: ...` behavior as live qmd instead of expanding into per-file `:line` targets.
 - decisions:

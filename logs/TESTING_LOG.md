@@ -167,3 +167,16 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Confirmed the live qmd parity picture did not materially change after the documentation/state reconciliation pass: the explicit remaining JSON-score drift is still centered on `cell wants`, `corpus`, and `memory`.
   - Re-reviewed the key Rust architecture files (`crates/smart-query-cli/src/main.rs`, `crates/smart-query-core/src/retrieval.rs`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs`). No new contained code fix was safer than the already-landed test/doc tightening; the main maintainability risk is still that `src/main.rs` is carrying too much command wiring plus output-formatting responsibility in one file.
   - Re-confirmed there is still no project-native benchmark harness in-repo (`BENCHMARK_HARNESS=absent`), so this pass remained a tests-and-review lane rather than a benchmark lane.
+
+- Testing/review follow-up (22:42 UTC):
+  - Re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, and `qmd --help`; all stayed green and the workspace still totals 66 passing tests across CLI, core, and live-qmd coverage.
+  - Ran fresh live-qmd expanded-corpus probes for `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, and `status output` using the same temporary named collection in both tools.
+  - Findings: all six queries matched live qmd on exact top-hit docid/title/snippet contract; the remaining named drift is now score-only at `0.01` for `qmd evidence`, `aggregate registry health`, and `snapshot drift`, and `0.02` for `path and line mapping`.
+  - Small contained fix: widened `EXPANDED_CORPUS_HIT_QUERIES` from eleven to fifteen by locking `qmd evidence`, `aggregate registry`, `path and line mapping`, and `status output` in the live qmd hit-contract harness.
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture` and full `make check`; both passed.
+  - Benchmark note: qmd still advertises `bench`, but smart-query still has no in-repo benchmark harness, so there was still no project-native benchmark run to execute this pass.
+
+- Testing/review verification rerun:
+  - Re-read the required project memory/status docs for the lane, then re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, and `make check`; all stayed green.
+  - Confirmed the workspace is still green at 66 passing tests overall (`33 + 12 + 21`), the widened fifteen-query expanded-corpus hit-contract harness still passes, and smart-query still has no in-repo benchmark harness after a fresh repo search for `benches` / `*bench*` paths.
+  - Review finding unchanged: the next parity work should focus on broader-corpus `multi-get --md` and path-formatting evidence, while treating `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` as explicit small score-only watch cases rather than vague parity concerns.
