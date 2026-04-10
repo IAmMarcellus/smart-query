@@ -15,16 +15,16 @@
   - **Next action**: keep the pinned toolchain and continue using `make check` as the baseline gate.
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
-  - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `update`, `embed`, and `cleanup` remain scaffold stubs.
-  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, and `status` now run against the deterministic fixture corpus, but the remaining MVP commands still return the scaffold/unimplemented message.
+  - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
+  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and now `update` run against the deterministic fixture corpus / registry path, but the remaining MVP commands still return the scaffold/unimplemented message.
   - **Status**: open
-  - **Next action**: implement `update` next, then keep shrinking the remaining MVP stub surface.
+  - **Next action**: keep shrinking the remaining MVP stub surface after the new `update` implementation.
 
 - **Issue**: qmd-style collection lifecycle and metadata parity is still partial.
   - **Impact**: The runnable commands now resolve qmd-style URIs through a real registry, but qmd-like workflows still diverge because richer lifecycle, file-state, and health metadata are missing.
-  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename`, resolves `qmd://sq-fixtures/<file>` targets through that registry, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
+  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries through `update`, and can load `ls` / `search` / `get` / `multi-get` / `status` from stored collection metadata. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
-  - **Next action**: keep the registry-backed behavior green while layering richer `ls` / `status` metadata and `update` semantics on top.
+  - **Next action**: keep the registry-backed behavior green while layering richer per-file/index metadata on top of the new scan-summary lifecycle path.
 
 - **Issue**: `multi-get` parity is still incomplete.
   - **Impact**: Batch-fetch workflows are much closer to qmd, but they are not yet side-by-side locked across broader corpora.
@@ -52,9 +52,9 @@
 
 - **Issue**: CLI output semantics still diverge from qmd defaults.
   - **Impact**: Even where commands exist, user and agent expectations can still break because output shape and lifecycle semantics are only partially aligned with qmd.
-  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, collection file/line/update summaries, collection health/index placeholders, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the new live harness locks key `multi-get --md` plus `status` contracts on the fixture corpus. The remaining drift is concentrated in broader side-by-side fidelity and in placeholder fields that are not yet backed by real index/model/device state.
+  - **Evidence**: smart-query now exposes registry-backed `collection`, `collection_root`, `display_root`, `qmd_uri_prefix`, persisted scan-summary metadata from `update`, and explicit index/model/device sections in `status`; `get`, `ls`, and `status` now default to human-readable output with explicit `--json` escape hatches; `multi-get --md` now follows qmd much more closely; and the live harness locks key `multi-get --md` plus `status` contracts on the fixture corpus. The remaining drift is concentrated in broader side-by-side fidelity and in the lack of real persistent index/model/device backing.
   - **Status**: open
-  - **Next action**: extend the live comparison harness to `search`, `get`, and `ls`, and replace placeholder lifecycle metadata with real registry/index-backed values as `update` lands.
+  - **Next action**: extend the live comparison harness to `search`, `get`, and `ls`, then deepen the new scan summaries into richer registry/index-backed values.
 
 ## What belongs here
 - incorrect path or line mapping

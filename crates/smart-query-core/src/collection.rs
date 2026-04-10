@@ -2,11 +2,12 @@ use std::{
     collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Result, SmartQueryError};
+use crate::{Result, SmartQueryError, corpus_stats, load_text_documents};
 
 const COLLECTIONS_STATE_PATH: &str = "state/collections.json";
 
@@ -15,6 +16,17 @@ pub struct CollectionRecord {
     pub name: String,
     pub root: PathBuf,
     pub display_root: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan: Option<CollectionScanSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectionScanSummary {
+    pub document_count: usize,
+    pub total_lines: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_modified_unix_seconds: Option<u64>,
+    pub last_scanned_unix_seconds: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,7 +110,10 @@ impl CollectionRegistry {
             name: name.clone(),
             root: self.store_path(&root),
             display_root: self.store_path(&display_root),
+            scan: None,
         };
+        let mut record = record;
+        record.scan = Some(self.scan_record(&record)?);
 
         self.collections.insert(name, record.clone());
         Ok(record)
@@ -120,6 +135,25 @@ impl CollectionRegistry {
         self.collections.insert(to, record.clone());
 
         Ok(record)
+    }
+
+    pub fn refresh(&mut self, name: &str) -> Result<CollectionRecord> {
+        let mut record = self.collections.get(name).cloned().ok_or_else(|| {
+            SmartQueryError::CollectionNotFound {
+                name: name.to_owned(),
+            }
+        })?;
+        record.scan = Some(self.scan_record(&record)?);
+        self.collections.insert(name.to_owned(), record.clone());
+        Ok(record)
+    }
+
+    pub fn refresh_all(&mut self) -> Result<Vec<CollectionRecord>> {
+        let names = self.collections.keys().cloned().collect::<Vec<_>>();
+        names
+            .iter()
+            .map(|name| self.refresh(name))
+            .collect::<Result<Vec<_>>>()
     }
 
     pub fn remove(&mut self, name: &str) -> Result<CollectionRecord> {
@@ -198,6 +232,47 @@ impl CollectionRegistry {
             Err(_) => path.to_path_buf(),
         }
     }
+
+    fn scan_record(&self, record: &CollectionRecord) -> Result<CollectionScanSummary> {
+        let root = self.resolve_path(&record.root);
+        let display_root = self.resolve_path(&record.display_root);
+        let documents = load_text_documents(&root, &display_root)?;
+        let stats = corpus_stats(&documents);
+        let latest_modified_unix_seconds = documents
+            .iter()
+            .map(|document| {
+                let path = root.join(document.collection_path());
+                fs::metadata(&path)
+                    .map_err(|source| SmartQueryError::Io {
+                        path: path.clone(),
+                        source,
+                    })?
+                    .modified()
+                    .map_err(|source| SmartQueryError::Io { path, source })
+            })
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .max()
+            .map(system_time_to_unix_seconds)
+            .transpose()?;
+
+        Ok(CollectionScanSummary {
+            document_count: stats.document_count,
+            total_lines: stats.total_lines,
+            latest_modified_unix_seconds,
+            last_scanned_unix_seconds: system_time_to_unix_seconds(SystemTime::now())?,
+        })
+    }
+}
+
+fn system_time_to_unix_seconds(timestamp: SystemTime) -> Result<u64> {
+    timestamp
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .map_err(|error| SmartQueryError::Io {
+            path: PathBuf::from("system-time"),
+            source: io::Error::new(io::ErrorKind::InvalidData, error),
+        })
 }
 
 #[cfg(test)]
@@ -222,6 +297,10 @@ mod tests {
         let record = registry.add("sq-fixtures", "fixtures/corpus", ".").unwrap();
         assert_eq!(record.root, PathBuf::from("fixtures/corpus"));
         assert_eq!(record.display_root, PathBuf::from("."));
+        assert_eq!(
+            record.scan.as_ref().map(|scan| scan.document_count),
+            Some(1)
+        );
         registry.save().unwrap();
 
         let registry = CollectionRegistry::load(repo.path()).unwrap();
@@ -243,5 +322,28 @@ mod tests {
         let removed = registry.remove("after").unwrap();
         assert_eq!(removed.name, "after");
         assert!(registry.resolve("after").is_err());
+    }
+
+    #[test]
+    fn collection_registry_refresh_updates_scan_summary() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        let file_path = repo.path().join("fixtures/corpus/example.md");
+        fs::write(&file_path, "hello\nworld\n").unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry.add("sq-fixtures", "fixtures/corpus", ".").unwrap();
+
+        fs::write(&file_path, "hello\nworld\nagain\n").unwrap();
+        let refreshed = registry.refresh("sq-fixtures").unwrap();
+
+        assert_eq!(
+            refreshed.scan.as_ref().map(|scan| scan.document_count),
+            Some(1)
+        );
+        assert_eq!(
+            refreshed.scan.as_ref().map(|scan| scan.total_lines),
+            Some(4)
+        );
     }
 }

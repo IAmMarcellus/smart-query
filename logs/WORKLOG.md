@@ -36,3 +36,7 @@
 - Added `crates/smart-query-cli/tests/qmd_side_by_side.rs` to turn the manual qmd parity notes into live integration coverage for `multi-get --md` and `status` on a copied fixture corpus.
 - The harness now provisions a temp workspace, registers the same temporary collection in qmd and smart-query, compares normalized Markdown blocks for `multi-get --md`, and locks section/file-count contracts for `status`.
 - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` and `make check`; all passed.
+- Added registry-backed scan summaries to `state/collections.json` so collection lifecycle state now persists document counts, total lines, latest modified time, and last scanned time.
+- Implemented `smart-query update [collection]` to rescan one or all registered collections and write those summaries back into the registry.
+- Reworked `status` to read the new scan summaries for collection lifecycle/index reporting, while falling back to a live scan for the selected collection if it has not been updated yet.
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, and `make check`; all passed and the workspace now has 29 passing tests.

@@ -48,19 +48,22 @@
 - Narrowed the `multi-get --md` parity gap again: registered-collection Markdown output now uses bare file headings, extracted title blocks, fenced snippets, and qmd-like truncation notices instead of URI-and-range headings
 - Deepened `status` with explicit index, models, and device sections plus collection health/index-state placeholders in both human and `--json` output
 - Added a live side-by-side qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` that compares key fixture-corpus contracts for `multi-get --md` and `status`
-- Re-ran `cargo fmt --all`, `cargo test --workspace`, live qmd-backed side-by-side tests, and `make check`; all passed and the workspace now has 28 passing tests
+- Implemented registry-backed scan summaries in `state/collections.json` so registered collections now persist document-count, line-count, latest-modified, and last-scanned metadata
+- Implemented a runnable `update` command that rescans one or all registered collections and writes those scan summaries back to the registry
+- Reworked `status` to use the new scan summaries for collection lifecycle/index metadata, with a live-scan fallback when a selected collection has not been updated yet
+- Re-ran `cargo fmt --all`, `cargo test --workspace`, live qmd-backed side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, and `make check`; all passed and the workspace now has 29 passing tests
 
 ## Next
-- Extend the new side-by-side qmd harness from `multi-get --md` and `status` into `search`, `get`, and `ls`
-- Replace the new `status` placeholder fields with real lifecycle-backed collection and index metadata as `update` and richer registry state land
-- Implement `update` semantics plus richer file/index metadata on top of the new collection registry
+- Extend the live qmd harness from `multi-get --md` and `status` into `search`, `get`, and `ls`
+- Deepen the new registry scan summaries into richer per-file/index metadata so `ls` and `status` can keep moving away from coarse placeholders
+- Keep the new `update` path covered while widening lifecycle metadata on top of the collection registry
 - Expand the deterministic corpus and regression coverage so parity claims are not trapped in a two-file fixture world
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
 
 ## Blocked
 - No immediate blocker
 - Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, `update`, or side-by-side-verified behavior beyond the new fixture-corpus `multi-get --md` / `status` harness coverage
+- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata or side-by-side-verified behavior beyond the current fixture-corpus `multi-get --md` / `status` harness coverage
 
 ## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `multi-get --md` plus `status`, and initial `update`/file-metadata plumbing.”
+ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted scan-summary `update` plumbing, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status`, qmd-like `multi-get --md` headings/titles/truncation, live qmd side-by-side coverage for `multi-get --md` plus `status`, and the next comparison expansion into `search` / `get` / `ls`.”

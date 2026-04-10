@@ -41,7 +41,7 @@ enum Commands {
     },
     Ls(LsArgs),
     Status(StatusArgs),
-    Update,
+    Update(UpdateArgs),
     Embed,
     Cleanup,
 }
@@ -101,6 +101,11 @@ struct StatusArgs {
     corpus: CorpusArgs,
 }
 
+#[derive(Debug, Args)]
+struct UpdateArgs {
+    collection: Option<String>,
+}
+
 #[derive(Debug, Subcommand)]
 enum CollectionCommands {
     Add { name: String, path: String },
@@ -132,7 +137,7 @@ fn run(command: Commands) -> Result<(), String> {
         Commands::Query(_) => unimplemented_command("query"),
         Commands::Vsearch(_) => unimplemented_command("vsearch"),
         Commands::Collection { command } => run_collection(command),
-        Commands::Update => unimplemented_command("update"),
+        Commands::Update(args) => run_update(args),
         Commands::Embed => unimplemented_command("embed"),
         Commands::Cleanup => unimplemented_command("cleanup"),
     }
@@ -440,6 +445,23 @@ fn format_timestamp_for_status(timestamp: SystemTime) -> Result<String, String> 
         .map_err(|error| format!("failed to format timestamp: {error}"))
 }
 
+fn system_time_from_unix_seconds(timestamp: u64) -> Result<SystemTime, String> {
+    let timestamp = i64::try_from(timestamp)
+        .map_err(|_| format!("timestamp `{timestamp}` is too large to format"))?;
+    let timestamp = OffsetDateTime::from_unix_timestamp(timestamp)
+        .map_err(|error| format!("failed to parse timestamp `{timestamp}`: {error}"))?;
+
+    Ok(SystemTime::from(timestamp))
+}
+
+fn format_unix_seconds_iso(timestamp: u64) -> Result<String, String> {
+    format_timestamp_iso(system_time_from_unix_seconds(timestamp)?)
+}
+
+fn format_unix_seconds_for_status(timestamp: u64) -> Result<String, String> {
+    format_timestamp_for_status(system_time_from_unix_seconds(timestamp)?)
+}
+
 fn run_status(args: StatusArgs) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let loaded = load_corpus_from(&cwd, &args.corpus, None)?;
@@ -458,7 +480,11 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
         .map(|collection| collection.display_root.clone());
     let latest_modified = latest_modified_timestamp(&loaded)?;
     let registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
-    let registered_collections = registry
+    let active_collection_record = collection_name
+        .as_deref()
+        .map(|name| registry.show(name).map_err(|error| error.to_string()))
+        .transpose()?;
+    let mut registered_collections = registry
         .list()
         .into_iter()
         .filter(|record| {
@@ -469,6 +495,39 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
         })
         .map(|record| build_status_collection(&cwd, &record))
         .collect::<Result<Vec<_>, _>>()?;
+    if let Some(record) = active_collection_record
+        .as_ref()
+        .filter(|record| record.scan.is_none())
+    {
+        registered_collections = vec![build_live_status_collection(
+            record,
+            &loaded,
+            latest_modified,
+        )?];
+    }
+    let index = if let Some(record) = active_collection_record.as_ref() {
+        match record.scan.as_ref() {
+            Some(scan) => StatusIndex {
+                state: "scan snapshot available".to_owned(),
+                storage: "registry metadata in state/collections.json".to_owned(),
+                size_display: format!(
+                    "{} files / {} lines tracked",
+                    scan.document_count, scan.total_lines
+                ),
+            },
+            None => StatusIndex {
+                state: "registered but never updated".to_owned(),
+                storage: "registry metadata in state/collections.json".to_owned(),
+                size_display: "metadata only (run `smart-query update`)".to_owned(),
+            },
+        }
+    } else {
+        StatusIndex {
+            state: "direct scan only (no registry snapshot selected)".to_owned(),
+            storage: "ephemeral filesystem walk per command".to_owned(),
+            size_display: "not built".to_owned(),
+        }
+    };
 
     let status = StatusOutput {
         corpus_root: loaded.corpus_root,
@@ -482,26 +541,24 @@ fn run_status(args: StatusArgs) -> Result<(), String> {
         latest_modified_display: latest_modified
             .map(format_timestamp_for_status)
             .transpose()?,
-        indexing_mode: "direct-scan-fixture-corpus",
-        index: StatusIndex {
-            state: "direct scan only (persistent index not built yet)",
-            storage: "ephemeral filesystem walk per command",
-            size_display: "not built",
-        },
+        indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+        index,
         models: StatusModels {
-            embedding: "not configured",
-            reranking: "not configured",
-            generation: "n/a (retrieval-only engine)",
+            embedding: "not configured".to_owned(),
+            reranking: "not configured".to_owned(),
+            generation: "n/a (retrieval-only engine)".to_owned(),
         },
         device: StatusDevice {
-            gpu: "not probed",
+            gpu: "not probed".to_owned(),
             devices: vec!["host default".to_owned()],
-            vram: "n/a",
-            cpu: "host default",
-            notes: "current runnable slice is a direct lexical scan with no accelerator integration",
+            vram: "n/a".to_owned(),
+            cpu: "host default".to_owned(),
+            notes:
+                "current runnable slice is a direct lexical scan with no accelerator integration"
+                    .to_owned(),
         },
         implemented_commands: vec!["search", "get", "multi-get", "collection", "ls", "status"],
-        scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
+        scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
         registered_collections,
     };
 
@@ -528,30 +585,65 @@ fn build_status_collection(
     repo_root: &Path,
     record: &CollectionRecord,
 ) -> Result<StatusCollection, String> {
-    let resolved = CollectionRegistry::load(repo_root)
-        .map_err(|error| error.to_string())?
-        .resolve(&record.name)
-        .map_err(|error| error.to_string())?;
-    let documents = load_text_documents(&resolved.root, &resolved.display_root)
-        .map_err(|error| error.to_string())?;
-    let stats = corpus_stats(&documents);
-    let latest_modified = documents
-        .iter()
-        .map(|document| {
-            let path = resolved.root.join(document.collection_path());
-            fs::metadata(&path)
-                .map_err(|error| format!("failed to read file metadata for {:?}: {error}", path))?
-                .modified()
-                .map_err(|error| format!("failed to read modified time for {:?}: {error}", path))
-        })
-        .collect::<Result<Vec<_>, _>>()?
-        .into_iter()
-        .max();
+    let root = resolve_record_path(repo_root, &record.root);
+    let display_root = resolve_record_path(repo_root, &record.display_root);
+    let scan = record.scan.as_ref();
+    let latest_modified_at = scan
+        .and_then(|scan| scan.latest_modified_unix_seconds)
+        .map(format_unix_seconds_iso)
+        .transpose()?;
+    let latest_modified_display = scan
+        .and_then(|scan| scan.latest_modified_unix_seconds)
+        .map(format_unix_seconds_for_status)
+        .transpose()?;
+    let lifecycle_state = match scan {
+        Some(scan) => format!(
+            "last updated {}",
+            format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?
+        ),
+        None => "registered (never updated)".to_owned(),
+    };
+    let health = if scan.is_some() {
+        "scan summary available".to_owned()
+    } else {
+        "update required".to_owned()
+    };
+    let index_state = if scan.is_some() {
+        "metadata snapshot only".to_owned()
+    } else {
+        "not built".to_owned()
+    };
 
     Ok(StatusCollection {
         name: record.name.clone(),
-        root: resolved.root,
-        display_root: resolved.display_root,
+        root,
+        display_root,
+        qmd_uri_prefix: format!("qmd://{}/", record.name),
+        document_count: scan.map(|scan| scan.document_count).unwrap_or(0),
+        total_lines: scan.map(|scan| scan.total_lines).unwrap_or(0),
+        latest_modified_at,
+        latest_modified_display,
+        health,
+        index_state,
+        lifecycle_state,
+    })
+}
+
+fn build_live_status_collection(
+    record: &CollectionRecord,
+    loaded: &LoadedCorpus,
+    latest_modified: Option<SystemTime>,
+) -> Result<StatusCollection, String> {
+    let stats = corpus_stats(&loaded.documents);
+
+    Ok(StatusCollection {
+        name: record.name.clone(),
+        root: loaded.corpus_root.clone(),
+        display_root: loaded
+            .collection
+            .as_ref()
+            .map(|collection| collection.display_root.clone())
+            .unwrap_or_else(|| PathBuf::from(".")),
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: stats.document_count,
         total_lines: stats.total_lines,
@@ -559,9 +651,11 @@ fn build_status_collection(
         latest_modified_display: latest_modified
             .map(format_timestamp_for_status)
             .transpose()?,
-        health: "readable and scan-ready",
-        index_state: "not built",
-        lifecycle_state: "registry-backed direct scan (no persistent index yet)",
+        health: "live scan available".to_owned(),
+        index_state: "metadata snapshot not saved yet".to_owned(),
+        lifecycle_state:
+            "loaded from collection root for this run (run `smart-query update` to persist)"
+                .to_owned(),
     })
 }
 
@@ -645,6 +739,39 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
     }
 }
 
+fn run_update(args: UpdateArgs) -> Result<(), String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
+    let records = match args.collection.as_deref() {
+        Some(name) => vec![registry.refresh(name).map_err(|error| error.to_string())?],
+        None => registry.refresh_all().map_err(|error| error.to_string())?,
+    };
+    registry.save().map_err(|error| error.to_string())?;
+
+    let scope = match args.collection.as_deref() {
+        Some(name) => format!("Updated collection `{name}`."),
+        None => format!("Updated {} collection(s).", records.len()),
+    };
+    let details = records
+        .iter()
+        .map(|record| {
+            let scan = record
+                .scan
+                .as_ref()
+                .ok_or_else(|| format!("missing scan summary for collection `{}`", record.name))?;
+            let updated = format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?;
+            Ok(format!(
+                "- {} (qmd://{}/): {} files, {} lines, scanned {}",
+                record.name, record.name, scan.document_count, scan.total_lines, updated
+            ))
+        })
+        .collect::<Result<Vec<_>, String>>()?
+        .join("\n");
+
+    println!("{scope}\n{details}");
+    Ok(())
+}
+
 fn run_collection(command: CollectionCommands) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
@@ -707,6 +834,7 @@ fn collection_record_json(repo_root: &Path, record: &CollectionRecord) -> serde_
         "name": record.name,
         "root": record.root,
         "display_root": record.display_root,
+        "scan": record.scan,
         "resolved_root": resolved_root,
         "resolved_display_root": resolved_display_root,
         "qmd_uri_prefix": format!("qmd://{}/", record.name),
@@ -923,32 +1051,32 @@ struct StatusCollection {
     total_lines: usize,
     latest_modified_at: Option<String>,
     latest_modified_display: Option<String>,
-    health: &'static str,
-    index_state: &'static str,
-    lifecycle_state: &'static str,
+    health: String,
+    index_state: String,
+    lifecycle_state: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StatusIndex {
-    state: &'static str,
-    storage: &'static str,
-    size_display: &'static str,
+    state: String,
+    storage: String,
+    size_display: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StatusModels {
-    embedding: &'static str,
-    reranking: &'static str,
-    generation: &'static str,
+    embedding: String,
+    reranking: String,
+    generation: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StatusDevice {
-    gpu: &'static str,
+    gpu: String,
     devices: Vec<String>,
-    vram: &'static str,
-    cpu: &'static str,
-    notes: &'static str,
+    vram: String,
+    cpu: String,
+    notes: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -962,7 +1090,7 @@ struct StatusOutput {
     total_lines: usize,
     latest_modified_at: Option<String>,
     latest_modified_display: Option<String>,
-    indexing_mode: &'static str,
+    indexing_mode: String,
     index: StatusIndex,
     models: StatusModels,
     device: StatusDevice,
@@ -1330,23 +1458,24 @@ mod tests {
                 total_lines: 11,
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
-                indexing_mode: "direct-scan-fixture-corpus",
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
-                    state: "direct scan only (persistent index not built yet)",
-                    storage: "ephemeral filesystem walk per command",
-                    size_display: "not built",
+                    state: "scan snapshot available".to_owned(),
+                    storage: "registry metadata in state/collections.json".to_owned(),
+                    size_display: "2 files / 11 lines tracked".to_owned(),
                 },
                 models: StatusModels {
-                    embedding: "not configured",
-                    reranking: "not configured",
-                    generation: "n/a (retrieval-only engine)",
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
                 },
                 device: StatusDevice {
-                    gpu: "not probed",
+                    gpu: "not probed".to_owned(),
                     devices: vec!["host default".to_owned()],
-                    vram: "n/a",
-                    cpu: "host default",
-                    notes: "current runnable slice is a direct lexical scan with no accelerator integration",
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
                 },
                 implemented_commands: vec![
                     "search",
@@ -1356,7 +1485,7 @@ mod tests {
                     "ls",
                     "status",
                 ],
-                scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -1366,9 +1495,9 @@ mod tests {
                     total_lines: 11,
                     latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
-                    health: "readable and scan-ready",
-                    index_state: "not built",
-                    lifecycle_state: "registry-backed direct scan (no persistent index yet)",
+                    health: "scan summary available".to_owned(),
+                    index_state: "metadata snapshot only".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
                 }],
             },
             false,
@@ -1376,13 +1505,13 @@ mod tests {
         .unwrap();
 
         assert!(output.contains("smart-query status"));
-        assert!(output.contains("Indexing:  direct-scan-fixture-corpus"));
-        assert!(output.contains("State:     direct scan only (persistent index not built yet)"));
+        assert!(output.contains("Indexing:  direct-scan registry-backed collection snapshots"));
+        assert!(output.contains("State:     scan snapshot available"));
         assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
-        assert!(output.contains("Health:   readable and scan-ready"));
+        assert!(output.contains("Health:   scan summary available"));
         assert!(output.contains("Embedding:   not configured"));
         assert!(output.contains("GPU:      not probed"));
-        assert!(output.contains("State:    registry-backed direct scan (no persistent index yet)"));
+        assert!(output.contains("State:    last updated 2026-04-10 10:30 UTC"));
     }
 
     #[test]
@@ -1398,23 +1527,24 @@ mod tests {
                 total_lines: 11,
                 latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                 latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
-                indexing_mode: "direct-scan-fixture-corpus",
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
                 index: StatusIndex {
-                    state: "direct scan only (persistent index not built yet)",
-                    storage: "ephemeral filesystem walk per command",
-                    size_display: "not built",
+                    state: "scan snapshot available".to_owned(),
+                    storage: "registry metadata in state/collections.json".to_owned(),
+                    size_display: "2 files / 11 lines tracked".to_owned(),
                 },
                 models: StatusModels {
-                    embedding: "not configured",
-                    reranking: "not configured",
-                    generation: "n/a (retrieval-only engine)",
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
                 },
                 device: StatusDevice {
-                    gpu: "not probed",
+                    gpu: "not probed".to_owned(),
                     devices: vec!["host default".to_owned()],
-                    vram: "n/a",
-                    cpu: "host default",
-                    notes: "current runnable slice is a direct lexical scan with no accelerator integration",
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
                 },
                 implemented_commands: vec![
                     "search",
@@ -1424,7 +1554,7 @@ mod tests {
                     "ls",
                     "status",
                 ],
-                scaffold_commands: vec!["query", "vsearch", "update", "embed", "cleanup"],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -1434,9 +1564,9 @@ mod tests {
                     total_lines: 11,
                     latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
                     latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
-                    health: "readable and scan-ready",
-                    index_state: "not built",
-                    lifecycle_state: "registry-backed direct scan (no persistent index yet)",
+                    health: "scan summary available".to_owned(),
+                    index_state: "metadata snapshot only".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
                 }],
             },
             true,
@@ -1444,7 +1574,11 @@ mod tests {
         .unwrap();
 
         assert!(output.contains("\"collection\": \"sq-fixtures\""));
-        assert!(output.contains("\"indexing_mode\": \"direct-scan-fixture-corpus\""));
+        assert!(
+            output.contains(
+                "\"indexing_mode\": \"direct-scan registry-backed collection snapshots\""
+            )
+        );
         assert!(output.contains("\"index\""));
         assert!(output.contains("\"models\""));
         assert!(output.contains("\"device\""));

@@ -294,10 +294,10 @@ fn parse_truncation_line(line: &str) -> Option<usize> {
 }
 
 fn parse_qmd_status(output: &str, collection_name: &str) -> StatusContract {
-    let collection_header = format!("{collection_name} (qmd://{collection_name}/)");
+    let collection_uri = format!("qmd://{collection_name}/");
 
     StatusContract {
-        has_collection: output.lines().any(|line| line.trim() == collection_header),
+        has_collection: output.lines().any(|line| line.contains(&collection_uri)),
         collection_file_count: parse_collection_file_count(output, collection_name),
         has_index: output
             .lines()
@@ -308,10 +308,10 @@ fn parse_qmd_status(output: &str, collection_name: &str) -> StatusContract {
 }
 
 fn parse_smart_query_status(output: &str, collection_name: &str) -> StatusContract {
-    let collection_header = format!("{collection_name} (qmd://{collection_name}/)");
+    let collection_uri = format!("qmd://{collection_name}/");
 
     StatusContract {
-        has_collection: output.lines().any(|line| line.trim() == collection_header),
+        has_collection: output.lines().any(|line| line.contains(&collection_uri)),
         collection_file_count: parse_collection_file_count(output, collection_name),
         has_index: output.lines().any(|line| line.trim() == "Index"),
         has_models: output.lines().any(|line| line.trim() == "Models"),
@@ -320,13 +320,13 @@ fn parse_smart_query_status(output: &str, collection_name: &str) -> StatusContra
 }
 
 fn parse_collection_file_count(output: &str, collection_name: &str) -> Option<usize> {
-    let collection_header = format!("{collection_name} (qmd://{collection_name}/)");
+    let collection_uri = format!("qmd://{collection_name}/");
     let mut in_collection_block = false;
 
     for line in output.lines() {
         let trimmed = line.trim();
 
-        if trimmed == collection_header {
+        if trimmed.contains(&collection_uri) {
             in_collection_block = true;
             continue;
         }

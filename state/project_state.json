@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-and-status-placeholders",
+  "currentStage": "fixture-backed-lexical-slice-with-registered-collection-lifecycle-live-qmd-side-by-side-harness-and-registry-scan-summaries",
   "currentFocus": [
-    "Extend the new live qmd side-by-side harness from `multi-get --md` and `status` into `search`, `get`, and `ls`",
-    "Implement `update` semantics and richer collection file/index metadata behind the current `status` placeholder fields",
+    "Extend the live qmd side-by-side harness from `multi-get --md` and `status` into `search`, `get`, and `ls`",
+    "Deepen the new registry scan summaries into richer per-file/index metadata for `ls` and `status`",
     "Expand deterministic corpus coverage so parity claims are backed by more than the two-file fixture corpus"
   ],
-  "nextPriority": "Keep `make check` green while extending the new live qmd integration harness to `search`, `get`, and `ls`, then replace the current `status` placeholder fields with real registry/index-backed metadata as `update` lands.",
+  "nextPriority": "Keep `make check` green while extending live qmd comparison coverage to `search` / `get` / `ls`, then deepen the new registry-backed `update` scan summaries into richer file/index metadata.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-live-qmd-side-by-side-harness",
-      "lastRunAt": "2026-04-10T11:15:00Z",
-      "currentObjective": "Use the new live qmd side-by-side harness for `multi-get --md` and `status` as the base for broader comparison coverage and follow-on `update` / file-metadata work."
+      "status": "green-foundation-with-runnable-update-and-registry-scan-summaries",
+      "lastRunAt": "2026-04-10T11:54:00Z",
+      "currentObjective": "Use the new registry-backed `update` path and scan summaries as the base for broader live qmd comparison coverage plus richer file/index metadata."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-after-live-qmd-harness-pass",
-      "lastRunAt": "2026-04-10T11:15:00Z",
-      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new live qmd harness plus the remaining real-metadata gaps."
+      "status": "durable-memory-reconciled-after-update-and-status-metadata-pass",
+      "lastRunAt": "2026-04-10T11:54:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the new `update` command, persisted scan summaries, and remaining comparison gaps."
     },
     "testingReview": {
-      "status": "reviewed-live-qmd-harness-and-parity-contracts",
-      "lastRunAt": "2026-04-10T11:15:00Z",
-      "currentObjective": "Keep `make check` green, extend live qmd comparisons to `search` / `get` / `ls`, and replace placeholder lifecycle/index/model/device fields with real backing data as the registry grows."
+      "status": "reviewed-update-path-and-registry-backed-status-metadata",
+      "lastRunAt": "2026-04-10T11:54:00Z",
+      "currentObjective": "Keep `make check` green, extend live qmd comparisons to `search` / `get` / `ls`, and widen lifecycle coverage as richer metadata lands behind `update`."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-live-qmd-contract-tests",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `get` and `ls`, qmd-like `multi-get --md` headings/title/truncation blocks, human-readable `status` plus explicit `--json` with collection health/index placeholders and explicit index/model/device sections, and live qmd side-by-side integration tests for `multi-get --md` plus `status` on the deterministic fixture corpus. The main remaining parity blockers are broader live comparison coverage, real persistent file/index metadata behind the placeholder sections, broader corpus evidence, and the unimplemented `query` / `vsearch` / `update` / `embed` / `cleanup` commands."
+    "overall": "partial-fixture-backed-reviewed-with-live-qmd-contract-tests-and-runnable-update",
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `get` and `ls`, qmd-like `multi-get --md` headings/title/truncation blocks, human-readable `status` plus explicit `--json` with registry-backed scan summaries, and live qmd side-by-side integration tests for `multi-get --md` plus `status` on the deterministic fixture corpus. The main remaining parity blockers are broader live comparison coverage, richer per-file/persistent index metadata behind the coarse scan summaries, broader corpus evidence, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T11:15:00Z"
+  "lastUpdated": "2026-04-10T11:54:00Z"
 }

@@ -3,7 +3,13 @@
     {
       "name": "sq-fixtures",
       "root": "fixtures/corpus",
-      "display_root": "."
+      "display_root": ".",
+      "scan": {
+        "document_count": 2,
+        "total_lines": 11,
+        "latest_modified_unix_seconds": 1775796529,
+        "last_scanned_unix_seconds": 1775822076
+      }
     }
   ]
 }
