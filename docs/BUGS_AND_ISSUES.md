@@ -34,15 +34,27 @@
 
 - **Issue**: `search` output parity is still incomplete.
   - **Impact**: Agents or users expecting qmd's `search --json` contract still cannot treat smart-query as a drop-in replacement yet, even though the fixture top hit is now much closer and more fully locked.
-  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. The lexical path now also collapses same-document hits to one best document hit and prefers the strongest matched-term coverage for multi-term queries, which fixed the obvious broader-query drift where weaker partial matches leaked into results. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and six additional single-result queries on the new four-file expanded parity corpus. Remaining drift is now explicit expanded-corpus multi-document ordering, starting with `snippet`, plus some second-decimal score stability rather than the basic JSON score schema.
+  - **Evidence**: smart-query `search` now defaults to human-readable hit blocks and its `--json` path emits qmd-style `docid`, `file`, `title`, exact qmd-like snippet text, a qmd-like normalized `score`, and a heuristic `score_percent` while preserving `source`, `raw_score`, `hit_source`, and `raw_snippet`. The lexical path now also collapses same-document hits to one best document hit, prefers the strongest matched-term coverage for multi-term queries, prefers earlier matching lines before path order when equal-score document hits still tie, canonicalizes simple plural query variants to the same runnable lexical term root as their singular forms, and now anchors canonical-only inflection matches at the document start when the exact query form never appears in that document. Live qmd-backed tests now lock both the trust-query top hit and the two-hit `line mapping` fixture results by docid, qmd URI path, title, exact snippet text, current fixture ordering, default-output score percents within a one-point tolerance, JSON score drift within 0.01 on the tiny fixture corpus, ten expanded-corpus queries on the new four-file parity corpus, and the explicit expanded-corpus `snippet`, `registries`, `matters`, and `summary` cases. Remaining drift is now mostly second-decimal score stability plus broader inflection/snippet-selection coverage beyond those locked cases rather than the basic JSON score schema.
   - **Status**: open
-  - **Next action**: widen the live comparison coverage from the new expanded single-result queries into harder multi-document ordering and score-stability cases.
+  - **Next action**: widen the live comparison coverage from the locked `snippet`, `registries`, `matters`, and `summary` cases into harder inflection/snippet-selection and score-stability cases.
 
 - **Issue**: Expanded-corpus `search snippet` ordering still diverges from live qmd.
-  - **Impact**: smart-query now returns the same two relevant documents as qmd for at least one broader-corpus multi-document query, but not in qmd's observed order, so parity claims for broader ranking are still incomplete.
-  - **Evidence**: Fresh manual parity probing on 2026-04-10 against a temporary four-file collection found `smart-query search snippet --collection <temp> --json` returned `release-checklist.md` then `search-playbook.md`, while `qmd search snippet <temp> --json` returned `search-playbook.md` then `release-checklist.md`.
-  - **Status**: open
-  - **Next action**: turn this concrete drift into a live side-by-side regression test, then decide whether the fix belongs in tie-breaking, score normalization, or snippet-hit selection.
+  - **Impact**: This was the first explicit broader-corpus multi-document ordering mismatch and is now resolved, which lowers the main ordering risk from “known concrete drift” to “find the next broader-corpus drift.”
+  - **Evidence**: Resolved on 2026-04-10 by changing equal-score cross-document tie-breaking to prefer earlier matching lines before path order, adding a focused core regression, and widening the live qmd side-by-side harness so the expanded-corpus `snippet` query now matches qmd in-order.
+  - **Status**: resolved
+  - **Next action**: keep the new regression green and probe for the next expanded-corpus ordering mismatch beyond `snippet`.
+
+- **Issue**: Expanded-corpus plural query variants could miss obvious qmd results.
+  - **Impact**: Queries like `registries` could previously return nothing in smart-query even though live qmd still surfaced `registry` hits, which made broader-corpus lexical parity weaker than it looked from exact-form probes.
+  - **Evidence**: Resolved on 2026-04-10 by canonicalizing simple plural query variants to the same runnable lexical term root as their singular forms during both retrieval and qmd-like display-score estimation, adding focused core and CLI regressions, and widening the live qmd side-by-side harness so the expanded-corpus `registries` query now matches qmd's exact hit contract.
+  - **Status**: resolved
+  - **Next action**: keep the new regression green and probe for harder inflection/snippet-selection drift such as `matters` and `summary`.
+
+- **Issue**: Canonical-only expanded-corpus inflection matches anchored the wrong snippet line.
+  - **Impact**: Queries like `matters` and `summary` could return the right document but still show the wrong qmd-like snippet anchor, which made inflection parity look better than it really was.
+  - **Evidence**: Resolved on 2026-04-10 by detecting when a document only matches through singular/plural canonicalization, anchoring the compatibility hit at the document start in that case, updating the focused core regression expectations, and widening the live qmd side-by-side harness so the expanded-corpus `matters` and `summary` queries now match qmd's exact hit contract.
+  - **Status**: resolved
+  - **Next action**: keep the new regression green and probe for broader canonical-only inflection cases plus remaining score drift.
 
 - **Issue**: The current runnable retrieval slice is fixture-only and line-based.
   - **Impact**: Retrieval trust is improving, but parity claims are still narrow because there is no persistent index and no broader-corpus behavior yet.
@@ -51,10 +63,10 @@
   - **Next action**: add broader multi-document and lifecycle/output cases on top of the expanded corpus, then decide the next chunking step before hybrid retrieval lands.
 
 - **Issue**: Side-by-side qmd compatibility coverage is still partial.
-  - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a two-file fixture corpus and the current live harness is still stricter for some commands than others.
-  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, default-output score percents, and JSON score drift within 0.01 on the original fixture corpus, plus six additional single-result queries on the new four-file expanded parity corpus. There is still no benchmark corpus, and broader multi-document ordering parity is still not locked.
+  - **Impact**: “match or beat QMD” is more testable now, but parity evidence is still trapped in a small fixture corpus and the current live harness is still stricter for some commands than others.
+  - **Evidence**: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now runs live qmd-backed comparisons for `search`, `get`, `ls`, `multi-get --md`, and `status`. `get` and `ls` are exact fixture-corpus comparisons, while `search` now locks the trust-query top hit plus both `line mapping` hits by docid/path/title/snippet contract, current fixture ordering, default-output score percents, and JSON score drift within 0.01 on the original fixture corpus, plus ten expanded-corpus queries on the new four-file parity corpus, including the explicit multi-document `snippet` ordering case plus the explicit `registries`, `matters`, and `summary` inflection/snippet-selection cases. There is still no benchmark corpus, and broader inflection/snippet-selection plus multi-document ordering parity is still only partially locked.
   - **Status**: open
-  - **Next action**: keep the new expanded-corpus search harness green and widen it again into multi-document ordering coverage.
+  - **Next action**: keep the new expanded-corpus search harness green and widen it again into additional inflection/snippet-selection and multi-document ordering coverage.
 
 - **Issue**: The corpus loader still eagerly scans the filesystem on each command.
   - **Impact**: Larger corpora will still be slow, and unscoped loads remain more brittle than a real ingestion/index boundary.

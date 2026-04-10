@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-aggregate-registry-health-status-summary-and-glob-safe-collection-loading
+- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-and-canonical-fallback-snippet-parity-aggregate-registry-health-status-summary-and-glob-safe-collection-loading
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -38,7 +38,10 @@
   - Whole-registry `status` now also performs those live freshness checks for every registered collection with snapshot metadata, so non-selected collections can surface drift or live-check failures too.
   - Whole-registry `status` should also emit a top-level aggregate `registry` summary in both human and `--json` output so registry health is visible even when no single collection is selected.
   - Runnable lexical `search` now collapses same-document matches to one best document hit and prefers the strongest matched-term coverage for multi-term queries before keeping weaker partial matches.
-  - The live qmd harness now also covers six additional single-result `search` queries on a new four-file expanded parity corpus under `fixtures/corpus-expanded`.
+  - Equal-score cross-document lexical ties now prefer the earlier matching line before path order, which matches live qmd on the explicit expanded-corpus `snippet` query without regressing the earlier `line mapping` ordering contract.
+  - Simple plural query variants now canonicalize onto the same runnable lexical term as their singular forms during both retrieval and qmd-like display-score estimation, which fixes the explicit expanded-corpus `registries` miss and improves broader probes like `matters` and `summary`.
+  - When a document only matches through singular/plural canonicalization and never contains the exact query form, the runnable lexical slice should anchor that compatibility hit at the document start instead of pretending the canonicalized body line was the exact qmd-like snippet anchor.
+  - The live qmd harness now also covers ten expanded-corpus `search` queries on the four-file parity corpus under `fixtures/corpus-expanded`, including the explicit multi-document `snippet` ordering case plus the explicit `registries`, `matters`, and `summary` inflection/snippet-selection cases.
   - Collection-backed loads now apply the registered glob before UTF-8 reads, so ignored non-matching files do not break mixed-corpus `*.md` collections.
 - decisions:
   - Project name is `smart-query`.
@@ -63,6 +66,9 @@
   - Live qmd integration tests must serialize qmd access because qmd mutates shared global collection/index state and parallel test execution otherwise causes false failures.
   - `search` should keep both a qmd-like human-default path and a qmd-style `--json` structured path without hiding raw retrieval evidence; the structured payload should now use qmd-like normalized `score`, preserve raw lexical evidence separately as `raw_score`, and keep `score_percent` as the human-display-oriented helper while the remaining parity work moves to broader query coverage and minor second-decimal drift.
   - The current compatibility-first lexical slice should also keep one best hit per document and prefer stronger matched-term coverage for multi-term queries, because the broader qmd parity corpus does not treat weaker partial matches as equally eligible results.
+  - When equal-score document hits still tie after that coverage filtering, the current compatibility-first lexical slice should prefer the earlier matching line before path order, because the broader qmd parity corpus now shows that behavior on the explicit `snippet` case.
+  - The runnable lexical slice should also canonicalize simple plural query variants to the same term root as their singular forms, because the broader qmd parity corpus now shows that forms like `registries` should still land on `registry` results instead of going missing entirely.
+  - When a document only matches through that canonicalization and the exact query form never appears in the document, the compatibility-first lexical slice should anchor the qmd-like hit at the document start, because the broader qmd parity corpus now shows that behavior on the explicit `matters` and `summary` cases.
 - artifacts_written:
   - Cargo.toml
   - Cargo.lock
@@ -104,7 +110,7 @@
   - none immediate
 - next_command: "cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && python3 - <<'PY'
 import json, os, shutil, subprocess, tempfile, time
-repo=os.getcwd(); bin_path=os.path.join(repo,'target','debug','smart-query'); query='snippet'
+repo=os.getcwd(); bin_path=os.path.join(repo,'target','debug','smart-query'); queries=['snippet','registry','registries','matter','matters','summary','summaries']
 with tempfile.TemporaryDirectory() as td:
     os.makedirs(os.path.join(td,'fixtures','corpus'), exist_ok=True)
     for name in os.listdir(os.path.join(repo,'fixtures','corpus-expanded')):
@@ -115,15 +121,16 @@ with tempfile.TemporaryDirectory() as td:
         json.dump({'collections':[{'name':cname,'root':'fixtures/corpus','display_root':'.'}]}, f); f.write('\\n')
     subprocess.run(['qmd','collection','add','fixtures/corpus','--name',cname,'--glob','*.md'], cwd=td, check=True)
     subprocess.run(['qmd','update',cname], cwd=td, check=True)
-    subprocess.run([bin_path,'search',query,'--collection',cname,'--json'], cwd=td, check=True)
-    subprocess.run(['qmd','search',query,cname,'--json'], cwd=td, check=True)
+    for query in queries:
+        subprocess.run([bin_path,'search',query,'--collection',cname,'--json'], cwd=td, check=True)
+        subprocess.run(['qmd','search',query,cname,'--json'], cwd=td, check=True)
     subprocess.run(['qmd','collection','remove',cname], cwd=td, check=True)
 PY"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata, selected-collection freshness checks, whole-registry per-collection freshness/error rendering, a top-level aggregate registry-health summary in human and `--json` status output, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, new best-hit-per-document plus strongest-query-coverage filtering on the runnable lexical slice, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the new expanded four-file parity corpus.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata, selected-collection freshness checks, whole-registry per-collection freshness/error rendering, a top-level aggregate registry-health summary in human and `--json` status output, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, new best-hit-per-document plus strongest-query-coverage filtering on the runnable lexical slice, simple plural-query canonicalization on the runnable lexical slice, canonical-only fallback-snippet anchoring on the runnable lexical slice, the expanded-corpus `snippet` ordering case fixed via earlier-line tie-breaking, the explicit expanded-corpus `registries` miss fixed via plural-query canonicalization, the explicit expanded-corpus `matters` and `summary` snippet-anchor drift fixed via canonical-only document-start fallback behavior, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP
@@ -134,7 +141,7 @@ Rust quality gates remain green, the fixture-backed retrieval slice now has runn
 - how closely smart-query should keep matching qmd's `multi-get --md` block formatting beyond the new live key-contract comparison test
 - how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer behind the new placeholders
 - whether smart-query should keep its extra line-suffixed glob behavior for `multi-get` or align more strictly with qmd's current glob semantics
-- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around broader multi-document ordering, the explicit `snippet` ordering drift, second-decimal stability on expanded queries, and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
+- how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around broader inflection and snippet-selection behavior beyond the now-fixed `snippet`, `registries`, `matters`, and `summary` cases, second-decimal stability on expanded queries, and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
 
 ## Decision needed
 - none right now

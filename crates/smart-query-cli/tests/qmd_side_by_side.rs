@@ -190,11 +190,15 @@ fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String>
 
     for query in [
         "deterministic corpus",
+        "snippet",
         "snippet stability",
         "registry health",
         "health",
         "aggregate registry health",
         "snapshot drift",
+        "registries",
+        "matters",
+        "summary",
     ] {
         let smart_query_output = run_smart_query(
             harness.path(),

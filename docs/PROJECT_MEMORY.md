@@ -24,8 +24,8 @@ Deliver a trustworthy local-first retrieval engine with strong lexical and vecto
 The project is past scaffold-only status. The current state is a live, fixture-backed lexical retrieval slice with working Rust quality gates, a real on-disk collection registry, registry-backed qmd-style addressing on the runnable command subset, persisted per-file metadata snapshots behind `update`, real collection-glob filtering, freshness-aware lifecycle/index-health metadata in `status --collection <name>` and `ls --json`, whole-registry per-collection drift/error rendering, and a top-level aggregate registry-health summary in `status` human and `--json` output.
 
 ## Current focus
-1. Broaden side-by-side qmd compatibility evidence from the tiny original fixture corpus into the new expanded four-file parity corpus and then into harder multi-document ordering cases.
-2. Keep the newer best-hit-per-document / strongest-query-coverage search behavior green while the remaining multi-document ordering and score drift gets tightened.
+1. Broaden side-by-side qmd compatibility evidence from the tiny original fixture corpus into the new expanded four-file parity corpus and then into harder inflection, snippet-selection, and score-stability cases.
+2. Keep the newer best-hit-per-document / strongest-query-coverage search behavior, simple plural canonicalization, and canonical-only fallback-snippet behavior green while the remaining score drift gets tightened.
 3. Keep the new aggregate registry-health summary and JSON contract green as lifecycle metadata gets richer.
 
 ## Initial implementation priorities
@@ -51,4 +51,4 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - no silent regressions in result formatting or query quality
 
 ## Current next milestone
-Turn the fixture-backed lexical slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, whole-registry per-collection freshness/error reporting, the new aggregate registry-health summary, the newer qmd-style `search` score/docid/snippet contract, and the new best-hit-per-document / strongest-query-coverage search behavior into a broader partial parity layer with stronger side-by-side comparison evidence on a less tiny corpus.
+Turn the fixture-backed lexical slice with registered collection lifecycle/addressing, persisted per-file metadata, glob-aware collection loading, freshness-aware `status` / `ls --json` lifecycle metadata, whole-registry per-collection freshness/error reporting, the new aggregate registry-health summary, the newer qmd-style `search` score/docid/snippet contract, the new best-hit-per-document / strongest-query-coverage search behavior, and canonical-only fallback-snippet behavior into a broader partial parity layer with stronger side-by-side comparison evidence on a less tiny corpus.

@@ -3,15 +3,15 @@
 ## NOW
 1. **Tighten `search` parity on the runnable subset**
    - `search` now defaults to qmd-like human result blocks, emits qmd-style `docid`, `file`, `title`, and exact qmd-like contextual `snippet` headers/body in `--json`, exposes a qmd-like normalized JSON `score`, and preserves trust/debug fields as `raw_score`, `source`, `hit_source`, `raw_snippet`, and `score_percent`.
-   - The runnable lexical path now collapses same-document line matches to one best document hit and prefers the strongest matched-term coverage for multi-term queries, which fixed the obvious broader-query drift where smart-query returned extra weaker partial matches.
-   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits plus their current tied-hit ordering, default-output score-percent drift within a tight tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and six additional single-result queries on a new four-file expanded parity corpus.
-   - The next concrete `search` drift is broader multi-document ordering plus any remaining second-decimal stability drift versus live qmd on the expanded corpus.
-   - The first explicit ordering mismatch to lock next is query `snippet`, where smart-query returns `release-checklist.md` before `search-playbook.md` and live qmd returns the reverse order.
-   - Keep the corrected line-mapping smoke fixture, the new best-hit-per-document / strongest-coverage regressions, and the expanded-corpus live qmd contract green while this contract tightens.
+   - The runnable lexical path now collapses same-document line matches to one best document hit, prefers the strongest matched-term coverage for multi-term queries, prefers earlier matching lines before path order when equal-score document hits tie, and now canonicalizes simple plural query variants like `registries` → `registry`, `summaries` → `summary`, and `matters` → `matter`.
+   - The live qmd side-by-side harness now covers the trust top-hit contract, both `line mapping` hits plus their current tied-hit ordering, default-output score-percent drift within a tight tolerance, JSON score drift within 0.01 on the tiny fixture corpus, and ten expanded-corpus `search` queries on the four-file parity corpus, including the explicit multi-document `snippet` ordering case plus the `registries`, `matters`, and `summary` inflection/snippet-selection cases.
+   - The explicit expanded-corpus `snippet` ordering drift is now fixed by preferring earlier matching lines before path order when equal-score document hits tie, the explicit plural-variant `registries` miss is now fixed by canonical query-term matching on the runnable lexical slice, and canonical-only inflection matches now anchor their qmd-like snippet at the document start when the exact query form never appears in that document.
+   - The next concrete `search` drift is remaining second-decimal score stability versus live qmd on the expanded corpus, plus any broader inflection/snippet-selection cases beyond the now-locked `registries`, `matters`, and `summary` probes.
+   - Keep the corrected line-mapping smoke fixture, the new best-hit-per-document / strongest-coverage regressions, the earlier-line tie-break regression, the plural-variant regressions, the new canonical-only fallback-snippet behavior, and the expanded-corpus live qmd contract green while this contract tightens.
 
 2. **Expand parity evidence beyond the two-file fixture corpus**
    - A new four-file expanded parity corpus now exists for broader `search` comparisons (`memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`).
-   - The next gap is broader regression coverage for multi-document ordering, path formatting, line mapping, and glob-style `multi-get` behavior on something larger than the tiny original fixture set.
+   - The next gap is broader regression coverage for inflection handling, multi-document ordering, snippet selection, score calibration, path formatting, line mapping, and glob-style `multi-get` behavior on something larger than the tiny original fixture set.
    - Keep the new mixed-corpus collection-loading regression green so registered `*.md` collections do not regress on ignored binary files while the corpus broadens.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.
 

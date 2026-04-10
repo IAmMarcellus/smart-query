@@ -457,8 +457,18 @@ fn display_tokens(input: &str) -> Vec<String> {
     input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| !term.is_empty())
-        .map(|term| term.to_lowercase())
+        .map(|term| canonicalize_search_term(&term.to_lowercase()))
         .collect()
+}
+
+fn canonicalize_search_term(term: &str) -> String {
+    if term.len() > 3 && term.ends_with("ies") {
+        format!("{}y", &term[..term.len() - 3])
+    } else if term.len() > 3 && term.ends_with('s') && !term.ends_with("ss") {
+        term[..term.len() - 1].to_owned()
+    } else {
+        term.to_owned()
+    }
 }
 
 fn bm25ish_term_score(
@@ -496,7 +506,7 @@ fn normalize_display_score(bm25_score: f32, query_term_count: usize) -> f32 {
     }
 
     let transformed_score = bm25_score.powf(0.4);
-    let baseline = 0.118 + (query_term_count.saturating_sub(1) as f32 * 0.009);
+    let baseline = 0.113 + (query_term_count.saturating_sub(1) as f32 * 0.009);
 
     (transformed_score / (transformed_score + baseline)).clamp(0.0, 1.0)
 }
@@ -2354,19 +2364,57 @@ mod tests {
         );
         assert_eq!(
             estimate_search_score("line mapping", &documents, &documents[0]),
-            0.84
+            0.85
         );
         assert_eq!(
             estimate_search_score("line mapping", &documents, &documents[1]),
-            0.84
+            0.85
         );
         assert_eq!(
             estimate_search_score("trustworthy retrieval", &documents, &documents[0]),
             0.9
         );
         assert_eq!(score_percent_from_score(0.88), 88);
-        assert_eq!(score_percent_from_score(0.84), 84);
+        assert_eq!(score_percent_from_score(0.85), 85);
         assert_eq!(score_percent_from_score(0.9), 90);
+    }
+
+    #[test]
+    fn score_heuristic_matches_simple_plural_query_variants() {
+        let documents = vec![
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/memory-notes.md",
+                "memory-notes.md",
+                "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/search-playbook.md",
+                "search-playbook.md",
+                "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\nBroader query coverage matters for side by side parity.\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/registry-health.md",
+                "registry-health.md",
+                "# Registry Health\n\nAggregate registry health summaries should stay honest.\nSnapshot drift must remain visible in status output.\n",
+            ),
+        ];
+
+        assert_eq!(
+            estimate_search_score("matter", &documents, &documents[0]),
+            estimate_search_score("matters", &documents, &documents[0])
+        );
+        assert_eq!(
+            estimate_search_score("matter", &documents, &documents[1]),
+            estimate_search_score("matters", &documents, &documents[1])
+        );
+        assert_eq!(
+            estimate_search_score("registry", &documents, &documents[2]),
+            estimate_search_score("registries", &documents, &documents[2])
+        );
+        assert_eq!(
+            estimate_search_score("summary", &documents, &documents[2]),
+            estimate_search_score("summaries", &documents, &documents[2])
+        );
     }
 
     #[test]

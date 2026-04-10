@@ -1,13 +1,13 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-aggregate-registry-health-status-summary-and-glob-safe-collection-loading",
+  "currentStage": "fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-and-canonical-fallback-snippet-parity-aggregate-registry-health-status-summary-and-glob-safe-collection-loading",
   "currentFocus": [
-    "Broaden `search` parity from the original fixture queries into harder explicit multi-document ordering cases on the expanded four-file parity corpus, starting with `snippet`",
-    "Keep the new best-hit-per-document and strongest-query-coverage search behavior green while remaining score drift tightens",
-    "Keep the aggregate registry-health summary and JSON contract green as lifecycle metadata gets richer, and keep the new glob-safe collection-loading path green on mixed corpora"
+    "Broaden `search` parity from the original fixture queries into harder expanded-corpus inflection, snippet-selection, and score-stability cases now that `snippet`, `registries`, `matters`, and `summary` hit contracts are locked.",
+    "Keep the best-hit-per-document, strongest-query-coverage, simple plural canonicalization, and canonical-only fallback-snippet behavior green while expanded-corpus score drift tightens.",
+    "Keep the aggregate registry-health summary and JSON contract green as lifecycle metadata gets richer, and keep the glob-safe collection-loading path green on mixed corpora."
   ],
-  "nextPriority": "Keep `make check` green while locking the explicit expanded-corpus `snippet` ordering drift and preserving the new glob-safe collection-loading behavior on mixed corpora.",
+  "nextPriority": "Keep `make check` green while tightening expanded-corpus qmd-like score calibration for single-term inflection queries without regressing the now-locked hit/snippet contracts.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -16,24 +16,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "green-foundation-with-expanded-corpus-search-parity-aggregate-registry-health-status-summary-and-glob-safe-collection-loading",
-      "lastRunAt": "2026-04-10T18:10:00Z",
-      "currentObjective": "Widen expanded-corpus search parity into harder multi-document ordering without regressing the registry summary, strongest-coverage filtering, or the new glob-safe mixed-corpus collection loading."
+      "status": "green-foundation-with-expanded-corpus-search-parity-canonical-fallback-snippet-behavior-aggregate-registry-health-status-summary-and-glob-safe-collection-loading",
+      "lastRunAt": "2026-04-10T18:23:00Z",
+      "currentObjective": "Widen expanded-corpus search parity into score-stability and any broader inflection/snippet-selection cases without regressing the registry summary, strongest-coverage filtering, plural-query canonicalization, canonical-only fallback-snippet behavior, or the glob-safe mixed-corpus collection loading."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-after-expanded-corpus-ordering-review-and-glob-safe-collection-loading-fix",
-      "lastRunAt": "2026-04-10T18:10:00Z",
-      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the explicit `snippet` ordering gap and the new glob-safe collection-loading behavior."
+      "status": "durable-memory-reconciled-after-expanded-corpus-canonical-fallback-snippet-review",
+      "lastRunAt": "2026-04-10T18:23:00Z",
+      "currentObjective": "Keep canonical memory, parity notes, backlog, and machine state aligned with the now-locked `snippet`, `registries`, `matters`, and `summary` cases and the remaining score-calibration work."
     },
     "testingReview": {
-      "status": "reviewed-expanded-corpus-search-ordering-and-glob-safe-collection-loading",
-      "lastRunAt": "2026-04-10T18:10:00Z",
-      "currentObjective": "Keep `make check` green, preserve the aggregate registry summary and whole-registry freshness behavior, keep mixed-corpus collection loads safe under registered globs, and widen parity coverage from expanded single-result queries into explicit multi-document ordering evidence."
+      "status": "reviewed-expanded-corpus-search-snippet-selection-and-score-drift",
+      "lastRunAt": "2026-04-10T18:23:00Z",
+      "currentObjective": "Keep `make check` green, preserve the aggregate registry summary and whole-registry freshness behavior, keep mixed-corpus collection loads safe under registered globs, and tighten the remaining expanded-corpus score drift after locking the canonical-only snippet-anchor cases."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-expanded-corpus-live-qmd-search-contracts-best-hit-per-document-filtering-aggregate-registry-health-status-metadata-human-default-search-blocks-and-glob-safe-collection-loading",
-    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, stored collection glob scope, selected-collection snapshot-vs-live freshness checks in `status` and `ls --json`, whole-registry per-collection freshness/error rendering for snapshot-backed collections, a top-level aggregate `registry` summary in `status` human and `--json` output, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score`, preserved `raw_score`, structured `score_percent`, best-hit-per-document collapse, strongest-query-coverage filtering for multi-term queries, and collection-backed glob filtering that now skips ignored non-matching files before UTF-8 reads on mixed corpora. Live qmd side-by-side integration tests still cover `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus. Search parity evidence now covers the trust query, the two-hit `line mapping` query at the exact hit-payload and ordering level, default score-percent behavior, JSON score drift within 0.01 on the original fixture corpus, and six additional single-result queries on the expanded corpus, while the main remaining parity blockers are explicit multi-document ordering drift starting with `snippet`, the absent benchmark harness, the lack of real persistent index/model/device backing, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
+    "overall": "partial-fixture-backed-reviewed-with-expanded-corpus-live-qmd-search-contracts-canonical-fallback-snippet-behavior-best-hit-per-document-filtering-aggregate-registry-health-status-metadata-human-default-search-blocks-and-glob-safe-collection-loading",
+    "notes": "smart-query has a green Rust workspace, recursive text loading, runnable `search` / `get` / `multi-get` / `collection` / `ls` / `status` / `update`, registered-collection lifecycle commands, registry-backed qmd-style URI compatibility on the current corpus, qmd-like human-default output for `search`, `get`, `ls`, and `status`, qmd-like `multi-get --md` headings/title/truncation blocks, persisted collection scan summaries plus per-file metadata behind `update`, stored collection glob scope, selected-collection snapshot-vs-live freshness checks in `status` and `ls --json`, whole-registry per-collection freshness/error rendering for snapshot-backed collections, a top-level aggregate `registry` summary in `status` human and `--json` output, qmd-style `search` `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score`, preserved `raw_score`, structured `score_percent`, best-hit-per-document collapse, strongest-query-coverage filtering for multi-term queries, simple plural-query canonicalization, canonical-only document-start fallback snippet anchoring when the exact query form never appears in a matched document, and collection-backed glob filtering that now skips ignored non-matching files before UTF-8 reads on mixed corpora. Live qmd side-by-side integration tests still cover `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus. Search parity evidence now covers the trust query, the two-hit `line mapping` query at the exact hit-payload and ordering level, default score-percent behavior, JSON score drift within 0.01 on the original fixture corpus, and ten expanded-corpus queries on the broader corpus, including the explicit `snippet`, `registries`, `matters`, and `summary` cases. The main remaining parity blockers are expanded-corpus second-decimal score drift, the absent benchmark harness, the lack of real persistent index/model/device backing, and the unimplemented `query` / `vsearch` / `embed` / `cleanup` commands."
   },
-  "lastUpdated": "2026-04-10T18:10:00Z"
+  "lastUpdated": "2026-04-10T18:23:00Z"
 }

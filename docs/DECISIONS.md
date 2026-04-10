@@ -94,3 +94,13 @@
 - The compatibility-first lexical slice should not emit multiple same-document hits when qmd would surface one best document hit.
 - When multiple documents match a multi-term query, the current runnable subset should prefer documents with the strongest matched-term coverage before keeping weaker partial matches.
 - This keeps raw retrieval honest while narrowing the broader-query parity gap without pretending the direct-scan lexical path is already a full qmd clone.
+
+## 2026-04-10 — Equal-score cross-document lexical ties should prefer earlier matching lines before path order
+- The broader expanded-corpus qmd parity pass now shows at least one real cross-document tie case where qmd prefers the document whose best evidence appears earlier in the file.
+- smart-query should therefore break equal-score cross-document ties by earlier matching line before falling back to path order.
+- This keeps the current deterministic lexical slice closer to live qmd without inventing a more complex ranker too early.
+
+## 2026-04-10 — Canonical-only inflection matches should anchor compatibility snippets at the document start
+- The broader expanded-corpus qmd parity pass now shows real cases like `matters` and `summary` where qmd still returns the right document after singular/plural normalization, but anchors the visible snippet at the document start when the exact query form never appears in that document.
+- smart-query should therefore treat “canonical-only” matches as a document-level compatibility fallback, not as proof that the canonicalized body line was the exact qmd-like snippet anchor.
+- This keeps the current deterministic lexical slice closer to live qmd on the expanded corpus while preserving the simpler line-based retrieval internals for now.

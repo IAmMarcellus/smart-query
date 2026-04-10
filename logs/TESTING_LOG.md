@@ -140,3 +140,10 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Manual mixed-corpus probe result: `smart-query ls --collection sq-fixtures` returned only `qmd://sq-fixtures/note.md` and no longer failed on an ignored `blob.bin` file under the same root.
   - Manual expanded-corpus parity probe result: query `snippet` still returns the same two documents as qmd, but in the opposite order. smart-query returned `release-checklist.md` then `search-playbook.md`; qmd returned `search-playbook.md` then `release-checklist.md`.
   - No project-native benchmark harness exists yet in smart-query, so there was still no benchmark run to execute this pass.
+- Testing/review follow-up (18:23 UTC):
+  - Probed expanded-corpus live qmd behavior for `snippet`, `registry`, `registries`, `matter`, `matters`, `summary`, and `summaries` on a temporary copied collection.
+  - Fresh parity finding: the next real hit-contract drift after the earlier `snippet` and `registries` fixes was canonical-only snippet anchoring. qmd still surfaced the right documents for `matters` and `summary`, but anchored the visible snippet at the document start when the exact query form never appeared in that document.
+  - Fixed that drift by tracking exact-vs-canonical query-term matches per document in `smart-query-core::retrieval` and anchoring canonical-only compatibility hits at line 1.
+  - Widened `search_expanded_corpus_matches_live_qmd_hit_contracts` so the live qmd harness now also locks `matters` and `summary` on the four-file expanded corpus.
+  - Re-ran `cargo test -p smart-query-core --lib retrieval::tests -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, and full `make check`; all passed and the workspace now reports 59 passing tests total.
+  - The main remaining expanded-corpus drift is now score calibration, not hit-contract selection, for single-term queries like `snippet`, `registry`, `registries`, `matter`, and `summary`.
