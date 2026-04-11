@@ -142,7 +142,7 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "git -C /home/marcellus/.openclaw/workspace add repos/memory-projects/smart-query/crates/smart-query-core/src/retrieval.rs repos/memory-projects/smart-query/crates/smart-query-cli/tests/qmd_side_by_side.rs repos/memory-projects/smart-query/docs/BUGS_AND_ISSUES.md repos/memory-projects/smart-query/docs/BUILD_QUALITY_NOTES.md repos/memory-projects/smart-query/docs/FEATURE_PARITY.md repos/memory-projects/smart-query/docs/PIPELINE_RUN.md repos/memory-projects/smart-query/docs/PROJECT_MEMORY.md repos/memory-projects/smart-query/docs/STATUS.md repos/memory-projects/smart-query/docs/TODO_PRIORITIZED.md repos/memory-projects/smart-query/logs/WORKLOG.md repos/memory-projects/smart-query/state/project_state.json && git -C /home/marcellus/.openclaw/workspace commit -m \"smart-query: tighten nested-path search parity\""
+- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts -- --nocapture"
 - bus_last_seq: none
 - bus_last_event_type: none
 

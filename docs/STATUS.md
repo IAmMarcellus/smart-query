@@ -1,13 +1,17 @@
 # Status - smart-query
 
 ## Done
+- Reconciled project memory and pipeline handoff on 2026-04-11 UTC:
+  - re-verified `cargo test --workspace --quiet` and `make check`; both passed, and the current green baseline remains 77 passing tests overall (`37 + 17 + 23`) with 17 live qmd side-by-side tests
+  - corrected stale continuity drift where a few review notes still described the latest green baseline as 76 tests / `37 + 17 + 22`
+  - refreshed `PIPELINE_RUN.md` so `next_command` no longer points at the already-landed `smart-query: tighten nested-path search parity` commit
 - Narrowed nested-path `search` parity again on 2026-04-11 UTC:
   - refined lexical retrieval so exact-form matches outrank canonical-only matches when choosing the best line inside a document, without disturbing cross-document qmd ordering
   - widened the nested-path live-qmd corpus from three to four hit-contract queries by locking `nested paths` alongside `path formatting`, `snippet anchors`, and `nested ordering`
   - documented the remaining host-local `qmd evidence` score wobble honestly: the expanded-corpus score harness now tracks that probe at `0.01` tolerance after seeing live qmd land at both `0.88` and `0.89` across harness contexts on this host
   - re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and `make check`; all passed, the previously incomplete combined verification now has a confirmed zero exit, and the workspace is green at 77 passing tests with 17 live qmd side-by-side tests
 - Re-ran the testing/review lane again on 2026-04-11 UTC:
-  - `cargo test --workspace --quiet` passed at 76 tests overall (`37 + 17 + 22`)
+  - `cargo test --workspace --quiet` passed at 77 tests overall (`37 + 17 + 23`)
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` passed again with all 17 live qmd side-by-side checks green
   - `make check` passed again, and the overlapping verification now waits on the qmd suite lock instead of drifting when runs overlap
   - `qmd --help` still confirms that the comparison target exposes `bench`, while a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness

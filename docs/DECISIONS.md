@@ -127,3 +127,8 @@
 - The third split extracted `get` wiring plus output rendering into a dedicated module while keeping the same gates green.
 - The fourth split extracted `status` wiring plus status registry/data/rendering helpers into `status.rs` while keeping the same gates green and reducing `main.rs` to 1806 lines.
 - The next maintainability pass should choose a similarly safe boundary for the remaining shared helpers or the oversized in-file CLI test surface before broader CLI surface growth lands.
+
+## 2026-04-11 — Exact-form line selection should stay document-local
+- When smart-query picks the best evidence line inside one matched document, exact-form hits should outrank canonical-only hits.
+- That preference should stay local to line choice inside the document, not become a global ranking boost across documents.
+- Cross-document ordering should keep following the qmd-like score, line, and path contract.

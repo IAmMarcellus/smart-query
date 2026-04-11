@@ -25,6 +25,7 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-10 review findings
+- A fresh verification during the memory-management pass kept the current green baseline at 77 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `23` core). The lingering `76` / `37 + 17 + 22` wording in a few review notes was stale continuity drift, not a regression.
 - One more worthwhile test-harness hardening landed on 2026-04-11: the live qmd suite now keeps a process-wide external lock for the full integration-test binary, not just an in-process mutex per test, because overlapping cargo processes were still able to perturb qmd's shared global state. A deliberate concurrent stress run with the full side-by-side suite beside `make check` now stays green.
 - The same hardening pass also exposed two honest local-qmd second-decimal variance cases: `memory` flips between `0.81` and `0.83` on this host while smart-query stays at `0.81`, and `qmd evidence` can land at `0.88` or `0.89` across harness contexts while smart-query stays at `0.89`, so those probes now use explicit `0.02` and `0.01` tolerances instead of pretending exact second-decimal parity is stable there.
 - The repository has a clean small-workspace shape: `smart-query-core` owns corpus/result/retrieval logic and `smart-query-cli` stays thin.
