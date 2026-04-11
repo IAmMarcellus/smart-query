@@ -143,3 +143,8 @@
 - When smart-query picks the best evidence line inside one matched document, exact-form hits should outrank canonical-only hits.
 - That preference should stay local to line choice inside the document, not become a global ranking boost across documents.
 - Cross-document ordering should keep following the qmd-like score, line, and path contract.
+
+## 2026-04-11 — Document-level exact query-token occurrence tie-breaking only belongs at the last cross-document fallback
+- When two documents already tie on qmd-like score, evidence line, and exact-form presence, smart-query should prefer the document with more exact query-token occurrences before falling back to path order.
+- That tie-break should only apply once both documents already have exact-form hits, so it closes the nested-path `remain stable` drift without reintroducing the earlier `path formatting` ordering regression.
+- Cross-document ordering should still stay primarily score, line, depth, and path driven outside that narrow fallback case.

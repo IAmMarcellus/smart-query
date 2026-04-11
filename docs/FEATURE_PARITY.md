@@ -9,16 +9,16 @@ Legend:
 
 ## Evidence gathered on 2026-04-11
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host.
-- The verified green baseline is now **93 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `26` core), and this run tightened one more real runnable parity gap instead of only documenting it.
+- The verified green baseline is now **94 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `27` core), and this run tightened one more real runnable parity gap instead of only documenting it.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1484 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1485 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
   - all **23** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
   - the **29** expanded-corpus exact-hit checks are green
   - the **29** expanded-corpus JSON-score probes are green within their explicit tolerances
-  - the **5** nested-path `search` hit-contract queries are green
+  - the **6** nested-path `search` hit-contract queries are green
   - recursive `qmd://<collection>/**/*.md` `multi-get --md` ordering and terminal-newline parity are still green
   - dedicated path-shape `multi-get --md` parity for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` is now green
   - single explicit `qmd://<collection>/<path>` `multi-get --md` targets now also match qmd's bare heading behavior on the nested-path corpus
@@ -26,6 +26,7 @@ Legend:
   - nested explicit `qmd://...,...` `multi-get --md` target lists that mix root and nested paths now also match qmd's full URI headings and caller-supplied order
   - comma-separated `multi-get --md` targets that mix a glob with an explicit qmd URI, such as `qmd://<collection>/*.md,qmd://<collection>/search-playbook.md`, now also match qmd's single-pattern no-match behavior instead of inventing smart-query-only list semantics
   - registered collection globs and `multi-get` target expansion now also share qmd-like literal-separator semantics, so single `*` no longer crosses path separators
+  - the nested-path `remain stable` query is now also green because equal-score exact-form documents only fall back to document-level exact query-token occurrence counts after score, line, and exact-form ties remain
 - The current score-watch picture is narrower and more explicit now:
   - `aggregate registry health` and `snapshot drift` are exact on the active parity corpus
   - `qmd evidence` remains an explicit **`0.01`** host-local tolerance case because live qmd can land at either `0.88` or `0.89` across harness contexts on this host
@@ -36,6 +37,7 @@ Legend:
 - Fresh live-qmd CLI evidence also confirms `qmd multi-get` is still a single-`<pattern>` surface. smart-query's repeated positional `multi-get` args remain a smart-query-only convenience, so they are not counted as parity evidence.
 - One more small contained honesty fix landed this pass: `smart-query-core::lexical_search` now rejects `SearchMode::Query` and `SearchMode::Vsearch` explicitly instead of silently treating them like plain lexical `search` requests.
 - One more small contained compatibility fix landed this pass too: shared qmd-like glob matching now uses literal-separator semantics, which closes the old overmatch where `nested/*.md` or `*/*.md` incorrectly included deeper descendants.
+- One more small contained search-ordering fix landed this pass too: equal-score exact-form documents on the same evidence line now fall back to document-level exact query-token occurrence counts before path order, which closes the nested-path `remain stable` drift without regressing the earlier `path formatting` case.
 - Architecture review follow-through this pass keeps the same practical guidance:
   - keep `main.rs` thin
   - only split `src/tests.rs` further if future CLI unit growth makes review materially worse
@@ -194,6 +196,6 @@ Legend:
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer the basic collection-pattern/update-command lifecycle surface, it is no longer search being JSON-only by default, it is no longer the basic search JSON score schema, it is no longer the obvious same-document/weak-partial-match search drift, it is no longer the mixed-corpus `*.md` plus ignored-binary crash on collection-backed loads, it is no longer the first explicit expanded-corpus `snippet` ordering drift, it is no longer the explicit canonical-only `matters` / `summary` snippet-anchor drift, it is no longer the broader expanded-corpus hit-contract uncertainty for `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, or `status output`, and it is no longer the mixed glob-plus-explicit comma-target `multi-get --md` gap. The next real gap is broader-corpus `multi-get --md` and path-formatting evidence plus the remaining smaller score-only drifts on probes like `health`, `matter`, `corpus`, and `memory`, alongside the still-missing persistent index/model/device backing behind the improved lifecycle/status surface.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer the basic collection-pattern/update-command lifecycle surface, it is no longer search being JSON-only by default, it is no longer the basic search JSON score schema, it is no longer the obvious same-document/weak-partial-match search drift, it is no longer the mixed-corpus `*.md` plus ignored-binary crash on collection-backed loads, it is no longer the first explicit expanded-corpus `snippet` ordering drift, it is no longer the explicit canonical-only `matters` / `summary` snippet-anchor drift, it is no longer the broader expanded-corpus hit-contract uncertainty for `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, or `status output`, and it is no longer the mixed glob-plus-explicit comma-target `multi-get --md` gap. The next real gap is broader-corpus `multi-get --md` and path-formatting evidence plus the remaining smaller score-only drifts on probes like `health`, `matter`, `corpus`, and `memory`, while keeping the new document-level exact-query-occurrence tie-break honest alongside the still-missing persistent index/model/device backing behind the improved lifecycle/status surface.
 - The latest architecture review updates that quality warning: parity progress is real, qmd target parsing is now shared in core instead of duplicated at the CLI boundary, shared corpus loading now lives in `corpus.rs`, single explicit `multi-get --md` qmd targets now follow live qmd's bare-heading behavior, unsupported non-lexical `SearchMode` values now fail explicitly at the lexical boundary instead of silently falling through, and the oversized in-file CLI unit tests now live in `src/tests.rs`, so the production `main.rs` command surface is no longer the structural bottleneck. If maintainability pressure returns, the lower-risk follow-up is splitting the isolated CLI unit-test surface by command area, not reworking production command wiring again immediately.
 - Collection lifecycle follow-through, search-output parity, update semantics, and broader-corpus comparison evidence should stay ahead of any stronger parity claims.

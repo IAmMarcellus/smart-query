@@ -34,6 +34,7 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
     for document in documents {
         let mut document_hits = Vec::new();
         let mut has_full_original_query_coverage = false;
+        let mut document_exact_occurrence_count = 0usize;
 
         for line_number in 1..=document.line_count() {
             let line = document.line_text(line_number)?;
@@ -46,21 +47,26 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
                 has_full_original_query_coverage = true;
             }
 
-            let Some(match_score) = lexical_line_score(&line, &query_terms) else {
-                continue;
-            };
+            if let Some(match_score) = lexical_line_score(&line, &query_terms) {
+                document_exact_occurrence_count +=
+                    exact_query_token_occurrences(&line, &query_terms);
+                document_hits.push(ScoredRawHit {
+                    matched_terms: match_score.matched_terms,
+                    exact_match_count: match_score.exact_match_count,
+                    document_exact_occurrence_count: 0,
+                    hit: RawHit::from_document(
+                        document,
+                        line_number,
+                        line_number,
+                        match_score.score,
+                        HitSource::Lexical,
+                    )?,
+                });
+            }
+        }
 
-            document_hits.push(ScoredRawHit {
-                matched_terms: match_score.matched_terms,
-                exact_match_count: match_score.exact_match_count,
-                hit: RawHit::from_document(
-                    document,
-                    line_number,
-                    line_number,
-                    match_score.score,
-                    HitSource::Lexical,
-                )?,
-            });
+        for scored_hit in &mut document_hits {
+            scored_hit.document_exact_occurrence_count = document_exact_occurrence_count;
         }
 
         if document_hits.is_empty() {
@@ -77,6 +83,7 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
             hits.push(ScoredRawHit {
                 matched_terms: best_fallback_hit.matched_terms,
                 exact_match_count: 0,
+                document_exact_occurrence_count: best_fallback_hit.document_exact_occurrence_count,
                 hit: RawHit::from_document(
                     document,
                     fallback_line,
@@ -100,6 +107,7 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
         hits.push(ScoredRawHit {
             matched_terms: best_fallback_hit.matched_terms,
             exact_match_count: 0,
+            document_exact_occurrence_count: best_fallback_hit.document_exact_occurrence_count,
             hit: RawHit::from_document(
                 document,
                 1,
@@ -205,6 +213,15 @@ fn compare_document_hits(left: &ScoredRawHit, right: &ScoredRawHit) -> Ordering 
                 Ordering::Equal
             }
         })
+        .then_with(|| {
+            if left.exact_match_count > 0 && right.exact_match_count > 0 {
+                right
+                    .document_exact_occurrence_count
+                    .cmp(&left.document_exact_occurrence_count)
+            } else {
+                Ordering::Equal
+            }
+        })
         .then_with(|| compare_hits(&left.hit, &right.hit))
 }
 
@@ -218,6 +235,7 @@ fn path_depth(path: &str) -> usize {
 struct LineMatchScore {
     score: f32,
     matched_terms: usize,
+    exact_occurrences: usize,
     exact_match_count: usize,
 }
 
@@ -232,6 +250,7 @@ struct ScoredRawHit {
     hit: RawHit,
     matched_terms: usize,
     exact_match_count: usize,
+    document_exact_occurrence_count: usize,
 }
 
 fn lexical_line_score(line: &str, query_terms: &[QueryTerm]) -> Option<LineMatchScore> {
@@ -267,6 +286,7 @@ fn lexical_line_score(line: &str, query_terms: &[QueryTerm]) -> Option<LineMatch
     Some(LineMatchScore {
         score: (matched_terms as f32 * 100.0) + (exact_occurrences as f32 * 10.0),
         matched_terms,
+        exact_occurrences,
         exact_match_count,
     })
 }
@@ -316,6 +336,24 @@ fn document_body_start_line(document: &TextDocument) -> Result<usize> {
     }
 
     Ok(1)
+}
+
+fn exact_query_token_occurrences(line: &str, query_terms: &[QueryTerm]) -> usize {
+    let raw_tokens = line
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|term| !term.is_empty())
+        .map(|term| term.to_lowercase())
+        .collect::<Vec<_>>();
+
+    query_terms
+        .iter()
+        .map(|term| {
+            raw_tokens
+                .iter()
+                .filter(|token| *token == &term.exact)
+                .count()
+        })
+        .sum()
 }
 
 fn normalized_terms(input: &str) -> Vec<String> {
@@ -735,6 +773,41 @@ mod tests {
         assert_eq!(hits.len(), 3);
         assert_eq!(hits[0].source.path, "fixtures/corpus/nested/guide.md");
         assert_eq!(hits[0].source.start_line, 3);
+        assert_eq!(hits[1].source.path, "fixtures/corpus/root-overview.md");
+        assert_eq!(hits[1].source.start_line, 4);
+        assert_eq!(
+            hits[2].source.path,
+            "fixtures/corpus/nested/deeper/ordering.md"
+        );
+        assert_eq!(hits[2].source.start_line, 4);
+    }
+
+    #[test]
+    fn lexical_search_prefers_documents_with_more_exact_query_occurrences_when_other_ties_hold() {
+        let documents = vec![
+            crate::TextDocument::new(
+                "fixtures/corpus/root-overview.md",
+                "# Root Overview\n\nPath formatting should survive qmd style migration.\nSnippet anchors should remain stable for direct hits.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/nested/guide.md",
+                "# Nested Guide\n\nNested path formatting should remain visible in qmd collection URIs.\nSnippet anchors should remain stable in nested paths.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/nested/deeper/ordering.md",
+                "# Ordering Notes\n\nNested ordering should prefer earlier matching lines before path order.\nSnippet anchors should remain stable for deeper matches.\n",
+            ),
+        ];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "remain stable").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 3);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/nested/guide.md");
+        assert_eq!(hits[0].source.start_line, 4);
         assert_eq!(hits[1].source.path, "fixtures/corpus/root-overview.md");
         assert_eq!(hits[1].source.start_line, 4);
         assert_eq!(

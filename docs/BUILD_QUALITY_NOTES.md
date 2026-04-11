@@ -26,18 +26,19 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
-- The current verified baseline is **93 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `26` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
+- The current verified baseline is **94 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `27` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
   - `crates/smart-query-cli/src/main.rs` is down to **145 lines** and is now mostly thin command orchestration
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1484 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1485 lines**
 - The main code-quality watch items are now narrower:
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
   - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
   - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
   - `expand_multi_get_targets` now preserves comma strings as a single pattern whenever any segment is a glob, which is the right compatibility boundary because live qmd treats `multi-get` as one `<pattern>` surface rather than a general comma-split parser for mixed glob and explicit target lists
+  - `compare_document_hits` now uses document-level exact query-token occurrence counts only as the last fallback for equal-score exact-form documents, which is the right narrow boundary because it closes the nested-path `remain stable` drift without regressing `path formatting`
   - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
 - Practical guidance for the next safe cycles:
   - keep `main.rs` thin
@@ -93,7 +94,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - The new aggregate `registry` summary is worth keeping too. It gives the registry-backed lifecycle path a stable top-level contract for coverage, snapshot-state buckets, and drift totals instead of hiding that state only inside collection blocks.
 - The earlier parser-duplication architecture risk is now resolved: qmd target parsing lives in shared `smart-query-core::ParsedTargetReference`, so `get_slice` and CLI `multi-get` no longer maintain separate parsing rules as the target-shape surface grows.
 - That maintainability pressure is now much lower in production code: `crates/smart-query-cli/src/main.rs` started this review cycle at 4007 lines, dropped through the helper-module splits, and is now down to 145 lines after the final extraction of the in-file CLI unit-test surface into `crates/smart-query-cli/src/tests.rs`. The main remaining watch item is the isolated test surface, not the production command file.
-- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 1799 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 1484 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
+- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 1799 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 1485 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
 - `load_text_documents` still eagerly walks the filesystem on every command, and unscoped loads still read every discovered file as UTF-8 text. The new collection-backed path is safer because it now skips non-matching files before UTF-8 reads, but the direct-scan architecture is still not a modern production retrieval boundary for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.
@@ -110,7 +111,7 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## Standards to add before implementation lands further
 - Add CLI integration tests that lock qmd-style addressing and output behavior, not just core helper behavior.
-- Keep the new side-by-side comparison coverage against local qmd for `search`, `get`, `multi-get`, `ls`, and `status`, then widen `search` coverage from the current trust-query plus `line mapping` hit-contract, ordering, default-score-percent checks, JSON-score checks, and the now-locked expanded-corpus `qmd evidence` / `aggregate registry` / `aggregate registry health` / `snapshot drift` / `path and line mapping` / `status output` / `snippet` / `snippet stability` / `side by side parity` / `registries` / `matters` / `summary` / `cell wants` / `corpus` / `memory` / `ship cargo workspace` / `cargo workspace scaffold` evidence into broader-corpus query coverage while keeping the new aggregate registry summary and whole-registry freshness checks honest.
+- Keep the new side-by-side comparison coverage against local qmd for `search`, `get`, `multi-get`, `ls`, and `status`, then widen `search` coverage from the current trust-query plus `line mapping` hit-contract, ordering, default-score-percent checks, JSON-score checks, the six-query nested-path corpus including `remain stable`, and the now-locked expanded-corpus `qmd evidence` / `aggregate registry` / `aggregate registry health` / `snapshot drift` / `path and line mapping` / `status output` / `snippet` / `snippet stability` / `side by side parity` / `registries` / `matters` / `summary` / `cell wants` / `corpus` / `memory` / `ship cargo workspace` / `cargo workspace scaffold` evidence into broader-corpus query coverage while keeping the new aggregate registry summary and whole-registry freshness checks honest.
 - Add collection/update tests as soon as metadata exists so lifecycle behavior does not drift. Registry-refresh coverage is now in place for both collection summaries and per-file metadata; extend it again as index/health metadata expands.
 - Add dedicated regression coverage for qmd glob-target behavior and its human-facing output, not just successful target expansion.
 - Introduce an indexed/metadata-backed corpus boundary before widening the corpus much further.

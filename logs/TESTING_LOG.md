@@ -248,3 +248,10 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Manual live-qmd probe note: `qmd multi-get` still behaves like a single-`<pattern>` surface; repeated positional target args remain extra smart-query convenience behavior and are not counted as parity evidence.
   - The verified baseline is now 93 passing tests overall (`44` CLI/unit, `23` live qmd side-by-side, `26` core).
   - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
+
+- Testing/review follow-up (2026-04-11 10:39 UTC):
+  - Re-read the required memory/status/parity docs, re-reviewed `crates/smart-query-core/src/retrieval.rs` plus `crates/smart-query-cli/tests/qmd_side_by_side.rs`, and re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, and `make check`; all passed.
+  - The verified workspace baseline is now 94 passing tests overall (`44` CLI/unit, `23` live qmd side-by-side, `27` core).
+  - Landed one small contained search-ordering fix: equal-score exact-form documents now fall back to document-level exact query-token occurrence counts before path order, which matches live qmd on the nested-path `remain stable` corpus without regressing `path formatting`.
+  - Widened the nested-path live-qmd `search` hit-contract harness from five to six queries by locking `remain stable` alongside the existing `path formatting`, `snippet anchors`, `nested ordering`, `nested paths`, and `remain stable for` cases.
+  - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
