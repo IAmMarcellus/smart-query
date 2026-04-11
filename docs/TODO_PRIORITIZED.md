@@ -21,12 +21,11 @@
    - Extend coverage carefully when incomplete snapshots, empty snapshots, or more mixed collection states show up.
    - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` green as the registry surface grows.
 
-4. **Keep shrinking the remaining CLI hotspot**
-   - Five safe maintainability splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, `status.rs`, and the new `corpus.rs` now hold argument, compatibility, listing, collection/update, `get`, `status`, and corpus-loading helpers.
-   - Shared qmd target parsing now lives in `smart-query-core::ParsedTargetReference`, and shared corpus loading now lives in `smart-query-cli::corpus`, so the remaining concentrated hotspot is mostly command orchestration plus a very large in-file CLI test module.
-   - `crates/smart-query-cli/src/main.rs` is currently at 1719 lines after the corpus-loader extraction, and the still in-file CLI unit-test surface is now the clearest next extraction target.
-   - `crates/smart-query-cli/tests/qmd_side_by_side.rs` is also large at 1308 lines, but that cost is isolated test-harness code and is a lower-risk follow-up than keeping more tests inside `main.rs`.
-   - Prefer moving the oversized in-file CLI test surface out of `main.rs` before broader CLI surface work lands there, then reassess whether command orchestration helpers still need the next split.
+4. **Keep the CLI maintainability gains honest**
+   - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is down to 145 lines.
+   - The remaining production `main.rs` surface is mostly thin command dispatch and orchestration, so it is no longer the primary structural risk.
+   - The extracted CLI unit-test surface is now isolated at 1573 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1308-line integration harness.
+   - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth makes a command-area split inside `src/tests.rs` worthwhile.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

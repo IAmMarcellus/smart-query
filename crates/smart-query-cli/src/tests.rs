@@ -1,0 +1,1573 @@
+use std::{fs, path::Path};
+
+use tempfile::tempdir;
+
+use smart_query_core::{
+    CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
+    CollectionFreshnessReport, CollectionRecord, DocumentSlice, HitSource, ParsedTargetReference,
+    RawHit, SourceRange, TextDocument,
+};
+
+use super::SearchHitOutput;
+use super::cli::CorpusArgs;
+use super::corpus::load_corpus_from;
+use super::formatting::{PathFormatter, human_size};
+use super::get::render_get_output;
+use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
+use super::multi_get::{
+    ResolvedMultiGetTarget, collect_missing_multi_get_targets, collection_name_from_target,
+    collection_name_from_targets, expand_multi_get_targets, render_multi_get_markdown,
+    resolve_multi_get_targets,
+};
+use super::search::{
+    build_search_hit_output, canonicalize_search_term, estimate_search_score,
+    normalized_display_terms, render_search_output, round_qmd_score, score_percent_from_score,
+};
+use super::status::{
+    CollectionFreshnessStatus, StatusCollection, StatusCollectionFile, StatusCollectionFreshness,
+    StatusDevice, StatusIndex, StatusModels, StatusOutput, StatusRegistry, StatusRegistryHealth,
+    build_status_collection, build_status_registry, collection_freshness_status,
+    render_status_output,
+};
+
+#[test]
+fn multi_get_accepts_repeated_and_comma_separated_targets() {
+    let targets = vec![
+        "fixtures/corpus/memory-notes.md, fixtures/corpus/release-checklist.md".to_owned(),
+        "fixtures/corpus/memory-notes.md:3".to_owned(),
+    ];
+
+    assert_eq!(
+        expand_multi_get_targets(&targets),
+        vec![
+            "fixtures/corpus/memory-notes.md".to_owned(),
+            "fixtures/corpus/release-checklist.md".to_owned(),
+            "fixtures/corpus/memory-notes.md:3".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn path_formatter_emits_qmd_uris_when_collection_is_configured() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/memory-notes.md",
+        "memory-notes.md",
+        "# Memory Notes\n",
+    )];
+    let formatter = PathFormatter::new(&documents, Some("sq-fixtures"));
+
+    assert_eq!(
+        formatter.display_document_path(&documents[0]),
+        "qmd://sq-fixtures/memory-notes.md"
+    );
+    assert_eq!(
+        formatter.display_path("fixtures/corpus/memory-notes.md"),
+        "qmd://sq-fixtures/memory-notes.md"
+    );
+}
+
+#[test]
+fn qmd_targets_infer_collection_name() {
+    assert_eq!(
+        collection_name_from_target("qmd://sq-fixtures/memory-notes.md:3"),
+        Some("sq-fixtures".to_owned())
+    );
+    assert_eq!(
+        collection_name_from_target("fixtures/corpus/memory-notes.md"),
+        None
+    );
+}
+
+#[test]
+fn multi_get_rejects_mixed_qmd_collections() {
+    let targets = vec![
+        "qmd://alpha/one.md".to_owned(),
+        "qmd://beta/two.md".to_owned(),
+    ];
+
+    let error = collection_name_from_targets(&targets).unwrap_err();
+    assert!(error.contains("one collection per command"));
+}
+
+#[test]
+fn registered_collection_overrides_corpus_root_loading() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrust\n",
+    )
+    .unwrap();
+    fs::create_dir_all(repo.path().join("state")).unwrap();
+    fs::write(
+        repo.path().join("state/collections.json"),
+        r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": "."
+    }
+  ]
+}
+"#,
+    )
+    .unwrap();
+
+    let loaded = load_corpus_from(
+        repo.path(),
+        &CorpusArgs {
+            corpus_root: Path::new("does/not/matter").to_path_buf(),
+            collection: Some("sq-fixtures".to_owned()),
+        },
+        None,
+    )
+    .unwrap();
+
+    assert_eq!(loaded.collection_name(), Some("sq-fixtures"));
+    assert_eq!(loaded.documents.len(), 1);
+    assert_eq!(
+        loaded.documents[0].path().display().to_string(),
+        "fixtures/corpus/memory-notes.md"
+    );
+}
+
+#[test]
+fn registered_collection_glob_filters_loaded_documents() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrust\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/ignore.txt"),
+        "this should not load\n",
+    )
+    .unwrap();
+    fs::create_dir_all(repo.path().join("state")).unwrap();
+    fs::write(
+        repo.path().join("state/collections.json"),
+        r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": ".",
+      "glob": "*.md"
+    }
+  ]
+}
+"#,
+    )
+    .unwrap();
+
+    let loaded = load_corpus_from(
+        repo.path(),
+        &CorpusArgs {
+            corpus_root: Path::new("does/not/matter").to_path_buf(),
+            collection: Some("sq-fixtures".to_owned()),
+        },
+        None,
+    )
+    .unwrap();
+
+    assert_eq!(loaded.documents.len(), 1);
+    assert_eq!(
+        loaded.documents[0].collection_path(),
+        Path::new("memory-notes.md")
+    );
+}
+
+#[test]
+fn multi_get_expands_plain_glob_targets_for_registered_collections() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\ntrust\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\nship\n",
+        ),
+    ];
+
+    let targets = resolve_multi_get_targets(
+        &documents,
+        &["qmd://sq-fixtures/*.md".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        targets,
+        vec![
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                markdown_heading: "memory-notes.md".to_owned(),
+            },
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                markdown_heading: "release-checklist.md".to_owned(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn multi_get_rejects_line_suffixed_glob_targets_for_registered_collections() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\ntrust\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\nship\n",
+        ),
+    ];
+
+    let error = resolve_multi_get_targets(
+        &documents,
+        &["qmd://sq-fixtures/*.md:2".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap_err();
+
+    assert!(error.contains("No files matched pattern: qmd://sq-fixtures/*.md:2"));
+}
+
+#[test]
+fn multi_get_recursive_globs_prefer_shallower_paths_before_lexical_order() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/deeper/grandchild.md",
+            "nested/deeper/grandchild.md",
+            "# Grandchild\ngrandchild line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/child.md",
+            "nested/child.md",
+            "# Child\nchild line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/root.md",
+            "root.md",
+            "# Root\nroot line\n",
+        ),
+    ];
+
+    let targets = resolve_multi_get_targets(
+        &documents,
+        &["qmd://sq-fixtures/**/*.md".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        targets,
+        vec![
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+                markdown_heading: "root.md".to_owned(),
+            },
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                markdown_heading: "nested/child.md".to_owned(),
+            },
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/nested/deeper/grandchild.md".to_owned(),
+                markdown_heading: "nested/deeper/grandchild.md".to_owned(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn multi_get_reports_explicit_line_targets_as_missing_files() {
+    let missing = collect_missing_multi_get_targets(&[
+        "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
+        "qmd://sq-fixtures/registry-health.md:2".to_owned(),
+    ])
+    .unwrap();
+
+    assert_eq!(
+        missing,
+        vec![
+            "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
+            "qmd://sq-fixtures/registry-health.md:2".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn parsed_target_reference_rejects_invalid_qmd_globs() {
+    let error = ParsedTargetReference::parse("qmd://sq-fixtures").unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("expected `qmd://<collection>/<path>`")
+    );
+}
+
+#[test]
+fn get_output_defaults_to_plain_text() {
+    let slice = smart_query_core::DocumentSlice {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            start_line: 2,
+            end_line: 3,
+        },
+        snippet: "trust the path mapping\nkeep raw retrieval visible".to_owned(),
+    };
+
+    assert_eq!(
+        render_get_output(&slice, false).unwrap(),
+        "trust the path mapping\nkeep raw retrieval visible"
+    );
+}
+
+#[test]
+fn get_output_supports_explicit_json() {
+    let slice = smart_query_core::DocumentSlice {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            start_line: 2,
+            end_line: 3,
+        },
+        snippet: "trust the path mapping\nkeep raw retrieval visible".to_owned(),
+    };
+
+    let output = render_get_output(&slice, true).unwrap();
+
+    assert!(output.contains("\"path\": \"qmd://sq-fixtures/memory-notes.md\""));
+    assert!(output.contains("\"start_line\": 2"));
+    assert!(
+        output.contains("\"snippet\": \"trust the path mapping\\nkeep raw retrieval visible\"")
+    );
+}
+
+#[test]
+fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
+    let document = TextDocument::new_with_collection_path(
+        "fixtures/corpus/memory-notes.md",
+        "memory-notes.md",
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    );
+    let other_document = TextDocument::new_with_collection_path(
+        "fixtures/corpus/release-checklist.md",
+        "release-checklist.md",
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    );
+    let documents = vec![document.clone(), other_document];
+    let formatter = PathFormatter::new(&documents, Some("sq-fixtures"));
+    let output = build_search_hit_output(
+        RawHit {
+            source: SourceRange {
+                path: "fixtures/corpus/memory-notes.md".to_owned(),
+                start_line: 3,
+                end_line: 3,
+            },
+            score: 110.14286,
+            snippet: "Cell wants trustworthy retrieval over vague synthesis.".to_owned(),
+            hit_source: HitSource::Lexical,
+        },
+        "trust",
+        &documents,
+        &formatter,
+    )
+    .unwrap();
+
+    assert_eq!(output.docid, "#b77865");
+    assert_eq!(output.file, "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(output.title.as_deref(), Some("Memory Notes"));
+    assert_eq!(
+        output.snippet,
+        "@@ -2,4 @@ (1 before, 0 after)\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n"
+    );
+    assert_eq!(
+        output.raw_snippet,
+        "Cell wants trustworthy retrieval over vague synthesis."
+    );
+    assert_eq!(output.source.path, "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(output.source.start_line, 3);
+    assert_eq!(output.source.end_line, 3);
+    assert!((output.score - 0.88).abs() < f32::EPSILON);
+    assert_eq!(output.score_percent, 88);
+    assert!((output.raw_score - 110.14286).abs() < 0.0001);
+}
+
+#[test]
+fn score_heuristic_tracks_current_fixture_queries() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        ),
+    ];
+
+    assert_eq!(
+        estimate_search_score("trust", &documents, &documents[0], 3),
+        0.88
+    );
+    assert_eq!(
+        estimate_search_score("line mapping", &documents, &documents[0], 4),
+        0.85
+    );
+    assert_eq!(
+        estimate_search_score("line mapping", &documents, &documents[1], 4),
+        0.85
+    );
+    assert_eq!(
+        estimate_search_score("trustworthy retrieval", &documents, &documents[0], 3),
+        0.89
+    );
+    assert_eq!(score_percent_from_score(0.88), 88);
+    assert_eq!(score_percent_from_score(0.85), 85);
+    assert_eq!(score_percent_from_score(0.89), 89);
+}
+
+#[test]
+fn score_heuristic_tracks_expanded_corpus_drift_cases() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus-expanded/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus-expanded/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus-expanded/search-playbook.md",
+            "search-playbook.md",
+            "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\nBroader query coverage matters for side by side parity.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus-expanded/registry-health.md",
+            "registry-health.md",
+            "# Registry Health\n\nAggregate registry health summaries should stay honest.\nSnapshot drift must remain visible in status output.\n",
+        ),
+    ];
+
+    assert_eq!(
+        estimate_search_score("line mapping", &documents, &documents[0], 4),
+        0.82
+    );
+    assert_eq!(
+        estimate_search_score("trust", &documents, &documents[0], 3),
+        0.86
+    );
+    assert_eq!(
+        estimate_search_score("cargo workspace", &documents, &documents[1], 3),
+        0.87
+    );
+    assert_eq!(
+        estimate_search_score("qmd evidence", &documents, &documents[1], 5),
+        0.89
+    );
+    assert_eq!(
+        estimate_search_score("snippet stability", &documents, &documents[2], 3),
+        0.91
+    );
+    assert_eq!(
+        estimate_search_score("path and line mapping", &documents, &documents[0], 4),
+        0.83
+    );
+    assert_eq!(
+        estimate_search_score("ship cargo workspace", &documents, &documents[1], 3),
+        0.89
+    );
+    assert_eq!(
+        estimate_search_score("cargo workspace scaffold", &documents, &documents[1], 3),
+        0.89
+    );
+    assert_eq!(
+        estimate_search_score("aggregate registry health", &documents, &documents[3], 3),
+        0.94
+    );
+    assert_eq!(
+        estimate_search_score("aggregate registry", &documents, &documents[3], 3),
+        0.94
+    );
+    assert_eq!(
+        estimate_search_score("snapshot", &documents, &documents[3], 4),
+        0.88
+    );
+    assert_eq!(
+        estimate_search_score("snapshot drift", &documents, &documents[3], 4),
+        0.92
+    );
+    assert_eq!(
+        estimate_search_score("deterministic corpus", &documents, &documents[2], 3),
+        0.93
+    );
+    assert_eq!(
+        estimate_search_score("cell wants", &documents, &documents[0], 3),
+        0.86
+    );
+    assert_eq!(
+        estimate_search_score("corpus", &documents, &documents[2], 3),
+        0.91
+    );
+    assert_eq!(
+        estimate_search_score("memory", &documents, &documents[0], 1),
+        0.81
+    );
+    assert_eq!(
+        estimate_search_score("summary", &documents, &documents[3], 3),
+        0.87
+    );
+    assert_eq!(
+        estimate_search_score("side by side parity", &documents, &documents[2], 4),
+        0.91
+    );
+}
+
+#[test]
+fn normalized_display_terms_drop_filler_terms_when_real_terms_exist() {
+    assert_eq!(
+        normalized_display_terms("path and line mapping"),
+        vec!["path", "line", "mapping"]
+    );
+    assert_eq!(
+        normalized_display_terms("by and the"),
+        vec!["by", "and", "the"]
+    );
+}
+
+#[test]
+fn canonicalization_keeps_non_plural_us_endings_intact() {
+    assert_eq!(canonicalize_search_term("corpus"), "corpus");
+    assert_eq!(canonicalize_search_term("status"), "status");
+    assert_eq!(canonicalize_search_term("summaries"), "summary");
+}
+
+#[test]
+fn score_heuristic_matches_simple_plural_query_variants() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/search-playbook.md",
+            "search-playbook.md",
+            "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\nBroader query coverage matters for side by side parity.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/registry-health.md",
+            "registry-health.md",
+            "# Registry Health\n\nAggregate registry health summaries should stay honest.\nSnapshot drift must remain visible in status output.\n",
+        ),
+    ];
+
+    assert_eq!(
+        estimate_search_score("matter", &documents, &documents[0], 4),
+        estimate_search_score("matters", &documents, &documents[0], 4)
+    );
+    assert_eq!(
+        estimate_search_score("matter", &documents, &documents[1], 4),
+        estimate_search_score("matters", &documents, &documents[1], 4)
+    );
+    assert_eq!(
+        estimate_search_score("registry", &documents, &documents[2], 1),
+        estimate_search_score("registries", &documents, &documents[2], 1)
+    );
+    assert_eq!(
+        estimate_search_score("summary", &documents, &documents[2], 3),
+        estimate_search_score("summaries", &documents, &documents[2], 3)
+    );
+}
+
+#[test]
+fn qmd_like_score_is_rounded_to_two_decimals() {
+    assert_eq!(round_qmd_score(0.8751), 0.88);
+    assert_eq!(round_qmd_score(0.8449), 0.84);
+    assert_eq!(round_qmd_score(0.0), 0.0);
+}
+
+#[test]
+fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
+    let hit = SearchHitOutput {
+            docid: "#b77865".to_owned(),
+            file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            title: Some("Memory Notes".to_owned()),
+            snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+            source: SourceRange {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                start_line: 4,
+                end_line: 4,
+            },
+            score: 0.88,
+            score_percent: 88,
+            raw_score: 110.0,
+            hit_source: HitSource::Lexical,
+            raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+        };
+
+    let json = render_search_output(std::slice::from_ref(&hit), true).unwrap();
+    let human = render_search_output(&[hit], false).unwrap();
+
+    assert!(json.contains("\"score\": 0.88"));
+    assert!(json.contains("\"raw_score\": 110.0"));
+    assert!(human.contains("Score:  88% (110.00 raw)"));
+}
+
+#[test]
+fn search_output_defaults_to_human_result_blocks() {
+    let output = render_search_output(
+            &[SearchHitOutput {
+                docid: "#b77865".to_owned(),
+                file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                title: Some("Memory Notes".to_owned()),
+                snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+                source: SourceRange {
+                    path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    start_line: 4,
+                    end_line: 4,
+                },
+                score: 0.84,
+                score_percent: 84,
+                raw_score: 220.0,
+                hit_source: HitSource::Lexical,
+                raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+            }],
+            false,
+        )
+        .unwrap();
+
+    assert!(output.contains("qmd://sq-fixtures/memory-notes.md:4 #b77865"));
+    assert!(output.contains("Title: Memory Notes"));
+    assert!(output.contains("Score:  84% (220.00 raw)"));
+    assert!(output.contains("@@ -3,3 @@ (2 before, 0 after)"));
+}
+
+#[test]
+fn search_output_supports_explicit_json() {
+    let output = render_search_output(
+            &[SearchHitOutput {
+                docid: "#b77865".to_owned(),
+                file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                title: Some("Memory Notes".to_owned()),
+                snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+                source: SourceRange {
+                    path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    start_line: 4,
+                    end_line: 4,
+                },
+                score: 0.84,
+                score_percent: 84,
+                raw_score: 220.0,
+                hit_source: HitSource::Lexical,
+                raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+            }],
+            true,
+        )
+        .unwrap();
+
+    assert!(output.contains("\"docid\": \"#b77865\""));
+    assert!(output.contains("\"file\": \"qmd://sq-fixtures/memory-notes.md\""));
+    assert!(output.contains("\"score\": 0.84"));
+    assert!(output.contains("\"score_percent\": 84"));
+    assert!(output.contains("\"raw_score\": 220.0"));
+}
+
+#[test]
+fn ls_output_defaults_to_plain_text_rows() {
+    let output = render_ls_output(
+        &[LsEntry {
+            path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            size_bytes: 124,
+            modified_at: "2026-04-10T04:48:00Z".to_owned(),
+            modified_display: "Apr 10 04:48".to_owned(),
+            metadata_source: "registry snapshot".to_owned(),
+            collection_glob: Some("*.md".to_owned()),
+            last_scanned_at: Some("2026-04-10T04:49:00Z".to_owned()),
+            freshness_state: None,
+            snapshot_size_bytes: None,
+            snapshot_modified_at: None,
+            snapshot_modified_display: None,
+        }],
+        false,
+    )
+    .unwrap();
+
+    assert_eq!(
+        output,
+        "124 B  Apr 10 04:48  qmd://sq-fixtures/memory-notes.md"
+    );
+}
+
+#[test]
+fn ls_output_supports_explicit_json() {
+    let output = render_ls_output(
+        &[LsEntry {
+            path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            size_bytes: 124,
+            modified_at: "2026-04-10T04:48:00Z".to_owned(),
+            modified_display: "Apr 10 04:48".to_owned(),
+            metadata_source: "registry snapshot".to_owned(),
+            collection_glob: Some("*.md".to_owned()),
+            last_scanned_at: Some("2026-04-10T04:49:00Z".to_owned()),
+            freshness_state: None,
+            snapshot_size_bytes: None,
+            snapshot_modified_at: None,
+            snapshot_modified_display: None,
+        }],
+        true,
+    )
+    .unwrap();
+
+    assert!(output.contains("\"path\": \"qmd://sq-fixtures/memory-notes.md\""));
+    assert!(output.contains("\"size_bytes\": 124"));
+    assert!(output.contains("\"modified_at\": \"2026-04-10T04:48:00Z\""));
+    assert!(output.contains("\"metadata_source\": \"registry snapshot\""));
+    assert!(output.contains("\"collection_glob\": \"*.md\""));
+}
+
+#[test]
+fn ls_can_use_registry_scan_file_metadata() {
+    let entries = ls_entries_from_scan(
+        &CollectionRecord {
+            name: "sq-fixtures".to_owned(),
+            root: Path::new("fixtures/corpus").to_path_buf(),
+            display_root: Path::new(".").to_path_buf(),
+            glob: "*.md".to_owned(),
+            scan: Some(smart_query_core::CollectionScanSummary {
+                document_count: 1,
+                total_lines: 4,
+                total_size_bytes: 124,
+                latest_modified_unix_seconds: Some(1_775_796_480),
+                last_scanned_unix_seconds: 1_775_796_500,
+                files: vec![CollectionFileSummary {
+                    path: Path::new("memory-notes.md").to_path_buf(),
+                    size_bytes: 124,
+                    line_count: 4,
+                    modified_unix_seconds: 1_775_796_480,
+                    title: Some("Memory Notes".to_owned()),
+                }],
+            }),
+        },
+        Some("sq-fixtures"),
+        None,
+    )
+    .unwrap();
+
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].path, "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(entries[0].size_bytes, 124);
+    assert_eq!(entries[0].modified_at, "2026-04-10T04:48:00Z");
+    assert_eq!(entries[0].metadata_source, "registry snapshot");
+    assert_eq!(entries[0].collection_glob.as_deref(), Some("*.md"));
+    assert_eq!(entries[0].freshness_state, None);
+}
+
+#[test]
+fn ls_can_surface_snapshot_freshness_drift_in_json_metadata() {
+    let entries = ls_entries_from_scan(
+        &CollectionRecord {
+            name: "sq-fixtures".to_owned(),
+            root: Path::new("fixtures/corpus").to_path_buf(),
+            display_root: Path::new(".").to_path_buf(),
+            glob: "*.md".to_owned(),
+            scan: Some(smart_query_core::CollectionScanSummary {
+                document_count: 1,
+                total_lines: 4,
+                total_size_bytes: 124,
+                latest_modified_unix_seconds: Some(1_775_796_480),
+                last_scanned_unix_seconds: 1_775_796_500,
+                files: vec![CollectionFileSummary {
+                    path: Path::new("memory-notes.md").to_path_buf(),
+                    size_bytes: 124,
+                    line_count: 4,
+                    modified_unix_seconds: 1_775_796_480,
+                    title: Some("Memory Notes".to_owned()),
+                }],
+            }),
+        },
+        Some("sq-fixtures"),
+        Some(&CollectionFreshnessReport {
+            files: vec![CollectionFileFreshness {
+                path: Path::new("memory-notes.md").to_path_buf(),
+                state: CollectionFileFreshnessState::Modified,
+                snapshot: Some(CollectionFileSummary {
+                    path: Path::new("memory-notes.md").to_path_buf(),
+                    size_bytes: 124,
+                    line_count: 4,
+                    modified_unix_seconds: 1_775_796_480,
+                    title: Some("Memory Notes".to_owned()),
+                }),
+                live: Some(CollectionFileSummary {
+                    path: Path::new("memory-notes.md").to_path_buf(),
+                    size_bytes: 150,
+                    line_count: 5,
+                    modified_unix_seconds: 1_775_796_540,
+                    title: Some("Memory Notes".to_owned()),
+                }),
+            }],
+            unchanged_files: 0,
+            modified_files: 1,
+            added_files: 0,
+            deleted_files: 0,
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].size_bytes, 150);
+    assert_eq!(
+        entries[0].metadata_source,
+        "live filesystem metadata + snapshot freshness check"
+    );
+    assert_eq!(
+        entries[0].freshness_state.as_deref(),
+        Some("modified since snapshot")
+    );
+    assert_eq!(entries[0].snapshot_size_bytes, Some(124));
+    assert_eq!(
+        entries[0].snapshot_modified_at.as_deref(),
+        Some("2026-04-10T04:48:00Z")
+    );
+}
+
+#[test]
+fn multi_get_markdown_prefers_qmd_like_headings_titles_and_truncation() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        ),
+    ];
+
+    let output = render_multi_get_markdown(
+            &[
+                DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/memory-notes.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+                },
+                DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/release-checklist.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.".to_owned(),
+                },
+            ],
+            &[
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                },
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    markdown_heading: "release-checklist.md".to_owned(),
+                },
+            ],
+            &documents,
+        )
+        .unwrap();
+
+    assert!(output.contains("## memory-notes.md"));
+    assert!(output.contains("**Title:** Memory Notes"));
+    assert!(output.contains("[... truncated 1 more lines]"));
+    assert!(output.contains("## release-checklist.md"));
+    assert!(output.contains("[... truncated 2 more lines]"));
+    assert!(!output.contains("qmd://sq-fixtures/"));
+}
+
+#[test]
+fn multi_get_markdown_preserves_qmd_uri_headings_for_explicit_qmd_targets() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/memory-notes.md",
+        "memory-notes.md",
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )];
+
+    let output = render_multi_get_markdown(
+            &[DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/memory-notes.md".to_owned(),
+                    start_line: 1,
+                    end_line: 4,
+                },
+                snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+            }],
+            &[ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            }],
+            &documents,
+        )
+        .unwrap();
+
+    assert!(output.contains("## qmd://sq-fixtures/memory-notes.md"));
+}
+
+#[test]
+fn multi_get_markdown_preserves_terminal_newline_for_untruncated_sections() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root.md",
+        "root.md",
+        "# Root\nroot line",
+    )];
+
+    let output = render_multi_get_markdown(
+        &[DocumentSlice {
+            source: SourceRange {
+                path: "fixtures/corpus/root.md".to_owned(),
+                start_line: 1,
+                end_line: 2,
+            },
+            snippet: "# Root\nroot line".to_owned(),
+        }],
+        &[ResolvedMultiGetTarget {
+            slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+            markdown_heading: "root.md".to_owned(),
+        }],
+        &documents,
+    )
+    .unwrap();
+
+    assert_eq!(
+        output.lines().collect::<Vec<_>>(),
+        vec![
+            "## root.md",
+            "",
+            "**Title:** Root",
+            "",
+            "```",
+            "# Root",
+            "root line",
+            "",
+            "```",
+        ]
+    );
+}
+
+#[test]
+fn status_output_defaults_to_human_summary() {
+    let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+                collection_root: Some(Path::new("fixtures/corpus").to_path_buf()),
+                display_root: Some(Path::new(".").to_path_buf()),
+                qmd_uri_prefix: Some("qmd://sq-fixtures/".to_owned()),
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "partial snapshot coverage".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 1,
+                    tracked_lines: 11,
+                    tracked_size_bytes: 322,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 0,
+                        unchecked_snapshots: 0,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 1,
+                        unchanged_files: 0,
+                        modified_files: 0,
+                        added_files: 0,
+                        deleted_files: 0,
+                    },
+                },
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+                index: StatusIndex {
+                    state: "metadata snapshot only".to_owned(),
+                    storage: "registry metadata in state/collections.json".to_owned(),
+                    size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
+                },
+                models: StatusModels {
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
+                },
+                device: StatusDevice {
+                    gpu: "not probed".to_owned(),
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
+                },
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                    "update",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "sq-fixtures".to_owned(),
+                    root: Path::new("fixtures/corpus").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
+                    qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
+                    document_count: 2,
+                    total_lines: 11,
+                    total_size_bytes: 322,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "snapshot ready".to_owned(),
+                    index_state: "metadata snapshot only".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                    update_command: "smart-query update sq-fixtures".to_owned(),
+                    metadata_source: "registry snapshot".to_owned(),
+                    freshness: None,
+                    freshness_error: None,
+                    files: vec![StatusCollectionFile {
+                        path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_at: "2026-04-10T10:29:00Z".to_owned(),
+                        modified_display: "2026-04-10 10:29 UTC".to_owned(),
+                        title: Some("Memory Notes".to_owned()),
+                    }],
+                }],
+            },
+            false,
+        )
+        .unwrap();
+
+    assert!(output.contains("smart-query status"));
+    assert!(output.contains("Indexing:  direct-scan registry-backed collection snapshots"));
+    assert!(output.contains("Registry"));
+    assert!(output.contains("State:     partial snapshot coverage"));
+    assert!(
+        output.contains(
+            "Coverage:  1 registered, 1 snapshot-backed, 0 metadata-only, 0 live-scan-only"
+        )
+    );
+    assert!(output.contains("State:     metadata snapshot only"));
+    assert!(output.contains("sq-fixtures (qmd://sq-fixtures/)"));
+    assert!(output.contains("Pattern:  *.md"));
+    assert!(output.contains("Bytes:    322 B"));
+    assert!(output.contains("Metadata: 1 file snapshot(s)"));
+    assert!(output.contains("Health:   snapshot ready"));
+    assert!(output.contains("Refresh:  smart-query update sq-fixtures"));
+    assert!(output.contains("Source:   registry snapshot"));
+    assert!(output.contains("Embedding:   not configured"));
+    assert!(output.contains("GPU:      not probed"));
+    assert!(output.contains("State:    last updated 2026-04-10 10:30 UTC"));
+}
+
+#[test]
+fn status_output_supports_explicit_json() {
+    let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+                collection_root: Some(Path::new("fixtures/corpus").to_path_buf()),
+                display_root: Some(Path::new(".").to_path_buf()),
+                qmd_uri_prefix: Some("qmd://sq-fixtures/".to_owned()),
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "partial snapshot coverage".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 1,
+                    tracked_lines: 11,
+                    tracked_size_bytes: 322,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 0,
+                        unchecked_snapshots: 0,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 1,
+                        unchanged_files: 0,
+                        modified_files: 0,
+                        added_files: 0,
+                        deleted_files: 0,
+                    },
+                },
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+                index: StatusIndex {
+                    state: "metadata snapshot only".to_owned(),
+                    storage: "registry metadata in state/collections.json".to_owned(),
+                    size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
+                },
+                models: StatusModels {
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
+                },
+                device: StatusDevice {
+                    gpu: "not probed".to_owned(),
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
+                },
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                    "update",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "sq-fixtures".to_owned(),
+                    root: Path::new("fixtures/corpus").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
+                    qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
+                    document_count: 2,
+                    total_lines: 11,
+                    total_size_bytes: 322,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "snapshot ready".to_owned(),
+                    index_state: "metadata snapshot only".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+                    update_command: "smart-query update sq-fixtures".to_owned(),
+                    metadata_source: "registry snapshot".to_owned(),
+                    freshness: None,
+                    freshness_error: None,
+                    files: vec![StatusCollectionFile {
+                        path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                        size_bytes: 124,
+                        line_count: 4,
+                        modified_at: "2026-04-10T10:29:00Z".to_owned(),
+                        modified_display: "2026-04-10 10:29 UTC".to_owned(),
+                        title: Some("Memory Notes".to_owned()),
+                    }],
+                }],
+            },
+            true,
+        )
+        .unwrap();
+
+    assert!(output.contains("\"collection\": \"sq-fixtures\""));
+    assert!(
+        output.contains("\"indexing_mode\": \"direct-scan registry-backed collection snapshots\"")
+    );
+    assert!(output.contains("\"index\""));
+    assert!(output.contains("\"models\""));
+    assert!(output.contains("\"device\""));
+    assert!(output.contains("\"registry\""));
+    assert!(output.contains("\"state\": \"partial snapshot coverage\""));
+    assert!(output.contains("\"registered_collections\""));
+    assert!(output.contains("\"files\""));
+    assert!(output.contains("\"glob\": \"*.md\""));
+    assert!(output.contains("\"update_command\": \"smart-query update sq-fixtures\""));
+    assert!(output.contains("\"metadata_source\": \"registry snapshot\""));
+    assert!(output.contains("\"total_size_bytes\": 322"));
+}
+
+#[test]
+fn status_output_can_surface_snapshot_freshness_summary() {
+    let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: Some("sq-fixtures".to_owned()),
+                collection_root: Some(Path::new("fixtures/corpus").to_path_buf()),
+                display_root: Some(Path::new(".").to_path_buf()),
+                qmd_uri_prefix: Some("qmd://sq-fixtures/".to_owned()),
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "drift detected".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 0,
+                    tracked_lines: 11,
+                    tracked_size_bytes: 322,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 1,
+                        unchecked_snapshots: 0,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 0,
+                        unchanged_files: 0,
+                        modified_files: 1,
+                        added_files: 1,
+                        deleted_files: 0,
+                    },
+                },
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+                index: StatusIndex {
+                    state: "metadata snapshot stale".to_owned(),
+                    storage: "registry metadata in state/collections.json".to_owned(),
+                    size_display: "2 files / 11 lines / 322 B tracked".to_owned(),
+                },
+                models: StatusModels {
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
+                },
+                device: StatusDevice {
+                    gpu: "not probed".to_owned(),
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
+                },
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                    "update",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "sq-fixtures".to_owned(),
+                    root: Path::new("fixtures/corpus").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
+                    qmd_uri_prefix: "qmd://sq-fixtures/".to_owned(),
+                    document_count: 2,
+                    total_lines: 11,
+                    total_size_bytes: 322,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "snapshot drift detected (1 modified, 1 added)".to_owned(),
+                    index_state: "metadata snapshot stale".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC (drift detected (1 modified, 1 added))".to_owned(),
+                    update_command: "smart-query update sq-fixtures".to_owned(),
+                    metadata_source: "registry snapshot + live freshness check".to_owned(),
+                    freshness: Some(StatusCollectionFreshness {
+                        state: "drift detected (1 modified, 1 added)".to_owned(),
+                        unchanged_files: 0,
+                        modified_files: 1,
+                        added_files: 1,
+                        deleted_files: 0,
+                    }),
+                    freshness_error: None,
+                    files: vec![],
+                }],
+            },
+            true,
+        )
+        .unwrap();
+
+    assert!(output.contains("\"index_state\": \"metadata snapshot stale\""));
+    assert!(output.contains("\"registry\""));
+    assert!(output.contains("\"stale_snapshots\": 1"));
+    assert!(output.contains("\"freshness\""));
+    assert!(output.contains("\"modified_files\": 1"));
+    assert!(output.contains("\"added_files\": 1"));
+}
+
+#[test]
+fn status_output_can_surface_live_freshness_check_failures() {
+    let output = render_status_output(
+            &StatusOutput {
+                corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+                collection: None,
+                collection_root: None,
+                display_root: None,
+                qmd_uri_prefix: None,
+                document_count: 2,
+                total_lines: 11,
+                latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                registry: StatusRegistry {
+                    state: "attention required".to_owned(),
+                    registered_collections: 1,
+                    snapshot_backed_collections: 1,
+                    metadata_only_collections: 0,
+                    live_scan_only_collections: 0,
+                    tracked_files: 0,
+                    tracked_lines: 4,
+                    tracked_size_bytes: 124,
+                    health: StatusRegistryHealth {
+                        current_snapshots: 0,
+                        stale_snapshots: 0,
+                        unchecked_snapshots: 1,
+                        incomplete_snapshots: 0,
+                        snapshot_only_collections: 0,
+                        unchanged_files: 0,
+                        modified_files: 0,
+                        added_files: 0,
+                        deleted_files: 0,
+                    },
+                },
+                indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
+                index: StatusIndex {
+                    state: "direct scan only (no registry snapshot selected)".to_owned(),
+                    storage: "ephemeral filesystem walk per command".to_owned(),
+                    size_display: "not built".to_owned(),
+                },
+                models: StatusModels {
+                    embedding: "not configured".to_owned(),
+                    reranking: "not configured".to_owned(),
+                    generation: "n/a (retrieval-only engine)".to_owned(),
+                },
+                device: StatusDevice {
+                    gpu: "not probed".to_owned(),
+                    devices: vec!["host default".to_owned()],
+                    vram: "n/a".to_owned(),
+                    cpu: "host default".to_owned(),
+                    notes: "current runnable slice is a direct lexical scan with no accelerator integration"
+                        .to_owned(),
+                },
+                implemented_commands: vec![
+                    "search",
+                    "get",
+                    "multi-get",
+                    "collection",
+                    "ls",
+                    "status",
+                    "update",
+                ],
+                scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+                registered_collections: vec![StatusCollection {
+                    name: "broken-fixtures".to_owned(),
+                    root: Path::new("fixtures/missing").to_path_buf(),
+                    display_root: Path::new(".").to_path_buf(),
+                    glob: "*.md".to_owned(),
+                    qmd_uri_prefix: "qmd://broken-fixtures/".to_owned(),
+                    document_count: 1,
+                    total_lines: 4,
+                    total_size_bytes: 124,
+                    latest_modified_at: Some("2026-04-10T10:30:00Z".to_owned()),
+                    latest_modified_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    last_scanned_at: Some("2026-04-10T10:30:10Z".to_owned()),
+                    last_scanned_display: Some("2026-04-10 10:30 UTC".to_owned()),
+                    health: "snapshot live check failed (failed to read corpus path)".to_owned(),
+                    index_state: "metadata snapshot unchecked".to_owned(),
+                    lifecycle_state: "last updated 2026-04-10 10:30 UTC (live freshness check failed: failed to read corpus path)".to_owned(),
+                    update_command: "smart-query update broken-fixtures".to_owned(),
+                    metadata_source: "registry snapshot (live freshness check failed)".to_owned(),
+                    freshness: None,
+                    freshness_error: Some("failed to read corpus path".to_owned()),
+                    files: vec![],
+                }],
+            },
+            false,
+        )
+        .unwrap();
+
+    assert!(output.contains("Registry"));
+    assert!(output.contains("State:     attention required"));
+    assert!(output.contains("Freshness: live check failed (failed to read corpus path)"));
+    assert!(output.contains("Source:   registry snapshot (live freshness check failed)"));
+}
+
+#[test]
+fn collection_freshness_status_and_status_collection_handle_missing_roots() {
+    let repo = tempdir().unwrap();
+    let record = CollectionRecord {
+        name: "broken-fixtures".to_owned(),
+        root: Path::new("fixtures/missing").to_path_buf(),
+        display_root: Path::new(".").to_path_buf(),
+        glob: "*.md".to_owned(),
+        scan: Some(smart_query_core::CollectionScanSummary {
+            document_count: 1,
+            total_lines: 4,
+            total_size_bytes: 124,
+            latest_modified_unix_seconds: Some(1_775_796_600),
+            last_scanned_unix_seconds: 1_775_796_610,
+            files: vec![CollectionFileSummary {
+                path: Path::new("memory-notes.md").to_path_buf(),
+                size_bytes: 124,
+                line_count: 4,
+                modified_unix_seconds: 1_775_796_600,
+                title: Some("Memory Notes".to_owned()),
+            }],
+        }),
+    };
+
+    let freshness = collection_freshness_status(repo.path(), &record);
+    assert!(matches!(
+        freshness,
+        Some(CollectionFreshnessStatus::Error(ref error)) if error.contains("failed to read corpus path")
+    ));
+
+    let status_collection =
+        build_status_collection(repo.path(), &record, freshness.as_ref()).unwrap();
+    assert_eq!(status_collection.index_state, "metadata snapshot unchecked");
+    assert!(
+        status_collection
+            .health
+            .contains("snapshot live check failed")
+    );
+    assert_eq!(
+        status_collection.metadata_source,
+        "registry snapshot (live freshness check failed)"
+    );
+    assert!(status_collection.freshness.is_none());
+    assert!(
+        status_collection
+            .freshness_error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("failed to read corpus path")
+    );
+}
+
+#[test]
+fn build_status_registry_aggregates_collection_health_counts() {
+    let registry = build_status_registry(&[
+        StatusCollection {
+            name: "current-fixtures".to_owned(),
+            root: Path::new("fixtures/corpus").to_path_buf(),
+            display_root: Path::new(".").to_path_buf(),
+            glob: "*.md".to_owned(),
+            qmd_uri_prefix: "qmd://current-fixtures/".to_owned(),
+            document_count: 2,
+            total_lines: 11,
+            total_size_bytes: 322,
+            latest_modified_at: None,
+            latest_modified_display: None,
+            last_scanned_at: None,
+            last_scanned_display: None,
+            health: "snapshot ready".to_owned(),
+            index_state: "metadata snapshot current".to_owned(),
+            lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+            update_command: "smart-query update current-fixtures".to_owned(),
+            metadata_source: "registry snapshot + live freshness check".to_owned(),
+            freshness: Some(StatusCollectionFreshness {
+                state: "snapshot matches live filesystem".to_owned(),
+                unchanged_files: 2,
+                modified_files: 0,
+                added_files: 0,
+                deleted_files: 0,
+            }),
+            freshness_error: None,
+            files: vec![StatusCollectionFile {
+                path: "qmd://current-fixtures/memory-notes.md".to_owned(),
+                size_bytes: 124,
+                line_count: 4,
+                modified_at: "2026-04-10T10:29:00Z".to_owned(),
+                modified_display: "2026-04-10 10:29 UTC".to_owned(),
+                title: Some("Memory Notes".to_owned()),
+            }],
+        },
+        StatusCollection {
+            name: "stale-fixtures".to_owned(),
+            root: Path::new("fixtures/corpus").to_path_buf(),
+            display_root: Path::new(".").to_path_buf(),
+            glob: "*.md".to_owned(),
+            qmd_uri_prefix: "qmd://stale-fixtures/".to_owned(),
+            document_count: 2,
+            total_lines: 9,
+            total_size_bytes: 280,
+            latest_modified_at: None,
+            latest_modified_display: None,
+            last_scanned_at: None,
+            last_scanned_display: None,
+            health: "snapshot drift detected (1 modified, 2 added)".to_owned(),
+            index_state: "metadata snapshot stale".to_owned(),
+            lifecycle_state: "last updated 2026-04-10 10:30 UTC".to_owned(),
+            update_command: "smart-query update stale-fixtures".to_owned(),
+            metadata_source: "registry snapshot + live freshness check".to_owned(),
+            freshness: Some(StatusCollectionFreshness {
+                state: "drift detected (1 modified, 2 added)".to_owned(),
+                unchanged_files: 1,
+                modified_files: 1,
+                added_files: 2,
+                deleted_files: 0,
+            }),
+            freshness_error: None,
+            files: vec![StatusCollectionFile {
+                path: "qmd://stale-fixtures/release-checklist.md".to_owned(),
+                size_bytes: 198,
+                line_count: 5,
+                modified_at: "2026-04-10T10:28:00Z".to_owned(),
+                modified_display: "2026-04-10 10:28 UTC".to_owned(),
+                title: Some("Release Checklist".to_owned()),
+            }],
+        },
+        StatusCollection {
+            name: "needs-update".to_owned(),
+            root: Path::new("fixtures/corpus").to_path_buf(),
+            display_root: Path::new(".").to_path_buf(),
+            glob: "*.md".to_owned(),
+            qmd_uri_prefix: "qmd://needs-update/".to_owned(),
+            document_count: 0,
+            total_lines: 0,
+            total_size_bytes: 0,
+            latest_modified_at: None,
+            latest_modified_display: None,
+            last_scanned_at: None,
+            last_scanned_display: None,
+            health: "update required".to_owned(),
+            index_state: "not built".to_owned(),
+            lifecycle_state: "registered (never updated)".to_owned(),
+            update_command: "smart-query update needs-update".to_owned(),
+            metadata_source: "registry metadata only".to_owned(),
+            freshness: None,
+            freshness_error: None,
+            files: vec![],
+        },
+    ]);
+
+    assert_eq!(registry.state, "drift detected");
+    assert_eq!(registry.registered_collections, 3);
+    assert_eq!(registry.snapshot_backed_collections, 2);
+    assert_eq!(registry.metadata_only_collections, 1);
+    assert_eq!(registry.health.current_snapshots, 1);
+    assert_eq!(registry.health.stale_snapshots, 1);
+    assert_eq!(registry.health.unchanged_files, 3);
+    assert_eq!(registry.health.modified_files, 1);
+    assert_eq!(registry.health.added_files, 2);
+    assert_eq!(registry.health.deleted_files, 0);
+    assert_eq!(registry.tracked_files, 2);
+    assert_eq!(registry.tracked_lines, 20);
+    assert_eq!(registry.tracked_size_bytes, 602);
+}
+
+#[test]
+fn human_size_keeps_small_byte_units_unscaled() {
+    assert_eq!(human_size(124), "124 B");
+}

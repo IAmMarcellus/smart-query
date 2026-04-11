@@ -86,11 +86,17 @@
   - **Status**: open
   - **Next action**: keep the new expanded-corpus search and `multi-get --md` harness coverage green and widen it again into broader target-shape / path-formatting cases plus any new inflection, ordering, or score-calibration gaps that show up beyond the current fifteen hit-contract queries and twenty-nine score probes.
 
-- **Issue**: `smart-query-cli/src/main.rs` has become a maintainability hotspot.
-  - **Impact**: Best-practice and review velocity risk are rising even while tests are green, because command wiring, registry lookups, compatibility formatting, and rendering logic are still concentrated in one large file.
-  - **Evidence**: Fresh review on 2026-04-11 first measured `crates/smart-query-cli/src/main.rs` at 4007 lines, then safe refactors extracted `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, `status.rs`, and now `corpus.rs`. `main.rs` dropped to 1806 lines after the `status.rs` extraction and currently measures 1719 lines after the later shared target-parser follow-through plus the `corpus.rs` split, but it still concentrates command orchestration and a very large in-file CLI test module. The standalone live-qmd harness is also large at 1308 lines, but that code is already isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` instead of sharing the production command file.
-  - **Status**: open
-  - **Next action**: extract the oversized in-file CLI test surface out of `main.rs` first, then reassess whether command orchestration helpers still need the next safe split before widening the unimplemented command surface or adding broader parity behavior there.
+- **Issue**: `smart-query-cli/src/main.rs` had become a maintainability hotspot.
+  - **Impact**: Production CLI changes previously risked tangling command wiring with a large in-file unit-test surface.
+  - **Evidence**: Resolved on 2026-04-11 by extracting the oversized in-file CLI unit tests into `crates/smart-query-cli/src/tests.rs`. After the earlier helper-module splits plus this extraction, `crates/smart-query-cli/src/main.rs` now measures 145 lines and is mostly thin command orchestration, while the 1573-line CLI unit-test surface is isolated outside the production file.
+  - **Status**: resolved
+  - **Next action**: keep `main.rs` thin and avoid moving large test/helper surfaces back into the production command file.
+
+- **Issue**: `crates/smart-query-cli/src/tests.rs` is now a large isolated CLI unit-test surface.
+  - **Impact**: Test-review ergonomics may degrade as more command coverage lands there, even though the production command file is no longer the hotspot.
+  - **Evidence**: The extracted CLI unit-test module now measures 1573 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1308-line integration harness.
+  - **Status**: watch
+  - **Next action**: split `src/tests.rs` by command area only if future coverage growth makes it meaningfully harder to review or maintain.
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.
