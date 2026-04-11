@@ -182,6 +182,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Review finding unchanged: the next parity work should focus on broader-corpus `multi-get --md` and path-formatting evidence, while treating `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` as explicit small score-only watch cases rather than vague parity concerns.
 
 ## 2026-04-11
+- Testing/review follow-up (05:05 UTC):
+  - Re-read the required memory/state/parity docs in order, then re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, and `qmd --help`; all passed.
+  - The verified green baseline is now 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core).
+  - Fresh parity/readiness finding: qmd still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree, so there was still no project-native benchmark run to execute.
+  - Focused review finding: no safer contained code regression surfaced this pass than stale project-memory drift itself, so the small fix landed in this lane was syncing docs/state/logs from the stale 77-test baseline to the verified 78-test baseline while keeping the existing parity/quality watch items explicit (`main.rs` at 1810 lines, duplicated multi-get target parsing, and `SearchMode` ahead of behavior).
 - Testing/review lane rerun (00:12 UTC):
   - Re-read the required memory/status/parity docs and re-reviewed the main retrieval, collection, CLI, and live-qmd test files.
   - Re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_scores_stay_within_live_qmd_tolerance -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_recursive_glob_matches_live_qmd_key_contracts -- --nocapture`, `make check`, and `qmd --help`; all passed.

@@ -9,6 +9,7 @@
    - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, plural canonicalization, canonical-only fallback snippets, filler-connector-aware body-start fallback when no line covers the full original phrase, and the tightened score heuristic.
 
 2. **Broaden non-search parity evidence on the expanded corpora**
+   - Keep the current verification baseline honest at 78 passing tests overall (`37 + 17 + 24`) while broadening non-search parity evidence, so future review lanes do not drift back to stale 77-test continuity notes.
    - Keep the current `multi-get --md` parity cases green for globbed targets, explicit qmd URI lists, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.
    - Add broader target-shape and path-formatting coverage beyond the original fixture, four-file expanded corpus, and nested recursive-glob corpus.
    - Keep the mixed-corpus collection-loading regression green so registered `*.md` collections still skip ignored binary files safely.

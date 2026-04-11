@@ -24,6 +24,13 @@ This file stores implementation guidance, quality notes, and review findings for
 4. maintainable crate boundaries
 5. performance and startup characteristics
 
+## 2026-04-11 review findings
+- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, and `qmd --help`; all passed again on this host.
+- The current verified baseline is 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core). The earlier 77-test wording in project memory was stale continuity drift, not a new regression.
+- The parity surface stayed stable through this rerun: all 17 live qmd side-by-side tests still pass, the fifteen-query expanded-corpus hit-contract harness remains green, the five-query nested-path hit-contract harness remains green, and the twenty-nine score probes stay within their explicit tolerances.
+- Live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree, so performance claims stronger than “quality gates are green” would still be premature.
+- No safer contained code defect surfaced this pass than the stale docs/state baseline itself. Correcting the project-memory drift was the right small fix to land, while the code-quality watch items remain the same: `crates/smart-query-cli/src/main.rs` is still 1810 lines, multi-get target parsing is still duplicated between core and CLI, and `SearchMode` still overstates the implemented retrieval behavior.
+
 ## 2026-04-10 review findings
 - A fresh verification during the memory-management pass kept the current green baseline at 77 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `23` core). The lingering `76` / `37 + 17 + 22` wording in a few review notes was stale continuity drift, not a regression.
 - One more worthwhile test-harness hardening landed on 2026-04-11: the live qmd suite now keeps a process-wide external lock for the full integration-test binary, not just an in-process mutex per test, because overlapping cargo processes were still able to perturb qmd's shared global state. A deliberate concurrent stress run with the full side-by-side suite beside `make check` now stays green.
