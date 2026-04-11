@@ -15,18 +15,30 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
         return Ok(Vec::new());
     }
 
-    let query_terms = search_query_terms(&request.query);
+    let original_query_terms = raw_search_query_terms(&request.query);
+    let query_terms = filter_search_query_terms(&original_query_terms);
     if query_terms.is_empty() {
         return Ok(Vec::new());
     }
+    let filtering_occurred = query_terms.len() != original_query_terms.len();
 
     let mut hits = Vec::new();
 
     for document in documents {
         let mut document_hits = Vec::new();
+        let mut has_full_original_query_coverage = false;
 
         for line_number in 1..=document.line_count() {
             let line = document.line_text(line_number)?;
+
+            if filtering_occurred
+                && lexical_line_score(&line, &original_query_terms).is_some_and(|match_score| {
+                    match_score.matched_terms == original_query_terms.len()
+                })
+            {
+                has_full_original_query_coverage = true;
+            }
+
             let Some(match_score) = lexical_line_score(&line, &query_terms) else {
                 continue;
             };
@@ -48,6 +60,27 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
             continue;
         }
 
+        let best_fallback_hit = document_hits
+            .iter()
+            .max_by(|left, right| compare_scored_hits(left, right).reverse())
+            .expect("document hits should not be empty here");
+
+        if filtering_occurred && !has_full_original_query_coverage {
+            let fallback_line = document_body_start_line(document)?;
+            hits.push(ScoredRawHit {
+                matched_terms: best_fallback_hit.matched_terms,
+                exact_match_count: 0,
+                hit: RawHit::from_document(
+                    document,
+                    fallback_line,
+                    fallback_line,
+                    best_fallback_hit.hit.score,
+                    HitSource::Lexical,
+                )?,
+            });
+            continue;
+        }
+
         let has_exact_query_match = document_hits
             .iter()
             .any(|scored_hit| scored_hit.exact_match_count > 0);
@@ -56,11 +89,6 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
             hits.extend(document_hits);
             continue;
         }
-
-        let best_fallback_hit = document_hits
-            .iter()
-            .max_by(|left, right| compare_scored_hits(left, right).reverse())
-            .expect("document hits should not be empty here");
 
         hits.push(ScoredRawHit {
             matched_terms: best_fallback_hit.matched_terms,
@@ -235,7 +263,7 @@ fn lexical_line_score(line: &str, query_terms: &[QueryTerm]) -> Option<LineMatch
     })
 }
 
-fn search_query_terms(input: &str) -> Vec<QueryTerm> {
+fn raw_search_query_terms(input: &str) -> Vec<QueryTerm> {
     input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| !term.is_empty())
@@ -245,6 +273,41 @@ fn search_query_terms(input: &str) -> Vec<QueryTerm> {
             QueryTerm { exact, canonical }
         })
         .collect()
+}
+
+fn filter_search_query_terms(terms: &[QueryTerm]) -> Vec<QueryTerm> {
+    let filtered = terms
+        .iter()
+        .filter(|term| !is_search_filler_term(&term.exact))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    if filtered.is_empty() {
+        terms.to_vec()
+    } else {
+        filtered
+    }
+}
+
+fn is_search_filler_term(term: &str) -> bool {
+    matches!(term, "and" | "the" | "by" | "for")
+}
+
+fn document_body_start_line(document: &TextDocument) -> Result<usize> {
+    let first_line = document.line_text(1)?;
+    let search_start = if first_line.trim_start().starts_with('#') {
+        2
+    } else {
+        1
+    };
+
+    for line_number in search_start..=document.line_count() {
+        if !document.line_text(line_number)?.trim().is_empty() {
+            return Ok(line_number);
+        }
+    }
+
+    Ok(1)
 }
 
 fn normalized_terms(input: &str) -> Vec<String> {
@@ -595,6 +658,41 @@ mod tests {
         assert_eq!(canonicalize_search_term("corpus"), "corpus");
         assert_eq!(canonicalize_search_term("status"), "status");
         assert_eq!(canonicalize_search_term("summaries"), "summary");
+    }
+
+    #[test]
+    fn lexical_search_ignores_filler_terms_when_coverage_is_compared() {
+        let documents = vec![
+            crate::TextDocument::new(
+                "fixtures/corpus/root-overview.md",
+                "# Root Overview\n\nPath formatting should survive qmd style migration.\nSnippet anchors should remain stable for direct hits.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/nested/guide.md",
+                "# Nested Guide\n\nNested path formatting should remain visible in qmd collection URIs.\nSnippet anchors should remain stable in nested paths.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/nested/deeper/ordering.md",
+                "# Ordering Notes\n\nNested ordering should prefer earlier matching lines before path order.\nSnippet anchors should remain stable for deeper matches.\n",
+            ),
+        ];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "remain stable for").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 3);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/nested/guide.md");
+        assert_eq!(hits[0].source.start_line, 3);
+        assert_eq!(hits[1].source.path, "fixtures/corpus/root-overview.md");
+        assert_eq!(hits[1].source.start_line, 4);
+        assert_eq!(
+            hits[2].source.path,
+            "fixtures/corpus/nested/deeper/ordering.md"
+        );
+        assert_eq!(hits[2].source.start_line, 4);
     }
 
     fn fixture_documents() -> Vec<crate::TextDocument> {

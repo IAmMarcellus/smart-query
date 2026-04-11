@@ -394,6 +394,7 @@ const SEARCH_PATH_CORPUS_HIT_QUERIES: &[&str] = &[
     "snippet anchors",
     "nested ordering",
     "nested paths",
+    "remain stable for",
 ];
 
 #[test]

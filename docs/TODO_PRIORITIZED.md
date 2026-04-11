@@ -2,11 +2,11 @@
 
 ## NOW
 1. **Broaden `search` parity evidence beyond the locked baseline**
-   - Keep the live qmd side-by-side harness green across the fifteen expanded-corpus hit-contract queries, the twenty-nine score probes, and the four-query nested-path hit-contract corpus.
+   - Keep the live qmd side-by-side harness green across the fifteen expanded-corpus hit-contract queries, the twenty-nine score probes, and the five-query nested-path hit-contract corpus.
    - Add broader ordering, snippet-selection, and path-formatting cases beyond the current locked original, expanded, and nested-path corpora.
    - The previously named score-watch queries `aggregate registry health`, `snapshot drift`, and `path and line mapping` are now exact on the expanded corpus, while `qmd evidence` currently needs an explicit `0.01` tolerance on this host because live qmd flips between `0.88` and `0.89` across harness contexts; decide whether the remaining smaller score-only drifts such as `health` and `matter` need more calibration or only documentation, while keeping `memory` at its explicit `0.02` host-local tolerance until fresh qmd evidence stabilizes.
    - Keep the new process-wide qmd-suite lock in place, and do not re-tighten the expanded-corpus `memory` probe below `0.02` unless fresh local qmd evidence shows the current `0.81`/`0.83` host wobble is gone.
-   - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, plural canonicalization, canonical-only fallback snippets, and the tightened score heuristic.
+   - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, plural canonicalization, canonical-only fallback snippets, filler-connector-aware body-start fallback when no line covers the full original phrase, and the tightened score heuristic.
 
 2. **Broaden non-search parity evidence on the expanded corpora**
    - Keep the current `multi-get --md` parity cases green for globbed targets, explicit qmd URI lists, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.

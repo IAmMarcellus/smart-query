@@ -536,7 +536,7 @@ fn deduped_display_terms(input: &str) -> Vec<String> {
 }
 
 fn is_score_filler_term(term: &str) -> bool {
-    matches!(term, "and" | "the" | "by")
+    matches!(term, "and" | "the" | "by" | "for")
 }
 
 fn display_tokens(input: &str) -> Vec<String> {
