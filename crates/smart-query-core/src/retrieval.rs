@@ -1,8 +1,8 @@
 use std::{cmp::Ordering, collections::BTreeSet};
 
 use crate::{
-    DocumentSlice, HitSource, RawHit, Result, SearchMode, SearchRequest, SmartQueryError,
-    TextDocument,
+    DocumentSlice, HitDisplayAnchor, HitSource, RawHit, Result, SearchMode, SearchRequest,
+    SmartQueryError, TextDocument,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,12 +91,13 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
                 exact_match_count: 0,
                 document_exact_occurrence_count: best_fallback_hit.document_exact_occurrence_count,
                 document_matched_terms: best_fallback_hit.document_matched_terms,
-                hit: RawHit::from_document(
+                hit: RawHit::from_document_with_anchor(
                     document,
                     fallback_line,
                     fallback_line,
                     best_fallback_hit.hit.score,
                     HitSource::Lexical,
+                    HitDisplayAnchor::BodyStart,
                 )?,
             });
             continue;
@@ -116,12 +117,13 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
             exact_match_count: 0,
             document_exact_occurrence_count: best_fallback_hit.document_exact_occurrence_count,
             document_matched_terms: best_fallback_hit.document_matched_terms,
-            hit: RawHit::from_document(
+            hit: RawHit::from_document_with_anchor(
                 document,
                 1,
                 1,
                 best_fallback_hit.hit.score,
                 HitSource::Lexical,
+                HitDisplayAnchor::DocumentStart,
             )?,
         });
     }

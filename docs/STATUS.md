@@ -1,27 +1,28 @@
 # Status - smart-query
 
 ## Current state
-- The latest run widened live-qmd output-format evidence without changing runnable retrieval behavior.
-  - `search --files` now has side-by-side docid/path-order coverage across the full **48-query** expanded-corpus search set.
-  - `search --files` now also has side-by-side docid/path-order coverage across the full **22-query** nested-path search set.
-- The current verified workspace baseline is **112 passing tests overall** (`50` CLI/unit, `32` live qmd side-by-side, `30` core) after re-running `cargo test -p smart-query-core --quiet` and full `make check` on this host.
-- The latest review run kept that **112-test** baseline green across the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, and `cargo test --workspace --quiet`.
-- The latest builder slice changed runnable behavior in a contained way, not the retrieval model: it broadened the covered output-format surface without changing the underlying lexical ranking rules.
-- The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **1888-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
+- The latest run fixed two real human-default `search` parity drifts without changing the underlying retrieval model.
+  - empty human `search` output now matches qmd's literal `No results found.` message instead of returning an empty string
+  - document-start fallback hits now keep raw source line mapping internally while omitting a synthetic `:1` suffix from the displayed location header when live qmd does
+  - live-qmd default-output block contracts are now covered on both the expanded-corpus and nested-path search suites alongside the existing `search --files` parity coverage
+- The current verified workspace baseline is **116 passing tests overall** (`52` CLI/unit, `34` live qmd side-by-side, `30` core) after re-running the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite and `cargo test --workspace --quiet` on this host.
+- The latest builder slice changed runnable behavior in a contained way, not the ranking model: it tightened human output parity and widened the covered default-output evidence without changing lexical scoring or result selection.
+- The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **2089-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
 - The latest verification is green:
-  - `cargo test -p smart-query-core --quiet`
-  - `make check`
+  - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
+  - `cargo test --workspace --quiet`
 - The production CLI file is no longer the main maintainability hotspot:
-  - `crates/smart-query-cli/src/main.rs` is now **173 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2032 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1888 lines**
+  - `crates/smart-query-cli/src/main.rs` is now **175 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2074 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2089 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status`
-  - **32** live qmd side-by-side tests
+  - **34** live qmd side-by-side tests
   - **48** expanded-corpus `search` hit-contract queries
   - **33** expanded-corpus score probes
   - **22** nested-path `search` hit-contract queries
   - expanded-corpus and nested-path `search --files` docid/path-order parity across the full **48-query** and **22-query** search sets
+  - expanded-corpus and nested-path human-default `search` block-contract parity, including qmd's `No results found.` no-hit message and the document-start location-header case where qmd omits `:1`
   - dedicated default-result-count parity for human `search`, no-`-n` `search --json`, and no-`-n` `search --files` on the six-document default-limit corpus
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
   - explicit `multi-get --json` and `multi-get --files` output-format coverage on the runnable subset
@@ -59,7 +60,7 @@
 
 ## Current focus
 1. Broaden `search` parity evidence from the freshly re-baselined host baseline, now that the expanded corpus also locks ten more phrasing variants like `snippet stable`, `aggregate registry summaries`, `snapshot visible`, `trustworthy line mapping`, `query coverages`, `status output drift`, `status output release`, `cargo workspace freeze`, `memory synthesis`, and `release surface`, and the nested-path corpus also locks ten more phrase/path variants like `path format`, `snippet anchor`, `nested path`, `direct hit`, `stable direct hits`, `deeper match`, `stable deeper matches`, `nested collection uri`, `earlier matching line`, and `earlier lines`.
-2. Broaden non-search parity evidence beyond the newly locked original-fixture, expanded-corpus, and nested-path `search --files` cases, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and make the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
+2. Broaden non-search parity evidence beyond the newly locked original-fixture, expanded-corpus, and nested-path `search --files` plus human-default `search` cases, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and make the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
 3. Keep the qmd-like literal-separator glob behavior, the refreshed score tolerances, and the registry/lifecycle contracts honest while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
@@ -77,4 +78,4 @@
 - The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, single explicit missing `qmd://...` target no-match behavior, mixed existing-plus-missing explicit qmd target-list behavior, single explicit line-suffixed `qmd://...:line` no-match behavior, mixed root-plus-nested explicit qmd target-list behavior, and the old segment-glob overmatch where `nested/*.md` or `*/*.md` incorrectly pulled deeper descendants instead of treating single `*` as segment-local like live qmd.
 
 ## Next useful milestone
- Turn the refreshed live-qmd baseline into broader evidence-backed coverage for `search`, `search --files`, and the remaining `multi-get` output/target-shape paths on trickier corpora without regressing the newly widened 48-query expanded-corpus lockset, the 22-query nested-path lockset, the shared qmd-like glob semantics, the new missing-explicit-target behavior, the new mixed-glob-plus-explicit comma-pattern behavior, the refreshed host-local score tolerances, the new document-level multi-term full-query coverage rule, the new document-level exact-query-occurrence tie-break, or the registry/lifecycle contracts.
+Turn the refreshed live-qmd baseline into broader evidence-backed coverage for `search`, human-default `search`, `search --files`, and the remaining `multi-get` output/target-shape paths on trickier corpora without regressing the newly widened 48-query expanded-corpus lockset, the 22-query nested-path lockset, the new no-hit/document-start human-output contracts, the shared qmd-like glob semantics, the new missing-explicit-target behavior, the new mixed-glob-plus-explicit comma-pattern behavior, the refreshed host-local score tolerances, the new document-level multi-term full-query coverage rule, the new document-level exact-query-occurrence tie-break, or the registry/lifecycle contracts.

@@ -136,7 +136,7 @@
 - The second split extracted `ls` plus collection/update wiring into dedicated modules while keeping the same gates green.
 - The third split extracted `get` wiring plus output rendering into a dedicated module while keeping the same gates green.
 - The fourth split extracted `status` wiring plus status registry/data/rendering helpers into `status.rs` while keeping the same gates green and reducing `main.rs` to 1806 lines.
-- A later follow-through extracted the oversized in-file CLI unit-test surface into `src/tests.rs`, leaving `main.rs` as a thin production orchestration file; after the later parity follow-through it now sits at 173 lines.
+- A later follow-through extracted the oversized in-file CLI unit-test surface into `src/tests.rs`, leaving `main.rs` as a thin production orchestration file; after the later parity follow-through it now sits at 175 lines.
 - Future maintainability work should prefer isolated test-surface splits only when new coverage actually makes `src/tests.rs` hard to review, rather than re-expanding production command wiring.
 
 ## 2026-04-11 — Explicit missing `multi-get --md` qmd targets should follow qmd's no-match and partial-output contract
@@ -168,3 +168,8 @@
 - `search` and `multi-get` should resolve output modes through explicit enums instead of ad hoc boolean rendering checks, so new parity paths stay easy to reason about.
 - `search --files` should share qmd's observed no-`-n` default count behavior with `search --json`, and `multi-get` should keep JSON as the default while also exposing explicit `--json` and qmd-like `--files` rows.
 - This keeps the help surface and renderer behavior aligned with live qmd on the covered subset without widening the retrieval scope itself.
+
+## 2026-04-11 — Human-default `search` output should follow qmd's no-result and document-start display behavior
+- Empty human `search` results should render qmd's literal `No results found.` message instead of returning an empty string.
+- Document-start compatibility hits should preserve raw line mapping internally while omitting a synthetic `:1` suffix from the displayed location header when live qmd does.
+- This keeps the human-default contract closer to live qmd without weakening raw source-range trust in JSON or internal retrieval state.

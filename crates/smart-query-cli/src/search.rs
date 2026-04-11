@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use sha2::{Digest, Sha256};
-use smart_query_core::{RawHit, TextDocument};
+use smart_query_core::{HitDisplayAnchor, RawHit, TextDocument};
 
 use crate::cli::SearchOutputFormat;
 use crate::{SearchHitOutput, formatting::PathFormatter};
@@ -19,11 +19,17 @@ pub(crate) fn render_search_output(
             .map(render_search_hit_files)
             .collect::<Vec<_>>()
             .join("\n")),
-        SearchOutputFormat::Human => Ok(hits
-            .iter()
-            .map(render_search_hit_human)
-            .collect::<Vec<_>>()
-            .join("\n\n")),
+        SearchOutputFormat::Human => {
+            if hits.is_empty() {
+                Ok("No results found.".to_owned())
+            } else {
+                Ok(hits
+                    .iter()
+                    .map(render_search_hit_human)
+                    .collect::<Vec<_>>()
+                    .join("\n\n"))
+            }
+        }
     }
 }
 
@@ -32,10 +38,7 @@ fn render_search_hit_files(hit: &SearchHitOutput) -> String {
 }
 
 fn render_search_hit_human(hit: &SearchHitOutput) -> String {
-    let mut lines = vec![format!(
-        "{}:{} {}",
-        hit.file, hit.source.start_line, hit.docid
-    )];
+    let mut lines = vec![format!("{} {}", hit.display_location, hit.docid)];
 
     if let Some(title) = hit.title.as_deref() {
         lines.push(format!("Title: {title}"));
@@ -68,6 +71,12 @@ pub(crate) fn build_search_hit_output(
         })?;
     let docid = format!("#{}", document_docid(document));
     let file = path_formatter.display_path(&hit.source.path);
+    let display_location = match hit.display_anchor {
+        HitDisplayAnchor::DocumentStart => file.clone(),
+        HitDisplayAnchor::MatchedLine | HitDisplayAnchor::BodyStart => {
+            format!("{}:{}", file, hit.source.start_line)
+        }
+    };
     let title = extract_markdown_title(document.text())
         .or_else(|| Some(fallback_title_from_path(document.collection_path())));
     let raw_snippet = hit.snippet.clone();
@@ -81,6 +90,7 @@ pub(crate) fn build_search_hit_output(
     Ok(SearchHitOutput {
         docid,
         file,
+        display_location,
         title,
         snippet,
         source: hit.source,

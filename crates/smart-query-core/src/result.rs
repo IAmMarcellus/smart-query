@@ -16,6 +16,13 @@ pub enum HitSource {
     Hybrid,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HitDisplayAnchor {
+    MatchedLine,
+    BodyStart,
+    DocumentStart,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DocumentSlice {
     pub source: SourceRange,
@@ -53,6 +60,7 @@ pub struct RawHit {
     pub score: f32,
     pub snippet: String,
     pub hit_source: HitSource,
+    pub display_anchor: HitDisplayAnchor,
 }
 
 impl RawHit {
@@ -62,6 +70,24 @@ impl RawHit {
         end_line: usize,
         score: f32,
         hit_source: HitSource,
+    ) -> Result<Self> {
+        Self::from_document_with_anchor(
+            document,
+            start_line,
+            end_line,
+            score,
+            hit_source,
+            HitDisplayAnchor::MatchedLine,
+        )
+    }
+
+    pub fn from_document_with_anchor(
+        document: &TextDocument,
+        start_line: usize,
+        end_line: usize,
+        score: f32,
+        hit_source: HitSource,
+        display_anchor: HitDisplayAnchor,
     ) -> Result<Self> {
         let path = document
             .path()
@@ -80,6 +106,7 @@ impl RawHit {
             score,
             snippet,
             hit_source,
+            display_anchor,
         })
     }
 }

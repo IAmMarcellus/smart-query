@@ -152,6 +152,8 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
 struct SearchHitOutput {
     docid: String,
     file: String,
+    #[serde(skip_serializing)]
+    display_location: String,
     title: Option<String>,
     snippet: String,
     source: smart_query_core::SourceRange,

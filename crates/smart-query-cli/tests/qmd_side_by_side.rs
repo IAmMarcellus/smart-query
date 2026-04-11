@@ -56,6 +56,14 @@ struct SearchFilesContract {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchDefaultOutputContract {
+    location: String,
+    docid: String,
+    title: Option<String>,
+    snippet: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct CommandCapture {
     success: bool,
     stdout: String,
@@ -846,6 +854,39 @@ fn search_nested_path_corpus_matches_live_qmd_hit_contracts() -> Result<(), Stri
     Ok(())
 }
 
+fn assert_search_default_output_matches_live_qmd_for_queries(
+    harness: &HarnessWorkspace,
+    queries: &[&str],
+    corpus_label: &str,
+) -> Result<(), String> {
+    for query in queries {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &["search", query, "--collection", &harness.collection_name],
+        )?;
+        let qmd_output = run_qmd_harness(harness, &["search", query, &harness.collection_name])?;
+
+        if smart_query_output.trim() == "No results found."
+            || qmd_output.trim() == "No results found."
+        {
+            assert_eq!(
+                smart_query_output.trim(),
+                qmd_output.trim(),
+                "{corpus_label} default search no-results drift for query `{query}`"
+            );
+            continue;
+        }
+
+        assert_eq!(
+            parse_search_default_output(&smart_query_output)?,
+            parse_search_default_output(&qmd_output)?,
+            "{corpus_label} default search output drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
 fn assert_search_files_matches_live_qmd_for_queries(
     harness: &HarnessWorkspace,
     queries: &[&str],
@@ -878,6 +919,25 @@ fn assert_search_files_matches_live_qmd_for_queries(
 }
 
 #[test]
+fn search_expanded_corpus_default_output_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_default_output_matches_live_qmd_for_queries(
+        &harness,
+        EXPANDED_CORPUS_HIT_QUERIES,
+        "expanded-corpus",
+    )
+}
+
+#[test]
 fn search_expanded_corpus_files_match_live_qmd_output_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -893,6 +953,25 @@ fn search_expanded_corpus_files_match_live_qmd_output_contracts() -> Result<(), 
         &harness,
         EXPANDED_CORPUS_HIT_QUERIES,
         "expanded-corpus",
+    )
+}
+
+#[test]
+fn search_nested_path_corpus_default_output_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_default_output_matches_live_qmd_for_queries(
+        &harness,
+        SEARCH_PATH_CORPUS_HIT_QUERIES,
+        "nested-path corpus",
     )
 }
 
@@ -1736,6 +1815,128 @@ fn parse_search_score_percents(output: &str) -> Result<Vec<u8>, String> {
             })
         })
         .collect()
+}
+
+fn parse_search_default_output(output: &str) -> Result<Vec<SearchDefaultOutputContract>, String> {
+    let lines = output.lines().collect::<Vec<_>>();
+    let mut index = 0;
+    let mut hits = Vec::new();
+
+    while index < lines.len() {
+        while index < lines.len() && lines[index].trim().is_empty() {
+            index += 1;
+        }
+
+        if index >= lines.len() {
+            break;
+        }
+
+        if !looks_like_search_default_header(&lines, index) {
+            return Err(format!(
+                "unexpected search default output line `{}` at index {index}",
+                lines[index]
+            ));
+        }
+
+        let header = lines[index].trim_end();
+        index += 1;
+
+        let (location, docid) = header
+            .rsplit_once(' ')
+            .ok_or_else(|| format!("search default output header missing docid: {header}"))?;
+
+        let mut title = None;
+        if index < lines.len() && lines[index].trim_start().starts_with("Title:") {
+            title = Some(
+                lines[index]
+                    .trim()
+                    .strip_prefix("Title:")
+                    .ok_or_else(|| format!("search title line missing prefix: {}", lines[index]))?
+                    .trim()
+                    .to_owned(),
+            );
+            index += 1;
+        }
+
+        if index >= lines.len() || !lines[index].trim_start().starts_with("Score:") {
+            return Err(format!(
+                "search default output missing score line after header `{header}`"
+            ));
+        }
+        index += 1;
+
+        while index < lines.len() && lines[index].trim().is_empty() {
+            index += 1;
+        }
+
+        if index < lines.len() && lines[index].trim_start().starts_with("@@") {
+            index += 1;
+        }
+
+        while index < lines.len() && lines[index].trim().is_empty() {
+            index += 1;
+        }
+
+        let snippet_start = index;
+        while index < lines.len() {
+            if looks_like_search_default_header(&lines, index) {
+                break;
+            }
+            index += 1;
+        }
+
+        let mut snippet_lines = lines[snippet_start..index]
+            .iter()
+            .map(|line| line.to_string())
+            .collect::<Vec<_>>();
+
+        while snippet_lines
+            .last()
+            .is_some_and(|line| line.trim().is_empty())
+        {
+            snippet_lines.pop();
+        }
+
+        hits.push(SearchDefaultOutputContract {
+            location: location.to_owned(),
+            docid: docid.to_owned(),
+            title,
+            snippet: snippet_lines.join("\n"),
+        });
+    }
+
+    Ok(hits)
+}
+
+fn looks_like_search_default_header(lines: &[&str], index: usize) -> bool {
+    let Some(line) = lines.get(index).map(|line| line.trim_end()) else {
+        return false;
+    };
+
+    if line.is_empty() {
+        return false;
+    }
+
+    let Some((location, docid)) = line.rsplit_once(' ') else {
+        return false;
+    };
+
+    if !docid.starts_with('#') || !location.contains(':') {
+        return false;
+    }
+
+    let mut next_index = index + 1;
+    while let Some(next_line) = lines.get(next_index) {
+        if next_line.trim().is_empty() {
+            next_index += 1;
+            continue;
+        }
+
+        return next_line.trim_start().starts_with("Title:")
+            || next_line.trim_start().starts_with("Score:");
+    }
+
+    false
 }
 
 fn parse_smart_query_search(output: &str) -> Result<SearchContract, String> {

@@ -8,18 +8,19 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-11
-- Re-ran a fresh serial `make check` after the output-format parity slice, which covered `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`; all verification passed again on this host, and the repo still has no project-native benchmark harness.
-- The verified green baseline is now **110 passing tests overall** (`50` CLI/unit, `30` live qmd side-by-side, `30` core), and the current serial reruns kept both the live-qmd `search` score envelope and the new output-format parity slice green on this host.
-- The latest builder slice was a small runnable surface fix, not a retrieval rewrite: `search` now exposes `--files`, `multi-get` now exposes explicit `--json` plus `--files`, and the live-qmd suite widened around those paths without changing the underlying lexical ranking rules.
+- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite plus `cargo test --workspace --quiet` after the new human-default `search` parity slice; all verification passed again on this host, and the repo still has no project-native benchmark harness.
+- The verified green baseline is now **116 passing tests overall** (`52` CLI/unit, `34` live qmd side-by-side, `30` core), and the current serial reruns kept both the live-qmd `search` score envelope and the widened human-output surface green on this host.
+- The latest builder slice was a small runnable surface fix, not a retrieval rewrite: human `search` now matches qmd on the no-hit message and the document-start display-location header case, and the live-qmd suite widened around those paths without changing the underlying lexical ranking rules.
 - The production CLI file is no longer the main structural parity risk:
-  - `crates/smart-query-cli/src/main.rs` is now **173 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2032 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1819 lines**
+  - `crates/smart-query-cli/src/main.rs` is now **175 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2074 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2089 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
-  - all **30** live qmd side-by-side tests across `search`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status` now pass
+  - all **34** live qmd side-by-side tests across `search`, human-default `search`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status` now pass
   - the **48** expanded-corpus exact-hit checks are green
   - the **33** expanded-corpus JSON-score probes are green within their explicit tolerances
   - the **22** nested-path `search` hit-contract queries are green
+  - expanded-corpus and nested-path human-default `search` block contracts are now green too, including qmd's `No results found.` no-hit message and the document-start header case where qmd omits `:1`
   - the dedicated six-document default-limit corpus now locks human `search` at `5` default results and no-`-n` `search --json` at `20` default results against live qmd on this host
   - the same default-limit corpus now also locks no-`-n` `search --files` at `20` default results against live qmd on this host
   - recursive `qmd://<collection>/**/*.md` `multi-get --md` ordering and terminal-newline parity are still green

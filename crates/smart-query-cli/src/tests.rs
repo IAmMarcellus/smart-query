@@ -5,8 +5,8 @@ use tempfile::tempdir;
 
 use smart_query_core::{
     CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
-    CollectionFreshnessReport, CollectionRecord, DEFAULT_SEARCH_LIMIT, DocumentSlice, HitSource,
-    ParsedTargetReference, RawHit, SourceRange, TextDocument,
+    CollectionFreshnessReport, CollectionRecord, DEFAULT_SEARCH_LIMIT, DocumentSlice,
+    HitDisplayAnchor, HitSource, ParsedTargetReference, RawHit, SourceRange, TextDocument,
 };
 
 use super::SearchHitOutput;
@@ -735,6 +735,7 @@ fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
             score: 110.14286,
             snippet: "Cell wants trustworthy retrieval over vague synthesis.".to_owned(),
             hit_source: HitSource::Lexical,
+            display_anchor: HitDisplayAnchor::MatchedLine,
         },
         "trust",
         &documents,
@@ -989,6 +990,7 @@ fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
     let hit = SearchHitOutput {
             docid: "#b77865".to_owned(),
             file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
             title: Some("Memory Notes".to_owned()),
             snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
             source: SourceRange {
@@ -1017,6 +1019,7 @@ fn search_output_defaults_to_human_result_blocks() {
             &[SearchHitOutput {
                 docid: "#b77865".to_owned(),
                 file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
                 title: Some("Memory Notes".to_owned()),
                 snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
                 source: SourceRange {
@@ -1041,11 +1044,49 @@ fn search_output_defaults_to_human_result_blocks() {
 }
 
 #[test]
+fn search_output_omits_line_suffix_for_document_start_fallback_hits() {
+    let output = render_search_output(
+        &[SearchHitOutput {
+            docid: "#0bb347".to_owned(),
+            file: "qmd://sq-fixtures/search-playbook.md".to_owned(),
+            display_location: "qmd://sq-fixtures/search-playbook.md".to_owned(),
+            title: Some("Search Playbook".to_owned()),
+            snippet:
+                "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\n"
+                    .to_owned(),
+            source: SourceRange {
+                path: "qmd://sq-fixtures/search-playbook.md".to_owned(),
+                start_line: 1,
+                end_line: 1,
+            },
+            score: 0.91,
+            score_percent: 91,
+            raw_score: 220.0,
+            hit_source: HitSource::Lexical,
+            raw_snippet: "Broader query coverage matters for side by side parity.".to_owned(),
+        }],
+        SearchOutputFormat::Human,
+    )
+    .unwrap();
+
+    assert!(output.contains("qmd://sq-fixtures/search-playbook.md #0bb347"));
+    assert!(!output.contains("qmd://sq-fixtures/search-playbook.md:1 #0bb347"));
+}
+
+#[test]
+fn search_output_human_reports_no_results_when_empty() {
+    let output = render_search_output(&[], SearchOutputFormat::Human).unwrap();
+
+    assert_eq!(output, "No results found.");
+}
+
+#[test]
 fn search_output_supports_explicit_json() {
     let output = render_search_output(
             &[SearchHitOutput {
                 docid: "#b77865".to_owned(),
                 file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
                 title: Some("Memory Notes".to_owned()),
                 snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
                 source: SourceRange {
@@ -1076,6 +1117,7 @@ fn search_output_supports_explicit_files_rows() {
         &[SearchHitOutput {
             docid: "#b77865".to_owned(),
             file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
             title: Some("Memory Notes".to_owned()),
             snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
             source: SourceRange {
