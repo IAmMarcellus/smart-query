@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use glob::Pattern;
-use smart_query_core::{DocumentSlice, TextDocument};
+use smart_query_core::{DocumentSlice, ParsedTargetReference, TextDocument};
 
 use crate::search::{extract_markdown_title, fallback_title_from_path};
 
@@ -19,8 +19,9 @@ pub(crate) fn collect_missing_multi_get_targets(targets: &[String]) -> Result<Ve
     targets
         .iter()
         .map(|target| {
-            let reference = ParsedTargetReference::parse(target)?;
-            Ok((!reference.is_glob() && reference.start_line.is_some()).then(|| target.clone()))
+            let reference =
+                ParsedTargetReference::parse(target).map_err(|error| error.to_string())?;
+            Ok((!reference.is_glob() && reference.start_line().is_some()).then(|| target.clone()))
         })
         .collect::<Result<Vec<_>, _>>()
         .map(|targets| targets.into_iter().flatten().collect())
@@ -34,7 +35,7 @@ pub(crate) fn resolve_multi_get_targets(
     let mut resolved = Vec::new();
 
     for target in targets {
-        let reference = ParsedTargetReference::parse(target)?;
+        let reference = ParsedTargetReference::parse(target).map_err(|error| error.to_string())?;
         if !reference.is_glob() {
             resolved.push(ResolvedMultiGetTarget {
                 slice_target: target.clone(),
@@ -52,10 +53,12 @@ pub(crate) fn resolve_multi_get_targets(
 
         let matches = documents
             .iter()
-            .filter(|document| reference.matches_document(document, &pattern, collection_name))
+            .filter(|document| {
+                parsed_target_matches_document(&reference, document, &pattern, collection_name)
+            })
             .map(|document| ResolvedMultiGetTarget {
-                slice_target: reference.render_document_target(document, collection_name),
-                markdown_heading: reference.render_markdown_heading(document, collection_name),
+                slice_target: render_document_target(&reference, document, collection_name),
+                markdown_heading: render_markdown_heading(&reference, document, collection_name),
             })
             .collect::<Vec<_>>();
 
@@ -153,117 +156,54 @@ pub(crate) fn collection_name_from_targets(targets: &[String]) -> Result<Option<
 }
 
 pub(crate) fn collection_name_from_target(target: &str) -> Option<String> {
-    target
-        .strip_prefix("qmd://")
-        .and_then(|rest| rest.split_once('/'))
-        .map(|(collection, _)| collection.to_owned())
+    ParsedTargetReference::parse(target)
+        .ok()
+        .and_then(|reference| reference.collection_name().map(str::to_owned))
 }
 
-#[derive(Debug)]
-pub(crate) struct ParsedTargetReference {
-    raw_path: String,
-    match_path: String,
-    start_line: Option<usize>,
-    qmd_collection: Option<String>,
+fn parsed_target_matches_document(
+    reference: &ParsedTargetReference,
+    document: &TextDocument,
+    pattern: &Pattern,
+    collection_name: Option<&str>,
+) -> bool {
+    if reference.collection_name().is_some() || collection_name.is_some() {
+        pattern.matches_path(document.collection_path())
+    } else {
+        pattern.matches_path(document.path()) || pattern.matches_path(document.collection_path())
+    }
 }
 
-fn contains_glob_pattern(path: &str) -> bool {
-    path.contains('*') || path.contains('?') || path.contains('[')
+fn render_document_target(
+    reference: &ParsedTargetReference,
+    document: &TextDocument,
+    collection_name: Option<&str>,
+) -> String {
+    let base = match reference.collection_name().or(collection_name) {
+        Some(collection) if reference.collection_name().is_some() => {
+            format!(
+                "qmd://{collection}/{}",
+                document.collection_path().display()
+            )
+        }
+        Some(_) => document.collection_path().display().to_string(),
+        None => document.path().display().to_string(),
+    };
+
+    match reference.start_line() {
+        Some(start_line) => format!("{base}:{start_line}"),
+        None => base,
+    }
 }
 
-impl ParsedTargetReference {
-    pub(crate) fn parse(target: &str) -> Result<Self, String> {
-        let (raw_path, start_line) = match target.rsplit_once(':') {
-            Some((path, line_text))
-                if !path.is_empty()
-                    && line_text.chars().all(|ch| ch.is_ascii_digit())
-                    && !contains_glob_pattern(path) =>
-            {
-                let start_line = line_text.parse::<usize>().map_err(|error| {
-                    format!("invalid multi-get line reference `{target}`: {error}")
-                })?;
-                (path.to_owned(), Some(start_line))
-            }
-            _ => (target.to_owned(), None),
-        };
-
-        let (qmd_collection, match_path) = match raw_path.strip_prefix("qmd://") {
-            Some(rest) => match rest.split_once('/') {
-                Some((collection, path)) => (Some(collection.to_owned()), path.to_owned()),
-                None => {
-                    return Err(format!(
-                        "invalid qmd target `{raw_path}`; expected qmd://<collection>/<path>"
-                    ));
-                }
-            },
-            None => (None, raw_path.clone()),
-        };
-
-        Ok(Self {
-            raw_path,
-            match_path,
-            start_line,
-            qmd_collection,
-        })
-    }
-
-    fn raw_path(&self) -> &str {
-        &self.raw_path
-    }
-
-    fn match_path(&self) -> &str {
-        &self.match_path
-    }
-
-    fn is_glob(&self) -> bool {
-        contains_glob_pattern(&self.match_path)
-    }
-
-    fn matches_document(
-        &self,
-        document: &TextDocument,
-        pattern: &Pattern,
-        collection_name: Option<&str>,
-    ) -> bool {
-        if self.qmd_collection.is_some() || collection_name.is_some() {
-            pattern.matches_path(document.collection_path())
-        } else {
-            pattern.matches_path(document.path())
-                || pattern.matches_path(document.collection_path())
-        }
-    }
-
-    fn render_document_target(
-        &self,
-        document: &TextDocument,
-        collection_name: Option<&str>,
-    ) -> String {
-        let base = match self.qmd_collection.as_deref().or(collection_name) {
-            Some(collection) if self.qmd_collection.is_some() => {
-                format!(
-                    "qmd://{collection}/{}",
-                    document.collection_path().display()
-                )
-            }
-            Some(_) => document.collection_path().display().to_string(),
-            None => document.path().display().to_string(),
-        };
-
-        match self.start_line {
-            Some(start_line) => format!("{base}:{start_line}"),
-            None => base,
-        }
-    }
-
-    fn render_markdown_heading(
-        &self,
-        document: &TextDocument,
-        collection_name: Option<&str>,
-    ) -> String {
-        if self.qmd_collection.is_some() || collection_name.is_some() {
-            document.collection_path().display().to_string()
-        } else {
-            document.path().display().to_string()
-        }
+fn render_markdown_heading(
+    reference: &ParsedTargetReference,
+    document: &TextDocument,
+    collection_name: Option<&str>,
+) -> String {
+    if reference.collection_name().is_some() || collection_name.is_some() {
+        document.collection_path().display().to_string()
+    } else {
+        document.path().display().to_string()
     }
 }

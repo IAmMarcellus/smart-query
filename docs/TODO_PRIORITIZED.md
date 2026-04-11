@@ -11,6 +11,7 @@
 2. **Broaden non-search parity evidence on the expanded corpora**
    - Keep the current verification baseline honest at 78 passing tests overall (`37 + 17 + 24`) while broadening non-search parity evidence, so future review lanes do not drift back to stale 77-test continuity notes.
    - Keep the current `multi-get --md` parity cases green for globbed targets, explicit qmd URI lists, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.
+   - Keep the new shared `ParsedTargetReference` path green so core `get` and CLI `multi-get` no longer drift on qmd target parsing or line-suffixed target semantics.
    - Add broader target-shape and path-formatting coverage beyond the original fixture, four-file expanded corpus, and nested recursive-glob corpus.
    - Keep the mixed-corpus collection-loading regression green so registered `*.md` collections still skip ignored binary files safely.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.
@@ -21,9 +22,10 @@
    - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` green as the registry surface grows.
 
 4. **Keep shrinking the remaining CLI hotspot**
-   - Four safe splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, and `status.rs` now hold argument, compatibility, listing, collection/update, `get`, and `status` helpers.
-   - `crates/smart-query-cli/src/main.rs` is at 1810 lines, and the remaining concentrated hotspot is still shared corpus-loading / command-orchestration helpers plus a very large in-file CLI test module.
-   - Choose the next safe post-`status.rs` extraction boundary before broader CLI surface work lands there.
+   - Five safe maintainability splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, `status.rs`, and the new `corpus.rs` now hold argument, compatibility, listing, collection/update, `get`, `status`, and corpus-loading helpers.
+   - Shared qmd target parsing now lives in `smart-query-core::ParsedTargetReference`, and shared corpus loading now lives in `smart-query-cli::corpus`, so the remaining concentrated hotspot is mostly command orchestration plus a very large in-file CLI test module.
+   - `crates/smart-query-cli/src/main.rs` is currently at 1719 lines after the corpus-loader extraction.
+   - Choose the next safe post-`corpus.rs` extraction boundary before broader CLI surface work lands there.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

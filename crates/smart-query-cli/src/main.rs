@@ -1,19 +1,12 @@
-use std::{
-    env,
-    path::{Path, PathBuf},
-    process::ExitCode,
-};
+use std::process::ExitCode;
 
 use clap::Parser;
-use glob::Pattern;
 use serde::Serialize;
-use smart_query_core::{
-    CollectionRegistry, MVP_COMMANDS, ResolvedCollection, SearchMode, SearchRequest, get_slice,
-    lexical_search, load_text_documents, load_text_documents_matching,
-};
+use smart_query_core::{MVP_COMMANDS, SearchMode, SearchRequest, get_slice, lexical_search};
 
 mod cli;
 mod collection;
+mod corpus;
 mod formatting;
 mod get;
 mod ls;
@@ -21,8 +14,9 @@ mod multi_get;
 mod search;
 mod status;
 
-use cli::{Cli, Commands, CorpusArgs, MultiGetArgs, SearchArgs};
+use cli::{Cli, Commands, MultiGetArgs, SearchArgs};
 use collection::{run_collection, run_update};
+use corpus::{load_corpus, resolve_record_path};
 use formatting::PathFormatter;
 use get::run_get;
 use ls::run_ls;
@@ -126,89 +120,6 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn resolve_record_path(repo_root: &Path, path: &Path) -> PathBuf {
-    if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        repo_root.join(path)
-    }
-}
-
-fn load_corpus(
-    args: &CorpusArgs,
-    inferred_collection: Option<&str>,
-) -> Result<LoadedCorpus, String> {
-    let cwd = env::current_dir().map_err(|error| error.to_string())?;
-    load_corpus_from(&cwd, args, inferred_collection)
-}
-
-fn load_corpus_from(
-    cwd: &Path,
-    args: &CorpusArgs,
-    inferred_collection: Option<&str>,
-) -> Result<LoadedCorpus, String> {
-    let collection_name = select_collection_name(args.collection.as_deref(), inferred_collection)?;
-
-    let (corpus_root, display_root, collection) = match collection_name.as_deref() {
-        Some(name) => {
-            let resolved = CollectionRegistry::load(cwd)
-                .map_err(|error| error.to_string())?
-                .resolve(name)
-                .map_err(|error| error.to_string())?;
-            (
-                resolved.root.clone(),
-                resolved.display_root.clone(),
-                Some(resolved),
-            )
-        }
-        None => (cwd.join(&args.corpus_root), cwd.to_path_buf(), None),
-    };
-
-    let documents = match collection.as_ref() {
-        Some(collection) => {
-            let pattern = Pattern::new(&collection.glob).map_err(|error| {
-                format!(
-                    "invalid glob `{}` for collection `{}`: {error}",
-                    collection.glob, collection.name
-                )
-            })?;
-            load_text_documents_matching(&corpus_root, &display_root, |collection_path| {
-                pattern.matches_path(collection_path)
-            })
-            .map_err(|error| error.to_string())?
-        }
-        None => {
-            load_text_documents(&corpus_root, &display_root).map_err(|error| error.to_string())?
-        }
-    };
-
-    Ok(LoadedCorpus {
-        documents,
-        corpus_root,
-        collection,
-    })
-}
-
-fn select_collection_name(
-    explicit: Option<&str>,
-    inferred: Option<&str>,
-) -> Result<Option<String>, String> {
-    match (explicit, inferred) {
-        (Some(explicit), Some(inferred)) if explicit != inferred => Err(format!(
-            "target collection `{inferred}` does not match --collection `{explicit}`"
-        )),
-        (Some(explicit), _) => Ok(Some(explicit.to_owned())),
-        (None, Some(inferred)) => Ok(Some(inferred.to_owned())),
-        (None, None) => Ok(None),
-    }
-}
-
-struct LoadedCorpus {
-    documents: Vec<smart_query_core::TextDocument>,
-    corpus_root: PathBuf,
-    collection: Option<ResolvedCollection>,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize)]
 struct SearchHitOutput {
     docid: String,
@@ -221,14 +132,6 @@ struct SearchHitOutput {
     raw_score: f32,
     hit_source: smart_query_core::HitSource,
     raw_snippet: String,
-}
-
-impl LoadedCorpus {
-    fn collection_name(&self) -> Option<&str> {
-        self.collection
-            .as_ref()
-            .map(|collection| collection.name.as_str())
-    }
 }
 
 fn unimplemented_command(command_name: &str) -> Result<(), String> {
@@ -246,17 +149,20 @@ mod tests {
 
     use smart_query_core::{
         CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
-        CollectionFreshnessReport, CollectionRecord, DocumentSlice, HitSource, RawHit, SourceRange,
-        TextDocument,
+        CollectionFreshnessReport, CollectionRecord, DocumentSlice, HitSource,
+        ParsedTargetReference, RawHit, SourceRange, TextDocument,
     };
 
+    use super::SearchHitOutput;
+    use super::cli::CorpusArgs;
+    use super::corpus::load_corpus_from;
     use super::formatting::{PathFormatter, human_size};
     use super::get::render_get_output;
     use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
     use super::multi_get::{
-        ParsedTargetReference, ResolvedMultiGetTarget, collect_missing_multi_get_targets,
-        collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
-        render_multi_get_markdown, resolve_multi_get_targets,
+        ResolvedMultiGetTarget, collect_missing_multi_get_targets, collection_name_from_target,
+        collection_name_from_targets, expand_multi_get_targets, render_multi_get_markdown,
+        resolve_multi_get_targets,
     };
     use super::search::{
         build_search_hit_output, canonicalize_search_term, estimate_search_score,
@@ -268,7 +174,6 @@ mod tests {
         StatusRegistry, StatusRegistryHealth, build_status_collection, build_status_registry,
         collection_freshness_status, render_status_output,
     };
-    use super::{CorpusArgs, SearchHitOutput, load_corpus_from};
 
     #[test]
     fn multi_get_accepts_repeated_and_comma_separated_targets() {
@@ -548,7 +453,11 @@ mod tests {
     #[test]
     fn parsed_target_reference_rejects_invalid_qmd_globs() {
         let error = ParsedTargetReference::parse("qmd://sq-fixtures").unwrap_err();
-        assert!(error.contains("expected qmd://<collection>/<path>"));
+        assert!(
+            error
+                .to_string()
+                .contains("expected `qmd://<collection>/<path>`")
+        );
     }
 
     #[test]

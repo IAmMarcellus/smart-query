@@ -19,7 +19,7 @@ use crate::{
     search::extract_markdown_title,
 };
 
-use super::{LoadedCorpus, load_corpus_from, resolve_record_path};
+use super::corpus::{LoadedCorpus, load_corpus_from, resolve_record_path};
 
 pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;

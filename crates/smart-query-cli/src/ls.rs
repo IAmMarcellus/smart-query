@@ -7,13 +7,12 @@ use smart_query_core::{
 };
 
 use crate::{
-    LoadedCorpus,
     cli::LsArgs,
+    corpus::{LoadedCorpus, load_corpus},
     formatting::{
         PathFormatter, format_timestamp_for_ls, format_timestamp_iso, format_unix_seconds_for_ls,
         format_unix_seconds_iso, human_size,
     },
-    load_corpus,
 };
 
 pub(crate) fn run_ls(args: LsArgs) -> Result<(), String> {

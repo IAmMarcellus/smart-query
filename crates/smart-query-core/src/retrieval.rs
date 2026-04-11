@@ -134,8 +134,9 @@ pub fn get_slice(
     target: &str,
     line_count: usize,
 ) -> Result<DocumentSlice> {
-    let (path, start_line) = parse_target_reference(target)?;
-    let document = find_document(documents, &path)?;
+    let reference = ParsedTargetReference::parse(target)?;
+    let document = find_document(documents, reference.match_path())?;
+    let start_line = reference.start_line().unwrap_or(1);
     let span = line_count.max(1);
     let end_line = (start_line + span.saturating_sub(1)).min(document.line_count());
 
@@ -332,28 +333,69 @@ fn canonicalize_search_term(term: &str) -> String {
     }
 }
 
-fn parse_target_reference(target: &str) -> Result<(String, usize)> {
-    let (path, start_line) = match target.rsplit_once(':') {
-        Some((path, line_text))
-            if !path.is_empty() && line_text.chars().all(|ch| ch.is_ascii_digit()) =>
-        {
-            let start_line = line_text
-                .parse::<usize>()
-                .map_err(|_| SmartQueryError::InvalidTargetReference(target.to_owned()))?;
-            (path.to_owned(), start_line)
-        }
-        Some((_path, _line_text)) => (target.to_owned(), 1),
-        None => (target.to_owned(), 1),
-    };
-
-    Ok((normalize_target_path(&path), start_line))
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedTargetReference {
+    raw_path: String,
+    match_path: String,
+    start_line: Option<usize>,
+    qmd_collection: Option<String>,
 }
 
-fn normalize_target_path(path: &str) -> String {
-    path.strip_prefix("qmd://")
-        .and_then(|rest| rest.split_once('/'))
-        .map(|(_collection, collection_path)| collection_path.to_owned())
-        .unwrap_or_else(|| path.to_owned())
+impl ParsedTargetReference {
+    pub fn parse(target: &str) -> Result<Self> {
+        let (raw_path, start_line) = match target.rsplit_once(':') {
+            Some((path, line_text))
+                if !path.is_empty()
+                    && line_text.chars().all(|ch| ch.is_ascii_digit())
+                    && !contains_glob_pattern(path) =>
+            {
+                let start_line = line_text
+                    .parse::<usize>()
+                    .map_err(|_| SmartQueryError::InvalidTargetReference(target.to_owned()))?;
+                (path.to_owned(), Some(start_line))
+            }
+            _ => (target.to_owned(), None),
+        };
+
+        let (qmd_collection, match_path) = match raw_path.strip_prefix("qmd://") {
+            Some(rest) => match rest.split_once('/') {
+                Some((collection, path)) => (Some(collection.to_owned()), path.to_owned()),
+                None => return Err(SmartQueryError::InvalidQmdTarget(raw_path)),
+            },
+            None => (None, raw_path.clone()),
+        };
+
+        Ok(Self {
+            raw_path,
+            match_path,
+            start_line,
+            qmd_collection,
+        })
+    }
+
+    pub fn raw_path(&self) -> &str {
+        &self.raw_path
+    }
+
+    pub fn match_path(&self) -> &str {
+        &self.match_path
+    }
+
+    pub fn start_line(&self) -> Option<usize> {
+        self.start_line
+    }
+
+    pub fn collection_name(&self) -> Option<&str> {
+        self.qmd_collection.as_deref()
+    }
+
+    pub fn is_glob(&self) -> bool {
+        contains_glob_pattern(&self.match_path)
+    }
+}
+
+fn contains_glob_pattern(path: &str) -> bool {
+    path.contains('*') || path.contains('?') || path.contains('[')
 }
 
 fn find_document<'a>(documents: &'a [TextDocument], path: &str) -> Result<&'a TextDocument> {
