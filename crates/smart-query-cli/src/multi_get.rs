@@ -21,7 +21,15 @@ pub(crate) fn collect_missing_multi_get_targets(targets: &[String]) -> Result<Ve
         .map(|target| {
             let reference =
                 ParsedTargetReference::parse(target).map_err(|error| error.to_string())?;
-            Ok((!reference.is_glob() && reference.start_line().is_some()).then(|| target.clone()))
+            let is_single_explicit_line_suffixed_qmd_target = targets.len() == 1
+                && reference.collection_name().is_some()
+                && reference.start_line().is_some()
+                && !reference.is_glob();
+
+            Ok((!is_single_explicit_line_suffixed_qmd_target
+                && !reference.is_glob()
+                && reference.start_line().is_some())
+            .then(|| target.clone()))
         })
         .collect::<Result<Vec<_>, _>>()
         .map(|targets| targets.into_iter().flatten().collect())
@@ -44,6 +52,13 @@ pub(crate) fn resolve_multi_get_targets(
     for target in targets {
         let reference = ParsedTargetReference::parse(target).map_err(|error| error.to_string())?;
         if !reference.is_glob() {
+            if targets.len() == 1
+                && reference.collection_name().is_some()
+                && reference.start_line().is_some()
+            {
+                return Err(format!("No files matched pattern: {target}"));
+            }
+
             resolved.push(ResolvedMultiGetTarget {
                 slice_target: target.clone(),
                 markdown_heading: render_explicit_markdown_heading(

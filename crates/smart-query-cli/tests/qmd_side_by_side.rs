@@ -252,6 +252,34 @@ fn multi_get_single_explicit_qmd_target_matches_live_qmd_key_contracts() -> Resu
 }
 
 #[test]
+fn multi_get_single_explicit_line_suffixed_qmd_target_matches_live_qmd_no_match_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/child.md:2", harness.collection_name);
+    let smart_query_error =
+        run_smart_query_expect_failure(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
+    let qmd_error =
+        run_qmd_expect_failure_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
+
+    assert_eq!(smart_query_error, qmd_error);
+    assert_eq!(
+        smart_query_error,
+        format!("No files matched pattern: {target}")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_nested_explicit_qmd_list_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");

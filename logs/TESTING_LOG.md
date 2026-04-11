@@ -235,3 +235,9 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Landed one small contained compatibility fix with broad impact: shared qmd-like glob matching now treats single `*` path segments as segment-local, and the same matcher now backs collection scans, collection-backed CLI loads, and `multi-get` target expansion.
   - Added dedicated live-qmd `multi-get --md` parity coverage for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` on the new `fixtures/corpus-multi-get-paths` corpus.
   - Benchmark note unchanged: qmd still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.
+
+- Builder parity follow-up (2026-04-11 09:45 UTC):
+  - Fixed one more live-qmd `multi-get --md` contract gap: a lone explicit line-suffixed qmd URI target like `qmd://<collection>/nested/child.md:2` now fails with qmd's `No files matched pattern: ...` behavior instead of succeeding or falling into the rc-0 missing-file path used for explicit target lists.
+  - Added two CLI regressions plus one live qmd side-by-side test for the new single-target no-match case.
+  - Re-ran `cargo test --workspace --quiet`, the full `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, and `make check`; all passed.
+  - The verified baseline is now 91 passing tests overall (`43` CLI/unit, `22` live qmd side-by-side, `26` core).

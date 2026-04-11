@@ -1,20 +1,21 @@
 # Status - smart-query
 
 ## Current state
-- The verified baseline is now **88 passing tests overall** (`41` CLI/unit, `21` live qmd side-by-side, `26` core).
+- The verified baseline is now **91 passing tests overall** (`43` CLI/unit, `22` live qmd side-by-side, `26` core).
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1661 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1375 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1789 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1453 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `get`, `ls`, `multi-get --md`, and `status`
-  - **21** live qmd side-by-side tests
+  - **22** live qmd side-by-side tests
   - **29** expanded-corpus `search` hit-contract queries
   - **29** expanded-corpus score probes
   - **5** nested-path `search` hit-contract queries
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
   - dedicated multi-get path-shape parity for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md`
   - nested-corpus single explicit-qmd-target `multi-get --md` heading parity
+  - nested-corpus single explicit line-suffixed qmd-target `multi-get --md` no-match parity
   - nested-corpus mixed root-plus-nested explicit-qmd-list `multi-get --md` URI-heading and caller-order parity
   - shared qmd-like literal-separator glob semantics across collection-backed loads, collection scans, and `multi-get` target expansion
 - Registry-backed lifecycle behavior remains live on the runnable subset:
@@ -35,8 +36,8 @@
 
 ## Current focus
 1. Broaden `search` parity evidence beyond the currently locked original, expanded-corpus, and nested-path corpora.
-2. Broaden non-search parity evidence beyond the newly locked segment-glob and single-wildcard-directory `multi-get --md` cases, especially additional path-formatting and target-shape coverage beyond the currently locked expanded, multi-get-paths, single-explicit-target, nested-explicit-list, and recursive-glob corpora.
-3. Keep the verified 88-test baseline, the qmd-like literal-separator glob behavior, and the registry/lifecycle contracts green while parity coverage expands.
+2. Broaden non-search parity evidence beyond the newly locked segment-glob and single-wildcard-directory `multi-get --md` cases, especially additional path-formatting and target-shape coverage beyond the currently locked expanded, multi-get-paths, single-explicit-target, single-explicit-line-target, nested-explicit-list, and recursive-glob corpora.
+3. Keep the verified 91-test baseline, the qmd-like literal-separator glob behavior, and the registry/lifecycle contracts green while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
 ## Blocked / watch
@@ -46,7 +47,7 @@
 - Live qmd still exposes `bench`, but smart-query still has no project-native benchmark harness or `benches/` tree.
 - `SearchMode` no longer silently falls through on the lexical path, but the enum still advertises future `query` and `vsearch` modes that do not have runnable retrieval implementations yet.
 - The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence`, `path and line mapping`, and `memory`.
-- The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, mixed root-plus-nested explicit qmd target-list behavior, and the old segment-glob overmatch where `nested/*.md` or `*/*.md` incorrectly pulled deeper descendants instead of treating single `*` as segment-local like live qmd.
+- The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, single explicit line-suffixed `qmd://...:line` no-match behavior, mixed root-plus-nested explicit qmd target-list behavior, and the old segment-glob overmatch where `nested/*.md` or `*/*.md` incorrectly pulled deeper descendants instead of treating single `*` as segment-local like live qmd.
 
 ## Next useful milestone
-Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 88-test baseline, the live-qmd harness, the shared qmd-like glob semantics, or the registry/lifecycle contracts.
+Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 91-test baseline, the live-qmd harness, the shared qmd-like glob semantics, or the registry/lifecycle contracts.
