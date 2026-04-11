@@ -25,14 +25,14 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-11 review findings
-- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
+- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host, and the repo still has no project-native benchmark harness.
 - The current verified baseline is **96 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `29` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
   - `crates/smart-query-cli/src/main.rs` is down to **145 lines** and is now mostly thin command orchestration
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1485 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1490 lines**
 - The main code-quality watch items are now narrower:
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
   - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
@@ -95,7 +95,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - The new aggregate `registry` summary is worth keeping too. It gives the registry-backed lifecycle path a stable top-level contract for coverage, snapshot-state buckets, and drift totals instead of hiding that state only inside collection blocks.
 - The earlier parser-duplication architecture risk is now resolved: qmd target parsing lives in shared `smart-query-core::ParsedTargetReference`, so `get_slice` and CLI `multi-get` no longer maintain separate parsing rules as the target-shape surface grows.
 - That maintainability pressure is now much lower in production code: `crates/smart-query-cli/src/main.rs` started this review cycle at 4007 lines, dropped through the helper-module splits, and is now down to 145 lines after the final extraction of the in-file CLI unit-test surface into `crates/smart-query-cli/src/tests.rs`. The main remaining watch item is the isolated test surface, not the production command file.
-- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 1799 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 1485 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
+- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 1799 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 1490 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
 - `load_text_documents` still eagerly walks the filesystem on every command, and unscoped loads still read every discovered file as UTF-8 text. The new collection-backed path is safer because it now skips non-matching files before UTF-8 reads, but the direct-scan architecture is still not a modern production retrieval boundary for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.

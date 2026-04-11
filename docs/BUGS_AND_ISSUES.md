@@ -15,10 +15,10 @@
   - **Next action**: keep the pinned toolchain and continue using `make check` as the baseline gate.
 
 - **Issue**: Project memory/state drifted from the actual verified test baseline.
-  - **Impact**: Review lanes could understate the real validation surface and leave future parity decisions anchored to stale counts.
-  - **Evidence**: This drift showed up multiple times during the 2026-04-11 widening passes as the verified baseline moved from 78 to 83, then 91, and now 93 tests overall (`44 + 23 + 26`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 96 tests overall (`44 + 23 + 29`).
+  - **Impact**: Review lanes could understate the real validation surface and leave future parity decisions anchored to stale counts or stale maintainability metadata.
+  - **Evidence**: This drift showed up multiple times during the 2026-04-11 widening passes as the verified baseline moved from 78 to 83, then 91, and now 93 tests overall (`44 + 23 + 26`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 96 tests overall (`44 + 23 + 29`), and this run also reconciled the live-qmd harness size drift from stale `1485`-line notes to the actual `1490`-line file.
   - **Status**: resolved
-  - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline changes.
+  - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline or tracked maintainability metadata changes.
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
@@ -112,7 +112,7 @@
 
 - **Issue**: `crates/smart-query-cli/src/tests.rs` is now a large isolated CLI unit-test surface.
   - **Impact**: Test-review ergonomics may degrade as more command coverage lands there, even though the production command file is no longer the hotspot.
-  - **Evidence**: The extracted CLI unit-test module now measures 1799 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1485-line integration harness.
+  - **Evidence**: The extracted CLI unit-test module now measures 1799 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1490-line integration harness.
   - **Status**: watch
   - **Next action**: split `src/tests.rs` by command area only if future coverage growth makes it meaningfully harder to review or maintain.
 

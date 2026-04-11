@@ -5,7 +5,7 @@
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1485 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1490 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `get`, `ls`, `multi-get --md`, and `status`
   - **23** live qmd side-by-side tests

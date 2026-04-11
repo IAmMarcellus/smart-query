@@ -8,12 +8,12 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-11
-- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host.
+- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host, and the repo still has no project-native benchmark harness.
 - The verified green baseline is now **96 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `29` core), and this run tightened one more real runnable parity gap instead of only documenting it.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1485 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1490 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
   - all **23** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
   - the **34** expanded-corpus exact-hit checks are green

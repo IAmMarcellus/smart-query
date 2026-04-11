@@ -263,3 +263,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Added two focused core regressions for cross-line within-document coverage and no-hit behavior when no document covers a multi-term query.
   - Widened the expanded-corpus live-qmd `search` hit-contract harness from twenty-nine to thirty-four queries by locking `mapping freeze`, `demos registry`, `evidence search`, `output release`, and `qmd evidence search`.
   - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
+
+- Testing/review follow-up (2026-04-11 12:09 UTC):
+  - Re-read the required memory/status/parity docs, re-reviewed `crates/smart-query-core/src/retrieval.rs`, `crates/smart-query-cli/src/multi_get.rs`, `crates/smart-query-cli/src/search.rs`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
+  - The verified workspace baseline remains 96 passing tests overall (`44` CLI/unit, `23` live qmd side-by-side, `29` core).
+  - Fresh review finding: no new contained correctness fix looked safer than preserving the current green parity slice, so the next real gaps remain broader `search` / `multi-get --md` evidence and the still-missing project-native benchmark harness.
+  - Fresh CLI evidence unchanged: `qmd --help` still exposes `qmd multi-get <pattern>` as a single-pattern surface and still advertises `qmd bench <fixture.json>`.
+  - Metadata honesty note: project memory/state now reflects `crates/smart-query-cli/tests/qmd_side_by_side.rs` at 1490 lines instead of leaving stale 1485-line notes behind.
