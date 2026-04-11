@@ -1,7 +1,7 @@
 # Status - smart-query
 
 ## Current state
-- The verified baseline is now **94 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `27` core).
+- The verified baseline is now **96 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `29` core).
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
@@ -9,7 +9,7 @@
 - Live qmd parity evidence currently covers:
   - `search`, `get`, `ls`, `multi-get --md`, and `status`
   - **23** live qmd side-by-side tests
-  - **29** expanded-corpus `search` hit-contract queries
+  - **34** expanded-corpus `search` hit-contract queries
   - **29** expanded-corpus score probes
   - **6** nested-path `search` hit-contract queries
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
@@ -27,6 +27,7 @@
 - The current `search` parity slice now includes:
   - best-hit-per-document collapse
   - strongest-query-coverage filtering
+  - document-level full-query coverage for multi-term searches, with cross-line document accumulation when one document contains all terms
   - earlier-line-before-path tie-breaking
   - shallower-path-before-lexical-path tie-breaking when score and line ties remain
   - exact-form-over-canonical-only line selection inside a document
@@ -39,7 +40,7 @@
 ## Current focus
 1. Broaden `search` parity evidence beyond the currently locked original, expanded-corpus, and nested-path corpora.
 2. Broaden non-search parity evidence beyond the newly locked segment-glob and single-wildcard-directory `multi-get --md` cases, especially additional path-formatting and target-shape coverage beyond the currently locked expanded, multi-get-paths, single-explicit-target, single-explicit-line-target, nested-explicit-list, and recursive-glob corpora.
-3. Keep the verified 94-test baseline, the qmd-like literal-separator glob behavior, the new mixed-glob-plus-explicit comma-pattern no-match behavior, the new document-level exact-query-occurrence tie-break, and the registry/lifecycle contracts green while parity coverage expands.
+3. Keep the verified 96-test baseline, the qmd-like literal-separator glob behavior, the new mixed-glob-plus-explicit comma-pattern no-match behavior, the new document-level multi-term full-query coverage rule, the new document-level exact-query-occurrence tie-break, and the registry/lifecycle contracts green while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
 ## Blocked / watch
@@ -53,4 +54,4 @@
 - The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, single explicit line-suffixed `qmd://...:line` no-match behavior, mixed root-plus-nested explicit qmd target-list behavior, and the old segment-glob overmatch where `nested/*.md` or `*/*.md` incorrectly pulled deeper descendants instead of treating single `*` as segment-local like live qmd.
 
 ## Next useful milestone
-Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 94-test baseline, the live-qmd harness, the shared qmd-like glob semantics, the new mixed-glob-plus-explicit comma-pattern behavior, the new document-level exact-query-occurrence tie-break, or the registry/lifecycle contracts.
+Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 96-test baseline, the live-qmd harness, the shared qmd-like glob semantics, the new mixed-glob-plus-explicit comma-pattern behavior, the new document-level multi-term full-query coverage rule, the new document-level exact-query-occurrence tie-break, or the registry/lifecycle contracts.

@@ -148,3 +148,8 @@
 - When two documents already tie on qmd-like score, evidence line, and exact-form presence, smart-query should prefer the document with more exact query-token occurrences before falling back to path order.
 - That tie-break should only apply once both documents already have exact-form hits, so it closes the nested-path `remain stable` drift without reintroducing the earlier `path formatting` ordering regression.
 - Cross-document ordering should still stay primarily score, line, depth, and path driven outside that narrow fallback case.
+
+## 2026-04-11 — Multi-term lexical parity should require one document to cover the full filtered query
+- For multi-term lexical `search`, smart-query should not keep results when the query terms are only spread across different documents and no single document covers the whole filtered query.
+- That coverage check should accumulate across lines within one document, because live qmd still keeps documents like `mapping freeze` when the terms appear on different lines of the same file.
+- This keeps the compatibility-first lexical slice honest: partial cross-document leakage is suppressed, but real within-document coverage is preserved.

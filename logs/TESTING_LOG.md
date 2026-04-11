@@ -255,3 +255,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Landed one small contained search-ordering fix: equal-score exact-form documents now fall back to document-level exact query-token occurrence counts before path order, which matches live qmd on the nested-path `remain stable` corpus without regressing `path formatting`.
   - Widened the nested-path live-qmd `search` hit-contract harness from five to six queries by locking `remain stable` alongside the existing `path formatting`, `snippet anchors`, `nested ordering`, `nested paths`, and `remain stable for` cases.
   - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
+
+- Testing/review follow-up (2026-04-11 11:28 UTC):
+  - Re-read the required memory/status/parity docs, re-reviewed `crates/smart-query-core/src/retrieval.rs` plus `crates/smart-query-cli/tests/qmd_side_by_side.rs`, and re-ran `cargo test --workspace --quiet` plus full `make check`; both passed.
+  - The verified workspace baseline is now 96 passing tests overall (`44` CLI/unit, `23` live qmd side-by-side, `29` core).
+  - Landed one small contained search-coverage fix: multi-term lexical search now requires one document to cover the full filtered query before any result survives, while still letting that coverage accumulate across multiple lines inside the same document, which matches live qmd on the expanded-corpus `mapping freeze` / `demos registry` / `evidence search` family without regressing real within-document hits.
+  - Added two focused core regressions for cross-line within-document coverage and no-hit behavior when no document covers a multi-term query.
+  - Widened the expanded-corpus live-qmd `search` hit-contract harness from twenty-nine to thirty-four queries by locking `mapping freeze`, `demos registry`, `evidence search`, `output release`, and `qmd evidence search`.
+  - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.

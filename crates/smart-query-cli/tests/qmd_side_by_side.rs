@@ -531,6 +531,11 @@ const EXPANDED_CORPUS_HIT_QUERIES: &[&str] = &[
     "matters",
     "summary",
     "summaries",
+    "mapping freeze",
+    "demos registry",
+    "evidence search",
+    "output release",
+    "qmd evidence search",
 ];
 
 const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[

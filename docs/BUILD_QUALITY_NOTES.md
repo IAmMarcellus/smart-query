@@ -26,7 +26,7 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
-- The current verified baseline is **94 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `27` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
+- The current verified baseline is **96 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `29` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
@@ -39,6 +39,7 @@ This file stores implementation guidance, quality notes, and review findings for
   - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
   - `expand_multi_get_targets` now preserves comma strings as a single pattern whenever any segment is a glob, which is the right compatibility boundary because live qmd treats `multi-get` as one `<pattern>` surface rather than a general comma-split parser for mixed glob and explicit target lists
   - `compare_document_hits` now uses document-level exact query-token occurrence counts only as the last fallback for equal-score exact-form documents, which is the right narrow boundary because it closes the nested-path `remain stable` drift without regressing `path formatting`
+  - lexical multi-term filtering now also requires one document to cover the full filtered query before any result survives, while still letting that evidence accumulate across multiple lines in the same document, which is the right compatibility boundary because it removes cross-document partial leakage without dropping real within-document qmd matches like `mapping freeze`
   - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
 - Practical guidance for the next safe cycles:
   - keep `main.rs` thin
