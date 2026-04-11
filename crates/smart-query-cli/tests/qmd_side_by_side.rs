@@ -79,7 +79,7 @@ impl HarnessWorkspace {
         fs::write(
             dir.path().join("state/collections.json"),
             format!(
-                "{{\n  \"collections\": [\n    {{\n      \"name\": \"{collection_name}\",\n      \"root\": \"fixtures/corpus\",\n      \"display_root\": \".\"\n    }}\n  ]\n}}\n"
+                "{{\n  \"collections\": [\n    {{\n      \"name\": \"{collection_name}\",\n      \"root\": \"fixtures/corpus\",\n      \"display_root\": \".\",\n      \"glob\": \"**/*.md\"\n    }}\n  ]\n}}\n"
             ),
         )
         .map_err(|error| error.to_string())?;
@@ -275,6 +275,33 @@ fn multi_get_explicit_line_targets_match_live_qmd_missing_file_behavior() -> Res
     assert_eq!(smart_query.success, qmd.success);
     assert_eq!(smart_query.stdout, qmd.stdout);
     assert_eq!(smart_query.stderr, qmd.stderr);
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_recursive_glob_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/**/*.md", harness.collection_name);
+    let smart_query_output =
+        run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
+    let qmd_output = run_qmd(harness.path(), &["multi-get", &target, "--md", "-l", "3"])?;
+
+    assert_eq!(
+        parse_markdown_sections(&smart_query_output),
+        parse_markdown_sections(&qmd_output)
+    );
 
     Ok(())
 }
@@ -750,7 +777,7 @@ fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
             "--name",
             &harness.collection_name,
             "--glob",
-            "*.md",
+            "**/*.md",
         ],
     )?;
     run_qmd(harness.path(), &["update", &harness.collection_name])?;
@@ -855,10 +882,25 @@ fn copy_fixture_corpus(target_root: &Path, fixture_dir: &str) -> Result<(), Stri
     let source_root = repo_root().join(fixture_dir);
     let target_corpus = target_root.join("fixtures/corpus");
     fs::create_dir_all(&target_corpus).map_err(|error| error.to_string())?;
+    copy_fixture_tree(&source_root, &target_corpus)
+}
 
-    for entry in fs::read_dir(&source_root).map_err(|error| error.to_string())? {
+fn copy_fixture_tree(source_root: &Path, target_root: &Path) -> Result<(), String> {
+    for entry in fs::read_dir(source_root).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
+
+        if path.is_dir() {
+            let Some(name) = path.file_name() else {
+                continue;
+            };
+
+            let target_dir = target_root.join(name);
+            fs::create_dir_all(&target_dir).map_err(|error| error.to_string())?;
+            copy_fixture_tree(&path, &target_dir)?;
+            continue;
+        }
+
         if !path.is_file() {
             continue;
         }
@@ -867,7 +909,7 @@ fn copy_fixture_corpus(target_root: &Path, fixture_dir: &str) -> Result<(), Stri
             continue;
         };
 
-        fs::copy(&path, target_corpus.join(file_name)).map_err(|error| error.to_string())?;
+        fs::copy(&path, target_root.join(file_name)).map_err(|error| error.to_string())?;
     }
 
     Ok(())

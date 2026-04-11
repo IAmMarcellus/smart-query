@@ -336,6 +336,11 @@ fn resolve_multi_get_targets(
             })
             .collect::<Vec<_>>();
 
+        let mut matches = matches;
+        matches.sort_by(|left, right| {
+            multi_get_glob_sort_key(left).cmp(&multi_get_glob_sort_key(right))
+        });
+
         if matches.is_empty() {
             return Err(format!("No files matched pattern: {}", target));
         }
@@ -344,6 +349,13 @@ fn resolve_multi_get_targets(
     }
 
     Ok(resolved)
+}
+
+fn multi_get_glob_sort_key(target: &ResolvedMultiGetTarget) -> (usize, &str) {
+    (
+        Path::new(&target.markdown_heading).components().count(),
+        target.markdown_heading.as_str(),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -382,6 +394,10 @@ fn render_multi_get_markdown(
             let title = extract_markdown_title(document.text())
                 .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
             let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
+            let mut snippet = slice.snippet.clone();
+            if truncated_lines == 0 && !snippet.ends_with('\n') {
+                snippet.push('\n');
+            }
             let truncation = if truncated_lines > 0 {
                 format!("\n\n[... truncated {truncated_lines} more lines]")
             } else {
@@ -390,7 +406,7 @@ fn render_multi_get_markdown(
 
             Ok(format!(
                 "## {heading}\n\n**Title:** {title}\n\n```\n{}{truncation}\n```",
-                slice.snippet
+                snippet
             ))
         })
         .collect::<Result<Vec<_>, _>>()
@@ -787,7 +803,7 @@ fn short_intro_bigram_adjustment(
     let spread = max_position.saturating_sub(min_position);
 
     if min_position == 0 && spread <= 1 && query_terms.iter().any(|term| term.len() <= 4) {
-        -0.07
+        -0.05
     } else {
         0.0
     }
@@ -2668,6 +2684,52 @@ mod tests {
     }
 
     #[test]
+    fn multi_get_recursive_globs_prefer_shallower_paths_before_lexical_order() {
+        let documents = vec![
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/nested/deeper/grandchild.md",
+                "nested/deeper/grandchild.md",
+                "# Grandchild\ngrandchild line\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/nested/child.md",
+                "nested/child.md",
+                "# Child\nchild line\n",
+            ),
+            TextDocument::new_with_collection_path(
+                "fixtures/corpus/root.md",
+                "root.md",
+                "# Root\nroot line\n",
+            ),
+        ];
+
+        let targets = resolve_multi_get_targets(
+            &documents,
+            &["qmd://sq-fixtures/**/*.md".to_owned()],
+            Some("sq-fixtures"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            targets,
+            vec![
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+                    markdown_heading: "root.md".to_owned(),
+                },
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                    markdown_heading: "nested/child.md".to_owned(),
+                },
+                ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/nested/deeper/grandchild.md".to_owned(),
+                    markdown_heading: "nested/deeper/grandchild.md".to_owned(),
+                },
+            ]
+        );
+    }
+
+    #[test]
     fn multi_get_reports_explicit_line_targets_as_missing_files() {
         let missing = collect_missing_multi_get_targets(&[
             "qmd://sq-fixtures/memory-notes.md:2".to_owned(),
@@ -2888,7 +2950,7 @@ mod tests {
         );
         assert_eq!(
             estimate_search_score("cell wants", &documents, &documents[0], 3),
-            0.84
+            0.86
         );
         assert_eq!(
             estimate_search_score("corpus", &documents, &documents[2], 3),
@@ -3298,6 +3360,47 @@ mod tests {
         .unwrap();
 
         assert!(output.contains("## qmd://sq-fixtures/memory-notes.md"));
+    }
+
+    #[test]
+    fn multi_get_markdown_preserves_terminal_newline_for_untruncated_sections() {
+        let documents = vec![TextDocument::new_with_collection_path(
+            "fixtures/corpus/root.md",
+            "root.md",
+            "# Root\nroot line",
+        )];
+
+        let output = render_multi_get_markdown(
+            &[DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/root.md".to_owned(),
+                    start_line: 1,
+                    end_line: 2,
+                },
+                snippet: "# Root\nroot line".to_owned(),
+            }],
+            &[ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+                markdown_heading: "root.md".to_owned(),
+            }],
+            &documents,
+        )
+        .unwrap();
+
+        assert_eq!(
+            output.lines().collect::<Vec<_>>(),
+            vec![
+                "## root.md",
+                "",
+                "**Title:** Root",
+                "",
+                "```",
+                "# Root",
+                "root line",
+                "",
+                "```",
+            ]
+        );
     }
 
     #[test]

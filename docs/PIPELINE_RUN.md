@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-filler-term-aware-and-compact-line-aware-phrase-scoring-aggregate-registry-health-status-summary-glob-safe-collection-loading-line-suffixed-multi-get-glob-no-match-parity-explicit-qmd-uri-heading-parity-and-explicit-line-target-missing-file-parity
+- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-filler-term-aware-and-compact-line-aware-phrase-scoring-aggregate-registry-health-status-summary-glob-safe-collection-loading-line-suffixed-multi-get-glob-no-match-parity-explicit-qmd-uri-heading-parity-explicit-line-target-missing-file-parity-and-recursive-multi-get-ordering-parity
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -54,6 +54,8 @@
   - Collection-backed loads now apply the registered glob before UTF-8 reads, so ignored non-matching files do not break mixed-corpus `*.md` collections.
   - `multi-get` line-suffixed glob targets like `qmd://<collection>/*.md:2` should now no-match with the same `No files matched pattern: ...` behavior as live qmd instead of expanding into per-file `:line` targets.
   - Expanded-corpus `multi-get --md` parity now also keeps explicit qmd URI list headings as `qmd://...` blocks when qmd does, and explicit line-suffixed qmd URI lists now match qmd's rc-0 `File not found: ...` stderr contract instead of returning smart-query-only slices.
+  - Recursive `multi-get --md` globs like `qmd://<collection>/**/*.md` should now follow qmd's shallower-path-first ordering on nested paths, and untruncated fenced Markdown blocks should preserve the terminal source newline so full-document nested sections no longer drift.
+  - The short-intro bigram penalty now needs to stay aligned with live qmd's current `cell wants` score at `0.86`, because the expanded-corpus score-tolerance harness regressed when that shape slipped back to `0.84`.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -82,6 +84,7 @@
   - When a document only matches through that canonicalization and the exact query form never appears in the document, the compatibility-first lexical slice should anchor the qmd-like hit at the document start, because the broader qmd parity corpus now shows that behavior on the explicit `matters` and `summary` cases.
   - Line-suffixed `multi-get` globs should follow qmd's no-match semantics instead of preserving a smart-query-only batch line-target expansion.
   - Explicit qmd URI lists in `multi-get --md` should preserve qmd's heading style, and explicit line-suffixed qmd URI lists should preserve qmd's missing-file behavior instead of inventing smart-query-only slice semantics.
+  - Recursive `multi-get --md` glob expansion should preserve qmd's nested path ordering and terminal-newline formatting instead of using smart-query-only lexical ordering or trimmed full-document fenced blocks.
 - artifacts_written:
   - Cargo.toml
   - Cargo.lock
@@ -121,7 +124,7 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_scores_stay_within_live_qmd_tolerance -- --nocapture && cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture && make check"
+- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side multi_get_recursive_glob_matches_live_qmd_key_contracts -- --nocapture && cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_scores_stay_within_live_qmd_tolerance -- --nocapture && make check"
 - bus_last_seq: none
 - bus_last_event_type: none
 
