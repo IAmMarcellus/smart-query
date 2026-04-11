@@ -212,3 +212,9 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Rechecked the comparison target with `qmd --help`; `bench` is still exposed live, while a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness.
   - Review finding narrowed slightly: `crates/smart-query-cli/src/main.rs` currently measures 1810 lines, so the main remaining best-practice hotspot is still shared corpus-loading/orchestration helpers plus the oversized in-file CLI test module rather than the earlier extracted handlers.
   - Documentation/state follow-through this pass: refreshed the current hotspot size in the review docs/state while keeping the process-wide qmd lock plus explicit host-local `memory` score-variance note intact.
+- Testing/review follow-up (06:21 UTC):
+  - Re-read the required project-memory files, then re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, full `make check`, a fresh repo search for `benches`, and `qmd --help`; all passed.
+  - The verified baseline remains 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core).
+  - Fresh parity finding unchanged: qmd still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.
+  - Focused Rust review finding: `crates/smart-query-cli/src/main.rs` remains 1719 lines and still carries the oversized in-file CLI test surface; `crates/smart-query-cli/tests/qmd_side_by_side.rs` is also large at 1308 lines, but it is already isolated harness code, so the safer next maintainability split is to move the in-file CLI tests out of `main.rs` before more command logic lands there.
+  - No smaller contained correctness bug looked safer to patch this run than recording and reprioritizing that structural hotspot explicitly in the project memory files.

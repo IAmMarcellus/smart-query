@@ -88,9 +88,9 @@
 
 - **Issue**: `smart-query-cli/src/main.rs` has become a maintainability hotspot.
   - **Impact**: Best-practice and review velocity risk are rising even while tests are green, because command wiring, registry lookups, compatibility formatting, and rendering logic are still concentrated in one large file.
-  - **Evidence**: Fresh review on 2026-04-11 first measured `crates/smart-query-cli/src/main.rs` at 4007 lines, then safe refactors extracted `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, `status.rs`, and now `corpus.rs`. `main.rs` dropped to 1806 lines after the `status.rs` extraction and currently measures 1719 lines after the later shared target-parser follow-through plus the `corpus.rs` split, but it still concentrates command orchestration and a very large in-file CLI test module.
+  - **Evidence**: Fresh review on 2026-04-11 first measured `crates/smart-query-cli/src/main.rs` at 4007 lines, then safe refactors extracted `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, `status.rs`, and now `corpus.rs`. `main.rs` dropped to 1806 lines after the `status.rs` extraction and currently measures 1719 lines after the later shared target-parser follow-through plus the `corpus.rs` split, but it still concentrates command orchestration and a very large in-file CLI test module. The standalone live-qmd harness is also large at 1308 lines, but that code is already isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` instead of sharing the production command file.
   - **Status**: open
-  - **Next action**: choose the next safe post-`corpus.rs` extraction boundary before widening the unimplemented command surface or adding broader parity behavior there.
+  - **Next action**: extract the oversized in-file CLI test surface out of `main.rs` first, then reassess whether command orchestration helpers still need the next safe split before widening the unimplemented command surface or adding broader parity behavior there.
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.

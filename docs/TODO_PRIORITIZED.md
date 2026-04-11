@@ -24,8 +24,9 @@
 4. **Keep shrinking the remaining CLI hotspot**
    - Five safe maintainability splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, `status.rs`, and the new `corpus.rs` now hold argument, compatibility, listing, collection/update, `get`, `status`, and corpus-loading helpers.
    - Shared qmd target parsing now lives in `smart-query-core::ParsedTargetReference`, and shared corpus loading now lives in `smart-query-cli::corpus`, so the remaining concentrated hotspot is mostly command orchestration plus a very large in-file CLI test module.
-   - `crates/smart-query-cli/src/main.rs` is currently at 1719 lines after the corpus-loader extraction.
-   - Choose the next safe post-`corpus.rs` extraction boundary before broader CLI surface work lands there.
+   - `crates/smart-query-cli/src/main.rs` is currently at 1719 lines after the corpus-loader extraction, and the still in-file CLI unit-test surface is now the clearest next extraction target.
+   - `crates/smart-query-cli/tests/qmd_side_by_side.rs` is also large at 1308 lines, but that cost is isolated test-harness code and is a lower-risk follow-up than keeping more tests inside `main.rs`.
+   - Prefer moving the oversized in-file CLI test surface out of `main.rs` before broader CLI surface work lands there, then reassess whether command orchestration helpers still need the next split.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

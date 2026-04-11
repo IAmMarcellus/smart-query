@@ -1,6 +1,13 @@
 # Status - smart-query
 
 ## Done
+- Re-ran the testing/review lane on 2026-04-11 UTC:
+  - `cargo test --workspace --quiet` passed again at 78 tests overall (`37 + 17 + 24`)
+  - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` passed again with all 17 live qmd side-by-side checks green
+  - `make check` passed again
+  - a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness, while `qmd --help` still exposes `bench`
+  - focused Rust review re-checked the active maintainability hotspots: `crates/smart-query-cli/src/main.rs` remains 1719 lines and still carries the oversized in-file CLI test module, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` is 1308 lines but isolated test-harness code, so the safer next structural move is still to extract the in-file CLI tests out of `main.rs` before adding more command logic there
+  - no new small correctness bug surfaced that was safer to patch immediately than recording and reprioritizing that structural hotspot honestly
 - Landed a fifth safe CLI hotspot split on 2026-04-11 UTC:
   - extracted `crates/smart-query-cli/src/corpus.rs`
   - moved shared corpus-loading, collection-resolution, and repo-root path helpers out of `crates/smart-query-cli/src/main.rs` without changing parity behavior
@@ -259,7 +266,7 @@
 ## Next
 - Keep the verified 78-test baseline (`37 + 17 + 24`) explicit in project memory while broader parity evidence grows, so future runs do not regress back into stale 77-test continuity drift.
 - Expand deterministic corpus and regression coverage again, especially into additional `search` and `multi-get --md` path-formatting and target-shape cases beyond the current original-fixture, four-file expanded-corpus, nested recursive-glob, and nested-path search evidence, the seventeen locked live qmd side-by-side tests, fifteen locked expanded-corpus hit-contract queries, five nested-path hit-contract queries, and twenty-nine score probes, now that core `get_slice` and CLI `multi-get` share one target parser
-- Continue the CLI maintainability pass from the new helper modules by choosing the next safe post-`corpus.rs` boundary, most likely command orchestration helpers or the oversized in-file CLI test surface, while keeping the now-1719-line `smart-query-cli/src/main.rs` shrinking without behavior drift
+- Continue the CLI maintainability pass from the new helper modules by extracting the oversized in-file CLI test surface out of `main.rs` first, then reassessing whether command orchestration helpers still need the next split, while keeping the now-1719-line `smart-query-cli/src/main.rs` shrinking without behavior drift
 - Keep the newly tightened qmd-like score heuristic green while broader parity evidence grows, and decide whether the remaining smaller score-only drift cases like `health`, `matter`, and `memory` deserve more tuning or only documentation now that `aggregate registry health`, `snapshot drift`, and `path and line mapping` are exact and `qmd evidence` is down to a host-local `0.01` tolerance case. For `memory`, do not re-tighten below `0.02` without fresh local qmd evidence because the comparison target itself is currently wobbling between `0.81` and `0.83` on this host.
 - Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
 - Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry

@@ -145,7 +145,7 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side search_nested_path_corpus_matches_live_qmd_hit_contracts -- --nocapture"
+- next_command: "make check"
 - bus_last_seq: none
 - bus_last_event_type: none
 
@@ -161,7 +161,7 @@ Rust quality gates remain green, the fixture-backed retrieval slice now has runn
 - how closely smart-query should keep matching qmd's `multi-get --md` block formatting beyond the new live key-contract comparison test and the newly aligned line-suffixed glob no-match case
 - how much qmd-style health/model/device language `status` should mirror before smart-query has a persistent index or embedding layer behind the new placeholders
 - how closely smart-query should keep matching qmd's `search` behavior now that qmd-style `docid` / `file` / `title` / exact snippet fields plus a qmd-like normalized JSON `score` exist, especially around broader inflection and snippet-selection behavior beyond the now-fixed `snippet`, `snippet stability`, `side by side parity`, `registries`, `matters`, `summary`, nested-path ordering, and the new exact-form-inside-a-document line-selection case, the remaining minor second-decimal drift cases beyond the newly fixed `cell wants` / `aggregate registry` / `aggregate registry health` / `snapshot` / `snapshot drift` / `snippet stability` / `side by side parity` / `ship cargo workspace` / `cargo workspace scaffold` / `path and line mapping` probes plus the still-tolerance-covered `qmd evidence` / `corpus` / `memory` cases, and the long-term boundary between compatibility `score`, additive `score_percent`, and preserved `raw_score` evidence
-- whether the next CLI maintainability pass should extract command orchestration helpers first or finally move the oversized in-file CLI test surface out of `main.rs` now that target parsing and corpus loading already consolidated into dedicated modules
+- whether the next CLI maintainability pass should extract the oversized in-file CLI test surface out of `main.rs` before more command orchestration helpers, now that target parsing and corpus loading already consolidated into dedicated modules and the standalone `qmd_side_by_side.rs` harness is already isolated
 
 ## Decision needed
 - none right now
