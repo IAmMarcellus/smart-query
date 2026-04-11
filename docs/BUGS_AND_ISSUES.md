@@ -124,7 +124,7 @@
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.
-  - **Evidence**: Fresh 2026-04-11 repo inspection still found no `benches/` tree or in-repo benchmark harness, while `qmd --help` on this host still exposes `qmd bench <fixture.json>`.
+  - **Evidence**: Fresh 2026-04-11 serial repo inspection still found no `benches/` tree or in-repo benchmark harness, while serial `qmd --help` reruns on this host still expose `qmd bench <fixture.json>`.
   - **Status**: open
   - **Next action**: add at least one repeatable fixture-driven benchmark harness before claiming speed or retrieval-quality wins beyond correctness and compatibility gates.
 

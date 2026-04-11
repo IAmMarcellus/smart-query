@@ -5,12 +5,16 @@
   - The expanded four-file parity corpus now locks **48** hit-contract queries, up from `38`, while the expanded-corpus score harness stays at **33** explicit probes.
   - The nested-path parity corpus now locks **22** hit-contract queries, up from `12`, with new path/anchor/direct-hit/deeper-match/earlier-line phrasing variants.
 - The current verified workspace baseline is **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core) after re-running the full live-qmd suite and `make check` on this host.
-- The latest review run kept that **104-test** baseline green across the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite and `make check`.
+- The latest review run kept that **104-test** baseline green across the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, and `cargo test -p smart-query-core --quiet`.
 - The latest builder slice was evidence-only, not a behavior rewrite: the runnable CLI/library surface stayed the same while the side-by-side harness locked more phrasing variants against live qmd.
 - The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **1665-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
 - The latest verification is green:
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
   - `make check`
+  - `cargo test -p smart-query-core --quiet`
+  - `qmd --help`
+  - `cargo run -q -p smart-query-cli -- search --help`
+  - `cargo run -q -p smart-query-cli -- multi-get --help`
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **167 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1918 lines**

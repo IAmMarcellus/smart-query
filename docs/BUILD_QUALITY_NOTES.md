@@ -25,8 +25,8 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-11 review findings
-- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite and `make check`; both passed again on this host, and the repo still has no project-native benchmark harness.
-- The current verified baseline is **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core), and the widened parity surface stayed stable through those reruns while the live-qmd `search` score envelope stayed green on this host.
+- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, `cargo test -p smart-query-core --quiet`, `qmd --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; all passed again on this host, and the repo still has no project-native benchmark harness.
+- The current verified baseline remains **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core), and the widened parity surface stayed stable through those reruns while the live-qmd `search` score envelope stayed green on this host.
 - The newest evidence-only expansion kept retrieval behavior unchanged while widening the live-qmd `search` surface to **48** expanded-corpus exact-hit checks, **33** expanded-corpus score probes, and **22** nested-path exact-hit checks.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`

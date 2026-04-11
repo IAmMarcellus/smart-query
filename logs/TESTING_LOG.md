@@ -290,5 +290,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
 - Testing/review continuity note (2026-04-11 15:31 UTC):
   - Reviewed the canonical docs and append-only logs against the latest 14:47 default-limit parity run; no new runnable behavior changed in this lane.
   - Corrected continuity drift from the earlier 14:22 help-surface note: the current verified baseline is **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core), human `search` now defaults to qmd-like `5`, and no-`-n` `search --json` now matches the observed live-qmd default of `20` on this host.
-  - Fresh metadata note: the current extracted CLI unit-test surface is **1918** lines and the live-qmd harness is **1645** lines.
+  - Fresh metadata note: the current extracted CLI unit-test surface is **1918** lines and the live-qmd harness is **1665** lines.
   - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.
+- Testing/review follow-up (2026-04-11 16:32 UTC):
+  - Re-read the required memory/status/parity docs, then re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, `cargo test -p smart-query-core --quiet`, `qmd --help`, `cargo run -q -p smart-query-cli -- search --help`, `cargo run -q -p smart-query-cli -- multi-get --help`, and a fresh repo search for `benches`; all passed.
+  - The verified workspace baseline remains **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core).
+  - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **167** lines, `crates/smart-query-cli/src/tests.rs` is **1918** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **1665** lines.
+  - Fresh parity finding unchanged but now re-verified serially: qmd still exposes the broader `search` and `multi-get` help surface plus `bench`, while smart-query still lacks a project-native benchmark harness or `benches/` tree.
+  - Focused review finding: no smaller contained correctness fix looked safer than preserving the current green baseline, so this lane recorded the rerun evidence and kept the remaining help-surface and benchmark gaps explicit instead of forcing churn.

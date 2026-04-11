@@ -8,8 +8,8 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-11
-- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite and `make check`; all verification passed again on this host, and the repo still has no project-native benchmark harness.
-- The verified green baseline is now **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core), and the current re-runs kept the already re-baselined live-qmd `search` score envelope green on this host.
+- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, `cargo test -p smart-query-core --quiet`, `qmd --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; all verification passed again on this host, and the repo still has no project-native benchmark harness.
+- The verified green baseline is still **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core), and the current serial reruns kept the already re-baselined live-qmd `search` score envelope green on this host.
 - The latest builder slice was evidence-only: retrieval behavior stayed unchanged while the live-qmd side-by-side harness widened the locked search phrasing/path-variant surface on the existing corpora.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **167 lines**
