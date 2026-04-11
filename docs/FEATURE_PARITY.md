@@ -9,13 +9,13 @@ Legend:
 
 ## Evidence gathered on 2026-04-11
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host.
-- The verified green baseline is now **91 passing tests overall** (`43` CLI/unit, `22` live qmd side-by-side, `26` core), and this run tightened one more real runnable parity gap instead of only documenting it.
+- The verified green baseline is now **93 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `26` core), and this run tightened one more real runnable parity gap instead of only documenting it.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1789 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1453 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1484 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
-  - all **22** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
+  - all **23** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
   - the **29** expanded-corpus exact-hit checks are green
   - the **29** expanded-corpus JSON-score probes are green within their explicit tolerances
   - the **5** nested-path `search` hit-contract queries are green
@@ -24,6 +24,7 @@ Legend:
   - single explicit `qmd://<collection>/<path>` `multi-get --md` targets now also match qmd's bare heading behavior on the nested-path corpus
   - single explicit line-suffixed `qmd://<collection>/<path>:<line>` `multi-get --md` targets now also match qmd's no-match behavior on the nested-path corpus
   - nested explicit `qmd://...,...` `multi-get --md` target lists that mix root and nested paths now also match qmd's full URI headings and caller-supplied order
+  - comma-separated `multi-get --md` targets that mix a glob with an explicit qmd URI, such as `qmd://<collection>/*.md,qmd://<collection>/search-playbook.md`, now also match qmd's single-pattern no-match behavior instead of inventing smart-query-only list semantics
   - registered collection globs and `multi-get` target expansion now also share qmd-like literal-separator semantics, so single `*` no longer crosses path separators
 - The current score-watch picture is narrower and more explicit now:
   - `aggregate registry health` and `snapshot drift` are exact on the active parity corpus
@@ -32,6 +33,7 @@ Legend:
   - `memory` remains an explicit **`0.02`** host-local tolerance case because live qmd itself currently wobbles between `0.81` and `0.83` on this host while smart-query stays at `0.81`
   - the remaining nonzero drift is smaller and spread across lower-stakes probes like `health` and `matter`
 - Fresh parity gap unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
+- Fresh live-qmd CLI evidence also confirms `qmd multi-get` is still a single-`<pattern>` surface. smart-query's repeated positional `multi-get` args remain a smart-query-only convenience, so they are not counted as parity evidence.
 - One more small contained honesty fix landed this pass: `smart-query-core::lexical_search` now rejects `SearchMode::Query` and `SearchMode::Vsearch` explicitly instead of silently treating them like plain lexical `search` requests.
 - One more small contained compatibility fix landed this pass too: shared qmd-like glob matching now uses literal-separator semantics, which closes the old overmatch where `nested/*.md` or `*/*.md` incorrectly included deeper descendants.
 - Architecture review follow-through this pass keeps the same practical guidance:
@@ -110,8 +112,8 @@ Legend:
   - remaining gaps: the broader lifecycle/index layer is still thinner than qmd, and evidence is still trapped in the tiny deterministic corpus.
 - [~] `multi-get` batch fetch
   - QMD baseline: live smoke test accepted a comma-separated `qmd://...` list and returned title/truncation-oriented Markdown output.
-  - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, now accepts comma-separated bare-path and qmd URI lists, expands glob-style `multi-get` targets on the current corpus, renders bare file headings, extracted titles, fenced snippets, and truncation notices for the human Markdown path, preserves qmd-style URI headings for explicit qmd URI lists, uses bare collection-relative headings for single explicit qmd URI targets when qmd does, matches qmd's no-match behavior for single explicit line-suffixed qmd URI targets, and matches qmd's rc-0 missing-file stderr behavior for explicit line-suffixed qmd URI lists.
-  - remaining gaps: the Markdown output is now key-contract locked against live qmd on the two-file fixture corpus, the four-file expanded corpus, the dedicated multi-get path-shape corpus, and dedicated nested corpora for single explicit-target and recursive-glob behavior, but broader target-shape coverage and stricter whole-block parity snapshots are still not covered.
+  - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, now accepts comma-separated bare-path and qmd URI lists, expands glob-style `multi-get` targets on the current corpus, renders bare file headings, extracted titles, fenced snippets, and truncation notices for the human Markdown path, preserves qmd-style URI headings for explicit qmd URI lists, uses bare collection-relative headings for single explicit qmd URI targets when qmd does, matches qmd's no-match behavior for single explicit line-suffixed qmd URI targets, matches qmd's rc-0 missing-file stderr behavior for explicit line-suffixed qmd URI lists, and now also matches qmd's no-match behavior for comma-separated targets that mix glob and explicit qmd URI entries.
+  - remaining gaps: the Markdown output is now key-contract locked against live qmd on the two-file fixture corpus, the four-file expanded corpus, the dedicated multi-get path-shape corpus, and dedicated nested corpora for single explicit-target and recursive-glob behavior, but broader target-shape coverage and stricter whole-block parity snapshots are still not covered, and repeated positional `multi-get` args are still extra smart-query behavior rather than a parity-backed qmd contract.
 
 ## Index and maintenance
 - [~] collection add/list/remove/rename/show
@@ -147,7 +149,7 @@ Legend:
   - remaining gaps: broader lifecycle, file-state, and human-output parity gaps still remain elsewhere.
 - [x] comma-separated `multi-get` target lists
   - QMD baseline: supported.
-  - smart-query status: supported for bare paths and qmd URI lists.
+  - smart-query status: supported for bare paths and qmd URI lists, and mixed glob-plus-explicit comma strings now correctly stay a single qmd-like pattern instead of being split into smart-query-only target lists.
 - [x] glob-style `multi-get` target selection
   - QMD baseline: supported in target workflows.
   - smart-query status: implemented and live-verified on the registered fixture corpus.
@@ -188,10 +190,10 @@ Legend:
 - [ ] competitive ranking quality on representative memory queries
   - Status: still unproven until smart-query has broader fixtures, collection-aware search, and side-by-side qmd comparisons beyond the tiny corpus.
 - [ ] no obvious regression versus QMD on target workflows
-  - Status: still false for broader workflow parity. `get` and `ls` now have exact fixture-corpus side-by-side coverage, `search` now has key-contract coverage plus twenty-nine expanded-corpus exact-hit queries and twenty-nine explicit score probes, and collection-backed glob loads are safer on mixed corpora, but drop-in compatibility still fails for richer collection metadata, persistent index/model/device state, broader-corpus `multi-get --md` evidence, and the remaining small score-only drift cases.
+  - Status: still false for broader workflow parity. `get` and `ls` now have exact fixture-corpus side-by-side coverage, `search` now has key-contract coverage plus twenty-nine expanded-corpus exact-hit queries and twenty-nine explicit score probes, and collection-backed glob loads are safer on mixed corpora, but drop-in compatibility still fails for richer collection metadata, persistent index/model/device state, broader-corpus `multi-get --md` evidence, repeated-positional-arg CLI differences, and the remaining small score-only drift cases.
 
 ## Review notes
 - The project has real runnable progress now, but the honest parity state is still partial.
-- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer the basic collection-pattern/update-command lifecycle surface, it is no longer search being JSON-only by default, it is no longer the basic search JSON score schema, it is no longer the obvious same-document/weak-partial-match search drift, it is no longer the mixed-corpus `*.md` plus ignored-binary crash on collection-backed loads, it is no longer the first explicit expanded-corpus `snippet` ordering drift, it is no longer the explicit canonical-only `matters` / `summary` snippet-anchor drift, and it is no longer the broader expanded-corpus hit-contract uncertainty for `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, or `status output`. The next real gap is broader-corpus `multi-get --md` and path-formatting evidence plus the remaining smaller score-only drifts on probes like `health`, `matter`, `corpus`, and `memory`, alongside the still-missing persistent index/model/device backing behind the improved lifecycle/status surface.
+- The most important near-term gap is no longer raw collection addressing, it is no longer `get` default formatting, it is no longer `ls` default formatting, it is no longer `status` being JSON-only, it is no longer a stub-only `update` command, it is no longer the basic collection-pattern/update-command lifecycle surface, it is no longer search being JSON-only by default, it is no longer the basic search JSON score schema, it is no longer the obvious same-document/weak-partial-match search drift, it is no longer the mixed-corpus `*.md` plus ignored-binary crash on collection-backed loads, it is no longer the first explicit expanded-corpus `snippet` ordering drift, it is no longer the explicit canonical-only `matters` / `summary` snippet-anchor drift, it is no longer the broader expanded-corpus hit-contract uncertainty for `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, or `status output`, and it is no longer the mixed glob-plus-explicit comma-target `multi-get --md` gap. The next real gap is broader-corpus `multi-get --md` and path-formatting evidence plus the remaining smaller score-only drifts on probes like `health`, `matter`, `corpus`, and `memory`, alongside the still-missing persistent index/model/device backing behind the improved lifecycle/status surface.
 - The latest architecture review updates that quality warning: parity progress is real, qmd target parsing is now shared in core instead of duplicated at the CLI boundary, shared corpus loading now lives in `corpus.rs`, single explicit `multi-get --md` qmd targets now follow live qmd's bare-heading behavior, unsupported non-lexical `SearchMode` values now fail explicitly at the lexical boundary instead of silently falling through, and the oversized in-file CLI unit tests now live in `src/tests.rs`, so the production `main.rs` command surface is no longer the structural bottleneck. If maintainability pressure returns, the lower-risk follow-up is splitting the isolated CLI unit-test surface by command area, not reworking production command wiring again immediately.
 - Collection lifecycle follow-through, search-output parity, update semantics, and broader-corpus comparison evidence should stay ahead of any stronger parity claims.

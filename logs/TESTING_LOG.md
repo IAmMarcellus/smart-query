@@ -241,3 +241,10 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Added two CLI regressions plus one live qmd side-by-side test for the new single-target no-match case.
   - Re-ran `cargo test --workspace --quiet`, the full `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, and `make check`; all passed.
   - The verified baseline is now 91 passing tests overall (`43` CLI/unit, `22` live qmd side-by-side, `26` core).
+- Testing/review follow-up (2026-04-11 10:08 UTC):
+  - Re-read the required memory/status/parity docs, re-reviewed `crates/smart-query-cli/src/multi_get.rs`, `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed.
+  - Landed one small contained `multi-get --md` parity fix: comma-separated targets that mix a glob with an explicit qmd URI now stay a single qmd-like pattern, so smart-query matches live qmd's `No files matched pattern: ...` behavior instead of inventing a smart-query-only expanded target list.
+  - Added one focused CLI regression plus one live qmd side-by-side test for the mixed-glob-plus-explicit comma-pattern case.
+  - Manual live-qmd probe note: `qmd multi-get` still behaves like a single-`<pattern>` surface; repeated positional target args remain extra smart-query convenience behavior and are not counted as parity evidence.
+  - The verified baseline is now 93 passing tests overall (`44` CLI/unit, `23` live qmd side-by-side, `26` core).
+  - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.

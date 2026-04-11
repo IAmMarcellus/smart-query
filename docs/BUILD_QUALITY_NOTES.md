@@ -26,17 +26,18 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
-- The current verified baseline is **91 passing tests overall** (`43` CLI/unit, `22` live qmd side-by-side, `26` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
+- The current verified baseline is **93 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `26` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
   - `crates/smart-query-cli/src/main.rs` is down to **145 lines** and is now mostly thin command orchestration
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1789 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1453 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1484 lines**
 - The main code-quality watch items are now narrower:
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
   - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
   - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
+  - `expand_multi_get_targets` now preserves comma strings as a single pattern whenever any segment is a glob, which is the right compatibility boundary because live qmd treats `multi-get` as one `<pattern>` surface rather than a general comma-split parser for mixed glob and explicit target lists
   - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
 - Practical guidance for the next safe cycles:
   - keep `main.rs` thin
@@ -44,6 +45,7 @@ This file stores implementation guidance, quality notes, and review findings for
   - keep prioritizing broader parity evidence over structural churn unless a smaller contained correctness bug becomes safer to land
   - keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently masquerade as lexical `search`
   - keep the shared qmd-like literal-separator glob matcher in place so single `*` stays segment-local across collection and `multi-get` paths
+  - keep the new mixed-glob-plus-explicit comma-target no-match behavior green, because that fix removed a subtle smart-query-only expansion path from a qmd compatibility surface
   - keep the newly locked single-explicit-qmd-target, single explicit line-suffixed qmd-target no-match, and nested-explicit-qmd-list `multi-get --md` heading/order behavior green while broader path-formatting evidence expands
   - keep the newly locked `nested/*.md` and `*/*.md` live-qmd parity cases green while broader target-shape coverage expands
 
@@ -91,7 +93,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - The new aggregate `registry` summary is worth keeping too. It gives the registry-backed lifecycle path a stable top-level contract for coverage, snapshot-state buckets, and drift totals instead of hiding that state only inside collection blocks.
 - The earlier parser-duplication architecture risk is now resolved: qmd target parsing lives in shared `smart-query-core::ParsedTargetReference`, so `get_slice` and CLI `multi-get` no longer maintain separate parsing rules as the target-shape surface grows.
 - That maintainability pressure is now much lower in production code: `crates/smart-query-cli/src/main.rs` started this review cycle at 4007 lines, dropped through the helper-module splits, and is now down to 145 lines after the final extraction of the in-file CLI unit-test surface into `crates/smart-query-cli/src/tests.rs`. The main remaining watch item is the isolated test surface, not the production command file.
-- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 1789 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 1453 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
+- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 1799 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 1484 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
 - `load_text_documents` still eagerly walks the filesystem on every command, and unscoped loads still read every discovered file as UTF-8 text. The new collection-backed path is safer because it now skips non-matching files before UTF-8 reads, but the direct-scan architecture is still not a modern production retrieval boundary for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.
@@ -104,6 +106,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - One maintainability issue remains visible in the CLI layer: `main.rs` is still doing shared loading/orchestration work and carrying a large in-file test module even after the status extraction. That is acceptable for this early slice, but future search/output/index growth should keep splitting runtime and test surfaces into smaller modules before the file becomes a change hotspot again.
 - There is still no benchmark harness, and fresh repo inspection this run still found no `benches/` tree, so any performance or retrieval-quality claims beyond the tiny corpus would be premature.
 - Fresh live-qmd evidence from this run confirmed the comparison target still exposes `qmd bench <fixture.json>`, which makes smart-query's missing benchmark harness an explicit parity gap rather than just a nice-to-have.
+- Fresh live-qmd evidence from this run also confirmed `qmd multi-get <pattern>` is a true single-pattern contract. Repeated positional `multi-get` args in smart-query should be treated as extra convenience behavior, not as parity-backed CLI evidence.
 
 ## Standards to add before implementation lands further
 - Add CLI integration tests that lock qmd-style addressing and output behavior, not just core helper behavior.

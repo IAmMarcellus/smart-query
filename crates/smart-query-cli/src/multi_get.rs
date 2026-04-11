@@ -8,10 +8,25 @@ use crate::search::{extract_markdown_title, fallback_title_from_path};
 pub(crate) fn expand_multi_get_targets(targets: &[String]) -> Vec<String> {
     targets
         .iter()
-        .flat_map(|target| target.split(','))
-        .map(str::trim)
-        .filter(|target| !target.is_empty())
-        .map(str::to_owned)
+        .flat_map(|target| {
+            let split_targets = target
+                .split(',')
+                .map(str::trim)
+                .filter(|target| !target.is_empty())
+                .collect::<Vec<_>>();
+
+            let contains_glob_target = split_targets.iter().any(|target| {
+                ParsedTargetReference::parse(target)
+                    .ok()
+                    .is_some_and(|reference| reference.is_glob())
+            });
+
+            if split_targets.len() > 1 && contains_glob_target {
+                vec![target.trim().to_owned()]
+            } else {
+                split_targets.into_iter().map(str::to_owned).collect()
+            }
+        })
         .collect()
 }
 

@@ -337,6 +337,37 @@ fn multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts() 
 }
 
 #[test]
+fn multi_get_mixed_glob_and_explicit_qmd_list_matches_live_qmd_no_match_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/*.md,qmd://{}/search-playbook.md",
+        harness.collection_name, harness.collection_name
+    );
+    let smart_query_error =
+        run_smart_query_expect_failure(harness.path(), &["multi-get", "--md", &target, "-l", "4"])?;
+    let qmd_error =
+        run_qmd_expect_failure_harness(&harness, &["multi-get", &target, "--md", "-l", "4"])?;
+
+    assert_eq!(smart_query_error, qmd_error);
+    assert_eq!(
+        smart_query_error,
+        format!("No files matched pattern: {target}")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_explicit_line_targets_match_live_qmd_missing_file_behavior() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");

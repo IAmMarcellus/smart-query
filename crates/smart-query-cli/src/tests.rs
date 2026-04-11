@@ -31,7 +31,7 @@ use super::status::{
 };
 
 #[test]
-fn multi_get_accepts_repeated_and_comma_separated_targets() {
+fn multi_get_accepts_repeated_and_comma_separated_explicit_targets() {
     let targets = vec![
         "fixtures/corpus/memory-notes.md, fixtures/corpus/release-checklist.md".to_owned(),
         "fixtures/corpus/memory-notes.md:3".to_owned(),
@@ -44,6 +44,16 @@ fn multi_get_accepts_repeated_and_comma_separated_targets() {
             "fixtures/corpus/release-checklist.md".to_owned(),
             "fixtures/corpus/memory-notes.md:3".to_owned(),
         ]
+    );
+}
+
+#[test]
+fn multi_get_keeps_mixed_glob_and_explicit_comma_targets_as_one_pattern() {
+    let targets = vec!["qmd://sq-fixtures/*.md,qmd://sq-fixtures/search-playbook.md".to_owned()];
+
+    assert_eq!(
+        expand_multi_get_targets(&targets),
+        vec!["qmd://sq-fixtures/*.md,qmd://sq-fixtures/search-playbook.md".to_owned()]
     );
 }
 
