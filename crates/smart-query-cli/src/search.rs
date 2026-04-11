@@ -173,7 +173,7 @@ fn estimate_single_term_score(
         score += if term_document_frequency == 1 {
             0.07
         } else {
-            0.02
+            0.03
         };
     } else if canonical_exact_in_body {
         score += if term_document_frequency == 1 {
@@ -187,7 +187,12 @@ fn estimate_single_term_score(
     if corpus_size <= 2 {
         score += 0.02;
     }
-    if raw_exact_in_body && !raw_exact_in_title && nonempty_body_line_count <= 2 && best_line >= 4 {
+    if raw_exact_in_body
+        && !raw_exact_in_title
+        && term_document_frequency == 1
+        && nonempty_body_line_count <= 2
+        && best_line >= 4
+    {
         score -= 0.03;
     }
 
@@ -474,7 +479,7 @@ fn short_intro_bigram_adjustment(
     let spread = max_position.saturating_sub(min_position);
 
     if min_position == 0 && spread <= 1 && query_terms.iter().any(|term| term.len() <= 4) {
-        -0.05
+        -0.02
     } else {
         0.0
     }

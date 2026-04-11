@@ -26,7 +26,7 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host, and the repo still has no project-native benchmark harness.
-- The current verified baseline is **96 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `29` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
+- The current verified baseline is **100 passing tests overall** (`46` CLI/unit, `25` live qmd side-by-side, `29` core), and the widened parity surface stayed stable through those reruns while the live-qmd `search` score envelope was freshly re-baselined on this host.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`

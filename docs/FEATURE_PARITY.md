@@ -9,7 +9,7 @@ Legend:
 
 ## Evidence gathered on 2026-04-11
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host, and the repo still has no project-native benchmark harness.
-- The verified green baseline is now **96 passing tests overall** (`44` CLI/unit, `23` live qmd side-by-side, `29` core), and this run tightened one more real runnable parity gap instead of only documenting it.
+- The verified green baseline is now **100 passing tests overall** (`46` CLI/unit, `25` live qmd side-by-side, `29` core), and this run re-baselined the live-qmd `search` score envelope on the current host while tightening two concrete scorer shapes instead of only documenting the drift.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1799 lines**

@@ -50,12 +50,22 @@ pub(crate) fn collect_missing_multi_get_targets(targets: &[String]) -> Result<Ve
         .map(|targets| targets.into_iter().flatten().collect())
 }
 
+#[cfg(test)]
 pub(crate) fn resolve_multi_get_targets(
     documents: &[TextDocument],
     targets: &[String],
     collection_name: Option<&str>,
 ) -> Result<Vec<ResolvedMultiGetTarget>, String> {
+    Ok(plan_multi_get_targets(documents, targets, collection_name)?.targets)
+}
+
+pub(crate) fn plan_multi_get_targets(
+    documents: &[TextDocument],
+    targets: &[String],
+    collection_name: Option<&str>,
+) -> Result<ResolvedMultiGetPlan, String> {
     let mut resolved = Vec::new();
+    let mut missing_explicit_targets = Vec::new();
     let single_explicit_qmd_target = matches!(
         targets,
         [target]
@@ -72,6 +82,11 @@ pub(crate) fn resolve_multi_get_targets(
                 && reference.start_line().is_some()
             {
                 return Err(format!("No files matched pattern: {target}"));
+            }
+
+            if !explicit_target_matches_any_document(&reference, documents, collection_name) {
+                missing_explicit_targets.push(target.clone());
+                continue;
             }
 
             resolved.push(ResolvedMultiGetTarget {
@@ -115,7 +130,10 @@ pub(crate) fn resolve_multi_get_targets(
         resolved.extend(matches);
     }
 
-    Ok(resolved)
+    Ok(ResolvedMultiGetPlan {
+        targets: resolved,
+        missing_explicit_targets,
+    })
 }
 
 fn multi_get_glob_sort_key(target: &ResolvedMultiGetTarget) -> (usize, &str) {
@@ -129,6 +147,12 @@ fn multi_get_glob_sort_key(target: &ResolvedMultiGetTarget) -> (usize, &str) {
 pub(crate) struct ResolvedMultiGetTarget {
     pub(crate) slice_target: String,
     pub(crate) markdown_heading: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ResolvedMultiGetPlan {
+    pub(crate) targets: Vec<ResolvedMultiGetTarget>,
+    pub(crate) missing_explicit_targets: Vec<String>,
 }
 
 pub(crate) fn render_multi_get_markdown(
@@ -214,6 +238,22 @@ fn parsed_target_matches_document(
         qmd_glob_matches(pattern, document.path())
             || qmd_glob_matches(pattern, document.collection_path())
     }
+}
+
+fn explicit_target_matches_any_document(
+    reference: &ParsedTargetReference,
+    documents: &[TextDocument],
+    collection_name: Option<&str>,
+) -> bool {
+    let match_path = Path::new(reference.match_path());
+
+    documents.iter().any(|document| {
+        if reference.collection_name().is_some() || collection_name.is_some() {
+            document.collection_path() == match_path
+        } else {
+            document.path() == match_path || document.collection_path() == match_path
+        }
+    })
 }
 
 fn render_document_target(

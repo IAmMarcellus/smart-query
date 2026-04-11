@@ -15,9 +15,9 @@ use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
 use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
 use super::multi_get::{
-    ResolvedMultiGetTarget, collect_missing_multi_get_targets, collection_name_from_target,
-    collection_name_from_targets, expand_multi_get_targets, render_multi_get_markdown,
-    resolve_multi_get_targets,
+    ResolvedMultiGetPlan, ResolvedMultiGetTarget, collect_missing_multi_get_targets,
+    collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
+    plan_multi_get_targets, render_multi_get_markdown, resolve_multi_get_targets,
 };
 use super::search::{
     build_search_hit_output, canonicalize_search_term, estimate_search_score,
@@ -468,6 +468,67 @@ fn multi_get_single_explicit_line_suffixed_qmd_target_matches_qmd_no_match_behav
 }
 
 #[test]
+fn multi_get_plan_skips_missing_explicit_qmd_targets_but_keeps_existing_targets() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/root.md",
+            "root.md",
+            "# Root\nroot line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/child.md",
+            "nested/child.md",
+            "# Child\nchild line\n",
+        ),
+    ];
+
+    let plan = plan_multi_get_targets(
+        &documents,
+        &[
+            "qmd://sq-fixtures/root.md".to_owned(),
+            "qmd://sq-fixtures/nested/missing.md".to_owned(),
+        ],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        plan,
+        ResolvedMultiGetPlan {
+            targets: vec![ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+            }],
+            missing_explicit_targets: vec!["qmd://sq-fixtures/nested/missing.md".to_owned(),],
+        }
+    );
+}
+
+#[test]
+fn multi_get_plan_reports_single_missing_explicit_qmd_target() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root.md",
+        "root.md",
+        "# Root\nroot line\n",
+    )];
+
+    let plan = plan_multi_get_targets(
+        &documents,
+        &["qmd://sq-fixtures/nested/missing.md".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        plan,
+        ResolvedMultiGetPlan {
+            targets: vec![],
+            missing_explicit_targets: vec!["qmd://sq-fixtures/nested/missing.md".to_owned(),],
+        }
+    );
+}
+
+#[test]
 fn multi_get_explicit_qmd_target_lists_preserve_full_uri_headings_for_nested_paths() {
     let documents = vec![
         TextDocument::new_with_collection_path(
@@ -719,6 +780,14 @@ fn score_heuristic_tracks_expanded_corpus_drift_cases() {
     );
     assert_eq!(
         estimate_search_score("cell wants", &documents, &documents[0], 3),
+        0.89
+    );
+    assert_eq!(
+        estimate_search_score("matter", &documents, &documents[0], 4),
+        0.87
+    );
+    assert_eq!(
+        estimate_search_score("matters", &documents, &documents[2], 4),
         0.86
     );
     assert_eq!(

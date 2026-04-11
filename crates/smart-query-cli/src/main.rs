@@ -22,7 +22,7 @@ use get::run_get;
 use ls::run_ls;
 use multi_get::{
     collect_missing_multi_get_targets, collection_name_from_targets, expand_multi_get_targets,
-    render_multi_get_markdown, resolve_multi_get_targets,
+    plan_multi_get_targets, render_multi_get_markdown,
 };
 use search::{build_search_hit_output, render_search_output};
 use status::run_status;
@@ -88,11 +88,29 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         &args.corpus,
         collection_name_from_targets(&requested_targets)?.as_deref(),
     )?;
-    let targets = resolve_multi_get_targets(
+    let plan = plan_multi_get_targets(
         &loaded.documents,
         &requested_targets,
         loaded.collection_name(),
     )?;
+    let targets = plan.targets;
+    let missing_explicit_targets = plan.missing_explicit_targets;
+
+    if targets.is_empty() {
+        if requested_targets.len() == 1 && !missing_explicit_targets.is_empty() {
+            return Err(format!(
+                "No files matched pattern: {}",
+                requested_targets[0]
+            ));
+        }
+
+        for target in missing_explicit_targets {
+            eprintln!("File not found: {target}");
+        }
+
+        return Ok(());
+    }
+
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let raw_slices = targets
         .iter()
@@ -115,6 +133,10 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
             "{}",
             serde_json::to_string_pretty(&slices).map_err(|error| error.to_string())?
         );
+    }
+
+    for target in missing_explicit_targets {
+        eprintln!("File not found: {target}");
     }
 
     Ok(())
