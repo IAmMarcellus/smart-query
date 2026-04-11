@@ -2,7 +2,7 @@
 
 ## NOW
 1. **Broaden `search` parity evidence from the freshly re-baselined live-qmd baseline**
-   - The live qmd side-by-side `search` suite is still green on this host, and the locked evidence is now broader: **38** expanded-corpus hit-contract queries, **33** expanded-corpus score probes, and **12** nested-path hit-contract queries.
+   - The live qmd side-by-side `search` suite is still green on this host, and the locked evidence is now broader: **48** expanded-corpus hit-contract queries, **33** expanded-corpus score probes, and **22** nested-path hit-contract queries, including the newer phrasing variants around snippet stability, registry summaries, snapshot visibility, status/release wording, direct-hit/deeper-match wording, and earlier-line/path-format wording.
    - Keep the current host-local score-watch tolerances honest while widening evidence: expanded-corpus `qmd evidence` at `0.01`, `aggregate registry health` at `0.01`, `memory` at `0.04`, `path and line mapping` at `0.03`, `ship cargo workspace` at `0.02`, `cargo workspace scaffold` at `0.02`, `queries` at `0.02`, `status outputs` at `0.02`, `glossy demo` at `0.02`, and original-fixture `line mapping` at `0.02` / `2` score-percent points.
    - Keep broadening ordering, snippet-selection, inflection, and path-formatting evidence beyond the current original, expanded, and nested-path corpora instead of pretending the present score envelope is exact qmd parity everywhere.
    - Keep the new process-wide qmd-suite lock in place, and do not re-tighten the named tolerance probes unless fresh isolated local qmd evidence shows the current host spread has actually narrowed.
@@ -27,7 +27,7 @@
 4. **Keep the CLI maintainability gains honest**
    - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is down to 167 lines.
    - The remaining production `main.rs` surface is mostly thin command dispatch and orchestration, so it is no longer the primary structural risk.
-   - The extracted CLI unit-test surface is now isolated at 1918 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1645-line integration harness.
+   - The extracted CLI unit-test surface is now isolated at 1918 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1665-line integration harness.
    - Keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently reuse the lexical `search` path.
    - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth makes a command-area split inside `src/tests.rs` worthwhile.
 
