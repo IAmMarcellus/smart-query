@@ -125,4 +125,5 @@
 - The first split extracted clap args, formatting helpers, search helpers, and multi-get helpers into dedicated modules while keeping `cargo test --workspace --quiet` and `make check` green.
 - The second split extracted `ls` plus collection/update wiring into dedicated modules while keeping the same gates green.
 - The third split extracted `get` wiring plus output rendering into a dedicated module while keeping the same gates green.
-- The remaining `status` wiring plus the large status rendering surface should follow the same pattern before broader CLI surface growth lands.
+- The fourth split extracted `status` wiring plus status registry/data/rendering helpers into `status.rs` while keeping the same gates green and reducing `main.rs` to 1806 lines.
+- The next maintainability pass should choose a similarly safe boundary for the remaining shared helpers or the oversized in-file CLI test surface before broader CLI surface growth lands.

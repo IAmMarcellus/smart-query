@@ -70,9 +70,9 @@
 
 - **Issue**: `smart-query-cli/src/main.rs` has become a maintainability hotspot.
   - **Impact**: Best-practice and review velocity risk are rising even while tests are green, because command wiring, registry lookups, compatibility formatting, and rendering logic are still concentrated in one large file.
-  - **Evidence**: Fresh review on 2026-04-11 first measured `crates/smart-query-cli/src/main.rs` at 4007 lines, then safe refactors extracted `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, and `get.rs`. `main.rs` is now down to 2605 lines, but it still owns `run_status`, status registry/rendering helpers, registry lookups, and multiple output builders.
+  - **Evidence**: Fresh review on 2026-04-11 first measured `crates/smart-query-cli/src/main.rs` at 4007 lines, then safe refactors extracted `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, and now `status.rs`. `main.rs` is now down to 1806 lines, but it still concentrates shared corpus-loading helpers, multi-command orchestration, and a very large in-file CLI test module.
   - **Status**: open
-  - **Next action**: keep extracting the remaining `status` handler and rendering orchestration into smaller modules before widening the unimplemented command surface or adding broader parity behavior there.
+  - **Next action**: choose the next safe post-`status.rs` extraction boundary before widening the unimplemented command surface or adding broader parity behavior there.
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.

@@ -110,3 +110,6 @@
 - Landed a third safe CLI hotspot split: extracted `crates/smart-query-cli/src/get.rs`, moving `get` command wiring plus output rendering out of `main.rs` without changing parity behavior.
 - Re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed, the workspace stayed green at 74 passing tests, and `crates/smart-query-cli/src/main.rs` dropped from 2625 lines to 2605 lines.
 - Synced durable project memory again so TODO/status/pipeline/state now point at the remaining `status` hotspot instead of the already-extracted `get` path.
+- Landed a fourth safe CLI hotspot split: extracted `crates/smart-query-cli/src/status.rs`, moving `status` command wiring plus status registry/data/rendering helpers out of `main.rs` without changing parity behavior.
+- Re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed, the workspace stayed green at 74 passing tests, and `crates/smart-query-cli/src/main.rs` dropped from 2605 lines to 1806 lines.
+- Synced durable project memory again so TODO/status/pipeline/state/quality docs now point at the post-`status.rs` CLI hotspot instead of the already-extracted status surface.

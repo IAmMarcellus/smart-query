@@ -19,9 +19,9 @@
    - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` green as the registry surface grows.
 
 4. **Keep shrinking the remaining CLI hotspot**
-   - Three safe splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, and `get.rs` now hold argument, compatibility, listing, collection/update, and `get` helpers.
-   - `crates/smart-query-cli/src/main.rs` is down to 2605 lines, and the remaining concentrated hotspot is now mostly `status` orchestration plus the large status data/rendering surface.
-   - Extract the remaining `status` handler and rendering orchestration into smaller modules before broader surface work lands there.
+   - Four safe splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, and `status.rs` now hold argument, compatibility, listing, collection/update, `get`, and `status` helpers.
+   - `crates/smart-query-cli/src/main.rs` is down to 1806 lines, and the remaining concentrated hotspot is now shared corpus-loading / command-orchestration helpers plus a very large in-file CLI test module.
+   - Choose the next safe post-`status.rs` extraction boundary before broader CLI surface work lands there.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**
