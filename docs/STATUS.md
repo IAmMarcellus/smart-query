@@ -1,286 +1,47 @@
 # Status - smart-query
 
-## Done
-- Extracted the oversized in-file CLI unit-test surface out of `crates/smart-query-cli/src/main.rs` on 2026-04-11 UTC:
-  - added `crates/smart-query-cli/src/tests.rs` and moved the CLI unit-test module there without intended behavior changes
-  - `crates/smart-query-cli/src/main.rs` dropped from 1719 lines to 145 lines, while the isolated CLI unit-test surface now lives in `crates/smart-query-cli/src/tests.rs` at 1573 lines
-  - re-ran `cargo fmt --all` and full `make check`; the workspace stayed green at 78 passing tests overall (`37 + 17 + 24`)
-  - the production CLI hotspot is now largely cleared, so the next safe work should return to broader parity evidence unless the isolated test surface itself becomes painful enough to split further
-- Re-ran the testing/review lane on 2026-04-11 UTC:
-  - `cargo test --workspace --quiet` passed again at 78 tests overall (`37 + 17 + 24`)
-  - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` passed again with all 17 live qmd side-by-side checks green
-  - `make check` passed again
-  - a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness, while `qmd --help` still exposes `bench`
-  - focused Rust review re-checked the active maintainability hotspots: `crates/smart-query-cli/src/main.rs` remains 1719 lines and still carries the oversized in-file CLI test module, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` is 1308 lines but isolated test-harness code, so the safer next structural move is still to extract the in-file CLI tests out of `main.rs` before adding more command logic there
-  - no new small correctness bug surfaced that was safer to patch immediately than recording and reprioritizing that structural hotspot honestly
-- Landed a fifth safe CLI hotspot split on 2026-04-11 UTC:
-  - extracted `crates/smart-query-cli/src/corpus.rs`
-  - moved shared corpus-loading, collection-resolution, and repo-root path helpers out of `crates/smart-query-cli/src/main.rs` without changing parity behavior
-  - updated `ls`, `status`, and CLI tests to consume the extracted corpus helper module instead of root-local helpers
-  - re-ran `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts -- --nocapture` and full `make check`; all passed and the verified baseline remains 78 passing tests overall (`37 + 17 + 24`)
-  - `crates/smart-query-cli/src/main.rs` dropped again, from 1814 lines to 1719 lines, so the remaining hotspot is now mostly command orchestration plus the oversized in-file CLI test module
-- Consolidated qmd target parsing on 2026-04-11 UTC:
-  - added shared `smart_query_core::ParsedTargetReference` parsing so core `get_slice` and CLI `multi-get` now use the same qmd target and line-suffix rules
-  - added `SmartQueryError::InvalidQmdTarget` so malformed `qmd://...` targets fail with one typed core error instead of ad hoc CLI-only strings
-  - rewired the CLI `multi_get` helpers and `main.rs` tests to consume the shared core parser, removing the duplicated target-parsing watch item between core and CLI
-  - re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts -- --nocapture`, and `make check`; the verification stayed green and the baseline remains 78 passing tests overall (`37 + 17 + 24`)
-  - the main quality watch items are now the still-1719-line `crates/smart-query-cli/src/main.rs` hotspot and `SearchMode` still being ahead of the implemented retrieval behavior
-- Narrowed nested-path `search` parity again on 2026-04-11 UTC:
-  - widened the filler-term handling from `and` / `the` / `by` to also treat `for` as low-signal qmd-like score evidence when real query terms remain
-  - refined lexical retrieval so phrases like `remain stable for` only keep a line-local anchor when some line covers the full original phrase; otherwise the compatibility fallback now anchors at the first non-empty body line instead of a misleading partial exact-term line
-  - widened the nested-path live-qmd corpus from four to five hit-contract queries by locking `remain stable for` alongside `path formatting`, `snippet anchors`, `nested ordering`, and `nested paths`
-  - re-ran the nested-path live-qmd harness plus full workspace checks; the combined verification command exited 0, `cargo test --workspace --quiet` stayed green at 77 passing tests overall (`37 + 17 + 23`), and `make check` passed again
-- Reconciled project memory and pipeline handoff on 2026-04-11 UTC:
-  - re-verified `cargo test --workspace --quiet` and `make check`; both passed, and the current green baseline remains 77 passing tests overall (`37 + 17 + 23`) with 17 live qmd side-by-side tests
-  - corrected stale continuity drift where a few review notes still described the latest green baseline as 76 tests / `37 + 17 + 22`
-  - refreshed `PIPELINE_RUN.md` so `next_command` no longer points at the already-landed `smart-query: tighten nested-path search parity` commit
-- Narrowed nested-path `search` parity again on 2026-04-11 UTC:
-  - refined lexical retrieval so exact-form matches outrank canonical-only matches when choosing the best line inside a document, without disturbing cross-document qmd ordering
-  - widened the nested-path live-qmd corpus from three to four hit-contract queries by locking `nested paths` alongside `path formatting`, `snippet anchors`, and `nested ordering`
-  - documented the remaining host-local `qmd evidence` score wobble honestly: the expanded-corpus score harness now tracks that probe at `0.01` tolerance after seeing live qmd land at both `0.88` and `0.89` across harness contexts on this host
-  - re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and `make check`; all passed, the previously incomplete combined verification now has a confirmed zero exit, and the workspace is green at 77 passing tests with 17 live qmd side-by-side tests
-- Re-ran the testing/review lane again on 2026-04-11 UTC:
-  - `cargo test --workspace --quiet` passed at 77 tests overall (`37 + 17 + 23`)
-  - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` passed again with all 17 live qmd side-by-side checks green
-  - `make check` passed again, and the overlapping verification now waits on the qmd suite lock instead of drifting when runs overlap
-  - `qmd --help` still confirms that the comparison target exposes `bench`, while a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness
-  - that older architecture snapshot is now superseded by the later `corpus.rs` extraction and parser consolidation; the current remaining maintainability hotspot is command orchestration plus the oversized in-file CLI test module, with `main.rs` now at 1719 lines
-- Hardened the live qmd side-by-side suite on 2026-04-11 UTC:
-  - kept a process-wide external lock for the full `qmd_side_by_side` integration-test binary, not just the earlier in-process mutex, because overlapping cargo processes could still perturb qmd's shared global state
-  - verified the hardening with a deliberate concurrent stress run: `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` alongside `make check`; both now pass on this host
-  - documented the one remaining host-local qmd measurement wobble explicitly instead of over-claiming precision: the expanded-corpus `memory` score probe now uses `0.02` tolerance because live qmd currently flips between `0.81` and `0.83` while smart-query stays at `0.81`
-  - re-ran full `make check`; all passed and the workspace remains green at 76 passing tests with 17 live qmd side-by-side tests
-- Re-tightened the expanded-corpus `search` score harness on 2026-04-11 UTC:
-  - added a narrow intro-phrase penalty so rare exact three-term intro lines like `aggregate registry health` no longer stay artificially high versus live qmd
-  - added a narrow rare-bigram follow-through boost for short exact second-body-line matches so `snapshot drift` no longer stays artificially low versus live qmd
-  - added a focused expanded-corpus unit expectation for `snapshot drift` and tightened the live qmd score harness so `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` are now held to exact-match drift on the current corpus
-  - re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed and the workspace stays green at 76 passing tests with 17 live qmd side-by-side tests
-- Landed a focused nested-path `search` parity widening pass on 2026-04-11 UTC:
-  - added `fixtures/corpus-search-paths/` with root, nested, and deeper-path documents to probe path-formatting, snippet-anchor, and nested-ordering behavior against live qmd
-  - confirmed a real parity gap in equal-score/equal-line ordering, then updated `smart-query-core::retrieval::compare_hits` to prefer shallower paths before lexical path order via `path_depth(...)`
-  - added a focused core regression for the new tie-break plus a live qmd side-by-side test that locks the three nested-path hit-contract queries
-  - re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed and the workspace is now green at 76 passing tests with 17 live qmd side-by-side tests
-- Landed a fourth safe CLI hotspot split on 2026-04-11 UTC:
-  - extracted `crates/smart-query-cli/src/status.rs`
-  - moved `status` command wiring plus status registry/data/rendering helpers out of `crates/smart-query-cli/src/main.rs` without changing the current parity contract
-  - kept the existing status-focused CLI coverage green by importing the extracted module surface instead of rewriting behavior
-  - reduced `crates/smart-query-cli/src/main.rs` again, from 2605 lines to 1806 lines
-  - re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed and the workspace remains green at 74 passing tests
-- Landed a third safe CLI hotspot split on 2026-04-11 UTC:
-  - extracted `crates/smart-query-cli/src/get.rs`
-  - moved `get` command wiring and output rendering out of `crates/smart-query-cli/src/main.rs` without changing the current parity contract
-  - reduced `crates/smart-query-cli/src/main.rs` again, from 2625 lines to 2605 lines
-  - re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed and the workspace remains green at 74 passing tests
-- Landed a second safe CLI hotspot split on 2026-04-11 UTC:
-  - extracted `crates/smart-query-cli/src/ls.rs` and `collection.rs`
-  - moved `ls` plus collection/update command wiring out of `crates/smart-query-cli/src/main.rs` without changing the current parity contract
-  - reduced `crates/smart-query-cli/src/main.rs` again, from 2952 lines to 2625 lines
-  - re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed and the workspace remains green at 74 passing tests
-- Landed the first CLI hotspot split on 2026-04-11 UTC:
-  - extracted `crates/smart-query-cli/src/cli.rs`, `formatting.rs`, `search.rs`, and `multi_get.rs`
-  - repaired moved test imports and helper visibility after the extraction
-  - reduced `crates/smart-query-cli/src/main.rs` from 4007 lines to 2952 lines without changing the current parity contract
-  - re-ran `cargo test --workspace --quiet` and `make check`; both passed and the workspace remains green at 74 passing tests
-- Re-ran the testing/review lane on 2026-04-11 UTC:
-  - `cargo test --workspace --quiet` passed
-  - targeted live qmd hit-contract, score-tolerance, and recursive `multi-get` parity harnesses passed
-  - `make check` passed
-  - `qmd --help` still confirms `bench` exists on the comparison target while smart-query still lacks a project-native benchmark harness
-  - the workspace remains green at 74 passing tests
-- Captured fresh architecture-review findings and partially addressed them across the later verified splits:
-  - `smart-query-core` remains the cleaner boundary and the CLI still works, with `crates/smart-query-cli/src/main.rs` now down to 1719 lines after the `status.rs` and `corpus.rs` extractions plus later harness work
-  - the remaining maintainability pressure is now concentrated in command orchestration plus the still-large in-file CLI test module
-  - qmd target parsing is now shared in core rather than duplicated at the CLI boundary
-  - `SearchMode` remains ahead of implemented behavior because only the lexical `search` path is live today
-- Chose the project direction: standalone Rust retrieval engine and QMD replacement
-- Defined the product goal, motivation, and ideal final product
-- Defined the role split between smart-query, OpenMem, and patched OpenClaw `memory-core`
-- Wrote the initial PRD
-- Wrote the architecture plan, including repo shape, indexing design, interfaces, and integration role
-- Wrote the integration strategy for the smart-query + OpenMem + patched-OpenClaw stack
-- Created a phased roadmap and prioritized task list
-- Documented major risks and mitigations
-- Created a dedicated project-memory system for smart-query modeled after the HubSpot project memory loop
-- Added canonical memory docs, append-only logs, machine-readable state, and a feature-parity tracker
-- Ran evidence-based testing/review passes and captured live QMD baseline behavior plus the current parity gaps
-- Scaffolded the initial Rust workspace with `smart-query-core` and `smart-query-cli`
-- Pinned the initial Rust baseline with `rust-toolchain.toml`, cargo aliases, and `Makefile` quality-gate commands
-- Added the first retrieval/result contract types, line-mapping primitives, CLI command-surface skeleton, and deterministic smoke fixtures
-- Restored a working Rust 1.85.0 toolchain on this host via mise shims
-- Implemented the first fixture-backed raw-search slice:
-  - recursive text document loading with repo-relative path preservation
-  - deterministic lexical search over line-mapped documents
-  - qmd-style `path:start_line` resolution for `get` / `multi-get`
-  - runnable CLI handlers for `search`, `get`, `multi-get`, `ls`, and `status`
-  - regression tests driven by `fixtures/queries/smoke-queries.json`
-- Verified the current smart-query CLI live with `cargo run -q -p smart-query-cli -- search/get/status/ls/multi-get`
-- Re-ran `make check` successfully during the earlier review pass
-- Ran fresh side-by-side qmd smoke checks against the same fixture corpus using a temporary named index
-- Added a small contained parity improvement: `multi-get` now accepts comma-separated bare-path target lists and has a dedicated CLI unit test
-- Added collection-aware path plumbing for the runnable subset:
-  - the corpus loader now preserves both repo-relative and collection-relative paths
-  - `get` and `multi-get` now resolve `qmd://<collection>/<file>` targets against the current corpus
-  - `ls`, `search`, `get`, `multi-get`, and `status` can emit qmd-style URIs when `--collection <name>` is supplied
-- Re-ran `make check` successfully after the qmd-URI compatibility pass
-- Live-verified qmd-style `ls`, `search`, `get`, `multi-get`, and `status` behavior on the fixture corpus with `--collection sq-fixtures`
-- Replaced the temporary collection shim with a real on-disk collection registry in `state/collections.json`
-- Implemented runnable `collection add/list/remove/show/rename` commands
-- Registered the fixture corpus as `sq-fixtures` and verified lifecycle-backed addressing live:
-  - `get qmd://sq-fixtures/...` now resolves through the stored collection registry even without `--collection`
-  - `ls` and `status` now resolve collection root/display-root from stored metadata rather than an output-only CLI flag
-  - `make check` remains green after the collection-registry pass
-- Flipped `get` to qmd-like plain-text default output and added an explicit `--json` flag for structured output parity/testing
-- Re-ran `make check` and live-verified both default `get` output and `get --json` against the registered `sq-fixtures` collection
-- Added glob-style `multi-get` target expansion on the runnable subset, including `qmd://sq-fixtures/*.md` coverage and explicit no-match errors for unmatched glob patterns
-- Flipped `ls` to qmd-like plain-text default output with size and mtime rows, and added `--json` as the explicit structured-output escape hatch
-- Flipped `status` to human-readable default output, added `--json` as the explicit structured-output escape hatch, and enriched it with registry-backed collection file/line/update metadata
-- Re-ran `make check` successfully after the `status` parity pass; the workspace now has 25 passing tests
-- Live-verified current qmd baseline behavior again for `ls`, `status`, `multi-get --md`, and `search --json` on the same fixture corpus, then live-verified smart-query `status` and `status --json` on `sq-fixtures`
-- Narrowed the `multi-get --md` parity gap again: registered-collection Markdown output now uses bare file headings, extracted title blocks, fenced snippets, and qmd-like truncation notices instead of URI-and-range headings
-- Deepened `status` with explicit index, models, and device sections plus collection health/index-state placeholders in both human and `--json` output
-- Added a live side-by-side qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` that now compares fixture-corpus contracts for `search`, `get`, `ls`, `multi-get --md`, and `status`
-- Implemented registry-backed scan summaries in `state/collections.json` so registered collections now persist document-count, line-count, latest-modified, and last-scanned metadata
-- Implemented a runnable `update` command that rescans one or all registered collections and writes those scan summaries back to the registry
-- Reworked `status` to use the new scan summaries for collection lifecycle/index metadata, with a live-scan fallback when a selected collection has not been updated yet
-- Fixed a small qmd parity drift in `ls` by removing the extra human-output size padding, so fixture-corpus `ls` rows now match live qmd exactly
-- Fixed `status` command reporting so `update` is listed in the implemented command set instead of being omitted from the human status summary
-- Serialized the live qmd integration tests so they do not race on qmd's shared global collection/index state during `cargo test --workspace`
-- Re-ran `cargo fmt --all`, `make check`, the expanded live qmd-backed side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures`, live `smart-query search trust --collection sq-fixtures`, live `smart-query get qmd://sq-fixtures/memory-notes.md:1 -l 4`, and live `smart-query ls --collection sq-fixtures`; all passed and the workspace now has 32 passing tests
-- Deepened the registry-backed lifecycle path again: `update` now persists per-file metadata snapshots (path, bytes, line count, modified time, extracted title) alongside the collection scan summary
-- Reworked `ls` to use persisted registry file metadata when a selected collection has an updated snapshot, so runnable lifecycle behavior is moving closer to indexed-tool semantics instead of live filesystem-only metadata reads
-- Reworked `status` to surface the richer per-file snapshot in `--json` output and to report collection byte totals plus last-scanned metadata in the human summary
-- Re-ran `cargo fmt --all`, `make check`, live qmd side-by-side tests, live `smart-query update sq-fixtures`, live `smart-query status --collection sq-fixtures --json`, and live `smart-query ls --collection sq-fixtures --json`; all passed and the workspace now has 33 passing tests
-- Tightened `search` JSON toward qmd compatibility without dropping raw retrieval detail:
-  - `search` now emits qmd-style `docid`, `file`, `title`, and contextual `snippet` fields
-  - the output still preserves `source`, `raw_score`, `hit_source`, and `raw_snippet` for trust/debuggability
-  - `search --json` is now the explicit structured-output path on the runnable subset
-- Tightened `search` snippet fidelity again: the runnable search renderer now follows qmd's current snippet window/header behavior much more closely, including exact diff-style header/body output on the fixture-backed trust case
-- Tightened live search parity coverage again: the qmd side-by-side search test now locks top-hit `docid`, URI path, title, and exact snippet text instead of only normalized snippet lines
-- Expanded live search parity evidence beyond the single trust query: the qmd side-by-side harness now also locks both fixture hits for the `line mapping` query by `docid`, URI path, title, and exact snippet text
-- Tightened the current tied-hit ordering drift on the fixture corpus by simplifying the coarse lexical scorer so equal-coverage hits now bucket together and fall back to deterministic path/line ordering, which matches live qmd on `line mapping`
-- Corrected the fixture smoke expectation for `line mapping` so the deterministic corpus now treats the qmd-ordered `memory-notes.md` hit as the top result instead of preserving stale pre-parity ordering
-- Added live qmd-backed ordering coverage for the `line mapping` query and a core regression test that locks equal-score path/line tie-breaking in `smart-query-core`
-- Flipped `search` to qmd-like human-default result blocks and made `--json` the explicit structured-output path instead of a no-op compatibility flag
-- Re-ran `cargo fmt --all`, targeted live qmd search side-by-side coverage for both hit-contract and ordering checks, manual live qmd-vs-smart-query default-search comparison on the registered `sq-fixtures` collection, and full `make check`; all passed and the workspace now has 39 passing tests
-- Tightened the remaining human `search` score-display drift again: the default output now prints qmd-like percent scores while still surfacing the raw lexical score in parentheses for trust/debuggability
-- Added a heuristic `score_percent` field to structured `search` output so the human-display normalization is visible to tests and automation without overwriting preserved `raw_score`
-- Added focused regression coverage for the current fixture queries plus a live qmd side-by-side test that keeps default-output search score percents within a one-point tolerance on the fixture corpus
-- Hardened the live qmd harness against poisoned mutex state so one failed side-by-side run does not cascade into false failures in later runs
-- Re-ran `cargo fmt --all`, `cargo test --workspace`, `cargo test -p smart-query-cli --test qmd_side_by_side search_default_output_matches_live_qmd_score_percents -- --nocapture`, and `make check`; all passed and the workspace now has 41 passing tests
-- Tightened `search` structured-score parity again:
-  - `search --json` now uses a qmd-like normalized `score` field instead of exposing the raw lexical score under the compatibility name
-  - raw lexical evidence is still preserved explicitly as `raw_score`
-  - the live qmd side-by-side harness now checks JSON score drift on `trust` and `line mapping` and keeps it within 0.011 on the fixture corpus
-- Added focused regression coverage for score rounding, score-percent derivation, and the split between human raw-score display vs qmd-like JSON score output
-- Re-ran `cargo fmt --all`, `cargo test --workspace`, `cargo test -p smart-query-cli --test qmd_side_by_side search_json_scores_match_live_qmd -- --nocapture`, and `make check`; all passed and the workspace now has 44 passing tests
-- Deepened the registry-backed lifecycle path again:
-  - registered collections now store a real `glob` scope and both `update` and collection-backed command loads honor it
-  - `status` now surfaces collection `glob`, derived refresh commands, metadata source, and clearer snapshot health/state labels
-  - `ls --json` now exposes whether rows came from a registry snapshot or live filesystem metadata, plus the collection glob and snapshot timestamp when available
-- Added regression coverage for collection-glob filtering, snapshot-backed `ls` lifecycle metadata, registry glob persistence, and the new status metadata surface
-- Live-verified `smart-query update sq-fixtures`, `smart-query status --collection sq-fixtures --json`, and `smart-query ls --collection sq-fixtures --json`; the workspace now has 46 passing tests and `make check` is still green
-- Deepened lifecycle metadata one more step with real freshness/drift checks on top of the saved registry snapshot:
-  - `smart-query-core` now compares saved snapshot file metadata against a live filesystem rescan and reports unchanged / modified / added / deleted files
-  - `status --collection <name>` now reports `metadata snapshot current` vs `metadata snapshot stale`, adds freshness counts, and makes lifecycle text explicit when the snapshot matches or drifts from disk
-  - `ls --json` now exposes per-file freshness state plus snapshot-vs-live metadata for clean, modified, added, and missing files
-- Re-ran `cargo fmt --all`, `cargo test --workspace`, `make check`, and live `status --collection sq-fixtures --json` plus `ls --collection sq-fixtures --json`; all passed and the workspace now has 49 passing tests
-- Broadened the status freshness path beyond the active selected collection:
-  - whole-registry `status` now performs live freshness checks for every registered collection with saved snapshot metadata
-  - non-selected collections can now surface `metadata snapshot stale`, `metadata snapshot unchecked`, drift summaries, and live-check failures such as missing or unreadable roots instead of silently looking healthy
-  - added focused CLI coverage for missing-root freshness failures and status rendering of those failures
-- Re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, `make check`, live `smart-query status --collection sq-fixtures --json`, live `smart-query ls --collection sq-fixtures --json`, live `smart-query search 'trustworthy retrieval' --collection sq-fixtures --json`, the full live qmd side-by-side harness, and a temp whole-registry broken-root smoke check; all passed and the workspace now has 51 passing tests
-- Added an aggregate registry-health summary on top of the whole-registry freshness path:
-  - `status` now emits a top-level `registry` block in both human and `--json` output with registry coverage, tracked files/lines/bytes, snapshot-health buckets, and aggregate drift counts
-  - added focused CLI aggregation coverage so registry-summary drift fails loudly instead of hiding inside per-collection blocks
-- Re-ran `cargo run -q -p smart-query-cli -- status --json`, `cargo run -q -p smart-query-cli -- status`, and full `make check`; all passed and the workspace now has 52 passing tests
-- Tightened broader-query `search` parity again:
-  - the lexical search path now collapses same-document matches to one best document hit
-  - multi-term queries now prefer documents with the strongest matched-term coverage before keeping weaker partial matches
-  - added focused core regressions for both behaviors
-- Tightened expanded-corpus multi-document `search` parity again:
-  - equal-score document ties now prefer the earlier matching line before path order
-  - this fixes the explicit expanded-corpus `snippet` ordering drift versus live qmd without regressing the earlier `line mapping` ordering contract
-  - added a focused core regression for the earlier-line tie-break and widened the live qmd side-by-side harness so the expanded-corpus `snippet` query is now locked too
-- Tightened expanded-corpus inflection parity again:
-  - simple plural query variants now canonicalize onto the same runnable lexical term as their singular forms during both retrieval and qmd-like display-score estimation
-  - this fixes the explicit expanded-corpus `registries` miss versus live qmd and improves broader probes like `matters` and `summary` on the runnable lexical slice
-  - added focused core and CLI regressions for simple plural variants and widened the live qmd side-by-side harness so the expanded-corpus `registries` query is now locked too
-- Tightened expanded-corpus canonical-only snippet parity again:
-  - when a document only matches through singular/plural canonicalization and never contains the exact query form, the runnable lexical slice now anchors that compatibility hit at the document start instead of pretending the canonicalized body line was the exact qmd-like snippet anchor
-  - this fixes the explicit expanded-corpus `matters` and `summary` snippet-selection drift versus live qmd without regressing the already-locked `registries` case or the earlier exact-form behavior
-  - added focused core regression expectations for the new fallback anchor and widened the live qmd side-by-side harness so `matters` and `summary` are now locked too
-- Fixed a small mixed-corpus collection-loading regression:
-  - collection-backed loads now apply the registered glob before attempting UTF-8 file reads
-  - a `*.md` collection no longer fails just because the same root also contains an ignored binary file
-  - added a focused core regression test for the non-UTF8 case
-- Expanded live qmd search evidence beyond the tiny original corpus:
-  - added `fixtures/corpus-expanded/` with `memory-notes`, `release-checklist`, `search-playbook`, and `registry-health`
-  - the live qmd side-by-side harness now locks ten expanded-corpus `search` queries on that broader corpus, including the explicit multi-document `snippet` ordering case plus the explicit `registries`, `matters`, and `summary` inflection/snippet-selection cases
-- Expanded live qmd score evidence on the broader corpus again:
-  - added a new expanded-corpus side-by-side regression that now checks twenty-one JSON-score probes against live qmd with explicit per-query drift tolerances
-  - this keeps the current score-calibration envelope visible while score tuning continues, instead of relying on one-off manual probes
-- Tightened the remaining named expanded-corpus score outliers inside that tolerance harness by recalibrating the qmd-like heuristic in `smart-query-cli`:
-  - two-term scoring now uses line-position and small-corpus adjustments that better separate fixture-corpus qmd behavior from expanded-corpus behavior
-  - the current broader-corpus probes for `line mapping`, `trust`, `cargo workspace`, `query coverage`, and `deterministic corpus` now match live qmd on the active parity corpus, while `qmd evidence` and `aggregate registry health` are down to only 0.01 drift
-- Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` and full `make check`; both passed, and the workspace is now green at 61 passing tests
-- Tightened the last named expanded-corpus score outliers instead of only documenting them:
-  - stopped singularizing non-plural `-us` endings like `corpus` during lexical/query-score canonicalization in both `smart-query-core` and `smart-query-cli`
-  - widened the short-intro bigram adjustment so the `cell wants` shape now lands on qmd's lower score instead of staying artificially high
-  - added focused canonicalization regressions in both crates plus stronger CLI score assertions for `cell wants`, `corpus`, `memory`, and `summary`
-  - tightened the live qmd score-tolerance harness so `cell wants`, `corpus`, and `memory` are now each held to 0.01 drift on the expanded corpus
-- Re-ran manual live-qmd probes plus full workspace verification after the fix: `cell wants|0.84|0.84`, `corpus|0.91|0.91`, `memory|0.81|0.81`, `cargo test --workspace`, and `make check` all passed; the workspace is now green at 63 passing tests
-- Tightened `multi-get` glob parity again:
-  - line-suffixed glob targets like `qmd://sq-fixtures/*.md:2` now fail with qmd-like `No files matched pattern: ...` behavior instead of expanding into smart-query-only per-file `:2` targets
-  - added CLI regression coverage for plain registered-collection glob expansion versus line-suffixed glob rejection
-  - widened the live qmd side-by-side harness with an explicit no-match parity test for the line-suffixed glob case
-- Re-ran `cargo fmt --all`, targeted CLI + live qmd `multi-get` parity tests, and full `make check`; all passed and the workspace is now green at 65 passing tests
-- Tightened two newly uncovered expanded-corpus `search` score drifts against live qmd:
-  - added a small rare-leading-bigram boost for short intro two-term matches like `aggregate registry`, which now lands on qmd's `0.94` instead of staying at `0.91`
-  - added a small late-line penalty for single-term hits on tiny two-body-line documents like `snapshot`, which now lands on qmd's `0.88` instead of staying at `0.91`
-  - widened the live qmd score-tolerance harness from twenty-one to twenty-three expanded-corpus probes by locking both `aggregate registry` and `snapshot`
-- Re-ran targeted score regressions, the live qmd expanded-corpus score harness, and full `make check`; all passed and the workspace remains green at 65 passing tests
-- Tightened broader expanded-corpus phrase-score parity again:
-  - qmd-like score estimation now drops filler query terms like `and`, `the`, and `by` when real query terms remain instead of weighting those connectors like substantive evidence
-  - broader 3+ term queries with multiple non-rare terms now take a stronger penalty, and short compact rare-phrase lines can take an extra spread/late-start penalty
-  - this closed `ship cargo workspace` and `cargo workspace scaffold` to exact live-qmd parity at `0.89`, and pulled `path and line mapping` down to `0.83` versus live qmd `0.81` instead of the earlier `0.92`
-  - widened the live qmd score-tolerance harness from twenty-three to twenty-six expanded-corpus probes by locking those three cases too
-- Re-ran focused score regressions, the full live qmd side-by-side suite, and `make check`; all passed and the workspace is now green at 66 passing tests
-- Tightened two more broader expanded-corpus phrase-score cases against live qmd:
-  - mixed-frequency exact two-term phrases on short early body lines now get a small boost when qmd clearly treats the combined phrase as stronger evidence than the shared/common term alone, which closes `snippet stability` at `0.91`
-  - filler-bridge exact phrases now retain a small cohesion boost when the raw query phrase appears verbatim on the matching line, which closes `side by side parity` at `0.91` without regressing the already fixed broader phrase cases
-  - widened the expanded-corpus live qmd harness from ten to eleven exact-hit queries and from twenty-six to twenty-eight score probes by locking both cases explicitly
-- Re-ran focused score regressions, the full live qmd side-by-side suite, and `cargo fmt --all && make check`; all passed and the workspace stays green at 66 passing tests
-- Broadened expanded-corpus exact-hit coverage again:
-  - the live qmd harness now locks fifteen expanded-corpus hit-contract queries instead of eleven
-  - newly locked exact-hit cases include `qmd evidence`, `aggregate registry`, `path and line mapping`, and `status output`, while `aggregate registry health` and `snapshot drift` stayed green in the widened hit-contract set
-- Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, full `cargo test --workspace`, and `make check`; all passed and the workspace remains green at 66 passing tests
-- Tightened broader expanded-corpus `multi-get --md` parity again:
-  - explicit qmd URI lists now preserve qmd-style `qmd://...` headings instead of collapsing those blocks to bare file headings when qmd keeps the full URI
-  - explicit line-suffixed qmd URI lists like `qmd://<collection>/memory-notes.md:2,qmd://<collection>/registry-health.md:2` now match qmd's `File not found: ...` stderr contract with rc `0` instead of returning smart-query-only content slices
-  - the live qmd side-by-side harness now also locks expanded-corpus `multi-get --md` parity for globbed targets, explicit qmd URI lists, and explicit line-suffixed qmd URI lists
-- Re-ran `cargo fmt --all`, the full live qmd side-by-side suite, and full `make check`; all passed and the workspace is now green at 71 passing tests
-- Tightened recursive `multi-get --md` parity again:
-  - recursive qmd URI globs like `qmd://<collection>/**/*.md` now sort matches the same way live qmd does, with shallower paths before deeper nested children instead of plain lexical path order
-  - untruncated Markdown sections now preserve the terminal source newline inside fenced blocks, which fixes the last nested full-document formatting drift versus live qmd
-  - the live qmd side-by-side harness now also locks the nested recursive-glob case on a dedicated three-file nested corpus, and the temp-fixture copier now preserves nested directories for those parity runs
-- Re-tightened a live-qmd search score regression that surfaced during broader verification:
-  - the short-intro bigram penalty now lands `cell wants` back on live qmd's `0.86` instead of drifting to `0.84`
-  - the expanded-corpus score-tolerance harness is green again, and full `cargo test --workspace` plus `make check` both pass on this host
-- Re-ran `cargo test --workspace`, the targeted recursive `multi-get` qmd side-by-side test, the targeted expanded-corpus score-tolerance harness, and full `make check`; all passed and the workspace is now green at 74 passing tests
+## Current state
+- The verified baseline remains **78 passing tests overall** (`37` CLI/unit, `17` live qmd side-by-side, `24` core).
+- The production CLI file is no longer the main maintainability hotspot:
+  - `crates/smart-query-cli/src/main.rs` is now **145 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1573 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1308 lines**
+- Live qmd parity evidence currently covers:
+  - `search`, `get`, `ls`, `multi-get --md`, and `status`
+  - **17** live qmd side-by-side tests
+  - **15** expanded-corpus `search` hit-contract queries
+  - **29** expanded-corpus score probes
+  - **5** nested-path `search` hit-contract queries
+  - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
+- Registry-backed lifecycle behavior remains live on the runnable subset:
+  - `collection add/list/remove/show/rename/update`
+  - persisted collection scan summaries and per-file metadata snapshots in `state/collections.json`
+  - freshness-aware `status --collection <name>` and `ls --json`
+  - whole-registry per-collection freshness/error rendering and top-level aggregate registry-health summary
+- The current `search` parity slice now includes:
+  - best-hit-per-document collapse
+  - strongest-query-coverage filtering
+  - earlier-line-before-path tie-breaking
+  - shallower-path-before-lexical-path tie-breaking when score and line ties remain
+  - exact-form-over-canonical-only line selection inside a document
+  - simple plural canonicalization with non-plural `-us` preservation
+  - canonical-only document-start fallback snippets
+  - filler-connector-aware body-start fallback when no line covers the full original phrase
+  - explicit host-local score-variance tolerances for `qmd evidence` (`0.01`) and `memory` (`0.02`)
 
-## Next
-- Keep the verified 78-test baseline (`37 + 17 + 24`) explicit in project memory while broader parity evidence grows, so future runs do not regress back into stale 77-test continuity drift.
-- Expand deterministic corpus and regression coverage again, especially into additional `search` and `multi-get --md` path-formatting and target-shape cases beyond the current original-fixture, four-file expanded-corpus, nested recursive-glob, and nested-path search evidence, the seventeen locked live qmd side-by-side tests, fifteen locked expanded-corpus hit-contract queries, five nested-path hit-contract queries, and twenty-nine score probes, now that core `get_slice` and CLI `multi-get` share one target parser
-- Use the now-145-line `smart-query-cli/src/main.rs` as a thin orchestration boundary and keep spending the next safe cycles on broader parity evidence; if CLI unit coverage keeps growing, split the isolated `crates/smart-query-cli/src/tests.rs` surface by command area instead of re-growing the production command file
-- Keep the newly tightened qmd-like score heuristic green while broader parity evidence grows, and decide whether the remaining smaller score-only drift cases like `health`, `matter`, and `memory` deserve more tuning or only documentation now that `aggregate registry health`, `snapshot drift`, and `path and line mapping` are exact and `qmd evidence` is down to a host-local `0.01` tolerance case. For `memory`, do not re-tighten below `0.02` without fresh local qmd evidence because the comparison target itself is currently wobbling between `0.81` and `0.83` on this host.
-- Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
-- Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry
-- Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking
+## Current focus
+1. Broaden `search` parity evidence beyond the currently locked original, expanded-corpus, and nested-path corpora.
+2. Broaden non-search parity evidence, especially additional `multi-get --md` path-formatting and target-shape cases beyond the currently locked expanded and recursive-glob cases.
+3. Keep the verified 78-test baseline and the registry/lifecycle contracts green while parity coverage expands.
+4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
-## Blocked
-- No immediate blocker
-- Open design work remains for vector indexing, reranking, and persistent collection/index storage
-- The current partial implementation is still not drop-in compatible with qmd workflows that rely on real persistent-index / embedding metadata, additional broader-corpus `search` plus `multi-get --md` path-formatting evidence beyond the fixture corpus plus the newly aligned expanded-corpus, nested recursive-glob, and nested-path search behaviors, or benchmark-backed parity claims beyond the current fixture plus four-file expanded-corpus search evidence, seventeen live qmd side-by-side tests, fifteen locked expanded-corpus hit-contract queries, five locked nested-path hit-contract queries, and twenty-nine locked score probes.
+## Blocked / watch
+- No immediate toolchain blocker remains.
+- The runnable implementation is still fixture/direct-scan based and does not yet have a persistent postings/vector index or real embedding/model backing.
+- `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
+- Live qmd still exposes `bench`, but smart-query still has no project-native benchmark harness or `benches/` tree.
+- `SearchMode` still overstates implemented retrieval behavior because only the lexical `search` path is live today.
+- The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence` and `memory`.
 
-## ETA
-ETA: the next useful milestone is “fixture-backed raw retrieval with runnable registered-collection lifecycle, persisted per-file scan metadata behind `update`, glob-aware collection scope, registry-backed qmd addressing, qmd-like human-default `get` / `ls` / `status` / `search`, safe collection-backed glob loading on mixed corpora, live freshness-aware `status` / `ls --json` on top of saved snapshots, whole-registry per-collection freshness/error reporting plus a top-level aggregate registry-health summary, qmd-style `search` `docid` / `file` / `title` / exact snippet JSON fields, qmd-like normalized JSON `score` plus preserved `raw_score`, qmd-like default score-percent display with structured `score_percent`, best-hit-per-document plus strongest-query-coverage search behavior on the runnable lexical slice, exact-form-over-canonical-only line selection inside a document, simple plural-query canonicalization on the runnable lexical slice, canonical-only fallback-snippet behavior on the runnable lexical slice, filler-term-aware, filler-connector-aware body-start fallback, mixed-frequency-aware, and compact-line-aware qmd-like phrase scoring on the runnable lexical slice, the previously named and newly uncovered expanded-corpus score outliers calibrated to live-qmd-like values including `cell wants`, `corpus`, `memory`, `aggregate registry`, `snapshot`, `snippet stability`, `side by side parity`, `ship cargo workspace`, and `cargo workspace scaffold`, qmd-like no-match behavior for line-suffixed `multi-get` globs, recursive-glob `multi-get --md` ordering plus terminal-newline parity on nested paths, expanded-corpus `multi-get --md` parity for globbed targets plus explicit qmd URI lists and explicit line-target missing-file behavior, live qmd-backed ordering plus JSON-score coverage on the original fixture queries, the expanded-corpus exact-hit harness widened to fifteen queries including `qmd evidence`, `aggregate registry`, `aggregate registry health`, `snapshot drift`, `path and line mapping`, and `status output`, the nested-path hit-contract harness widened to five queries including `nested paths` and `remain stable for`, and the next broader evidence-expansion pass into additional `multi-get --md` path-formatting cases plus the remaining score-only watch cases.”
+## Next useful milestone
+Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 78-test baseline, the live-qmd harness, or the registry/lifecycle contracts.

@@ -8,33 +8,28 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-11
-- Re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host, and there is still no project-native benchmark harness in-repo.
-- The verified green baseline remains 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core). This run did not surface a new runnable code regression.
-- Landed the next safe CLI maintainability step too: extracted the oversized in-file CLI unit-test surface into `crates/smart-query-cli/src/tests.rs`, kept behavior green through `cargo fmt --all` plus full `make check`, dropped `crates/smart-query-cli/src/main.rs` from 1719 lines to 145, and left the larger CLI unit-test surface isolated at 1573 lines instead of co-locating it with production command wiring.
-- No smaller contained correctness bug looked safer to patch in the same run than recording that structural next step explicitly.
-- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, and `qmd --help`; all passed again on this host.
-- The verified green baseline is now 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core). The earlier 77-test wording in project memory was stale documentation/state drift, not a parity regression.
-- No new runnable code regression surfaced this pass. The safest contained issue to fix was the stale project-memory baseline itself, so this run corrects the parity/quality/status/state docs to the 78-test baseline instead of pretending there was a fresh code bug.
-- Hardened the live qmd side-by-side harness for real automation use: the suite now keeps a process-wide external lock in addition to the in-process mutex, and a deliberate concurrent stress run (`cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` alongside `make check`) now stays green instead of spuriously drifting.
-- Re-checked the expanded-corpus score-variance cases during that hardening follow-through and confirmed two host-local qmd second-decimal wobbles: `memory` can land at `0.81` or `0.83`, and `qmd evidence` can land at `0.88` or `0.89` across harness contexts on this host. smart-query stays at `0.81` for `memory` and `0.89` for `qmd evidence`, so those probes now track explicit `0.02` and `0.01` tolerances instead of over-claiming exact second-decimal parity.
-- Landed one more nested-path `search` parity follow-through: filler-term handling now also treats `for` as low-signal qmd-like score evidence, the dedicated nested-path live-qmd corpus widened from four to five hit-contract queries by locking `remain stable for`, and documents that only match the filtered phrase terms now fall back to the first non-empty body line unless some line actually covers the full original phrase.
-- Landed a focused nested-path `search` parity widening pass: added `fixtures/corpus-search-paths/`, locked four live qmd hit-contract queries (`path formatting`, `snippet anchors`, `nested ordering`, `nested paths`), fixed equal-score/equal-line ordering by preferring shallower paths before lexical path order, and then refined best-line selection so exact-form matches outrank canonical-only matches inside a document without disturbing cross-document qmd ordering.
-- Landed a focused expanded-corpus score relock pass too: rare exact intro phrases like `aggregate registry health` now avoid an over-strong boost, short rare exact second-body-line bigrams like `snapshot drift` now recover a small follow-through boost, and the live qmd score harness now explicitly locks `snapshot drift` plus exact-match tolerances for `qmd evidence`, `aggregate registry health`, and `path and line mapping`.
-- Landed a fourth safe CLI maintainability split by extracting `status.rs`, then re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed again on this host.
-- The workspace is now green at 78 passing tests, including 17 live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status`.
-- A fresh memory-management verification kept that baseline green too: `cargo test --workspace --quiet` and `make check` both passed again, confirming the current total is 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core). The leftover `77` / `37 + 17 + 23` wording in a few review notes was stale documentation drift rather than a parity change.
-- A fresh verification rerun kept that picture stable too: `cargo test --workspace --quiet`, the standalone live `qmd_side_by_side` suite, and `make check` all passed again on this host, and overlapping verification now blocks behind the qmd-suite lock instead of flaking.
-- Fresh local-qmd evidence this run still confirms that qmd exposes `bench` in the live CLI surface, while smart-query still has no project-native benchmark harness or `benches/` tree.
-- Architecture review plus follow-through this run confirmed two explicit quality watch items:
-  - `crates/smart-query-cli/src/main.rs` is no longer the main change hotspot: after the earlier helper-module splits plus the new `src/tests.rs` extraction, the production file is down from 4007 lines to 145 and is mostly thin command orchestration. The larger CLI unit-test surface now lives separately in `crates/smart-query-cli/src/tests.rs` at 1573 lines.
-  - `SearchMode` is still ahead of the implemented retrieval behavior because only the lexical `search` path is real today.
+- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host.
+- The verified green baseline remains **78 passing tests overall** (`37` CLI/unit, `17` live qmd side-by-side, `24` core), and this run did not surface a new runnable regression.
+- The production CLI file is no longer the main structural parity risk:
+  - `crates/smart-query-cli/src/main.rs` is now **145 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1573 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1308 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
-  - the 15 expanded-corpus exact-hit checks are still green
-  - the 29 expanded-corpus JSON-score probes are still green within their explicit tolerances
-  - the new 5-query nested-path search hit-contract corpus is green
+  - all **17** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` still pass
+  - the **15** expanded-corpus exact-hit checks are green
+  - the **29** expanded-corpus JSON-score probes are green within their explicit tolerances
+  - the **5** nested-path `search` hit-contract queries are green
   - recursive `qmd://<collection>/**/*.md` `multi-get --md` ordering and terminal-newline parity are still green
-  - the previously named watch cases `aggregate registry health`, `snapshot drift`, and `path and line mapping` are now exact on the active parity corpus, while `qmd evidence` is now an explicit `0.01` tolerance case because live qmd can land at either `0.88` or `0.89` across harness contexts on this host
-  - the remaining nonzero score drift is now smaller and spread across lower-stakes probes such as `health` (0.03), `matter` (0.02), `qmd evidence` (0.01), and `memory` (0.02, with live qmd itself currently wobbling between `0.81` and `0.83` on this host)
+- The current score-watch picture is narrower and more explicit now:
+  - `aggregate registry health`, `snapshot drift`, and `path and line mapping` are exact on the active parity corpus
+  - `qmd evidence` remains an explicit **`0.01`** host-local tolerance case because live qmd can land at either `0.88` or `0.89` across harness contexts on this host
+  - `memory` remains an explicit **`0.02`** host-local tolerance case because live qmd itself currently wobbles between `0.81` and `0.83` on this host while smart-query stays at `0.81`
+  - the remaining nonzero drift is smaller and spread across lower-stakes probes like `health` and `matter`
+- Fresh parity gap unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
+- Architecture review follow-through this pass keeps the same practical guidance:
+  - keep `main.rs` thin
+  - only split `src/tests.rs` further if future CLI unit growth makes review materially worse
+  - treat `SearchMode` as ahead of behavior until non-lexical retrieval paths exist
 
 ## Evidence gathered on 2026-04-10
 - smart-query still passes `make check` after the latest parity-review pass.

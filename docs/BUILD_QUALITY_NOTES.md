@@ -26,16 +26,21 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
-- The current verified baseline still holds at 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core).
-- Live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree, so performance claims stronger than “quality gates are green” would still be premature.
-- The latest safe maintainability refactor landed cleanly too: the oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, `crates/smart-query-cli/src/main.rs` is down to 145 lines, and the larger 1573-line unit-test surface is isolated outside the production command file.
-- No smaller contained correctness fix looked safer this run than landing that structural extraction, verifying it, and then returning the project focus to broader parity evidence.
-- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, and `qmd --help`; all passed again on this host.
-- The current verified baseline is 78 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `24` core). The earlier 77-test wording in project memory was stale continuity drift, not a new regression.
-- The parity surface stayed stable through this rerun: all 17 live qmd side-by-side tests still pass, the fifteen-query expanded-corpus hit-contract harness remains green, the five-query nested-path hit-contract harness remains green, and the twenty-nine score probes stay within their explicit tolerances.
-- Live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree, so performance claims stronger than “quality gates are green” would still be premature.
-- Landed two safe contained maintainability fixes after that baseline refresh: qmd target parsing now lives in shared `smart-query-core::ParsedTargetReference`, core `get_slice` and CLI `multi-get` now use the same parser, malformed `qmd://...` targets now fail through typed `SmartQueryError::InvalidQmdTarget` handling instead of a CLI-only string path, and shared corpus-loading plus repo-root path helpers now live in `smart-query-cli::corpus` instead of `main.rs`.
-- The main code-quality watch items are now narrower: `crates/smart-query-cli/src/main.rs` is now a 145-line production orchestration file after the helper-module and test-module extractions, `crates/smart-query-cli/src/tests.rs` now carries the isolated 1573-line CLI unit-test surface, and `SearchMode` still overstates the implemented retrieval behavior because only the lexical path is live today.
+- The current verified baseline is **78 passing tests overall** (`37` CLI/unit, `17` live qmd side-by-side, `24` core), and the widened parity surface stayed stable through those reruns.
+- The recent maintainability work is now in the right shape:
+  - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
+  - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
+  - `crates/smart-query-cli/src/main.rs` is down to **145 lines** and is now mostly thin command orchestration
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1573 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1308 lines**
+- The main code-quality watch items are now narrower:
+  - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
+  - `SearchMode` still overstates the implemented retrieval behavior because only the lexical path is live today
+  - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
+- Practical guidance for the next safe cycles:
+  - keep `main.rs` thin
+  - only split `src/tests.rs` further if future CLI unit growth makes review meaningfully worse
+  - keep prioritizing broader parity evidence over structural churn unless a smaller contained correctness bug becomes safer to land
 
 ## 2026-04-10 review findings
 - A fresh verification during the memory-management pass kept the current green baseline at 77 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `23` core). The lingering `76` / `37 + 17 + 22` wording in a few review notes was stale continuity drift, not a regression.
