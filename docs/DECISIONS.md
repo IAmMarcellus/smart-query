@@ -136,7 +136,7 @@
 - The second split extracted `ls` plus collection/update wiring into dedicated modules while keeping the same gates green.
 - The third split extracted `get` wiring plus output rendering into a dedicated module while keeping the same gates green.
 - The fourth split extracted `status` wiring plus status registry/data/rendering helpers into `status.rs` while keeping the same gates green and reducing `main.rs` to 1806 lines.
-- A later follow-through extracted the oversized in-file CLI unit-test surface into `src/tests.rs`, leaving `main.rs` as a thin production orchestration file; after the later parity follow-through it now sits at 175 lines.
+- A later follow-through extracted the oversized in-file CLI unit-test surface into `src/tests.rs`, leaving `main.rs` as a thin production orchestration file; after the later parity follow-through it now sits at 198 lines.
 - Future maintainability work should prefer isolated test-surface splits only when new coverage actually makes `src/tests.rs` hard to review, rather than re-expanding production command wiring.
 
 ## 2026-04-11 — Explicit missing `multi-get --md` qmd targets should follow qmd's no-match and partial-output contract

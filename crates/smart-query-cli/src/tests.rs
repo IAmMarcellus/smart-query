@@ -40,6 +40,7 @@ fn search_cli_defaults_to_qmd_result_limit() {
     let json_cli = Cli::parse_from(["smart-query", "search", "trust", "--json"]);
     let files_cli = Cli::parse_from(["smart-query", "search", "trust", "--files"]);
     let explicit_cli = Cli::parse_from(["smart-query", "search", "trust", "--json", "-n", "7"]);
+    let all_cli = Cli::parse_from(["smart-query", "search", "trust", "--all"]);
 
     match cli.command {
         Commands::Search(args) => {
@@ -74,6 +75,37 @@ fn search_cli_defaults_to_qmd_result_limit() {
         Commands::Search(args) => {
             assert_eq!(args.limit, Some(7));
             assert_eq!(args.resolved_limit(), 7);
+        }
+        command => panic!("expected search command, got {command:?}"),
+    }
+
+    match all_cli.command {
+        Commands::Search(args) => {
+            assert!(args.all);
+            assert_eq!(args.resolved_limit(), usize::MAX);
+        }
+        command => panic!("expected search command, got {command:?}"),
+    }
+}
+
+#[test]
+fn search_cli_accepts_qmd_compatibility_flags() {
+    let cli = Cli::parse_from([
+        "smart-query",
+        "search",
+        "trust",
+        "--min-score",
+        "0.88",
+        "-C",
+        "40",
+        "--no-rerank",
+    ]);
+
+    match cli.command {
+        Commands::Search(args) => {
+            assert_eq!(args.min_score, Some(0.88));
+            assert_eq!(args.candidate_limit, Some(40));
+            assert!(args.no_rerank);
         }
         command => panic!("expected search command, got {command:?}"),
     }

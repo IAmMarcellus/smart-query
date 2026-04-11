@@ -62,9 +62,31 @@ pub(crate) struct SearchArgs {
     #[arg(
         short = 'n',
         long,
+        conflicts_with = "all",
         help = "Max results (default 5, or 20 with --json/--files to match qmd)."
     )]
     pub(crate) limit: Option<usize>,
+    #[arg(
+        long,
+        help = "Return all matches instead of the qmd-like default limit."
+    )]
+    pub(crate) all: bool,
+    #[arg(
+        long,
+        help = "Filter out hits whose qmd-like normalized score falls below this threshold."
+    )]
+    pub(crate) min_score: Option<f32>,
+    #[arg(
+        short = 'C',
+        long,
+        help = "Compatibility shim for qmd candidate-limit. Accepted now, but ignored until reranking lands."
+    )]
+    pub(crate) candidate_limit: Option<usize>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd no-rerank. Accepted now, but the current lexical path has no reranker."
+    )]
+    pub(crate) no_rerank: bool,
     #[arg(
         long,
         conflicts_with = "files",
@@ -93,16 +115,20 @@ impl SearchArgs {
     }
 
     pub(crate) fn resolved_limit(&self) -> usize {
-        self.limit.unwrap_or(
-            if matches!(
-                self.output_format(),
-                SearchOutputFormat::Json | SearchOutputFormat::Files
-            ) {
-                DEFAULT_JSON_SEARCH_LIMIT
-            } else {
-                DEFAULT_SEARCH_LIMIT
-            },
-        )
+        if self.all {
+            usize::MAX
+        } else {
+            self.limit.unwrap_or(
+                if matches!(
+                    self.output_format(),
+                    SearchOutputFormat::Json | SearchOutputFormat::Files
+                ) {
+                    DEFAULT_JSON_SEARCH_LIMIT
+                } else {
+                    DEFAULT_SEARCH_LIMIT
+                },
+            )
+        }
     }
 }
 

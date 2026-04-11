@@ -1218,6 +1218,94 @@ fn search_files_without_explicit_limit_matches_live_qmd_default_result_count() -
 }
 
 #[test]
+fn search_all_matches_live_qmd_human_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-default-limit")?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "default limit parity",
+            "--collection",
+            &harness.collection_name,
+            "--all",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "default limit parity",
+            &harness.collection_name,
+            "--all",
+        ],
+    )?;
+
+    let smart_query_hits = parse_search_default_output(&smart_query_output)?;
+    let qmd_hits = parse_search_default_output(&qmd_output)?;
+
+    assert_eq!(smart_query_hits.len(), 6);
+    assert_eq!(qmd_hits.len(), 6);
+    assert_eq!(smart_query_hits, qmd_hits);
+
+    Ok(())
+}
+
+#[test]
+fn search_min_score_matches_live_qmd_json_filtering() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--json",
+            "--min-score",
+            "0.88",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--json",
+            "--min-score",
+            "0.88",
+        ],
+    )?;
+
+    assert_eq!(smart_query_output.trim(), "[]");
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        vec![]
+    );
+    assert_eq!(smart_query_output, qmd_output);
+
+    Ok(())
+}
+
+#[test]
 fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");

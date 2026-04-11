@@ -56,18 +56,41 @@ fn run(command: Commands) -> Result<(), String> {
 }
 
 fn run_search(args: SearchArgs) -> Result<(), String> {
+    if let Some(min_score) = args.min_score {
+        if !(0.0..=1.0).contains(&min_score) {
+            return Err(format!(
+                "--min-score must be between 0.0 and 1.0, got {min_score}"
+            ));
+        }
+    }
+
     let loaded = load_corpus(&args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let query = args.query.clone();
+    let lexical_limit = if args.all || args.min_score.is_some() {
+        loaded.documents.len()
+    } else {
+        args.resolved_limit()
+    };
+    let _candidate_limit = args.candidate_limit;
+    let _no_rerank = args.no_rerank;
     let hits = lexical_search(
         &loaded.documents,
-        &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(args.resolved_limit()),
+        &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(lexical_limit),
     )
     .map_err(|error| error.to_string())?;
     let hits = hits
         .into_iter()
         .map(|hit| build_search_hit_output(hit, &query, &loaded.documents, &path_formatter))
         .collect::<Result<Vec<_>, _>>()?;
+    let hits = hits
+        .into_iter()
+        .filter(|hit| {
+            args.min_score
+                .is_none_or(|min_score| hit.score >= min_score)
+        })
+        .take(args.resolved_limit())
+        .collect::<Vec<_>>();
 
     println!("{}", render_search_output(&hits, args.output_format())?);
     Ok(())
