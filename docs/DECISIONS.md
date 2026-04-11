@@ -136,8 +136,13 @@
 - The second split extracted `ls` plus collection/update wiring into dedicated modules while keeping the same gates green.
 - The third split extracted `get` wiring plus output rendering into a dedicated module while keeping the same gates green.
 - The fourth split extracted `status` wiring plus status registry/data/rendering helpers into `status.rs` while keeping the same gates green and reducing `main.rs` to 1806 lines.
-- A later follow-through extracted the oversized in-file CLI unit-test surface into `src/tests.rs`, leaving `main.rs` at 145 lines as a thin production orchestration file.
+- A later follow-through extracted the oversized in-file CLI unit-test surface into `src/tests.rs`, leaving `main.rs` as a thin production orchestration file; after the later parity follow-through it now sits at 167 lines.
 - Future maintainability work should prefer isolated test-surface splits only when new coverage actually makes `src/tests.rs` hard to review, rather than re-expanding production command wiring.
+
+## 2026-04-11 — Explicit missing `multi-get --md` qmd targets should follow qmd's no-match and partial-output contract
+- A single missing explicit `qmd://...` target should fail with qmd's `No files matched pattern: ...` behavior.
+- A mixed existing-plus-missing explicit qmd target list should keep valid Markdown output and only emit qmd-like `File not found: ...` stderr for the missing entries.
+- This keeps missing-target behavior aligned with live qmd without throwing away usable existing-document output.
 
 ## 2026-04-11 — Exact-form line selection should stay document-local
 - When smart-query picks the best evidence line inside one matched document, exact-form hits should outrank canonical-only hits.

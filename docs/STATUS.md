@@ -46,7 +46,7 @@
   - simple plural canonicalization with non-plural `-us` preservation
   - canonical-only document-start fallback snippets
   - filler-connector-aware body-start fallback when no line covers the full original phrase
-  - explicit host-local score-variance tolerances for expanded-corpus `aggregate registry health` (`0.01`), `memory` (`0.04`), `path and line mapping` (`0.03`), `ship cargo workspace` (`0.02`), and `cargo workspace scaffold` (`0.02`), plus original-fixture `line mapping` (`0.02` JSON / `2` score-percent points)
+  - explicit host-local score-variance tolerances for expanded-corpus `qmd evidence` (`0.01`), `aggregate registry health` (`0.01`), `memory` (`0.04`), `path and line mapping` (`0.03`), `ship cargo workspace` (`0.02`), and `cargo workspace scaffold` (`0.02`), plus original-fixture `line mapping` (`0.02` JSON / `2` score-percent points)
 
 ## Current focus
 1. Broaden `search` parity evidence from the freshly re-baselined host baseline instead of spending another builder pass rediscovering the same score envelope.
@@ -62,7 +62,7 @@
 - Live qmd still exposes `bench`, but smart-query still has no project-native benchmark harness or `benches/` tree.
 - Repeated positional `multi-get` args remain extra smart-query behavior, not a parity-backed qmd CLI contract.
 - `SearchMode` no longer silently falls through on the lexical path, but the enum still advertises future `query` and `vsearch` modes that do not have runnable retrieval implementations yet.
-- The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence`, `path and line mapping`, and `memory`.
+- The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence`, `aggregate registry health`, `path and line mapping`, `memory`, `ship cargo workspace`, `cargo workspace scaffold`, and original-fixture `line mapping`.
 - The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, single explicit missing `qmd://...` target no-match behavior, mixed existing-plus-missing explicit qmd target-list behavior, single explicit line-suffixed `qmd://...:line` no-match behavior, mixed root-plus-nested explicit qmd target-list behavior, and the old segment-glob overmatch where `nested/*.md` or `*/*.md` incorrectly pulled deeper descendants instead of treating single `*` as segment-local like live qmd.
 
 ## Next useful milestone
