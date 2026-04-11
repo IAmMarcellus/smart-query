@@ -8,7 +8,7 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-11
-- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite plus `cargo test --workspace --quiet` after the new human-default `search` parity slice; all verification passed again on this host, and the repo still has no project-native benchmark harness.
+- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` after the new human-default `search` parity slice; all verification passed again on this host, and a fresh repo scan still found no project-native benchmark harness.
 - The verified green baseline is now **116 passing tests overall** (`52` CLI/unit, `34` live qmd side-by-side, `30` core), and the current serial reruns kept both the live-qmd `search` score envelope and the widened human-output surface green on this host.
 - The latest builder slice was a small runnable surface fix, not a retrieval rewrite: human `search` now matches qmd on the no-hit message and the document-start display-location header case, and the live-qmd suite widened around those paths without changing the underlying lexical ranking rules.
 - The production CLI file is no longer the main structural parity risk:
@@ -45,6 +45,7 @@ Legend:
 - Fresh parity gap unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
 - Fresh live-qmd CLI evidence also confirms `qmd multi-get` is still a single-`<pattern>` surface. smart-query's repeated positional `multi-get` args remain a smart-query-only convenience, so they are not counted as parity evidence.
 - Fresh help-surface evidence is now explicit instead of implied:
+  - fresh serial reruns on this host compared `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`
   - qmd `search` still exposes a materially larger surface than smart-query on the runnable subset, including `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--files/--json/--csv/--md/--xml`, `-C/--candidate-limit`, and `--no-rerank`; smart-query `search` now matches qmd on `-n`, `-c`, `--json`, `--files`, the human default result count of `5`, and the observed no-`-n` `--json` / `--files` default of `20` on this host, but still only exposes `-n/--limit`, `--json`, `--files`, `-c/--collection`, and `--corpus-root`.
   - qmd `multi-get` still exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`; smart-query `multi-get` now exposes default JSON plus explicit `--json`, `--md`, and `--files`, along with `-c/--collection` and `--corpus-root`.
 - One more small contained honesty fix landed this pass: `smart-query-core::lexical_search` now rejects `SearchMode::Query` and `SearchMode::Vsearch` explicitly instead of silently treating them like plain lexical `search` requests.

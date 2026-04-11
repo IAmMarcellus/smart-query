@@ -25,7 +25,7 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-11 review findings
-- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite plus `cargo test --workspace --quiet` after the latest human-default `search` parity slice; both passed again on this host.
+- Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` after the latest human-default `search` parity slice; all passed again on this host.
 - The current verified baseline is now **116 passing tests overall** (`52` CLI/unit, `34` live qmd side-by-side, `30` core), and the widened parity surface stayed stable through those reruns while both the live-qmd `search` score envelope and the new human-output slice stayed green on this host.
 - The newest contained expansion changed runnable CLI display behavior, not retrieval behavior: human `search` now matches qmd on no-hit messaging and the document-start display-location header case, alongside the existing **48** expanded-corpus exact-hit checks, **33** expanded-corpus score probes, **22** nested-path exact-hit checks, and broader `search --files` / `multi-get` output-mode coverage.
 - The recent maintainability work is now in the right shape:
@@ -40,12 +40,13 @@ This file stores implementation guidance, quality notes, and review findings for
   - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
   - help-surface parity is still materially incomplete even after the newer `--files` follow-through: qmd `search` still exposes `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--csv/--md/--xml`, `-C/--candidate-limit`, and `--no-rerank`, while smart-query `search` now exposes `-n/--limit`, `--json`, `--files`, `-c/--collection`, and `--corpus-root`
   - `multi-get` help-surface parity is also still partial: qmd exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`, while smart-query now exposes default JSON plus explicit `--json`, `--md`, and `--files`
+  - fresh serial help-surface reruns on this host confirmed those gaps directly against live `qmd search --help` / `qmd multi-get --help` output instead of only inferring them from earlier notes
   - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
   - `expand_multi_get_targets` now preserves comma strings as a single pattern whenever any segment is a glob, which is the right compatibility boundary because live qmd treats `multi-get` as one `<pattern>` surface rather than a general comma-split parser for mixed glob and explicit target lists
   - single missing explicit qmd targets now no-match while mixed existing-plus-missing explicit target lists preserve valid Markdown output plus qmd-like missing-file stderr, which is the right compatibility boundary because it matches live qmd without discarding retrievable documents
   - `compare_document_hits` now uses document-level exact query-token occurrence counts only as the last fallback for equal-score exact-form documents, which is the right narrow boundary because it closes the nested-path `remain stable` drift without regressing `path formatting`
   - lexical multi-term filtering now also requires one document to cover the full filtered query before any result survives, while still letting that evidence accumulate across multiple lines in the same document, which is the right compatibility boundary because it removes cross-document partial leakage without dropping real within-document qmd matches like `mapping freeze`
-  - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
+  - smart-query still has no benchmark harness or `benches/` tree even though fresh live `qmd --help` reruns still expose `bench`
 - Practical guidance for the next safe cycles:
   - keep `main.rs` thin
   - only split `src/tests.rs` further if future CLI unit growth makes review meaningfully worse

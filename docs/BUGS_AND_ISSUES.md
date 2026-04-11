@@ -64,7 +64,7 @@
 
 - **Issue**: Runnable CLI flag/help parity still trails qmd on the implemented command subset.
   - **Impact**: Even where command behavior is green, users and agents still see a materially smaller CLI surface than qmd, which weakens drop-in compatibility for scripts, habits, and docs.
-  - **Evidence**: Fresh 2026-04-11 help and live-qmd review compared `qmd --help`, `smart-query search --help`, and `smart-query multi-get --help`, then locked the new surface with unit and side-by-side tests. smart-query now accepts qmd-like `-n` for search limit, qmd-like `-c` for collection selection, matches qmd's human default search limit of `5`, matches the observed no-`-n` `--json` and `--files` default of `20` on this host, exposes `search --files`, exposes explicit `multi-get --json`, and exposes qmd-like `multi-get --files`. The remaining gaps are still explicit: qmd `search` exposes `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--csv/--md/--xml`, `-C/--candidate-limit`, and `--no-rerank`, while smart-query `search` still exposes only `-n/--limit`, `--json`, `--files`, `-c/--collection`, and `--corpus-root`. qmd `multi-get` also exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`, while smart-query `multi-get` now exposes default JSON plus explicit `--json`, `--md`, and `--files`.
+  - **Evidence**: Fresh 2026-04-11 help and live-qmd review compared `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `smart-query search --help`, and `smart-query multi-get --help`, then locked the new surface with unit and side-by-side tests. smart-query now accepts qmd-like `-n` for search limit, qmd-like `-c` for collection selection, matches qmd's human default search limit of `5`, matches the observed no-`-n` `--json` and `--files` default of `20` on this host, exposes `search --files`, exposes explicit `multi-get --json`, and exposes qmd-like `multi-get --files`. The remaining gaps are still explicit: qmd `search` exposes `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--csv/--md/--xml`, `-C/--candidate-limit`, and `--no-rerank`, while smart-query `search` still exposes only `-n/--limit`, `--json`, `--files`, `-c/--collection`, and `--corpus-root`. qmd `multi-get` also exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`, while smart-query `multi-get` now exposes default JSON plus explicit `--json`, `--md`, and `--files`.
   - **Status**: open
   - **Next action**: decide which qmd search/multi-get flags are part of the target workflow parity bar, then either implement them or document them as explicit out-of-scope gaps instead of leaving them implied.
 
@@ -124,7 +124,7 @@
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.
-  - **Evidence**: Fresh 2026-04-11 serial repo inspection still found no `benches/` tree or in-repo benchmark harness, while serial `qmd --help` reruns on this host still expose `qmd bench <fixture.json>`.
+  - **Evidence**: Fresh 2026-04-11 serial repo inspection still found no `benches/` tree or in-repo benchmark harness, while serial `qmd --help` plus the surrounding help-surface reruns on this host still expose `qmd bench <fixture.json>`.
   - **Status**: open
   - **Next action**: add at least one repeatable fixture-driven benchmark harness before claiming speed or retrieval-quality wins beyond correctness and compatibility gates.
 
