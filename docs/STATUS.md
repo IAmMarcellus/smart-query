@@ -7,7 +7,7 @@
   - the newest nested-path locks cover phrases like `path formatting survive`, `qmd style migration`, `snippet anchors remain stable`, `nested path formatting visible`, `direct hits remain stable`, `deeper matches remain stable`, `deeper matches path order`, `visible in qmd collection uris`, and `earlier matching lines path order`
   - the score-sensitive broader phrases stay honestly outside the named tolerance list for now; this slice broadened hit evidence, not second-decimal claims
 - The current verified workspace baseline is **122 passing tests overall** (`54` CLI/unit, `38` live qmd side-by-side, `30` core) after re-running the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` on this host.
-- The latest builder slice changed only live evidence, not the ranking model, and the follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **2259-line** live-qmd harness.
+- The latest builder slice changed only live evidence, not the ranking model, and the follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **2278-line** live-qmd harness.
 - The latest verification is green:
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
   - `cargo test --workspace --quiet`
@@ -15,7 +15,7 @@
 - The production CLI file is still small enough to review directly:
   - `crates/smart-query-cli/src/main.rs` is now **210 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2161 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2259 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2278 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status`
   - **38** live qmd side-by-side tests

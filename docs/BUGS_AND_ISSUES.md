@@ -16,7 +16,7 @@
 
 - **Issue**: Project memory/state drifted from the actual verified test baseline.
   - **Impact**: Review lanes could understate the real validation surface and leave future parity decisions anchored to stale counts or stale maintainability metadata.
-  - **Evidence**: This drift showed up multiple times during the 2026-04-11 widening passes as the verified baseline moved from 78 to 83, then 91, then 96, then 100, then 104, then 110, then 112, then 116, then 119, and now 122 tests overall (`54 + 38 + 30`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 122 tests overall (`54 + 38 + 30`), and this pass also reconciled stale maintainability metadata to the actual `210`-line production CLI, `2161`-line extracted CLI unit-test surface, and `2259`-line live-qmd harness.
+  - **Evidence**: This drift showed up multiple times during the 2026-04-11 widening passes as the verified baseline moved from 78 to 83, then 91, then 96, then 100, then 104, then 110, then 112, then 116, then 119, and now 122 tests overall (`54 + 38 + 30`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 122 tests overall (`54 + 38 + 30`), and this pass also reconciled stale maintainability metadata to the actual `210`-line production CLI, `2161`-line extracted CLI unit-test surface, and `2278`-line live-qmd harness.
   - **Status**: resolved
   - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline or tracked maintainability metadata changes.
 
@@ -118,7 +118,7 @@
 
 - **Issue**: `crates/smart-query-cli/src/tests.rs` is now a large isolated CLI unit-test surface.
   - **Impact**: Test-review ergonomics may degrade as more command coverage lands there, even though the production command file is no longer the hotspot.
-  - **Evidence**: The extracted CLI unit-test module now measures 2161 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 2259-line integration harness.
+  - **Evidence**: The extracted CLI unit-test module now measures 2161 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 2278-line integration harness.
   - **Status**: watch
   - **Next action**: split `src/tests.rs` by command area only if future coverage growth makes it meaningfully harder to review or maintain.
 

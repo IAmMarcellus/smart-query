@@ -14,7 +14,7 @@ Legend:
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **210 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2161 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2259 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2278 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
   - all **38** live qmd side-by-side tests across `search`, human-default `search`, `search --line-numbers`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status` now pass
   - the **58** expanded-corpus exact-hit checks are green
