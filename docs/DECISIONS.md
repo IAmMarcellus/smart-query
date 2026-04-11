@@ -123,4 +123,6 @@
 ## 2026-04-11 — Reduce the CLI hotspot through incremental verified module splits
 - The CLI compatibility layer should keep moving out of `smart-query-cli/src/main.rs` in small steps instead of waiting for one large rewrite.
 - The first split extracted clap args, formatting helpers, search helpers, and multi-get helpers into dedicated modules while keeping `cargo test --workspace --quiet` and `make check` green.
-- The remaining `get` / `ls` / `status` / collection-update wiring should follow the same pattern before broader CLI surface growth lands.
+- The second split extracted `ls` plus collection/update wiring into dedicated modules while keeping the same gates green.
+- The third split extracted `get` wiring plus output rendering into a dedicated module while keeping the same gates green.
+- The remaining `status` wiring plus the large status rendering surface should follow the same pattern before broader CLI surface growth lands.

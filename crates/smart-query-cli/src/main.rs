@@ -9,29 +9,31 @@ use clap::Parser;
 use glob::Pattern;
 use serde::Serialize;
 use smart_query_core::{
-    CollectionFileFreshnessState, CollectionFileSummary, CollectionFreshnessReport,
-    CollectionRecord, CollectionRegistry, CollectionScanSummary, DocumentSlice, MVP_COMMANDS,
-    ResolvedCollection, SearchMode, SearchRequest, compare_collection_snapshot_to_live,
-    corpus_stats, get_slice, lexical_search, load_text_documents, load_text_documents_matching,
+    CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionRegistry,
+    CollectionScanSummary, MVP_COMMANDS, ResolvedCollection, SearchMode, SearchRequest,
+    compare_collection_snapshot_to_live, corpus_stats, get_slice, lexical_search,
+    load_text_documents, load_text_documents_matching,
 };
 
 mod cli;
+mod collection;
 mod formatting;
+mod get;
+mod ls;
 mod multi_get;
 mod search;
 
-use cli::{
-    Cli, CollectionCommands, Commands, CorpusArgs, GetArgs, LsArgs, MultiGetArgs, SearchArgs,
-    StatusArgs, UpdateArgs,
-};
+use cli::{Cli, Commands, CorpusArgs, MultiGetArgs, SearchArgs, StatusArgs};
+use collection::{run_collection, run_update};
 use formatting::{
-    PathFormatter, format_timestamp_for_ls, format_timestamp_for_status, format_timestamp_iso,
-    format_unix_seconds_for_ls, format_unix_seconds_for_status, format_unix_seconds_iso,
-    human_size,
+    PathFormatter, format_timestamp_for_status, format_timestamp_iso,
+    format_unix_seconds_for_status, format_unix_seconds_iso, human_size,
 };
+use get::run_get;
+use ls::run_ls;
 use multi_get::{
-    collect_missing_multi_get_targets, collection_name_from_target, collection_name_from_targets,
-    expand_multi_get_targets, render_multi_get_markdown, resolve_multi_get_targets,
+    collect_missing_multi_get_targets, collection_name_from_targets, expand_multi_get_targets,
+    render_multi_get_markdown, resolve_multi_get_targets,
 };
 use search::{build_search_hit_output, extract_markdown_title, render_search_output};
 
@@ -81,28 +83,6 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn run_get(args: GetArgs) -> Result<(), String> {
-    let loaded = load_corpus(
-        &args.corpus,
-        collection_name_from_target(&args.target).as_deref(),
-    )?;
-    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let slice = get_slice(&loaded.documents, &args.target, args.lines)
-        .map_err(|error| error.to_string())?;
-    let slice = path_formatter.rewrite_slice(slice);
-
-    println!("{}", render_get_output(&slice, args.json)?);
-    Ok(())
-}
-
-fn render_get_output(slice: &DocumentSlice, json: bool) -> Result<String, String> {
-    if json {
-        serde_json::to_string_pretty(slice).map_err(|error| error.to_string())
-    } else {
-        Ok(slice.snippet.clone())
-    }
-}
-
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     let requested_targets = expand_multi_get_targets(&args.targets);
     let missing_targets = collect_missing_multi_get_targets(&requested_targets)?;
@@ -148,201 +128,6 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     }
 
     Ok(())
-}
-
-fn run_ls(args: LsArgs) -> Result<(), String> {
-    let loaded = load_corpus(&args.corpus, None)?;
-    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let cwd = env::current_dir().map_err(|error| error.to_string())?;
-    let selected_collection_record = match loaded.collection_name() {
-        Some(name) => Some(
-            CollectionRegistry::load(&cwd)
-                .map_err(|error| error.to_string())?
-                .show(name)
-                .map_err(|error| error.to_string())?,
-        ),
-        None => None,
-    };
-    let selected_collection_freshness = selected_collection_record
-        .as_ref()
-        .and_then(|record| record.scan.as_ref().map(|_| record))
-        .map(|record| {
-            compare_collection_snapshot_to_live(&cwd, record).map_err(|error| error.to_string())
-        })
-        .transpose()?
-        .flatten();
-    let entries = build_ls_entries(
-        &loaded,
-        &path_formatter,
-        selected_collection_record.as_ref(),
-        selected_collection_freshness.as_ref(),
-    )?;
-
-    println!("{}", render_ls_output(&entries, args.json)?);
-    Ok(())
-}
-
-fn build_ls_entries(
-    loaded: &LoadedCorpus,
-    path_formatter: &PathFormatter,
-    selected_collection_record: Option<&CollectionRecord>,
-    selected_collection_freshness: Option<&CollectionFreshnessReport>,
-) -> Result<Vec<LsEntry>, String> {
-    if let Some(entries) = selected_collection_record.and_then(|record| {
-        ls_entries_from_scan(
-            record,
-            loaded.collection_name(),
-            selected_collection_freshness,
-        )
-    }) {
-        return Ok(entries);
-    }
-
-    let mut entries = loaded
-        .documents
-        .iter()
-        .map(|document| -> Result<LsEntry, String> {
-            let file_path = loaded.corpus_root.join(document.collection_path());
-            let metadata = fs::metadata(&file_path).map_err(|error| {
-                format!("failed to read file metadata for {:?}: {error}", file_path)
-            })?;
-            let modified_at = metadata.modified().map_err(|error| {
-                format!("failed to read modified time for {:?}: {error}", file_path)
-            })?;
-
-            Ok(LsEntry {
-                path: path_formatter.display_document_path(document),
-                size_bytes: metadata.len(),
-                modified_at: format_timestamp_iso(modified_at)?,
-                modified_display: format_timestamp_for_ls(modified_at)?,
-                metadata_source: "live filesystem metadata".to_owned(),
-                collection_glob: selected_collection_record.map(|record| record.glob.clone()),
-                last_scanned_at: None,
-                freshness_state: None,
-                snapshot_size_bytes: None,
-                snapshot_modified_at: None,
-                snapshot_modified_display: None,
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-
-    entries.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok(entries)
-}
-
-fn ls_entries_from_scan(
-    record: &CollectionRecord,
-    collection_name: Option<&str>,
-    freshness: Option<&CollectionFreshnessReport>,
-) -> Option<Vec<LsEntry>> {
-    let collection_name = collection_name?;
-    let scan = record.scan.as_ref()?;
-    if scan.files.is_empty() && freshness.is_none_or(|report| report.files.is_empty()) {
-        return None;
-    }
-
-    let mut entries = match freshness {
-        Some(report) => report
-            .files
-            .iter()
-            .map(|file| {
-                let effective = match file.state {
-                    CollectionFileFreshnessState::Deleted => file.snapshot.as_ref(),
-                    CollectionFileFreshnessState::InSync
-                    | CollectionFileFreshnessState::Modified
-                    | CollectionFileFreshnessState::Added => {
-                        file.live.as_ref().or(file.snapshot.as_ref())
-                    }
-                }?;
-                let snapshot_modified_at = file
-                    .snapshot
-                    .as_ref()
-                    .map(|snapshot| format_unix_seconds_iso(snapshot.modified_unix_seconds))
-                    .transpose()
-                    .unwrap_or_else(|_| Some("unknown".to_owned()));
-                let snapshot_modified_display = file
-                    .snapshot
-                    .as_ref()
-                    .map(|snapshot| format_unix_seconds_for_ls(snapshot.modified_unix_seconds))
-                    .transpose()
-                    .unwrap_or_else(|_| Some("unknown".to_owned()));
-
-                Some(LsEntry {
-                    path: format!("qmd://{collection_name}/{}", file.path.display()),
-                    size_bytes: effective.size_bytes,
-                    modified_at: format_unix_seconds_iso(effective.modified_unix_seconds)
-                        .unwrap_or_else(|_| "unknown".to_owned()),
-                    modified_display: format_unix_seconds_for_ls(effective.modified_unix_seconds)
-                        .unwrap_or_else(|_| "unknown".to_owned()),
-                    metadata_source: match file.state {
-                        CollectionFileFreshnessState::InSync => {
-                            "registry snapshot + live freshness check".to_owned()
-                        }
-                        CollectionFileFreshnessState::Modified
-                        | CollectionFileFreshnessState::Added => {
-                            "live filesystem metadata + snapshot freshness check".to_owned()
-                        }
-                        CollectionFileFreshnessState::Deleted => {
-                            "registry snapshot (missing on disk)".to_owned()
-                        }
-                    },
-                    collection_glob: Some(record.glob.clone()),
-                    last_scanned_at: Some(
-                        format_unix_seconds_iso(scan.last_scanned_unix_seconds)
-                            .unwrap_or_else(|_| "unknown".to_owned()),
-                    ),
-                    freshness_state: Some(describe_file_freshness_state(file.state).to_owned()),
-                    snapshot_size_bytes: file.snapshot.as_ref().map(|snapshot| snapshot.size_bytes),
-                    snapshot_modified_at,
-                    snapshot_modified_display,
-                })
-            })
-            .collect::<Option<Vec<_>>>()?,
-        None => scan
-            .files
-            .iter()
-            .map(|file| LsEntry {
-                path: format!("qmd://{collection_name}/{}", file.path.display()),
-                size_bytes: file.size_bytes,
-                modified_at: format_unix_seconds_iso(file.modified_unix_seconds)
-                    .unwrap_or_else(|_| "unknown".to_owned()),
-                modified_display: format_unix_seconds_for_ls(file.modified_unix_seconds)
-                    .unwrap_or_else(|_| "unknown".to_owned()),
-                metadata_source: "registry snapshot".to_owned(),
-                collection_glob: Some(record.glob.clone()),
-                last_scanned_at: Some(
-                    format_unix_seconds_iso(scan.last_scanned_unix_seconds)
-                        .unwrap_or_else(|_| "unknown".to_owned()),
-                ),
-                freshness_state: None,
-                snapshot_size_bytes: None,
-                snapshot_modified_at: None,
-                snapshot_modified_display: None,
-            })
-            .collect(),
-    };
-    entries.sort_by(|left, right| left.path.cmp(&right.path));
-
-    Some(entries)
-}
-
-fn render_ls_output(entries: &[LsEntry], json: bool) -> Result<String, String> {
-    if json {
-        serde_json::to_string_pretty(entries).map_err(|error| error.to_string())
-    } else {
-        Ok(entries
-            .iter()
-            .map(|entry| {
-                format!(
-                    "{}  {}  {}",
-                    human_size(entry.size_bytes),
-                    entry.modified_display,
-                    entry.path
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n"))
-    }
 }
 
 fn run_status(args: StatusArgs) -> Result<(), String> {
@@ -731,15 +516,6 @@ fn format_collection_drift_counts(report: &CollectionFreshnessReport) -> String 
     }
 }
 
-fn describe_file_freshness_state(state: CollectionFileFreshnessState) -> &'static str {
-    match state {
-        CollectionFileFreshnessState::InSync => "in sync with snapshot",
-        CollectionFileFreshnessState::Modified => "modified since snapshot",
-        CollectionFileFreshnessState::Added => "added since snapshot",
-        CollectionFileFreshnessState::Deleted => "missing since snapshot",
-    }
-}
-
 fn build_status_collection_files(
     files: &[CollectionFileSummary],
     collection_name: &str,
@@ -1031,115 +807,6 @@ fn render_status_output(status: &StatusOutput, json: bool) -> Result<String, Str
     }
 }
 
-fn run_update(args: UpdateArgs) -> Result<(), String> {
-    let cwd = env::current_dir().map_err(|error| error.to_string())?;
-    let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
-    let records = match args.collection.as_deref() {
-        Some(name) => vec![registry.refresh(name).map_err(|error| error.to_string())?],
-        None => registry.refresh_all().map_err(|error| error.to_string())?,
-    };
-    registry.save().map_err(|error| error.to_string())?;
-
-    let scope = match args.collection.as_deref() {
-        Some(name) => format!("Updated collection `{name}`."),
-        None => format!("Updated {} collection(s).", records.len()),
-    };
-    let details = records
-        .iter()
-        .map(|record| {
-            let scan = record
-                .scan
-                .as_ref()
-                .ok_or_else(|| format!("missing scan summary for collection `{}`", record.name))?;
-            let updated = format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?;
-            Ok(format!(
-                "- {} (qmd://{}/): {} files, {} lines, {}, scanned {}",
-                record.name,
-                record.name,
-                scan.document_count,
-                scan.total_lines,
-                human_size(scan.total_size_bytes),
-                updated
-            ))
-        })
-        .collect::<Result<Vec<_>, String>>()?
-        .join("\n");
-
-    println!("{scope}\n{details}");
-    Ok(())
-}
-
-fn run_collection(command: CollectionCommands) -> Result<(), String> {
-    let cwd = env::current_dir().map_err(|error| error.to_string())?;
-    let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
-
-    match command {
-        CollectionCommands::Add { name, path, glob } => {
-            let record = registry
-                .add(name, PathBuf::from(path), PathBuf::from("."), glob)
-                .map_err(|error| error.to_string())?;
-            registry.save().map_err(|error| error.to_string())?;
-            print_collection_record(&cwd, &record)?;
-        }
-        CollectionCommands::Remove { name } => {
-            let record = registry.remove(&name).map_err(|error| error.to_string())?;
-            registry.save().map_err(|error| error.to_string())?;
-            print_collection_record(&cwd, &record)?;
-        }
-        CollectionCommands::Rename { from, to } => {
-            let record = registry
-                .rename(&from, to)
-                .map_err(|error| error.to_string())?;
-            registry.save().map_err(|error| error.to_string())?;
-            print_collection_record(&cwd, &record)?;
-        }
-        CollectionCommands::Show { name } => {
-            let record = registry.show(&name).map_err(|error| error.to_string())?;
-            print_collection_record(&cwd, &record)?;
-        }
-        CollectionCommands::List => {
-            let payload = registry
-                .list()
-                .iter()
-                .map(|record| collection_record_json(&cwd, record))
-                .collect::<Vec<_>>();
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&payload).map_err(|error| error.to_string())?
-            );
-        }
-    }
-
-    Ok(())
-}
-
-fn print_collection_record(repo_root: &Path, record: &CollectionRecord) -> Result<(), String> {
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&collection_record_json(repo_root, record))
-            .map_err(|error| error.to_string())?
-    );
-
-    Ok(())
-}
-
-fn collection_record_json(repo_root: &Path, record: &CollectionRecord) -> serde_json::Value {
-    let resolved_root = resolve_record_path(repo_root, &record.root);
-    let resolved_display_root = resolve_record_path(repo_root, &record.display_root);
-
-    serde_json::json!({
-        "name": record.name,
-        "root": record.root,
-        "display_root": record.display_root,
-        "glob": record.glob,
-        "scan": record.scan,
-        "resolved_root": resolved_root,
-        "resolved_display_root": resolved_display_root,
-        "qmd_uri_prefix": format!("qmd://{}/", record.name),
-        "update_command": format!("smart-query update {}", record.name),
-    })
-}
-
 fn resolve_record_path(repo_root: &Path, path: &Path) -> PathBuf {
     if path.is_absolute() {
         path.to_path_buf()
@@ -1243,21 +910,6 @@ impl LoadedCorpus {
             .as_ref()
             .map(|collection| collection.name.as_str())
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct LsEntry {
-    path: String,
-    size_bytes: u64,
-    modified_at: String,
-    modified_display: String,
-    metadata_source: String,
-    collection_glob: Option<String>,
-    last_scanned_at: Option<String>,
-    freshness_state: Option<String>,
-    snapshot_size_bytes: Option<u64>,
-    snapshot_modified_at: Option<String>,
-    snapshot_modified_display: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1399,6 +1051,8 @@ mod tests {
     };
 
     use super::formatting::{PathFormatter, human_size};
+    use super::get::render_get_output;
+    use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
     use super::multi_get::{
         ParsedTargetReference, ResolvedMultiGetTarget, collect_missing_multi_get_targets,
         collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
@@ -1409,11 +1063,10 @@ mod tests {
         normalized_display_terms, render_search_output, round_qmd_score, score_percent_from_score,
     };
     use super::{
-        CollectionFreshnessStatus, CorpusArgs, LsEntry, SearchHitOutput, StatusCollection,
+        CollectionFreshnessStatus, CorpusArgs, SearchHitOutput, StatusCollection,
         StatusCollectionFile, StatusCollectionFreshness, StatusDevice, StatusIndex, StatusModels,
         StatusOutput, StatusRegistry, StatusRegistryHealth, build_status_collection,
-        build_status_registry, collection_freshness_status, load_corpus_from, ls_entries_from_scan,
-        render_get_output, render_ls_output, render_status_output,
+        build_status_registry, collection_freshness_status, load_corpus_from, render_status_output,
     };
 
     #[test]
