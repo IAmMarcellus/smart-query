@@ -743,6 +743,10 @@ fn score_heuristic_tracks_expanded_corpus_drift_cases() {
         0.89
     );
     assert_eq!(
+        estimate_search_score("queries", &documents, &documents[2], 1),
+        0.91
+    );
+    assert_eq!(
         estimate_search_score("snippet stability", &documents, &documents[2], 3),
         0.91
     );
@@ -775,6 +779,10 @@ fn score_heuristic_tracks_expanded_corpus_drift_cases() {
         0.92
     );
     assert_eq!(
+        estimate_search_score("snapshot drifts", &documents, &documents[3], 4),
+        0.92
+    );
+    assert_eq!(
         estimate_search_score("deterministic corpus", &documents, &documents[2], 3),
         0.93
     );
@@ -801,6 +809,14 @@ fn score_heuristic_tracks_expanded_corpus_drift_cases() {
     assert_eq!(
         estimate_search_score("summary", &documents, &documents[3], 3),
         0.87
+    );
+    assert_eq!(
+        estimate_search_score("status outputs", &documents, &documents[3], 4),
+        0.89
+    );
+    assert_eq!(
+        estimate_search_score("glossy demo", &documents, &documents[0], 4),
+        0.9
     );
     assert_eq!(
         estimate_search_score("side by side parity", &documents, &documents[2], 4),

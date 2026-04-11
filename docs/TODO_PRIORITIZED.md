@@ -2,9 +2,9 @@
 
 ## NOW
 1. **Broaden `search` parity evidence from the freshly re-baselined live-qmd baseline**
-   - The live qmd side-by-side `search` suite is green again on this host after a focused score rebaseline plus two small heuristic nudges for the `matter` and `cell wants` shapes.
-   - Keep the current host-local score-watch tolerances honest while widening evidence: expanded-corpus `qmd evidence` at `0.01`, `aggregate registry health` at `0.01`, `memory` at `0.04`, `path and line mapping` at `0.03`, `ship cargo workspace` at `0.02`, and `cargo workspace scaffold` at `0.02`, plus original-fixture `line mapping` at `0.02` / `2` score-percent points.
-   - Add broader ordering, snippet-selection, and path-formatting cases beyond the current locked original, expanded, and nested-path corpora instead of pretending the present score envelope is exact qmd parity everywhere.
+   - The live qmd side-by-side `search` suite is still green on this host, and the locked evidence is now broader: **38** expanded-corpus hit-contract queries, **33** expanded-corpus score probes, and **12** nested-path hit-contract queries.
+   - Keep the current host-local score-watch tolerances honest while widening evidence: expanded-corpus `qmd evidence` at `0.01`, `aggregate registry health` at `0.01`, `memory` at `0.04`, `path and line mapping` at `0.03`, `ship cargo workspace` at `0.02`, `cargo workspace scaffold` at `0.02`, `queries` at `0.02`, `status outputs` at `0.02`, `glossy demo` at `0.02`, and original-fixture `line mapping` at `0.02` / `2` score-percent points.
+   - Keep broadening ordering, snippet-selection, inflection, and path-formatting evidence beyond the current original, expanded, and nested-path corpora instead of pretending the present score envelope is exact qmd parity everywhere.
    - Keep the new process-wide qmd-suite lock in place, and do not re-tighten the named tolerance probes unless fresh isolated local qmd evidence shows the current host spread has actually narrowed.
    - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, document-level full-query coverage for multi-term searches, cross-line document coverage accumulation when one document really contains all terms, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, document-level exact-query-occurrence tie-breaking when equal-score exact-form documents still tie, plural canonicalization, canonical-only fallback snippets, filler-connector-aware body-start fallback when no line covers the full original phrase, and the refreshed score heuristic.
 
@@ -26,7 +26,7 @@
 4. **Keep the CLI maintainability gains honest**
    - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is down to 167 lines.
    - The remaining production `main.rs` surface is mostly thin command dispatch and orchestration, so it is no longer the primary structural risk.
-   - The extracted CLI unit-test surface is now isolated at 1868 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1552-line integration harness.
+   - The extracted CLI unit-test surface is now isolated at 1884 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1566-line integration harness.
    - Keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently reuse the lexical `search` path.
    - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth makes a command-area split inside `src/tests.rs` worthwhile.
 
