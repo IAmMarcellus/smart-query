@@ -2,10 +2,10 @@
 
 ## NOW
 1. **Broaden `search` parity evidence beyond the locked baseline**
-   - Keep the live qmd side-by-side harness green across the fifteen expanded-corpus hit-contract queries and twenty-eight score probes.
-   - Add broader ordering, snippet-selection, and path-formatting cases beyond the current locked corpus.
-   - Decide whether the remaining small score-only drifts on `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` need more calibration or only documentation.
-   - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, plural canonicalization, canonical-only fallback snippets, and the tightened score heuristic.
+   - Keep the live qmd side-by-side harness green across the fifteen expanded-corpus hit-contract queries, the twenty-nine score probes, and the new nested-path hit-contract corpus.
+   - Add broader ordering, snippet-selection, and path-formatting cases beyond the current locked original, expanded, and nested-path corpora.
+   - The previously named score-watch queries (`qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping`) are now exact on the expanded corpus; decide whether the remaining smaller score-only drifts such as `health`, `matter`, and `memory` need more calibration or only documentation.
+   - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, plural canonicalization, canonical-only fallback snippets, and the tightened score heuristic.
 
 2. **Broaden non-search parity evidence on the expanded corpora**
    - Keep the current `multi-get --md` parity cases green for globbed targets, explicit qmd URI lists, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.

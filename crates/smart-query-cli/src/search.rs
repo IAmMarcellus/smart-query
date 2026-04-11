@@ -254,6 +254,12 @@ fn estimate_multi_term_score(
     } else {
         score +=
             compact_multi_term_line_adjustment(query_terms, best_line_tokens, all_terms_are_rare);
+        score += exact_intro_phrase_penalty(
+            query_terms,
+            best_line_tokens,
+            best_line,
+            all_terms_are_rare,
+        );
     }
 
     score.clamp(0.0, 1.0)
@@ -385,6 +391,15 @@ fn two_term_position_adjustment(
         return 0.02;
     }
 
+    if spread <= 1
+        && min_position == 0
+        && best_line == 4
+        && best_line_tokens.len() <= 8
+        && query_terms.iter().all(|term| term.len() >= 5)
+    {
+        return 0.01;
+    }
+
     if min_position >= 6 {
         return if best_line_tokens.len() < 9 {
             -0.02
@@ -402,6 +417,38 @@ fn two_term_position_adjustment(
     }
 
     0.0
+}
+
+fn exact_intro_phrase_penalty(
+    query_terms: &[String],
+    best_line_tokens: &[String],
+    best_line: usize,
+    all_terms_are_rare: bool,
+) -> f32 {
+    if !all_terms_are_rare || query_terms.len() < 3 || best_line > 3 {
+        return 0.0;
+    }
+
+    let positions = query_terms
+        .iter()
+        .map(|term| position_of_canonical_term(best_line_tokens, term))
+        .collect::<Option<Vec<_>>>();
+    let Some(positions) = positions else {
+        return 0.0;
+    };
+
+    let min_position = positions.iter().copied().min().unwrap_or(0);
+    let max_position = positions.iter().copied().max().unwrap_or(0);
+    let spread = max_position.saturating_sub(min_position);
+
+    if min_position == 0
+        && spread == query_terms.len().saturating_sub(1)
+        && best_line_tokens.len() <= query_terms.len() + 4
+    {
+        -0.02
+    } else {
+        0.0
+    }
 }
 
 fn short_intro_bigram_adjustment(

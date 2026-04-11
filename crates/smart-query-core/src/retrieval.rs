@@ -145,7 +145,14 @@ fn compare_hits(left: &RawHit, right: &RawHit) -> Ordering {
         .score
         .total_cmp(&left.score)
         .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+        .then_with(|| path_depth(&left.source.path).cmp(&path_depth(&right.source.path)))
         .then_with(|| left.source.path.cmp(&right.source.path))
+}
+
+fn path_depth(path: &str) -> usize {
+    path.split('/')
+        .filter(|segment| !segment.is_empty())
+        .count()
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -376,6 +383,39 @@ mod tests {
         assert_eq!(hits[0].source.start_line, 4);
         assert_eq!(hits[1].source.path, "fixtures/corpus/release-checklist.md");
         assert_eq!(hits[1].source.start_line, 4);
+    }
+
+    #[test]
+    fn lexical_search_prefers_shallower_paths_before_lexical_path_when_other_ties_hold() {
+        let documents = vec![
+            crate::TextDocument::new(
+                "fixtures/corpus/root-overview.md",
+                "# Root Overview\n\nPath formatting should survive qmd style migration.\nSnippet anchors should remain stable for direct hits.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/nested/guide.md",
+                "# Nested Guide\n\nNested path formatting should remain visible in qmd collection URIs.\nSnippet anchors should remain stable in nested paths.\n",
+            ),
+            crate::TextDocument::new(
+                "fixtures/corpus/nested/deeper/ordering.md",
+                "# Ordering Notes\n\nNested ordering should prefer earlier matching lines before path order.\nSnippet anchors should remain stable for deeper matches.\n",
+            ),
+        ];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "snippet anchors").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 3);
+        assert!(hits.windows(2).all(|pair| pair[0].score == pair[1].score));
+        assert_eq!(hits[0].source.path, "fixtures/corpus/root-overview.md");
+        assert_eq!(hits[1].source.path, "fixtures/corpus/nested/guide.md");
+        assert_eq!(
+            hits[2].source.path,
+            "fixtures/corpus/nested/deeper/ordering.md"
+        );
     }
 
     #[test]

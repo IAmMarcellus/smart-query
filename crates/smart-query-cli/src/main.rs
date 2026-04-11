@@ -733,7 +733,7 @@ mod tests {
         );
         assert_eq!(
             estimate_search_score("aggregate registry health", &documents, &documents[3], 3),
-            0.96
+            0.94
         );
         assert_eq!(
             estimate_search_score("aggregate registry", &documents, &documents[3], 3),
@@ -742,6 +742,10 @@ mod tests {
         assert_eq!(
             estimate_search_score("snapshot", &documents, &documents[3], 4),
             0.88
+        );
+        assert_eq!(
+            estimate_search_score("snapshot drift", &documents, &documents[3], 4),
+            0.92
         );
         assert_eq!(
             estimate_search_score("deterministic corpus", &documents, &documents[2], 3),

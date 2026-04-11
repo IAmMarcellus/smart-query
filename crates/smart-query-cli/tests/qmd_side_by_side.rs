@@ -369,25 +369,29 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("summary", 0.04),
     ("summaries", 0.04),
     ("health", 0.03),
-    ("aggregate registry health", 0.02),
+    ("aggregate registry health", 0.0),
     ("aggregate registry", 0.01),
     ("snapshot", 0.01),
+    ("snapshot drift", 0.0),
     ("line mapping", 0.08),
     ("trust", 0.05),
     ("trustworthy retrieval", 0.03),
     ("deterministic corpus", 0.01),
     ("query coverage", 0.01),
     ("cargo workspace", 0.05),
-    ("qmd evidence", 0.05),
+    ("qmd evidence", 0.0),
     ("status output", 0.05),
     ("glossy demos", 0.02),
     ("cell wants", 0.01),
     ("corpus", 0.01),
     ("memory", 0.01),
-    ("path and line mapping", 0.02),
+    ("path and line mapping", 0.0),
     ("ship cargo workspace", 0.01),
     ("cargo workspace scaffold", 0.01),
 ];
+
+const SEARCH_PATH_CORPUS_HIT_QUERIES: &[&str] =
+    &["path formatting", "snippet anchors", "nested ordering"];
 
 #[test]
 fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
@@ -481,6 +485,48 @@ fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), 
                 max_drift,
             );
         }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_nested_path_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in SEARCH_PATH_CORPUS_HIT_QUERIES {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd(
+            harness.path(),
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+
+        let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+        let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+        assert_eq!(
+            smart_query, qmd,
+            "nested-path expanded search drift for query `{query}`"
+        );
     }
 
     Ok(())
