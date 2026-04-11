@@ -9,18 +9,19 @@ Legend:
 
 ## Evidence gathered on 2026-04-11
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host.
-- The verified green baseline is now **80 passing tests overall** (`38` CLI/unit, `18` live qmd side-by-side, `24` core), and this run tightened one more real runnable parity gap instead of only documenting it.
+- The verified green baseline is now **82 passing tests overall** (`39` CLI/unit, `19` live qmd side-by-side, `24` core), and this run tightened one more real runnable parity gap instead of only documenting it.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1621 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1333 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1661 lines**
+  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1361 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
-  - all **18** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
+  - all **19** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
   - the **15** expanded-corpus exact-hit checks are green
   - the **29** expanded-corpus JSON-score probes are green within their explicit tolerances
   - the **5** nested-path `search` hit-contract queries are green
   - recursive `qmd://<collection>/**/*.md` `multi-get --md` ordering and terminal-newline parity are still green
   - single explicit `qmd://<collection>/<path>` `multi-get --md` targets now also match qmd's bare heading behavior on the nested-path corpus
+  - nested explicit `qmd://...,...` `multi-get --md` target lists that mix root and nested paths now also match qmd's full URI headings and caller-supplied order
 - The current score-watch picture is narrower and more explicit now:
   - `aggregate registry health`, `snapshot drift`, and `path and line mapping` are exact on the active parity corpus
   - `qmd evidence` remains an explicit **`0.01`** host-local tolerance case because live qmd can land at either `0.88` or `0.89` across harness contexts on this host

@@ -330,6 +330,46 @@ fn multi_get_single_explicit_qmd_target_uses_collection_relative_heading() {
 }
 
 #[test]
+fn multi_get_explicit_qmd_target_lists_preserve_full_uri_headings_for_nested_paths() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/root.md",
+            "root.md",
+            "# Root\nroot line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/child.md",
+            "nested/child.md",
+            "# Child\nchild line\n",
+        ),
+    ];
+
+    let targets = resolve_multi_get_targets(
+        &documents,
+        &[
+            "qmd://sq-fixtures/nested/child.md".to_owned(),
+            "qmd://sq-fixtures/root.md".to_owned(),
+        ],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        targets,
+        vec![
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/nested/child.md".to_owned(),
+            },
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+            },
+        ]
+    );
+}
+
+#[test]
 fn parsed_target_reference_rejects_invalid_qmd_globs() {
     let error = ParsedTargetReference::parse("qmd://sq-fixtures").unwrap_err();
     assert!(
