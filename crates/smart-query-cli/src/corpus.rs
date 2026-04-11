@@ -6,7 +6,7 @@ use std::{
 use glob::Pattern;
 use smart_query_core::{
     CollectionRegistry, ResolvedCollection, TextDocument, load_text_documents,
-    load_text_documents_matching,
+    load_text_documents_matching, qmd_glob_matches,
 };
 
 use crate::cli::CorpusArgs;
@@ -58,7 +58,7 @@ pub(crate) fn load_corpus_from(
                 )
             })?;
             load_text_documents_matching(&corpus_root, &display_root, |collection_path| {
-                pattern.matches_path(collection_path)
+                qmd_glob_matches(&pattern, collection_path)
             })
             .map_err(|error| error.to_string())?
         }

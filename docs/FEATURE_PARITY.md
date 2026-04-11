@@ -9,19 +9,21 @@ Legend:
 
 ## Evidence gathered on 2026-04-11
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all verification passed again on this host.
-- The verified green baseline is now **83 passing tests overall** (`39` CLI/unit, `19` live qmd side-by-side, `25` core), and this run tightened one more real runnable parity gap instead of only documenting it.
+- The verified green baseline is now **88 passing tests overall** (`41` CLI/unit, `21` live qmd side-by-side, `26` core), and this run tightened one more real runnable parity gap instead of only documenting it.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1661 lines**
   - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1375 lines**
 - Parity status from the live qmd probes stayed stable instead of drifting:
-  - all **19** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
+  - all **21** live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status` now pass
   - the **29** expanded-corpus exact-hit checks are green
   - the **29** expanded-corpus JSON-score probes are green within their explicit tolerances
   - the **5** nested-path `search` hit-contract queries are green
   - recursive `qmd://<collection>/**/*.md` `multi-get --md` ordering and terminal-newline parity are still green
+  - dedicated path-shape `multi-get --md` parity for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` is now green
   - single explicit `qmd://<collection>/<path>` `multi-get --md` targets now also match qmd's bare heading behavior on the nested-path corpus
   - nested explicit `qmd://...,...` `multi-get --md` target lists that mix root and nested paths now also match qmd's full URI headings and caller-supplied order
+  - registered collection globs and `multi-get` target expansion now also share qmd-like literal-separator semantics, so single `*` no longer crosses path separators
 - The current score-watch picture is narrower and more explicit now:
   - `aggregate registry health` and `snapshot drift` are exact on the active parity corpus
   - `qmd evidence` remains an explicit **`0.01`** host-local tolerance case because live qmd can land at either `0.88` or `0.89` across harness contexts on this host
@@ -30,6 +32,7 @@ Legend:
   - the remaining nonzero drift is smaller and spread across lower-stakes probes like `health` and `matter`
 - Fresh parity gap unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
 - One more small contained honesty fix landed this pass: `smart-query-core::lexical_search` now rejects `SearchMode::Query` and `SearchMode::Vsearch` explicitly instead of silently treating them like plain lexical `search` requests.
+- One more small contained compatibility fix landed this pass too: shared qmd-like glob matching now uses literal-separator semantics, which closes the old overmatch where `nested/*.md` or `*/*.md` incorrectly included deeper descendants.
 - Architecture review follow-through this pass keeps the same practical guidance:
   - keep `main.rs` thin
   - only split `src/tests.rs` further if future CLI unit growth makes review materially worse
@@ -107,7 +110,7 @@ Legend:
 - [~] `multi-get` batch fetch
   - QMD baseline: live smoke test accepted a comma-separated `qmd://...` list and returned title/truncation-oriented Markdown output.
   - smart-query status: runnable JSON and `--md` output for deterministic corpus targets, now accepts comma-separated bare-path and qmd URI lists, expands glob-style `multi-get` targets on the current corpus, renders bare file headings, extracted titles, fenced snippets, and truncation notices for the human Markdown path, preserves qmd-style URI headings for explicit qmd URI lists, uses bare collection-relative headings for single explicit qmd URI targets when qmd does, and matches qmd's rc-0 missing-file stderr behavior for explicit line-suffixed qmd URI lists.
-  - remaining gaps: the Markdown output is now key-contract locked against live qmd on the two-file fixture corpus, the four-file expanded corpus, and dedicated nested corpora for single explicit-target and recursive-glob behavior, but broader target-shape coverage and stricter whole-block parity snapshots are still not covered.
+  - remaining gaps: the Markdown output is now key-contract locked against live qmd on the two-file fixture corpus, the four-file expanded corpus, the dedicated multi-get path-shape corpus, and dedicated nested corpora for single explicit-target and recursive-glob behavior, but broader target-shape coverage and stricter whole-block parity snapshots are still not covered.
 
 ## Index and maintenance
 - [~] collection add/list/remove/rename/show

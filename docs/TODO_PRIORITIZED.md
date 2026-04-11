@@ -9,10 +9,11 @@
    - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, plural canonicalization, canonical-only fallback snippets, filler-connector-aware body-start fallback when no line covers the full original phrase, and the tightened score heuristic.
 
 2. **Broaden non-search parity evidence on the expanded corpora**
-   - Keep the current verification baseline honest at 83 passing tests overall (`39 + 19 + 25`) while broadening non-search parity evidence, so future review lanes do not drift back to stale 80-test continuity notes.
-   - Keep the current `multi-get --md` parity cases green for globbed targets, single explicit qmd URI targets, explicit qmd URI lists, nested explicit qmd URI lists that mix root and nested paths, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.
+   - Keep the current verification baseline honest at 88 passing tests overall (`41 + 21 + 26`) while broadening non-search parity evidence, so future review lanes do not drift back to stale 83-test continuity notes.
+   - Keep the current `multi-get --md` parity cases green for globbed targets, single-segment directory globs like `qmd://<collection>/nested/*.md`, single-wildcard directory globs like `qmd://<collection>/*/*.md`, single explicit qmd URI targets, explicit qmd URI lists, nested explicit qmd URI lists that mix root and nested paths, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.
    - Keep the new shared `ParsedTargetReference` path green so core `get` and CLI `multi-get` no longer drift on qmd target parsing or line-suffixed target semantics.
-   - Add broader target-shape and path-formatting coverage beyond the original fixture, four-file expanded corpus, nested single-explicit-target coverage, and nested recursive-glob corpus.
+   - Keep the new shared qmd-like glob matcher green so registered collection globs and `multi-get` target expansion both treat single `*` as segment-local instead of crossing directory separators.
+   - Add broader target-shape and path-formatting coverage beyond the original fixture, four-file expanded corpus, dedicated multi-get path-shape corpus, nested single-explicit-target coverage, and nested recursive-glob corpus.
    - Keep the mixed-corpus collection-loading regression green so registered `*.md` collections still skip ignored binary files safely.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.
 

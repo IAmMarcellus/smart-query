@@ -5,12 +5,18 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use glob::Pattern;
+use glob::{MatchOptions, Pattern};
 use serde::{Deserialize, Serialize};
 
 use crate::{Result, SmartQueryError, corpus_stats, load_text_documents_matching};
 
 const COLLECTIONS_STATE_PATH: &str = "state/collections.json";
+
+const QMD_GLOB_MATCH_OPTIONS: MatchOptions = MatchOptions {
+    case_sensitive: true,
+    require_literal_separator: true,
+    require_literal_leading_dot: false,
+};
 
 fn default_collection_glob() -> String {
     "**/*".to_owned()
@@ -309,7 +315,7 @@ pub fn scan_collection_record(
     let display_root = resolve_record_path(repo_root, &record.display_root);
     let glob = compile_collection_glob(&record.name, &record.glob)?;
     let documents = load_text_documents_matching(&root, &display_root, |collection_path| {
-        glob.matches_path(collection_path)
+        qmd_glob_matches(&glob, collection_path)
     })?;
     let stats = corpus_stats(&documents);
     let files = documents
@@ -441,6 +447,10 @@ fn compile_collection_glob(name: &str, glob: &str) -> Result<Pattern> {
     })
 }
 
+pub fn qmd_glob_matches(pattern: &Pattern, path: &Path) -> bool {
+    pattern.matches_path_with(path, QMD_GLOB_MATCH_OPTIONS)
+}
+
 fn extract_document_title(text: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
@@ -467,6 +477,7 @@ mod tests {
 
     use super::{
         CollectionFileFreshnessState, CollectionRegistry, compare_collection_snapshot_to_live,
+        scan_collection_record,
     };
 
     #[test]
@@ -496,6 +507,42 @@ mod tests {
         let resolved = registry.resolve("sq-fixtures").unwrap();
         assert_eq!(resolved.root, repo.path().join("fixtures/corpus"));
         assert_eq!(resolved.display_root, repo.path().to_path_buf());
+    }
+
+    #[test]
+    fn collection_scan_globs_do_not_cross_directory_boundaries() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus/nested/deeper")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/nested/child.md"),
+            "# Child\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/nested/sibling.md"),
+            "# Sibling\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path()
+                .join("fixtures/corpus/nested/deeper/grandchild.md"),
+            "# Grandchild\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let record = registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "nested/*.md")
+            .unwrap();
+
+        let scan = scan_collection_record(repo.path(), &record).unwrap();
+        let paths = scan
+            .files
+            .iter()
+            .map(|file| file.path.display().to_string())
+            .collect::<Vec<_>>();
+
+        assert_eq!(paths, vec!["nested/child.md", "nested/sibling.md"]);
     }
 
     #[test]

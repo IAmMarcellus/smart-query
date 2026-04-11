@@ -289,6 +289,104 @@ fn multi_get_recursive_globs_prefer_shallower_paths_before_lexical_order() {
 }
 
 #[test]
+fn multi_get_segment_globs_do_not_cross_directory_boundaries() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/child.md",
+            "nested/child.md",
+            "# Child\nchild line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/sibling.md",
+            "nested/sibling.md",
+            "# Sibling\nsibling line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/deeper/grandchild.md",
+            "nested/deeper/grandchild.md",
+            "# Grandchild\ngrandchild line\n",
+        ),
+    ];
+
+    let targets = resolve_multi_get_targets(
+        &documents,
+        &["qmd://sq-fixtures/nested/*.md".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        targets,
+        vec![
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                markdown_heading: "nested/child.md".to_owned(),
+            },
+            ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/nested/sibling.md".to_owned(),
+                markdown_heading: "nested/sibling.md".to_owned(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn registered_collection_globs_do_not_cross_directory_boundaries() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus/nested/deeper")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/nested/child.md"),
+        "# Child\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/nested/sibling.md"),
+        "# Sibling\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path()
+            .join("fixtures/corpus/nested/deeper/grandchild.md"),
+        "# Grandchild\n",
+    )
+    .unwrap();
+    fs::create_dir_all(repo.path().join("state")).unwrap();
+    fs::write(
+        repo.path().join("state/collections.json"),
+        r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": ".",
+      "glob": "nested/*.md"
+    }
+  ]
+}
+"#,
+    )
+    .unwrap();
+
+    let loaded = load_corpus_from(
+        repo.path(),
+        &CorpusArgs {
+            corpus_root: Path::new("does/not/matter").to_path_buf(),
+            collection: Some("sq-fixtures".to_owned()),
+        },
+        None,
+    )
+    .unwrap();
+
+    let paths = loaded
+        .documents
+        .iter()
+        .map(|document| document.collection_path().display().to_string())
+        .collect::<Vec<_>>();
+
+    assert_eq!(paths, vec!["nested/child.md", "nested/sibling.md"]);
+}
+
+#[test]
 fn multi_get_reports_explicit_line_targets_as_missing_files() {
     let missing = collect_missing_multi_get_targets(&[
         "qmd://sq-fixtures/memory-notes.md:2".to_owned(),

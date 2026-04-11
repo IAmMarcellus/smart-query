@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use glob::Pattern;
-use smart_query_core::{DocumentSlice, ParsedTargetReference, TextDocument};
+use smart_query_core::{DocumentSlice, ParsedTargetReference, TextDocument, qmd_glob_matches};
 
 use crate::search::{extract_markdown_title, fallback_title_from_path};
 
@@ -179,9 +179,10 @@ fn parsed_target_matches_document(
     collection_name: Option<&str>,
 ) -> bool {
     if reference.collection_name().is_some() || collection_name.is_some() {
-        pattern.matches_path(document.collection_path())
+        qmd_glob_matches(pattern, document.collection_path())
     } else {
-        pattern.matches_path(document.path()) || pattern.matches_path(document.collection_path())
+        qmd_glob_matches(pattern, document.path())
+            || qmd_glob_matches(pattern, document.collection_path())
     }
 }
 

@@ -8,7 +8,8 @@ pub mod retrieval;
 pub use crate::collection::{
     CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
     CollectionFreshnessReport, CollectionRecord, CollectionRegistry, CollectionScanSummary,
-    ResolvedCollection, compare_collection_snapshot_to_live, scan_collection_record,
+    ResolvedCollection, compare_collection_snapshot_to_live, qmd_glob_matches,
+    scan_collection_record,
 };
 pub use crate::corpus::{LineMap, TextDocument, load_text_documents, load_text_documents_matching};
 pub use crate::error::{Result, SmartQueryError};

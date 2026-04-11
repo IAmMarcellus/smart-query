@@ -26,7 +26,7 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
-- The current verified baseline is **83 passing tests overall** (`39` CLI/unit, `19` live qmd side-by-side, `25` core), and the widened parity surface stayed stable through those reruns while one more real honesty gap was closed.
+- The current verified baseline is **88 passing tests overall** (`41` CLI/unit, `21` live qmd side-by-side, `26` core), and the widened parity surface stayed stable through those reruns while one more real parity gap was closed.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
@@ -36,13 +36,16 @@ This file stores implementation guidance, quality notes, and review findings for
 - The main code-quality watch items are now narrower:
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
   - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
+  - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
   - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
 - Practical guidance for the next safe cycles:
   - keep `main.rs` thin
   - only split `src/tests.rs` further if future CLI unit growth makes review meaningfully worse
   - keep prioritizing broader parity evidence over structural churn unless a smaller contained correctness bug becomes safer to land
   - keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently masquerade as lexical `search`
+  - keep the shared qmd-like literal-separator glob matcher in place so single `*` stays segment-local across collection and `multi-get` paths
   - keep the newly locked single-explicit-qmd-target plus nested-explicit-qmd-list `multi-get --md` heading/order behavior green while broader path-formatting evidence expands
+  - keep the newly locked `nested/*.md` and `*/*.md` live-qmd parity cases green while broader target-shape coverage expands
 
 ## 2026-04-10 review findings
 - A fresh verification during the memory-management pass kept the current green baseline at 77 passing tests overall (`37` CLI/unit, `17` live qmd side-by-side, `23` core). The lingering `76` / `37 + 17 + 22` wording in a few review notes was stale continuity drift, not a regression.
