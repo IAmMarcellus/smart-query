@@ -12,8 +12,8 @@
   - `make check` passed
   - `qmd --help` still confirms `bench` exists on the comparison target while smart-query still lacks a project-native benchmark harness
   - the workspace remains green at 74 passing tests
-- Captured fresh architecture-review findings without forcing an unsafe same-turn refactor:
-  - `smart-query-core` remains the cleaner boundary and the CLI still works, but `crates/smart-query-cli/src/main.rs` is now a 4007-line hotspot
+- Captured fresh architecture-review findings and partially addressed them in the first safe split:
+  - `smart-query-core` remains the cleaner boundary and the CLI still works, but `crates/smart-query-cli/src/main.rs` is still a 2952-line hotspot after the first extraction
   - multi-get target parsing is still duplicated between core and CLI
   - `SearchMode` remains ahead of implemented behavior because only the lexical `search` path is live today
 - Chose the project direction: standalone Rust retrieval engine and QMD replacement
