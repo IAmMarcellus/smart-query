@@ -9,11 +9,11 @@ Legend:
 
 ## Evidence gathered on 2026-04-11
 - Hardened the live qmd side-by-side harness for real automation use: the suite now keeps a process-wide external lock in addition to the in-process mutex, and a deliberate concurrent stress run (`cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` alongside `make check`) now stays green instead of spuriously drifting.
-- Re-checked the expanded-corpus `memory` score probe during that hardening work and confirmed a host-local qmd second-decimal wobble between `0.81` and `0.83`; smart-query stayed at `0.81`, so the harness now tracks that probe at a still-explicit `0.02` tolerance instead of over-claiming exact second-decimal parity.
-- Landed a focused nested-path `search` parity widening pass: added `fixtures/corpus-search-paths/`, locked three live qmd hit-contract queries (`path formatting`, `snippet anchors`, `nested ordering`), and fixed equal-score/equal-line ordering by preferring shallower paths before lexical path order.
+- Re-checked the expanded-corpus score-variance cases during that hardening follow-through and confirmed two host-local qmd second-decimal wobbles: `memory` can land at `0.81` or `0.83`, and `qmd evidence` can land at `0.88` or `0.89` across harness contexts on this host. smart-query stays at `0.81` for `memory` and `0.89` for `qmd evidence`, so those probes now track explicit `0.02` and `0.01` tolerances instead of over-claiming exact second-decimal parity.
+- Landed a focused nested-path `search` parity widening pass: added `fixtures/corpus-search-paths/`, locked four live qmd hit-contract queries (`path formatting`, `snippet anchors`, `nested ordering`, `nested paths`), fixed equal-score/equal-line ordering by preferring shallower paths before lexical path order, and then refined best-line selection so exact-form matches outrank canonical-only matches inside a document without disturbing cross-document qmd ordering.
 - Landed a focused expanded-corpus score relock pass too: rare exact intro phrases like `aggregate registry health` now avoid an over-strong boost, short rare exact second-body-line bigrams like `snapshot drift` now recover a small follow-through boost, and the live qmd score harness now explicitly locks `snapshot drift` plus exact-match tolerances for `qmd evidence`, `aggregate registry health`, and `path and line mapping`.
 - Landed a fourth safe CLI maintainability split by extracting `status.rs`, then re-ran `cargo fmt --all`, `cargo test --workspace --quiet`, and full `make check`; all passed again on this host.
-- The workspace is now green at 76 passing tests, including 17 live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status`.
+- The workspace is now green at 77 passing tests, including 17 live qmd side-by-side tests across `search`, `get`, `ls`, `multi-get --md`, and `status`.
 - A fresh verification rerun kept that picture stable too: `cargo test --workspace --quiet`, the standalone live `qmd_side_by_side` suite, and `make check` all passed again on this host, and overlapping verification now blocks behind the qmd-suite lock instead of flaking.
 - Fresh local-qmd evidence this run still confirms that qmd exposes `bench` in the live CLI surface, while smart-query still has no project-native benchmark harness or `benches/` tree.
 - Architecture review plus follow-through this run confirmed three explicit quality watch items:
@@ -23,10 +23,10 @@ Legend:
 - Parity status from the live qmd probes stayed stable instead of drifting:
   - the 15 expanded-corpus exact-hit checks are still green
   - the 29 expanded-corpus JSON-score probes are still green within their explicit tolerances
-  - the new 3-query nested-path search hit-contract corpus is green
+  - the new 4-query nested-path search hit-contract corpus is green
   - recursive `qmd://<collection>/**/*.md` `multi-get --md` ordering and terminal-newline parity are still green
-  - the previously named watch cases `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` are now exact on the active parity corpus
-  - the remaining nonzero score drift is now smaller and spread across lower-stakes probes such as `health` (0.03), `matter` (0.02), and `memory` (0.02, with live qmd itself currently wobbling between `0.81` and `0.83` on this host), with several other expanded-corpus probes sitting at 0.01 drift
+  - the previously named watch cases `aggregate registry health`, `snapshot drift`, and `path and line mapping` are now exact on the active parity corpus, while `qmd evidence` is now an explicit `0.01` tolerance case because live qmd can land at either `0.88` or `0.89` across harness contexts on this host
+  - the remaining nonzero score drift is now smaller and spread across lower-stakes probes such as `health` (0.03), `matter` (0.02), `qmd evidence` (0.01), and `memory` (0.02, with live qmd itself currently wobbling between `0.81` and `0.83` on this host)
 
 ## Evidence gathered on 2026-04-10
 - smart-query still passes `make check` after the latest parity-review pass.

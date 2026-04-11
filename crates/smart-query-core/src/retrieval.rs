@@ -59,7 +59,7 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
 
         let best_fallback_hit = document_hits
             .iter()
-            .max_by(|left, right| compare_hits(&left.hit, &right.hit).reverse())
+            .max_by(|left, right| compare_scored_hits(left, right).reverse())
             .expect("document hits should not be empty here");
 
         hits.push(ScoredRawHit {
@@ -75,7 +75,7 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
         });
     }
 
-    hits.sort_by(|left, right| compare_hits(&left.hit, &right.hit));
+    hits.sort_by(compare_scored_hits);
 
     let mut best_hits_by_document = Vec::new();
     let mut seen_paths = BTreeSet::new();
@@ -94,12 +94,11 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
     let mut hits = best_hits_by_document
         .into_iter()
         .filter(|scored_hit| scored_hit.matched_terms == max_matched_terms)
-        .map(|scored_hit| scored_hit.hit)
         .collect::<Vec<_>>();
-    hits.sort_by(compare_hits);
+    hits.sort_by(compare_document_hits);
     hits.truncate(request.limit);
 
-    Ok(hits)
+    Ok(hits.into_iter().map(|scored_hit| scored_hit.hit).collect())
 }
 
 pub fn get_slice(
@@ -147,6 +146,30 @@ fn compare_hits(left: &RawHit, right: &RawHit) -> Ordering {
         .then_with(|| left.source.start_line.cmp(&right.source.start_line))
         .then_with(|| path_depth(&left.source.path).cmp(&path_depth(&right.source.path)))
         .then_with(|| left.source.path.cmp(&right.source.path))
+}
+
+fn compare_scored_hits(left: &ScoredRawHit, right: &ScoredRawHit) -> Ordering {
+    right
+        .hit
+        .score
+        .total_cmp(&left.hit.score)
+        .then_with(|| right.exact_match_count.cmp(&left.exact_match_count))
+        .then_with(|| compare_hits(&left.hit, &right.hit))
+}
+
+fn compare_document_hits(left: &ScoredRawHit, right: &ScoredRawHit) -> Ordering {
+    right
+        .hit
+        .score
+        .total_cmp(&left.hit.score)
+        .then_with(|| {
+            if left.exact_match_count > 0 && right.exact_match_count > 0 {
+                right.exact_match_count.cmp(&left.exact_match_count)
+            } else {
+                Ordering::Equal
+            }
+        })
+        .then_with(|| compare_hits(&left.hit, &right.hit))
 }
 
 fn path_depth(path: &str) -> usize {
@@ -416,6 +439,25 @@ mod tests {
             hits[2].source.path,
             "fixtures/corpus/nested/deeper/ordering.md"
         );
+    }
+
+    #[test]
+    fn lexical_search_prefers_exact_query_forms_over_canonical_only_ties() {
+        let documents = vec![crate::TextDocument::new(
+            "fixtures/corpus/nested/guide.md",
+            "# Nested Guide\n\nNested path formatting should remain visible in qmd collection URIs.\nSnippet anchors should remain stable in nested paths.\n",
+        )];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "nested paths").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/nested/guide.md");
+        assert_eq!(hits[0].source.start_line, 4);
+        assert_eq!(hits[0].score, 220.0);
     }
 
     #[test]

@@ -378,7 +378,7 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("deterministic corpus", 0.01),
     ("query coverage", 0.01),
     ("cargo workspace", 0.05),
-    ("qmd evidence", 0.0),
+    ("qmd evidence", 0.01),
     ("status output", 0.05),
     ("glossy demos", 0.02),
     ("cell wants", 0.01),
@@ -389,8 +389,12 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("cargo workspace scaffold", 0.01),
 ];
 
-const SEARCH_PATH_CORPUS_HIT_QUERIES: &[&str] =
-    &["path formatting", "snippet anchors", "nested ordering"];
+const SEARCH_PATH_CORPUS_HIT_QUERIES: &[&str] = &[
+    "path formatting",
+    "snippet anchors",
+    "nested ordering",
+    "nested paths",
+];
 
 #[test]
 fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
