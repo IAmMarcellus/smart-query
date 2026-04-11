@@ -26,7 +26,7 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host.
-- The current verified baseline is **82 passing tests overall** (`39` CLI/unit, `19` live qmd side-by-side, `24` core), and the widened parity surface stayed stable through those reruns while one more real `multi-get --md` parity gap was closed.
+- The current verified baseline is **83 passing tests overall** (`39` CLI/unit, `19` live qmd side-by-side, `25` core), and the widened parity surface stayed stable through those reruns while one more real honesty gap was closed.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
@@ -35,12 +35,13 @@ This file stores implementation guidance, quality notes, and review findings for
   - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1361 lines**
 - The main code-quality watch items are now narrower:
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
-  - `SearchMode` still overstates the implemented retrieval behavior because only the lexical path is live today
+  - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
   - smart-query still has no benchmark harness or `benches/` tree even though live qmd exposes `bench`
 - Practical guidance for the next safe cycles:
   - keep `main.rs` thin
   - only split `src/tests.rs` further if future CLI unit growth makes review meaningfully worse
   - keep prioritizing broader parity evidence over structural churn unless a smaller contained correctness bug becomes safer to land
+  - keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently masquerade as lexical `search`
   - keep the newly locked single-explicit-qmd-target plus nested-explicit-qmd-list `multi-get --md` heading/order behavior green while broader path-formatting evidence expands
 
 ## 2026-04-10 review findings

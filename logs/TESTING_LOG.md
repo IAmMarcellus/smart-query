@@ -218,3 +218,9 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Fresh parity finding unchanged: qmd still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.
   - Focused Rust review finding: `crates/smart-query-cli/src/main.rs` remains 1719 lines and still carries the oversized in-file CLI test surface; `crates/smart-query-cli/tests/qmd_side_by_side.rs` is also large at 1308 lines, but it is already isolated harness code, so the safer next maintainability split is to move the in-file CLI tests out of `main.rs` before more command logic lands there.
   - No smaller contained correctness bug looked safer to patch this run than recording and reprioritizing that structural hotspot explicitly in the project memory files.
+- Testing/review follow-up (08:12 UTC):
+  - Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, and `make check`; all passed after formatting the small core patch with `cargo fmt --all`.
+  - The verified workspace baseline is now 83 passing tests overall (`39` CLI/unit, `19` live qmd side-by-side, `25` core).
+  - Landed one small contained core-API honesty fix: `smart-query-core::lexical_search` now rejects unsupported `SearchMode` values explicitly via `SmartQueryError::UnsupportedSearchMode` instead of silently treating `Query` or `Vsearch` requests like plain lexical `search`.
+  - Added `retrieval::tests::lexical_search_rejects_non_search_modes` to keep that behavior locked.
+  - Fresh parity finding unchanged: local `qmd --help` still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree, so there was still no project-native benchmark run to execute.

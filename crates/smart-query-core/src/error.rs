@@ -42,6 +42,10 @@ pub enum SmartQueryError {
         #[source]
         source: serde_json::Error,
     },
+    #[error(
+        "search mode `{mode}` is not supported by lexical search; only `search` is implemented"
+    )]
+    UnsupportedSearchMode { mode: String },
 }
 
 pub type Result<T> = std::result::Result<T, SmartQueryError>;

@@ -9,7 +9,7 @@
    - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, plural canonicalization, canonical-only fallback snippets, filler-connector-aware body-start fallback when no line covers the full original phrase, and the tightened score heuristic.
 
 2. **Broaden non-search parity evidence on the expanded corpora**
-   - Keep the current verification baseline honest at 82 passing tests overall (`39 + 19 + 24`) while broadening non-search parity evidence, so future review lanes do not drift back to stale 80-test continuity notes.
+   - Keep the current verification baseline honest at 83 passing tests overall (`39 + 19 + 25`) while broadening non-search parity evidence, so future review lanes do not drift back to stale 80-test continuity notes.
    - Keep the current `multi-get --md` parity cases green for globbed targets, single explicit qmd URI targets, explicit qmd URI lists, nested explicit qmd URI lists that mix root and nested paths, explicit line-suffixed qmd URI lists, and recursive `qmd://<collection>/**/*.md` targets.
    - Keep the new shared `ParsedTargetReference` path green so core `get` and CLI `multi-get` no longer drift on qmd target parsing or line-suffixed target semantics.
    - Add broader target-shape and path-formatting coverage beyond the original fixture, four-file expanded corpus, nested single-explicit-target coverage, and nested recursive-glob corpus.
@@ -25,6 +25,7 @@
    - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is down to 145 lines.
    - The remaining production `main.rs` surface is mostly thin command dispatch and orchestration, so it is no longer the primary structural risk.
    - The extracted CLI unit-test surface is now isolated at 1661 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1361-line integration harness.
+   - Keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently reuse the lexical `search` path.
    - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth makes a command-area split inside `src/tests.rs` worthwhile.
 
 ## NEXT

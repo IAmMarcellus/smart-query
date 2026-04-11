@@ -21,6 +21,16 @@ pub enum SearchMode {
     Vsearch,
 }
 
+impl SearchMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Query => "query",
+            Self::Search => "search",
+            Self::Vsearch => "vsearch",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchRequest {
     pub mode: SearchMode,
