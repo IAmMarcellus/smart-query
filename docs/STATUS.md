@@ -2,24 +2,24 @@
 
 ## Current state
 - The latest run narrowed the runnable `search` help-surface gap in a contained way without changing the ranking model.
-  - `search --all` now returns the full qmd-like hit set instead of stopping at the default limit
-  - `search --min-score <n>` now filters on the qmd-like normalized score and matches live qmd on the covered no-hit path
-  - `search -C/--candidate-limit` and `search --no-rerank` are now accepted as explicit qmd-compatibility shims, while staying honest that the current lexical path has no reranker yet
-  - live-qmd side-by-side coverage now also locks the new `--all` human-output contract and the `--min-score` JSON filtering contract
-- The current verified workspace baseline is **119 passing tests overall** (`53` CLI/unit, `36` live qmd side-by-side, `30` core) after re-running the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` on this host.
+  - `search --line-numbers` now matches live qmd on the covered runnable subset
+  - default human output numbers snippet lines from the source line, while `search --json --line-numbers` follows qmd's snippet-relative `1..N` numbering quirk
+  - earlier `search --all` and `search --min-score <n>` behavior stayed green, and `search -C/--candidate-limit` plus `search --no-rerank` remain explicit qmd-compatibility shims while staying honest that the current lexical path has no reranker yet
+  - live-qmd side-by-side coverage now also locks both the human-default and `--json` `search --line-numbers` contracts
+- The current verified workspace baseline is **122 passing tests overall** (`54` CLI/unit, `38` live qmd side-by-side, `30` core) after re-running the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` on this host.
 - The latest builder slice changed runnable behavior in a contained way, not the ranking model: it widened qmd-like search option parity and coverage without changing lexical scoring or result ordering.
-- The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **2177-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
+- The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **2259-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
 - The latest verification is green:
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
   - `cargo test --workspace --quiet`
   - `make check`
 - The production CLI file is still small enough to review directly:
-  - `crates/smart-query-cli/src/main.rs` is now **198 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2106 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2177 lines**
+  - `crates/smart-query-cli/src/main.rs` is now **210 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2161 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2259 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status`
-  - **36** live qmd side-by-side tests
+  - **38** live qmd side-by-side tests
   - **48** expanded-corpus `search` hit-contract queries
   - **33** expanded-corpus score probes
   - **22** nested-path `search` hit-contract queries
@@ -27,6 +27,7 @@
   - expanded-corpus and nested-path human-default `search` block-contract parity, including qmd's `No results found.` no-hit message and the document-start location-header case where qmd omits `:1`
   - dedicated default-result-count parity for human `search`, no-`-n` `search --json`, and no-`-n` `search --files` on the six-document default-limit corpus
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
+  - original-fixture human-default and `--json` `search --line-numbers` parity against live qmd
   - explicit `multi-get --json` and `multi-get --files` output-format coverage on the runnable subset
   - dedicated multi-get path-shape parity for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md`
   - broader expanded-corpus inflection and phrasing coverage for `queries`, `query coverages`, `status outputs`, `status output drift`, `status output release`, `glossy demo`, `snapshot drifts`, `snapshot visible`, `aggregate registry summaries`, `trustworthy line mapping`, `cargo workspace freeze`, `memory synthesis`, and `release surface`
@@ -57,13 +58,13 @@
   - explicit host-local score-variance tolerances for expanded-corpus `qmd evidence` (`0.01`), `aggregate registry health` (`0.01`), `memory` (`0.04`), `path and line mapping` (`0.03`), `ship cargo workspace` (`0.02`), `cargo workspace scaffold` (`0.02`), `queries` (`0.02`), `status outputs` (`0.02`), and `glossy demo` (`0.02`), plus original-fixture `line mapping` (`0.02` JSON / `2` score-percent points)
 - Fresh help-surface evidence makes the remaining parity gap narrower and more explicit:
   - fresh serial reruns on this host compared `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`
-  - smart-query `search` now matches qmd on `-n`, `-c`, `--all`, `--min-score`, `-C/--candidate-limit`, `--no-rerank`, `--json`, `--files`, the human default limit of `5`, and the observed no-`-n` `--json` / `--files` default of `20` on this host
-  - the current lexical path is still honest about scope: `-C/--candidate-limit` and `--no-rerank` are compatibility shims until reranking exists, while live qmd still exposes additional runnable `search` surface that smart-query lacks, especially `--full`, `--line-numbers`, `--explain`, and `--csv/--md/--xml`
+  - smart-query `search` now matches qmd on `-n`, `-c`, `--all`, `--min-score`, `-C/--candidate-limit`, `--no-rerank`, `--line-numbers`, `--json`, `--files`, the human default limit of `5`, and the observed no-`-n` `--json` / `--files` default of `20` on this host
+  - the current lexical path is still honest about scope: `-C/--candidate-limit` and `--no-rerank` are compatibility shims until reranking exists, while live qmd still exposes additional runnable `search` surface that smart-query lacks, especially `--full`, `--explain`, and `--csv/--md/--xml`
   - qmd `multi-get` still exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`, while smart-query `multi-get` now exposes default JSON plus explicit `--json`, `--md`, and `--files`
 
 ## Current focus
 1. Broaden `search` parity evidence from the freshly re-baselined host baseline, now that the expanded corpus also locks ten more phrasing variants like `snippet stable`, `aggregate registry summaries`, `snapshot visible`, `trustworthy line mapping`, `query coverages`, `status output drift`, `status output release`, `cargo workspace freeze`, `memory synthesis`, and `release surface`, and the nested-path corpus also locks ten more phrase/path variants like `path format`, `snippet anchor`, `nested path`, `direct hit`, `stable direct hits`, `deeper match`, `stable deeper matches`, `nested collection uri`, `earlier matching line`, and `earlier lines`.
-2. Broaden non-search parity evidence beyond the newly locked original-fixture, expanded-corpus, and nested-path `search --files` plus human-default `search` cases, the new `search --all` and `search --min-score` paths, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and keep the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
+2. Broaden non-search parity evidence beyond the newly locked original-fixture, expanded-corpus, and nested-path `search --files` plus human-default `search` cases, the new `search --all`, `search --min-score`, and `search --line-numbers` paths, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and keep the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
 3. Keep the qmd-like literal-separator glob behavior, the refreshed score tolerances, and the registry/lifecycle contracts honest while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
@@ -74,7 +75,7 @@
 - The runnable implementation is still fixture/direct-scan based and does not yet have a persistent postings/vector index or real embedding/model backing.
 - `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
 - Live qmd still exposes `bench`, but smart-query still has no project-native benchmark harness or `benches/` tree.
-- Help-surface parity is still materially incomplete on the runnable subset even after the new `--all` / `--min-score` slice and the accepted `-C/--candidate-limit` / `--no-rerank` compatibility shims landed.
+- Help-surface parity is still materially incomplete on the runnable subset even after the new `--all` / `--min-score` / `--line-numbers` slice and the accepted `-C/--candidate-limit` / `--no-rerank` compatibility shims landed.
 - Repeated positional `multi-get` args remain extra smart-query behavior, not a parity-backed qmd CLI contract.
 - `SearchMode` no longer silently falls through on the lexical path, but the enum still advertises future `query` and `vsearch` modes that do not have runnable retrieval implementations yet.
 - The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence`, `aggregate registry health`, `path and line mapping`, `memory`, `ship cargo workspace`, `cargo workspace scaffold`, and original-fixture `line mapping`.

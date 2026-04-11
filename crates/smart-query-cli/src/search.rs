@@ -1,5 +1,6 @@
 use std::{collections::BTreeSet, path::Path};
 
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use smart_query_core::{HitDisplayAnchor, RawHit, TextDocument};
 
@@ -11,9 +12,10 @@ pub(crate) fn render_search_output(
     format: SearchOutputFormat,
 ) -> Result<String, String> {
     match format {
-        SearchOutputFormat::Json => {
-            serde_json::to_string_pretty(hits).map_err(|error| error.to_string())
-        }
+        SearchOutputFormat::Json => serde_json::to_string_pretty(
+            &hits.iter().map(render_search_hit_json).collect::<Vec<_>>(),
+        )
+        .map_err(|error| error.to_string()),
         SearchOutputFormat::Files => Ok(hits
             .iter()
             .map(render_search_hit_files)
@@ -49,9 +51,42 @@ fn render_search_hit_human(hit: &SearchHitOutput) -> String {
         hit.score_percent, hit.raw_score
     ));
     lines.push(String::new());
-    lines.push(hit.snippet.clone());
+    lines.push(render_search_snippet_for_output(
+        &hit.snippet,
+        hit.line_numbers,
+        hit.snippet_line_start,
+    ));
 
     lines.join("\n")
+}
+
+#[derive(Serialize)]
+struct JsonSearchHitOutput<'a> {
+    docid: &'a str,
+    file: &'a str,
+    title: &'a Option<String>,
+    snippet: String,
+    source: &'a smart_query_core::SourceRange,
+    score: f32,
+    score_percent: u8,
+    raw_score: f32,
+    hit_source: smart_query_core::HitSource,
+    raw_snippet: &'a str,
+}
+
+fn render_search_hit_json(hit: &SearchHitOutput) -> JsonSearchHitOutput<'_> {
+    JsonSearchHitOutput {
+        docid: &hit.docid,
+        file: &hit.file,
+        title: &hit.title,
+        snippet: render_search_snippet_for_output(&hit.snippet, hit.line_numbers, 1),
+        source: &hit.source,
+        score: hit.score,
+        score_percent: hit.score_percent,
+        raw_score: hit.raw_score,
+        hit_source: hit.hit_source,
+        raw_snippet: &hit.raw_snippet,
+    }
 }
 
 pub(crate) fn build_search_hit_output(
@@ -59,6 +94,7 @@ pub(crate) fn build_search_hit_output(
     query: &str,
     documents: &[TextDocument],
     path_formatter: &PathFormatter,
+    line_numbers: bool,
 ) -> Result<SearchHitOutput, String> {
     let document = documents
         .iter()
@@ -93,6 +129,8 @@ pub(crate) fn build_search_hit_output(
         display_location,
         title,
         snippet,
+        snippet_line_start: hit.source.start_line,
+        line_numbers,
         source: hit.source,
         score: qmd_score,
         score_percent,
@@ -611,8 +649,24 @@ fn render_search_snippet(document: &TextDocument, best_line: usize) -> String {
     let line_count = snippet_end.saturating_sub(snippet_start).saturating_add(1);
     let before = snippet_start - 1;
     let after = total_lines.saturating_sub(snippet_end);
-
     format!("@@ -{snippet_start},{line_count} @@ ({before} before, {after} after)\n{body}")
+}
+
+fn render_search_snippet_for_output(
+    snippet: &str,
+    line_numbers: bool,
+    starting_line: usize,
+) -> String {
+    if !line_numbers {
+        return snippet.to_owned();
+    }
+
+    snippet
+        .split('\n')
+        .enumerate()
+        .map(|(index, line)| format!("{}: {line}", starting_line + index))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn qmd_snippet_lines(document: &TextDocument) -> Vec<&str> {

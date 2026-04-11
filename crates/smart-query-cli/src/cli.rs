@@ -89,6 +89,11 @@ pub(crate) struct SearchArgs {
     pub(crate) no_rerank: bool,
     #[arg(
         long,
+        help = "Prefix search snippets with qmd-like 1-based snippet line numbers."
+    )]
+    pub(crate) line_numbers: bool,
+    #[arg(
+        long,
         conflicts_with = "files",
         help = "Emit structured JSON search output instead of the default human-readable result blocks."
     )]

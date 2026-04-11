@@ -1384,6 +1384,88 @@ fn search_files_matches_live_qmd_output() -> Result<(), String> {
 }
 
 #[test]
+fn search_line_numbers_matches_live_qmd_default_output() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--line-numbers",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--line-numbers",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_search_default_output(&smart_query_output)?,
+        parse_search_default_output(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_line_numbers_match_live_qmd_json_snippets() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--json",
+            "--line-numbers",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--json",
+            "--line-numbers",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn search_json_scores_match_live_qmd() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");

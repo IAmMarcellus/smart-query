@@ -81,7 +81,15 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
     .map_err(|error| error.to_string())?;
     let hits = hits
         .into_iter()
-        .map(|hit| build_search_hit_output(hit, &query, &loaded.documents, &path_formatter))
+        .map(|hit| {
+            build_search_hit_output(
+                hit,
+                &query,
+                &loaded.documents,
+                &path_formatter,
+                args.line_numbers,
+            )
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let hits = hits
         .into_iter()
@@ -179,6 +187,10 @@ struct SearchHitOutput {
     display_location: String,
     title: Option<String>,
     snippet: String,
+    #[serde(skip_serializing)]
+    snippet_line_start: usize,
+    #[serde(skip_serializing)]
+    line_numbers: bool,
     source: smart_query_core::SourceRange,
     score: f32,
     score_percent: u8,

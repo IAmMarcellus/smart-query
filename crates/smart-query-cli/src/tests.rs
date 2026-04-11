@@ -99,6 +99,7 @@ fn search_cli_accepts_qmd_compatibility_flags() {
         "-C",
         "40",
         "--no-rerank",
+        "--line-numbers",
     ]);
 
     match cli.command {
@@ -106,6 +107,7 @@ fn search_cli_accepts_qmd_compatibility_flags() {
             assert_eq!(args.min_score, Some(0.88));
             assert_eq!(args.candidate_limit, Some(40));
             assert!(args.no_rerank);
+            assert!(args.line_numbers);
         }
         command => panic!("expected search command, got {command:?}"),
     }
@@ -772,6 +774,7 @@ fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
         "trust",
         &documents,
         &formatter,
+        false,
     )
     .unwrap();
 
@@ -1025,6 +1028,8 @@ fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
             display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
             title: Some("Memory Notes".to_owned()),
             snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+            snippet_line_start: 4,
+            line_numbers: false,
             source: SourceRange {
                 path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                 start_line: 4,
@@ -1046,6 +1051,48 @@ fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
 }
 
 #[test]
+fn search_output_includes_qmd_like_line_numbered_snippets_when_requested() {
+    let document = TextDocument::new_with_collection_path(
+        "fixtures/corpus/memory-notes.md",
+        "memory-notes.md",
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    );
+    let other_document = TextDocument::new_with_collection_path(
+        "fixtures/corpus/release-checklist.md",
+        "release-checklist.md",
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    );
+    let documents = vec![document.clone(), other_document];
+    let formatter = PathFormatter::new(&documents, Some("sq-fixtures"));
+    let output = build_search_hit_output(
+        RawHit {
+            source: SourceRange {
+                path: "fixtures/corpus/memory-notes.md".to_owned(),
+                start_line: 4,
+                end_line: 4,
+            },
+            score: 220.0,
+            snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+            hit_source: HitSource::Lexical,
+            display_anchor: HitDisplayAnchor::MatchedLine,
+        },
+        "line mapping",
+        &documents,
+        &formatter,
+        true,
+    )
+    .unwrap();
+
+    let human =
+        render_search_output(std::slice::from_ref(&output), SearchOutputFormat::Human).unwrap();
+    let json = render_search_output(&[output], SearchOutputFormat::Json).unwrap();
+
+    assert!(human.contains("4: @@ -3,3 @@ (2 before, 0 after)"));
+    assert!(human.contains("5: Cell wants trustworthy retrieval over vague synthesis."));
+    assert!(json.contains("\"snippet\": \"1: @@ -3,3 @@ (2 before, 0 after)\\n2: Cell wants trustworthy retrieval over vague synthesis.\\n3: Path and line mapping matter more than glossy demos.\\n4: \""));
+}
+
+#[test]
 fn search_output_defaults_to_human_result_blocks() {
     let output = render_search_output(
             &[SearchHitOutput {
@@ -1054,6 +1101,8 @@ fn search_output_defaults_to_human_result_blocks() {
                 display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
                 title: Some("Memory Notes".to_owned()),
                 snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+                snippet_line_start: 4,
+                line_numbers: false,
                 source: SourceRange {
                     path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     start_line: 4,
@@ -1086,6 +1135,8 @@ fn search_output_omits_line_suffix_for_document_start_fallback_hits() {
             snippet:
                 "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\n"
                     .to_owned(),
+            snippet_line_start: 1,
+            line_numbers: false,
             source: SourceRange {
                 path: "qmd://sq-fixtures/search-playbook.md".to_owned(),
                 start_line: 1,
@@ -1121,6 +1172,8 @@ fn search_output_supports_explicit_json() {
                 display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
                 title: Some("Memory Notes".to_owned()),
                 snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+                snippet_line_start: 4,
+                line_numbers: false,
                 source: SourceRange {
                     path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     start_line: 4,
@@ -1152,6 +1205,8 @@ fn search_output_supports_explicit_files_rows() {
             display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
             title: Some("Memory Notes".to_owned()),
             snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+            snippet_line_start: 4,
+            line_numbers: false,
             source: SourceRange {
                 path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                 start_line: 4,
