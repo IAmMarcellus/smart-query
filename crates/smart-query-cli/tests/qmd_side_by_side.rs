@@ -846,6 +846,75 @@ fn search_nested_path_corpus_matches_live_qmd_hit_contracts() -> Result<(), Stri
     Ok(())
 }
 
+fn assert_search_files_matches_live_qmd_for_queries(
+    harness: &HarnessWorkspace,
+    queries: &[&str],
+    corpus_label: &str,
+) -> Result<(), String> {
+    for query in queries {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--files",
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            harness,
+            &["search", query, &harness.collection_name, "--files"],
+        )?;
+
+        assert_eq!(
+            parse_search_files_output(&smart_query_output)?,
+            parse_search_files_output(&qmd_output)?,
+            "{corpus_label} search --files drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_expanded_corpus_files_match_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_files_matches_live_qmd_for_queries(
+        &harness,
+        EXPANDED_CORPUS_HIT_QUERIES,
+        "expanded-corpus",
+    )
+}
+
+#[test]
+fn search_nested_path_corpus_files_match_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_files_matches_live_qmd_for_queries(
+        &harness,
+        SEARCH_PATH_CORPUS_HIT_QUERIES,
+        "nested-path corpus",
+    )
+}
+
 #[test]
 fn get_matches_live_qmd_output() -> Result<(), String> {
     if !qmd_available() {

@@ -1,26 +1,27 @@
 # Status - smart-query
 
 ## Current state
-- The latest run landed a small runnable output-format parity slice instead of only widening evidence.
-  - `search` now exposes `--files`, and `SearchArgs::resolved_limit()` now treats `--files` like `--json`, matching the observed live-qmd no-`-n` default result count of `20` on the dedicated default-limit corpus.
-  - `multi-get` now exposes explicit `--json` and qmd-like `--files`, and the files-row renderer now preserves the qmd-like collection-relative versus URI path shape that live qmd uses for different target forms.
-- The current verified workspace baseline is **110 passing tests overall** (`50` CLI/unit, `30` live qmd side-by-side, `30` core) after re-running `cargo test -p smart-query-core --quiet` and full `make check` on this host.
-- The latest review run kept that **110-test** baseline green across the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, and `cargo test -p smart-query-core --quiet`.
+- The latest run widened live-qmd output-format evidence without changing runnable retrieval behavior.
+  - `search --files` now has side-by-side docid/path-order coverage across the full **48-query** expanded-corpus search set.
+  - `search --files` now also has side-by-side docid/path-order coverage across the full **22-query** nested-path search set.
+- The current verified workspace baseline is **112 passing tests overall** (`50` CLI/unit, `32` live qmd side-by-side, `30` core) after re-running `cargo test -p smart-query-core --quiet` and full `make check` on this host.
+- The latest review run kept that **112-test** baseline green across the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, a fresh serial `make check`, and `cargo test --workspace --quiet`.
 - The latest builder slice changed runnable behavior in a contained way, not the retrieval model: it broadened the covered output-format surface without changing the underlying lexical ranking rules.
-- The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **1819-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
+- The follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **1888-line** live-qmd harness, so the next builder cycle can stay focused on parity evidence instead of metadata drift cleanup.
 - The latest verification is green:
   - `cargo test -p smart-query-core --quiet`
   - `make check`
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **173 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2032 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1819 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1888 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `get`, `ls`, `multi-get --md`, `multi-get --files`, and `status`
-  - **30** live qmd side-by-side tests
+  - **32** live qmd side-by-side tests
   - **48** expanded-corpus `search` hit-contract queries
   - **33** expanded-corpus score probes
   - **22** nested-path `search` hit-contract queries
+  - expanded-corpus and nested-path `search --files` docid/path-order parity across the full **48-query** and **22-query** search sets
   - dedicated default-result-count parity for human `search`, no-`-n` `search --json`, and no-`-n` `search --files` on the six-document default-limit corpus
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
   - explicit `multi-get --json` and `multi-get --files` output-format coverage on the runnable subset
@@ -58,7 +59,7 @@
 
 ## Current focus
 1. Broaden `search` parity evidence from the freshly re-baselined host baseline, now that the expanded corpus also locks ten more phrasing variants like `snippet stable`, `aggregate registry summaries`, `snapshot visible`, `trustworthy line mapping`, `query coverages`, `status output drift`, `status output release`, `cargo workspace freeze`, `memory synthesis`, and `release surface`, and the nested-path corpus also locks ten more phrase/path variants like `path format`, `snippet anchor`, `nested path`, `direct hit`, `stable direct hits`, `deeper match`, `stable deeper matches`, `nested collection uri`, `earlier matching line`, and `earlier lines`.
-2. Broaden non-search parity evidence beyond the newly locked `search --files`, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and make the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
+2. Broaden non-search parity evidence beyond the newly locked original-fixture, expanded-corpus, and nested-path `search --files` cases, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and make the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
 3. Keep the qmd-like literal-separator glob behavior, the refreshed score tolerances, and the registry/lifecycle contracts honest while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
