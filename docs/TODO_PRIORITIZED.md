@@ -26,6 +26,11 @@
    - The next metadata question is how much richer the aggregate summary should get once incomplete snapshots, empty snapshots, or more mixed collection states become common.
    - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` covered with regression tests as the registry grows.
 
+4. **Split the CLI hotspot before widening the surface further**
+   - Fresh 2026-04-11 review measured `crates/smart-query-cli/src/main.rs` at 4007 lines.
+   - The file still mixes command wiring, registry lookups, target parsing, path formatting, and human/JSON rendering for multiple commands.
+   - Keep parity work moving, but do the next meaningful surface expansion behind smaller handler/rendering modules instead of adding more logic to the monolith.
+
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**
    - Define the minimal backend contract needed for a non-builtin, non-qmd backend.
@@ -53,3 +58,4 @@
 - Exact vector-index implementation choice is still open.
 - Exact reranker strategy is still open.
 - Need a concrete benchmark corpus for parity claims.
+- Need a project-native benchmark harness before making speed or retrieval-throughput claims against qmd's live `bench` surface.

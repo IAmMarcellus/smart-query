@@ -180,3 +180,16 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Re-read the required project memory/status docs for the lane, then re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, and `make check`; all stayed green.
   - Confirmed the workspace is still green at 66 passing tests overall (`33 + 12 + 21`), the widened fifteen-query expanded-corpus hit-contract harness still passes, and smart-query still has no in-repo benchmark harness after a fresh repo search for `benches` / `*bench*` paths.
   - Review finding unchanged: the next parity work should focus on broader-corpus `multi-get --md` and path-formatting evidence, while treating `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` as explicit small score-only watch cases rather than vague parity concerns.
+
+## 2026-04-11
+- Testing/review lane rerun (00:12 UTC):
+  - Re-read the required memory/status/parity docs and re-reviewed the main retrieval, collection, CLI, and live-qmd test files.
+  - Re-ran `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_matches_live_qmd_hit_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_scores_stay_within_live_qmd_tolerance -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_recursive_glob_matches_live_qmd_key_contracts -- --nocapture`, `make check`, and `qmd --help`; all passed.
+  - The workspace remains green at 74 passing tests overall (`37 + 16 + 21` across CLI, core, and live-qmd coverage).
+  - Benchmark note: live qmd still exposes `bench`, but smart-query still has no in-repo benchmark harness or `benches/` tree, so there was no project-native benchmark run to execute.
+  - Architecture review findings this run:
+    - `smart-query-core` remains the cleaner boundary and the current parity surface is stable.
+    - `crates/smart-query-cli/src/main.rs` is now 4007 lines and has become the clearest maintainability hotspot.
+    - Multi-get target parsing is still duplicated between core and CLI, and `SearchMode` remains ahead of the implemented retrieval behavior.
+  - Parity finding unchanged but now explicitly restated: the remaining named score-only watch cases are `qmd evidence` (0.01 drift), `aggregate registry health` (0.01 drift), `snapshot drift` (0.01 drift), and `path and line mapping` (0.02 drift). The broader recursive `multi-get --md` parity case stayed green.
+  - Small contained fix this run: reconciled stale documentation/state so the quality notes now reflect the current 74-test baseline and the CLI-hotspot / benchmark-harness gaps are tracked explicitly instead of being left implicit.
