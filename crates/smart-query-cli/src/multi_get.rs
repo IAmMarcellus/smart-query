@@ -33,13 +33,24 @@ pub(crate) fn resolve_multi_get_targets(
     collection_name: Option<&str>,
 ) -> Result<Vec<ResolvedMultiGetTarget>, String> {
     let mut resolved = Vec::new();
+    let single_explicit_qmd_target = matches!(
+        targets,
+        [target]
+            if ParsedTargetReference::parse(target)
+                .ok()
+                .is_some_and(|reference| !reference.is_glob() && reference.collection_name().is_some())
+    );
 
     for target in targets {
         let reference = ParsedTargetReference::parse(target).map_err(|error| error.to_string())?;
         if !reference.is_glob() {
             resolved.push(ResolvedMultiGetTarget {
                 slice_target: target.clone(),
-                markdown_heading: target.clone(),
+                markdown_heading: render_explicit_markdown_heading(
+                    &reference,
+                    target,
+                    single_explicit_qmd_target,
+                ),
             });
             continue;
         }
@@ -205,5 +216,17 @@ fn render_markdown_heading(
         document.collection_path().display().to_string()
     } else {
         document.path().display().to_string()
+    }
+}
+
+fn render_explicit_markdown_heading(
+    reference: &ParsedTargetReference,
+    target: &str,
+    single_explicit_qmd_target: bool,
+) -> String {
+    if single_explicit_qmd_target && reference.collection_name().is_some() {
+        reference.match_path().to_owned()
+    } else {
+        target.to_owned()
     }
 }

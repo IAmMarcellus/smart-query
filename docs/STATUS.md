@@ -1,18 +1,19 @@
 # Status - smart-query
 
 ## Current state
-- The verified baseline remains **78 passing tests overall** (`37` CLI/unit, `17` live qmd side-by-side, `24` core).
+- The verified baseline is now **80 passing tests overall** (`38` CLI/unit, `18` live qmd side-by-side, `24` core).
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1573 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1308 lines**
+  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1621 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1333 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `get`, `ls`, `multi-get --md`, and `status`
-  - **17** live qmd side-by-side tests
+  - **18** live qmd side-by-side tests
   - **15** expanded-corpus `search` hit-contract queries
   - **29** expanded-corpus score probes
   - **5** nested-path `search` hit-contract queries
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
+  - nested-corpus single explicit-qmd-target `multi-get --md` heading parity
 - Registry-backed lifecycle behavior remains live on the runnable subset:
   - `collection add/list/remove/show/rename/update`
   - persisted collection scan summaries and per-file metadata snapshots in `state/collections.json`
@@ -31,8 +32,8 @@
 
 ## Current focus
 1. Broaden `search` parity evidence beyond the currently locked original, expanded-corpus, and nested-path corpora.
-2. Broaden non-search parity evidence, especially additional `multi-get --md` path-formatting and target-shape cases beyond the currently locked expanded and recursive-glob cases.
-3. Keep the verified 78-test baseline and the registry/lifecycle contracts green while parity coverage expands.
+2. Broaden non-search parity evidence, especially additional `multi-get --md` path-formatting and target-shape cases beyond the currently locked expanded, single-explicit-target, and recursive-glob cases.
+3. Keep the verified 80-test baseline and the registry/lifecycle contracts green while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
 ## Blocked / watch
@@ -42,6 +43,7 @@
 - Live qmd still exposes `bench`, but smart-query still has no project-native benchmark harness or `benches/` tree.
 - `SearchMode` still overstates implemented retrieval behavior because only the lexical `search` path is live today.
 - The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence` and `memory`.
+- The newly closed non-search parity gap was single explicit `qmd://...` `multi-get --md` heading behavior, where qmd uses a bare collection-relative heading instead of echoing the full qmd URI.
 
 ## Next useful milestone
-Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 78-test baseline, the live-qmd harness, or the registry/lifecycle contracts.
+Turn the current verified parity slice into broader evidence-backed coverage for `search` and `multi-get --md` on trickier corpora and target shapes without regressing the 80-test baseline, the live-qmd harness, or the registry/lifecycle contracts.

@@ -110,6 +110,11 @@
 - smart-query should therefore reject those line-suffixed glob targets with the same `No files matched pattern: ...` behavior instead of preserving extra smart-query-only expansion semantics.
 - This keeps raw retrieval and compatibility behavior more trustworthy by avoiding a surprising non-qmd batch-target variant.
 
+## 2026-04-11 — Single explicit `multi-get --md` qmd targets should use bare collection-relative headings
+- Live qmd preserves full `qmd://...` headings for explicit multi-target URI lists, but a single explicit `qmd://<collection>/<path>` target renders a bare collection-relative heading like `nested/child.md`.
+- smart-query should therefore only preserve qmd URI headings for explicit qmd target lists, while single explicit qmd targets should render the same bare collection-relative heading qmd shows.
+- This keeps the human Markdown path closer to real qmd behavior without weakening raw target resolution or line/path trust.
+
 ## 2026-04-10 — qmd-like phrase scoring should de-emphasize filler connector terms and compact late-start phrases
 - Broader live-qmd phrase probes now show that treating connector terms like `and`, `the`, and `by` as full-weight score evidence keeps some expanded-corpus phrase scores artificially high.
 - qmd-like score estimation should therefore drop those filler terms when real query terms remain, strengthen penalties when broader 3+ term phrases include multiple non-rare terms, and penalize compact short-line rare phrases when the evidence starts late or is spread out.

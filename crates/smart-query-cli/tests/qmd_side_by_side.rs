@@ -227,6 +227,31 @@ fn multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts() -> R
 }
 
 #[test]
+fn multi_get_single_explicit_qmd_target_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/child.md", harness.collection_name);
+    let smart_query_output =
+        run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
+    let qmd_output = run_qmd_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
+
+    assert_eq!(
+        parse_markdown_sections(&smart_query_output),
+        parse_markdown_sections(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts() -> Result<(), String>
 {
     if !qmd_available() {
