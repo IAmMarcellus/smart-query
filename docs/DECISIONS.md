@@ -158,3 +158,8 @@
 - For multi-term lexical `search`, smart-query should not keep results when the query terms are only spread across different documents and no single document covers the whole filtered query.
 - That coverage check should accumulate across lines within one document, because live qmd still keeps documents like `mapping freeze` when the terms appear on different lines of the same file.
 - This keeps the compatibility-first lexical slice honest: partial cross-document leakage is suppressed, but real within-document coverage is preserved.
+
+## 2026-04-11 — Runnable `search` defaults should match qmd's observed result-count behavior
+- Human `search` without an explicit `-n` should default to `5` results on the runnable subset.
+- No-`-n` `search --json` should default to `20` results to match the live qmd behavior observed on this host.
+- This keeps common CLI behavior closer to qmd without changing the underlying retrieval contract.

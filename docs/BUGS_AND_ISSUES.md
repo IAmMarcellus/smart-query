@@ -112,7 +112,7 @@
 
 - **Issue**: `smart-query-cli/src/main.rs` had become a maintainability hotspot.
   - **Impact**: Production CLI changes previously risked tangling command wiring with a large in-file unit-test surface.
-  - **Evidence**: Resolved on 2026-04-11 by extracting the oversized in-file CLI unit tests into `crates/smart-query-cli/src/tests.rs`. After the earlier helper-module splits plus the later parity follow-through, `crates/smart-query-cli/src/main.rs` now measures 167 lines and is mostly thin command orchestration, while the 1884-line CLI unit-test surface is isolated outside the production file.
+  - **Evidence**: Resolved on 2026-04-11 by extracting the oversized in-file CLI unit tests into `crates/smart-query-cli/src/tests.rs`. After the earlier helper-module splits plus the later parity follow-through, `crates/smart-query-cli/src/main.rs` now measures 167 lines and is mostly thin command orchestration, while the 1918-line CLI unit-test surface is isolated outside the production file.
   - **Status**: resolved
   - **Next action**: keep `main.rs` thin and avoid moving large test/helper surfaces back into the production command file.
 

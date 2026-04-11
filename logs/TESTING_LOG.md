@@ -287,3 +287,8 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
     - qmd `search` still exposes `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--files/--json/--csv/--md/--xml`, `-C/--candidate-limit`, `--no-rerank`, and a default limit of `5`; smart-query `search` still defaults to `10` and only exposes `-n/--limit`, `--json`, `-c/--collection`, and `--corpus-root`.
     - qmd `multi-get` still exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`; smart-query `multi-get` still only exposes default JSON plus `--md`.
     - qmd still advertises `bench`, and smart-query still has no in-repo benchmark harness or `benches/` tree.
+- Testing/review continuity note (2026-04-11 15:31 UTC):
+  - Reviewed the canonical docs and append-only logs against the latest 14:47 default-limit parity run; no new runnable behavior changed in this lane.
+  - Corrected continuity drift from the earlier 14:22 help-surface note: the current verified baseline is **104 passing tests overall** (`47` CLI/unit, `27` live qmd side-by-side, `30` core), human `search` now defaults to qmd-like `5`, and no-`-n` `search --json` now matches the observed live-qmd default of `20` on this host.
+  - Fresh metadata note: the current extracted CLI unit-test surface is **1918** lines and the live-qmd harness is **1645** lines.
+  - Benchmark note unchanged: qmd still advertises `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.
