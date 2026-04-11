@@ -195,3 +195,15 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Small contained fix this run: reconciled stale documentation/state so the quality notes now reflect the current 74-test baseline and the CLI-hotspot / benchmark-harness gaps are tracked explicitly instead of being left implicit.
 - Builder verification follow-up (00:20 UTC): after the first CLI module split (`cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`), re-ran `cargo test --workspace --quiet` and full `make check`; both passed.
 - Result: the workspace stayed green at 74 passing tests overall (`37 + 16 + 21`), and the refactor reduced `crates/smart-query-cli/src/main.rs` from 4007 lines to 2952 lines without breaking the live-qmd parity surface.
+- Testing/review follow-up (03:14 UTC):
+  - Re-ran full `make check`; it passed and the workspace is green at 76 passing tests overall (`37 + 17 + 22`).
+  - Reconfirmed all 17 live qmd side-by-side tests pass on this host after the process-wide qmd-lock hardening.
+  - Rechecked the comparison target with `qmd --help`; `bench` is still exposed live, while a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness.
+  - Review finding unchanged: the main remaining best-practice hotspot is still `crates/smart-query-cli/src/main.rs` at 1806 lines, now mostly shared corpus-loading/orchestration helpers plus the oversized in-file CLI test module.
+  - Documentation/state follow-through this pass: synced `PIPELINE_RUN.md` and `state/project_state.json` to the process-wide qmd lock plus the explicit host-local `memory` score-variance note (`0.81` to `0.83` on qmd, `0.81` on smart-query, tracked at `0.02` tolerance).
+- Testing/review follow-up (03:18 UTC):
+  - Re-ran `cargo test --workspace --quiet`, the standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, and full `make check`; all passed and the workspace stayed green at 76 passing tests overall (`37 + 17 + 22`).
+  - Fresh overlap evidence stayed healthy too: the qmd side-by-side lock now serialized concurrent verification instead of producing flaky shared-state failures.
+  - Rechecked the comparison target with `qmd --help`; `bench` is still exposed live, while a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness.
+  - Review finding narrowed slightly: `crates/smart-query-cli/src/main.rs` currently measures 1810 lines, so the main remaining best-practice hotspot is still shared corpus-loading/orchestration helpers plus the oversized in-file CLI test module rather than the earlier extracted handlers.
+  - Documentation/state follow-through this pass: refreshed the current hotspot size in the review docs/state while keeping the process-wide qmd lock plus explicit host-local `memory` score-variance note intact.

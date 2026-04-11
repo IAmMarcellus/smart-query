@@ -1,6 +1,17 @@
 # Status - smart-query
 
 ## Done
+- Re-ran the testing/review lane again on 2026-04-11 UTC:
+  - `cargo test --workspace --quiet` passed at 76 tests overall (`37 + 17 + 22`)
+  - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` passed again with all 17 live qmd side-by-side checks green
+  - `make check` passed again, and the overlapping verification now waits on the qmd suite lock instead of drifting when runs overlap
+  - `qmd --help` still confirms that the comparison target exposes `bench`, while a fresh repo scan still found no in-repo `benches/` tree or project-native benchmark harness
+  - `crates/smart-query-cli/src/main.rs` currently measures 1810 lines, so the main remaining maintainability hotspot is still shared corpus-loading/orchestration helpers plus the oversized in-file CLI test module
+- Hardened the live qmd side-by-side suite on 2026-04-11 UTC:
+  - kept a process-wide external lock for the full `qmd_side_by_side` integration-test binary, not just the earlier in-process mutex, because overlapping cargo processes could still perturb qmd's shared global state
+  - verified the hardening with a deliberate concurrent stress run: `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` alongside `make check`; both now pass on this host
+  - documented the one remaining host-local qmd measurement wobble explicitly instead of over-claiming precision: the expanded-corpus `memory` score probe now uses `0.02` tolerance because live qmd currently flips between `0.81` and `0.83` while smart-query stays at `0.81`
+  - re-ran full `make check`; all passed and the workspace remains green at 76 passing tests with 17 live qmd side-by-side tests
 - Re-tightened the expanded-corpus `search` score harness on 2026-04-11 UTC:
   - added a narrow intro-phrase penalty so rare exact three-term intro lines like `aggregate registry health` no longer stay artificially high versus live qmd
   - added a narrow rare-bigram follow-through boost for short exact second-body-line matches so `snapshot drift` no longer stays artificially low versus live qmd
@@ -39,7 +50,7 @@
   - `qmd --help` still confirms `bench` exists on the comparison target while smart-query still lacks a project-native benchmark harness
   - the workspace remains green at 74 passing tests
 - Captured fresh architecture-review findings and partially addressed them across four safe splits:
-  - `smart-query-core` remains the cleaner boundary and the CLI still works, and `crates/smart-query-cli/src/main.rs` is now down to 1806 lines after the `status` extraction
+  - `smart-query-core` remains the cleaner boundary and the CLI still works, and `crates/smart-query-cli/src/main.rs` is now at 1810 lines after the `status` extraction plus later harness work
   - the remaining maintainability pressure is now concentrated in shared corpus-loading / command-orchestration helpers plus the still-large in-file CLI test module
   - multi-get target parsing is still duplicated between core and CLI
   - `SearchMode` remains ahead of implemented behavior because only the lexical `search` path is live today
@@ -222,7 +233,7 @@
 ## Next
 - Expand deterministic corpus and regression coverage again, especially into additional `search` and `multi-get --md` path-formatting and target-shape cases beyond the current original-fixture, four-file expanded-corpus, nested recursive-glob, and nested-path search evidence, the seventeen locked live qmd side-by-side tests, fifteen locked expanded-corpus hit-contract queries, three nested-path hit-contract queries, and twenty-nine score probes
 - Continue the CLI maintainability pass from the new helper modules by choosing the next safe post-`status.rs` boundary, most likely shared corpus-loading helpers or the oversized in-file CLI test surface, while keeping the now-1806-line `smart-query-cli/src/main.rs` shrinking without behavior drift
-- Keep the newly tightened qmd-like score heuristic green while broader parity evidence grows, and decide whether the remaining smaller score-only drift cases like `health`, `matter`, and `memory` deserve more tuning or only documentation now that the previously named watch cases (`qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping`) are exact too
+- Keep the newly tightened qmd-like score heuristic green while broader parity evidence grows, and decide whether the remaining smaller score-only drift cases like `health`, `matter`, and `memory` deserve more tuning or only documentation now that the previously named watch cases (`qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping`) are exact too. For `memory`, do not re-tighten below `0.02` without fresh local qmd evidence because the comparison target itself is currently wobbling between `0.81` and `0.83` on this host.
 - Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
 - Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry
 - Broaden lexical retrieval beyond one-line fixture hits before layering vector retrieval and reranking

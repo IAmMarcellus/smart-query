@@ -1,11 +1,13 @@
 use std::{
     fs,
+    fs::OpenOptions,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Mutex, OnceLock},
+    sync::{Mutex, MutexGuard, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use fs2::FileExt;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -59,6 +61,14 @@ struct HarnessWorkspace {
     collection_name: String,
 }
 
+struct QmdTestGuard {
+    _process_guard: MutexGuard<'static, ()>,
+}
+
+struct QmdProcessLock {
+    _file_lock: fs::File,
+}
+
 impl HarnessWorkspace {
     fn setup() -> Result<Self, String> {
         Self::setup_with_fixture_dir("fixtures/corpus")
@@ -73,7 +83,6 @@ impl HarnessWorkspace {
                 .map_err(|error| error.to_string())?
                 .as_nanos()
         );
-
         copy_fixture_corpus(dir.path(), fixture_dir)?;
         fs::create_dir_all(dir.path().join("state")).map_err(|error| error.to_string())?;
         fs::write(
@@ -101,6 +110,10 @@ impl Drop for HarnessWorkspace {
             .current_dir(self.path())
             .args(["collection", "remove", &self.collection_name])
             .output();
+        let _ = Command::new("qmd")
+            .current_dir(self.path())
+            .arg("cleanup")
+            .output();
     }
 }
 
@@ -111,9 +124,7 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -128,8 +139,8 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
             "4",
         ],
     )?;
-    let qmd_output = run_qmd(
-        harness.path(),
+    let qmd_output = run_qmd_harness(
+        &harness,
         &[
             "multi-get",
             &format!("qmd://{}/*.md", harness.collection_name),
@@ -154,9 +165,7 @@ fn multi_get_line_suffixed_glob_matches_live_qmd_no_match_behavior() -> Result<(
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -165,7 +174,7 @@ fn multi_get_line_suffixed_glob_matches_live_qmd_no_match_behavior() -> Result<(
     let smart_query_error =
         run_smart_query_expect_failure(harness.path(), &["multi-get", "--md", &target, "-l", "4"])?;
     let qmd_error =
-        run_qmd_expect_failure(harness.path(), &["multi-get", &target, "--md", "-l", "4"])?;
+        run_qmd_expect_failure_harness(&harness, &["multi-get", &target, "--md", "-l", "4"])?;
 
     assert_eq!(smart_query_error, qmd_error);
     assert_eq!(
@@ -183,9 +192,7 @@ fn multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts() -> R
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
@@ -200,8 +207,8 @@ fn multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts() -> R
             "4",
         ],
     )?;
-    let qmd_output = run_qmd(
-        harness.path(),
+    let qmd_output = run_qmd_harness(
+        &harness,
         &[
             "multi-get",
             &format!("qmd://{}/*.md", harness.collection_name),
@@ -227,9 +234,7 @@ fn multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts() 
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
@@ -240,7 +245,7 @@ fn multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts() 
     );
     let smart_query_output =
         run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "4"])?;
-    let qmd_output = run_qmd(harness.path(), &["multi-get", &target, "--md", "-l", "4"])?;
+    let qmd_output = run_qmd_harness(&harness, &["multi-get", &target, "--md", "-l", "4"])?;
 
     assert_eq!(
         parse_markdown_sections(&smart_query_output),
@@ -257,9 +262,7 @@ fn multi_get_explicit_line_targets_match_live_qmd_missing_file_behavior() -> Res
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
@@ -270,7 +273,7 @@ fn multi_get_explicit_line_targets_match_live_qmd_missing_file_behavior() -> Res
     );
     let smart_query =
         run_smart_query_capture(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
-    let qmd = run_qmd_capture(harness.path(), &["multi-get", &target, "--md", "-l", "3"])?;
+    let qmd = run_qmd_capture_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
 
     assert_eq!(smart_query.success, qmd.success);
     assert_eq!(smart_query.stdout, qmd.stdout);
@@ -286,9 +289,7 @@ fn multi_get_recursive_glob_matches_live_qmd_key_contracts() -> Result<(), Strin
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
     prepare_qmd_collection(&harness)?;
@@ -296,7 +297,7 @@ fn multi_get_recursive_glob_matches_live_qmd_key_contracts() -> Result<(), Strin
     let target = format!("qmd://{}/**/*.md", harness.collection_name);
     let smart_query_output =
         run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
-    let qmd_output = run_qmd(harness.path(), &["multi-get", &target, "--md", "-l", "3"])?;
+    let qmd_output = run_qmd_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
 
     assert_eq!(
         parse_markdown_sections(&smart_query_output),
@@ -313,9 +314,7 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -324,7 +323,7 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
         harness.path(),
         &["status", "--collection", &harness.collection_name],
     )?;
-    let qmd_output = run_qmd(harness.path(), &["status", &harness.collection_name])?;
+    let qmd_output = run_qmd_harness(&harness, &["status", &harness.collection_name])?;
 
     let smart_query = parse_smart_query_status(&smart_query_output, &harness.collection_name);
     let qmd = parse_qmd_status(&qmd_output, &harness.collection_name);
@@ -384,7 +383,7 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("glossy demos", 0.02),
     ("cell wants", 0.01),
     ("corpus", 0.01),
-    ("memory", 0.01),
+    ("memory", 0.02),
     ("path and line mapping", 0.0),
     ("ship cargo workspace", 0.01),
     ("cargo workspace scaffold", 0.01),
@@ -400,9 +399,7 @@ fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String>
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
@@ -418,8 +415,8 @@ fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String>
                 "--json",
             ],
         )?;
-        let qmd_output = run_qmd(
-            harness.path(),
+        let qmd_output = run_qmd_harness(
+            &harness,
             &["search", query, &harness.collection_name, "--json"],
         )?;
 
@@ -442,9 +439,7 @@ fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), 
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
@@ -460,8 +455,8 @@ fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), 
                 "--json",
             ],
         )?;
-        let qmd_output = run_qmd(
-            harness.path(),
+        let qmd_output = run_qmd_harness(
+            &harness,
             &["search", query, &harness.collection_name, "--json"],
         )?;
 
@@ -497,9 +492,7 @@ fn search_nested_path_corpus_matches_live_qmd_hit_contracts() -> Result<(), Stri
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
     prepare_qmd_collection(&harness)?;
@@ -515,8 +508,8 @@ fn search_nested_path_corpus_matches_live_qmd_hit_contracts() -> Result<(), Stri
                 "--json",
             ],
         )?;
-        let qmd_output = run_qmd(
-            harness.path(),
+        let qmd_output = run_qmd_harness(
+            &harness,
             &["search", query, &harness.collection_name, "--json"],
         )?;
 
@@ -539,9 +532,7 @@ fn get_matches_live_qmd_output() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -555,8 +546,8 @@ fn get_matches_live_qmd_output() -> Result<(), String> {
             "4",
         ],
     )?;
-    let qmd_output = run_qmd(
-        harness.path(),
+    let qmd_output = run_qmd_harness(
+        &harness,
         &[
             "get",
             &format!("qmd://{}/memory-notes.md:1", harness.collection_name),
@@ -577,9 +568,7 @@ fn ls_matches_live_qmd_rows() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -588,7 +577,7 @@ fn ls_matches_live_qmd_rows() -> Result<(), String> {
         harness.path(),
         &["ls", "--collection", &harness.collection_name],
     )?;
-    let qmd_output = run_qmd(harness.path(), &["ls", &harness.collection_name])?;
+    let qmd_output = run_qmd_harness(&harness, &["ls", &harness.collection_name])?;
 
     assert_eq!(
         normalize_output_lines(&smart_query_output),
@@ -605,9 +594,7 @@ fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -622,8 +609,8 @@ fn search_matches_live_qmd_key_contracts() -> Result<(), String> {
             "--json",
         ],
     )?;
-    let qmd_output = run_qmd(
-        harness.path(),
+    let qmd_output = run_qmd_harness(
+        &harness,
         &["search", "trust", &harness.collection_name, "--json"],
     )?;
 
@@ -646,9 +633,7 @@ fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String>
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -658,7 +643,7 @@ fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String>
             harness.path(),
             &["search", query, "--collection", &harness.collection_name],
         )?;
-        let qmd_output = run_qmd(harness.path(), &["search", query, &harness.collection_name])?;
+        let qmd_output = run_qmd_harness(&harness, &["search", query, &harness.collection_name])?;
         let smart_query_scores = parse_search_score_percents(&smart_query_output)?;
         let qmd_scores = parse_search_score_percents(&qmd_output)?;
 
@@ -682,9 +667,7 @@ fn search_json_scores_match_live_qmd() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -700,8 +683,8 @@ fn search_json_scores_match_live_qmd() -> Result<(), String> {
                 "--json",
             ],
         )?;
-        let qmd_output = run_qmd(
-            harness.path(),
+        let qmd_output = run_qmd_harness(
+            &harness,
             &["search", query, &harness.collection_name, "--json"],
         )?;
         let smart_query_scores = parse_smart_query_search_scores(&smart_query_output)?;
@@ -731,9 +714,7 @@ fn search_line_mapping_query_matches_live_qmd_hit_contracts() -> Result<(), Stri
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -748,8 +729,8 @@ fn search_line_mapping_query_matches_live_qmd_hit_contracts() -> Result<(), Stri
             "--json",
         ],
     )?;
-    let qmd_output = run_qmd(
-        harness.path(),
+    let qmd_output = run_qmd_harness(
+        &harness,
         &["search", "line mapping", &harness.collection_name, "--json"],
     )?;
 
@@ -769,9 +750,7 @@ fn search_line_mapping_query_matches_live_qmd_ordering() -> Result<(), String> {
         return Ok(());
     }
 
-    let _guard = qmd_test_lock()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
@@ -786,8 +765,8 @@ fn search_line_mapping_query_matches_live_qmd_ordering() -> Result<(), String> {
             "--json",
         ],
     )?;
-    let qmd_output = run_qmd(
-        harness.path(),
+    let qmd_output = run_qmd_harness(
+        &harness,
         &["search", "line mapping", &harness.collection_name, "--json"],
     )?;
 
@@ -813,9 +792,44 @@ fn qmd_test_lock() -> &'static Mutex<()> {
     LOCK.get_or_init(|| Mutex::new(()))
 }
 
+fn qmd_process_lock() -> Result<&'static QmdProcessLock, String> {
+    static LOCK: OnceLock<Result<QmdProcessLock, String>> = OnceLock::new();
+
+    LOCK.get_or_init(|| {
+        let file_lock = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(std::env::temp_dir().join("smart-query-qmd-side-by-side.lock"))
+            .map_err(|error| error.to_string())?;
+
+        file_lock
+            .lock_exclusive()
+            .map_err(|error| error.to_string())?;
+
+        Ok(QmdProcessLock {
+            _file_lock: file_lock,
+        })
+    })
+    .as_ref()
+    .map_err(Clone::clone)
+}
+
+fn qmd_test_guard() -> Result<QmdTestGuard, String> {
+    let _ = qmd_process_lock()?;
+    let process_guard = qmd_test_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    Ok(QmdTestGuard {
+        _process_guard: process_guard,
+    })
+}
+
 fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
-    run_qmd(
-        harness.path(),
+    run_qmd_harness(
+        harness,
         &[
             "collection",
             "add",
@@ -826,7 +840,7 @@ fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
             "**/*.md",
         ],
     )?;
-    run_qmd(harness.path(), &["update", &harness.collection_name])?;
+    run_qmd_harness(harness, &["update", &harness.collection_name])?;
     Ok(())
 }
 
@@ -874,6 +888,10 @@ fn run_qmd(cwd: &Path, args: &[&str]) -> Result<String, String> {
     Ok(output.stdout)
 }
 
+fn run_qmd_harness(harness: &HarnessWorkspace, args: &[&str]) -> Result<String, String> {
+    run_qmd(harness.path(), args)
+}
+
 fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> {
     let output = Command::new("qmd")
         .current_dir(cwd)
@@ -886,6 +904,13 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
         stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
         stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
     })
+}
+
+fn run_qmd_capture_harness(
+    harness: &HarnessWorkspace,
+    args: &[&str],
+) -> Result<CommandCapture, String> {
+    run_qmd_capture(harness.path(), args)
 }
 
 fn run_smart_query_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, String> {
@@ -907,21 +932,24 @@ fn run_smart_query_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, S
 }
 
 fn run_qmd_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("qmd")
-        .current_dir(cwd)
-        .args(args)
-        .output()
-        .map_err(|error| error.to_string())?;
+    let output = run_qmd_capture(cwd, args)?;
 
-    if output.status.success() {
+    if output.success {
         return Err(format!(
             "qmd command unexpectedly succeeded: {}\nstdout:\n{}",
             args.join(" "),
-            String::from_utf8_lossy(&output.stdout)
+            output.stdout
         ));
     }
 
-    Ok(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+    Ok(output.stderr)
+}
+
+fn run_qmd_expect_failure_harness(
+    harness: &HarnessWorkspace,
+    args: &[&str],
+) -> Result<String, String> {
+    run_qmd_expect_failure(harness.path(), args)
 }
 
 fn copy_fixture_corpus(target_root: &Path, fixture_dir: &str) -> Result<(), String> {

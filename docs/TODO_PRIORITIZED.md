@@ -5,6 +5,7 @@
    - Keep the live qmd side-by-side harness green across the fifteen expanded-corpus hit-contract queries, the twenty-nine score probes, and the new nested-path hit-contract corpus.
    - Add broader ordering, snippet-selection, and path-formatting cases beyond the current locked original, expanded, and nested-path corpora.
    - The previously named score-watch queries (`qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping`) are now exact on the expanded corpus; decide whether the remaining smaller score-only drifts such as `health`, `matter`, and `memory` need more calibration or only documentation.
+   - Keep the new process-wide qmd-suite lock in place, and do not re-tighten the expanded-corpus `memory` probe below `0.02` unless fresh local qmd evidence shows the current `0.81`/`0.83` host wobble is gone.
    - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, plural canonicalization, canonical-only fallback snippets, and the tightened score heuristic.
 
 2. **Broaden non-search parity evidence on the expanded corpora**
@@ -20,7 +21,7 @@
 
 4. **Keep shrinking the remaining CLI hotspot**
    - Four safe splits are now landed: `cli.rs`, `formatting.rs`, `search.rs`, `multi_get.rs`, `ls.rs`, `collection.rs`, `get.rs`, and `status.rs` now hold argument, compatibility, listing, collection/update, `get`, and `status` helpers.
-   - `crates/smart-query-cli/src/main.rs` is down to 1806 lines, and the remaining concentrated hotspot is now shared corpus-loading / command-orchestration helpers plus a very large in-file CLI test module.
+   - `crates/smart-query-cli/src/main.rs` is at 1810 lines, and the remaining concentrated hotspot is still shared corpus-loading / command-orchestration helpers plus a very large in-file CLI test module.
    - Choose the next safe post-`status.rs` extraction boundary before broader CLI surface work lands there.
 
 ## NEXT
