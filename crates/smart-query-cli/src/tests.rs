@@ -10,7 +10,9 @@ use smart_query_core::{
 };
 
 use super::SearchHitOutput;
-use super::cli::{Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT};
+use super::cli::{
+    Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, MultiGetOutputFormat, SearchOutputFormat,
+};
 use super::corpus::load_corpus_from;
 use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
@@ -18,7 +20,8 @@ use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
 use super::multi_get::{
     ResolvedMultiGetPlan, ResolvedMultiGetTarget, collect_missing_multi_get_targets,
     collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
-    plan_multi_get_targets, render_multi_get_markdown, resolve_multi_get_targets,
+    plan_multi_get_targets, render_multi_get_files, render_multi_get_markdown,
+    resolve_multi_get_targets,
 };
 use super::search::{
     build_search_hit_output, canonicalize_search_term, estimate_search_score,
@@ -35,6 +38,7 @@ use super::status::{
 fn search_cli_defaults_to_qmd_result_limit() {
     let cli = Cli::parse_from(["smart-query", "search", "trust"]);
     let json_cli = Cli::parse_from(["smart-query", "search", "trust", "--json"]);
+    let files_cli = Cli::parse_from(["smart-query", "search", "trust", "--files"]);
     let explicit_cli = Cli::parse_from(["smart-query", "search", "trust", "--json", "-n", "7"]);
 
     match cli.command {
@@ -51,6 +55,17 @@ fn search_cli_defaults_to_qmd_result_limit() {
             assert_eq!(args.limit, None);
             assert_eq!(args.resolved_limit(), DEFAULT_JSON_SEARCH_LIMIT);
             assert_eq!(args.resolved_limit(), 20);
+            assert_eq!(args.output_format(), SearchOutputFormat::Json);
+        }
+        command => panic!("expected search command, got {command:?}"),
+    }
+
+    match files_cli.command {
+        Commands::Search(args) => {
+            assert_eq!(args.limit, None);
+            assert_eq!(args.resolved_limit(), DEFAULT_JSON_SEARCH_LIMIT);
+            assert_eq!(args.resolved_limit(), 20);
+            assert_eq!(args.output_format(), SearchOutputFormat::Files);
         }
         command => panic!("expected search command, got {command:?}"),
     }
@@ -61,6 +76,42 @@ fn search_cli_defaults_to_qmd_result_limit() {
             assert_eq!(args.resolved_limit(), 7);
         }
         command => panic!("expected search command, got {command:?}"),
+    }
+}
+
+#[test]
+fn multi_get_output_format_defaults_to_json_with_explicit_aliases() {
+    let default_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md"]);
+    let json_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md", "--json"]);
+    let files_cli = Cli::parse_from([
+        "smart-query",
+        "multi-get",
+        "fixtures/corpus/*.md",
+        "--files",
+    ]);
+    let md_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md", "--md"]);
+
+    for cli in [default_cli, json_cli] {
+        match cli.command {
+            Commands::MultiGet(args) => {
+                assert_eq!(args.output_format(), MultiGetOutputFormat::Json);
+            }
+            command => panic!("expected multi-get command, got {command:?}"),
+        }
+    }
+
+    match files_cli.command {
+        Commands::MultiGet(args) => {
+            assert_eq!(args.output_format(), MultiGetOutputFormat::Files);
+        }
+        command => panic!("expected multi-get command, got {command:?}"),
+    }
+
+    match md_cli.command {
+        Commands::MultiGet(args) => {
+            assert_eq!(args.output_format(), MultiGetOutputFormat::Markdown);
+        }
+        command => panic!("expected multi-get command, got {command:?}"),
     }
 }
 
@@ -252,10 +303,12 @@ fn multi_get_expands_plain_glob_targets_for_registered_collections() {
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                 markdown_heading: "memory-notes.md".to_owned(),
+                files_entry: "memory-notes.md".to_owned(),
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                 markdown_heading: "release-checklist.md".to_owned(),
+                files_entry: "release-checklist.md".to_owned(),
             },
         ]
     );
@@ -319,14 +372,17 @@ fn multi_get_recursive_globs_prefer_shallower_paths_before_lexical_order() {
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
                 markdown_heading: "root.md".to_owned(),
+                files_entry: "root.md".to_owned(),
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 markdown_heading: "nested/child.md".to_owned(),
+                files_entry: "nested/child.md".to_owned(),
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/deeper/grandchild.md".to_owned(),
                 markdown_heading: "nested/deeper/grandchild.md".to_owned(),
+                files_entry: "nested/deeper/grandchild.md".to_owned(),
             },
         ]
     );
@@ -365,10 +421,12 @@ fn multi_get_segment_globs_do_not_cross_directory_boundaries() {
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 markdown_heading: "nested/child.md".to_owned(),
+                files_entry: "nested/child.md".to_owned(),
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/sibling.md".to_owned(),
                 markdown_heading: "nested/sibling.md".to_owned(),
+                files_entry: "nested/sibling.md".to_owned(),
             },
         ]
     );
@@ -476,6 +534,7 @@ fn multi_get_single_explicit_qmd_target_uses_collection_relative_heading() {
         vec![ResolvedMultiGetTarget {
             slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
             markdown_heading: "nested/child.md".to_owned(),
+            files_entry: "nested/child.md".to_owned(),
         }]
     );
 }
@@ -532,6 +591,7 @@ fn multi_get_plan_skips_missing_explicit_qmd_targets_but_keeps_existing_targets(
             targets: vec![ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+                files_entry: "qmd://sq-fixtures/root.md".to_owned(),
             }],
             missing_explicit_targets: vec!["qmd://sq-fixtures/nested/missing.md".to_owned(),],
         }
@@ -593,10 +653,12 @@ fn multi_get_explicit_qmd_target_lists_preserve_full_uri_headings_for_nested_pat
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                files_entry: "qmd://sq-fixtures/nested/child.md".to_owned(),
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+                files_entry: "qmd://sq-fixtures/root.md".to_owned(),
             },
         ]
     );
@@ -941,8 +1003,8 @@ fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
             raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
         };
 
-    let json = render_search_output(std::slice::from_ref(&hit), true).unwrap();
-    let human = render_search_output(&[hit], false).unwrap();
+    let json = render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Json).unwrap();
+    let human = render_search_output(&[hit], SearchOutputFormat::Human).unwrap();
 
     assert!(json.contains("\"score\": 0.88"));
     assert!(json.contains("\"raw_score\": 110.0"));
@@ -968,7 +1030,7 @@ fn search_output_defaults_to_human_result_blocks() {
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
-            false,
+            SearchOutputFormat::Human,
         )
         .unwrap();
 
@@ -997,7 +1059,7 @@ fn search_output_supports_explicit_json() {
                 hit_source: HitSource::Lexical,
                 raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             }],
-            true,
+            SearchOutputFormat::Json,
         )
         .unwrap();
 
@@ -1006,6 +1068,32 @@ fn search_output_supports_explicit_json() {
     assert!(output.contains("\"score\": 0.84"));
     assert!(output.contains("\"score_percent\": 84"));
     assert!(output.contains("\"raw_score\": 220.0"));
+}
+
+#[test]
+fn search_output_supports_explicit_files_rows() {
+    let output = render_search_output(
+        &[SearchHitOutput {
+            docid: "#b77865".to_owned(),
+            file: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            title: Some("Memory Notes".to_owned()),
+            snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+            source: SourceRange {
+                path: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                start_line: 4,
+                end_line: 4,
+            },
+            score: 0.84,
+            score_percent: 84,
+            raw_score: 220.0,
+            hit_source: HitSource::Lexical,
+            raw_snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
+        }],
+        SearchOutputFormat::Files,
+    )
+    .unwrap();
+
+    assert_eq!(output, "#b77865,0.84,qmd://sq-fixtures/memory-notes.md");
 }
 
 #[test]
@@ -1204,10 +1292,12 @@ fn multi_get_markdown_prefers_qmd_like_headings_titles_and_truncation() {
                 ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     markdown_heading: "memory-notes.md".to_owned(),
+                    files_entry: "memory-notes.md".to_owned(),
                 },
                 ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                     markdown_heading: "release-checklist.md".to_owned(),
+                    files_entry: "release-checklist.md".to_owned(),
                 },
             ],
             &documents,
@@ -1260,10 +1350,12 @@ fn multi_get_markdown_preserves_qmd_uri_headings_for_explicit_qmd_target_lists()
                 ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     markdown_heading: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    files_entry: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                 },
                 ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                     markdown_heading: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    files_entry: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                 },
             ],
             &documents,
@@ -1294,6 +1386,7 @@ fn multi_get_markdown_preserves_terminal_newline_for_untruncated_sections() {
         &[ResolvedMultiGetTarget {
             slice_target: "qmd://sq-fixtures/root.md".to_owned(),
             markdown_heading: "root.md".to_owned(),
+            files_entry: "root.md".to_owned(),
         }],
         &documents,
     )
@@ -1312,6 +1405,27 @@ fn multi_get_markdown_preserves_terminal_newline_for_untruncated_sections() {
             "",
             "```",
         ]
+    );
+}
+
+#[test]
+fn multi_get_files_output_uses_resolved_file_entries() {
+    let output = render_multi_get_files(&[
+        ResolvedMultiGetTarget {
+            slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+            markdown_heading: "memory-notes.md".to_owned(),
+            files_entry: "memory-notes.md".to_owned(),
+        },
+        ResolvedMultiGetTarget {
+            slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+            markdown_heading: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+            files_entry: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+        },
+    ]);
+
+    assert_eq!(
+        output,
+        "memory-notes.md\nqmd://sq-fixtures/release-checklist.md"
     );
 }
 

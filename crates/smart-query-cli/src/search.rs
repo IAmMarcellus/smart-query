@@ -3,18 +3,32 @@ use std::{collections::BTreeSet, path::Path};
 use sha2::{Digest, Sha256};
 use smart_query_core::{RawHit, TextDocument};
 
+use crate::cli::SearchOutputFormat;
 use crate::{SearchHitOutput, formatting::PathFormatter};
 
-pub(crate) fn render_search_output(hits: &[SearchHitOutput], json: bool) -> Result<String, String> {
-    if json {
-        serde_json::to_string_pretty(hits).map_err(|error| error.to_string())
-    } else {
-        Ok(hits
+pub(crate) fn render_search_output(
+    hits: &[SearchHitOutput],
+    format: SearchOutputFormat,
+) -> Result<String, String> {
+    match format {
+        SearchOutputFormat::Json => {
+            serde_json::to_string_pretty(hits).map_err(|error| error.to_string())
+        }
+        SearchOutputFormat::Files => Ok(hits
+            .iter()
+            .map(render_search_hit_files)
+            .collect::<Vec<_>>()
+            .join("\n")),
+        SearchOutputFormat::Human => Ok(hits
             .iter()
             .map(render_search_hit_human)
             .collect::<Vec<_>>()
-            .join("\n\n"))
+            .join("\n\n")),
     }
+}
+
+fn render_search_hit_files(hit: &SearchHitOutput) -> String {
+    format!("{},{:.2},{}", hit.docid, hit.score, hit.file)
 }
 
 fn render_search_hit_human(hit: &SearchHitOutput) -> String {

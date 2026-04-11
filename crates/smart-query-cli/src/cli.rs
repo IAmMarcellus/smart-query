@@ -5,6 +5,20 @@ use smart_query_core::DEFAULT_SEARCH_LIMIT;
 
 pub(crate) const DEFAULT_JSON_SEARCH_LIMIT: usize = 20;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SearchOutputFormat {
+    Human,
+    Json,
+    Files,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MultiGetOutputFormat {
+    Json,
+    Markdown,
+    Files,
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "smart-query",
@@ -48,25 +62,47 @@ pub(crate) struct SearchArgs {
     #[arg(
         short = 'n',
         long,
-        help = "Max results (default 5, or 20 with --json to match qmd)."
+        help = "Max results (default 5, or 20 with --json/--files to match qmd)."
     )]
     pub(crate) limit: Option<usize>,
     #[arg(
         long,
+        conflicts_with = "files",
         help = "Emit structured JSON search output instead of the default human-readable result blocks."
     )]
     pub(crate) json: bool,
+    #[arg(
+        long,
+        conflicts_with = "json",
+        help = "Emit qmd-style CSV-like file rows instead of the default human-readable result blocks."
+    )]
+    pub(crate) files: bool,
     #[command(flatten)]
     pub(crate) corpus: CorpusArgs,
 }
 
 impl SearchArgs {
-    pub(crate) fn resolved_limit(&self) -> usize {
-        self.limit.unwrap_or(if self.json {
-            DEFAULT_JSON_SEARCH_LIMIT
+    pub(crate) fn output_format(&self) -> SearchOutputFormat {
+        if self.json {
+            SearchOutputFormat::Json
+        } else if self.files {
+            SearchOutputFormat::Files
         } else {
-            DEFAULT_SEARCH_LIMIT
-        })
+            SearchOutputFormat::Human
+        }
+    }
+
+    pub(crate) fn resolved_limit(&self) -> usize {
+        self.limit.unwrap_or(
+            if matches!(
+                self.output_format(),
+                SearchOutputFormat::Json | SearchOutputFormat::Files
+            ) {
+                DEFAULT_JSON_SEARCH_LIMIT
+            } else {
+                DEFAULT_SEARCH_LIMIT
+            },
+        )
     }
 }
 
@@ -86,10 +122,26 @@ pub(crate) struct MultiGetArgs {
     pub(crate) targets: Vec<String>,
     #[arg(short = 'l', long = "lines", default_value_t = 20)]
     pub(crate) lines: usize,
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["json", "files"])]
     pub(crate) md: bool,
+    #[arg(long, conflicts_with_all = ["md", "files"])]
+    pub(crate) json: bool,
+    #[arg(long, conflicts_with_all = ["md", "json"])]
+    pub(crate) files: bool,
     #[command(flatten)]
     pub(crate) corpus: CorpusArgs,
+}
+
+impl MultiGetArgs {
+    pub(crate) fn output_format(&self) -> MultiGetOutputFormat {
+        if self.md {
+            MultiGetOutputFormat::Markdown
+        } else if self.files {
+            MultiGetOutputFormat::Files
+        } else {
+            MultiGetOutputFormat::Json
+        }
+    }
 }
 
 #[derive(Debug, Args)]

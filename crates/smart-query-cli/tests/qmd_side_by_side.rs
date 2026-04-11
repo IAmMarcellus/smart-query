@@ -50,6 +50,12 @@ struct SearchScoreContract {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchFilesContract {
+    docid: String,
+    path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct CommandCapture {
     success: bool,
     stdout: String,
@@ -153,6 +159,47 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
     assert_eq!(
         parse_markdown_sections(&smart_query_output),
         parse_markdown_sections(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_files_matches_live_qmd_output() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "multi-get",
+            "--files",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "multi-get",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "--files",
+            "-l",
+            "4",
+        ],
+    )?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
     );
 
     Ok(())
@@ -980,6 +1027,49 @@ fn search_json_without_explicit_limit_matches_live_qmd_default_result_count() ->
 }
 
 #[test]
+fn search_files_without_explicit_limit_matches_live_qmd_default_result_count() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-default-limit")?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "default limit parity",
+            "--collection",
+            &harness.collection_name,
+            "--files",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "default limit parity",
+            &harness.collection_name,
+            "--files",
+        ],
+    )?;
+
+    let smart_query_rows = parse_search_files_output(&smart_query_output)?;
+    let qmd_rows = parse_search_files_output(&qmd_output)?;
+
+    assert_eq!(smart_query_rows.len(), 6);
+    assert_eq!(qmd_rows.len(), 6);
+    assert_eq!(smart_query_rows, qmd_rows);
+
+    Ok(())
+}
+
+#[test]
 fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -1013,6 +1103,46 @@ fn search_default_output_matches_live_qmd_score_percents() -> Result<(), String>
             );
         }
     }
+
+    Ok(())
+}
+
+#[test]
+fn search_files_matches_live_qmd_output() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--files",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--files",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_search_files_output(&smart_query_output)?,
+        parse_search_files_output(&qmd_output)?
+    );
 
     Ok(())
 }
@@ -1490,6 +1620,30 @@ fn normalize_output_lines(output: &str) -> Vec<String> {
     output
         .lines()
         .map(|line| line.trim_end().to_owned())
+        .collect()
+}
+
+fn parse_search_files_output(output: &str) -> Result<Vec<SearchFilesContract>, String> {
+    normalize_output_lines(output)
+        .into_iter()
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let mut parts = line.splitn(3, ',');
+            let docid = parts
+                .next()
+                .ok_or_else(|| format!("missing search files docid row: {line}"))?;
+            let _score = parts
+                .next()
+                .ok_or_else(|| format!("missing search files score row: {line}"))?;
+            let path = parts
+                .next()
+                .ok_or_else(|| format!("missing search files path row: {line}"))?;
+
+            Ok(SearchFilesContract {
+                docid: docid.to_owned(),
+                path: path.to_owned(),
+            })
+        })
         .collect()
 }
 

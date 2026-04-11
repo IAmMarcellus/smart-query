@@ -96,6 +96,7 @@ pub(crate) fn plan_multi_get_targets(
                     target,
                     single_explicit_qmd_target,
                 ),
+                files_entry: render_explicit_files_entry(&reference, single_explicit_qmd_target),
             });
             continue;
         }
@@ -115,6 +116,7 @@ pub(crate) fn plan_multi_get_targets(
             .map(|document| ResolvedMultiGetTarget {
                 slice_target: render_document_target(&reference, document, collection_name),
                 markdown_heading: render_markdown_heading(&reference, document, collection_name),
+                files_entry: render_files_entry(&reference, document, collection_name),
             })
             .collect::<Vec<_>>();
 
@@ -147,6 +149,7 @@ fn multi_get_glob_sort_key(target: &ResolvedMultiGetTarget) -> (usize, &str) {
 pub(crate) struct ResolvedMultiGetTarget {
     pub(crate) slice_target: String,
     pub(crate) markdown_heading: String,
+    pub(crate) files_entry: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -300,4 +303,35 @@ fn render_explicit_markdown_heading(
     } else {
         target.to_owned()
     }
+}
+
+fn render_files_entry(
+    reference: &ParsedTargetReference,
+    document: &TextDocument,
+    collection_name: Option<&str>,
+) -> String {
+    if reference.collection_name().is_some() || collection_name.is_some() {
+        document.collection_path().display().to_string()
+    } else {
+        document.path().display().to_string()
+    }
+}
+
+fn render_explicit_files_entry(
+    reference: &ParsedTargetReference,
+    single_explicit_qmd_target: bool,
+) -> String {
+    match reference.collection_name() {
+        Some(_) if single_explicit_qmd_target => reference.match_path().to_owned(),
+        Some(collection) => format!("qmd://{collection}/{}", reference.match_path()),
+        None => reference.match_path().to_owned(),
+    }
+}
+
+pub(crate) fn render_multi_get_files(targets: &[ResolvedMultiGetTarget]) -> String {
+    targets
+        .iter()
+        .map(|target| target.files_entry.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
 }

@@ -14,7 +14,7 @@ mod multi_get;
 mod search;
 mod status;
 
-use cli::{Cli, Commands, MultiGetArgs, SearchArgs};
+use cli::{Cli, Commands, MultiGetArgs, MultiGetOutputFormat, SearchArgs};
 use collection::{run_collection, run_update};
 use corpus::{load_corpus, resolve_record_path};
 use formatting::PathFormatter;
@@ -22,7 +22,7 @@ use get::run_get;
 use ls::run_ls;
 use multi_get::{
     collect_missing_multi_get_targets, collection_name_from_targets, expand_multi_get_targets,
-    plan_multi_get_targets, render_multi_get_markdown,
+    plan_multi_get_targets, render_multi_get_files, render_multi_get_markdown,
 };
 use search::{build_search_hit_output, render_search_output};
 use status::run_status;
@@ -69,7 +69,7 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
         .map(|hit| build_search_hit_output(hit, &query, &loaded.documents, &path_formatter))
         .collect::<Result<Vec<_>, _>>()?;
 
-    println!("{}", render_search_output(&hits, args.json)?);
+    println!("{}", render_search_output(&hits, args.output_format())?);
     Ok(())
 }
 
@@ -118,21 +118,27 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         .collect::<smart_query_core::Result<Vec<_>>>()
         .map_err(|error| error.to_string())?;
 
-    if args.md {
-        println!(
-            "{}",
-            render_multi_get_markdown(&raw_slices, &targets, &loaded.documents)?
-        );
-    } else {
-        let slices = raw_slices
-            .into_iter()
-            .map(|slice| path_formatter.rewrite_slice(slice))
-            .collect::<Vec<_>>();
+    match args.output_format() {
+        MultiGetOutputFormat::Markdown => {
+            println!(
+                "{}",
+                render_multi_get_markdown(&raw_slices, &targets, &loaded.documents)?
+            );
+        }
+        MultiGetOutputFormat::Files => {
+            println!("{}", render_multi_get_files(&targets));
+        }
+        MultiGetOutputFormat::Json => {
+            let slices = raw_slices
+                .into_iter()
+                .map(|slice| path_formatter.rewrite_slice(slice))
+                .collect::<Vec<_>>();
 
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&slices).map_err(|error| error.to_string())?
-        );
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&slices).map_err(|error| error.to_string())?
+            );
+        }
     }
 
     for target in missing_explicit_targets {

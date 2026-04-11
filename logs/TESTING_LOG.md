@@ -298,3 +298,8 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **167** lines, `crates/smart-query-cli/src/tests.rs` is **1918** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **1665** lines.
   - Fresh parity finding unchanged but now re-verified serially: qmd still exposes the broader `search` and `multi-get` help surface plus `bench`, while smart-query still lacks a project-native benchmark harness or `benches/` tree.
   - Focused review finding: no smaller contained correctness fix looked safer than preserving the current green baseline, so this lane recorded the rerun evidence and kept the remaining help-surface and benchmark gaps explicit instead of forcing churn.
+- Testing/review follow-up (2026-04-11 17:10 UTC):
+  - Re-ran `cargo test -p smart-query-core --quiet` plus full `make check` after the new output-format parity slice; all passed.
+  - The verified workspace baseline is now **110 passing tests overall** (`50` CLI/unit, `30` live qmd side-by-side, `30` core).
+  - The new covered surface now includes live-qmd `search --files` contracts, no-`-n` `search --files` default-result-count parity on the six-document corpus, and `multi-get --files` output rows, while explicit `multi-get --json` is now a first-class runnable flag on the smart-query side.
+  - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **173** lines, `crates/smart-query-cli/src/tests.rs` is **2032** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **1819** lines.
