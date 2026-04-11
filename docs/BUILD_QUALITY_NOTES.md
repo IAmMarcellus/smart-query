@@ -25,8 +25,9 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-11 review findings
-- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, and a fresh repo search for `benches`; all passed again on this host, and the repo still has no project-native benchmark harness.
+- Re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, `cargo run -q -p smart-query-cli -- search --help`, `cargo run -q -p smart-query-cli -- multi-get --help`, and a fresh repo search for `benches`; all passed again on this host, and the repo still has no project-native benchmark harness.
 - The current verified baseline is **100 passing tests overall** (`46` CLI/unit, `25` live qmd side-by-side, `29` core), and the widened parity surface stayed stable through those reruns while the live-qmd `search` score envelope stayed green on this host.
+- One small contained CLI-surface fix landed cleanly in the same green run: runnable `search` now accepts qmd-like `-n`, and corpus-backed commands now accept qmd-like `-c`.
 - The newest evidence-only expansion kept retrieval behavior unchanged while widening the live-qmd `search` surface to **38** expanded-corpus exact-hit checks, **33** expanded-corpus score probes, and **12** nested-path exact-hit checks.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
@@ -38,6 +39,8 @@ This file stores implementation guidance, quality notes, and review findings for
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
   - the current host-local live-qmd score-variance notes are explicit now: `qmd evidence` and `aggregate registry health` at `0.01`, `path and line mapping` at `0.03`, `memory` at `0.04`, `ship cargo workspace` and `cargo workspace scaffold` at `0.02`, plus original-fixture `line mapping` at `0.02` / `2` score-percent points
   - `SearchMode` no longer silently falls through on the lexical path because `lexical_search` now rejects unsupported modes explicitly, but the enum still advertises future retrieval paths that do not exist yet
+  - help-surface parity is still materially incomplete even after the small `-n` / `-c` fix: qmd `search` still exposes `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--files/--json/--csv/--md/--xml`, `-C/--candidate-limit`, `--no-rerank`, and a default limit of `5`, while smart-query `search` still exposes only `-n/--limit`, `--json`, `-c/--collection`, and `--corpus-root` with a default limit of `10`
+  - `multi-get` help-surface parity is also still partial: qmd exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`, while smart-query still only exposes default JSON plus `--md`
   - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
   - `expand_multi_get_targets` now preserves comma strings as a single pattern whenever any segment is a glob, which is the right compatibility boundary because live qmd treats `multi-get` as one `<pattern>` surface rather than a general comma-split parser for mixed glob and explicit target lists
   - single missing explicit qmd targets now no-match while mixed existing-plus-missing explicit target lists preserve valid Markdown output plus qmd-like missing-file stderr, which is the right compatibility boundary because it matches live qmd without discarding retrievable documents
@@ -49,6 +52,7 @@ This file stores implementation guidance, quality notes, and review findings for
   - only split `src/tests.rs` further if future CLI unit growth makes review meaningfully worse
   - keep prioritizing broader parity evidence over structural churn unless a smaller contained correctness bug becomes safer to land
   - keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently masquerade as lexical `search`
+  - treat the remaining qmd help-surface drift as explicit product debt, not as undocumented rough edges; if the flags are intentionally deferred, keep that documented next to the parity tracker
   - keep the shared qmd-like literal-separator glob matcher in place so single `*` stays segment-local across collection and `multi-get` paths
   - keep the new mixed-glob-plus-explicit comma-target no-match behavior green, because that fix removed a subtle smart-query-only expansion path from a qmd compatibility surface
   - keep the new single-missing-explicit-target no-match behavior and mixed existing-plus-missing explicit-target partial-output behavior green, because those fixes now align missing-target handling with live qmd on the runnable Markdown path

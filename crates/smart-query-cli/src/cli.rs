@@ -35,14 +35,14 @@ pub(crate) enum Commands {
 pub(crate) struct CorpusArgs {
     #[arg(long, default_value = "fixtures/corpus")]
     pub(crate) corpus_root: PathBuf,
-    #[arg(long)]
+    #[arg(short = 'c', long)]
     pub(crate) collection: Option<String>,
 }
 
 #[derive(Debug, Args)]
 pub(crate) struct SearchArgs {
     pub(crate) query: String,
-    #[arg(short, long, default_value_t = 10)]
+    #[arg(short = 'n', long, default_value_t = 10)]
     pub(crate) limit: usize,
     #[arg(
         long,

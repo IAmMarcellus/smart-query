@@ -14,6 +14,7 @@
    - Keep the new shared `ParsedTargetReference` path green so core `get` and CLI `multi-get` no longer drift on qmd target parsing or line-suffixed target semantics.
    - Keep the new shared qmd-like glob matcher green so registered collection globs and `multi-get` target expansion both treat single `*` as segment-local instead of crossing directory separators.
    - Treat repeated positional `multi-get` args as extra smart-query behavior until or unless the CLI is narrowed to qmd's documented single-`<pattern>` contract.
+   - Keep the new qmd-like `-n` and `-c` aliases green on the runnable subset, then decide how much more qmd help-surface parity belongs in the near-term bar: `search` still lacks `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--files/--csv/--md/--xml`, `-C/--candidate-limit`, and `--no-rerank`, still defaults to `10` results instead of qmd's `5`, and `multi-get` still lacks `--max-bytes` plus `--csv/--xml/--files`.
    - Add broader target-shape and path-formatting coverage beyond the original fixture, four-file expanded corpus, dedicated multi-get path-shape corpus, nested single-explicit-target coverage, and nested recursive-glob corpus.
    - Keep the mixed-corpus collection-loading regression green so registered `*.md` collections still skip ignored binary files safely.
    - Decide the next ingestion and chunking boundary before widening the corpus much further.

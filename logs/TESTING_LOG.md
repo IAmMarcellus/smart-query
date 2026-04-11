@@ -279,3 +279,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Re-ran `cargo test -p smart-query-cli --bin smart-query --quiet`, `cargo test -p smart-query-core --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, and full `make check`; all passed on this host.
   - The verified workspace baseline is now 100 passing tests overall (`46` CLI/unit, `25` live qmd side-by-side, `29` core).
   - Fresh parity finding: the live-qmd `search` suite is green again on this host after the rebaseline, with honest host-local tolerances now documented for `qmd evidence` (`0.01`), `aggregate registry health` (`0.01`), `memory` (`0.04`), `path and line mapping` (`0.03`), `ship cargo workspace` (`0.02`), `cargo workspace scaffold` (`0.02`), and original-fixture `line mapping` (`0.02` / `2` score-percent points).
+- Testing/review follow-up (2026-04-11 14:22 UTC):
+  - Re-read the required project memory/status/parity docs, then re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, `qmd --help`, `cargo run -q -p smart-query-cli -- search --help`, `cargo run -q -p smart-query-cli -- multi-get --help`, and a fresh repo search for `benches`; all passed.
+  - The verified workspace baseline remains 100 passing tests overall (`46` CLI/unit, `25` live qmd side-by-side, `29` core).
+  - Small contained parity fix landed cleanly in the same green run: smart-query `search` now accepts qmd-like `-n`, and corpus-backed commands now accept qmd-like `-c`.
+  - Fresh help-surface parity findings:
+    - qmd `search` still exposes `--all`, `--min-score`, `--full`, `--line-numbers`, `--explain`, `--files/--json/--csv/--md/--xml`, `-C/--candidate-limit`, `--no-rerank`, and a default limit of `5`; smart-query `search` still defaults to `10` and only exposes `-n/--limit`, `--json`, `-c/--collection`, and `--corpus-root`.
+    - qmd `multi-get` still exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`; smart-query `multi-get` still only exposes default JSON plus `--md`.
+    - qmd still advertises `bench`, and smart-query still has no in-repo benchmark harness or `benches/` tree.
