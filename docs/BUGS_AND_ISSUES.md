@@ -16,9 +16,9 @@
 
 - **Issue**: Project memory/state drifted from the actual verified test baseline.
   - **Impact**: Review lanes could understate the real validation surface and leave future parity decisions anchored to stale counts.
-  - **Evidence**: Re-running `cargo test --workspace --quiet`, the standalone `qmd_side_by_side` suite, and `make check` on 2026-04-11 confirmed the real current baseline is 78 tests overall (`37 + 17 + 24`), while several memory/status/parity notes still claimed 77 (`37 + 17 + 23`).
+  - **Evidence**: This drift showed up multiple times during the 2026-04-11 widening passes as the verified baseline moved from 78 to 83 and then to 88 tests overall (`41 + 21 + 26`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind.
   - **Status**: resolved
-  - **Next action**: keep markdown memory plus `state/project_state.json` aligned whenever the verified baseline changes.
+  - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline changes.
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.

@@ -224,3 +224,14 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Landed one small contained core-API honesty fix: `smart-query-core::lexical_search` now rejects unsupported `SearchMode` values explicitly via `SmartQueryError::UnsupportedSearchMode` instead of silently treating `Query` or `Vsearch` requests like plain lexical `search`.
   - Added `retrieval::tests::lexical_search_rejects_non_search_modes` to keep that behavior locked.
   - Fresh parity finding unchanged: local `qmd --help` still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree, so there was still no project-native benchmark run to execute.
+- Testing/review follow-up (08:51 UTC):
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `cargo test --workspace --quiet`, and `make check`; all passed.
+  - The verified workspace baseline moved to 83 passing tests overall (`39` CLI/unit, `19` live qmd side-by-side, `25` core) with the widened expanded-corpus `search` hit-contract harness now locking twenty-nine queries instead of fifteen.
+  - Fresh parity finding: `path and line mapping` is now an explicit host-local `0.01` score-tolerance case because fresh reruns on this host landed live qmd at `0.84` while smart-query stayed at `0.83`.
+  - Benchmark note unchanged: qmd still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.
+- Testing/review follow-up (09:15 UTC):
+  - Re-ran `cargo test --workspace --quiet` and full `make check`; both passed after the qmd-glob parity fix.
+  - The verified workspace baseline is now 88 passing tests overall (`41` CLI/unit, `21` live qmd side-by-side, `26` core).
+  - Landed one small contained compatibility fix with broad impact: shared qmd-like glob matching now treats single `*` path segments as segment-local, and the same matcher now backs collection scans, collection-backed CLI loads, and `multi-get` target expansion.
+  - Added dedicated live-qmd `multi-get --md` parity coverage for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` on the new `fixtures/corpus-multi-get-paths` corpus.
+  - Benchmark note unchanged: qmd still exposes `bench`, while smart-query still has no in-repo benchmark harness or `benches/` tree.

@@ -115,6 +115,11 @@
 - smart-query should therefore only preserve qmd URI headings for explicit qmd target lists, while single explicit qmd targets should render the same bare collection-relative heading qmd shows.
 - This keeps the human Markdown path closer to real qmd behavior without weakening raw target resolution or line/path trust.
 
+## 2026-04-11 — qmd-like single `*` glob segments should stay segment-local across the whole runnable path
+- qmd-like glob matching should treat single `*` path segments as segment-local instead of letting them cross directory separators.
+- The same matcher semantics should apply consistently in collection scans, collection-backed loads, and `multi-get` target expansion.
+- This keeps collection scope and batch-fetch behavior aligned with live qmd and avoids path-shape overmatches that would weaken trust.
+
 ## 2026-04-10 — qmd-like phrase scoring should de-emphasize filler connector terms and compact late-start phrases
 - Broader live-qmd phrase probes now show that treating connector terms like `and`, `the`, and `by` as full-weight score evidence keeps some expanded-corpus phrase scores artificially high.
 - qmd-like score estimation should therefore drop those filler terms when real query terms remain, strengthen penalties when broader 3+ term phrases include multiple non-rare terms, and penalize compact short-line rare phrases when the evidence starts late or is spread out.
