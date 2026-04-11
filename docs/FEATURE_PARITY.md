@@ -10,6 +10,7 @@ Legend:
 ## Evidence gathered on 2026-04-11
 - Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` after widening live-qmd `search` hit-contract coverage again; all verification passed again on this host, and a fresh repo scan still found no project-native benchmark harness.
 - The verified green baseline is still **122 passing tests overall** (`54` CLI/unit, `38` live qmd side-by-side, `30` core), and the current serial reruns kept both the live-qmd `search` score envelope and the widened search-evidence surface green on this host.
+- One more small contained compatibility-hardening refactor landed cleanly this pass: simple plural canonicalization plus filler-term handling now live in shared `smart-query-core::query` helpers that both lexical retrieval and CLI score/rendering code reuse, which reduces future parity drift without changing the green behavior baseline.
 - The latest builder slice widened hit-contract evidence instead of changing retrieval behavior: the live harness now locks another ten expanded-corpus phrases and nine nested-path/path-formatting phrases without tightening the score model carelessly. Earlier `search --all` / `--min-score` / `--line-numbers` behavior and the accepted `-C/--candidate-limit` plus `--no-rerank` compatibility shims stayed green without changing the underlying lexical ranking rules.
 - The production CLI file is no longer the main structural parity risk:
   - `crates/smart-query-cli/src/main.rs` is now **210 lines**
@@ -52,6 +53,7 @@ Legend:
 - One more small contained compatibility fix landed this pass too: shared qmd-like glob matching now uses literal-separator semantics, which closes the old overmatch where `nested/*.md` or `*/*.md` incorrectly included deeper descendants.
 - One more small contained search-ordering fix landed this pass too: equal-score exact-form documents on the same evidence line now fall back to document-level exact query-token occurrence counts before path order, which closes the nested-path `remain stable` drift without regressing the earlier `path formatting` case.
 - One more small contained search-coverage fix landed this pass too: multi-term lexical search now requires one document to cover the full filtered query before any hit survives, while still letting that coverage accumulate across lines inside a document, which closes the expanded-corpus `mapping freeze` / `demos registry` / `evidence search` family of mismatches without regressing real within-document matches.
+- One more small contained maintainability fix landed this pass too: shared query canonicalization and filler-term detection now live in core instead of being duplicated between `smart-query-core::retrieval` and `smart-query-cli::search`, so qmd-facing retrieval and qmd-like CLI score estimation now share one normalization boundary.
 - Architecture review follow-through this pass keeps the same practical guidance:
   - keep `main.rs` thin
   - only split `src/tests.rs` further if future CLI unit growth makes review materially worse

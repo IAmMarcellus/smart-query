@@ -31,6 +31,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
+  - shared query canonicalization and filler-term helpers now live in `smart-query-core::query` and are reused by both lexical retrieval and CLI score/rendering code
   - `crates/smart-query-cli/src/main.rs` is down to **210 lines** and is now mostly thin command orchestration
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2161 lines**
   - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2278 lines**
@@ -43,6 +44,7 @@ This file stores implementation guidance, quality notes, and review findings for
   - `multi-get` help-surface parity is also still partial: qmd exposes `--max-bytes` plus `--json/--csv/--md/--xml/--files`, while smart-query now exposes default JSON plus explicit `--json`, `--md`, and `--files`
   - fresh serial help-surface reruns on this host confirmed those gaps directly against live `qmd search --help` / `qmd multi-get --help` output instead of only inferring them from earlier notes
   - qmd-like glob semantics now live in one shared matcher with literal-separator behavior, which is the right boundary because collection scans, collection-backed loads, and `multi-get` target expansion were starting to drift on segment-shaped globs
+  - query normalization is now shared at the core boundary too, which is the right move because plural canonicalization and filler-term handling were starting to exist in both the retrieval path and the qmd-like CLI score/display path
   - `expand_multi_get_targets` now preserves comma strings as a single pattern whenever any segment is a glob, which is the right compatibility boundary because live qmd treats `multi-get` as one `<pattern>` surface rather than a general comma-split parser for mixed glob and explicit target lists
   - single missing explicit qmd targets now no-match while mixed existing-plus-missing explicit target lists preserve valid Markdown output plus qmd-like missing-file stderr, which is the right compatibility boundary because it matches live qmd without discarding retrievable documents
   - `compare_document_hits` now uses document-level exact query-token occurrence counts only as the last fallback for equal-score exact-form documents, which is the right narrow boundary because it closes the nested-path `remain stable` drift without regressing `path formatting`

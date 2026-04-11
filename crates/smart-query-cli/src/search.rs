@@ -2,7 +2,9 @@ use std::{collections::BTreeSet, path::Path};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use smart_query_core::{HitDisplayAnchor, RawHit, TextDocument};
+use smart_query_core::{HitDisplayAnchor, RawHit, TextDocument, is_search_filler_term};
+
+pub(crate) use smart_query_core::canonicalize_search_term;
 
 use crate::cli::SearchOutputFormat;
 use crate::{SearchHitOutput, formatting::PathFormatter};
@@ -603,7 +605,7 @@ fn deduped_display_terms(input: &str) -> Vec<String> {
 }
 
 fn is_score_filler_term(term: &str) -> bool {
-    matches!(term, "and" | "the" | "by" | "for")
+    is_search_filler_term(term)
 }
 
 fn display_tokens(input: &str) -> Vec<String> {
@@ -619,20 +621,6 @@ fn raw_display_tokens(input: &str) -> Vec<String> {
         .filter(|term| !term.is_empty())
         .map(|term| term.to_lowercase())
         .collect()
-}
-
-pub(crate) fn canonicalize_search_term(term: &str) -> String {
-    if term.len() > 3 && term.ends_with("ies") {
-        format!("{}y", &term[..term.len() - 3])
-    } else if term.len() > 3
-        && term.ends_with('s')
-        && !term.ends_with("ss")
-        && !term.ends_with("us")
-    {
-        term[..term.len() - 1].to_owned()
-    } else {
-        term.to_owned()
-    }
 }
 
 fn render_search_snippet(document: &TextDocument, best_line: usize) -> String {

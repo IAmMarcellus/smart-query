@@ -55,9 +55,30 @@ impl SearchRequest {
     }
 }
 
+pub fn canonicalize_search_term(term: &str) -> String {
+    if term.len() > 3 && term.ends_with("ies") {
+        format!("{}y", &term[..term.len() - 3])
+    } else if term.len() > 3
+        && term.ends_with('s')
+        && !term.ends_with("ss")
+        && !term.ends_with("us")
+    {
+        term[..term.len() - 1].to_owned()
+    } else {
+        term.to_owned()
+    }
+}
+
+pub fn is_search_filler_term(term: &str) -> bool {
+    matches!(term, "and" | "the" | "by" | "for")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DEFAULT_SEARCH_LIMIT, SearchMode, SearchRequest};
+    use super::{
+        DEFAULT_SEARCH_LIMIT, SearchMode, SearchRequest, canonicalize_search_term,
+        is_search_filler_term,
+    };
 
     #[test]
     fn search_requests_default_to_qmd_result_limit() {
@@ -65,5 +86,19 @@ mod tests {
 
         assert_eq!(request.limit, DEFAULT_SEARCH_LIMIT);
         assert_eq!(request.limit, 5);
+    }
+
+    #[test]
+    fn canonicalization_preserves_non_plural_us_endings() {
+        assert_eq!(canonicalize_search_term("corpus"), "corpus");
+        assert_eq!(canonicalize_search_term("status"), "status");
+        assert_eq!(canonicalize_search_term("summaries"), "summary");
+    }
+
+    #[test]
+    fn filler_term_detection_matches_qmd_compatibility_rules() {
+        assert!(is_search_filler_term("and"));
+        assert!(is_search_filler_term("for"));
+        assert!(!is_search_filler_term("memory"));
     }
 }

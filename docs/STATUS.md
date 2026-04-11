@@ -7,6 +7,7 @@
   - the newest nested-path locks cover phrases like `path formatting survive`, `qmd style migration`, `snippet anchors remain stable`, `nested path formatting visible`, `direct hits remain stable`, `deeper matches remain stable`, `deeper matches path order`, `visible in qmd collection uris`, and `earlier matching lines path order`
   - the score-sensitive broader phrases stay honestly outside the named tolerance list for now; this slice broadened hit evidence, not second-decimal claims
 - The current verified workspace baseline is **122 passing tests overall** (`54` CLI/unit, `38` live qmd side-by-side, `30` core) after re-running the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` on this host.
+- The latest testing/review pass kept that 122-test baseline green after a small contained maintainability fix: plural-query canonicalization plus filler-term handling now live in shared `smart-query-core::query` helpers that both lexical retrieval and CLI score/rendering code reuse, which lowers future parity-drift risk without changing the current runnable behavior surface.
 - The latest builder slice changed only live evidence, not the ranking model, and the follow-through memory pass reconciled the durable docs/state slice to the widened evidence counts and the actual **2278-line** live-qmd harness.
 - The latest verification is green:
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
@@ -66,6 +67,7 @@
 2. Broaden non-search parity evidence beyond the newly locked original-fixture, expanded-corpus, and nested-path `search --files` plus human-default `search` cases, the new `search --all`, `search --min-score`, and `search --line-numbers` paths, explicit `multi-get --json`, `multi-get --files`, segment-glob, single-wildcard-directory, single-missing-explicit-target, and mixed-existing-plus-missing explicit-target cases, and keep the remaining runnable search/multi-get help-surface gaps explicit work rather than implied debt.
 3. Keep the qmd-like literal-separator glob behavior, the refreshed score tolerances, and the registry/lifecycle contracts honest while parity coverage expands.
 4. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
+5. Keep search normalization logic shared at the core boundary so retrieval behavior and qmd-like displayed score behavior cannot drift on plural/filler-term handling.
 
 ## Blocked / watch
 - No immediate toolchain blocker remains.

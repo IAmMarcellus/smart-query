@@ -2,7 +2,7 @@ use std::{cmp::Ordering, collections::BTreeSet};
 
 use crate::{
     DocumentSlice, HitDisplayAnchor, HitSource, RawHit, Result, SearchMode, SearchRequest,
-    SmartQueryError, TextDocument,
+    SmartQueryError, TextDocument, canonicalize_search_term, is_search_filler_term,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -337,10 +337,6 @@ fn filter_search_query_terms(terms: &[QueryTerm]) -> Vec<QueryTerm> {
     }
 }
 
-fn is_search_filler_term(term: &str) -> bool {
-    matches!(term, "and" | "the" | "by" | "for")
-}
-
 fn document_body_start_line(document: &TextDocument) -> Result<usize> {
     let first_line = document.line_text(1)?;
     let search_start = if first_line.trim_start().starts_with('#') {
@@ -382,20 +378,6 @@ fn normalized_terms(input: &str) -> Vec<String> {
         .filter(|term| !term.is_empty())
         .map(|term| canonicalize_search_term(&term.to_lowercase()))
         .collect()
-}
-
-fn canonicalize_search_term(term: &str) -> String {
-    if term.len() > 3 && term.ends_with("ies") {
-        format!("{}y", &term[..term.len() - 3])
-    } else if term.len() > 3
-        && term.ends_with('s')
-        && !term.ends_with("ss")
-        && !term.ends_with("us")
-    {
-        term[..term.len() - 1].to_owned()
-    } else {
-        term.to_owned()
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

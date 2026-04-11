@@ -56,6 +56,12 @@
   - **Status**: resolved
   - **Next action**: keep the shared parser path green while widening broader `multi-get --md` target-shape and path-formatting evidence.
 
+- **Issue**: Search query normalization logic was duplicated between core retrieval and CLI score estimation.
+  - **Impact**: Plural canonicalization and filler-term handling could quietly drift between actual retrieval behavior and qmd-like displayed score behavior, which would make future parity regressions harder to reason about.
+  - **Evidence**: Resolved on 2026-04-11 by moving `canonicalize_search_term` and `is_search_filler_term` into shared `smart-query-core::query` helpers, re-exporting them through `smart-query-core`, reusing them from `smart-query-core::retrieval` and `smart-query-cli::search`, and adding focused `query` tests for the shared boundary.
+  - **Status**: resolved
+  - **Next action**: keep search normalization rules shared at the core boundary while broader search parity coverage expands.
+
 - **Issue**: Repeated positional `multi-get` args are still a smart-query-only CLI behavior.
   - **Impact**: Unsupported invocations can still diverge from qmd even when the underlying pattern semantics are now closer on the canonical single-string path.
   - **Evidence**: Fresh 2026-04-11 live-qmd review reconfirmed `qmd --help` documents `qmd multi-get <pattern>` as a single-pattern surface. Manual probes on this host showed qmd does not treat repeated positional args as a parity-backed list contract, while smart-query still accepts `Vec<String>` targets as an extra convenience path.
