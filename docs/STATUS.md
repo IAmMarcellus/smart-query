@@ -5,11 +5,11 @@
 - The production CLI file is no longer the main maintainability hotspot:
   - `crates/smart-query-cli/src/main.rs` is now **145 lines**
   - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **1661 lines**
-  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1361 lines**
+  - the separate live-qmd integration harness remains in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **1375 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `get`, `ls`, `multi-get --md`, and `status`
   - **19** live qmd side-by-side tests
-  - **15** expanded-corpus `search` hit-contract queries
+  - **29** expanded-corpus `search` hit-contract queries
   - **29** expanded-corpus score probes
   - **5** nested-path `search` hit-contract queries
   - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
@@ -29,7 +29,7 @@
   - simple plural canonicalization with non-plural `-us` preservation
   - canonical-only document-start fallback snippets
   - filler-connector-aware body-start fallback when no line covers the full original phrase
-  - explicit host-local score-variance tolerances for `qmd evidence` (`0.01`) and `memory` (`0.02`)
+  - explicit host-local score-variance tolerances for `qmd evidence` (`0.01`), `path and line mapping` (`0.01`), and `memory` (`0.02`)
 
 ## Current focus
 1. Broaden `search` parity evidence beyond the currently locked original, expanded-corpus, and nested-path corpora.
@@ -43,7 +43,7 @@
 - `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
 - Live qmd still exposes `bench`, but smart-query still has no project-native benchmark harness or `benches/` tree.
 - `SearchMode` no longer silently falls through on the lexical path, but the enum still advertises future `query` and `vsearch` modes that do not have runnable retrieval implementations yet.
-- The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence` and `memory`.
+- The remaining score-only watch cases are smaller probes like `health` and `matter`, plus the explicitly documented host-local variance cases on `qmd evidence`, `path and line mapping`, and `memory`.
 - The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, where qmd uses a bare collection-relative heading instead of echoing the full qmd URI, and mixed root-plus-nested explicit qmd target-list behavior, where qmd keeps full URI headings and the caller-supplied target order.
 
 ## Next useful milestone

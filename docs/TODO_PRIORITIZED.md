@@ -2,9 +2,9 @@
 
 ## NOW
 1. **Broaden `search` parity evidence beyond the locked baseline**
-   - Keep the live qmd side-by-side harness green across the fifteen expanded-corpus hit-contract queries, the twenty-nine score probes, and the five-query nested-path hit-contract corpus.
+   - Keep the live qmd side-by-side harness green across the twenty-nine expanded-corpus hit-contract queries, the twenty-nine score probes, and the five-query nested-path hit-contract corpus.
    - Add broader ordering, snippet-selection, and path-formatting cases beyond the current locked original, expanded, and nested-path corpora.
-   - The previously named score-watch queries `aggregate registry health`, `snapshot drift`, and `path and line mapping` are now exact on the expanded corpus, while `qmd evidence` currently needs an explicit `0.01` tolerance on this host because live qmd flips between `0.88` and `0.89` across harness contexts; decide whether the remaining smaller score-only drifts such as `health` and `matter` need more calibration or only documentation, while keeping `memory` at its explicit `0.02` host-local tolerance until fresh qmd evidence stabilizes.
+   - The previously named score-watch queries `aggregate registry health` and `snapshot drift` are now exact on the expanded corpus, while `qmd evidence` and `path and line mapping` both currently need explicit `0.01` host-local tolerances because live qmd can still wobble by a hundredth across harness contexts on this host; decide whether the remaining smaller score-only drifts such as `health` and `matter` need more calibration or only documentation, while keeping `memory` at its explicit `0.02` host-local tolerance until fresh qmd evidence stabilizes.
    - Keep the new process-wide qmd-suite lock in place, and do not re-tighten the expanded-corpus `memory` probe below `0.02` unless fresh local qmd evidence shows the current `0.81`/`0.83` host wobble is gone.
    - Preserve the current search guardrails while coverage widens: best-hit-per-document collapse, strongest-query-coverage filtering, earlier-line-before-path tie-breaking, shallower-path-before-lexical-path tie-breaking when score and line ties hold, exact-form-over-canonical-only line selection within a document, plural canonicalization, canonical-only fallback snippets, filler-connector-aware body-start fallback when no line covers the full original phrase, and the tightened score heuristic.
 
@@ -24,7 +24,7 @@
 4. **Keep the CLI maintainability gains honest**
    - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is down to 145 lines.
    - The remaining production `main.rs` surface is mostly thin command dispatch and orchestration, so it is no longer the primary structural risk.
-   - The extracted CLI unit-test surface is now isolated at 1661 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1361-line integration harness.
+   - The extracted CLI unit-test surface is now isolated at 1661 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 1375-line integration harness.
    - Keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently reuse the lexical `search` path.
    - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth makes a command-area split inside `src/tests.rs` worthwhile.
 
