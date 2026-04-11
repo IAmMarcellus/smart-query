@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-filler-term-aware-and-compact-line-aware-phrase-scoring-aggregate-registry-health-status-summary-glob-safe-collection-loading-line-suffixed-multi-get-glob-no-match-parity-explicit-qmd-uri-heading-parity-explicit-line-target-missing-file-parity-and-recursive-multi-get-ordering-parity
+- current_stage: fixture-backed-lexical-slice-with-best-hit-per-document-search-filtering-expanded-corpus-qmd-search-harness-snippet-ordering-plural-query-canonical-fallback-snippet-parity-score-tolerance-coverage-filler-term-aware-and-compact-line-aware-phrase-scoring-aggregate-registry-health-status-summary-glob-safe-collection-loading-line-suffixed-multi-get-glob-no-match-parity-explicit-qmd-uri-heading-parity-explicit-line-target-missing-file-parity-recursive-multi-get-ordering-parity-and-initial-cli-module-split
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -56,6 +56,8 @@
   - Expanded-corpus `multi-get --md` parity now also keeps explicit qmd URI list headings as `qmd://...` blocks when qmd does, and explicit line-suffixed qmd URI lists now match qmd's rc-0 `File not found: ...` stderr contract instead of returning smart-query-only slices.
   - Recursive `multi-get --md` globs like `qmd://<collection>/**/*.md` should now follow qmd's shallower-path-first ordering on nested paths, and untruncated fenced Markdown blocks should preserve the terminal source newline so full-document nested sections no longer drift.
   - The short-intro bigram penalty now needs to stay aligned with live qmd's current `cell wants` score at `0.86`, because the expanded-corpus score-tolerance harness regressed when that shape slipped back to `0.84`.
+  - A first CLI maintainability split is now in place: clap args live in `cli.rs`, path/size helpers live in `formatting.rs`, search rendering plus qmd-like score helpers live in `search.rs`, and multi-get target and Markdown helpers live in `multi_get.rs`.
+  - The remaining `smart-query-cli/src/main.rs` work is primarily command wiring plus `get` / `ls` / `status` / collection-update orchestration, so the next safe refactor step is to keep extracting handlers without changing the green parity surface.
 - decisions:
   - Project name is `smart-query`.
   - smart-query is implemented in Rust.
@@ -85,6 +87,7 @@
   - Line-suffixed `multi-get` globs should follow qmd's no-match semantics instead of preserving a smart-query-only batch line-target expansion.
   - Explicit qmd URI lists in `multi-get --md` should preserve qmd's heading style, and explicit line-suffixed qmd URI lists should preserve qmd's missing-file behavior instead of inventing smart-query-only slice semantics.
   - Recursive `multi-get --md` glob expansion should preserve qmd's nested path ordering and terminal-newline formatting instead of using smart-query-only lexical ordering or trimmed full-document fenced blocks.
+  - The CLI hotspot should be reduced incrementally through small verified module extractions instead of waiting for a single large rewrite.
 - artifacts_written:
   - Cargo.toml
   - Cargo.lock
@@ -101,6 +104,10 @@
   - crates/smart-query-core/src/retrieval.rs
   - crates/smart-query-cli/Cargo.toml
   - crates/smart-query-cli/src/main.rs
+  - crates/smart-query-cli/src/cli.rs
+  - crates/smart-query-cli/src/formatting.rs
+  - crates/smart-query-cli/src/search.rs
+  - crates/smart-query-cli/src/multi_get.rs
   - fixtures/corpus/memory-notes.md
   - fixtures/corpus/release-checklist.md
   - fixtures/queries/smoke-queries.json
@@ -124,12 +131,12 @@
   - state/project_state.json
 - blockers:
   - none immediate
-- next_command: "cargo test -p smart-query-cli --test qmd_side_by_side multi_get_recursive_glob_matches_live_qmd_key_contracts -- --nocapture && cargo test -p smart-query-cli --test qmd_side_by_side search_expanded_corpus_scores_stay_within_live_qmd_tolerance -- --nocapture && make check"
+- next_command: "cargo test --workspace --quiet && make check"
 - bus_last_seq: none
 - bus_last_event_type: none
 
 ## Deliverable
-Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata, selected-collection freshness checks, whole-registry per-collection freshness/error rendering, a top-level aggregate registry-health summary in human and `--json` status output, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, new best-hit-per-document plus strongest-query-coverage filtering on the runnable lexical slice, simple plural-query canonicalization on the runnable lexical slice, canonical-only fallback-snippet anchoring on the runnable lexical slice, filler-term-aware, mixed-frequency-aware, filler-bridge-aware, and compact-line-aware qmd-like phrase scoring on the runnable lexical slice, qmd-like no-match behavior for line-suffixed `multi-get` globs, expanded-corpus `multi-get --md` parity for globbed targets plus explicit qmd URI list headings and explicit line-target missing-file behavior, the expanded-corpus `snippet` ordering case fixed via earlier-line tie-breaking, the explicit expanded-corpus `registries` miss fixed via plural-query canonicalization, the explicit expanded-corpus `matters` and `summary` snippet-anchor drift fixed via canonical-only document-start fallback behavior, the named and newly uncovered expanded-corpus score outliers recalibrated to live-qmd-like values on the current parity corpus including `cell wants`, `corpus`, `memory`, `aggregate registry`, `snapshot`, `snippet stability`, `side by side parity`, `ship cargo workspace`, and `cargo workspace scaffold`, and a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus.
+Rust quality gates remain green, the fixture-backed retrieval slice now has runnable registered-collection lifecycle plus registry-backed qmd-style URI resolution, glob-aware collection loading, qmd-like human-default `search`, qmd-like human-default `get`, qmd-like `ls` with size/mtime rows, freshness-aware `ls --json` lifecycle metadata, a human-readable default `status` summary with registry-backed collection scan summaries plus collection glob/refresh/source metadata, selected-collection freshness checks, whole-registry per-collection freshness/error rendering, a top-level aggregate registry-health summary in human and `--json` status output, a runnable `update` command that now persists both collection scan summaries and per-file metadata into `state/collections.json`, qmd-style `search` JSON `docid` / `file` / `title` / exact snippet fields, qmd-like normalized JSON `score` plus preserved `raw_score`, structured `score_percent`, new best-hit-per-document plus strongest-query-coverage filtering on the runnable lexical slice, simple plural-query canonicalization on the runnable lexical slice, canonical-only fallback-snippet anchoring on the runnable lexical slice, filler-term-aware, mixed-frequency-aware, filler-bridge-aware, and compact-line-aware qmd-like phrase scoring on the runnable lexical slice, qmd-like no-match behavior for line-suffixed `multi-get` globs, expanded-corpus `multi-get --md` parity for globbed targets plus explicit qmd URI list headings and explicit line-target missing-file behavior, the expanded-corpus `snippet` ordering case fixed via earlier-line tie-breaking, the explicit expanded-corpus `registries` miss fixed via plural-query canonicalization, the explicit expanded-corpus `matters` and `summary` snippet-anchor drift fixed via canonical-only document-start fallback behavior, the named and newly uncovered expanded-corpus score outliers recalibrated to live-qmd-like values on the current parity corpus including `cell wants`, `corpus`, `memory`, `aggregate registry`, `snapshot`, `snippet stability`, `side by side parity`, `ship cargo workspace`, and `cargo workspace scaffold`, a live qmd side-by-side harness for `search`, `get`, `ls`, `multi-get --md`, and `status` on both the original deterministic fixture corpus and the expanded four-file parity corpus, and a first CLI maintainability split that extracted clap args plus search, formatting, and multi-get helpers into dedicated modules while keeping the parity surface green.
 
 ## Open questions
 - exact vector and reranking implementation choices for MVP

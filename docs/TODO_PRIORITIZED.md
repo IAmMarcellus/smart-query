@@ -26,10 +26,10 @@
    - The next metadata question is how much richer the aggregate summary should get once incomplete snapshots, empty snapshots, or more mixed collection states become common.
    - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` covered with regression tests as the registry grows.
 
-4. **Split the CLI hotspot before widening the surface further**
-   - Fresh 2026-04-11 review measured `crates/smart-query-cli/src/main.rs` at 4007 lines.
-   - The file still mixes command wiring, registry lookups, target parsing, path formatting, and human/JSON rendering for multiple commands.
-   - Keep parity work moving, but do the next meaningful surface expansion behind smaller handler/rendering modules instead of adding more logic to the monolith.
+4. **Keep splitting the CLI hotspot before widening the surface further**
+   - A first extraction landed on 2026-04-11: `cli.rs`, `formatting.rs`, `search.rs`, and `multi_get.rs` now hold clap args plus compatibility formatting, search, and multi-get helpers.
+   - `crates/smart-query-cli/src/main.rs` dropped from 4007 lines to 2952 lines, and both `cargo test --workspace --quiet` and `make check` stayed green after the split.
+   - The remaining hotspot is still command wiring plus `get` / `ls` / `status` / collection-update orchestration in `main.rs`; keep moving that logic behind smaller handler/rendering modules before broader surface work lands there.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

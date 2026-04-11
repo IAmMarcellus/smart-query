@@ -1,6 +1,11 @@
 # Status - smart-query
 
 ## Done
+- Landed the first CLI hotspot split on 2026-04-11 UTC:
+  - extracted `crates/smart-query-cli/src/cli.rs`, `formatting.rs`, `search.rs`, and `multi_get.rs`
+  - repaired moved test imports and helper visibility after the extraction
+  - reduced `crates/smart-query-cli/src/main.rs` from 4007 lines to 2952 lines without changing the current parity contract
+  - re-ran `cargo test --workspace --quiet` and `make check`; both passed and the workspace remains green at 74 passing tests
 - Re-ran the testing/review lane on 2026-04-11 UTC:
   - `cargo test --workspace --quiet` passed
   - targeted live qmd hit-contract, score-tolerance, and recursive `multi-get` parity harnesses passed
@@ -189,7 +194,7 @@
 
 ## Next
 - Expand deterministic corpus and regression coverage again, especially into additional `multi-get --md` path-formatting and target-shape cases beyond the current original-fixture, four-file expanded-corpus, and nested recursive-glob evidence, the sixteen locked live qmd side-by-side tests, fifteen locked hit-contract queries, and twenty-eight score probes
-- Split `smart-query-cli/src/main.rs` into smaller handler/rendering modules before more parity and lifecycle surface area lands there
+- Continue the CLI split from the new helper modules by moving remaining `get` / `ls` / `status` / collection-update wiring out of the still-2952-line `smart-query-cli/src/main.rs`
 - Keep the newly tightened qmd-like score heuristic green while broader parity evidence grows, and decide whether the remaining tiny score-only drift cases like `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` deserve more tuning or only documentation now that `cell wants` is back at qmd parity
 - Keep the new aggregate registry-health summary and JSON contract covered while lifecycle metadata grows
 - Keep the newer search contract and lifecycle metadata path covered while widening parity evidence on top of the collection registry

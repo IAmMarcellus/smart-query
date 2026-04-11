@@ -119,3 +119,8 @@
 - Broader live-qmd phrase probes also show that some exact phrases deserve a small cohesion boost even after filler-term filtering, especially when one term is common but the combined phrase is still distinctive or when filler words bridge a verbatim phrase that qmd clearly treats as one unit.
 - smart-query should therefore add a small mixed-frequency exact-phrase boost for short early two-term phrases like `snippet stability`, and a small raw exact-phrase bridge boost for filtered two-term cases like `side by side parity` where the full raw phrase appears verbatim on the matching line.
 - This keeps the compatibility score closer to live qmd on those broader phrase cases without backing away from the earlier filler-term de-emphasis or changing raw retrieval behavior.
+
+## 2026-04-11 — Reduce the CLI hotspot through incremental verified module splits
+- The CLI compatibility layer should keep moving out of `smart-query-cli/src/main.rs` in small steps instead of waiting for one large rewrite.
+- The first split extracted clap args, formatting helpers, search helpers, and multi-get helpers into dedicated modules while keeping `cargo test --workspace --quiet` and `make check` green.
+- The remaining `get` / `ls` / `status` / collection-update wiring should follow the same pattern before broader CLI surface growth lands.
