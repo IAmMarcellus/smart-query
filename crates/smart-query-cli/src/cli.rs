@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
+use smart_query_core::DEFAULT_SEARCH_LIMIT;
+
+pub(crate) const DEFAULT_JSON_SEARCH_LIMIT: usize = 20;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -42,8 +45,12 @@ pub(crate) struct CorpusArgs {
 #[derive(Debug, Args)]
 pub(crate) struct SearchArgs {
     pub(crate) query: String,
-    #[arg(short = 'n', long, default_value_t = 10)]
-    pub(crate) limit: usize,
+    #[arg(
+        short = 'n',
+        long,
+        help = "Max results (default 5, or 20 with --json to match qmd)."
+    )]
+    pub(crate) limit: Option<usize>,
     #[arg(
         long,
         help = "Emit structured JSON search output instead of the default human-readable result blocks."
@@ -51,6 +58,16 @@ pub(crate) struct SearchArgs {
     pub(crate) json: bool,
     #[command(flatten)]
     pub(crate) corpus: CorpusArgs,
+}
+
+impl SearchArgs {
+    pub(crate) fn resolved_limit(&self) -> usize {
+        self.limit.unwrap_or(if self.json {
+            DEFAULT_JSON_SEARCH_LIMIT
+        } else {
+            DEFAULT_SEARCH_LIMIT
+        })
+    }
 }
 
 #[derive(Debug, Args)]

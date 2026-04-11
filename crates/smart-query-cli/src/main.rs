@@ -61,7 +61,7 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
     let query = args.query.clone();
     let hits = lexical_search(
         &loaded.documents,
-        &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(args.limit),
+        &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(args.resolved_limit()),
     )
     .map_err(|error| error.to_string())?;
     let hits = hits

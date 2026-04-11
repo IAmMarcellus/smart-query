@@ -1,15 +1,16 @@
 use std::{fs, path::Path};
 
+use clap::Parser;
 use tempfile::tempdir;
 
 use smart_query_core::{
     CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
-    CollectionFreshnessReport, CollectionRecord, DocumentSlice, HitSource, ParsedTargetReference,
-    RawHit, SourceRange, TextDocument,
+    CollectionFreshnessReport, CollectionRecord, DEFAULT_SEARCH_LIMIT, DocumentSlice, HitSource,
+    ParsedTargetReference, RawHit, SourceRange, TextDocument,
 };
 
 use super::SearchHitOutput;
-use super::cli::CorpusArgs;
+use super::cli::{Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT};
 use super::corpus::load_corpus_from;
 use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
@@ -29,6 +30,39 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
+
+#[test]
+fn search_cli_defaults_to_qmd_result_limit() {
+    let cli = Cli::parse_from(["smart-query", "search", "trust"]);
+    let json_cli = Cli::parse_from(["smart-query", "search", "trust", "--json"]);
+    let explicit_cli = Cli::parse_from(["smart-query", "search", "trust", "--json", "-n", "7"]);
+
+    match cli.command {
+        Commands::Search(args) => {
+            assert_eq!(args.limit, None);
+            assert_eq!(args.resolved_limit(), DEFAULT_SEARCH_LIMIT);
+            assert_eq!(args.resolved_limit(), 5);
+        }
+        command => panic!("expected search command, got {command:?}"),
+    }
+
+    match json_cli.command {
+        Commands::Search(args) => {
+            assert_eq!(args.limit, None);
+            assert_eq!(args.resolved_limit(), DEFAULT_JSON_SEARCH_LIMIT);
+            assert_eq!(args.resolved_limit(), 20);
+        }
+        command => panic!("expected search command, got {command:?}"),
+    }
+
+    match explicit_cli.command {
+        Commands::Search(args) => {
+            assert_eq!(args.limit, Some(7));
+            assert_eq!(args.resolved_limit(), 7);
+        }
+        command => panic!("expected search command, got {command:?}"),
+    }
+}
 
 #[test]
 fn multi_get_accepts_repeated_and_comma_separated_explicit_targets() {

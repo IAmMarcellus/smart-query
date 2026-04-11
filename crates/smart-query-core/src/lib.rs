@@ -13,7 +13,7 @@ pub use crate::collection::{
 };
 pub use crate::corpus::{LineMap, TextDocument, load_text_documents, load_text_documents_matching};
 pub use crate::error::{Result, SmartQueryError};
-pub use crate::query::{MVP_COMMANDS, SearchMode, SearchRequest};
+pub use crate::query::{DEFAULT_SEARCH_LIMIT, MVP_COMMANDS, SearchMode, SearchRequest};
 pub use crate::result::{DocumentSlice, HitSource, RawHit, SourceRange};
 pub use crate::retrieval::{
     CorpusStats, ParsedTargetReference, corpus_stats, get_slice, lexical_search,
