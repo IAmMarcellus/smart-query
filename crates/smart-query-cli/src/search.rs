@@ -23,6 +23,9 @@ pub(crate) fn render_search_output(
             .map(render_search_hit_files)
             .collect::<Vec<_>>()
             .join("\n")),
+        SearchOutputFormat::Csv => Ok(render_search_csv_output(hits)),
+        SearchOutputFormat::Markdown => Ok(render_search_markdown_output(hits)),
+        SearchOutputFormat::Xml => Ok(render_search_xml_output(hits)),
         SearchOutputFormat::Human => {
             if hits.is_empty() {
                 Ok("No results found.".to_owned())
@@ -39,6 +42,78 @@ pub(crate) fn render_search_output(
 
 fn render_search_hit_files(hit: &SearchHitOutput) -> String {
     format!("{},{:.2},{}", hit.docid, hit.score, hit.file)
+}
+
+fn render_search_csv_output(hits: &[SearchHitOutput]) -> String {
+    let mut lines = vec!["docid,score,file,title,context,line,snippet".to_owned()];
+    lines.extend(hits.iter().map(render_search_hit_csv));
+    lines.join("\n")
+}
+
+fn render_search_hit_csv(hit: &SearchHitOutput) -> String {
+    let title = escape_csv_field(hit.title.as_deref().unwrap_or(""));
+    let snippet = escape_csv_field(&hit.snippet);
+    format!(
+        "{},{:.4},{},{},,{},{}",
+        hit.docid, hit.score, hit.file, title, hit.source.start_line, snippet
+    )
+}
+
+fn render_search_markdown_output(hits: &[SearchHitOutput]) -> String {
+    hits.iter()
+        .map(render_search_hit_markdown)
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+fn render_search_hit_markdown(hit: &SearchHitOutput) -> String {
+    let title = hit.title.as_deref().unwrap_or(&hit.file);
+    format!(
+        "---\n# {title}\n**docid:** `{}`\n\n{}",
+        hit.docid, hit.snippet
+    )
+}
+
+fn render_search_xml_output(hits: &[SearchHitOutput]) -> String {
+    if hits.is_empty() {
+        return "<results></results>".to_owned();
+    }
+
+    hits.iter()
+        .map(render_search_hit_xml)
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+fn render_search_hit_xml(hit: &SearchHitOutput) -> String {
+    let title = escape_xml_attribute(hit.title.as_deref().unwrap_or(""));
+    let file = escape_xml_attribute(&hit.file);
+    let docid = escape_xml_attribute(&hit.docid);
+    let snippet = escape_xml_text(&hit.snippet);
+    format!("<file docid=\"{docid}\" name=\"{file}\" title=\"{title}\">\n{snippet}\n</file>")
+}
+
+fn escape_csv_field(value: &str) -> String {
+    if value.contains([',', '\n', '\r', '"']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_owned()
+    }
+}
+
+fn escape_xml_attribute(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn escape_xml_text(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn render_search_hit_human(hit: &SearchHitOutput) -> String {

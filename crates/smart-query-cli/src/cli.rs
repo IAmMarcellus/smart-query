@@ -11,6 +11,9 @@ pub(crate) enum SearchOutputFormat {
     Human,
     Json,
     Files,
+    Csv,
+    Markdown,
+    Xml,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,16 +98,34 @@ pub(crate) struct SearchArgs {
     pub(crate) line_numbers: bool,
     #[arg(
         long,
-        conflicts_with = "files",
+        conflicts_with_all = ["files", "csv", "md", "xml"],
         help = "Emit structured JSON search output instead of the default human-readable result blocks."
     )]
     pub(crate) json: bool,
     #[arg(
         long,
-        conflicts_with = "json",
+        conflicts_with_all = ["json", "csv", "md", "xml"],
         help = "Emit qmd-style CSV-like file rows instead of the default human-readable result blocks."
     )]
     pub(crate) files: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "files", "md", "xml"],
+        help = "Emit qmd-like CSV search rows with docid, score, file, title, context, line, and snippet columns."
+    )]
+    pub(crate) csv: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "files", "csv", "xml"],
+        help = "Emit qmd-like Markdown search blocks instead of the default human-readable result blocks."
+    )]
+    pub(crate) md: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "files", "csv", "md"],
+        help = "Emit qmd-like XML search output instead of the default human-readable result blocks."
+    )]
+    pub(crate) xml: bool,
     #[command(flatten)]
     pub(crate) corpus: CorpusArgs,
 }
@@ -115,6 +136,12 @@ impl SearchArgs {
             SearchOutputFormat::Json
         } else if self.files {
             SearchOutputFormat::Files
+        } else if self.csv {
+            SearchOutputFormat::Csv
+        } else if self.md {
+            SearchOutputFormat::Markdown
+        } else if self.xml {
+            SearchOutputFormat::Xml
         } else {
             SearchOutputFormat::Human
         }

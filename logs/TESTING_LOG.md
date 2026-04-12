@@ -336,3 +336,9 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - No smaller contained Rust behavior change looked safer than preserving the current green parity slice. The contained fix that did land this run was a durable-docs honesty correction: the runnable lifecycle surface is `collection add/list/remove/show/rename` plus top-level `update`, not a nonexistent `collection update` subcommand.
   - Fresh parity finding unchanged but re-verified serially: qmd still exposes `bench`, while a fresh repo scan still found no project-native benchmark harness (`BENCHMARK_HARNESS=absent`).
   - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **222** lines, `crates/smart-query-cli/src/tests.rs` is **2360** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **2393** lines.
+- Testing/review follow-up (01:06 UTC):
+  - Re-ran `cargo fmt --all --check` and `cargo test --workspace --quiet`; both passed cleanly after the qmd-style `search --csv`, `search --md`, and `search --xml` implementation plus the durable-memory reconciliation pass.
+  - The verified workspace baseline is now **140 passing tests overall** (`64` CLI/unit, `44` live qmd side-by-side, `32` core).
+  - The newly covered original-fixture `search --csv`, `search --md`, and `search --xml` contracts are now part of the locked live-qmd parity surface instead of remaining help-text-only gaps.
+  - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **222** lines, `crates/smart-query-cli/src/tests.rs` is **2379** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **2539** lines.
+  - Fresh parity finding after the rerun: the remaining explicit runnable `search` gaps are now `--full` and `--explain`, while `multi-get` still lacks `--csv` and `--xml`; the benchmark harness is still absent.

@@ -169,6 +169,11 @@
 - `search --files` should share qmd's observed no-`-n` default count behavior with `search --json`, and `multi-get` should keep JSON as the default while also exposing explicit `--json` and qmd-like `--files` rows.
 - This keeps the help surface and renderer behavior aligned with live qmd on the covered subset without widening the retrieval scope itself.
 
+## 2026-04-12 — Land qmd-like `search --csv`, `--md`, and `--xml` as real runnable output modes
+- The live qmd baseline was concrete enough on the covered fixture corpus to implement `search --csv`, `search --md`, and `search --xml` instead of only documenting them as missing help-surface gaps.
+- The search renderer should keep those modes inside the existing explicit output-format path rather than inventing a parallel compatibility layer.
+- Side-by-side live qmd tests should lock those new modes directly so future search work treats them as covered behavior, not as optional formatting extras.
+
 ## 2026-04-11 — Human-default `search` output should follow qmd's no-result and document-start display behavior
 - Empty human `search` results should render qmd's literal `No results found.` message instead of returning an empty string.
 - Document-start compatibility hits should preserve raw line mapping internally while omitting a synthetic `:1` suffix from the displayed location header when live qmd does.

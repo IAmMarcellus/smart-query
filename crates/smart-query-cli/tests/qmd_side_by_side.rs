@@ -57,6 +57,15 @@ struct SearchFilesContract {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchCsvContract {
+    docid: String,
+    path: String,
+    title: String,
+    line: usize,
+    snippet: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct SearchDefaultOutputContract {
     location: String,
     docid: String,
@@ -1512,6 +1521,111 @@ fn search_files_matches_live_qmd_output() -> Result<(), String> {
 }
 
 #[test]
+fn search_csv_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--csv",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["search", "line mapping", &harness.collection_name, "--csv"],
+    )?;
+
+    assert_eq!(
+        parse_search_csv_output(&smart_query_output)?,
+        parse_search_csv_output(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_markdown_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--md",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["search", "line mapping", &harness.collection_name, "--md"],
+    )?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_xml_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--xml",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["search", "line mapping", &harness.collection_name, "--xml"],
+    )?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
 fn search_line_numbers_matches_live_qmd_default_output() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -2094,6 +2208,38 @@ fn parse_search_files_output(output: &str) -> Result<Vec<SearchFilesContract>, S
             Ok(SearchFilesContract {
                 docid: docid.to_owned(),
                 path: path.to_owned(),
+            })
+        })
+        .collect()
+}
+
+fn parse_search_csv_output(output: &str) -> Result<Vec<SearchCsvContract>, String> {
+    let mut reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .from_reader(output.as_bytes());
+
+    reader
+        .records()
+        .map(|record| {
+            let record = record.map_err(|error| error.to_string())?;
+            if record.len() != 7 {
+                return Err(format!(
+                    "expected 7 search CSV columns, got {} in record {:?}",
+                    record.len(),
+                    record
+                ));
+            }
+
+            let line = record[5]
+                .parse::<usize>()
+                .map_err(|error| format!("failed to parse CSV line `{}`: {error}", &record[5]))?;
+
+            Ok(SearchCsvContract {
+                docid: record[0].to_owned(),
+                path: record[2].to_owned(),
+                title: record[3].to_owned(),
+                line,
+                snippet: record[6].to_owned(),
             })
         })
         .collect()
