@@ -8,6 +8,9 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-12
+- Fresh 2026-04-12 testing/review verification at 20:59 UTC re-ran the full stack cleanly on the current working tree: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check` all passed again.
+- The verified workspace baseline remains **214 passing tests overall** (`68` CLI/unit, `113` live qmd side-by-side, `33` core), and the fresh 20:59 UTC repo scan again found no project-native benchmark harness or `benches/` tree even though local qmd still exposes `bench`.
+- Fresh 20:59 UTC review also re-measured the current hotspot files at `main.rs` **241**, `cli.rs` **280**, `search.rs` **894**, `status.rs` **818**, `tests.rs` **2578**, and `qmd_side_by_side.rs` **4466**.
 - Fresh 2026-04-12 19:54 UTC builder follow-through widened the non-search side-by-side suite with four new `multi-get` target-shape/output-format tests in `crates/smart-query-cli/tests/qmd_side_by_side.rs`: `multi_get_single_explicit_qmd_target_outputs_match_live_qmd_contracts`, `multi_get_expanded_corpus_explicit_qmd_list_outputs_match_live_qmd_contracts`, `multi_get_segment_glob_outputs_match_live_qmd_contracts`, and `multi_get_single_wildcard_directory_glob_outputs_match_live_qmd_contracts`.
 - Focused verification stayed green on that slice: `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_ -- --nocapture` finished at `31 passed; 0 failed`.
 - The broader verified workspace baseline is now **214 passing tests overall** (`68` CLI/unit, `113` live qmd side-by-side, `33` core).

@@ -3,6 +3,12 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-12
+- Testing/review follow-up (20:59 UTC):
+  - Re-ran the full verification stack for the active review lane: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`; the full chain passed cleanly again.
+  - The verified workspace baseline remains **214 passing tests overall** (`68` CLI/unit, `113` live qmd side-by-side, `33` core).
+  - Re-measured the live maintainability hotspots at `main.rs` 241 lines, `cli.rs` 280, `search.rs` 894, `status.rs` 818, `tests.rs` 2578, and `qmd_side_by_side.rs` 4466.
+  - Fresh repo scan still found no project-native benchmark harness or `benches/` tree.
+  - Focused review finding: no smaller contained runtime fix surfaced that was safer than preserving the current green baseline, so the next useful movement stays broader parity evidence plus benchmark-harness work.
 - Builder parity follow-up (07:27 UTC):
   - Added a dedicated richer-full-output fixture corpus under `fixtures/corpus-search-full/` and seven new live-qmd side-by-side tests in `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
   - The new coverage locks human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml` across `path and line mapping`, `broader query coverage`, and `status output`.

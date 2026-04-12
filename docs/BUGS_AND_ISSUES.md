@@ -160,13 +160,13 @@
 
 - **Issue**: `crates/smart-query-cli/src/search.rs` and `crates/smart-query-cli/src/status.rs` are becoming the next runtime maintainability hotspots.
   - **Impact**: Production parity work now risks piling more renderer/orchestration detail into two already-large runtime files even though `main.rs` itself is back under control.
-  - **Evidence**: Fresh 2026-04-12 19:54 UTC line counts still put `crates/smart-query-cli/src/search.rs` at 894 lines and `crates/smart-query-cli/src/status.rs` at 818 lines, while `crates/smart-query-cli/src/main.rs` remains only 241 lines. The same rerun also revalidated that the larger isolated costs are still `crates/smart-query-cli/src/tests.rs` at 2578 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` at 4466 lines.
+  - **Evidence**: Fresh 2026-04-12 20:59 UTC line counts still put `crates/smart-query-cli/src/search.rs` at 894 lines and `crates/smart-query-cli/src/status.rs` at 818 lines, while `crates/smart-query-cli/src/main.rs` remains only 241 lines. The same rerun also revalidated that the larger isolated costs are still `crates/smart-query-cli/src/tests.rs` at 2578 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` at 4466 lines.
   - **Status**: watch
   - **Next action**: prefer smaller helper extractions inside `search` or `status` only when new parity work makes those modules materially harder to review; keep broader parity evidence ahead of structural churn.
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.
-  - **Evidence**: Fresh 2026-04-12 14:41 UTC repo inspection still found no `benches/` tree or other in-repo benchmark harness, while the same rerun rechecked `qmd --help` and `qmd bench --help`, both of which still expose `qmd bench <fixture.json>` on this host.
+  - **Evidence**: Fresh 2026-04-12 20:59 UTC repo inspection still found no `benches/` tree or other in-repo benchmark harness, while the current local qmd surface still exposes `bench` on this host.
   - **Status**: open
   - **Next action**: add at least one repeatable fixture-driven benchmark harness before claiming speed or retrieval-quality wins beyond correctness and compatibility gates.
 
