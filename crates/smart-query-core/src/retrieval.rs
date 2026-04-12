@@ -415,6 +415,14 @@ fn exact_multi_term_rank_bonus(
         bonus += 1.0;
     }
 
+    let exact_phrase_starts_line = positions
+        .iter()
+        .enumerate()
+        .all(|(index, position)| *position == min_position + index);
+    if exact_phrase_starts_line && min_position == 0 && query_terms.len() >= 3 && line_number <= 4 {
+        bonus += 7.0;
+    }
+
     if line_number <= 4 {
         bonus += (5 - line_number) as f32;
     }
@@ -921,6 +929,24 @@ mod tests {
             "fixtures/corpus/nested/deeper/ordering.md"
         );
         assert_eq!(hits[2].source.start_line, 4);
+    }
+
+    #[test]
+    fn lexical_search_prefers_earlier_exact_phrase_over_later_duplicate_term_row() {
+        let documents = vec![crate::TextDocument::new(
+            "fixtures/corpus/table-notes.md",
+            "# Table Notes\n\nMapping confidence cells should remain visible in full outputs.\n\n| Mapping | Confidence | Detail |\n| --- | --- | --- |\n| path and line mapping | high | mapping confidence cells |\n| snippet anchor | medium | stable block selection |\n",
+        )];
+
+        let hits = lexical_search(
+            &documents,
+            &SearchRequest::new(SearchMode::Search, "mapping confidence cells").with_limit(10),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/table-notes.md");
+        assert_eq!(hits[0].source.start_line, 3);
     }
 
     #[test]

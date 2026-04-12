@@ -1030,6 +1030,22 @@ const BLOCKY_FULL_OUTPUT_CORPUS_QUERIES: &[&str] = &[
     "release notes",
 ];
 
+const LISTY_FULL_OUTPUT_CORPUS_QUERIES: &[&str] = &[
+    "checklist items",
+    "ordered rollout",
+    "nested bullets visible",
+    "release readiness",
+    "mapping substeps",
+];
+
+const TABLEY_FULL_OUTPUT_CORPUS_QUERIES: &[&str] = &[
+    "table headers visible",
+    "owner column stays visible",
+    "readiness status rows",
+    "mapping confidence cells",
+    "release table notes",
+];
+
 const RICHER_FULL_OUTPUT_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("path and line mapping", 0.03),
     ("broader query coverage", 0.03),
@@ -1947,6 +1963,458 @@ fn search_blocky_full_output_corpus_full_xml_matches_live_qmd_contracts() -> Res
         &harness,
         BLOCKY_FULL_OUTPUT_CORPUS_QUERIES,
         "blocky-full-output corpus",
+        "--xml",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in LISTY_FULL_OUTPUT_CORPUS_QUERIES {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            &harness,
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+
+        let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+        let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+        assert_eq!(
+            smart_query, qmd,
+            "listy-full-output corpus drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_listy_full_output_corpus_default_output_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_default_output_matches_live_qmd_for_queries(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_files_match_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_files_matches_live_qmd_for_queries(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_full_output_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+        &["--full"],
+        &["--full"],
+        "full",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_full_line_numbers_match_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+        &["--full", "--line-numbers"],
+        &["--full", "--line-numbers"],
+        "full --line-numbers",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_explain_output_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+        &["--explain"],
+        &["--explain"],
+        "explain",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_full_json_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_json_matches_live_qmd_for_queries(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_full_csv_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_csv_matches_live_qmd_for_queries(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_full_markdown_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_text_output_matches_live_qmd_for_queries(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+        "--md",
+    )
+}
+
+#[test]
+fn search_listy_full_output_corpus_full_xml_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_text_output_matches_live_qmd_for_queries(
+        &harness,
+        LISTY_FULL_OUTPUT_CORPUS_QUERIES,
+        "listy-full-output corpus",
+        "--xml",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in TABLEY_FULL_OUTPUT_CORPUS_QUERIES {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            &harness,
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+
+        let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+        let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+        assert_eq!(
+            smart_query, qmd,
+            "tabley-full-output corpus drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_tabley_full_output_corpus_default_output_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_default_output_matches_live_qmd_for_queries(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_files_match_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_files_matches_live_qmd_for_queries(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_full_output_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+        &["--full"],
+        &["--full"],
+        "full",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_full_line_numbers_match_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+        &["--full", "--line-numbers"],
+        &["--full", "--line-numbers"],
+        "full --line-numbers",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_explain_output_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+        &["--explain"],
+        &["--explain"],
+        "explain",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_full_json_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_json_matches_live_qmd_for_queries(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_full_csv_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_csv_matches_live_qmd_for_queries(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_full_markdown_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_text_output_matches_live_qmd_for_queries(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
+        "--md",
+    )
+}
+
+#[test]
+fn search_tabley_full_output_corpus_full_xml_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-tables")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_text_output_matches_live_qmd_for_queries(
+        &harness,
+        TABLEY_FULL_OUTPUT_CORPUS_QUERIES,
+        "tabley-full-output corpus",
         "--xml",
     )
 }
