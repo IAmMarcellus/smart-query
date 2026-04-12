@@ -181,6 +181,13 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Confirmed the workspace is still green at 66 passing tests overall (`33 + 12 + 21`), the widened fifteen-query expanded-corpus hit-contract harness still passes, and smart-query still has no in-repo benchmark harness after a fresh repo search for `benches` / `*bench*` paths.
   - Review finding unchanged: the next parity work should focus on broader-corpus `multi-get --md` and path-formatting evidence, while treating `qmd evidence`, `aggregate registry health`, `snapshot drift`, and `path and line mapping` as explicit small score-only watch cases rather than vague parity concerns.
 
+- Testing/review follow-up (05:18 UTC):
+  - Re-read the required memory/state/parity docs, then re-ran `cargo fmt --all`, `cargo fmt --all --check`, `cargo test -p smart-query-cli --bin smart-query --quiet`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and full `make check`; all passed again.
+  - The verified baseline remains 152 passing tests overall (`67` CLI/unit, `53` live qmd side-by-side, `32` core).
+  - Ran a temp-harness richer-corpus parity probe using the same copied expanded corpus in both tools. On query `aggregate registry summaries`, smart-query matched live qmd's observed human `search --full`, `search --full --line-numbers`, and `search --explain` block/body shape.
+  - The visible difference on that manual probe remained the already-documented smart-query extra raw-score display in parentheses, not a fresh snippet/body or line-numbering regression.
+  - Fresh review finding: no safer contained code fix surfaced in this lane. The honest next step is broader automated richer-corpus `search --full` / `--explain` evidence plus the still-missing project-native benchmark harness.
+
 ## 2026-04-11
 - Testing/review follow-up (05:05 UTC):
   - Re-read the required memory/state/parity docs in order, then re-ran `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, and `qmd --help`; all passed.
