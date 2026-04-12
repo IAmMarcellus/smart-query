@@ -83,6 +83,11 @@ pub(crate) struct SearchArgs {
     )]
     pub(crate) min_score: Option<f32>,
     #[arg(
+        long,
+        help = "Output full document content instead of the default qmd-like contextual snippet."
+    )]
+    pub(crate) full: bool,
+    #[arg(
         short = 'C',
         long,
         help = "Compatibility shim for qmd candidate-limit. Accepted now, but ignored until reranking lands."
@@ -98,6 +103,11 @@ pub(crate) struct SearchArgs {
         help = "Prefix search snippets with qmd-like 1-based snippet line numbers."
     )]
     pub(crate) line_numbers: bool,
+    #[arg(
+        long,
+        help = "Accept qmd's explain flag. On the current lexical subset this preserves the observed search output while richer retrieval traces remain future work."
+    )]
+    pub(crate) explain: bool,
     #[arg(
         long,
         conflicts_with_all = ["files", "csv", "md", "xml"],

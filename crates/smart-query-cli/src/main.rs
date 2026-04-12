@@ -76,6 +76,7 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
     };
     let _candidate_limit = args.candidate_limit;
     let _no_rerank = args.no_rerank;
+    let _explain = args.explain;
     let hits = lexical_search(
         &loaded.documents,
         &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(lexical_limit),
@@ -89,6 +90,7 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
                 &query,
                 &loaded.documents,
                 &path_formatter,
+                args.full,
                 args.line_numbers,
             )
         })
@@ -102,7 +104,10 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
         .take(args.resolved_limit())
         .collect::<Vec<_>>();
 
-    println!("{}", render_search_output(&hits, args.output_format())?);
+    println!(
+        "{}",
+        render_search_output(&hits, args.output_format(), args.full)?
+    );
     Ok(())
 }
 
@@ -211,6 +216,8 @@ struct SearchHitOutput {
     display_location: String,
     title: Option<String>,
     snippet: String,
+    body: String,
+    full_snippet: String,
     #[serde(skip_serializing)]
     snippet_line_start: usize,
     #[serde(skip_serializing)]

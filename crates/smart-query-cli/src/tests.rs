@@ -103,6 +103,7 @@ fn search_cli_accepts_qmd_compatibility_flags() {
         "40",
         "--no-rerank",
         "--line-numbers",
+        "--explain",
     ]);
 
     match cli.command {
@@ -111,6 +112,7 @@ fn search_cli_accepts_qmd_compatibility_flags() {
             assert_eq!(args.candidate_limit, Some(40));
             assert!(args.no_rerank);
             assert!(args.line_numbers);
+            assert!(args.explain);
         }
         command => panic!("expected search command, got {command:?}"),
     }
@@ -862,6 +864,7 @@ fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
         &documents,
         &formatter,
         false,
+        false,
     )
     .unwrap();
 
@@ -876,6 +879,11 @@ fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
         output.raw_snippet,
         "Cell wants trustworthy retrieval over vague synthesis."
     );
+    assert_eq!(
+        output.body,
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n"
+    );
+    assert_eq!(output.full_snippet, "");
     assert_eq!(output.source.path, "qmd://sq-fixtures/memory-notes.md");
     assert_eq!(output.source.start_line, 3);
     assert_eq!(output.source.end_line, 3);
@@ -1114,6 +1122,8 @@ fn sample_search_hit() -> SearchHitOutput {
         display_location: "qmd://sq-fixtures/memory-notes.md:4".to_owned(),
         title: Some("Memory Notes".to_owned()),
         snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+        body: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
+        full_snippet: "@@ -3,3 @@ (2 before, 0 after)\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned(),
         snippet_line_start: 4,
         line_numbers: false,
         source: SourceRange {
@@ -1136,8 +1146,9 @@ fn search_human_output_uses_raw_score_but_json_uses_qmd_like_score() {
     hit.score_percent = 88;
     hit.raw_score = 110.0;
 
-    let json = render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Json).unwrap();
-    let human = render_search_output(&[hit], SearchOutputFormat::Human).unwrap();
+    let json =
+        render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Json, false).unwrap();
+    let human = render_search_output(&[hit], SearchOutputFormat::Human, false).unwrap();
 
     assert!(json.contains("\"score\": 0.88"));
     assert!(json.contains("\"raw_score\": 110.0"));
@@ -1173,13 +1184,18 @@ fn search_output_includes_qmd_like_line_numbered_snippets_when_requested() {
         "line mapping",
         &documents,
         &formatter,
+        false,
         true,
     )
     .unwrap();
 
-    let human =
-        render_search_output(std::slice::from_ref(&output), SearchOutputFormat::Human).unwrap();
-    let json = render_search_output(&[output], SearchOutputFormat::Json).unwrap();
+    let human = render_search_output(
+        std::slice::from_ref(&output),
+        SearchOutputFormat::Human,
+        false,
+    )
+    .unwrap();
+    let json = render_search_output(&[output], SearchOutputFormat::Json, false).unwrap();
 
     assert!(human.contains("4: @@ -3,3 @@ (2 before, 0 after)"));
     assert!(human.contains("5: Cell wants trustworthy retrieval over vague synthesis."));
@@ -1188,7 +1204,8 @@ fn search_output_includes_qmd_like_line_numbered_snippets_when_requested() {
 
 #[test]
 fn search_output_defaults_to_human_result_blocks() {
-    let output = render_search_output(&[sample_search_hit()], SearchOutputFormat::Human).unwrap();
+    let output =
+        render_search_output(&[sample_search_hit()], SearchOutputFormat::Human, false).unwrap();
 
     assert!(output.contains("qmd://sq-fixtures/memory-notes.md:4 #b77865"));
     assert!(output.contains("Title: Memory Notes"));
@@ -1207,6 +1224,10 @@ fn search_output_omits_line_suffix_for_document_start_fallback_hits() {
             snippet:
                 "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\n"
                     .to_owned(),
+            body: "# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\nBroader query coverage matters for side by side parity.\n".to_owned(),
+            full_snippet:
+                "@@ -1,5 @@ (0 before, 0 after)\n# Search Playbook\n\nUse deterministic corpus growth to test snippet stability.\nBroader query coverage matters for side by side parity.\n"
+                    .to_owned(),
             snippet_line_start: 1,
             line_numbers: false,
             source: SourceRange {
@@ -1221,6 +1242,7 @@ fn search_output_omits_line_suffix_for_document_start_fallback_hits() {
             raw_snippet: "Broader query coverage matters for side by side parity.".to_owned(),
         }],
         SearchOutputFormat::Human,
+        false,
     )
     .unwrap();
 
@@ -1230,14 +1252,15 @@ fn search_output_omits_line_suffix_for_document_start_fallback_hits() {
 
 #[test]
 fn search_output_human_reports_no_results_when_empty() {
-    let output = render_search_output(&[], SearchOutputFormat::Human).unwrap();
+    let output = render_search_output(&[], SearchOutputFormat::Human, false).unwrap();
 
     assert_eq!(output, "No results found.");
 }
 
 #[test]
 fn search_output_supports_explicit_json() {
-    let output = render_search_output(&[sample_search_hit()], SearchOutputFormat::Json).unwrap();
+    let output =
+        render_search_output(&[sample_search_hit()], SearchOutputFormat::Json, false).unwrap();
 
     assert!(output.contains("\"docid\": \"#b77865\""));
     assert!(output.contains("\"file\": \"qmd://sq-fixtures/memory-notes.md\""));
@@ -1248,14 +1271,16 @@ fn search_output_supports_explicit_json() {
 
 #[test]
 fn search_output_supports_explicit_files_rows() {
-    let output = render_search_output(&[sample_search_hit()], SearchOutputFormat::Files).unwrap();
+    let output =
+        render_search_output(&[sample_search_hit()], SearchOutputFormat::Files, false).unwrap();
 
     assert_eq!(output, "#b77865,0.84,qmd://sq-fixtures/memory-notes.md");
 }
 
 #[test]
 fn search_output_supports_explicit_csv_rows() {
-    let output = render_search_output(&[sample_search_hit()], SearchOutputFormat::Csv).unwrap();
+    let output =
+        render_search_output(&[sample_search_hit()], SearchOutputFormat::Csv, false).unwrap();
 
     assert_eq!(
         output,
@@ -1266,7 +1291,7 @@ fn search_output_supports_explicit_csv_rows() {
 #[test]
 fn search_output_supports_explicit_markdown_blocks() {
     let output =
-        render_search_output(&[sample_search_hit()], SearchOutputFormat::Markdown).unwrap();
+        render_search_output(&[sample_search_hit()], SearchOutputFormat::Markdown, false).unwrap();
 
     assert_eq!(
         output,
@@ -1276,7 +1301,8 @@ fn search_output_supports_explicit_markdown_blocks() {
 
 #[test]
 fn search_output_supports_explicit_xml_blocks() {
-    let output = render_search_output(&[sample_search_hit()], SearchOutputFormat::Xml).unwrap();
+    let output =
+        render_search_output(&[sample_search_hit()], SearchOutputFormat::Xml, false).unwrap();
 
     assert_eq!(
         output,
@@ -1287,17 +1313,51 @@ fn search_output_supports_explicit_xml_blocks() {
 #[test]
 fn search_output_supports_empty_csv_markdown_and_xml_results() {
     assert_eq!(
-        render_search_output(&[], SearchOutputFormat::Csv).unwrap(),
+        render_search_output(&[], SearchOutputFormat::Csv, false).unwrap(),
         "docid,score,file,title,context,line,snippet"
     );
     assert_eq!(
-        render_search_output(&[], SearchOutputFormat::Markdown).unwrap(),
+        render_search_output(&[], SearchOutputFormat::Markdown, false).unwrap(),
         ""
     );
     assert_eq!(
-        render_search_output(&[], SearchOutputFormat::Xml).unwrap(),
+        render_search_output(&[], SearchOutputFormat::Xml, false).unwrap(),
         "<results></results>"
     );
+}
+
+#[test]
+fn search_output_supports_full_human_json_csv_markdown_and_xml_results() {
+    let mut hit = sample_search_hit();
+    hit.full_snippet = "@@ -2,4 @@ (1 before, 0 after)\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n".to_owned();
+
+    let human =
+        render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Human, true).unwrap();
+    let json =
+        render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Json, true).unwrap();
+    let csv =
+        render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Csv, true).unwrap();
+    let markdown = render_search_output(
+        std::slice::from_ref(&hit),
+        SearchOutputFormat::Markdown,
+        true,
+    )
+    .unwrap();
+    let xml =
+        render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Xml, true).unwrap();
+
+    assert!(human.contains("@@ -2,4 @@ (1 before, 0 after)"));
+    assert!(!human.contains("@@ -3,3 @@ (2 before, 0 after)"));
+
+    assert!(json.contains("\"body\": \"# Memory Notes\\n\\nCell wants trustworthy retrieval over vague synthesis.\\nPath and line mapping matter more than glossy demos.\\n\""));
+    assert!(!json.contains("\"snippet\":"));
+
+    assert!(csv.contains("\"# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n\""));
+    assert!(
+        markdown
+            .contains("# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.")
+    );
+    assert!(xml.contains("<file docid=\"#b77865\" name=\"qmd://sq-fixtures/memory-notes.md\" title=\"Memory Notes\">\n# Memory Notes"));
 }
 
 #[test]

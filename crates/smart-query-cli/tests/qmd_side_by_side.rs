@@ -45,6 +45,14 @@ struct SearchHitKeyContract {
     snippet: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchFullBodyContract {
+    docid: Option<String>,
+    path: String,
+    title: Option<String>,
+    body: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct SearchScoreContract {
     score: f32,
@@ -1760,6 +1768,236 @@ fn search_xml_matches_live_qmd_output_contracts() -> Result<(), String> {
 }
 
 #[test]
+fn search_full_json_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--full",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--full",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_search_full_json_output(&smart_query_output)?,
+        parse_search_full_json_output(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_full_csv_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--full",
+            "--csv",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--full",
+            "--csv",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_search_csv_output(&smart_query_output)?,
+        parse_search_csv_output(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_full_markdown_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--full",
+            "--md",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--full",
+            "--md",
+        ],
+    )?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_full_xml_matches_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "line mapping",
+            "--collection",
+            &harness.collection_name,
+            "--full",
+            "--xml",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "line mapping",
+            &harness.collection_name,
+            "--full",
+            "--xml",
+        ],
+    )?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn search_explain_matches_live_qmd_observed_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_human = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "trust",
+            "--collection",
+            &harness.collection_name,
+            "--explain",
+        ],
+    )?;
+    let qmd_human = run_qmd_harness(
+        &harness,
+        &["search", "trust", &harness.collection_name, "--explain"],
+    )?;
+
+    assert_eq!(
+        parse_search_default_output(&smart_query_human)?,
+        parse_search_default_output(&qmd_human)?
+    );
+
+    let smart_query_json = run_smart_query(
+        harness.path(),
+        &[
+            "search",
+            "trust",
+            "--collection",
+            &harness.collection_name,
+            "--explain",
+            "--json",
+        ],
+    )?;
+    let qmd_json = run_qmd_harness(
+        &harness,
+        &[
+            "search",
+            "trust",
+            &harness.collection_name,
+            "--explain",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits(&smart_query_json)?,
+        parse_qmd_search_hits(&qmd_json)?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn search_line_numbers_matches_live_qmd_default_output() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -2670,4 +2908,30 @@ fn parse_qmd_search_hit(hit: &Value) -> Result<SearchHitKeyContract, String> {
         title,
         snippet,
     })
+}
+
+fn parse_search_full_json_output(output: &str) -> Result<Vec<SearchFullBodyContract>, String> {
+    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let hits = value
+        .as_array()
+        .ok_or_else(|| "search full JSON output is not a JSON array".to_owned())?;
+
+    hits.iter()
+        .map(|hit| {
+            Ok(SearchFullBodyContract {
+                docid: hit.get("docid").and_then(Value::as_str).map(str::to_owned),
+                path: hit
+                    .get("file")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "search full JSON hit is missing file".to_owned())?
+                    .to_owned(),
+                title: hit.get("title").and_then(Value::as_str).map(str::to_owned),
+                body: hit
+                    .get("body")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "search full JSON hit is missing body".to_owned())?
+                    .to_owned(),
+            })
+        })
+        .collect()
 }
