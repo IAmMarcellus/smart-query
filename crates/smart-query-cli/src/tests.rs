@@ -1346,8 +1346,8 @@ fn search_output_supports_full_human_json_csv_markdown_and_xml_results() {
     let xml =
         render_search_output(std::slice::from_ref(&hit), SearchOutputFormat::Xml, true).unwrap();
 
-    assert!(human.contains("@@ -2,4 @@ (1 before, 0 after)"));
-    assert!(!human.contains("@@ -3,3 @@ (2 before, 0 after)"));
+    assert!(human.contains("@@ -3,3 @@ (2 before, 0 after)"));
+    assert!(!human.contains("@@ -2,4 @@ (1 before, 0 after)"));
 
     assert!(json.contains("\"body\": \"# Memory Notes\\n\\nCell wants trustworthy retrieval over vague synthesis.\\nPath and line mapping matter more than glossy demos.\\n\""));
     assert!(!json.contains("\"snippet\":"));

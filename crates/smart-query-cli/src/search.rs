@@ -138,14 +138,8 @@ fn render_search_hit_human(hit: &SearchHitOutput, full: bool) -> String {
     lines.join("\n")
 }
 
-fn render_search_human_content(hit: &SearchHitOutput, full: bool) -> String {
-    let content = if full {
-        &hit.full_snippet
-    } else {
-        &hit.snippet
-    };
-
-    render_search_snippet_for_output(content, hit.line_numbers, hit.snippet_line_start)
+fn render_search_human_content(hit: &SearchHitOutput, _full: bool) -> String {
+    render_search_snippet_for_output(&hit.snippet, hit.line_numbers, hit.snippet_line_start)
 }
 
 fn render_search_structured_content(hit: &SearchHitOutput, full: bool) -> String {
