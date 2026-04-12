@@ -1,6 +1,8 @@
 # Status - smart-query
 
 ## Current state
+- Fresh 2026-04-12 testing/review work at 08:55 UTC finished the full verification stack for this lane after the shared corpus-help fix: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`; the full chain exited `0`.
+- Fresh 2026-04-12 CLI-surface follow-through also made the shared flattened corpus flags explicit on `smart-query search --help`: `--corpus-root` and `-c/--collection` are now documented directly, with the collection help text staying honest about the current runnable subset by saying `one registered collection`.
 - Fresh 2026-04-12 builder work widened the dedicated richer-full-output parity slice with a new `fixtures/corpus-search-full/` corpus and seven new live-qmd side-by-side tests that lock human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml` across `path and line mapping`, `broader query coverage`, and `status output`.
 - Fresh 2026-04-12 targeted verification stayed green on this host after that widening pass:
   - `cargo fmt --all --check`
@@ -16,8 +18,10 @@
   - the contained follow-up also preserved qmd's observed human-vs-JSON `--line-numbers` quirks while the richer-corpus human `--full` / `--explain` evidence widened
 - The production CLI surface is still small enough to review directly:
   - `crates/smart-query-cli/src/main.rs` is **241 lines**
-  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2562 lines**
+  - `crates/smart-query-cli/src/cli.rs` is **280 lines**
+  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2578 lines**
   - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **3292 lines**
+  - the next runtime maintainability watch is `crates/smart-query-cli/src/search.rs` at **820 lines** and `crates/smart-query-cli/src/status.rs` at **818 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `search --full --json`, `search --full --csv`, `search --full --md`, `search --full --xml`, `get`, `ls`, `multi-get --md`, `multi-get --csv`, `multi-get --xml`, `multi-get --files`, and `status`
   - **63** live qmd side-by-side tests
@@ -79,6 +83,7 @@
 3. Broaden non-search parity evidence beyond the already locked `search --files`, human-default `search`, explicit `multi-get --json`, `--csv`, `--xml`, `--files`, `--max-bytes`, and current `multi-get --md` target-shape cases, especially on broader target-shape and stricter whole-block/path-formatting comparisons.
 4. Keep the qmd-like literal-separator glob behavior, refreshed score tolerances, and registry/lifecycle contracts honest while parity coverage expands.
 5. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
+6. Watch `search.rs` and `status.rs` for the next real runtime maintainability split, but keep parity-evidence expansion ahead of structural churn until those files become meaningfully harder to review.
 
 ## Blocked / watch
 - No immediate toolchain blocker remains.

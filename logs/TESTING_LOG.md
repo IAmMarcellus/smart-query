@@ -9,6 +9,12 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Re-ran `cargo fmt --all --check`, `cargo test --workspace --quiet`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all passed.
   - The verified workspace baseline is now 162 passing tests overall (`67` CLI/unit, `63` live qmd side-by-side, `32` core).
   - Fresh parity finding: the current lexical contract split still holds on the richer corpus too, with human `--full` preserving qmd's observed snippet-style blocks while structured `--full` modes render full-document bodies on the covered subset.
+- Testing/review follow-up (08:55 UTC):
+  - Finished the still-running full verification stack for the current cron lane after the shared corpus-help fix: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`; the full chain exited `0`.
+  - Landed one small contained CLI help-surface fix: `smart-query search --help` now explicitly documents the shared flattened corpus flags `--corpus-root` and `-c/--collection`, with the collection wording kept honest as `one registered collection` on the current runnable subset.
+  - Re-checked live help against `qmd search --help` and `cargo run -q -p smart-query-cli -- search --help`; the remaining boundary is semantic breadth, not missing flag documentation for the shared corpus args.
+  - Refreshed maintainability measurements from the working tree: `main.rs` 241 lines, `cli.rs` 280, `search.rs` 820, `status.rs` 818, `tests.rs` 2578, and `qmd_side_by_side.rs` 3292.
+  - Benchmark note unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
 
 ## 2026-04-10
 - Initialized testing and review log.

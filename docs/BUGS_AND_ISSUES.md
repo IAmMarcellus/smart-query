@@ -16,7 +16,7 @@
 
 - **Issue**: Project memory/state drifted from the actual verified test baseline.
   - **Impact**: Review lanes could understate the real validation surface and leave future parity decisions anchored to stale counts or stale maintainability metadata.
-  - **Evidence**: This drift showed up multiple times during the 2026-04-11 and 2026-04-12 widening passes as the verified baseline moved from 78 to 83, then 91, then 96, then 100, then 104, then 110, then 112, then 116, then 119, then 122, then 132, then 140, then 146, then 152, then 155, and now 162 tests overall (`67 + 63 + 32`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 162 tests overall (`67 + 63 + 32`), and this pass also reconciled stale `240` / `2560` / `2875` / `3030` continuity notes to the actual `241`-line production CLI, `2562`-line extracted CLI unit-test surface, and `3292`-line live-qmd harness.
+  - **Evidence**: This drift showed up multiple times during the 2026-04-11 and 2026-04-12 widening passes as the verified baseline moved from 78 to 83, then 91, then 96, then 100, then 104, then 110, then 112, then 116, then 119, then 122, then 132, then 140, then 146, then 152, then 155, and now 162 tests overall (`67 + 63 + 32`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 162 tests overall (`67 + 63 + 32`), and this pass also reconciled stale continuity notes to the actual 2026-04-12 working-tree measurements: a `241`-line production CLI, `280`-line `cli.rs`, `2578`-line extracted CLI unit-test surface, and `3292`-line live-qmd harness.
   - **Status**: resolved
   - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline or tracked maintainability metadata changes.
 
@@ -31,6 +31,12 @@
   - **Evidence**: Resolved on 2026-04-12 by reviewing `crates/smart-query-cli/src/cli.rs`, updating the `--full` help text to state the actual covered contract, and re-verifying with `cargo fmt --all --check`, `cargo test -p smart-query-cli --bin smart-query --quiet`, and `cargo run -q -p smart-query-cli -- search --help`.
   - **Status**: resolved
   - **Next action**: keep help text and durable docs aligned whenever human and structured qmd-compatibility contracts intentionally diverge.
+
+- **Issue**: Shared flattened corpus flags were underdocumented on `smart-query search --help`.
+  - **Impact**: The runnable `search` CLI accepted `--corpus-root` and `-c/--collection`, but the shared flattened-arg help surface left `-c, --collection` effectively undocumented and made the corpus-root contract too implicit for parity review.
+  - **Evidence**: Resolved on 2026-04-12 by updating `crates/smart-query-cli/src/cli.rs` help text for both flattened `CorpusArgs` fields, adding `search_help_documents_shared_corpus_flags` in `crates/smart-query-cli/src/tests.rs`, and re-verifying the full chain `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`.
+  - **Status**: resolved
+  - **Next action**: keep flattened/shared clap args explicitly documented on every qmd-facing command surface instead of assuming clap's merged help will stay obvious.
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
@@ -130,15 +136,21 @@
 
 - **Issue**: `smart-query-cli/src/main.rs` had become a maintainability hotspot.
   - **Impact**: Production CLI changes previously risked tangling command wiring with a large in-file unit-test surface.
-  - **Evidence**: Resolved on 2026-04-11 by extracting the oversized in-file CLI unit tests into `crates/smart-query-cli/src/tests.rs`. After the earlier helper-module splits plus the later parity follow-through, `crates/smart-query-cli/src/main.rs` now measures 241 lines and is mostly thin command orchestration, while the 2562-line CLI unit-test surface is isolated outside the production file.
+  - **Evidence**: Resolved on 2026-04-11 by extracting the oversized in-file CLI unit tests into `crates/smart-query-cli/src/tests.rs`. After the earlier helper-module splits plus the later parity follow-through, `crates/smart-query-cli/src/main.rs` now measures 241 lines and is mostly thin command orchestration, while the 2578-line CLI unit-test surface is isolated outside the production file.
   - **Status**: resolved
   - **Next action**: keep `main.rs` thin and avoid moving large test/helper surfaces back into the production command file.
 
 - **Issue**: `crates/smart-query-cli/src/tests.rs` is now a large isolated CLI unit-test surface.
   - **Impact**: Test-review ergonomics may degrade as more command coverage lands there, even though the production command file is no longer the hotspot.
-  - **Evidence**: The extracted CLI unit-test module now measures 2562 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 3292-line integration harness.
+  - **Evidence**: The extracted CLI unit-test module now measures 2578 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 3292-line integration harness.
   - **Status**: watch
   - **Next action**: split `src/tests.rs` by command area only if future coverage growth makes it meaningfully harder to review or maintain.
+
+- **Issue**: `crates/smart-query-cli/src/search.rs` and `crates/smart-query-cli/src/status.rs` are becoming the next runtime maintainability hotspots.
+  - **Impact**: Production parity work now risks piling more renderer/orchestration detail into two already-large runtime files even though `main.rs` itself is back under control.
+  - **Evidence**: Fresh 2026-04-12 line counts put `crates/smart-query-cli/src/search.rs` at 820 lines and `crates/smart-query-cli/src/status.rs` at 818 lines, while `crates/smart-query-cli/src/main.rs` is only 241 lines.
+  - **Status**: watch
+  - **Next action**: prefer smaller helper extractions inside `search` or `status` only when new parity work makes those modules materially harder to review; keep broader parity evidence ahead of structural churn.
 
 - **Issue**: No project-native benchmark harness exists yet.
   - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.

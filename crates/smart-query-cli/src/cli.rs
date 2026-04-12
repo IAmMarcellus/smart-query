@@ -56,9 +56,17 @@ pub(crate) enum Commands {
 
 #[derive(Debug, Args)]
 pub(crate) struct CorpusArgs {
-    #[arg(long, default_value = "fixtures/corpus")]
+    #[arg(
+        long,
+        default_value = "fixtures/corpus",
+        help = "Read documents from this corpus root when not using a registered collection."
+    )]
     pub(crate) corpus_root: PathBuf,
-    #[arg(short = 'c', long)]
+    #[arg(
+        short = 'c',
+        long,
+        help = "Filter by one registered collection name on the current runnable subset."
+    )]
     pub(crate) collection: Option<String>,
 }
 

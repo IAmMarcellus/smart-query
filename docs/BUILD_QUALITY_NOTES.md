@@ -25,14 +25,17 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-12 review findings
-- Re-ran the targeted verification stack on this host again after widening the dedicated richer-full-output corpus: `cargo fmt --all --check`, `cargo test --workspace --quiet`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all stayed green again. The earlier serial rerun from the 06:36 UTC review pass still stands too.
+- Finished the full verification stack for the current 08:40 UTC review lane after the shared corpus-help fix: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`; the full chain exited `0` on this host.
 - The verified workspace baseline is now **162 passing tests overall** (`67` CLI/unit, `63` live qmd side-by-side, `32` core), and fresh repo inspection still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- One more small quality fix landed in this review lane: `search --help` now documents the shared flattened corpus flags directly, so `--corpus-root` and `-c/--collection` are no longer implicit/underdocumented on the `search` surface. The collection wording intentionally says `one registered collection` to match the currently implemented boundary instead of over-claiming qmd parity.
 - One more small but worthwhile quality fix landed in the current review rerun: the `search --full` help text now describes the real covered contract instead of implying that human and structured outputs both render full-document bodies. That keeps the CLI surface honest and reduces the risk that future parity work chases the wrong renderer behavior.
 - A small contained correctness follow-through is now verified more honestly too: structured `search --full` still routes through the current full-body renderer path where qmd does, but human `search --full` now explicitly stays on qmd's observed snippet-style block contract on this lexical slice instead of drifting into a smart-query-only full-body block. The live qmd harness now locks richer-corpus human `--full`, `--full --line-numbers`, and `--explain` behavior across four expanded-corpus queries, and it now also locks a dedicated richer-full-output corpus across human plus structured full-output modes, so what is still missing is broader corpus breadth and score-watch, not automation of that slice itself.
 - The current maintainability picture still looks solid:
   - `crates/smart-query-cli/src/main.rs` remains small at **241 lines** and is still mostly thin orchestration
-  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is now **2562 lines**
+  - `crates/smart-query-cli/src/cli.rs` is **280 lines** and still reads cleanly after the shared help-surface follow-through
+  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is now **2578 lines**
   - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now **3292 lines**
+  - the next runtime maintainability watch is no longer `main.rs`; it is `crates/smart-query-cli/src/search.rs` at **820 lines** and `crates/smart-query-cli/src/status.rs` at **818 lines**
 - The main explicit quality watch items are unchanged rather than newly discovered:
   - keep CLI help and durable docs aligned with the observed structured-vs-human `search --full` split, because wording drift here can create fake parity bugs even when the renderer behavior is already correct
   - the runnable `search` help surface on the covered subset now includes `--explain`, while the remaining `search --full` / `--explain` quality gap is broader corpus breadth plus score-watch around the already-automated dedicated richer-full-output slice, especially on corpora where full-document output is more visibly distinct from snippet mode; richer retrieval-trace rendering is still future work beyond the current observed-output `--explain` contract
@@ -41,6 +44,7 @@ This file stores implementation guidance, quality notes, and review findings for
   - repeated positional `multi-get` args remain extra smart-query behavior rather than parity-backed qmd CLI surface
 - Practical guidance remains the same:
   - keep `main.rs` thin
+  - only split `search.rs` or `status.rs` if parity work starts making those runtime files materially harder to review; do not churn them just because they crossed an arbitrary line count
   - keep durable docs/state aligned with the real CLI surface whenever command wiring changes
   - keep prioritizing broader parity evidence and benchmark-harness work over structural churn unless a smaller contained correctness bug becomes obviously safer to land
 

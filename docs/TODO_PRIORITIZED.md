@@ -34,9 +34,10 @@
 4. **Keep the CLI maintainability gains honest**
    - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is still only 241 lines even after the latest `search --full` follow-through.
    - The remaining production `main.rs` surface is mostly thin command dispatch and orchestration, so it is no longer the primary structural risk.
-   - The extracted CLI unit-test surface is now isolated at 2562 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 3292-line integration harness.
+   - The extracted CLI unit-test surface is now isolated at 2578 lines in `crates/smart-query-cli/src/tests.rs`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains a separate 3292-line integration harness.
+   - The next runtime maintainability watch is `crates/smart-query-cli/src/search.rs` at 820 lines and `crates/smart-query-cli/src/status.rs` at 818 lines, so future structural cleanup should target those modules before `main.rs`.
    - Keep the new `UnsupportedSearchMode` guard in place so future `query` / `vsearch` work cannot silently reuse the lexical `search` path.
-   - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth makes a command-area split inside `src/tests.rs` worthwhile.
+   - Prefer spending the next safe builder cycles on broader `search` and `multi-get --md` parity evidence unless future CLI unit-test growth or those larger runtime modules make a focused command-area split clearly worthwhile.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

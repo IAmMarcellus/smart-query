@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use tempfile::tempdir;
 
 use smart_query_core::{
@@ -36,6 +36,22 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
+
+#[test]
+fn search_help_documents_shared_corpus_flags() {
+    let mut command = Cli::command();
+    let search = command
+        .find_subcommand_mut("search")
+        .expect("search subcommand should exist");
+    let mut help = Vec::new();
+    search
+        .write_long_help(&mut help)
+        .expect("search help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("Read documents from this corpus root"));
+    assert!(help.contains("Filter by one registered collection name"));
+}
 
 #[test]
 fn search_cli_defaults_to_qmd_result_limit() {
