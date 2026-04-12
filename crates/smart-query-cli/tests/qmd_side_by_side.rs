@@ -308,6 +308,77 @@ fn multi_get_xml_matches_live_qmd_output() -> Result<(), String> {
 }
 
 #[test]
+fn multi_get_blocky_corpus_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture("fixtures/corpus-search-blocks")
+}
+
+#[test]
+fn multi_get_listy_corpus_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture("fixtures/corpus-search-lists")
+}
+
+#[test]
+fn multi_get_tabley_corpus_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture("fixtures/corpus-search-tables")
+}
+
+#[test]
+fn multi_get_recursive_glob_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/**/*.md", harness.collection_name);
+    assert_multi_get_outputs_match_live_qmd(&harness, &target, "3")
+}
+
+#[test]
+fn multi_get_nested_explicit_qmd_list_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/nested/child.md,qmd://{}/root.md",
+        harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_outputs_match_live_qmd(&harness, &target, "3")
+}
+
+#[test]
 fn multi_get_markdown_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -3593,6 +3664,67 @@ fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
         ],
     )?;
     run_qmd_harness(harness, &["update", &harness.collection_name])?;
+    Ok(())
+}
+
+fn assert_multi_get_outputs_match_live_qmd_on_fixture(fixture_dir: &str) -> Result<(), String> {
+    let harness = HarnessWorkspace::setup_with_fixture_dir(fixture_dir)?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/*.md", harness.collection_name);
+
+    assert_multi_get_outputs_match_live_qmd(&harness, &target, "20")
+}
+
+fn assert_multi_get_outputs_match_live_qmd(
+    harness: &HarnessWorkspace,
+    target: &str,
+    line_limit: &str,
+) -> Result<(), String> {
+    let smart_query_markdown = run_smart_query(
+        harness.path(),
+        &["multi-get", "--md", target, "-l", line_limit],
+    )?;
+    let qmd_markdown = run_qmd_harness(harness, &["multi-get", target, "--md", "-l", line_limit])?;
+    assert_eq!(
+        parse_markdown_sections(&smart_query_markdown),
+        parse_markdown_sections(&qmd_markdown)
+    );
+
+    let smart_query_json = run_smart_query(
+        harness.path(),
+        &["multi-get", "--json", target, "-l", line_limit],
+    )?;
+    let qmd_json = run_qmd_harness(harness, &["multi-get", target, "--json", "-l", line_limit])?;
+    let smart_query_json: Value =
+        serde_json::from_str(&smart_query_json).map_err(|error| error.to_string())?;
+    let qmd_json: Value = serde_json::from_str(&qmd_json).map_err(|error| error.to_string())?;
+    assert_eq!(smart_query_json, qmd_json);
+
+    let smart_query_csv = run_smart_query(
+        harness.path(),
+        &["multi-get", "--csv", target, "-l", line_limit],
+    )?;
+    let qmd_csv = run_qmd_harness(harness, &["multi-get", target, "--csv", "-l", line_limit])?;
+    assert_eq!(smart_query_csv, qmd_csv);
+
+    let smart_query_xml = run_smart_query(
+        harness.path(),
+        &["multi-get", "--xml", target, "-l", line_limit],
+    )?;
+    let qmd_xml = run_qmd_harness(harness, &["multi-get", target, "--xml", "-l", line_limit])?;
+    assert_eq!(smart_query_xml, qmd_xml);
+
+    let smart_query_files = run_smart_query(
+        harness.path(),
+        &["multi-get", "--files", target, "-l", line_limit],
+    )?;
+    let qmd_files = run_qmd_harness(harness, &["multi-get", target, "--files", "-l", line_limit])?;
+    assert_eq!(
+        normalize_output_lines(&smart_query_files),
+        normalize_output_lines(&qmd_files)
+    );
+
     Ok(())
 }
 
