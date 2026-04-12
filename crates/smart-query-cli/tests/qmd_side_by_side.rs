@@ -1007,6 +1007,12 @@ const EXPANDED_CORPUS_RICHER_HUMAN_SEARCH_QUERIES: &[&str] = &[
     "broader query coverage",
 ];
 
+const RICHER_FULL_OUTPUT_CORPUS_QUERIES: &[&str] = &[
+    "path and line mapping",
+    "broader query coverage",
+    "status output",
+];
+
 #[test]
 fn search_expanded_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
     if !qmd_available() {
@@ -1224,6 +1230,115 @@ fn assert_search_files_matches_live_qmd_for_queries(
     Ok(())
 }
 
+fn assert_search_full_json_matches_live_qmd_for_queries(
+    harness: &HarnessWorkspace,
+    queries: &[&str],
+    corpus_label: &str,
+) -> Result<(), String> {
+    for query in queries {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--full",
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            harness,
+            &[
+                "search",
+                query,
+                &harness.collection_name,
+                "--full",
+                "--json",
+            ],
+        )?;
+
+        assert_eq!(
+            parse_search_full_json_output(&smart_query_output)?,
+            parse_search_full_json_output(&qmd_output)?,
+            "{corpus_label} search --full --json drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
+fn assert_search_full_csv_matches_live_qmd_for_queries(
+    harness: &HarnessWorkspace,
+    queries: &[&str],
+    corpus_label: &str,
+) -> Result<(), String> {
+    for query in queries {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--full",
+                "--csv",
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            harness,
+            &["search", query, &harness.collection_name, "--full", "--csv"],
+        )?;
+
+        assert_eq!(
+            parse_search_csv_output(&smart_query_output)?,
+            parse_search_csv_output(&qmd_output)?,
+            "{corpus_label} search --full --csv drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
+fn assert_search_full_text_output_matches_live_qmd_for_queries(
+    harness: &HarnessWorkspace,
+    queries: &[&str],
+    corpus_label: &str,
+    format_flag: &str,
+) -> Result<(), String> {
+    for query in queries {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--full",
+                format_flag,
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            harness,
+            &[
+                "search",
+                query,
+                &harness.collection_name,
+                "--full",
+                format_flag,
+            ],
+        )?;
+
+        assert_eq!(
+            normalize_output_lines(&smart_query_output),
+            normalize_output_lines(&qmd_output),
+            "{corpus_label} search --full {format_flag} drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
 #[test]
 fn search_expanded_corpus_default_output_matches_live_qmd_contracts() -> Result<(), String> {
     if !qmd_available() {
@@ -1325,6 +1440,153 @@ fn search_expanded_corpus_explain_output_matches_live_qmd_contracts() -> Result<
         &["--explain"],
         &["--explain"],
         "explain",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_full_output_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+        &["--full"],
+        &["--full"],
+        "full",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_full_line_numbers_match_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+        &["--full", "--line-numbers"],
+        &["--full", "--line-numbers"],
+        "full --line-numbers",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_explain_output_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_human_output_matches_live_qmd_for_queries_with_flags(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+        &["--explain"],
+        &["--explain"],
+        "explain",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_full_json_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_json_matches_live_qmd_for_queries(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_full_csv_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_csv_matches_live_qmd_for_queries(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_full_markdown_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_text_output_matches_live_qmd_for_queries(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+        "--md",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_full_xml_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_full_text_output_matches_live_qmd_for_queries(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+        "--xml",
     )
 }
 

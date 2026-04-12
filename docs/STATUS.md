@@ -1,34 +1,32 @@
 # Status - smart-query
 
 ## Current state
-- Fresh 2026-04-12 testing/review rerun at 06:36 UTC kept the full verification stack green again (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, the full live-qmd suite, and `make check` from the active `sharp-atlas` run) and then landed one small contained CLI-surface honesty fix: `search --help` now states the real `--full` contract instead of implying the human path always prints full bodies.
-- Fresh 2026-04-12 builder work turned the earlier richer-corpus `search --full` / `--full --line-numbers` / `--explain` spot check into real live-qmd coverage on the expanded corpus, widened the side-by-side harness with three new tests, and corrected the stale assumption that human `search --full` should show full-body content on this lexical path. The locked contract is now sharper: structured `search --full` stays full-body where live qmd does, while human `search --full` continues to match qmd's observed snippet-style block contract on the covered subset.
-- Full verification stayed green on this host again:
-  - `cargo fmt --all`
+- Fresh 2026-04-12 builder work widened the dedicated richer-full-output parity slice with a new `fixtures/corpus-search-full/` corpus and seven new live-qmd side-by-side tests that lock human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml` across `path and line mapping`, `broader query coverage`, and `status output`.
+- Fresh 2026-04-12 targeted verification stayed green on this host after that widening pass:
   - `cargo fmt --all --check`
-  - `cargo test -p smart-query-cli --bin smart-query --quiet`
   - `cargo test --workspace --quiet`
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
-  - `make check`
-- The verified workspace baseline is now **155 passing tests overall** (`67` CLI/unit, `56` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
-- The latest builder slice changed `search` help-surface/output-contract behavior, not the ranking model.
+- The earlier 06:36 UTC testing/review rerun still stands too: `cargo clippy --workspace --all-targets -- -D warnings`, the wider serial verification stack, and the contained `search --help` honesty fix all stayed green.
+- The verified workspace baseline is now **162 passing tests overall** (`67` CLI/unit, `63` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- The latest builder slice changed parity evidence, not the ranking model.
   - smart-query `search` already exposes qmd-like `--full` handling on the covered subset, with JSON returning `body` instead of `snippet` where live qmd does and CSV/Markdown/XML rendering the full document body instead of the shorter snippet path
-  - the current human renderer path now deliberately preserves qmd's observed snippet-style `--full` block contract on this lexical slice instead of inventing a smart-query-only full-body human block, while broader corpora where human `--full` differs more visibly from snippet mode are still future work
+  - the current human renderer path now deliberately preserves qmd's observed snippet-style `--full` block contract on this lexical slice instead of inventing a smart-query-only full-body human block, and the new dedicated richer-full-output corpus now locks that split across both human and structured renderers instead of leaving it inferred from the older fixtures alone
   - smart-query `search` now also accepts qmd-like `--explain`, and on the current lexical subset it preserves the same human-default plus `--json` output contracts that live qmd currently emits on this host instead of inventing smart-query-only trace payloads
-  - the live qmd harness now locks those contracts directly with `search_full_json_matches_live_qmd_output_contracts`, `search_full_csv_matches_live_qmd_output_contracts`, `search_full_markdown_matches_live_qmd_output_contracts`, `search_full_xml_matches_live_qmd_output_contracts`, `search_explain_matches_live_qmd_observed_output_contracts`, `search_expanded_corpus_full_output_matches_live_qmd_contracts`, `search_expanded_corpus_full_line_numbers_match_live_qmd_contracts`, and `search_expanded_corpus_explain_output_matches_live_qmd_contracts`
+  - the live qmd harness now locks those contracts directly with `search_full_json_matches_live_qmd_output_contracts`, `search_full_csv_matches_live_qmd_output_contracts`, `search_full_markdown_matches_live_qmd_output_contracts`, `search_full_xml_matches_live_qmd_output_contracts`, `search_explain_matches_live_qmd_observed_output_contracts`, `search_expanded_corpus_full_output_matches_live_qmd_contracts`, `search_expanded_corpus_full_line_numbers_match_live_qmd_contracts`, `search_expanded_corpus_explain_output_matches_live_qmd_contracts`, and the new `search_richer_full_output_corpus_*` coverage family
   - the contained follow-up also preserved qmd's observed human-vs-JSON `--line-numbers` quirks while the richer-corpus human `--full` / `--explain` evidence widened
 - The production CLI surface is still small enough to review directly:
   - `crates/smart-query-cli/src/main.rs` is **241 lines**
   - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2562 lines**
-  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **3030 lines**
+  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **3292 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `search --full --json`, `search --full --csv`, `search --full --md`, `search --full --xml`, `get`, `ls`, `multi-get --md`, `multi-get --csv`, `multi-get --xml`, `multi-get --files`, and `status`
-  - **56** live qmd side-by-side tests
+  - **63** live qmd side-by-side tests
   - **58** expanded-corpus `search` hit-contract queries
   - **33** expanded-corpus score probes
   - **31** nested-path `search` hit-contract queries
   - original-fixture `search --csv`, `search --md`, and `search --xml` output contracts
   - expanded-corpus richer human `search --full`, `search --full --line-numbers`, and `search --explain` parity across `trustworthy retrieval`, `aggregate registry summaries`, `cargo workspace freeze`, and `broader query coverage`
+  - dedicated richer-full-output corpus parity across `path and line mapping`, `broader query coverage`, and `status output` for human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml`
   - expanded-corpus and nested-path `search --files` docid/path-order parity across the full **58-query** and **31-query** search sets
   - expanded-corpus and nested-path human-default `search` block-contract parity, including qmd's `No results found.` no-hit message and the document-start location-header case where qmd omits `:1`
   - dedicated default-result-count parity for human `search`, no-`-n` `search --json`, and no-`-n` `search --files` on the six-document default-limit corpus
@@ -64,10 +62,10 @@
   - canonical-only document-start fallback snippets
   - filler-connector-aware body-start fallback when no line covers the full original phrase
   - explicit host-local score-variance tolerances for expanded-corpus `qmd evidence` (`0.01`), `aggregate registry health` (`0.01`), `memory` (`0.04`), `path and line mapping` (`0.03`), `ship cargo workspace` (`0.02`), `cargo workspace scaffold` (`0.02`), `queries` (`0.02`), `status outputs` (`0.02`), and `glossy demo` (`0.02`), plus original-fixture `line mapping` (`0.02` JSON / `2` score-percent points)
-- The earlier richer-corpus parity spot check is now promoted into dedicated automated evidence:
-  - the live-qmd harness now locks expanded-corpus human `search --full`, `search --full --line-numbers`, and `search --explain` behavior across four queries instead of leaving that evidence in prose only
+- The earlier expanded-corpus human slice is now joined by a dedicated richer-full-output corpus:
+  - the live-qmd harness now locks expanded-corpus human `search --full`, `search --full --line-numbers`, and `search --explain` behavior across four queries plus the new dedicated richer-full-output corpus across three focused queries and seven renderer combinations
   - the visible human-output difference on those probes remains the already-documented smart-query extra raw-score display in parentheses, not a snippet/body or line-numbering drift
-  - the remaining gap is breadth, not uncertainty about whether the richer-corpus human contract is automated at all
+  - the remaining gap is breadth and score-watch around the richer-full-output corpus, not uncertainty about whether that fuller contract is automated at all
 - Fresh help-surface evidence keeps the remaining parity boundary narrower and more explicit:
   - fresh serial reruns on this host compared `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`
   - smart-query `search` now matches qmd on `-n`, `-c`, `--all`, `--min-score`, `-C/--candidate-limit`, `--no-rerank`, `--line-numbers`, `--json`, `--files`, `--csv`, `--md`, `--xml`, `--full`, `--explain`, the human default limit of `5`, and the observed no-`-n` `--json` / `--files` default of `20` on this host
@@ -77,14 +75,14 @@
 
 ## Current focus
 1. Broaden `search` parity evidence from the refreshed host baseline while keeping the newly landed `search --csv`, `search --md`, `search --xml`, structured-output `search --full`, and observed-output `search --explain` contracts green.
-2. Broaden the new expanded-corpus human `--full` / `--full --line-numbers` / `--explain` automated evidence onto corpora where full-document output is more visibly distinct from snippet mode, and keep the current `--explain` behavior honest as an observed-output compatibility slice rather than over-claiming richer trace rendering.
+2. Broaden the new expanded-corpus human `--full` / `--full --line-numbers` / `--explain` automated evidence and the new dedicated richer-full-output corpus onto more corpora where full-document output is more visibly distinct from snippet mode, and keep the current `--explain` behavior honest as an observed-output compatibility slice rather than over-claiming richer trace rendering.
 3. Broaden non-search parity evidence beyond the already locked `search --files`, human-default `search`, explicit `multi-get --json`, `--csv`, `--xml`, `--files`, `--max-bytes`, and current `multi-get --md` target-shape cases, especially on broader target-shape and stricter whole-block/path-formatting comparisons.
 4. Keep the qmd-like literal-separator glob behavior, refreshed score tolerances, and registry/lifecycle contracts honest while parity coverage expands.
 5. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
 
 ## Blocked / watch
 - No immediate toolchain blocker remains.
-- The full live-qmd side-by-side suite is green again on this host, but several score probes still require explicit host-local tolerances instead of pretending exact second-decimal parity.
+- The full live-qmd side-by-side suite is green again on this host, but several score probes still require explicit host-local tolerances instead of pretending exact second-decimal parity, and the new dedicated richer-full-output corpus still needs broader score-watch evidence rather than tighter score claims.
 - The newest output-contract slice was not a retrieval-behavior rewrite: it widened runnable `search --full` CLI parity on the existing corpora without changing the current lexical ranking rules.
 - The runnable implementation is still fixture/direct-scan based and does not yet have a persistent postings/vector index or real embedding/model backing.
 - `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
@@ -96,4 +94,4 @@
 - The newly closed non-search parity gaps were single explicit `qmd://...` `multi-get --md` heading behavior, single explicit missing `qmd://...` target no-match behavior, mixed existing-plus-missing explicit qmd target-list behavior, single explicit line-suffixed `qmd://...:line` no-match behavior, mixed root-plus-nested explicit qmd target-list behavior, and the old segment-glob overmatch where `nested/*.md` or `*/*.md` incorrectly pulled deeper descendants instead of treating single `*` as segment-local like live qmd.
 
 ## Next useful milestone
-Turn the refreshed live-qmd baseline into broader evidence-backed coverage for `search`, `search --csv`, `search --md`, `search --xml`, `search --full`, `search --explain`, human-default `search`, `search --files`, and the remaining `multi-get` target-shape and whole-block parity paths on trickier corpora without regressing the newly widened 58-query expanded-corpus lockset, the 31-query nested-path lockset, the new no-hit/document-start human-output contracts, the shared qmd-like glob semantics, the new missing-explicit-target behavior, the new mixed-glob-plus-explicit comma-pattern behavior, the refreshed host-local score tolerances, the new document-level multi-term full-query coverage rule, the new document-level exact-query-occurrence tie-break, or the registry/lifecycle contracts.
+Turn the refreshed live-qmd baseline into broader evidence-backed coverage for `search`, `search --csv`, `search --md`, `search --xml`, `search --full`, `search --explain`, human-default `search`, `search --files`, and the remaining `multi-get` target-shape and whole-block parity paths on trickier corpora without regressing the newly widened 58-query expanded-corpus lockset, the 31-query nested-path lockset, the new dedicated richer-full-output corpus locks, the no-hit/document-start human-output contracts, the shared qmd-like glob semantics, the new missing-explicit-target behavior, the new mixed-glob-plus-explicit comma-pattern behavior, the refreshed host-local score tolerances, the new document-level multi-term full-query coverage rule, the new document-level exact-query-occurrence tie-break, or the registry/lifecycle contracts.

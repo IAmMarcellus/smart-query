@@ -2,6 +2,14 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+## 2026-04-12
+- Builder parity follow-up (07:27 UTC):
+  - Added a dedicated richer-full-output fixture corpus under `fixtures/corpus-search-full/` and seven new live-qmd side-by-side tests in `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - The new coverage locks human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml` across `path and line mapping`, `broader query coverage`, and `status output`.
+  - Re-ran `cargo fmt --all --check`, `cargo test --workspace --quiet`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`; all passed.
+  - The verified workspace baseline is now 162 passing tests overall (`67` CLI/unit, `63` live qmd side-by-side, `32` core).
+  - Fresh parity finding: the current lexical contract split still holds on the richer corpus too, with human `--full` preserving qmd's observed snippet-style blocks while structured `--full` modes render full-document bodies on the covered subset.
+
 ## 2026-04-10
 - Initialized testing and review log.
 - No smart-query code exists yet, so no functional tests or parity benchmarks have run.
