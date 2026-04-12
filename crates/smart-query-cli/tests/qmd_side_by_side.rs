@@ -1099,7 +1099,7 @@ fn assert_search_scores_stay_within_live_qmd_tolerance(
             ],
         )?;
         let qmd_output = run_qmd_harness(
-            &harness,
+            harness,
             &["search", query, &harness.collection_name, "--json"],
         )?;
 

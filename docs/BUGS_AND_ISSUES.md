@@ -32,6 +32,12 @@
   - **Status**: resolved
   - **Next action**: keep help text and durable docs aligned whenever human and structured qmd-compatibility contracts intentionally diverge.
 
+- **Issue**: `cargo clippy -D warnings` regressed on the live-qmd side-by-side harness.
+  - **Impact**: The canonical “full verification stack is green” claim had become stale on the current working tree, so review lanes could have trusted an invalid baseline and skipped a real quality gate failure.
+  - **Evidence**: Resolved on 2026-04-12 by a fresh 11:39 UTC rerun that caught `clippy::needless_borrow` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, replaced `run_qmd_harness(&harness, ...)` with `run_qmd_harness(harness, ...)` in the score-parity loop, and then re-ran `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check` successfully.
+  - **Status**: resolved
+  - **Next action**: keep full Clippy reruns in the live verification stack before claiming the workspace is green.
+
 - **Issue**: Shared flattened corpus flags were underdocumented on `smart-query search --help`.
   - **Impact**: The runnable `search` CLI accepted `--corpus-root` and `-c/--collection`, but the shared flattened-arg help surface left `-c, --collection` effectively undocumented and made the corpus-root contract too implicit for parity review.
   - **Evidence**: Resolved on 2026-04-12 by updating `crates/smart-query-cli/src/cli.rs` help text for both flattened `CorpusArgs` fields, adding `search_help_documents_shared_corpus_flags` in `crates/smart-query-cli/src/tests.rs`, and re-verifying the full chain `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`.

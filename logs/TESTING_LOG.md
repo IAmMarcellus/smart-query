@@ -20,6 +20,12 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - The verified workspace baseline remains **167 passing tests overall** (`68` CLI/unit, `67` live qmd side-by-side, `32` core).
   - Fresh maintainability measurements from the live working tree are now `main.rs` 241 lines, `cli.rs` 280, `search.rs` 897, `status.rs` 818, `tests.rs` 2578, and `qmd_side_by_side.rs` 3412.
   - Fresh continuity finding: the live tree no longer matches the older "evidence-only, not ranking model" note. A small exact-phrase score follow-through is now present too, but the full side-by-side suite still stays green.
+- Testing/review follow-up (11:39 UTC):
+  - Re-ran the full quality gate for the current lane and caught a real regression instead of trusting stale green notes: `cargo clippy --workspace --all-targets -- -D warnings` failed on `clippy::needless_borrow` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - Applied the smallest safe fix in the live-qmd harness by changing `run_qmd_harness(&harness, ...)` to `run_qmd_harness(harness, ...)` in the score-parity loop.
+  - Re-ran `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and `make check`; all passed cleanly.
+  - Refreshed live CLI-surface evidence with `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; the remaining covered-subset gap stayed semantic rather than missing-flag driven.
+  - The verified workspace baseline remains **167 passing tests overall** (`68` CLI/unit, `67` live qmd side-by-side, `32` core), and the benchmark-harness note is unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
 
 ## 2026-04-10
 - Initialized testing and review log.
