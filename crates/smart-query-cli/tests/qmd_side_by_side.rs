@@ -16,6 +16,7 @@ struct MarkdownSection {
     heading: String,
     title: Option<String>,
     body: String,
+    quoted_body: Option<String>,
     truncation_lines: Option<usize>,
 }
 
@@ -208,6 +209,114 @@ fn multi_get_files_matches_live_qmd_output() -> Result<(), String> {
     assert_eq!(
         normalize_output_lines(&smart_query_output),
         normalize_output_lines(&qmd_output)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_markdown_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+    let target = format!("qmd://{}/*.md", harness.collection_name);
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--md", &target, "--max-bytes", "124"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--md", "--max-bytes", "124"],
+    )?;
+
+    let smart_sections = parse_markdown_sections(&smart_query_output);
+    let qmd_sections = parse_markdown_sections(&qmd_output);
+
+    assert_eq!(smart_sections, qmd_sections);
+    assert_eq!(smart_sections.len(), 2);
+    assert_eq!(smart_sections[1].heading, "release-checklist.md");
+    assert_eq!(smart_sections[1].title, None);
+    assert_eq!(
+        smart_sections[1].quoted_body.as_deref(),
+        Some("File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve.")
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_files_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+    let target = format!("qmd://{}/*.md", harness.collection_name);
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--files", &target, "--max-bytes", "124"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--files", "--max-bytes", "124"],
+    )?;
+
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        normalize_output_lines(&qmd_output)
+    );
+    assert_eq!(
+        normalize_output_lines(&smart_query_output),
+        vec!["memory-notes.md", "release-checklist.md,[SKIPPED]"]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_json_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+    let target = format!("qmd://{}/*.md", harness.collection_name);
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--json", &target, "--max-bytes", "124"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--json", "--max-bytes", "124"],
+    )?;
+
+    let smart_value: Value =
+        serde_json::from_str(&smart_query_output).map_err(|error| error.to_string())?;
+    let qmd_value: Value = serde_json::from_str(&qmd_output).map_err(|error| error.to_string())?;
+
+    assert_eq!(smart_value, qmd_value);
+    assert_eq!(smart_value[1]["title"], "release-checklist.md");
+    assert_eq!(smart_value[1]["skipped"], true);
+    assert_eq!(
+        smart_value[1]["reason"],
+        "File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."
     );
 
     Ok(())
@@ -1840,6 +1949,7 @@ fn parse_markdown_sections(output: &str) -> Vec<MarkdownSection> {
                 heading: heading.trim().to_owned(),
                 title: None,
                 body: String::new(),
+                quoted_body: None,
                 truncation_lines: None,
             });
             in_code_block = false;
@@ -1857,6 +1967,11 @@ fn parse_markdown_sections(output: &str) -> Vec<MarkdownSection> {
 
         if let Some(truncation_lines) = parse_truncation_line(line) {
             section.truncation_lines = Some(truncation_lines);
+            continue;
+        }
+
+        if let Some(quoted) = line.trim().strip_prefix('>') {
+            section.quoted_body = Some(quoted.trim().to_owned());
             continue;
         }
 

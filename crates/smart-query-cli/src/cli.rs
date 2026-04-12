@@ -4,6 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use smart_query_core::DEFAULT_SEARCH_LIMIT;
 
 pub(crate) const DEFAULT_JSON_SEARCH_LIMIT: usize = 20;
+pub(crate) const DEFAULT_MULTI_GET_MAX_BYTES: usize = 10_240;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SearchOutputFormat {
@@ -153,6 +154,12 @@ pub(crate) struct MultiGetArgs {
     pub(crate) targets: Vec<String>,
     #[arg(short = 'l', long = "lines", default_value_t = 20)]
     pub(crate) lines: usize,
+    #[arg(
+        long,
+        default_value_t = DEFAULT_MULTI_GET_MAX_BYTES,
+        help = "Skip files larger than N bytes (default 10240) to match qmd."
+    )]
+    pub(crate) max_bytes: usize,
     #[arg(long, conflicts_with_all = ["json", "files"])]
     pub(crate) md: bool,
     #[arg(long, conflicts_with_all = ["md", "files"])]

@@ -1,6 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use glob::Pattern;
+use serde::Serialize;
 use smart_query_core::{DocumentSlice, ParsedTargetReference, TextDocument, qmd_glob_matches};
 
 use crate::search::{extract_markdown_title, fallback_title_from_path};
@@ -97,6 +98,7 @@ pub(crate) fn plan_multi_get_targets(
                     single_explicit_qmd_target,
                 ),
                 files_entry: render_explicit_files_entry(&reference, single_explicit_qmd_target),
+                was_explicit: true,
             });
             continue;
         }
@@ -117,6 +119,7 @@ pub(crate) fn plan_multi_get_targets(
                 slice_target: render_document_target(&reference, document, collection_name),
                 markdown_heading: render_markdown_heading(&reference, document, collection_name),
                 files_entry: render_files_entry(&reference, document, collection_name),
+                was_explicit: false,
             })
             .collect::<Vec<_>>();
 
@@ -150,6 +153,7 @@ pub(crate) struct ResolvedMultiGetTarget {
     pub(crate) slice_target: String,
     pub(crate) markdown_heading: String,
     pub(crate) files_entry: String,
+    pub(crate) was_explicit: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -158,6 +162,7 @@ pub(crate) struct ResolvedMultiGetPlan {
     pub(crate) missing_explicit_targets: Vec<String>,
 }
 
+#[cfg(test)]
 pub(crate) fn render_multi_get_markdown(
     slices: &[DocumentSlice],
     targets: &[ResolvedMultiGetTarget],
@@ -328,10 +333,210 @@ fn render_explicit_files_entry(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn render_multi_get_files(targets: &[ResolvedMultiGetTarget]) -> String {
     targets
         .iter()
         .map(|target| target.files_entry.as_str())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MultiGetRenderEntry {
+    Slice {
+        target: ResolvedMultiGetTarget,
+        slice: DocumentSlice,
+    },
+    Skipped {
+        target: ResolvedMultiGetTarget,
+        reason: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct MultiGetJsonBodyEntry {
+    file: String,
+    title: String,
+    body: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct MultiGetJsonSkippedEntry {
+    file: String,
+    title: String,
+    skipped: bool,
+    reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+enum MultiGetJsonEntry {
+    Body(MultiGetJsonBodyEntry),
+    Skipped(MultiGetJsonSkippedEntry),
+}
+
+pub(crate) fn find_multi_get_document<'a>(
+    documents: &'a [TextDocument],
+    target: &ResolvedMultiGetTarget,
+    collection_name: Option<&str>,
+) -> Result<&'a TextDocument, String> {
+    let reference =
+        ParsedTargetReference::parse(&target.slice_target).map_err(|error| error.to_string())?;
+    let match_path = Path::new(reference.match_path());
+
+    documents
+        .iter()
+        .find(|document| {
+            if reference.collection_name().is_some() || collection_name.is_some() {
+                document.collection_path() == match_path
+            } else {
+                document.path() == match_path || document.collection_path() == match_path
+            }
+        })
+        .ok_or_else(|| {
+            format!(
+                "failed to find source document for multi-get target `{}`",
+                target.slice_target
+            )
+        })
+}
+
+pub(crate) fn render_multi_get_markdown_entries(
+    entries: &[MultiGetRenderEntry],
+    documents: &[TextDocument],
+) -> Result<String, String> {
+    entries
+        .iter()
+        .map(|entry| match entry {
+            MultiGetRenderEntry::Slice { target, slice } => {
+                let document = documents
+                    .iter()
+                    .find(|document| document.path().display().to_string() == slice.source.path)
+                    .ok_or_else(|| {
+                        format!(
+                            "failed to find source document for multi-get slice `{}`",
+                            slice.source.path
+                        )
+                    })?;
+                let title = extract_markdown_title(document.text())
+                    .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
+                let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
+                let mut snippet = slice.snippet.clone();
+                if truncated_lines == 0 && !snippet.ends_with('\n') {
+                    snippet.push('\n');
+                }
+                let truncation = if truncated_lines > 0 {
+                    format!("\n\n[... truncated {truncated_lines} more lines]")
+                } else {
+                    String::new()
+                };
+
+                Ok(format!(
+                    "## {}\n\n**Title:** {title}\n\n```\n{}{truncation}\n```",
+                    target.markdown_heading, snippet
+                ))
+            }
+            MultiGetRenderEntry::Skipped { target, reason } => {
+                Ok(format!("## {}\n\n> {reason}", target.markdown_heading))
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|sections| sections.join("\n\n"))
+}
+
+pub(crate) fn render_multi_get_files_entries(entries: &[MultiGetRenderEntry]) -> String {
+    entries
+        .iter()
+        .map(|entry| match entry {
+            MultiGetRenderEntry::Slice { target, .. } => target.files_entry.clone(),
+            MultiGetRenderEntry::Skipped { target, .. } => {
+                format!("{},[SKIPPED]", target.files_entry)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+pub(crate) fn render_multi_get_json_entries(
+    entries: &[MultiGetRenderEntry],
+    documents: &[TextDocument],
+) -> Result<String, String> {
+    let json_entries = entries
+        .iter()
+        .map(|entry| match entry {
+            MultiGetRenderEntry::Slice { target, slice } => {
+                let document = documents
+                    .iter()
+                    .find(|document| document.path().display().to_string() == slice.source.path)
+                    .ok_or_else(|| {
+                        format!(
+                            "failed to find source document for multi-get slice `{}`",
+                            slice.source.path
+                        )
+                    })?;
+                let title = extract_markdown_title(document.text())
+                    .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
+                let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
+                let body = if truncated_lines > 0 {
+                    format!(
+                        "{}\n\n[... truncated {truncated_lines} more lines]",
+                        slice.snippet
+                    )
+                } else {
+                    let mut body = slice.snippet.clone();
+                    if !body.ends_with('\n') {
+                        body.push('\n');
+                    }
+                    body
+                };
+
+                Ok(MultiGetJsonEntry::Body(MultiGetJsonBodyEntry {
+                    file: target.files_entry.clone(),
+                    title,
+                    body,
+                }))
+            }
+            MultiGetRenderEntry::Skipped { target, reason } => {
+                Ok(MultiGetJsonEntry::Skipped(MultiGetJsonSkippedEntry {
+                    file: target.files_entry.clone(),
+                    title: multi_get_skipped_title(target),
+                    skipped: true,
+                    reason: reason.clone(),
+                }))
+            }
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+
+    serde_json::to_string_pretty(&json_entries).map_err(|error| error.to_string())
+}
+
+pub(crate) fn multi_get_skip_reason(file: &str, size_bytes: usize, max_bytes: usize) -> String {
+    format!(
+        "File too large ({} > {}). Use 'qmd get {file}' to retrieve.",
+        qmd_max_bytes_display(size_bytes),
+        qmd_max_bytes_display(max_bytes)
+    )
+}
+
+fn qmd_max_bytes_display(bytes: usize) -> String {
+    format!("{}KB", (bytes + 512) / 1024)
+}
+
+fn multi_get_skipped_title(target: &ResolvedMultiGetTarget) -> String {
+    ParsedTargetReference::parse(&target.slice_target)
+        .ok()
+        .and_then(|reference| {
+            Path::new(reference.match_path())
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(str::to_owned)
+        })
+        .or_else(|| {
+            Path::new(&target.files_entry)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| target.files_entry.clone())
 }

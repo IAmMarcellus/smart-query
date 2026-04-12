@@ -21,8 +21,10 @@ use formatting::PathFormatter;
 use get::run_get;
 use ls::run_ls;
 use multi_get::{
-    collect_missing_multi_get_targets, collection_name_from_targets, expand_multi_get_targets,
-    plan_multi_get_targets, render_multi_get_files, render_multi_get_markdown,
+    MultiGetRenderEntry, collect_missing_multi_get_targets, collection_name_from_targets,
+    expand_multi_get_targets, find_multi_get_document, multi_get_skip_reason,
+    plan_multi_get_targets, render_multi_get_files_entries, render_multi_get_json_entries,
+    render_multi_get_markdown_entries,
 };
 use search::{build_search_hit_output, render_search_output};
 use status::run_status;
@@ -142,32 +144,42 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         return Ok(());
     }
 
-    let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let raw_slices = targets
-        .iter()
-        .map(|target| get_slice(&loaded.documents, &target.slice_target, args.lines))
-        .collect::<smart_query_core::Result<Vec<_>>>()
-        .map_err(|error| error.to_string())?;
+    let mut entries = Vec::with_capacity(targets.len());
+
+    for target in targets {
+        let document =
+            find_multi_get_document(&loaded.documents, &target, loaded.collection_name())?;
+        if document.text().len() > args.max_bytes {
+            entries.push(MultiGetRenderEntry::Skipped {
+                reason: multi_get_skip_reason(
+                    &target.files_entry,
+                    document.text().len(),
+                    args.max_bytes,
+                ),
+                target,
+            });
+            continue;
+        }
+
+        let slice = get_slice(&loaded.documents, &target.slice_target, args.lines)
+            .map_err(|error| error.to_string())?;
+        entries.push(MultiGetRenderEntry::Slice { target, slice });
+    }
 
     match args.output_format() {
         MultiGetOutputFormat::Markdown => {
             println!(
                 "{}",
-                render_multi_get_markdown(&raw_slices, &targets, &loaded.documents)?
+                render_multi_get_markdown_entries(&entries, &loaded.documents)?
             );
         }
         MultiGetOutputFormat::Files => {
-            println!("{}", render_multi_get_files(&targets));
+            println!("{}", render_multi_get_files_entries(&entries));
         }
         MultiGetOutputFormat::Json => {
-            let slices = raw_slices
-                .into_iter()
-                .map(|slice| path_formatter.rewrite_slice(slice))
-                .collect::<Vec<_>>();
-
             println!(
                 "{}",
-                serde_json::to_string_pretty(&slices).map_err(|error| error.to_string())?
+                render_multi_get_json_entries(&entries, &loaded.documents)?
             );
         }
     }

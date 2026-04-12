@@ -11,17 +11,19 @@ use smart_query_core::{
 
 use super::SearchHitOutput;
 use super::cli::{
-    Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, MultiGetOutputFormat, SearchOutputFormat,
+    Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, DEFAULT_MULTI_GET_MAX_BYTES,
+    MultiGetOutputFormat, SearchOutputFormat,
 };
 use super::corpus::load_corpus_from;
 use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
 use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
 use super::multi_get::{
-    ResolvedMultiGetPlan, ResolvedMultiGetTarget, collect_missing_multi_get_targets,
-    collection_name_from_target, collection_name_from_targets, expand_multi_get_targets,
-    plan_multi_get_targets, render_multi_get_files, render_multi_get_markdown,
-    resolve_multi_get_targets,
+    MultiGetRenderEntry, ResolvedMultiGetPlan, ResolvedMultiGetTarget,
+    collect_missing_multi_get_targets, collection_name_from_target, collection_name_from_targets,
+    expand_multi_get_targets, multi_get_skip_reason, plan_multi_get_targets,
+    render_multi_get_files, render_multi_get_files_entries, render_multi_get_json_entries,
+    render_multi_get_markdown, render_multi_get_markdown_entries, resolve_multi_get_targets,
 };
 use super::search::{
     build_search_hit_output, canonicalize_search_term, estimate_search_score,
@@ -144,6 +146,32 @@ fn multi_get_output_format_defaults_to_json_with_explicit_aliases() {
     match md_cli.command {
         Commands::MultiGet(args) => {
             assert_eq!(args.output_format(), MultiGetOutputFormat::Markdown);
+        }
+        command => panic!("expected multi-get command, got {command:?}"),
+    }
+}
+
+#[test]
+fn multi_get_cli_defaults_and_accepts_qmd_max_bytes() {
+    let default_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md"]);
+    let explicit_cli = Cli::parse_from([
+        "smart-query",
+        "multi-get",
+        "fixtures/corpus/*.md",
+        "--max-bytes",
+        "130",
+    ]);
+
+    match default_cli.command {
+        Commands::MultiGet(args) => {
+            assert_eq!(args.max_bytes, DEFAULT_MULTI_GET_MAX_BYTES);
+        }
+        command => panic!("expected multi-get command, got {command:?}"),
+    }
+
+    match explicit_cli.command {
+        Commands::MultiGet(args) => {
+            assert_eq!(args.max_bytes, 130);
         }
         command => panic!("expected multi-get command, got {command:?}"),
     }
@@ -338,11 +366,13 @@ fn multi_get_expands_plain_glob_targets_for_registered_collections() {
                 slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                 markdown_heading: "memory-notes.md".to_owned(),
                 files_entry: "memory-notes.md".to_owned(),
+                was_explicit: false,
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                 markdown_heading: "release-checklist.md".to_owned(),
                 files_entry: "release-checklist.md".to_owned(),
+                was_explicit: false,
             },
         ]
     );
@@ -407,16 +437,19 @@ fn multi_get_recursive_globs_prefer_shallower_paths_before_lexical_order() {
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
                 markdown_heading: "root.md".to_owned(),
                 files_entry: "root.md".to_owned(),
+                was_explicit: false,
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 markdown_heading: "nested/child.md".to_owned(),
                 files_entry: "nested/child.md".to_owned(),
+                was_explicit: false,
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/deeper/grandchild.md".to_owned(),
                 markdown_heading: "nested/deeper/grandchild.md".to_owned(),
                 files_entry: "nested/deeper/grandchild.md".to_owned(),
+                was_explicit: false,
             },
         ]
     );
@@ -456,11 +489,13 @@ fn multi_get_segment_globs_do_not_cross_directory_boundaries() {
                 slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 markdown_heading: "nested/child.md".to_owned(),
                 files_entry: "nested/child.md".to_owned(),
+                was_explicit: false,
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/nested/sibling.md".to_owned(),
                 markdown_heading: "nested/sibling.md".to_owned(),
                 files_entry: "nested/sibling.md".to_owned(),
+                was_explicit: false,
             },
         ]
     );
@@ -569,6 +604,7 @@ fn multi_get_single_explicit_qmd_target_uses_collection_relative_heading() {
             slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
             markdown_heading: "nested/child.md".to_owned(),
             files_entry: "nested/child.md".to_owned(),
+            was_explicit: true,
         }]
     );
 }
@@ -626,6 +662,7 @@ fn multi_get_plan_skips_missing_explicit_qmd_targets_but_keeps_existing_targets(
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
                 files_entry: "qmd://sq-fixtures/root.md".to_owned(),
+                was_explicit: true,
             }],
             missing_explicit_targets: vec!["qmd://sq-fixtures/nested/missing.md".to_owned(),],
         }
@@ -688,11 +725,13 @@ fn multi_get_explicit_qmd_target_lists_preserve_full_uri_headings_for_nested_pat
                 slice_target: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/nested/child.md".to_owned(),
                 files_entry: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                was_explicit: true,
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
                 files_entry: "qmd://sq-fixtures/root.md".to_owned(),
+                was_explicit: true,
             },
         ]
     );
@@ -1422,11 +1461,13 @@ fn multi_get_markdown_prefers_qmd_like_headings_titles_and_truncation() {
                     slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     markdown_heading: "memory-notes.md".to_owned(),
                     files_entry: "memory-notes.md".to_owned(),
+                    was_explicit: false,
                 },
                 ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                     markdown_heading: "release-checklist.md".to_owned(),
                     files_entry: "release-checklist.md".to_owned(),
+                    was_explicit: false,
                 },
             ],
             &documents,
@@ -1480,11 +1521,13 @@ fn multi_get_markdown_preserves_qmd_uri_headings_for_explicit_qmd_target_lists()
                     slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     markdown_heading: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     files_entry: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    was_explicit: true,
                 },
                 ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                     markdown_heading: "qmd://sq-fixtures/release-checklist.md".to_owned(),
                     files_entry: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    was_explicit: true,
                 },
             ],
             &documents,
@@ -1516,6 +1559,7 @@ fn multi_get_markdown_preserves_terminal_newline_for_untruncated_sections() {
             slice_target: "qmd://sq-fixtures/root.md".to_owned(),
             markdown_heading: "root.md".to_owned(),
             files_entry: "root.md".to_owned(),
+            was_explicit: true,
         }],
         &documents,
     )
@@ -1544,17 +1588,172 @@ fn multi_get_files_output_uses_resolved_file_entries() {
             slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
             markdown_heading: "memory-notes.md".to_owned(),
             files_entry: "memory-notes.md".to_owned(),
+            was_explicit: false,
         },
         ResolvedMultiGetTarget {
             slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
             markdown_heading: "qmd://sq-fixtures/release-checklist.md".to_owned(),
             files_entry: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+            was_explicit: true,
         },
     ]);
 
     assert_eq!(
         output,
         "memory-notes.md\nqmd://sq-fixtures/release-checklist.md"
+    );
+}
+
+#[test]
+fn multi_get_skip_reason_matches_qmd_style_kilobyte_rounding() {
+    assert_eq!(
+        multi_get_skip_reason("release-checklist.md", 147, 130),
+        "File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."
+    );
+    assert_eq!(
+        multi_get_skip_reason("small.md", 908, 899),
+        "File too large (1KB > 1KB). Use 'qmd get small.md' to retrieve."
+    );
+    assert_eq!(
+        multi_get_skip_reason("big.md", 2560, 1),
+        "File too large (3KB > 0KB). Use 'qmd get big.md' to retrieve."
+    );
+}
+
+#[test]
+fn multi_get_markdown_entries_render_qmd_like_skipped_sections() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/memory-notes.md",
+        "memory-notes.md",
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )];
+
+    let output = render_multi_get_markdown_entries(
+        &[
+            MultiGetRenderEntry::Skipped {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                    files_entry: "memory-notes.md".to_owned(),
+                    was_explicit: false,
+                },
+                reason: multi_get_skip_reason("memory-notes.md", 124, 100),
+            },
+            MultiGetRenderEntry::Skipped {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    files_entry: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    was_explicit: true,
+                },
+                reason: multi_get_skip_reason("qmd://sq-fixtures/memory-notes.md", 124, 100),
+            },
+        ],
+        &documents,
+    )
+    .unwrap();
+
+    assert!(output.contains("## memory-notes.md\n\n> File too large (0KB > 0KB). Use 'qmd get memory-notes.md' to retrieve."));
+    assert!(output.contains("## qmd://sq-fixtures/memory-notes.md"));
+    assert!(!output.contains("**Title:** memory-notes.md"));
+    assert!(output.contains("Use 'qmd get qmd://sq-fixtures/memory-notes.md' to retrieve."));
+}
+
+#[test]
+fn multi_get_files_entries_mark_skipped_rows() {
+    let output = render_multi_get_files_entries(&[
+        MultiGetRenderEntry::Slice {
+            target: ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                markdown_heading: "memory-notes.md".to_owned(),
+                files_entry: "memory-notes.md".to_owned(),
+                was_explicit: false,
+            },
+            slice: DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/memory-notes.md".to_owned(),
+                    start_line: 1,
+                    end_line: 2,
+                },
+                snippet: "# Memory Notes\n".to_owned(),
+            },
+        },
+        MultiGetRenderEntry::Skipped {
+            target: ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                markdown_heading: "release-checklist.md".to_owned(),
+                files_entry: "release-checklist.md".to_owned(),
+                was_explicit: false,
+            },
+            reason: multi_get_skip_reason("release-checklist.md", 147, 130),
+        },
+    ]);
+
+    assert_eq!(output, "memory-notes.md\nrelease-checklist.md,[SKIPPED]");
+}
+
+#[test]
+fn multi_get_json_entries_render_qmd_like_body_and_skip_shapes() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        ),
+    ];
+
+    let output = render_multi_get_json_entries(
+        &[
+            MultiGetRenderEntry::Slice {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                    files_entry: "memory-notes.md".to_owned(),
+                    was_explicit: false,
+                },
+                slice: DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/memory-notes.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+                },
+            },
+            MultiGetRenderEntry::Skipped {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    markdown_heading: "release-checklist.md".to_owned(),
+                    files_entry: "release-checklist.md".to_owned(),
+                    was_explicit: false,
+                },
+                reason: multi_get_skip_reason("release-checklist.md", 147, 130),
+            },
+        ],
+        &documents,
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let entries = parsed.as_array().unwrap();
+
+    assert_eq!(entries[0]["file"], "memory-notes.md");
+    assert_eq!(entries[0]["title"], "Memory Notes");
+    assert_eq!(
+        entries[0]["body"],
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n\n[... truncated 1 more lines]"
+    );
+    assert_eq!(entries[1]["file"], "release-checklist.md");
+    assert_eq!(entries[1]["title"], "release-checklist.md");
+    assert_eq!(entries[1]["skipped"], true);
+    assert_eq!(
+        entries[1]["reason"],
+        "File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."
     );
 }
 
