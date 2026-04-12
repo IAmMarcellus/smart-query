@@ -1,11 +1,11 @@
 # Status - smart-query
 
 ## Current state
-- Fresh 2026-04-12 builder/testing verification at 19:33 UTC re-ran `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, and targeted `cargo test ... -- --list` count probes for the CLI bin, core lib, and side-by-side harness; the direct checks all passed again.
-- That 19:33 UTC rerun kept the verified live tree green at **210 passing tests overall** (`68` CLI/unit, `109` live qmd side-by-side, `33` core), and confirmed the covered-subset gap is still semantic breadth plus the missing benchmark harness rather than a new covered-surface regression.
-- Fresh 19:33 UTC builder work revalidated the widened non-search parity evidence in `crates/smart-query-cli/tests/qmd_side_by_side.rs`: the shared `assert_multi_get_outputs_match_live_qmd_on_fixture(...)` helper plus `multi_get_blocky_corpus_outputs_match_live_qmd_contracts`, `multi_get_listy_corpus_outputs_match_live_qmd_contracts`, and `multi_get_tabley_corpus_outputs_match_live_qmd_contracts` still lock `multi-get --md`, `--json`, `--csv`, `--xml`, and `--files` against live qmd on `fixtures/corpus-search-blocks/`, `fixtures/corpus-search-lists/`, and `fixtures/corpus-search-tables/`.
-- Fresh 2026-04-12 builder work also revalidated the list-heavy plus table-heavy `search` full-output parity slices in `crates/smart-query-cli/tests/qmd_side_by_side.rs`: the harness still locks human-default `search`, `search --files`, human `search --full` / `--full --line-numbers` / `--explain`, and structured `search --full --json` / `--csv` / `--md` / `--xml` on `fixtures/corpus-search-lists/` across `checklist items`, `ordered rollout`, `nested bullets visible`, `release readiness`, and `mapping substeps`, plus on `fixtures/corpus-search-tables/` across `table headers visible`, `owner column stays visible`, `readiness status rows`, `mapping confidence cells`, and `release table notes`.
-- Fresh 19:33 UTC repo inspection still found no project-native benchmark harness or `benches/` tree, and maintainability counts now sit at `main.rs` **241**, `cli.rs` **280**, `search.rs` **894**, `status.rs` **818**, `tests.rs` **2578**, and `qmd_side_by_side.rs` **4397**.
+- Fresh 2026-04-12 builder/testing verification at 19:54 UTC widened `multi-get` target-shape parity in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-ran a focused side-by-side pass plus the broader workspace checks.
+- The new live-qmd target-shape/output-format coverage comes from `multi_get_single_explicit_qmd_target_outputs_match_live_qmd_contracts`, `multi_get_expanded_corpus_explicit_qmd_list_outputs_match_live_qmd_contracts`, `multi_get_segment_glob_outputs_match_live_qmd_contracts`, and `multi_get_single_wildcard_directory_glob_outputs_match_live_qmd_contracts`, which lock Markdown, JSON, CSV, XML, and files output across single explicit qmd targets, expanded-corpus explicit qmd URI lists, `qmd://<collection>/nested/*.md`, and `qmd://<collection>/*/*.md`.
+- Focused verification stayed green: `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_ -- --nocapture` finished at `31 passed; 0 failed`.
+- Broader verification stayed green too after the widening: the current verified live tree is now **214 passing tests overall** (`68` CLI/unit, `113` live qmd side-by-side, `33` core), and the covered-subset gap is still semantic breadth plus the missing benchmark harness rather than a new covered-surface regression.
+- Fresh 19:54 UTC repo inspection still found no project-native benchmark harness or `benches/` tree, and maintainability counts now sit at `main.rs` **241**, `cli.rs` **280**, `search.rs` **894**, `status.rs` **818**, `tests.rs` **2578**, and `qmd_side_by_side.rs` **4466**.
 - The current working tree also carries a small retrieval follow-through in `crates/smart-query-core/src/retrieval.rs`: `exact_multi_term_rank_bonus(...)` now adds a document-start boost for exact 3+ term phrases near the top of a document, and `lexical_search_prefers_earlier_exact_phrase_over_later_duplicate_term_row` keeps the earlier exact-row behavior locked.
 - Fresh 2026-04-12 testing/review verification at 11:39 UTC also caught and fixed a real working-tree Clippy regression in `crates/smart-query-cli/tests/qmd_side_by_side.rs`: `cargo clippy --workspace --all-targets -- -D warnings` failed on `clippy::needless_borrow`, the harness call was corrected from `run_qmd_harness(&harness, ...)` to `run_qmd_harness(harness, ...)`, and the full chain then passed again.
 - The same 11:39 UTC rerun also refreshed live CLI-surface evidence directly against local qmd with `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; the remaining runnable boundary is still semantic breadth plus the missing benchmark harness, not a new flag-surface regression on the covered subset.
@@ -19,7 +19,7 @@
   - `cargo test -p smart-query-core --lib --quiet`
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
 - The earlier 06:36 UTC testing/review rerun still stands too: `cargo clippy --workspace --all-targets -- -D warnings`, the wider serial verification stack, and the contained `search --help` honesty fix all stayed green.
-- The verified workspace baseline is now **210 passing tests overall** (`68` CLI/unit, `109` live qmd side-by-side, `33` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- The verified workspace baseline is now **214 passing tests overall** (`68` CLI/unit, `113` live qmd side-by-side, `33` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
 - The earlier richer-full-output widening was evidence-first, but the current working tree now also carries a small exact-phrase score follow-through and still keeps the same verified baseline green.
   - smart-query `search` already exposes qmd-like `--full` handling on the covered subset, with JSON returning `body` instead of `snippet` where live qmd does and CSV/Markdown/XML rendering the full document body instead of the shorter snippet path
   - the current human renderer path now deliberately preserves qmd's observed snippet-style `--full` block contract on this lexical slice instead of inventing a smart-query-only full-body human block, and the new dedicated richer-full-output corpus now locks that split across both human and structured renderers instead of leaving it inferred from the older fixtures alone
@@ -31,11 +31,11 @@
   - `crates/smart-query-cli/src/main.rs` is **241 lines**
   - `crates/smart-query-cli/src/cli.rs` is **280 lines**
   - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2578 lines**
-  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **4397 lines**
+  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **4466 lines**
   - the next runtime maintainability watch is `crates/smart-query-cli/src/search.rs` at **894 lines** and `crates/smart-query-cli/src/status.rs` at **818 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `search --full --json`, `search --full --csv`, `search --full --md`, `search --full --xml`, `get`, `ls`, `multi-get --md`, `multi-get --csv`, `multi-get --xml`, `multi-get --files`, and `status`
-  - **109** live qmd side-by-side tests
+  - **113** live qmd side-by-side tests
   - **58** expanded-corpus `search` hit-contract queries
   - **33** expanded-corpus score probes
   - **31** nested-path `search` hit-contract queries
@@ -49,7 +49,7 @@
   - expanded-corpus and nested-path `search --files` docid/path-order parity across the full **58-query** and **31-query** search sets
   - expanded-corpus and nested-path human-default `search` block-contract parity, including qmd's `No results found.` no-hit message and the document-start location-header case where qmd omits `:1`
   - dedicated default-result-count parity for human `search`, no-`-n` `search --json`, and no-`-n` `search --files` on the six-document default-limit corpus
-  - expanded-corpus explicit-list / explicit-line-target / recursive-glob `multi-get --md` key contracts
+  - broader `multi-get` target-shape/output-format contracts for single explicit qmd targets, explicit qmd URI lists, explicit line targets, segment globs, single-wildcard directory globs, and recursive globs
   - original-fixture human-default and `--json` `search --line-numbers` parity against live qmd
   - explicit `multi-get --json`, `--csv`, `--xml`, and `--files` output-format coverage on the runnable subset
   - richer blocky/listy/tabley `multi-get` output-format coverage across `--md`, `--json`, `--csv`, `--xml`, and `--files`
