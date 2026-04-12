@@ -22,8 +22,9 @@ use super::multi_get::{
     MultiGetRenderEntry, ResolvedMultiGetPlan, ResolvedMultiGetTarget,
     collect_missing_multi_get_targets, collection_name_from_target, collection_name_from_targets,
     expand_multi_get_targets, multi_get_skip_reason, plan_multi_get_targets,
-    render_multi_get_files, render_multi_get_files_entries, render_multi_get_json_entries,
-    render_multi_get_markdown, render_multi_get_markdown_entries, resolve_multi_get_targets,
+    render_multi_get_csv_entries, render_multi_get_files, render_multi_get_files_entries,
+    render_multi_get_json_entries, render_multi_get_markdown, render_multi_get_markdown_entries,
+    render_multi_get_xml_entries, resolve_multi_get_targets,
 };
 use super::search::{
     build_search_hit_output, canonicalize_search_term, estimate_search_score,
@@ -157,6 +158,8 @@ fn multi_get_output_format_defaults_to_json_with_explicit_aliases() {
         "--files",
     ]);
     let md_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md", "--md"]);
+    let csv_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md", "--csv"]);
+    let xml_cli = Cli::parse_from(["smart-query", "multi-get", "fixtures/corpus/*.md", "--xml"]);
 
     for cli in [default_cli, json_cli] {
         match cli.command {
@@ -177,6 +180,20 @@ fn multi_get_output_format_defaults_to_json_with_explicit_aliases() {
     match md_cli.command {
         Commands::MultiGet(args) => {
             assert_eq!(args.output_format(), MultiGetOutputFormat::Markdown);
+        }
+        command => panic!("expected multi-get command, got {command:?}"),
+    }
+
+    match csv_cli.command {
+        Commands::MultiGet(args) => {
+            assert_eq!(args.output_format(), MultiGetOutputFormat::Csv);
+        }
+        command => panic!("expected multi-get command, got {command:?}"),
+    }
+
+    match xml_cli.command {
+        Commands::MultiGet(args) => {
+            assert_eq!(args.output_format(), MultiGetOutputFormat::Xml);
         }
         command => panic!("expected multi-get command, got {command:?}"),
     }
@@ -1773,6 +1790,112 @@ fn multi_get_json_entries_render_qmd_like_body_and_skip_shapes() {
     assert_eq!(
         entries[1]["reason"],
         "File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."
+    );
+}
+
+#[test]
+fn multi_get_csv_entries_render_qmd_like_body_and_skip_shapes() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        ),
+    ];
+
+    let output = render_multi_get_csv_entries(
+        &[
+            MultiGetRenderEntry::Slice {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                    files_entry: "memory-notes.md".to_owned(),
+                    was_explicit: false,
+                },
+                slice: DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/memory-notes.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+                },
+            },
+            MultiGetRenderEntry::Skipped {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    markdown_heading: "release-checklist.md".to_owned(),
+                    files_entry: "release-checklist.md".to_owned(),
+                    was_explicit: false,
+                },
+                reason: multi_get_skip_reason("release-checklist.md", 147, 130),
+            },
+        ],
+        &documents,
+    )
+    .unwrap();
+
+    assert_eq!(
+        output,
+        "file,title,context,skipped,body\nmemory-notes.md,Memory Notes,,false,\"# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n\n[... truncated 1 more lines]\"\nrelease-checklist.md,release-checklist.md,,true,File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."
+    );
+}
+
+#[test]
+fn multi_get_xml_entries_render_qmd_like_body_and_skip_shapes() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        ),
+    ];
+
+    let output = render_multi_get_xml_entries(
+        &[
+            MultiGetRenderEntry::Slice {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
+                    markdown_heading: "memory-notes.md".to_owned(),
+                    files_entry: "memory-notes.md".to_owned(),
+                    was_explicit: false,
+                },
+                slice: DocumentSlice {
+                    source: SourceRange {
+                        path: "fixtures/corpus/memory-notes.md".to_owned(),
+                        start_line: 1,
+                        end_line: 4,
+                    },
+                    snippet: "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.".to_owned(),
+                },
+            },
+            MultiGetRenderEntry::Skipped {
+                target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/release-checklist.md".to_owned(),
+                    markdown_heading: "release-checklist.md".to_owned(),
+                    files_entry: "release-checklist.md".to_owned(),
+                    was_explicit: false,
+                },
+                reason: multi_get_skip_reason("release-checklist.md", 147, 130),
+            },
+        ],
+        &documents,
+    )
+    .unwrap();
+
+    assert_eq!(
+        output,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<documents>\n  <document>\n    <file>memory-notes.md</file>\n    <title>Memory Notes</title>\n    <body># Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n\n[... truncated 1 more lines]</body>\n  </document>\n  <document>\n    <file>release-checklist.md</file>\n    <title>release-checklist.md</title>\n    <skipped>true</skipped>\n    <reason>File too large (0KB &gt; 0KB). Use &apos;qmd get release-checklist.md&apos; to retrieve.</reason>\n  </document>\n</documents>"
     );
 }
 

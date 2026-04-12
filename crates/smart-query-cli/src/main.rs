@@ -23,8 +23,8 @@ use ls::run_ls;
 use multi_get::{
     MultiGetRenderEntry, collect_missing_multi_get_targets, collection_name_from_targets,
     expand_multi_get_targets, find_multi_get_document, multi_get_skip_reason,
-    plan_multi_get_targets, render_multi_get_files_entries, render_multi_get_json_entries,
-    render_multi_get_markdown_entries,
+    plan_multi_get_targets, render_multi_get_csv_entries, render_multi_get_files_entries,
+    render_multi_get_json_entries, render_multi_get_markdown_entries, render_multi_get_xml_entries,
 };
 use search::{build_search_hit_output, render_search_output};
 use status::run_status;
@@ -175,6 +175,18 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         }
         MultiGetOutputFormat::Files => {
             println!("{}", render_multi_get_files_entries(&entries));
+        }
+        MultiGetOutputFormat::Csv => {
+            println!(
+                "{}",
+                render_multi_get_csv_entries(&entries, &loaded.documents)?
+            );
+        }
+        MultiGetOutputFormat::Xml => {
+            println!(
+                "{}",
+                render_multi_get_xml_entries(&entries, &loaded.documents)?
+            );
         }
         MultiGetOutputFormat::Json => {
             println!(

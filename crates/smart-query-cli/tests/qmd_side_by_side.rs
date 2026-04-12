@@ -224,6 +224,82 @@ fn multi_get_files_matches_live_qmd_output() -> Result<(), String> {
 }
 
 #[test]
+fn multi_get_csv_matches_live_qmd_output() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "multi-get",
+            "--csv",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "multi-get",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "--csv",
+            "-l",
+            "4",
+        ],
+    )?;
+
+    assert_eq!(smart_query_output, qmd_output);
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_xml_matches_live_qmd_output() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "multi-get",
+            "--xml",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "-l",
+            "4",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "multi-get",
+            &format!("qmd://{}/*.md", harness.collection_name),
+            "--xml",
+            "-l",
+            "4",
+        ],
+    )?;
+
+    assert_eq!(smart_query_output, qmd_output);
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_markdown_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -327,6 +403,64 @@ fn multi_get_json_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), Stri
         smart_value[1]["reason"],
         "File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."
     );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_csv_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+    let target = format!("qmd://{}/*.md", harness.collection_name);
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--csv", &target, "--max-bytes", "124"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--csv", "--max-bytes", "124"],
+    )?;
+
+    assert_eq!(smart_query_output, qmd_output);
+    assert!(smart_query_output.contains(",release-checklist.md,,true,File too large (0KB > 0KB). Use 'qmd get release-checklist.md' to retrieve."));
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_xml_max_bytes_matches_live_qmd_skip_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+    let target = format!("qmd://{}/*.md", harness.collection_name);
+
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--xml", &target, "--max-bytes", "124"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--xml", "--max-bytes", "124"],
+    )?;
+
+    assert_eq!(smart_query_output, qmd_output);
+    assert!(smart_query_output.contains(
+        "<reason>File too large (0KB &gt; 0KB). Use &apos;qmd get release-checklist.md&apos; to retrieve.</reason>"
+    ));
 
     Ok(())
 }

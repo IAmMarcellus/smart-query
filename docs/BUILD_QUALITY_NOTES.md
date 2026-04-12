@@ -25,16 +25,16 @@ This file stores implementation guidance, quality notes, and review findings for
 5. performance and startup characteristics
 
 ## 2026-04-12 review findings
-- Re-ran the full verification stack on this host: `cargo fmt --all`, `cargo fmt --all --check`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, plus fresh live help captures for qmd and smart-query `search` / `multi-get`; all stayed green.
-- The verified workspace baseline is now **140 passing tests overall** (`64` CLI/unit, `44` live qmd side-by-side, `32` core), and fresh repo inspection still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
-- A small contained correctness slice did land cleanly: smart-query `search` now exposes qmd-like `--csv`, `--md`, and `--xml` output modes, and the live qmd harness now locks those contracts directly.
+- Re-ran the full verification stack on this host: `cargo fmt --all`, `cargo fmt --all --check`, `cargo test -p smart-query-cli --bin smart-query --quiet`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, plus fresh live help captures for qmd and smart-query `search` / `multi-get`; all stayed green.
+- The verified workspace baseline is now **146 passing tests overall** (`66` CLI/unit, `48` live qmd side-by-side, `32` core), and fresh repo inspection still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- A small contained correctness slice did land cleanly: smart-query `multi-get` now exposes qmd-like `--csv` and `--xml` output modes, and the live qmd harness now locks both the normal output contracts and the `--max-bytes` skipped-entry contracts directly.
 - The current maintainability picture still looks solid:
-  - `crates/smart-query-cli/src/main.rs` remains **222 lines** and is still mostly thin orchestration
-  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is now **2379 lines**
-  - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now **2539 lines**
+  - `crates/smart-query-cli/src/main.rs` remains small at **234 lines** and is still mostly thin orchestration
+  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is now **2502 lines**
+  - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now **2673 lines**
 - The main explicit quality watch items are unchanged rather than newly discovered:
   - the runnable `search` help-surface gap is now just `--full` and `--explain`
-  - the runnable `multi-get` help-surface gap is still `--csv` and `--xml`
+  - the runnable `multi-get` help-surface gap is no longer output-format related, but broader whole-block and target-shape parity evidence is still incomplete
   - `-C/--candidate-limit` and `--no-rerank` remain honest compatibility shims until reranking exists
   - repeated positional `multi-get` args remain extra smart-query behavior rather than parity-backed qmd CLI surface
 - Practical guidance remains the same:
@@ -123,8 +123,8 @@ This file stores implementation guidance, quality notes, and review findings for
 - The newer whole-registry status behavior is worth keeping too. A registry-wide `status` run can now show both a stale-but-readable collection and a missing-root failure in the same output, which is a much more trustworthy operational story than only checking the actively selected collection.
 - The new aggregate `registry` summary is worth keeping too. It gives the registry-backed lifecycle path a stable top-level contract for coverage, snapshot-state buckets, and drift totals instead of hiding that state only inside collection blocks.
 - The earlier parser-duplication architecture risk is now resolved: qmd target parsing lives in shared `smart-query-core::ParsedTargetReference`, so `get_slice` and CLI `multi-get` no longer maintain separate parsing rules as the target-shape surface grows.
-- That maintainability pressure is now much lower in production code: `crates/smart-query-cli/src/main.rs` started this review cycle at 4007 lines, dropped through the helper-module splits, and is now down to 222 lines after the later parity follow-through on top of the final test-surface extraction into `crates/smart-query-cli/src/tests.rs`. The main remaining watch item is the isolated test surface, not the production command file.
-- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 2379 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 2539 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
+- That maintainability pressure is now much lower in production code: `crates/smart-query-cli/src/main.rs` started this review cycle at 4007 lines, dropped through the helper-module splits, and is now down to 234 lines after the later parity follow-through on top of the final test-surface extraction into `crates/smart-query-cli/src/tests.rs`. The main remaining watch item is the isolated test surface, not the production command file.
+- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 2502 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 2673 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
 - `load_text_documents` still eagerly walks the filesystem on every command, and unscoped loads still read every discovered file as UTF-8 text. The new collection-backed path is safer because it now skips non-matching files before UTF-8 reads, but the direct-scan architecture is still not a modern production retrieval boundary for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.

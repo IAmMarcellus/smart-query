@@ -21,6 +21,8 @@ pub(crate) enum MultiGetOutputFormat {
     Json,
     Markdown,
     Files,
+    Csv,
+    Xml,
 }
 
 #[derive(Debug, Parser)]
@@ -187,12 +189,16 @@ pub(crate) struct MultiGetArgs {
         help = "Skip files larger than N bytes (default 10240) to match qmd."
     )]
     pub(crate) max_bytes: usize,
-    #[arg(long, conflicts_with_all = ["json", "files"])]
+    #[arg(long, conflicts_with_all = ["json", "files", "csv", "xml"])]
     pub(crate) md: bool,
-    #[arg(long, conflicts_with_all = ["md", "files"])]
+    #[arg(long, conflicts_with_all = ["md", "files", "csv", "xml"])]
     pub(crate) json: bool,
-    #[arg(long, conflicts_with_all = ["md", "json"])]
+    #[arg(long, conflicts_with_all = ["md", "json", "csv", "xml"])]
     pub(crate) files: bool,
+    #[arg(long, conflicts_with_all = ["md", "json", "files", "xml"])]
+    pub(crate) csv: bool,
+    #[arg(long, conflicts_with_all = ["md", "json", "files", "csv"])]
+    pub(crate) xml: bool,
     #[command(flatten)]
     pub(crate) corpus: CorpusArgs,
 }
@@ -203,6 +209,10 @@ impl MultiGetArgs {
             MultiGetOutputFormat::Markdown
         } else if self.files {
             MultiGetOutputFormat::Files
+        } else if self.csv {
+            MultiGetOutputFormat::Csv
+        } else if self.xml {
+            MultiGetOutputFormat::Xml
         } else {
             MultiGetOutputFormat::Json
         }

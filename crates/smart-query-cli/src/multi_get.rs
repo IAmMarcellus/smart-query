@@ -376,6 +376,20 @@ enum MultiGetJsonEntry {
     Skipped(MultiGetJsonSkippedEntry),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct MultiGetBodyEntry {
+    file: String,
+    title: String,
+    body: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct MultiGetSkippedEntry {
+    file: String,
+    title: String,
+    reason: String,
+}
+
 pub(crate) fn find_multi_get_document<'a>(
     documents: &'a [TextDocument],
     target: &ResolvedMultiGetTarget,
@@ -465,50 +479,96 @@ pub(crate) fn render_multi_get_json_entries(
     let json_entries = entries
         .iter()
         .map(|entry| match entry {
-            MultiGetRenderEntry::Slice { target, slice } => {
-                let document = documents
-                    .iter()
-                    .find(|document| document.path().display().to_string() == slice.source.path)
-                    .ok_or_else(|| {
-                        format!(
-                            "failed to find source document for multi-get slice `{}`",
-                            slice.source.path
-                        )
-                    })?;
-                let title = extract_markdown_title(document.text())
-                    .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
-                let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
-                let body = if truncated_lines > 0 {
-                    format!(
-                        "{}\n\n[... truncated {truncated_lines} more lines]",
-                        slice.snippet
-                    )
-                } else {
-                    let mut body = slice.snippet.clone();
-                    if !body.ends_with('\n') {
-                        body.push('\n');
-                    }
-                    body
-                };
-
-                Ok(MultiGetJsonEntry::Body(MultiGetJsonBodyEntry {
-                    file: target.files_entry.clone(),
-                    title,
-                    body,
-                }))
+            MultiGetRenderEntry::Slice { .. } => {
+                build_multi_get_body_entry(entry, documents).map(|body| {
+                    MultiGetJsonEntry::Body(MultiGetJsonBodyEntry {
+                        file: body.file,
+                        title: body.title,
+                        body: body.body,
+                    })
+                })
             }
-            MultiGetRenderEntry::Skipped { target, reason } => {
-                Ok(MultiGetJsonEntry::Skipped(MultiGetJsonSkippedEntry {
-                    file: target.files_entry.clone(),
-                    title: multi_get_skipped_title(target),
-                    skipped: true,
-                    reason: reason.clone(),
-                }))
+            MultiGetRenderEntry::Skipped { .. } => {
+                build_multi_get_skipped_entry(entry).map(|skipped| {
+                    MultiGetJsonEntry::Skipped(MultiGetJsonSkippedEntry {
+                        file: skipped.file,
+                        title: skipped.title,
+                        skipped: true,
+                        reason: skipped.reason,
+                    })
+                })
             }
         })
         .collect::<Result<Vec<_>, String>>()?;
 
     serde_json::to_string_pretty(&json_entries).map_err(|error| error.to_string())
+}
+
+pub(crate) fn render_multi_get_csv_entries(
+    entries: &[MultiGetRenderEntry],
+    documents: &[TextDocument],
+) -> Result<String, String> {
+    let mut lines = vec!["file,title,context,skipped,body".to_owned()];
+
+    for entry in entries {
+        match entry {
+            MultiGetRenderEntry::Slice { .. } => {
+                let body = build_multi_get_body_entry(entry, documents)?;
+                lines.push(format!(
+                    "{},{},,false,{}",
+                    escape_csv_field(&body.file),
+                    escape_csv_field(&body.title),
+                    escape_csv_field(&body.body)
+                ));
+            }
+            MultiGetRenderEntry::Skipped { .. } => {
+                let skipped = build_multi_get_skipped_entry(entry)?;
+                lines.push(format!(
+                    "{},{},,true,{}",
+                    escape_csv_field(&skipped.file),
+                    escape_csv_field(&skipped.title),
+                    escape_csv_field(&skipped.reason)
+                ));
+            }
+        }
+    }
+
+    Ok(lines.join("\n"))
+}
+
+pub(crate) fn render_multi_get_xml_entries(
+    entries: &[MultiGetRenderEntry],
+    documents: &[TextDocument],
+) -> Result<String, String> {
+    let mut sections = Vec::with_capacity(entries.len() + 2);
+    sections.push("<?xml version=\"1.0\" encoding=\"UTF-8\"?>".to_owned());
+    sections.push("<documents>".to_owned());
+
+    for entry in entries {
+        match entry {
+            MultiGetRenderEntry::Slice { .. } => {
+                let body = build_multi_get_body_entry(entry, documents)?;
+                sections.push(format!(
+                    "  <document>\n    <file>{}</file>\n    <title>{}</title>\n    <body>{}</body>\n  </document>",
+                    escape_xml_text(&body.file),
+                    escape_xml_text(&body.title),
+                    escape_xml_text(&body.body)
+                ));
+            }
+            MultiGetRenderEntry::Skipped { .. } => {
+                let skipped = build_multi_get_skipped_entry(entry)?;
+                sections.push(format!(
+                    "  <document>\n    <file>{}</file>\n    <title>{}</title>\n    <skipped>true</skipped>\n    <reason>{}</reason>\n  </document>",
+                    escape_xml_text(&skipped.file),
+                    escape_xml_text(&skipped.title),
+                    escape_xml_text(&skipped.reason)
+                ));
+            }
+        }
+    }
+
+    sections.push("</documents>".to_owned());
+    Ok(sections.join("\n"))
 }
 
 pub(crate) fn multi_get_skip_reason(file: &str, size_bytes: usize, max_bytes: usize) -> String {
@@ -539,4 +599,83 @@ fn multi_get_skipped_title(target: &ResolvedMultiGetTarget) -> String {
                 .map(str::to_owned)
         })
         .unwrap_or_else(|| target.files_entry.clone())
+}
+
+fn build_multi_get_body_entry(
+    entry: &MultiGetRenderEntry,
+    documents: &[TextDocument],
+) -> Result<MultiGetBodyEntry, String> {
+    let (target, slice) = match entry {
+        MultiGetRenderEntry::Slice { target, slice } => (target, slice),
+        MultiGetRenderEntry::Skipped { .. } => {
+            return Err("expected multi-get slice entry while building body output".to_owned());
+        }
+    };
+
+    let document = documents
+        .iter()
+        .find(|document| document.path().display().to_string() == slice.source.path)
+        .ok_or_else(|| {
+            format!(
+                "failed to find source document for multi-get slice `{}`",
+                slice.source.path
+            )
+        })?;
+    let title = extract_markdown_title(document.text())
+        .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
+    let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
+    let body = if truncated_lines > 0 {
+        format!(
+            "{}\n\n[... truncated {truncated_lines} more lines]",
+            slice.snippet
+        )
+    } else {
+        let mut body = slice.snippet.clone();
+        if !body.ends_with('\n') {
+            body.push('\n');
+        }
+        body
+    };
+
+    Ok(MultiGetBodyEntry {
+        file: target.files_entry.clone(),
+        title,
+        body,
+    })
+}
+
+fn build_multi_get_skipped_entry(
+    entry: &MultiGetRenderEntry,
+) -> Result<MultiGetSkippedEntry, String> {
+    let (target, reason) = match entry {
+        MultiGetRenderEntry::Skipped { target, reason } => (target, reason),
+        MultiGetRenderEntry::Slice { .. } => {
+            return Err(
+                "expected skipped multi-get entry while building skipped output".to_owned(),
+            );
+        }
+    };
+
+    Ok(MultiGetSkippedEntry {
+        file: target.files_entry.clone(),
+        title: multi_get_skipped_title(target),
+        reason: reason.clone(),
+    })
+}
+
+fn escape_csv_field(value: &str) -> String {
+    if value.contains([',', '\n', '\r', '"']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_owned()
+    }
+}
+
+fn escape_xml_text(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
