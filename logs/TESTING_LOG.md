@@ -3,6 +3,11 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-12
+- Testing/review follow-up (22:33 UTC):
+  - The long combined verification finally finished on the current post-linky tree: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`, plus `find . -maxdepth 3 \( -type d -name benches -o -type f -iname '*bench*' \) | sort`, `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `qmd bench --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; the full command exited `0`.
+  - Reconfirmed the current working-tree baseline is **225 passing tests overall** (`68` CLI/unit, `124` live qmd side-by-side, `33` core), not just the earlier pre-linky 214-test snapshot.
+  - Fresh parity finding: the repo still has no project-native benchmark harness or `benches/` tree while local qmd still exposes `bench`; the covered `search` / `multi-get` help-surface gap is now semantic breadth plus documented shims, not missing runnable flags.
+  - Focused review finding: no smaller contained runtime/code fix surfaced that looked safer than preserving the current green baseline and documenting the benchmark/parity boundary explicitly.
 - Testing/review follow-up (20:59 UTC):
   - Re-ran the full verification stack for the active review lane: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`; the full chain passed cleanly again.
   - The verified workspace baseline remains **214 passing tests overall** (`68` CLI/unit, `113` live qmd side-by-side, `33` core).
