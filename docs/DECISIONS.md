@@ -181,8 +181,9 @@
 
 ## 2026-04-12 — `search --full` should stay on the shared renderer boundary
 - Full-mode `search` output should flow through the same renderer boundary as the other output modes instead of forking into one-off per-format behavior.
-- Structured outputs should keep using full-document body content where live qmd does, and the same follow-through should keep human full output on the current renderer path.
-- Broader human `--full` evidence is still required before stronger parity claims.
+- Structured outputs should keep using full-document body content where live qmd does.
+- On the current lexical slice, human `search --full` should deliberately preserve qmd's observed snippet-style block contract instead of inventing a smart-query-only full-body block.
+- Broader corpus breadth, score-watch around the dedicated richer-full-output corpus, and any richer trace semantics are still future work beyond that compatibility boundary.
 
 ## 2026-04-11 — Human-default `search` output should follow qmd's no-result and document-start display behavior
 - Empty human `search` results should render qmd's literal `No results found.` message instead of returning an empty string.

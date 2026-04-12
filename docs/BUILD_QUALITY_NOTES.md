@@ -35,7 +35,7 @@ This file stores implementation guidance, quality notes, and review findings for
   - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now **3292 lines**
 - The main explicit quality watch items are unchanged rather than newly discovered:
   - keep CLI help and durable docs aligned with the observed structured-vs-human `search --full` split, because wording drift here can create fake parity bugs even when the renderer behavior is already correct
-  - the runnable `search` help surface on the covered subset now includes `--explain`, while human `--full` now has automated expanded-corpus coverage but still wants broader evidence on corpora where full-document output is more visibly distinct from snippet mode, and richer retrieval-trace rendering is still future work beyond the current observed-output `--explain` contract
+  - the runnable `search` help surface on the covered subset now includes `--explain`, while the remaining `search --full` / `--explain` quality gap is broader corpus breadth plus score-watch around the already-automated dedicated richer-full-output slice, especially on corpora where full-document output is more visibly distinct from snippet mode; richer retrieval-trace rendering is still future work beyond the current observed-output `--explain` contract
   - the runnable `multi-get` help-surface gap is no longer output-format related, but broader whole-block and target-shape parity evidence is still incomplete
   - `-C/--candidate-limit` and `--no-rerank` remain honest compatibility shims until reranking exists
   - repeated positional `multi-get` args remain extra smart-query behavior rather than parity-backed qmd CLI surface
