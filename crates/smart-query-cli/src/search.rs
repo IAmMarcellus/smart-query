@@ -12,10 +12,14 @@ use crate::{SearchHitOutput, formatting::PathFormatter};
 pub(crate) fn render_search_output(
     hits: &[SearchHitOutput],
     format: SearchOutputFormat,
+    full: bool,
 ) -> Result<String, String> {
     match format {
         SearchOutputFormat::Json => serde_json::to_string_pretty(
-            &hits.iter().map(render_search_hit_json).collect::<Vec<_>>(),
+            &hits
+                .iter()
+                .map(|hit| render_search_hit_json(hit, full))
+                .collect::<Vec<_>>(),
         )
         .map_err(|error| error.to_string()),
         SearchOutputFormat::Files => Ok(hits
@@ -23,16 +27,16 @@ pub(crate) fn render_search_output(
             .map(render_search_hit_files)
             .collect::<Vec<_>>()
             .join("\n")),
-        SearchOutputFormat::Csv => Ok(render_search_csv_output(hits)),
-        SearchOutputFormat::Markdown => Ok(render_search_markdown_output(hits)),
-        SearchOutputFormat::Xml => Ok(render_search_xml_output(hits)),
+        SearchOutputFormat::Csv => Ok(render_search_csv_output(hits, full)),
+        SearchOutputFormat::Markdown => Ok(render_search_markdown_output(hits, full)),
+        SearchOutputFormat::Xml => Ok(render_search_xml_output(hits, full)),
         SearchOutputFormat::Human => {
             if hits.is_empty() {
                 Ok("No results found.".to_owned())
             } else {
                 Ok(hits
                     .iter()
-                    .map(render_search_hit_human)
+                    .map(|hit| render_search_hit_human(hit, full))
                     .collect::<Vec<_>>()
                     .join("\n\n"))
             }
@@ -44,52 +48,53 @@ fn render_search_hit_files(hit: &SearchHitOutput) -> String {
     format!("{},{:.2},{}", hit.docid, hit.score, hit.file)
 }
 
-fn render_search_csv_output(hits: &[SearchHitOutput]) -> String {
+fn render_search_csv_output(hits: &[SearchHitOutput], full: bool) -> String {
     let mut lines = vec!["docid,score,file,title,context,line,snippet".to_owned()];
-    lines.extend(hits.iter().map(render_search_hit_csv));
+    lines.extend(hits.iter().map(|hit| render_search_hit_csv(hit, full)));
     lines.join("\n")
 }
 
-fn render_search_hit_csv(hit: &SearchHitOutput) -> String {
+fn render_search_hit_csv(hit: &SearchHitOutput, full: bool) -> String {
     let title = escape_csv_field(hit.title.as_deref().unwrap_or(""));
-    let snippet = escape_csv_field(&hit.snippet);
+    let snippet = escape_csv_field(&render_search_structured_content(hit, full));
     format!(
         "{},{:.4},{},{},,{},{}",
         hit.docid, hit.score, hit.file, title, hit.source.start_line, snippet
     )
 }
 
-fn render_search_markdown_output(hits: &[SearchHitOutput]) -> String {
+fn render_search_markdown_output(hits: &[SearchHitOutput], full: bool) -> String {
     hits.iter()
-        .map(render_search_hit_markdown)
+        .map(|hit| render_search_hit_markdown(hit, full))
         .collect::<Vec<_>>()
         .join("\n\n")
 }
 
-fn render_search_hit_markdown(hit: &SearchHitOutput) -> String {
+fn render_search_hit_markdown(hit: &SearchHitOutput, full: bool) -> String {
     let title = hit.title.as_deref().unwrap_or(&hit.file);
     format!(
         "---\n# {title}\n**docid:** `{}`\n\n{}",
-        hit.docid, hit.snippet
+        hit.docid,
+        render_search_structured_content(hit, full)
     )
 }
 
-fn render_search_xml_output(hits: &[SearchHitOutput]) -> String {
+fn render_search_xml_output(hits: &[SearchHitOutput], full: bool) -> String {
     if hits.is_empty() {
         return "<results></results>".to_owned();
     }
 
     hits.iter()
-        .map(render_search_hit_xml)
+        .map(|hit| render_search_hit_xml(hit, full))
         .collect::<Vec<_>>()
         .join("\n\n")
 }
 
-fn render_search_hit_xml(hit: &SearchHitOutput) -> String {
+fn render_search_hit_xml(hit: &SearchHitOutput, full: bool) -> String {
     let title = escape_xml_attribute(hit.title.as_deref().unwrap_or(""));
     let file = escape_xml_attribute(&hit.file);
     let docid = escape_xml_attribute(&hit.docid);
-    let snippet = escape_xml_text(&hit.snippet);
+    let snippet = escape_xml_text(&render_search_structured_content(hit, full));
     format!("<file docid=\"{docid}\" name=\"{file}\" title=\"{title}\">\n{snippet}\n</file>")
 }
 
@@ -116,7 +121,7 @@ fn escape_xml_text(value: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn render_search_hit_human(hit: &SearchHitOutput) -> String {
+fn render_search_hit_human(hit: &SearchHitOutput, full: bool) -> String {
     let mut lines = vec![format!("{} {}", hit.display_location, hit.docid)];
 
     if let Some(title) = hit.title.as_deref() {
@@ -128,13 +133,26 @@ fn render_search_hit_human(hit: &SearchHitOutput) -> String {
         hit.score_percent, hit.raw_score
     ));
     lines.push(String::new());
-    lines.push(render_search_snippet_for_output(
-        &hit.snippet,
-        hit.line_numbers,
-        hit.snippet_line_start,
-    ));
+    lines.push(render_search_human_content(hit, full));
 
     lines.join("\n")
+}
+
+fn render_search_human_content(hit: &SearchHitOutput, full: bool) -> String {
+    let content = if full {
+        &hit.full_snippet
+    } else {
+        &hit.snippet
+    };
+
+    render_search_snippet_for_output(content, hit.line_numbers, hit.snippet_line_start)
+}
+
+fn render_search_structured_content(hit: &SearchHitOutput, full: bool) -> String {
+    let content = if full { &hit.body } else { &hit.snippet };
+    let starting_line = if full { 1 } else { hit.snippet_line_start };
+
+    render_search_snippet_for_output(content, hit.line_numbers, starting_line)
 }
 
 #[derive(Serialize)]
@@ -142,7 +160,10 @@ struct JsonSearchHitOutput<'a> {
     docid: &'a str,
     file: &'a str,
     title: &'a Option<String>,
-    snippet: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    snippet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body: Option<String>,
     source: &'a smart_query_core::SourceRange,
     score: f32,
     score_percent: u8,
@@ -151,12 +172,14 @@ struct JsonSearchHitOutput<'a> {
     raw_snippet: &'a str,
 }
 
-fn render_search_hit_json(hit: &SearchHitOutput) -> JsonSearchHitOutput<'_> {
+fn render_search_hit_json(hit: &SearchHitOutput, full: bool) -> JsonSearchHitOutput<'_> {
     JsonSearchHitOutput {
         docid: &hit.docid,
         file: &hit.file,
         title: &hit.title,
-        snippet: render_search_snippet_for_output(&hit.snippet, hit.line_numbers, 1),
+        snippet: (!full)
+            .then(|| render_search_snippet_for_output(&hit.snippet, hit.line_numbers, 1)),
+        body: full.then(|| render_search_snippet_for_output(&hit.body, hit.line_numbers, 1)),
         source: &hit.source,
         score: hit.score,
         score_percent: hit.score_percent,
@@ -171,6 +194,7 @@ pub(crate) fn build_search_hit_output(
     query: &str,
     documents: &[TextDocument],
     path_formatter: &PathFormatter,
+    full: bool,
     line_numbers: bool,
 ) -> Result<SearchHitOutput, String> {
     let document = documents
@@ -194,6 +218,12 @@ pub(crate) fn build_search_hit_output(
         .or_else(|| Some(fallback_title_from_path(document.collection_path())));
     let raw_snippet = hit.snippet.clone();
     let snippet = render_search_snippet(document, hit.source.start_line);
+    let body = render_search_document_body(document);
+    let full_snippet = if full {
+        render_search_full_snippet(document, hit.source.start_line)
+    } else {
+        String::new()
+    };
     let qmd_score = estimate_search_score(query, documents, document, hit.source.start_line);
     let score_percent = score_percent_from_score(qmd_score);
     let raw_score = hit.score;
@@ -206,6 +236,8 @@ pub(crate) fn build_search_hit_output(
         display_location,
         title,
         snippet,
+        body,
+        full_snippet,
         snippet_line_start: hit.source.start_line,
         line_numbers,
         source: hit.source,
@@ -713,6 +745,27 @@ fn render_search_snippet(document: &TextDocument, best_line: usize) -> String {
     let before = snippet_start - 1;
     let after = total_lines.saturating_sub(snippet_end);
     format!("@@ -{snippet_start},{line_count} @@ ({before} before, {after} after)\n{body}")
+}
+
+fn render_search_full_snippet(document: &TextDocument, best_line: usize) -> String {
+    let lines = qmd_snippet_lines(document);
+    if lines.is_empty() {
+        return String::new();
+    }
+
+    let total_lines = lines.len();
+    let best_line = best_line.clamp(1, total_lines);
+    let snippet_start = best_line.saturating_sub(1).max(1);
+    let snippet_end = total_lines;
+    let body = lines[(snippet_start - 1)..snippet_end].join("\n");
+    let line_count = snippet_end.saturating_sub(snippet_start).saturating_add(1);
+    let before = snippet_start - 1;
+    let after = total_lines.saturating_sub(snippet_end);
+    format!("@@ -{snippet_start},{line_count} @@ ({before} before, {after} after)\n{body}")
+}
+
+fn render_search_document_body(document: &TextDocument) -> String {
+    document.text().to_owned()
 }
 
 fn render_search_snippet_for_output(

@@ -27,11 +27,11 @@ This file stores implementation guidance, quality notes, and review findings for
 ## 2026-04-12 review findings
 - Re-ran the full verification stack on this host: `cargo fmt --all`, `cargo fmt --all --check`, `cargo test -p smart-query-cli --bin smart-query --quiet`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, plus fresh live help captures for qmd and smart-query `search` / `multi-get`; all stayed green.
 - The verified workspace baseline is now **152 passing tests overall** (`67` CLI/unit, `53` live qmd side-by-side, `32` core), and fresh repo inspection still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
-- A small contained correctness slice did land cleanly: smart-query `search` now exposes qmd-like `--full` handling on the covered structured-output subset, and the live qmd harness now locks the original-fixture `--json`, `--csv`, `--md`, and `--xml` full-document contracts directly.
+- A small contained correctness follow-through is now verified too: `search --full` routes full-mode content through the current human and structured renderer paths from the same boundary, and the live qmd harness still locks the original-fixture `--json`, `--csv`, `--md`, and `--xml` full-document contracts directly. Broader human `--full` evidence is still future work.
 - The current maintainability picture still looks solid:
-  - `crates/smart-query-cli/src/main.rs` remains small at **240 lines** and is still mostly thin orchestration
-  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is now **2560 lines**
-  - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now **2875 lines**
+  - `crates/smart-query-cli/src/main.rs` remains small at **241 lines** and is still mostly thin orchestration
+  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is now **2562 lines**
+  - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now **2937 lines**
 - The main explicit quality watch items are unchanged rather than newly discovered:
   - the runnable `search` help surface on the covered subset now includes `--explain`, while human `--full` still wants broader evidence on a corpus where full-document output is more visibly distinct from snippet mode and richer retrieval-trace rendering is still future work beyond the current observed-output `--explain` contract
   - the runnable `multi-get` help-surface gap is no longer output-format related, but broader whole-block and target-shape parity evidence is still incomplete

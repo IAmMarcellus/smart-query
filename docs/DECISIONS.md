@@ -174,6 +174,16 @@
 - The search renderer should keep those modes inside the existing explicit output-format path rather than inventing a parallel compatibility layer.
 - Side-by-side live qmd tests should lock those new modes directly so future search work treats them as covered behavior, not as optional formatting extras.
 
+## 2026-04-12 — `search --explain` should preserve qmd's observed output until richer traces exist
+- On the current lexical slice, smart-query should accept qmd-like `--explain` without inventing smart-query-only trace payloads.
+- The compatibility contract is the currently observed human-default plus `--json` output that live qmd emits on this host.
+- Richer retrieval-trace semantics stay future work until reranking or non-lexical paths exist.
+
+## 2026-04-12 — `search --full` should stay on the shared renderer boundary
+- Full-mode `search` output should flow through the same renderer boundary as the other output modes instead of forking into one-off per-format behavior.
+- Structured outputs should keep using full-document body content where live qmd does, and the same follow-through should keep human full output on the current renderer path.
+- Broader human `--full` evidence is still required before stronger parity claims.
+
 ## 2026-04-11 — Human-default `search` output should follow qmd's no-result and document-start display behavior
 - Empty human `search` results should render qmd's literal `No results found.` message instead of returning an empty string.
 - Document-start compatibility hits should preserve raw line mapping internally while omitting a synthetic `:1` suffix from the displayed location header when live qmd does.

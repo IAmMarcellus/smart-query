@@ -1,7 +1,7 @@
 # Status - smart-query
 
 ## Current state
-- Fresh 2026-04-12 builder work landed qmd-style `search --explain` flag handling on top of the earlier `search --full` output-contract slice, and matched the covered human-default plus `--json` observed-output contracts against live qmd on the original fixture corpus.
+- Fresh 2026-04-12 builder work landed qmd-style `search --explain` flag handling on top of the earlier `search --full` output-contract slice, and the current `search` renderer now keeps `--full` flowing through the same human and structured output boundary while the covered human-default plus `--json` observed-output `--explain` contracts stay matched against live qmd on the original fixture corpus.
 - Full verification stayed green on this host:
   - `cargo fmt --all`
   - `cargo fmt --all --check`
@@ -12,13 +12,14 @@
 - The verified workspace baseline is now **152 passing tests overall** (`67` CLI/unit, `53` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
 - The latest builder slice changed `search` help-surface/output-contract behavior, not the ranking model.
   - smart-query `search` already exposes qmd-like `--full` handling on the covered subset, with JSON returning `body` instead of `snippet` where live qmd does and CSV/Markdown/XML rendering the full document body instead of the shorter snippet path
+  - the current renderer path now also carries `--full` through the human-output helper instead of leaving it as a structured-only follow-through, but broader human `--full` side-by-side evidence is still future work
   - smart-query `search` now also accepts qmd-like `--explain`, and on the current lexical subset it preserves the same human-default plus `--json` output contracts that live qmd currently emits on this host instead of inventing smart-query-only trace payloads
   - the live qmd harness now locks those contracts directly with `search_full_json_matches_live_qmd_output_contracts`, `search_full_csv_matches_live_qmd_output_contracts`, `search_full_markdown_matches_live_qmd_output_contracts`, `search_full_xml_matches_live_qmd_output_contracts`, and `search_explain_matches_live_qmd_observed_output_contracts`
   - the earlier contained follow-up fix also preserved qmd's observed JSON line-numbering quirk for non-full snippets, so `--line-numbers` stayed green while the new `search` output/help surface widened
 - The production CLI surface is still small enough to review directly:
-  - `crates/smart-query-cli/src/main.rs` is **240 lines**
-  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2560 lines**
-  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **2875 lines**
+  - `crates/smart-query-cli/src/main.rs` is **241 lines**
+  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2562 lines**
+  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **2937 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `search --full --json`, `search --full --csv`, `search --full --md`, `search --full --xml`, `get`, `ls`, `multi-get --md`, `multi-get --csv`, `multi-get --xml`, `multi-get --files`, and `status`
   - **53** live qmd side-by-side tests
