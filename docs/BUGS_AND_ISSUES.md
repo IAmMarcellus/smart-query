@@ -26,6 +26,12 @@
   - **Status**: resolved
   - **Next action**: keep durable parity docs aligned with the real CLI parser surface whenever command wiring changes.
 
+- **Issue**: `search --full` help text overstated the human output contract.
+  - **Impact**: Users or future review lanes could think human `--full` should render full-document bodies, which contradicted the live-qmd contract already locked in tests and could push parity work toward the wrong behavior.
+  - **Evidence**: Resolved on 2026-04-12 by reviewing `crates/smart-query-cli/src/cli.rs`, updating the `--full` help text to state the actual covered contract, and re-verifying with `cargo fmt --all --check`, `cargo test -p smart-query-cli --bin smart-query --quiet`, and `cargo run -q -p smart-query-cli -- search --help`.
+  - **Status**: resolved
+  - **Next action**: keep help text and durable docs aligned whenever human and structured qmd-compatibility contracts intentionally diverge.
+
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
   - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and `update` run against the deterministic fixture corpus / registry path, but the remaining MVP commands still return the scaffold or unimplemented message.

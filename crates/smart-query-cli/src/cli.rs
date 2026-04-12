@@ -84,7 +84,7 @@ pub(crate) struct SearchArgs {
     pub(crate) min_score: Option<f32>,
     #[arg(
         long,
-        help = "Output full document content instead of the default qmd-like contextual snippet."
+        help = "Use qmd's observed full-output contract on the covered subset: structured formats render full document bodies, while the current human renderer keeps qmd-like snippet blocks."
     )]
     pub(crate) full: bool,
     #[arg(

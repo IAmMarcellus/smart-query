@@ -1,6 +1,7 @@
 # Status - smart-query
 
 ## Current state
+- Fresh 2026-04-12 testing/review rerun at 06:36 UTC kept the full verification stack green again (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, the full live-qmd suite, and `make check` from the active `sharp-atlas` run) and then landed one small contained CLI-surface honesty fix: `search --help` now states the real `--full` contract instead of implying the human path always prints full bodies.
 - Fresh 2026-04-12 builder work turned the earlier richer-corpus `search --full` / `--full --line-numbers` / `--explain` spot check into real live-qmd coverage on the expanded corpus, widened the side-by-side harness with three new tests, and corrected the stale assumption that human `search --full` should show full-body content on this lexical path. The locked contract is now sharper: structured `search --full` stays full-body where live qmd does, while human `search --full` continues to match qmd's observed snippet-style block contract on the covered subset.
 - Full verification stayed green on this host again:
   - `cargo fmt --all`
@@ -70,6 +71,7 @@
 - Fresh help-surface evidence keeps the remaining parity boundary narrower and more explicit:
   - fresh serial reruns on this host compared `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`
   - smart-query `search` now matches qmd on `-n`, `-c`, `--all`, `--min-score`, `-C/--candidate-limit`, `--no-rerank`, `--line-numbers`, `--json`, `--files`, `--csv`, `--md`, `--xml`, `--full`, `--explain`, the human default limit of `5`, and the observed no-`-n` `--json` / `--files` default of `20` on this host
+  - the `--full` help text now also matches the verified renderer contract instead of overstating the human path: structured outputs render full-document bodies on the covered subset, while the current human renderer keeps qmd's observed snippet-style blocks
   - the current lexical path is still honest about scope: `--explain` now matches qmd's currently observed output contract on this host, but richer retrieval-trace rendering is still future work, and `-C/--candidate-limit` plus `--no-rerank` remain compatibility shims until reranking exists
   - qmd `multi-get` still exposes `--json/--csv/--md/--xml/--files`, while smart-query `multi-get` now exposes default JSON plus explicit `--json`, `--csv`, `--md`, `--xml`, `--files`, and qmd-like `--max-bytes`
 
