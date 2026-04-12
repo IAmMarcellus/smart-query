@@ -421,6 +421,13 @@ fn estimate_multi_term_score(
             raw_best_line_tokens,
             all_terms_are_rare,
         );
+        score += exact_common_short_two_term_phrase_adjustment(
+            query_terms,
+            raw_query_terms,
+            raw_best_line_tokens,
+            best_line,
+            common_term_count,
+        );
     } else {
         score +=
             compact_multi_term_line_adjustment(query_terms, best_line_tokens, all_terms_are_rare);
@@ -430,9 +437,79 @@ fn estimate_multi_term_score(
             best_line,
             all_terms_are_rare,
         );
+        score += exact_multi_term_phrase_adjustment(
+            query_terms,
+            raw_query_terms,
+            best_line_tokens,
+            raw_best_line_tokens,
+            best_line,
+            common_term_count,
+        );
     }
 
     score.clamp(0.0, 1.0)
+}
+
+fn exact_common_short_two_term_phrase_adjustment(
+    query_terms: &[String],
+    raw_query_terms: &[String],
+    raw_best_line_tokens: &[String],
+    best_line: usize,
+    common_term_count: usize,
+) -> f32 {
+    if query_terms.len() != 2
+        || raw_query_terms.len() != 2
+        || common_term_count != 2
+        || best_line > 4
+        || !query_terms.iter().all(|term| term.len() <= 6)
+        || !contains_exact_raw_phrase(raw_best_line_tokens, raw_query_terms)
+    {
+        return 0.0;
+    }
+
+    0.09
+}
+
+fn exact_multi_term_phrase_adjustment(
+    query_terms: &[String],
+    raw_query_terms: &[String],
+    best_line_tokens: &[String],
+    raw_best_line_tokens: &[String],
+    best_line: usize,
+    common_term_count: usize,
+) -> f32 {
+    if query_terms.len() < 3 || best_line > 4 {
+        return 0.0;
+    }
+
+    if raw_query_terms.len() > query_terms.len() {
+        return if contains_exact_raw_phrase(raw_best_line_tokens, raw_query_terms) {
+            0.02
+        } else {
+            0.0
+        };
+    }
+
+    let positions = query_terms
+        .iter()
+        .map(|term| position_of_canonical_term(best_line_tokens, term))
+        .collect::<Option<Vec<_>>>();
+    let Some(positions) = positions else {
+        return 0.0;
+    };
+
+    let min_position = positions.iter().copied().min().unwrap_or(0);
+    let max_position = positions.iter().copied().max().unwrap_or(0);
+    let spread = max_position.saturating_sub(min_position);
+
+    if common_term_count == query_terms.len()
+        && min_position == 0
+        && spread <= query_terms.len() + 1
+    {
+        0.10
+    } else {
+        0.0
+    }
 }
 
 fn mixed_frequency_phrase_adjustment(

@@ -1011,6 +1011,16 @@ const RICHER_FULL_OUTPUT_CORPUS_QUERIES: &[&str] = &[
     "path and line mapping",
     "broader query coverage",
     "status output",
+    "snapshot drift visible",
+    "registry health summaries",
+];
+
+const RICHER_FULL_OUTPUT_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
+    ("path and line mapping", 0.03),
+    ("broader query coverage", 0.03),
+    ("status output", 0.03),
+    ("snapshot drift visible", 0.10),
+    ("registry health summaries", 0.03),
 ];
 
 #[test]
@@ -1065,7 +1075,19 @@ fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
 
-    for (query, max_drift) in EXPANDED_CORPUS_SCORE_QUERIES {
+    assert_search_scores_stay_within_live_qmd_tolerance(
+        &harness,
+        EXPANDED_CORPUS_SCORE_QUERIES,
+        "expanded-corpus",
+    )
+}
+
+fn assert_search_scores_stay_within_live_qmd_tolerance(
+    harness: &HarnessWorkspace,
+    queries: &[(&str, f32)],
+    corpus_label: &str,
+) -> Result<(), String> {
+    for (query, max_drift) in queries {
         let smart_query_output = run_smart_query(
             harness.path(),
             &[
@@ -1087,14 +1109,14 @@ fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), 
         assert_eq!(
             smart_query_scores.len(),
             qmd_scores.len(),
-            "expanded-corpus score result-count drift for `{query}`"
+            "{corpus_label} score result-count drift for `{query}`"
         );
 
         for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
             let observed_drift = (smart_query_score.score - qmd_score.score).abs();
             assert!(
                 observed_drift <= *max_drift + 0.001,
-                "expanded-corpus search JSON score drift for `{query}` was too large: smart-query={}, qmd={}, observed_drift={}, tolerance={}",
+                "{corpus_label} search JSON score drift for `{query}` was too large: smart-query={}, qmd={}, observed_drift={}, tolerance={}",
                 smart_query_score.score,
                 qmd_score.score,
                 observed_drift,
@@ -1104,6 +1126,104 @@ fn search_expanded_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), 
     }
 
     Ok(())
+}
+
+#[test]
+fn search_richer_full_output_corpus_matches_live_qmd_hit_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    for query in RICHER_FULL_OUTPUT_CORPUS_QUERIES {
+        let smart_query_output = run_smart_query(
+            harness.path(),
+            &[
+                "search",
+                query,
+                "--collection",
+                &harness.collection_name,
+                "--json",
+            ],
+        )?;
+        let qmd_output = run_qmd_harness(
+            &harness,
+            &["search", query, &harness.collection_name, "--json"],
+        )?;
+
+        let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+        let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+        assert_eq!(
+            smart_query, qmd,
+            "richer-full-output corpus drift for query `{query}`"
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn search_richer_full_output_corpus_scores_stay_within_live_qmd_tolerance() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_scores_stay_within_live_qmd_tolerance(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_SCORE_QUERIES,
+        "richer-full-output corpus",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_default_output_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_default_output_matches_live_qmd_for_queries(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+    )
+}
+
+#[test]
+fn search_richer_full_output_corpus_files_match_live_qmd_output_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-full")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_search_files_matches_live_qmd_for_queries(
+        &harness,
+        RICHER_FULL_OUTPUT_CORPUS_QUERIES,
+        "richer-full-output corpus",
+    )
 }
 
 #[test]

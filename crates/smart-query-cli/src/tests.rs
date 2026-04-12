@@ -995,7 +995,7 @@ fn score_heuristic_tracks_expanded_corpus_drift_cases() {
     );
     assert_eq!(
         estimate_search_score("path and line mapping", &documents, &documents[0], 4),
-        0.83
+        0.85
     );
     assert_eq!(
         estimate_search_score("ship cargo workspace", &documents, &documents[1], 3),

@@ -15,6 +15,11 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Re-checked live help against `qmd search --help` and `cargo run -q -p smart-query-cli -- search --help`; the remaining boundary is semantic breadth, not missing flag documentation for the shared corpus args.
   - Refreshed maintainability measurements from the working tree: `main.rs` 241 lines, `cli.rs` 280, `search.rs` 820, `status.rs` 818, `tests.rs` 2578, and `qmd_side_by_side.rs` 3292.
   - Benchmark note unchanged: live qmd still exposes `bench`, while smart-query still has no project-native benchmark harness or `benches/` tree.
+- Testing/review follow-up (11:17 UTC):
+  - Re-ran `cargo test -p smart-query-cli --bin smart-query --quiet`, `cargo test -p smart-query-core --lib --quiet`, and the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite on the current working tree; all passed.
+  - The verified workspace baseline remains **167 passing tests overall** (`68` CLI/unit, `67` live qmd side-by-side, `32` core).
+  - Fresh maintainability measurements from the live working tree are now `main.rs` 241 lines, `cli.rs` 280, `search.rs` 897, `status.rs` 818, `tests.rs` 2578, and `qmd_side_by_side.rs` 3412.
+  - Fresh continuity finding: the live tree no longer matches the older "evidence-only, not ranking model" note. A small exact-phrase score follow-through is now present too, but the full side-by-side suite still stays green.
 
 ## 2026-04-10
 - Initialized testing and review log.

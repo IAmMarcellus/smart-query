@@ -185,6 +185,16 @@
 - On the current lexical slice, human `search --full` should deliberately preserve qmd's observed snippet-style block contract instead of inventing a smart-query-only full-body block.
 - Broader corpus breadth, score-watch around the dedicated richer-full-output corpus, and any richer trace semantics are still future work beyond that compatibility boundary.
 
+## 2026-04-12 — Richer full-output parity should widen evidence before re-tuning heuristics
+- Once the dedicated richer-full-output corpus is green, the next safe move is to widen coverage horizontally, for example human-default `search`, `search --files`, and explicit score-watch on that same corpus, before changing ranking heuristics again.
+- When live qmd still shows real host-local score spread on a covered richer-output query, smart-query should prefer explicit named tolerances over broad heuristic churn that risks regressing already-locked search behavior.
+- This keeps the project evidence-first: widen the contract surface first, then revisit scoring only if the broader evidence says the drift is actually systematic.
+
+## 2026-04-12 — Small exact-phrase score follow-through is acceptable once the richer-output slice is locked
+- After the richer-full-output corpus is side-by-side locked, small qmd-facing score adjustments are acceptable if they explain behavior on that widened corpus and the full live-qmd suite stays green.
+- The current working tree now uses that narrower rule for short exact two-term and broader exact multi-term phrase follow-through instead of treating the richer-output slice as evidence-only forever.
+- Host-local tolerance notes should still stay explicit after those adjustments; a green tolerant slice is not a license to claim fake exact second-decimal parity.
+
 ## 2026-04-11 — Human-default `search` output should follow qmd's no-result and document-start display behavior
 - Empty human `search` results should render qmd's literal `No results found.` message instead of returning an empty string.
 - Document-start compatibility hits should preserve raw line mapping internally while omitting a synthetic `:1` suffix from the displayed location header when live qmd does.

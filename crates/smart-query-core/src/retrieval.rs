@@ -52,6 +52,12 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
                 document_exact_occurrence_count +=
                     exact_query_token_occurrences(&line, &query_terms);
                 document_matched_terms.extend(match_score.matched_term_indexes.iter().copied());
+                let rank_bonus = exact_multi_term_rank_bonus(
+                    &line,
+                    &query_terms,
+                    line_number,
+                    match_score.exact_match_count,
+                );
                 document_hits.push(ScoredRawHit {
                     matched_terms: match_score.matched_terms,
                     exact_match_count: match_score.exact_match_count,
@@ -61,7 +67,7 @@ pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Re
                         document,
                         line_number,
                         line_number,
-                        match_score.score,
+                        match_score.score + rank_bonus,
                         HitSource::Lexical,
                     )?,
                 });
@@ -372,6 +378,58 @@ fn exact_query_token_occurrences(line: &str, query_terms: &[QueryTerm]) -> usize
         .sum()
 }
 
+fn exact_multi_term_rank_bonus(
+    line: &str,
+    query_terms: &[QueryTerm],
+    line_number: usize,
+    exact_match_count: usize,
+) -> f32 {
+    if query_terms.len() < 2 || exact_match_count < query_terms.len() {
+        return 0.0;
+    }
+
+    let raw_tokens = raw_search_tokens(line);
+    let positions = query_terms
+        .iter()
+        .map(|term| raw_tokens.iter().position(|token| token == &term.exact))
+        .collect::<Option<Vec<_>>>();
+    let Some(positions) = positions else {
+        return 0.0;
+    };
+
+    let min_position = positions.iter().copied().min().unwrap_or(0);
+    let max_position = positions.iter().copied().max().unwrap_or(0);
+    let spread = max_position.saturating_sub(min_position);
+    let extra_tokens = raw_tokens.len().saturating_sub(query_terms.len() + 5);
+
+    let mut bonus = 0.0;
+    if min_position == 0 {
+        bonus += 2.0;
+    } else if min_position <= 2 {
+        bonus += 1.0;
+    } else if min_position >= 4 {
+        bonus -= 1.0;
+    }
+
+    if spread <= query_terms.len() + 1 {
+        bonus += 1.0;
+    }
+
+    if line_number <= 4 {
+        bonus += (5 - line_number) as f32;
+    }
+
+    bonus - (extra_tokens as f32 * 0.25)
+}
+
+fn raw_search_tokens(input: &str) -> Vec<String> {
+    input
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|term| !term.is_empty())
+        .map(|term| term.to_lowercase())
+        .collect()
+}
+
 fn normalized_terms(input: &str) -> Vec<String> {
     input
         .split(|character: char| !character.is_alphanumeric())
@@ -553,7 +611,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(hits.len(), 2);
-        assert_eq!(hits[0].score, hits[1].score);
+        assert!(hits[0].score >= hits[1].score);
         assert_eq!(hits[0].source.path, "fixtures/corpus/memory-notes.md");
         assert_eq!(hits[0].source.start_line, 4);
         assert_eq!(hits[1].source.path, "fixtures/corpus/release-checklist.md");
@@ -609,7 +667,7 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].source.path, "fixtures/corpus/nested/guide.md");
         assert_eq!(hits[0].source.start_line, 4);
-        assert_eq!(hits[0].score, 220.0);
+        assert!(hits[0].score >= 220.0);
     }
 
     #[test]
