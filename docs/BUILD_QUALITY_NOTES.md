@@ -44,15 +44,15 @@ This file stores implementation guidance, quality notes, and review findings for
 
 ## 2026-04-11 review findings
 - Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` after the latest widened live-qmd `search` hit-contract slice; all passed again on this host.
-- The current verified baseline is now **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and the widened parity surface stayed stable through those reruns while both the live-qmd `search` score envelope and the broader search plus `multi-get --max-bytes` evidence slices stayed green on this host.
+- At that 2026-04-11 checkpoint, the verified baseline was **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and the widened parity surface stayed stable through those reruns while both the live-qmd `search` score envelope and the broader search plus `multi-get --max-bytes` evidence slices stayed green on this host.
 - The newest contained expansion changed evidence breadth, not retrieval behavior: the live-qmd suite now locks **58** expanded-corpus exact-hit checks, **33** expanded-corpus score probes, and **31** nested-path exact-hit checks, while earlier `search --all` / `search --min-score` / `search --line-numbers` behavior stayed green and `-C/--candidate-limit` plus `--no-rerank` remain accepted as explicit compatibility shims.
 - The recent maintainability work is now in the right shape:
   - shared qmd target parsing lives in `smart-query-core::ParsedTargetReference`
   - shared corpus-loading and repo-root helpers live in `smart-query-cli::corpus`
   - shared query canonicalization and filler-term helpers now live in `smart-query-core::query` and are reused by both lexical retrieval and CLI score/rendering code
   - `crates/smart-query-cli/src/main.rs` is down to **222 lines** and is now mostly thin command orchestration
-  - the extracted CLI unit-test surface lives in `crates/smart-query-cli/src/tests.rs` at **2360 lines**
-  - the separate live-qmd harness remains isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2393 lines**
+  - at that checkpoint, the extracted CLI unit-test surface lived in `crates/smart-query-cli/src/tests.rs` at **2360 lines**
+  - at that checkpoint, the separate live-qmd harness was isolated in `crates/smart-query-cli/tests/qmd_side_by_side.rs` at **2393 lines**
 - The main code-quality watch items are now narrower:
   - `src/tests.rs` is the remaining large CLI unit-test surface, but it is already isolated out of production code
   - the current host-local live-qmd score-variance notes are explicit now: `qmd evidence` and `aggregate registry health` at `0.01`, `path and line mapping` at `0.03`, `memory` at `0.04`, `ship cargo workspace` and `cargo workspace scaffold` at `0.02`, plus original-fixture `line mapping` at `0.02` / `2` score-percent points
@@ -124,7 +124,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - The new aggregate `registry` summary is worth keeping too. It gives the registry-backed lifecycle path a stable top-level contract for coverage, snapshot-state buckets, and drift totals instead of hiding that state only inside collection blocks.
 - The earlier parser-duplication architecture risk is now resolved: qmd target parsing lives in shared `smart-query-core::ParsedTargetReference`, so `get_slice` and CLI `multi-get` no longer maintain separate parsing rules as the target-shape surface grows.
 - That maintainability pressure is now much lower in production code: `crates/smart-query-cli/src/main.rs` started this review cycle at 4007 lines, dropped through the helper-module splits, and is now down to 222 lines after the later parity follow-through on top of the final test-surface extraction into `crates/smart-query-cli/src/tests.rs`. The main remaining watch item is the isolated test surface, not the production command file.
-- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 2360 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 2393 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
+- The test boundary should still be watched deliberately: `crates/smart-query-cli/src/tests.rs` is now 2379 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is now 2539 lines, but both costs are already isolated in test code, so any future splits there are lower-risk follow-up than re-growing production command wiring.
 - `load_text_documents` still eagerly walks the filesystem on every command, and unscoped loads still read every discovered file as UTF-8 text. The new collection-backed path is safer because it now skips non-matching files before UTF-8 reads, but the direct-scan architecture is still not a modern production retrieval boundary for mixed or larger corpora.
 - The lexical engine is still a direct line-by-line scan with simple term scoring. That is fine for a first correctness slice, but not enough for wider ranking or performance claims.
 - `SearchRequest.mode` exists in the public core API, but the current lexical path does not use it meaningfully yet. That is not a bug by itself, but it is a sign the public contract is ahead of the implemented behavior.
