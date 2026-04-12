@@ -20,6 +20,12 @@
   - **Status**: resolved
   - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline or tracked maintainability metadata changes.
 
+- **Issue**: Durable project docs overstated the runnable collection lifecycle surface.
+  - **Impact**: Review lanes could claim a nonexistent `collection update` subcommand, which weakens trust in parity tracking and CLI-surface documentation.
+  - **Evidence**: Resolved on 2026-04-12 by fresh code/help review of `crates/smart-query-cli/src/cli.rs` plus live help captures, confirming the actual lifecycle surface is `collection add/list/remove/show/rename` plus top-level `update`; canonical docs/state/log wording was corrected in the same run.
+  - **Status**: resolved
+  - **Next action**: keep durable parity docs aligned with the real CLI parser surface whenever command wiring changes.
+
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
   - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and `update` run against the deterministic fixture corpus / registry path, but the remaining MVP commands still return the scaffold or unimplemented message.
@@ -34,7 +40,7 @@
 
 - **Issue**: qmd-style collection lifecycle and metadata parity is still partial.
   - **Impact**: The runnable commands now resolve qmd-style URIs through a real registry, but qmd-like workflows still diverge because richer lifecycle, file-state, and health metadata are missing.
-  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename/update`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries plus per-file metadata through `update`, stores a real collection `glob` scope, compares saved snapshot metadata against the live filesystem for the active selected collection, surfaces drift or live-check failures for non-selected snapshot-backed collections during whole-registry `status`, and now emits a top-level aggregate `registry` summary in human and `--json` status output. Output parity still diverges and there is still no persistent index layer.
+  - **Evidence**: smart-query now stores registered collections in `state/collections.json`, implements `collection add/list/remove/show/rename`, resolves `qmd://sq-fixtures/<file>` targets through that registry, persists scan summaries plus per-file metadata through top-level `update`, stores a real collection `glob` scope, compares saved snapshot metadata against the live filesystem for the active selected collection, surfaces drift or live-check failures for non-selected snapshot-backed collections during whole-registry `status`, and now emits a top-level aggregate `registry` summary in human and `--json` status output. Output parity still diverges and there is still no persistent index layer.
   - **Status**: open
   - **Next action**: keep the registry-backed behavior green while widening corpus evidence and deciding how much richer the aggregate registry summary should get before a real persistent index exists.
 

@@ -327,3 +327,12 @@ Append concise summaries of testing, benchmarks, compatibility checks, and focus
   - Landed one small contained maintainability fix: shared query canonicalization plus filler-term detection now live in `smart-query-core::query` and are reused by both `smart-query-core::retrieval` and `smart-query-cli::search`, which removes a quiet parity-drift risk without changing the current green behavior surface.
   - Fresh parity finding unchanged but re-verified serially: qmd still exposes `bench`, while a fresh repo scan still found no project-native benchmark harness (`BENCHMARK_HARNESS=absent`).
   - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **210** lines, `crates/smart-query-cli/src/tests.rs` is **2161** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **2278** lines.
+
+## 2026-04-12
+- Testing/review follow-up (00:33 UTC):
+  - Re-read the required memory/status/parity docs, re-reviewed `crates/smart-query-core/src/query.rs`, `crates/smart-query-core/src/retrieval.rs`, `crates/smart-query-cli/src/cli.rs`, `crates/smart-query-cli/src/main.rs`, `crates/smart-query-cli/src/search.rs`, `crates/smart-query-cli/src/multi_get.rs`, and the live harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - Re-ran `cargo fmt --all --check`, `cargo test --workspace --quiet`, the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `make check`, live help captures for `qmd` / `qmd search` / `qmd multi-get` / `smart-query search` / `smart-query multi-get`, and a fresh repo scan for benchmark paths; all passed.
+  - The verified workspace baseline remains **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core).
+  - No smaller contained Rust behavior change looked safer than preserving the current green parity slice. The contained fix that did land this run was a durable-docs honesty correction: the runnable lifecycle surface is `collection add/list/remove/show/rename` plus top-level `update`, not a nonexistent `collection update` subcommand.
+  - Fresh parity finding unchanged but re-verified serially: qmd still exposes `bench`, while a fresh repo scan still found no project-native benchmark harness (`BENCHMARK_HARNESS=absent`).
+  - Refreshed maintainability metadata from the working tree: `crates/smart-query-cli/src/main.rs` is **222** lines, `crates/smart-query-cli/src/tests.rs` is **2360** lines, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **2393** lines.

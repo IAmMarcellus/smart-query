@@ -25,7 +25,8 @@
 3. **Keep registry-health and lifecycle metadata honest**
    - Keep the aggregate `registry` summary and `status` / `ls --json` lifecycle contracts covered as richer snapshot states appear.
    - Extend coverage carefully when incomplete snapshots, empty snapshots, or more mixed collection states show up.
-   - Keep `collection add/list/remove/show/rename/update`, `ls`, and `status` green as the registry surface grows.
+   - Keep the durable CLI-surface docs honest too: the runnable lifecycle surface is `collection add/list/remove/show/rename` plus top-level `update`, not `collection update`.
+   - Keep `collection add/list/remove/show/rename`, top-level `update`, `ls`, and `status` green as the registry surface grows.
 
 4. **Keep the CLI maintainability gains honest**
    - The oversized in-file CLI unit-test surface is now extracted into `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/src/main.rs` is still only 222 lines even after the latest `multi-get --max-bytes` follow-through.

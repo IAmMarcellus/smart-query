@@ -24,6 +24,24 @@ This file stores implementation guidance, quality notes, and review findings for
 4. maintainable crate boundaries
 5. performance and startup characteristics
 
+## 2026-04-12 review findings
+- Re-ran the full verification stack on this host: `cargo fmt --all --check`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, plus fresh live help captures for qmd and smart-query `search` / `multi-get`; all stayed green.
+- The verified workspace baseline remains **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and fresh repo inspection still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- No smaller contained Rust correctness fix looked safer than preserving the current green parity slice. The contained fix that did land in this lane was a durable-docs honesty correction: the CLI exposes `collection add/list/remove/show/rename` plus top-level `update`, not a nonexistent `collection update` subcommand.
+- The current maintainability picture still looks solid:
+  - `crates/smart-query-cli/src/main.rs` remains **222 lines** and is still mostly thin orchestration
+  - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` remains **2360 lines**
+  - the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` remains **2393 lines**
+- The main explicit quality watch items are unchanged rather than newly discovered:
+  - the runnable `search` help-surface gap is still `--full`, `--explain`, and `--csv/--md/--xml`
+  - the runnable `multi-get` help-surface gap is still `--csv` and `--xml`
+  - `-C/--candidate-limit` and `--no-rerank` remain honest compatibility shims until reranking exists
+  - repeated positional `multi-get` args remain extra smart-query behavior rather than parity-backed qmd CLI surface
+- Practical guidance remains the same:
+  - keep `main.rs` thin
+  - keep durable docs/state aligned with the real CLI surface whenever command wiring changes
+  - keep prioritizing broader parity evidence and benchmark-harness work over structural churn unless a smaller contained correctness bug becomes obviously safer to land
+
 ## 2026-04-11 review findings
 - Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` after the latest widened live-qmd `search` hit-contract slice; all passed again on this host.
 - The current verified baseline is now **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and the widened parity surface stayed stable through those reruns while both the live-qmd `search` score envelope and the broader search plus `multi-get --max-bytes` evidence slices stayed green on this host.

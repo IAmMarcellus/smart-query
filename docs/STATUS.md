@@ -1,6 +1,9 @@
 # Status - smart-query
 
 ## Current state
+- Fresh 2026-04-12 serial verification kept the full gate stack green on this host: `cargo fmt --all --check`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, plus fresh live help captures for qmd and smart-query `search` / `multi-get`.
+- The verified workspace baseline remains **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- The small contained fix in this lane was a durable-docs honesty correction rather than a new Rust behavior change: the runnable lifecycle surface is `collection add/list/remove/show/rename` plus top-level `update`, not a nonexistent `collection update` subcommand.
 - The latest run closed the `multi-get --max-bytes` parity gap on the runnable subset without disturbing the broader `search` baseline.
   - smart-query now matches qmd's default `10240`-byte threshold, inclusive byte-limit handling, and skipped-entry semantics on `multi-get --md`, `--files`, and `--json`
   - skipped Markdown sections now keep qmd-like quote-only skip messages, skipped `--files` rows now keep qmd-like `,[SKIPPED]` suffixes, and skipped JSON entries now keep qmd-like basename titles plus reason strings
@@ -45,7 +48,8 @@
   - nested-corpus mixed existing-plus-missing explicit-qmd-list `multi-get --md` partial-output parity
   - shared qmd-like literal-separator glob semantics across collection-backed loads, collection scans, and `multi-get` target expansion
 - Registry-backed lifecycle behavior remains live on the runnable subset:
-  - `collection add/list/remove/show/rename/update`
+  - `collection add/list/remove/show/rename`
+  - top-level `update`
   - persisted collection scan summaries and per-file metadata snapshots in `state/collections.json`
   - freshness-aware `status --collection <name>` and `ls --json`
   - whole-registry per-collection freshness/error rendering and top-level aggregate registry-health summary

@@ -7,6 +7,13 @@ Legend:
 - [~] partially implemented or fixture-only
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-04-12
+- Re-ran the full verification stack on this host: `cargo fmt --all --check`, `cargo test --workspace --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`, `make check`, plus fresh live help captures for `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; all passed again.
+- The verified green baseline remains **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- This lane did not surface a safer contained Rust behavior change than preserving the current green baseline. The small contained fix that did land was an honesty correction in durable project memory: the real lifecycle surface is `collection add/list/remove/show/rename` plus top-level `update`, not a nonexistent `collection update` subcommand.
+- The runnable parity picture is otherwise unchanged on the covered subset: smart-query `search` still matches qmd on `-n`, `-c`, `--all`, `--min-score`, `-C/--candidate-limit`, `--no-rerank`, `--line-numbers`, `--json`, `--files`, the human default limit of `5`, and the observed no-`-n` `--json` / `--files` default of `20`, while the remaining explicit `search` gaps are still `--full`, `--explain`, and `--csv/--md/--xml`; `multi-get` still lacks `--csv` and `--xml`; repeated positional `multi-get` args remain extra smart-query convenience rather than parity-backed qmd behavior.
+- Architecture review stays in the same healthy place: `crates/smart-query-cli/src/main.rs` is still **222 lines**, the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is still **2360 lines**, and the isolated live-qmd harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is still **2393 lines**.
+
 ## Evidence gathered on 2026-04-11
 - Re-ran the full standalone `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` suite, `cargo test --workspace --quiet`, and `make check` after closing the `multi-get --max-bytes` parity gap; all verification passed again on this host, and a fresh repo scan still found no project-native benchmark harness.
 - The verified green baseline is now **132 passing tests overall** (`59` CLI/unit, `41` live qmd side-by-side, `32` core), and the current serial reruns kept both the live-qmd `search` score envelope and the widened non-search surface green on this host.
