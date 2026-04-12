@@ -115,10 +115,7 @@ fn escape_xml_attribute(value: &str) -> String {
 }
 
 fn escape_xml_text(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    value.replace('&', "&amp;").replace('<', "&lt;")
 }
 
 fn render_search_hit_human(hit: &SearchHitOutput, full: bool) -> String {

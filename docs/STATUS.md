@@ -1,12 +1,12 @@
 # Status - smart-query
 
 ## Current state
-- Fresh 2026-04-12 testing/review verification at 13:23 UTC completed the in-progress full lane and revalidated the full stack on this host: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check` all finished cleanly again.
-- That 13:23 UTC rerun kept the verified live tree green at **174 passing tests overall** (`68` CLI/unit, `74` live qmd side-by-side, `32` core), refreshed live help/CLI evidence with `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `qmd bench --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`, and confirmed the covered-subset gap is still semantic breadth plus the missing benchmark harness rather than a new flag-surface regression.
-- Fresh 13:23 UTC repo inspection still found no project-native benchmark harness or `benches/` tree, and maintainability counts stayed stable at `main.rs` **241**, `cli.rs` **280**, `search.rs` **897**, `status.rs` **818**, `tests.rs` **2578**, and `qmd_side_by_side.rs` **3563**.
+- Fresh 2026-04-12 testing/review verification at 14:41 UTC re-ran the full lane on the current working tree: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check` all finished cleanly again.
+- That 14:41 UTC rerun kept the verified live tree green at **184 passing tests overall** (`68` CLI/unit, `84` live qmd side-by-side, `32` core), refreshed live help/CLI evidence with `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `qmd bench --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`, and confirmed the covered-subset gap is still semantic breadth plus the missing benchmark harness rather than a new flag-surface regression.
+- Fresh 14:41 UTC repo inspection still found no project-native benchmark harness or `benches/` tree, and maintainability counts now sit at `main.rs` **241**, `cli.rs` **280**, `search.rs` **894**, `status.rs` **818**, `tests.rs` **2578**, and `qmd_side_by_side.rs` **3797**.
 - Fresh 2026-04-12 builder work at 12:17 UTC widened the nested-path `search` full-output parity slice in `crates/smart-query-cli/tests/qmd_side_by_side.rs`: the harness now locks human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml` on the nested-path corpus across `path formatting survive`, `nested path formatting visible`, `snippet anchors remain stable`, and `deeper matches path order`.
 - That widening re-passed the full verification stack on this host: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`.
-- The verified live tree is now green at **174 passing tests overall** (`68` CLI/unit, `74` live qmd side-by-side, `32` core).
+- The verified live tree is now green at **184 passing tests overall** (`68` CLI/unit, `84` live qmd side-by-side, `32` core).
 - Fresh 2026-04-12 testing/review verification at 11:39 UTC also caught and fixed a real working-tree Clippy regression in `crates/smart-query-cli/tests/qmd_side_by_side.rs`: `cargo clippy --workspace --all-targets -- -D warnings` failed on `clippy::needless_borrow`, the harness call was corrected from `run_qmd_harness(&harness, ...)` to `run_qmd_harness(harness, ...)`, and the full chain then passed again.
 - The same 11:39 UTC rerun also refreshed live CLI-surface evidence directly against local qmd with `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; the remaining runnable boundary is still semantic breadth plus the missing benchmark harness, not a new flag-surface regression on the covered subset.
 - Fresh 2026-04-12 memory-management verification at 11:17 UTC re-ran `cargo test -p smart-query-cli --bin smart-query --quiet`, `cargo test -p smart-query-core --lib --quiet`, and `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture` on the then-current working tree; all passed again before the nested-path full-output widening landed.
@@ -19,7 +19,7 @@
   - `cargo test -p smart-query-core --lib --quiet`
   - `cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture`
 - The earlier 06:36 UTC testing/review rerun still stands too: `cargo clippy --workspace --all-targets -- -D warnings`, the wider serial verification stack, and the contained `search --help` honesty fix all stayed green.
-- The verified workspace baseline is now **174 passing tests overall** (`68` CLI/unit, `74` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
+- The verified workspace baseline is now **184 passing tests overall** (`68` CLI/unit, `84` live qmd side-by-side, `32` core), and a fresh repo scan still found no project-native benchmark harness or `benches/` tree even though live qmd still exposes `bench`.
 - The earlier richer-full-output widening was evidence-first, but the current working tree now also carries a small exact-phrase score follow-through and still keeps the same verified baseline green.
   - smart-query `search` already exposes qmd-like `--full` handling on the covered subset, with JSON returning `body` instead of `snippet` where live qmd does and CSV/Markdown/XML rendering the full document body instead of the shorter snippet path
   - the current human renderer path now deliberately preserves qmd's observed snippet-style `--full` block contract on this lexical slice instead of inventing a smart-query-only full-body human block, and the new dedicated richer-full-output corpus now locks that split across both human and structured renderers instead of leaving it inferred from the older fixtures alone
@@ -31,11 +31,11 @@
   - `crates/smart-query-cli/src/main.rs` is **241 lines**
   - `crates/smart-query-cli/src/cli.rs` is **280 lines**
   - the extracted CLI unit-test surface in `crates/smart-query-cli/src/tests.rs` is **2578 lines**
-  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **3563 lines**
-  - the next runtime maintainability watch is `crates/smart-query-cli/src/search.rs` at **897 lines** and `crates/smart-query-cli/src/status.rs` at **818 lines**
+  - the separate live-qmd integration harness in `crates/smart-query-cli/tests/qmd_side_by_side.rs` is **3797 lines**
+  - the next runtime maintainability watch is `crates/smart-query-cli/src/search.rs` at **894 lines** and `crates/smart-query-cli/src/status.rs` at **818 lines**
 - Live qmd parity evidence currently covers:
   - `search`, `search --files`, `search --full --json`, `search --full --csv`, `search --full --md`, `search --full --xml`, `get`, `ls`, `multi-get --md`, `multi-get --csv`, `multi-get --xml`, `multi-get --files`, and `status`
-  - **74** live qmd side-by-side tests
+  - **84** live qmd side-by-side tests
   - **58** expanded-corpus `search` hit-contract queries
   - **33** expanded-corpus score probes
   - **31** nested-path `search` hit-contract queries
@@ -43,6 +43,7 @@
   - expanded-corpus richer human `search --full`, `search --full --line-numbers`, and `search --explain` parity across `trustworthy retrieval`, `aggregate registry summaries`, `cargo workspace freeze`, and `broader query coverage`
   - dedicated richer-full-output corpus parity across `path and line mapping`, `broader query coverage`, `status output`, `snapshot drift visible`, and `registry health summaries` for human-default `search`, `search --files`, human `search --full` / `--full --line-numbers` / `--explain`, structured `search --full --json` / `--csv` / `--md` / `--xml`, and the dedicated richer-corpus score-watch
   - nested-path full-output parity across `path formatting survive`, `nested path formatting visible`, `snippet anchors remain stable`, and `deeper matches path order` for human `search --full` / `--full --line-numbers` / `--explain` plus structured `search --full --json` / `--csv` / `--md` / `--xml`
+  - blocky-full-output parity across `rendered bodies`, `code fence visibility`, `blockquote detail`, `appendix body visibility`, and `release notes` for human-default `search`, `search --files`, human `search --full` / `--full --line-numbers` / `--explain`, and structured `search --full --json` / `--csv` / `--md` / `--xml`
   - expanded-corpus and nested-path `search --files` docid/path-order parity across the full **58-query** and **31-query** search sets
   - expanded-corpus and nested-path human-default `search` block-contract parity, including qmd's `No results found.` no-hit message and the document-start location-header case where qmd omits `:1`
   - dedicated default-result-count parity for human `search`, no-`-n` `search --json`, and no-`-n` `search --files` on the six-document default-limit corpus
@@ -91,7 +92,7 @@
 
 ## Current focus
 1. Broaden `search` parity evidence from the refreshed host baseline while keeping the newly landed `search --csv`, `search --md`, `search --xml`, structured-output `search --full`, and observed-output `search --explain` contracts green.
-2. Broaden the new expanded-corpus human `--full` / `--full --line-numbers` / `--explain` automated evidence, the dedicated richer-full-output corpus, and the new nested-path full-output slice onto more corpora where full-document output is more visibly distinct from snippet mode, while keeping the current richer and nested-path corpora green across human-default `search`, `search --files`, the full-output renderer family, and the dedicated score-watch slices.
+2. Broaden the new expanded-corpus human `--full` / `--full --line-numbers` / `--explain` automated evidence, the dedicated richer-full-output corpus, the nested-path full-output slice, and the new blocky-full-output slice onto more corpora where full-document output is more visibly distinct from snippet mode, while keeping the current richer, nested-path, and block-heavy corpora green across human-default `search`, `search --files`, and the full-output renderer family.
 3. Broaden non-search parity evidence beyond the already locked `search --files`, human-default `search`, explicit `multi-get --json`, `--csv`, `--xml`, `--files`, `--max-bytes`, and current `multi-get --md` target-shape cases, especially on broader target-shape and stricter whole-block/path-formatting comparisons.
 4. Keep the qmd-like literal-separator glob behavior, refreshed score tolerances, and registry/lifecycle contracts honest while parity coverage expands.
 5. Keep `main.rs` thin and only split `crates/smart-query-cli/src/tests.rs` further if future CLI unit growth makes review materially worse.
@@ -99,7 +100,7 @@
 
 ## Blocked / watch
 - No immediate toolchain blocker remains.
-- The full live-qmd side-by-side suite is green again on this host, but several score probes still require explicit host-local tolerances instead of pretending exact second-decimal parity, and the next fuller-output evidence step is another distinct corpus or broader non-search path-formatting slice rather than tighter score claims on the now-locked richer-full-output or nested-path full-output corpora.
+- The full live-qmd side-by-side suite is green again on this host, but several score probes still require explicit host-local tolerances instead of pretending exact second-decimal parity, and the next fuller-output evidence step is another distinct corpus or broader non-search path-formatting slice rather than tighter score claims on the now-locked richer-full-output, nested-path full-output, or blocky-full-output corpora.
 - The current working tree is no longer evidence-only: a small exact-phrase score follow-through landed after the richer-full-output widening, but the broader live-qmd suite is still green and the next real gap is still breadth onto another fuller-output corpus rather than more blind heuristic churn on the already-covered ones.
 - The runnable implementation is still fixture/direct-scan based and does not yet have a persistent postings/vector index or real embedding/model backing.
 - `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
