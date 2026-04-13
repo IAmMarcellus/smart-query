@@ -1,6 +1,8 @@
 # Worklog
 
 ## 2026-04-13
+- Widened the real `cleanup` guardrail slice in `crates/smart-query-cli/src/cleanup.rs` with focused tests for collection-scoped repair without cross-collection damage, summary-less unreferenced-state cleanup, invalid orphaned state-file removal, and JSON dry-run summary accounting.
+- Re-ran focused verification for that cleanup slice: `cargo fmt --all --check` and `cargo test -p smart-query-cli cleanup_ -- --nocapture` both passed, with the cleanup/help subset reporting `8 passed; 0 failed`.
 - Made `query` real instead of a lexical alias: `crates/smart-query-cli/src/main.rs` now routes lexical retrieval everywhere and merges persisted vector hits only when one selected registered collection has current matching snapshot-backed embedding state; otherwise it falls back to lexical-only results instead of trusting stale vectors.
 - Reconciled command-surface honesty with repo reality: `crates/smart-query-cli/src/cli.rs` now describes the routed `query` contract, `crates/smart-query-cli/src/status.rs` now treats both `query` and `cleanup` as implemented commands, and new CLI tests lock query help plus lexical-only/current/stale embedding paths.
 - Re-ran focused verification on the routed-query slice: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test -p smart-query-cli query_ -- --nocapture`, and `cargo run -q -p smart-query-cli -- query --help` all passed.

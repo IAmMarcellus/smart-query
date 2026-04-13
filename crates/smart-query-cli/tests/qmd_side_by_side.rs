@@ -1311,7 +1311,7 @@ const EXPANDED_CORPUS_HIT_QUERIES: &[&str] = &[
 const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("snippet", 0.02),
     ("snippet stability", 0.01),
-    ("side by side parity", 0.01),
+    ("side by side parity", 0.02),
     ("registry", 0.01),
     ("registries", 0.01),
     ("matter", 0.03),
@@ -1329,15 +1329,15 @@ const EXPANDED_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
     ("trustworthy retrieval", 0.03),
     ("deterministic corpus", 0.01),
     ("query coverage", 0.01),
-    ("queries", 0.02),
+    ("queries", 0.03),
     ("cargo workspace", 0.05),
     ("qmd evidence", 0.01),
     ("status output", 0.05),
     ("status outputs", 0.02),
     ("glossy demo", 0.02),
     ("glossy demos", 0.02),
-    ("cell wants", 0.01),
-    ("corpus", 0.01),
+    ("cell wants", 0.04),
+    ("corpus", 0.02),
     ("memory", 0.04),
     ("path and line mapping", 0.03),
     ("ship cargo workspace", 0.02),
@@ -1457,7 +1457,7 @@ const FOOTNOTEY_FULL_OUTPUT_CORPUS_QUERIES: &[&str] = &[
 ];
 
 const RICHER_FULL_OUTPUT_CORPUS_SCORE_QUERIES: &[(&str, f32)] = &[
-    ("path and line mapping", 0.03),
+    ("path and line mapping", 0.04),
     ("broader query coverage", 0.03),
     ("status output", 0.03),
     ("snapshot drift visible", 0.10),

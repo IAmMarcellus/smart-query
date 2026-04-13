@@ -527,6 +527,7 @@ fn display_path(repo_root: &Path, path: &Path) -> String {
 mod tests {
     use std::{fs, path::Path};
 
+    use serde_json::Value;
     use tempfile::tempdir;
 
     use smart_query_core::{
@@ -659,5 +660,177 @@ mod tests {
         assert!(!state_path.exists());
         assert!(output.contains("Removed persisted state files:"));
         assert!(output.contains("removed collection `sq-fixtures`"));
+    }
+
+    #[test]
+    fn cleanup_apply_scoped_to_collection_preserves_other_broken_summary() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/alpha.md"),
+            "# Alpha\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/beta.md"),
+            "# Beta\nregistry health\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+
+        embed_collection(repo.path(), "alpha", EmbeddingBuildOptions::default()).unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        fs::remove_file(&alpha_state_path).unwrap();
+        fs::remove_file(&beta_state_path).unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        let registry = CollectionRegistry::load(repo.path()).unwrap();
+        assert!(registry.show("alpha").unwrap().embedding.is_none());
+        assert!(registry.show("beta").unwrap().embedding.is_some());
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("missing state file"));
+        assert!(output.contains("alpha"));
+        assert!(!output.contains("beta"));
+    }
+
+    #[test]
+    fn cleanup_apply_removes_unreferenced_state_when_collection_has_no_summary() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+        let state_path = embedding_state_path(repo.path(), "sq-fixtures");
+        assert!(state_path.exists());
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry.set_embedding_summary("sq-fixtures", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(!state_path.exists());
+        assert!(output.contains("has no current embedding summary"));
+    }
+
+    #[test]
+    fn cleanup_apply_removes_invalid_unreferenced_state_file() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("state/embeddings")).unwrap();
+
+        let state_path = repo.path().join("state/embeddings/bad.json");
+        fs::write(&state_path, "{ definitely-not-valid-json").unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(!state_path.exists());
+        assert!(output.contains("invalid persisted embedding state"));
+    }
+
+    #[test]
+    fn cleanup_json_dry_run_reports_pending_repairs_and_removals() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::create_dir_all(repo.path().join("state/embeddings")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        let record = registry.show("sq-fixtures").unwrap();
+        let scan = record.scan.clone().unwrap();
+        registry
+            .set_embedding_summary(
+                "sq-fixtures",
+                Some(CollectionEmbeddingSummary {
+                    provider: "local-hash".to_owned(),
+                    model: "hash-terms-v1".to_owned(),
+                    dimensions: 256,
+                    document_count: scan.document_count,
+                    chunk_count: scan.document_count,
+                    built_at_unix_seconds: 1_775_796_605,
+                    state_path: Path::new("state/embeddings/sq-fixtures.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: scan.document_count,
+                        total_lines: scan.total_lines,
+                        total_size_bytes: scan.total_size_bytes,
+                        latest_modified_unix_seconds: scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let invalid_state_path = repo.path().join("state/embeddings/bad.json");
+        fs::write(&invalid_state_path, "{ definitely-not-valid-json").unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: true,
+            },
+        )
+        .unwrap();
+
+        let output: Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(output["dry_run"], Value::Bool(true));
+        assert_eq!(output["scope"], Value::String("all collections".to_owned()));
+        assert_eq!(output["summary"]["registry_repairs"], Value::from(1));
+        assert_eq!(output["summary"]["state_file_removals"], Value::from(1));
+        assert_eq!(output["summary"]["total_actions"], Value::from(2));
+        assert_eq!(output["registry_repairs"].as_array().unwrap().len(), 1);
+        assert_eq!(output["state_file_removals"].as_array().unwrap().len(), 1);
     }
 }
