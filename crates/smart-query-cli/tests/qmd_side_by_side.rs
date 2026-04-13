@@ -1216,6 +1216,50 @@ fn multi_get_single_wildcard_directory_glob_outputs_match_live_qmd_contracts() -
 }
 
 #[test]
+fn embed_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let smart_query_output = run_smart_query(repo_root.as_path(), &["embed", "--help"])?;
+    let qmd_output = run_qmd(repo_root.as_path(), &["embed", "--help"])?;
+
+    assert!(smart_query_output.contains("Build embeddings for one registered collection"));
+    assert!(smart_query_output.contains("--collection <COLLECTION>"));
+    assert!(smart_query_output.contains("--force"));
+    assert!(!smart_query_output.contains("--corpus-root"));
+
+    assert!(qmd_output.contains("qmd embed [-f]"));
+    assert!(qmd_output.contains("--max-docs-per-batch"));
+    assert!(qmd_output.contains("--max-batch-mb"));
+
+    Ok(())
+}
+
+#[test]
+fn cleanup_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let smart_query_output = run_smart_query(repo_root.as_path(), &["cleanup", "--help"])?;
+    let qmd_output = run_qmd(repo_root.as_path(), &["cleanup", "--help"])?;
+
+    assert!(
+        smart_query_output.contains("Without this flag, cleanup only reports what it would change")
+    );
+    assert!(smart_query_output.contains("--apply"));
+    assert!(smart_query_output.contains("--json"));
+    assert!(qmd_output.contains("qmd cleanup"));
+
+    Ok(())
+}
+
+#[test]
 fn vsearch_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -1236,6 +1280,49 @@ fn vsearch_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     assert!(qmd_output.contains("qmd vsearch <query>"));
     assert!(qmd_output.contains("--json"));
     assert!(qmd_output.contains("--collection <name>"));
+
+    Ok(())
+}
+
+#[test]
+fn embed_runtime_contract_builds_registered_collection_state() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+
+    let smart_query_output =
+        run_smart_query(harness.path(), &["embed", "-c", &harness.collection_name])?;
+
+    assert!(smart_query_output.contains("smart-query embed"));
+    assert!(smart_query_output.contains(&format!("Collection:   {}", harness.collection_name)));
+    assert!(smart_query_output.contains("Documents:"));
+    assert!(smart_query_output.contains("Chunks:"));
+    assert!(smart_query_output.contains("State:"));
+
+    let state_path = harness
+        .path()
+        .join("state/embeddings")
+        .join(format!("{}.json", harness.collection_name));
+    assert!(
+        state_path.exists(),
+        "embed should persist collection state at {}",
+        state_path.display()
+    );
+
+    Ok(())
+}
+
+#[test]
+fn cleanup_runtime_contract_reports_dry_run_json_summary() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+    run_smart_query(harness.path(), &["embed", "-c", &harness.collection_name])?;
+
+    let output = run_smart_query(harness.path(), &["cleanup", "--json"])?;
+    let parsed: Value = serde_json::from_str(&output).map_err(|error| error.to_string())?;
+
+    assert_eq!(parsed["dry_run"], Value::Bool(true));
+    assert!(parsed["summary"]["total_actions"].as_u64().is_some());
+    assert!(parsed["registry_repairs"].is_array());
+    assert!(parsed["state_file_removals"].is_array());
 
     Ok(())
 }
