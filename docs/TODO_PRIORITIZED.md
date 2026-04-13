@@ -3,8 +3,8 @@
 ## NOW
 1. **Widen routed-`query` and `cleanup` guardrails from the green 295-test baseline**
    - The current verified baseline is **295 tests overall** (`86` CLI/unit, `166` live qmd side-by-side, `43` core).
-   - Fresh 2026-04-13 16:04 UTC coverage now also locks cleanup reporting for missing-summary-snapshot and missing-state-snapshot variants plus the routed-`query` lexical fallback when embedding-summary freshness is unknown, on top of the earlier no-op JSON, stale-summary/untrusted-state, no-selected-collection lexical-only, collection-scoped repair, orphaned/invalid-state cleanup, JSON dry-run accounting, and cleanup `--apply` partial-failure/recovery slices.
-   - Next follow-through: widen cleanup reporting across the remaining missing-state-file / unreadable-state variants, and keep broader routed-`query` merge-boundary coverage explicit.
+   - Fresh 2026-04-13 16:26 UTC coverage now also locks cleanup reporting for missing-state-file no-removal behavior plus unreadable-state removal context in both human and JSON output, on top of the earlier no-op JSON, stale-summary/untrusted-state, missing-summary-snapshot, missing-state-snapshot, collection-scoped repair, orphaned/invalid-state cleanup, JSON dry-run accounting, and cleanup `--apply` partial-failure/recovery slices.
+   - Next follow-through: keep broader routed-`query` merge-boundary coverage explicit, then widen any remaining cleanup edge cases beyond the now-checked missing-state-file / unreadable-state reporting variants.
 
 2. **Keep `query`, `cleanup`, and `vsearch` honesty aligned with the real command surface**
    - `query` is a real routed front door: lexical everywhere, optional persisted-vector merge only for one selected registered collection with current matching snapshots.

@@ -3,6 +3,11 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-13
+- Testing/review follow-up (16:26 UTC):
+  - Re-read the required project memory/state/parity docs, chose the cleanup reporting slice only, then reviewed `crates/smart-query-cli/src/cleanup.rs`, the existing cleanup help/runtime tests, and the local `qmd cleanup --help` surface instead of reopening the broader repo.
+  - Landed one small contained cleanup-quality fix: unreadable referenced persisted state files now keep their owning collection in planned removal output, and focused cleanup coverage now also locks the missing-state-file no-removal variant plus unreadable-state collection context in both human and JSON output.
+  - Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`; all completed successfully.
+  - Focused result: the cleanup slice is green at **17 passed; 0 failed** in the unit/help binary plus **2 passed; 0 failed** in the live-qmd cleanup checks. Local qmd still advertises a broader cleanup/cache-vacuum surface, so the checked parity gain here is reporting quality inside smart-query's intentionally narrower embedding-state cleanup command, not broad qmd cleanup parity.
 - Testing/review follow-up (15:34 UTC):
   - Re-read the required project memory/state/parity docs during the memory-management pass and compared the append-only testing trail against the current canonical project state.
   - Recorded the durable supersession explicitly: the earlier 11:33 UTC root-help note that still described `cleanup` as not implemented is no longer current after the later routed-`query`, real-`cleanup`, 14:28 UTC 295-test rerun, and 15:20 UTC cleanup partial-failure/recovery follow-through.
