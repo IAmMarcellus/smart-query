@@ -282,6 +282,53 @@ fn query_with_current_embeddings_merges_hits_as_hybrid() {
 }
 
 #[test]
+fn query_without_selected_collection_stays_lexical_even_when_embeddings_exist() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: None,
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert!(output.contains("\"hit_source\": \"Lexical\""));
+    assert!(!output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+#[test]
 fn query_falls_back_to_lexical_when_embeddings_are_stale() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
@@ -302,6 +349,61 @@ fn query_falls_back_to_lexical_when_embeddings_are_stale() {
         "# Memory\ntrustworthy retrieval\nnew drift line\n",
     )
     .unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert!(output.contains("\"hit_source\": \"Lexical\""));
+    assert!(!output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+#[test]
+fn query_falls_back_to_lexical_when_embedding_summary_freshness_is_unknown() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    let mut summary = registry.show("sq-fixtures").unwrap().embedding.unwrap();
+    summary.source_snapshot = None;
+    registry
+        .set_embedding_summary("sq-fixtures", Some(summary))
+        .unwrap();
+    registry.save().unwrap();
 
     let output = render_search_mode_from(
         repo.path(),
