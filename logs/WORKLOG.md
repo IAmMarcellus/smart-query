@@ -1,6 +1,7 @@
 # Worklog
 
 ## 2026-04-13
+- Memory-management pass reconciled `docs/TODO_PRIORITIZED.md`, `docs/STATUS.md`, `docs/PIPELINE_RUN.md`, and `state/project_state.json` to the 21:51 UTC routed-query / persisted-vsearch follow-through, made the 333-test full-workspace versus 335-combined per-crate split explicit, and removed duplicated backlog wording around the new CLI-side `vsearch --json --all` guardrail.
 - Tightened scoped `cleanup` ownership again in `crates/smart-query-cli/src/cleanup.rs`: an out-of-scope broken summary no longer protects the scoped collection's own canonical persisted state file, so scoped cleanup can still plan/apply removal of `state/embeddings/alpha.json` when `alpha` has no current summary even if another collection's stale summary incorrectly points at that file.
 - Added focused dry-run and apply regressions, `cleanup_scoped_to_collection_removes_canonical_state_even_when_other_collection_has_broken_reference` and `cleanup_apply_scoped_to_collection_removes_canonical_state_even_when_other_collection_has_broken_reference`, to lock that ownership boundary.
 - Re-ran focused and broad verification on the edited tree: `cargo test -p smart-query-cli cleanup_ -- --nocapture`, `cargo test -p smart-query-cli`, and `cargo test --workspace --quiet` all passed, moving the verified workspace baseline to **333 tests overall** (`116` CLI/unit, `174` live qmd side-by-side, `43` core) with the live-qmd slice finishing in `453.78s` on the latest full rerun.
