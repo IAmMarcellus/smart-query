@@ -195,6 +195,10 @@
 - The current working tree now uses that narrower rule for short exact two-term and broader exact multi-term phrase follow-through instead of treating the richer-output slice as evidence-only forever.
 - Host-local tolerance notes should still stay explicit after those adjustments; a green tolerant slice is not a license to claim fake exact second-decimal parity.
 
+## 2026-04-13 — Preserve the green baseline when review finds no smaller safe runtime fix
+- When a focused review rerun does not surface a smaller contained runtime/code change that is clearly safer than the current green tree, preserve the verified baseline instead of churning `search.rs` or `status.rs` just to “do something.”
+- In that situation, the durable next step is to document the benchmark/parity boundary explicitly and widen evidence instead, especially because the remaining covered-subset gap is now mostly semantic breadth plus the still-missing project-native benchmark harness rather than missing runnable flags.
+
 ## 2026-04-11 — Human-default `search` output should follow qmd's no-result and document-start display behavior
 - Empty human `search` results should render qmd's literal `No results found.` message instead of returning an empty string.
 - Document-start compatibility hits should preserve raw line mapping internally while omitting a synthetic `:1` suffix from the displayed location header when live qmd does.

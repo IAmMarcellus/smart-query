@@ -154,13 +154,13 @@
 
 - **Issue**: `crates/smart-query-cli/src/tests.rs` is now a large isolated CLI unit-test surface.
   - **Impact**: Test-review ergonomics may degrade as more command coverage lands there, even though the production command file is no longer the hotspot.
-  - **Evidence**: The extracted CLI unit-test module now measures 2578 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` now measures 4712 lines as a separate integration harness.
+  - **Evidence**: The extracted CLI unit-test module now measures 2578 lines, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` now measures 5207 lines as a separate integration harness.
   - **Status**: watch
   - **Next action**: split `src/tests.rs` by command area only if future coverage growth makes it meaningfully harder to review or maintain.
 
 - **Issue**: `crates/smart-query-cli/src/search.rs` and `crates/smart-query-cli/src/status.rs` are becoming the next runtime maintainability hotspots.
   - **Impact**: Production parity work now risks piling more renderer/orchestration detail into two already-large runtime files even though `main.rs` itself is back under control.
-  - **Evidence**: Fresh 2026-04-12 21:31 UTC line counts still put `crates/smart-query-cli/src/search.rs` at 894 lines and `crates/smart-query-cli/src/status.rs` at 818 lines, while `crates/smart-query-cli/src/main.rs` remains only 241 lines. The same rerun also revalidated that the larger isolated costs are still `crates/smart-query-cli/src/tests.rs` at 2578 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` at 4712 lines.
+  - **Evidence**: Fresh 2026-04-13 00:39 UTC line counts still put `crates/smart-query-cli/src/search.rs` at 894 lines and `crates/smart-query-cli/src/status.rs` at 818 lines, while `crates/smart-query-cli/src/main.rs` remains only 241 lines. The same rerun also revalidated that the larger isolated costs are still `crates/smart-query-cli/src/tests.rs` at 2578 lines and `crates/smart-query-cli/tests/qmd_side_by_side.rs` at 5207 lines.
   - **Status**: watch
   - **Next action**: prefer smaller helper extractions inside `search` or `status` only when new parity work makes those modules materially harder to review; keep broader parity evidence ahead of structural churn.
 

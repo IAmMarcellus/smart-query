@@ -18,5 +18,5 @@
 - When, if ever, should smart-query add daemon mode?
 
 ## Quality and benchmarking
-- What benchmark corpora and fixtures should define “at least on par with QMD” for smart-query?
+- What benchmark corpora, fixtures, and a first project-native harness should define “at least on par with QMD” for smart-query now that live qmd still exposes `bench` while this repo still has no `benches/` tree?
 - What exact modern Rust quality checklist should the testing/review lane enforce beyond tests, clippy, formatting, and documentation quality?
