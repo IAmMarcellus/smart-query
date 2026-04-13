@@ -10,6 +10,7 @@
 - Hardened the new embed lifecycle seam by persisting source snapshots beside embedding summaries, teaching `status` / `update` to report `current`, `stale`, or `freshness unknown`, and fixing the `status` renderer to propagate formatted embed-timestamp errors cleanly.
 - Re-ran the full Rust gate on the lifecycle-edited tree: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace --quiet` all passed, moving the verified workspace baseline to 278 tests overall (`73` CLI/unit, `166` live qmd side-by-side, `39` core).
 - Reconciled the durable docs, worklog, testing log, pipeline handoff, and machine state to the new embed-freshness lifecycle behavior and the 278-test baseline.
+- Carried the persisted embed lifecycle into top-level `update`: collection refresh now auto-invalidates stale or freshness-unknown embedding summaries when the scanned snapshot changes, `update` reports that invalidation transition explicitly, and the next implementation priority is `vsearch` plus explicit `cleanup` rules rather than more freshness bookkeeping.
 
 ## 2026-04-10
 - Created dedicated project-memory files for smart-query based on the HubSpot project's hybrid markdown + JSON memory loop.

@@ -62,11 +62,11 @@
   - **Status**: open
   - **Next action**: keep shrinking the remaining MVP stub surface after the new persisted `embed` landing, starting with `vsearch` on top of the stored embedding state.
 
-- **Issue**: The new persisted `embed` slice is not yet coupled to `update`, `vsearch`, or `cleanup`.
-  - **Impact**: Embedding state is now real, but lifecycle semantics are still incomplete, so collections can have current file snapshots and stale embedding state without an explicit coupled refresh path yet.
-  - **Evidence**: `smart-query embed` now writes deterministic full-document vectors plus registry summaries, embedding summaries now persist a source snapshot, and both `status` and `update` now report `current for latest snapshot`, `stale vs latest snapshot`, or `freshness unknown`. Top-level `update` still does not auto-refresh or auto-invalidate embedding state, downstream vector retrieval still does not exist, and future `cleanup` rules are still undefined.
+- **Issue**: The new persisted `embed` slice is still not coupled to `vsearch` or `cleanup`.
+  - **Impact**: Embedding state is now real and `update` keeps it honest by invalidating stale summaries, but the stored vectors still do not drive retrieval and there is still no defined destructive/repair path.
+  - **Evidence**: `smart-query embed` now writes deterministic full-document vectors plus registry summaries, embedding summaries now persist a source snapshot, both `status` and `update` report `current for latest snapshot`, `stale vs latest snapshot`, or `freshness unknown`, and top-level `update` now auto-invalidates stale or freshness-unknown embedding summaries when a collection refresh changes the snapshot. Downstream vector retrieval still does not exist, and future `cleanup` rules are still undefined.
   - **Status**: open
-  - **Next action**: decide `update` auto-refresh versus auto-invalidation semantics and cleanup rules now that stale-state reporting is explicit, then layer `vsearch` on top.
+  - **Next action**: layer `vsearch` on top of the stored embedding state and define `cleanup` rules now that `update` invalidation semantics are fixed.
 
 - **Issue**: The core lexical path silently accepted unsupported `SearchMode` values.
   - **Impact**: Internal callers could accidentally send `Query` or `Vsearch` requests into `lexical_search` and get plain lexical `search` behavior without an explicit failure, which overstated the implemented API surface.

@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     env,
     path::{Path, PathBuf},
 };
@@ -17,10 +18,24 @@ use crate::{
 pub(crate) fn run_update(args: UpdateArgs) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let mut registry = CollectionRegistry::load(&cwd).map_err(|error| error.to_string())?;
+    let previous_records = registry
+        .list()
+        .into_iter()
+        .map(|record| (record.name.clone(), record))
+        .collect::<BTreeMap<_, _>>();
     let records = match args.collection.as_deref() {
         Some(name) => vec![registry.refresh(name).map_err(|error| error.to_string())?],
         None => registry.refresh_all().map_err(|error| error.to_string())?,
     };
+    let previous_records = records
+        .iter()
+        .filter_map(|record| {
+            previous_records
+                .get(&record.name)
+                .cloned()
+                .map(|previous| (record.name.clone(), previous))
+        })
+        .collect::<BTreeMap<_, _>>();
     registry.save().map_err(|error| error.to_string())?;
 
     let scope = match args.collection.as_deref() {
@@ -43,9 +58,13 @@ pub(crate) fn run_update(args: UpdateArgs) -> Result<(), String> {
                 scan.total_lines,
                 human_size(scan.total_size_bytes),
                 updated,
-                describe_update_embedding_state(record.embedding.as_ref(), scan)
-                    .map(|state| format!(", {state}"))
-                    .unwrap_or_default()
+                describe_update_embedding_transition(
+                    previous_records.get(&record.name),
+                    record,
+                    scan,
+                )
+                .map(|state| format!(", {state}"))
+                .unwrap_or_default()
             ))
         })
         .collect::<Result<Vec<_>, String>>()?
@@ -70,6 +89,29 @@ pub(crate) fn describe_update_embedding_state(
         }
         None => "embedding freshness unknown".to_owned(),
     })
+}
+
+pub(crate) fn describe_update_embedding_transition(
+    previous_record: Option<&CollectionRecord>,
+    refreshed_record: &CollectionRecord,
+    scan: &CollectionScanSummary,
+) -> Option<String> {
+    if let Some(embedding) = refreshed_record.embedding.as_ref() {
+        return describe_update_embedding_state(Some(embedding), scan);
+    }
+
+    let previous_embedding = previous_record?.embedding.as_ref()?;
+    match compare_embedding_summary_to_scan(previous_embedding, scan) {
+        Some(CollectionEmbeddingFreshness::Current) => None,
+        Some(CollectionEmbeddingFreshness::Stale) => Some(format!(
+            "embedding invalidated after snapshot change, rerun `smart-query embed -c {}`",
+            refreshed_record.name
+        )),
+        None => Some(format!(
+            "embedding invalidated because freshness was unknown, rerun `smart-query embed -c {}`",
+            refreshed_record.name
+        )),
+    }
 }
 
 pub(crate) fn run_collection(command: CollectionCommands) -> Result<(), String> {

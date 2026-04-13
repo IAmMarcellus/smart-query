@@ -541,9 +541,8 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{
-        CollectionEmbeddingFreshness, CollectionEmbeddingState, DEFAULT_EMBEDDING_DIMENSIONS,
-        EmbeddingBuildOptions, compare_embedding_summary_to_scan, embed_collection,
-        embedding_state_path, load_collection_embedding_state,
+        CollectionEmbeddingState, DEFAULT_EMBEDDING_DIMENSIONS, EmbeddingBuildOptions,
+        embed_collection, embedding_state_path, load_collection_embedding_state,
     };
     use crate::{CollectionRegistry, SmartQueryError};
 
@@ -627,7 +626,7 @@ mod tests {
     }
 
     #[test]
-    fn embedding_summary_reports_stale_after_collection_refresh_changes_snapshot() {
+    fn collection_refresh_invalidates_embedding_summary_after_snapshot_change() {
         let repo = create_fixture_repo();
         embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
 
@@ -639,18 +638,11 @@ mod tests {
 
         let mut registry = CollectionRegistry::load(repo.path()).unwrap();
         let refreshed = registry.refresh("sq-fixtures").unwrap();
-        let summary = refreshed
-            .embedding
-            .as_ref()
-            .expect("embedding summary should remain recorded after refresh");
-        let scan = refreshed
-            .scan
-            .as_ref()
-            .expect("refresh should persist a scan summary");
 
+        assert!(refreshed.embedding.is_none());
         assert_eq!(
-            compare_embedding_summary_to_scan(summary, scan),
-            Some(CollectionEmbeddingFreshness::Stale)
+            refreshed.scan.as_ref().map(|scan| scan.total_lines),
+            Some(9)
         );
     }
 

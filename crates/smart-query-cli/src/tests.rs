@@ -15,7 +15,7 @@ use super::cli::{
     Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, DEFAULT_MULTI_GET_MAX_BYTES,
     MultiGetOutputFormat, SearchOutputFormat,
 };
-use super::collection::describe_update_embedding_state;
+use super::collection::{describe_update_embedding_state, describe_update_embedding_transition};
 use super::corpus::load_corpus_from;
 use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
@@ -127,6 +127,63 @@ fn update_embedding_state_reports_current_stale_and_unknown_snapshots() {
         Some("embedding freshness unknown")
     );
     assert!(describe_update_embedding_state(None, &scan).is_none());
+}
+
+#[test]
+fn update_embedding_transition_reports_invalidation_after_snapshot_change() {
+    let previous = CollectionRecord {
+        name: "sq-fixtures".to_owned(),
+        root: Path::new("fixtures/corpus").to_path_buf(),
+        display_root: Path::new(".").to_path_buf(),
+        glob: "*.md".to_owned(),
+        embedding: Some(CollectionEmbeddingSummary {
+            provider: "local-hash".to_owned(),
+            model: "hash-terms-v1".to_owned(),
+            dimensions: 256,
+            document_count: 1,
+            chunk_count: 1,
+            built_at_unix_seconds: 1_775_796_605,
+            state_path: Path::new("state/embeddings/sq-fixtures.json").to_path_buf(),
+            source_snapshot: Some(EmbeddingSourceSnapshot {
+                document_count: 1,
+                total_lines: 4,
+                total_size_bytes: 124,
+                latest_modified_unix_seconds: Some(1_775_796_600),
+            }),
+        }),
+        scan: Some(CollectionScanSummary {
+            document_count: 1,
+            total_lines: 4,
+            total_size_bytes: 124,
+            latest_modified_unix_seconds: Some(1_775_796_600),
+            last_scanned_unix_seconds: 1_775_796_610,
+            files: vec![],
+        }),
+    };
+    let refreshed = CollectionRecord {
+        embedding: None,
+        scan: Some(CollectionScanSummary {
+            document_count: 1,
+            total_lines: 5,
+            total_size_bytes: 155,
+            latest_modified_unix_seconds: Some(1_775_796_601),
+            last_scanned_unix_seconds: 1_775_796_620,
+            files: vec![],
+        }),
+        ..previous.clone()
+    };
+
+    assert_eq!(
+        describe_update_embedding_transition(
+            Some(&previous),
+            &refreshed,
+            refreshed.scan.as_ref().unwrap(),
+        )
+        .as_deref(),
+        Some(
+            "embedding invalidated after snapshot change, rerun `smart-query embed -c sq-fixtures`"
+        )
+    );
 }
 
 #[test]

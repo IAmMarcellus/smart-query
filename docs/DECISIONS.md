@@ -54,6 +54,11 @@
 - The initial implementation uses full-document `local-hash` / `hash-terms-v1` embeddings stored at `state/embeddings/<collection>.json` and mirrors summary metadata into the collection registry at `state/collections.json`.
 - `vsearch`, `query`, `cleanup`, and any future `update` coupling should build on that stored-state contract instead of bypassing it with transient in-memory vectors.
 
+## 2026-04-13 — `update` should auto-invalidate stale embedding summaries instead of silently keeping or auto-refreshing them
+- Collection refresh owns the truth about the latest scanned snapshot, so persisted embedding summaries cannot keep claiming validity once that refreshed snapshot no longer matches the one recorded at embed time.
+- Auto-refresh would hide extra compute/provider work behind a metadata-oriented lifecycle command, while leaving stale summaries in place would misstate the registry state after refresh.
+- The chosen lifecycle rule is therefore: top-level `update` clears persisted embedding summaries when freshness is no longer `Current`, then reports that invalidation and tells the user to rerun `smart-query embed -c <collection>`.
+
 ## 2026-04-10 — `get` defaults to qmd-like plain-text output, with `--json` opt-in
 - The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.

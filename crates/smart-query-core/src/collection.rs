@@ -8,7 +8,9 @@ use std::{
 use glob::{MatchOptions, Pattern};
 use serde::{Deserialize, Serialize};
 
-use crate::embedding::CollectionEmbeddingSummary;
+use crate::embedding::{
+    CollectionEmbeddingFreshness, CollectionEmbeddingSummary, compare_embedding_summary_to_scan,
+};
 use crate::{Result, SmartQueryError, corpus_stats, load_text_documents_matching};
 
 const COLLECTIONS_STATE_PATH: &str = "state/collections.json";
@@ -214,7 +216,15 @@ impl CollectionRegistry {
                 name: name.to_owned(),
             }
         })?;
-        record.scan = Some(self.scan_record(&record)?);
+        let scan = self.scan_record(&record)?;
+        if record
+            .embedding
+            .as_ref()
+            .is_some_and(|embedding| !embedding_summary_matches_scan(embedding, &scan))
+        {
+            record.embedding = None;
+        }
+        record.scan = Some(scan);
         self.collections.insert(name.to_owned(), record.clone());
         Ok(record)
     }
@@ -426,6 +436,16 @@ pub fn compare_collection_snapshot_to_live(
     }))
 }
 
+fn embedding_summary_matches_scan(
+    embedding: &CollectionEmbeddingSummary,
+    scan: &CollectionScanSummary,
+) -> bool {
+    matches!(
+        compare_embedding_summary_to_scan(embedding, scan),
+        Some(CollectionEmbeddingFreshness::Current)
+    )
+}
+
 fn summarize_document_file(
     root: &Path,
     collection_path: &Path,
@@ -493,6 +513,8 @@ mod tests {
     use std::{fs, path::PathBuf, thread, time::Duration};
 
     use tempfile::tempdir;
+
+    use crate::embedding::{CollectionEmbeddingSummary, EmbeddingSourceSnapshot};
 
     use super::{
         CollectionFileFreshnessState, CollectionRegistry, compare_collection_snapshot_to_live,
@@ -626,6 +648,81 @@ mod tests {
         assert_eq!(scan.document_count, 1);
         assert_eq!(scan.files.len(), 1);
         assert_eq!(scan.files[0].path, PathBuf::from("example.md"));
+    }
+
+    #[test]
+    fn collection_registry_refresh_invalidates_stale_embedding_summary() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        let file_path = repo.path().join("fixtures/corpus/example.md");
+        fs::write(&file_path, "# Example\nhello\nworld\n").unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let record = registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        let scan = record.scan.clone().unwrap();
+        registry
+            .set_embedding_summary(
+                "sq-fixtures",
+                Some(CollectionEmbeddingSummary {
+                    provider: "local-hash".to_owned(),
+                    model: "hash-terms-v1".to_owned(),
+                    dimensions: 256,
+                    document_count: 1,
+                    chunk_count: 1,
+                    built_at_unix_seconds: 1_775_796_605,
+                    state_path: PathBuf::from("state/embeddings/sq-fixtures.json"),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: scan.document_count,
+                        total_lines: scan.total_lines,
+                        total_size_bytes: scan.total_size_bytes,
+                        latest_modified_unix_seconds: scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+
+        fs::write(&file_path, "# Example\nhello\nworld\nagain\n").unwrap();
+        let refreshed = registry.refresh("sq-fixtures").unwrap();
+
+        assert!(refreshed.embedding.is_none());
+        assert_eq!(refreshed.scan.as_ref().unwrap().total_lines, 5);
+    }
+
+    #[test]
+    fn collection_registry_refresh_invalidates_unknown_embedding_summary() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/example.md"),
+            "# Example\nhello\nworld\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        registry
+            .set_embedding_summary(
+                "sq-fixtures",
+                Some(CollectionEmbeddingSummary {
+                    provider: "local-hash".to_owned(),
+                    model: "hash-terms-v1".to_owned(),
+                    dimensions: 256,
+                    document_count: 1,
+                    chunk_count: 1,
+                    built_at_unix_seconds: 1_775_796_605,
+                    state_path: PathBuf::from("state/embeddings/sq-fixtures.json"),
+                    source_snapshot: None,
+                }),
+            )
+            .unwrap();
+
+        let refreshed = registry.refresh("sq-fixtures").unwrap();
+
+        assert!(refreshed.embedding.is_none());
     }
 
     #[test]
