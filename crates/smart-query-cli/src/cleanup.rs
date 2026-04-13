@@ -132,8 +132,6 @@ fn plan_cleanup(
                     state_path,
                     reason,
                 });
-            } else {
-                referenced_paths.insert(state_path);
             }
         } else {
             referenced_paths.insert(state_path);
@@ -1689,6 +1687,132 @@ mod tests {
         assert!(output.contains("missing state file"));
         assert!(output.contains("alpha"));
         assert!(!output.contains("beta"));
+    }
+
+    #[test]
+    fn cleanup_scoped_to_collection_removes_canonical_state_even_when_other_collection_has_broken_reference()
+    {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/alpha.md"),
+            "# Alpha\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/beta.md"),
+            "# Beta\nregistry health\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+
+        embed_collection(repo.path(), "alpha", EmbeddingBuildOptions::default()).unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        registry
+            .set_embedding_summary(
+                "beta",
+                Some(CollectionEmbeddingSummary {
+                    state_path: Path::new("state/embeddings/alpha.json").to_path_buf(),
+                    ..beta_summary
+                }),
+            )
+            .unwrap();
+        registry.set_embedding_summary("alpha", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("Registry repairs: 0"));
+        assert!(output.contains("State file removals: 1"));
+        assert!(output.contains(
+            "embedding state is unreferenced because collection `alpha` has no current embedding summary"
+        ));
+        assert!(alpha_state_path.exists());
+    }
+
+    #[test]
+    fn cleanup_apply_scoped_to_collection_removes_canonical_state_even_when_other_collection_has_broken_reference()
+    {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/alpha.md"),
+            "# Alpha\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/beta.md"),
+            "# Beta\nregistry health\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+
+        embed_collection(repo.path(), "alpha", EmbeddingBuildOptions::default()).unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        registry
+            .set_embedding_summary(
+                "beta",
+                Some(CollectionEmbeddingSummary {
+                    state_path: Path::new("state/embeddings/alpha.json").to_path_buf(),
+                    ..beta_summary
+                }),
+            )
+            .unwrap();
+        registry.set_embedding_summary("alpha", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        let registry = CollectionRegistry::load(repo.path()).unwrap();
+        assert!(registry.show("alpha").unwrap().embedding.is_none());
+        assert!(registry.show("beta").unwrap().embedding.is_some());
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("Removed persisted state files:"));
+        assert!(output.contains(
+            "embedding state is unreferenced because collection `alpha` has no current embedding summary"
+        ));
+        assert!(!alpha_state_path.exists());
     }
 
     #[test]
