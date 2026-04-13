@@ -1381,6 +1381,26 @@ fn vsearch_json_runtime_contract_stays_collection_scoped() -> Result<(), String>
 }
 
 #[test]
+fn status_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let smart_query_output = run_smart_query(repo_root.as_path(), &["status", "--help"])?;
+    let qmd_output = run_qmd(repo_root.as_path(), &["status", "--help"])?;
+
+    assert!(smart_query_output.contains("Show corpus, registry, and embedding lifecycle status"));
+    assert!(smart_query_output.contains("--collection <COLLECTION>"));
+    assert!(smart_query_output.contains("--json"));
+    assert!(qmd_output.contains("qmd status"));
+    assert!(qmd_output.contains("View index + collection health"));
+
+    Ok(())
+}
+
+#[test]
 fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -1408,6 +1428,31 @@ fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     assert_eq!(smart_query.has_index, qmd.has_index);
     assert_eq!(smart_query.has_models, qmd.has_models);
     assert_eq!(smart_query.has_device, qmd.has_device);
+
+    Ok(())
+}
+
+#[test]
+fn status_json_runtime_contract_reports_registered_collection_summary() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let output = run_smart_query(
+        harness.path(),
+        &["status", "--collection", &harness.collection_name, "--json"],
+    )?;
+    let parsed: Value = serde_json::from_str(&output).map_err(|error| error.to_string())?;
+
+    assert_eq!(
+        parsed["collection"],
+        Value::String(harness.collection_name.clone())
+    );
+    assert_eq!(parsed["document_count"].as_u64(), Some(2));
+    assert!(parsed["registry"].is_object());
+    assert!(parsed["registered_collections"].is_array());
+    assert!(parsed["index"].is_object());
+    assert!(parsed["models"].is_object());
+    assert!(parsed["device"].is_object());
 
     Ok(())
 }
