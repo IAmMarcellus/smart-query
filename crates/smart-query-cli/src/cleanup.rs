@@ -152,7 +152,19 @@ fn plan_cleanup(
             .ok()
             .and_then(|state| state.as_ref())
             .map(|state| state.collection.as_str());
-        if !scope.includes_file(&state_path, state_collection) {
+        let referenced_by_other_collection = scope.collection.as_ref().is_some_and(|collection| {
+            is_registered_state_path_for_other_collection(
+                repo_root,
+                registry,
+                collection,
+                &state_path,
+            )
+        });
+        if !scope.includes_file(
+            &state_path,
+            state_collection,
+            referenced_by_other_collection,
+        ) {
             continue;
         }
 
@@ -246,19 +258,45 @@ impl CleanupScope {
             .unwrap_or_else(|| "all collections".to_owned())
     }
 
-    fn includes_file(&self, path: &Path, state_collection: Option<&str>) -> bool {
+    fn includes_file(
+        &self,
+        path: &Path,
+        state_collection: Option<&str>,
+        referenced_by_other_collection: bool,
+    ) -> bool {
         match self.collection.as_deref() {
             None => true,
             Some(collection) => {
-                state_collection == Some(collection)
-                    || self
-                        .canonical_state_path
-                        .as_ref()
-                        .is_some_and(|candidate| candidate == path)
+                self.canonical_state_path
+                    .as_ref()
+                    .is_some_and(|candidate| candidate == path)
                     || self.summary_state_paths.contains(path)
+                    || (!referenced_by_other_collection && state_collection == Some(collection))
             }
         }
     }
+}
+
+fn is_registered_state_path_for_other_collection(
+    repo_root: &Path,
+    registry: &CollectionRegistry,
+    scoped_collection: &str,
+    state_path: &Path,
+) -> bool {
+    registry.list().into_iter().any(|record| {
+        if record.name == scoped_collection {
+            return false;
+        }
+
+        let canonical_state_path = embedding_state_path(repo_root, &record.name);
+        if canonical_state_path == state_path {
+            return true;
+        }
+
+        record.embedding.as_ref().is_some_and(|summary| {
+            resolve_record_path(repo_root, &summary.state_path) == state_path
+        })
+    })
 }
 
 fn evaluate_embedding_summary(
@@ -1269,6 +1307,101 @@ mod tests {
                     .to_owned()
             )
         );
+    }
+
+    #[test]
+    fn cleanup_scoped_to_collection_skips_other_collection_canonical_state_even_when_payload_matches_scope()
+     {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        fs::rename(&beta_state_path, &alpha_state_path).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry.set_embedding_summary("beta", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("beta".to_owned()),
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Scope: beta"));
+        assert!(output.contains("Nothing to clean."));
+        assert!(alpha_state_path.exists());
+    }
+
+    #[test]
+    fn cleanup_apply_scoped_to_collection_preserves_other_collection_canonical_state() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        fs::rename(&beta_state_path, &alpha_state_path).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry.set_embedding_summary("beta", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("beta".to_owned()),
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Scope: beta"));
+        assert!(output.contains("Nothing to clean."));
+        assert!(alpha_state_path.exists());
     }
 
     #[test]

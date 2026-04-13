@@ -1,6 +1,8 @@
 # Worklog
 
 ## 2026-04-13
+- Tightened `cleanup` scope ownership again in `crates/smart-query-cli/src/cleanup.rs`: scoped cleanup now skips another collection's canonical embedding-state file even when the readable persisted payload inside that file self-identifies as the scoped collection, so `cleanup --collection beta` cannot dry-run or apply-remove `state/embeddings/alpha.json` just because the moved payload says `beta`.
+- Widened cleanup guardrail coverage with focused dry-run and apply regressions for that ownership boundary, then re-ran `cargo fmt --all`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`; all passed, with cleanup now at `25 passed; 0 failed` plus `2` live-qmd cleanup checks.
 - Memory-management pass pruned a stale NOW backlog item that only repeated already-implemented command-surface reality, and refreshed `docs/PIPELINE_RUN.md` so the handoff matches the 18:31 UTC readable wrong-collection canonical-state cleanup attribution slice instead of stopping at the older 18:19 UTC checkpoint.
 - Tightened the routed-`query` merge seam in `crates/smart-query-cli/src/main.rs` so merged query ordering now uses a dedicated rank-based sort score across lexical-only, vector-only, and hybrid candidates instead of mixing raw lexical scores with fused hybrid scores.
 - Widened routed-`query` merge-boundary coverage in `crates/smart-query-cli/src/tests.rs` with explicit checks for rank-based ordering, lexical-anchor preservation on hybrid hits, and vector-only carry-through beside lexical-only hits.
