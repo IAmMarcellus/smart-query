@@ -1,17 +1,18 @@
 # Prioritized TODO
 
 ## NOW
-1. **Widen routed-`query` and `cleanup` guardrails from the green 295-test baseline**
-   - The current verified baseline is **295 tests overall** (`86` CLI/unit, `166` live qmd side-by-side, `43` core).
+1. **Widen routed-`query` and `cleanup` guardrails from the green 331-test baseline**
+   - The current verified baseline is **331 tests overall** (`114` CLI/unit, `174` live qmd side-by-side, `43` core).
    - Fresh 2026-04-13 16:51 UTC coverage now also locks the routed-`query` merge boundary more explicitly: merged query ordering now uses a comparable rank-based sort score instead of mixing raw lexical scores with fused hybrid scores, while focused tests now preserve lexical anchors for hybrid hits and keep vector-only carry-through visible beside lexical-only hits.
    - Fresh 2026-04-13 17:36 UTC coverage also locks cleanup reporting for the readable wrong-collection-state case, so human and JSON dry-run output now keep the referencing collection context instead of falling back to the loaded state's self-declared owner. That now sits on top of the earlier missing-state-file no-removal, unreadable-state context, no-op JSON, stale-summary/untrusted-state, missing-summary-snapshot, missing-state-snapshot, collection-scoped repair, orphaned/invalid-state cleanup, JSON dry-run accounting, and cleanup `--apply` partial-failure/recovery slices.
    - Fresh 2026-04-13 18:19 UTC coverage now also locks cleanup reporting for unreadable unreferenced canonical-state files, so human and JSON dry-run output keep the registry collection context even when the persisted state payload cannot be parsed and no current embedding summary remains.
    - Fresh 2026-04-13 18:31 UTC coverage now also locks readable wrong-collection canonical-state attribution, so human and JSON dry-run output keep the registry collection that owns the canonical path instead of falling back to the embedded state's self-declared owner when no current embedding summary remains.
    - Fresh 2026-04-13 19:23 UTC coverage now also locks scoped cleanup ownership for canonical-path collisions: `cleanup --collection <name>` no longer plans or applies removal of another collection's canonical state file just because the readable payload inside that other file claims the scoped collection.
-   - Next follow-through: widen any remaining cleanup edge cases beyond the now-checked missing-state-file / unreadable referenced-state / unreadable unreferenced canonical-state / readable wrong-collection referenced-state / readable wrong-collection canonical-state / scoped-other-collection canonical-state preservation variants, then add higher-level routed-`query` front-door coverage only where the rank-merge guardrails still leave ambiguity.
+   - Fresh 2026-04-13 20:03 UTC coverage now also locks the adjacent wrong-summary seam: scoped cleanup clears a broken collection summary that points at another collection's still-valid state file without planning or applying removal of that valid other collection state.
+   - Next follow-through: widen any remaining cleanup edge cases beyond the now-checked missing-state-file / unreadable referenced-state / unreadable unreferenced canonical-state / readable wrong-collection referenced-state / readable wrong-collection canonical-state / scoped-other-collection canonical-state preservation / scoped-wrong-summary-valid-other-state preservation variants, then add higher-level routed-`query` front-door coverage only where the rank-merge guardrails still leave ambiguity.
 
 2. **Broaden search and non-search parity from the re-baselined live-qmd inventory**
-   - Keep the `166`-test live-qmd suite and the broader `295`-test workspace baseline green while widening `search`, `multi-get`, and lifecycle evidence.
+   - Keep the `174`-test live-qmd suite and the broader `331`-test workspace baseline green while widening `search`, `multi-get`, and lifecycle evidence.
    - Favor new targeted contract coverage over more score churn unless fresh local qmd evidence demands a tolerance update.
 
 3. **Keep benchmark conclusions evidence-first**
@@ -47,5 +48,5 @@
 - Exact reranker strategy is still open.
 - Need a broader benchmark corpus than the current fixture-backed Criterion harness before making strong speed or retrieval-throughput claims.
 - Need to decide whether smart-query should grow a qmd-like CLI `bench` surface or keep the new `cargo bench` / `make bench` path as the sanctioned benchmark entry point.
-- The current full live-qmd verification slice now takes about `450.09s` wall-clock for `166` tests, with `447.97s` spent inside the live-qmd slice itself, but the new `make test-qmd*` shard targets now provide a sanctioned lighter rerun path while broader coverage keeps growing.
+- The current full live-qmd verification slice now takes about `462.43s` wall-clock for `174` tests, with `459.47s` spent inside the live-qmd slice itself, but the new `make test-qmd*` shard targets now provide a sanctioned lighter rerun path while broader coverage keeps growing.
 - The current benchmark watchlist is real but not yet a confirmed slowdown story: the 05:35 UTC broadened run named `blocky-full-output`, `inliney-full-output`, and lexical `trust`, while the immediate 06:28 UTC isolated reruns for those same cases all improved. Keep using `make bench-watch` as the cheap noise-check before treating them as tuning work.

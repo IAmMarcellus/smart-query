@@ -1201,6 +1201,150 @@ mod tests {
     }
 
     #[test]
+    fn cleanup_scoped_to_collection_clears_wrong_collection_summary_without_removing_valid_other_state()
+     {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        let alpha_scan = registry.show("alpha").unwrap().scan.unwrap();
+        registry
+            .set_embedding_summary(
+                "alpha",
+                Some(CollectionEmbeddingSummary {
+                    provider: beta_summary.provider,
+                    model: beta_summary.model,
+                    dimensions: beta_summary.dimensions,
+                    document_count: alpha_scan.document_count,
+                    chunk_count: alpha_scan.document_count,
+                    built_at_unix_seconds: beta_summary.built_at_unix_seconds,
+                    state_path: Path::new("state/embeddings/beta.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: alpha_scan.document_count,
+                        total_lines: alpha_scan.total_lines,
+                        total_size_bytes: alpha_scan.total_size_bytes,
+                        latest_modified_unix_seconds: alpha_scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        assert!(beta_state_path.exists());
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("Registry repairs: 1"));
+        assert!(output.contains("State file removals: 0"));
+        assert!(output.contains("embedding state belongs to collection `beta` instead of `alpha`"));
+        assert!(!output.contains("Would remove persisted state files:"));
+        assert!(beta_state_path.exists());
+    }
+
+    #[test]
+    fn cleanup_apply_scoped_to_collection_clears_wrong_collection_summary_without_removing_valid_other_state()
+     {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        let alpha_scan = registry.show("alpha").unwrap().scan.unwrap();
+        registry
+            .set_embedding_summary(
+                "alpha",
+                Some(CollectionEmbeddingSummary {
+                    provider: beta_summary.provider,
+                    model: beta_summary.model,
+                    dimensions: beta_summary.dimensions,
+                    document_count: alpha_scan.document_count,
+                    chunk_count: alpha_scan.document_count,
+                    built_at_unix_seconds: beta_summary.built_at_unix_seconds,
+                    state_path: Path::new("state/embeddings/beta.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: alpha_scan.document_count,
+                        total_lines: alpha_scan.total_lines,
+                        total_size_bytes: alpha_scan.total_size_bytes,
+                        latest_modified_unix_seconds: alpha_scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        assert!(beta_state_path.exists());
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        let registry = CollectionRegistry::load(repo.path()).unwrap();
+        assert!(registry.show("alpha").unwrap().embedding.is_none());
+        assert!(registry.show("beta").unwrap().embedding.is_some());
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("Cleared registry embedding summaries:"));
+        assert!(output.contains("State file removals: 0"));
+        assert!(!output.contains("Removed persisted state files:"));
+        assert!(beta_state_path.exists());
+    }
+
+    #[test]
     fn cleanup_dry_run_prefers_canonical_registry_collection_for_readable_wrong_collection_state() {
         let repo = tempdir().unwrap();
         fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
