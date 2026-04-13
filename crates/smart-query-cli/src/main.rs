@@ -243,6 +243,11 @@ struct QueryMergedHit {
     vector_rank: Option<usize>,
 }
 
+struct QueryRoutedHit {
+    sort_score: f32,
+    hit: RawHit,
+}
+
 fn merge_query_hits(lexical_hits: Vec<RawHit>, vector_hits: Vec<RawHit>) -> Vec<RawHit> {
     let lexical_total = lexical_hits.len();
     let vector_total = vector_hits.len();
@@ -261,23 +266,35 @@ fn merge_query_hits(lexical_hits: Vec<RawHit>, vector_hits: Vec<RawHit>) -> Vec<
 
     let mut merged_hits = merged
         .into_values()
-        .filter_map(|candidate| candidate.into_raw_hit(lexical_total, vector_total))
+        .filter_map(|candidate| candidate.into_routed_hit(lexical_total, vector_total))
         .collect::<Vec<_>>();
     merged_hits.sort_by(compare_query_hits);
     merged_hits
+        .into_iter()
+        .map(|candidate| candidate.hit)
+        .collect()
 }
 
 impl QueryMergedHit {
-    fn into_raw_hit(self, lexical_total: usize, vector_total: usize) -> Option<RawHit> {
-        let fused_score = self.fused_score(lexical_total, vector_total);
+    fn into_routed_hit(self, lexical_total: usize, vector_total: usize) -> Option<QueryRoutedHit> {
+        let sort_score = self.fused_score(lexical_total, vector_total);
         match (self.lexical_hit, self.vector_hit) {
             (Some(mut lexical_hit), Some(_vector_hit)) => {
                 lexical_hit.hit_source = HitSource::Hybrid;
-                lexical_hit.score = fused_score;
-                Some(lexical_hit)
+                lexical_hit.score = sort_score;
+                Some(QueryRoutedHit {
+                    sort_score,
+                    hit: lexical_hit,
+                })
             }
-            (Some(lexical_hit), None) => Some(lexical_hit),
-            (None, Some(vector_hit)) => Some(vector_hit),
+            (Some(lexical_hit), None) => Some(QueryRoutedHit {
+                sort_score,
+                hit: lexical_hit,
+            }),
+            (None, Some(vector_hit)) => Some(QueryRoutedHit {
+                sort_score,
+                hit: vector_hit,
+            }),
             (None, None) => None,
         }
     }
@@ -309,14 +326,14 @@ fn rank_fraction(rank: usize, total: usize) -> f32 {
     }
 }
 
-fn compare_query_hits(left: &RawHit, right: &RawHit) -> Ordering {
+fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering {
     right
-        .score
-        .partial_cmp(&left.score)
+        .sort_score
+        .partial_cmp(&left.sort_score)
         .unwrap_or(Ordering::Equal)
-        .then_with(|| source_count(right.hit_source).cmp(&source_count(left.hit_source)))
-        .then_with(|| left.source.start_line.cmp(&right.source.start_line))
-        .then_with(|| left.source.path.cmp(&right.source.path))
+        .then_with(|| source_count(right.hit.hit_source).cmp(&source_count(left.hit.hit_source)))
+        .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+        .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
 }
 
 fn source_count(hit_source: HitSource) -> usize {

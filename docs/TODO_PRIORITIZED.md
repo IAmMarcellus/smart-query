@@ -3,8 +3,9 @@
 ## NOW
 1. **Widen routed-`query` and `cleanup` guardrails from the green 295-test baseline**
    - The current verified baseline is **295 tests overall** (`86` CLI/unit, `166` live qmd side-by-side, `43` core).
-   - Fresh 2026-04-13 16:26 UTC coverage now also locks cleanup reporting for missing-state-file no-removal behavior plus unreadable-state removal context in both human and JSON output, on top of the earlier no-op JSON, stale-summary/untrusted-state, missing-summary-snapshot, missing-state-snapshot, collection-scoped repair, orphaned/invalid-state cleanup, JSON dry-run accounting, and cleanup `--apply` partial-failure/recovery slices.
-   - Next follow-through: keep broader routed-`query` merge-boundary coverage explicit, then widen any remaining cleanup edge cases beyond the now-checked missing-state-file / unreadable-state reporting variants.
+   - Fresh 2026-04-13 16:51 UTC coverage now also locks the routed-`query` merge boundary more explicitly: merged query ordering now uses a comparable rank-based sort score instead of mixing raw lexical scores with fused hybrid scores, while focused tests now preserve lexical anchors for hybrid hits and keep vector-only carry-through visible beside lexical-only hits.
+   - Fresh 2026-04-13 16:26 UTC coverage also locks cleanup reporting for missing-state-file no-removal behavior plus unreadable-state removal context in both human and JSON output, on top of the earlier no-op JSON, stale-summary/untrusted-state, missing-summary-snapshot, missing-state-snapshot, collection-scoped repair, orphaned/invalid-state cleanup, JSON dry-run accounting, and cleanup `--apply` partial-failure/recovery slices.
+   - Next follow-through: widen any remaining cleanup edge cases beyond the now-checked missing-state-file / unreadable-state reporting variants, then add higher-level routed-`query` front-door coverage only where the rank-merge guardrails still leave ambiguity.
 
 2. **Keep `query`, `cleanup`, and `vsearch` honesty aligned with the real command surface**
    - `query` is a real routed front door: lexical everywhere, optional persisted-vector merge only for one selected registered collection with current matching snapshots.

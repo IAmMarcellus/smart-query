@@ -40,7 +40,7 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
-use super::{SearchHitOutput, render_search_mode_from, render_vsearch_from};
+use super::{SearchHitOutput, merge_query_hits, render_search_mode_from, render_vsearch_from};
 
 #[test]
 fn root_help_describes_current_command_surface() {
@@ -433,6 +433,156 @@ fn query_falls_back_to_lexical_when_embedding_summary_freshness_is_unknown() {
 
     assert!(output.contains("\"hit_source\": \"Lexical\""));
     assert!(!output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+fn query_merge_test_hit(
+    path: &str,
+    start_line: usize,
+    score: f32,
+    snippet: &str,
+    hit_source: HitSource,
+    display_anchor: HitDisplayAnchor,
+) -> RawHit {
+    RawHit {
+        source: SourceRange {
+            path: path.to_owned(),
+            start_line,
+            end_line: start_line,
+        },
+        score,
+        snippet: snippet.to_owned(),
+        hit_source,
+        display_anchor,
+    }
+}
+
+#[test]
+fn query_merge_uses_rank_based_ordering_across_hybrid_and_single_source_hits() {
+    let merged = merge_query_hits(
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus/bravo.md",
+                1,
+                10.0,
+                "lexical bravo",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus/charlie.md",
+                1,
+                9.0,
+                "lexical charlie",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus/alpha.md",
+                7,
+                8.0,
+                "lexical alpha",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+        ],
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus/alpha.md",
+                2,
+                0.7,
+                "vector alpha",
+                HitSource::Vector,
+                HitDisplayAnchor::BodyStart,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus/delta.md",
+                1,
+                0.6,
+                "vector delta",
+                HitSource::Vector,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus/echo.md",
+                1,
+                0.5,
+                "vector echo",
+                HitSource::Vector,
+                HitDisplayAnchor::MatchedLine,
+            ),
+        ],
+    );
+
+    assert_eq!(merged.len(), 5);
+    assert_eq!(merged[0].source.path, "fixtures/corpus/bravo.md");
+    assert_eq!(merged[1].source.path, "fixtures/corpus/alpha.md");
+    assert_eq!(merged[1].hit_source, HitSource::Hybrid);
+    assert_eq!(merged[2].source.path, "fixtures/corpus/charlie.md");
+    assert_eq!(merged[3].source.path, "fixtures/corpus/delta.md");
+}
+
+#[test]
+fn query_merge_preserves_lexical_anchor_for_hybrid_hits() {
+    let merged = merge_query_hits(
+        vec![query_merge_test_hit(
+            "fixtures/corpus/alpha.md",
+            7,
+            8.0,
+            "lexical alpha",
+            HitSource::Lexical,
+            HitDisplayAnchor::MatchedLine,
+        )],
+        vec![query_merge_test_hit(
+            "fixtures/corpus/alpha.md",
+            2,
+            0.7,
+            "vector alpha",
+            HitSource::Vector,
+            HitDisplayAnchor::BodyStart,
+        )],
+    );
+
+    assert_eq!(merged.len(), 1);
+    assert_eq!(merged[0].hit_source, HitSource::Hybrid);
+    assert_eq!(merged[0].source.start_line, 7);
+    assert_eq!(merged[0].display_anchor, HitDisplayAnchor::MatchedLine);
+    assert_eq!(merged[0].snippet, "lexical alpha");
+    assert!((merged[0].score - 1.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn query_merge_keeps_vector_only_hits_alongside_lexical_only_hits() {
+    let merged = merge_query_hits(
+        vec![query_merge_test_hit(
+            "fixtures/corpus/alpha.md",
+            4,
+            6.0,
+            "lexical alpha",
+            HitSource::Lexical,
+            HitDisplayAnchor::MatchedLine,
+        )],
+        vec![query_merge_test_hit(
+            "fixtures/corpus/beta.md",
+            2,
+            0.8,
+            "vector beta",
+            HitSource::Vector,
+            HitDisplayAnchor::BodyStart,
+        )],
+    );
+
+    assert_eq!(merged.len(), 2);
+    assert!(merged.iter().any(|hit| {
+        hit.source.path == "fixtures/corpus/alpha.md"
+            && hit.hit_source == HitSource::Lexical
+            && hit.source.start_line == 4
+    }));
+    assert!(merged.iter().any(|hit| {
+        hit.source.path == "fixtures/corpus/beta.md"
+            && hit.hit_source == HitSource::Vector
+            && hit.source.start_line == 2
+            && hit.display_anchor == HitDisplayAnchor::BodyStart
+    }));
 }
 
 #[test]
