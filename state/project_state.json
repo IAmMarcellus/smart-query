@@ -23,9 +23,9 @@
       "currentObjective": "Keep routed `query` honest while widening `cleanup` and `query` guardrails from the green 295-test baseline, with cleanup partial-failure/recovery now locked and cleanup no-op/stale-state/reporting plus broader query coverage next."
     },
     "memoryManagement": {
-      "status": "durable-memory-reconciled-to-cleanup-partial-failure-recovery-reality",
-      "lastRunAt": "2026-04-13T15:20:00Z",
-      "currentObjective": "Keep canonical markdown, worklog, pipeline handoff, and machine state aligned with the green 295-test baseline, the routed-query surface, and the latest cleanup partial-failure/recovery guardrail widening."
+      "status": "durable-memory-reconciled-to-295-test-cleanup-and-command-surface-reality",
+      "lastRunAt": "2026-04-13T15:34:00Z",
+      "currentObjective": "Keep canonical markdown, worklog, pipeline handoff, and machine state aligned with the green 295-test baseline, the real routed query/cleanup surface, and the latest cleanup partial-failure/recovery evidence while pruning stale 287-test and scaffold-era wording."
     },
     "testingReview": {
       "status": "full-workspace-green-and-focused-cleanup-query-slices-green",
@@ -37,5 +37,5 @@
     "overall": "partial-fixture-backed-reviewed-with-routed-query-persisted-vsearch-real-cleanup-surface-and-cleanup-partial-failure-recovery-guardrail-widening-on-a-green-295-test-baseline",
     "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. The current fully rerun workspace baseline is green at 295 tests overall (`86 + 166 + 43`), with the live-qmd side-by-side inventory green at `166 passed; 0 failed`. The routed `query` contract is intentionally narrow: lexical retrieval everywhere, optional persisted-vector merge only for one selected registered collection with current matching snapshots, and lexical fallback instead of trusting stale vectors. The persisted vector slice is intentionally narrow too: `vsearch` requires a registered collection plus matching registry/state snapshots, and `cleanup` is a safety-first embedding-state repair/remove surface that defaults to dry-run reporting. Fresh 2026-04-13 15:20 UTC builder follow-through widened cleanup guardrail evidence again with focused tests for apply-time partial failure and recovery after leftover unreferenced invalid state, and focused verification then passed via `cargo fmt --all --check`, `cargo test -p smart-query-cli cleanup_ -- --nocapture` (`10 passed; 0 failed` plus `2` live-qmd checks), and `cargo test -p smart-query-cli query_ -- --nocapture` (`7 passed; 0 failed` plus `2` live-qmd checks). The remaining explicit product gaps are broader hybrid/query behavior, broader cleanup no-op/stale-state/reporting semantics, richer vector/index backing, and qmd-like CLI breadth such as `bench`, `context`, and `mcp`, not missing command wiring."
   },
-  "lastUpdated": "2026-04-13T15:20:00Z"
+  "lastUpdated": "2026-04-13T15:34:00Z"
 }

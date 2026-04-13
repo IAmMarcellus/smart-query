@@ -1,6 +1,7 @@
 # Worklog
 
 ## 2026-04-13
+- Memory-management pass reconciled the canonical docs and machine state to the current 295-test / real-query / real-cleanup baseline, removed stale backlog wording that still leaned on the older 287-test checkpoint, and recorded `cleanup --apply` partial-failure/recovery as durable lifecycle behavior instead of leaving it implied.
 - Widened the real `cleanup` guardrail slice in `crates/smart-query-cli/src/cleanup.rs` again with focused tests for apply-time partial failure and recovery: `cleanup_apply_clears_registry_even_when_state_file_removal_fails` proves registry repair survives a persisted-state deletion failure, and `cleanup_apply_recovers_after_partial_failure_leaves_unreferenced_state` proves a later apply run can remove the leftover unreferenced invalid state artifact cleanly.
 - Re-ran focused verification on the current edited tree: `cargo fmt --all --check`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli query_ -- --nocapture` all passed, with cleanup now at `10 passed; 0 failed` plus `2` live-qmd checks and the adjacent routed-query slice at `7 passed; 0 failed` plus `2` live-qmd checks.
 - Widened the real `cleanup` guardrail slice in `crates/smart-query-cli/src/cleanup.rs` with focused tests for collection-scoped repair without cross-collection damage, summary-less unreferenced-state cleanup, invalid orphaned state-file removal, and JSON dry-run summary accounting.

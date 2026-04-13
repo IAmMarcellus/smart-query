@@ -3,6 +3,10 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-13
+- Testing/review follow-up (15:34 UTC):
+  - Re-read the required project memory/state/parity docs during the memory-management pass and compared the append-only testing trail against the current canonical project state.
+  - Recorded the durable supersession explicitly: the earlier 11:33 UTC root-help note that still described `cleanup` as not implemented is no longer current after the later routed-`query`, real-`cleanup`, 14:28 UTC 295-test rerun, and 15:20 UTC cleanup partial-failure/recovery follow-through.
+  - Canonical docs/state should therefore treat `query` and `cleanup` as implemented but intentionally narrow, with the verified workspace baseline still at **295 tests overall** (`86` CLI/unit, `166` live qmd side-by-side, `43` core).
 - Testing/review follow-up (11:33 UTC):
   - Re-read the required project memory/state/parity docs, reviewed the top-level clap surface in `crates/smart-query-cli/src/cli.rs` plus the CLI help tests in `crates/smart-query-cli/src/tests.rs`, and compared local `qmd --help` against `cargo run -q -p smart-query-cli -- --help` on the current tree.
   - Landed one small contained CLI honesty/quality fix instead of only documenting the gap: root `smart-query --help` now describes the current command surface, explicitly marks `cleanup` as not implemented yet, and locks that surface with `root_help_describes_current_command_surface`.

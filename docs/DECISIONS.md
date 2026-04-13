@@ -65,6 +65,11 @@
 - When those snapshots are missing, stale, or orphaned, `vsearch` should fail with explicit rerun guidance (`smart-query embed -c <collection>`) instead of silently trusting old vectors or widening into a hidden fallback path.
 - The CLI contract should stay honest too: `vsearch` requires `-c/--collection`, does not advertise unsupported `--corpus-root`, and may accept compatibility shims like `-C/--candidate-limit` / `--no-rerank` / `--explain` only as explicit no-op placeholders until richer retrieval behavior is real.
 
+## 2026-04-13 — `cleanup --apply` must prefer honest repair and later recovery over fake all-or-nothing semantics
+- If cleanup can safely repair registry state before a persisted-state deletion fails, it should report that partial failure honestly instead of rolling the registry summary back into a misleading "still current" state.
+- A later `cleanup --apply` run should then be able to remove the leftover now-unreferenced invalid state artifact cleanly.
+- The acceptable durability rule stays safety-first: dry-run by default, collection-scoped repair only, and explicit partial-failure/recovery semantics instead of silent best-effort deletion.
+
 ## 2026-04-10 — `get` defaults to qmd-like plain-text output, with `--json` opt-in
 - The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.
