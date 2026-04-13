@@ -159,6 +159,12 @@ fn plan_cleanup(
         match loaded_state {
             Ok(Some(state)) => {
                 let invalid_summary_context = invalid_summary_contexts.get(&state_path);
+                let inferred_collection = invalid_summary_context
+                    .map(|context| context.collection.clone())
+                    .or_else(|| {
+                        infer_registry_collection_for_state_path(repo_root, registry, &state_path)
+                    })
+                    .or_else(|| Some(state.collection.clone()));
                 if let Some(reason) = classify_unreferenced_state(
                     repo_root,
                     registry,
@@ -168,9 +174,7 @@ fn plan_cleanup(
                 ) {
                     state_file_removals.push(CleanupStateFileRemoval {
                         path: state_path,
-                        collection: invalid_summary_context
-                            .map(|context| context.collection.clone())
-                            .or_else(|| Some(state.collection.clone())),
+                        collection: inferred_collection,
                         reason,
                     });
                 }
@@ -379,6 +383,16 @@ fn classify_unreferenced_state(
         return Some(format!(
             "embedding state is no longer trusted by collection `{}` ({})",
             context.collection, context.reason
+        ));
+    }
+
+    if let Some(path_collection) =
+        infer_registry_collection_for_state_path(repo_root, registry, state_path)
+            .filter(|collection| collection != &state.collection)
+    {
+        return Some(format!(
+            "embedding state is no longer trusted by collection `{}` (embedding state belongs to collection `{}` instead of `{}`)",
+            path_collection, state.collection, path_collection
         ));
     }
 
@@ -1134,6 +1148,115 @@ mod tests {
 
         let output: Value = serde_json::from_str(&output).unwrap();
         assert_eq!(output["summary"]["registry_repairs"], Value::from(1));
+        assert_eq!(output["summary"]["state_file_removals"], Value::from(1));
+        assert_eq!(
+            output["state_file_removals"][0]["collection"],
+            Value::String("alpha".to_owned())
+        );
+        assert_eq!(
+            output["state_file_removals"][0]["reason"],
+            Value::String(
+                "embedding state is no longer trusted by collection `alpha` (embedding state belongs to collection `beta` instead of `alpha`)"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn cleanup_dry_run_prefers_canonical_registry_collection_for_readable_wrong_collection_state() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        fs::rename(&beta_state_path, &alpha_state_path).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry.set_embedding_summary("beta", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Registry repairs: 0"));
+        assert!(output.contains("State file removals: 1"));
+        assert!(output.contains(
+            "- state/embeddings/alpha.json [alpha] : embedding state is no longer trusted by collection `alpha` (embedding state belongs to collection `beta` instead of `alpha`)"
+        ));
+        assert!(!output.contains("removed collection `beta`"));
+    }
+
+    #[test]
+    fn cleanup_json_dry_run_prefers_canonical_registry_collection_for_readable_wrong_collection_state()
+     {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let beta_state_path = embedding_state_path(repo.path(), "beta");
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        fs::rename(&beta_state_path, &alpha_state_path).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry.set_embedding_summary("beta", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: true,
+            },
+        )
+        .unwrap();
+
+        let output: Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(output["summary"]["registry_repairs"], Value::from(0));
         assert_eq!(output["summary"]["state_file_removals"], Value::from(1));
         assert_eq!(
             output["state_file_removals"][0]["collection"],
