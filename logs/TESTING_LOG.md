@@ -2,6 +2,15 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+## 2026-04-13
+- Testing/review follow-up (02:19 UTC):
+  - Re-read the required project memory/state/parity docs, re-reviewed `crates/smart-query-core/src/retrieval.rs`, `crates/smart-query-cli/src/search.rs`, `crates/smart-query-cli/tests/qmd_side_by_side.rs`, and the workspace `Makefile`, then re-ran the current full Rust gate on the post-footnotey working tree: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `/usr/bin/time -p cargo test --workspace --quiet`; all passed.
+  - The verified working-tree baseline is now **258 passing tests overall** (`68` CLI/unit, `157` live qmd side-by-side, `33` core). The timed workspace run finished in `436.97s` wall-clock, with the live-qmd slice itself reporting `435.84s` and `157 passed; 0 failed`.
+  - Refreshed live CLI/help evidence with `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `qmd status --help`, `qmd bench --help`, `cargo run -q -p smart-query-cli -- --help`, `cargo run -q -p smart-query-cli -- search --help`, `cargo run -q -p smart-query-cli -- multi-get --help`, and `cargo run -q -p smart-query-cli -- status --help`; the covered-subset gap stayed broader semantic/product surface plus the missing benchmark harness, not a fresh help regression.
+  - Fresh repo inspection still found no project-native benchmark harness or `benches/` tree even though local qmd still exposes `bench`.
+  - Fresh maintainability measurements from the current tree are `main.rs` **241**, `cli.rs` **280**, `retrieval.rs` **979**, `search.rs` **894**, `status.rs` **818**, `tests.rs` **2578**, and `qmd_side_by_side.rs` **5456**.
+  - Focused review finding: no smaller contained runtime fix looked safer than preserving the now-green 258-test baseline, so this lane recorded the new runtime-maintainability watch on `retrieval.rs` and updated the docs/state/logs to the current verified baseline instead of leaving them on the older 247-test snapshot.
+
 ## 2026-04-12
 - Testing/review follow-up (22:33 UTC):
   - The long combined verification finally finished on the current post-linky tree: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --quiet && cargo test -p smart-query-cli --test qmd_side_by_side -- --nocapture && make check`, plus `find . -maxdepth 3 \( -type d -name benches -o -type f -iname '*bench*' \) | sort`, `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `qmd bench --help`, `cargo run -q -p smart-query-cli -- search --help`, and `cargo run -q -p smart-query-cli -- multi-get --help`; the full command exited `0`.
