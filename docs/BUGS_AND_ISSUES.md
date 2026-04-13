@@ -170,11 +170,11 @@
   - **Status**: watch
   - **Next action**: preserve the full serial gate, but start treating suite sharding, lighter developer-targeted rerun slices, and broader benchmark-corpus follow-through as the quality-of-life priority now that the first in-repo harness exists.
 
-- **Issue**: The widened Criterion harness now has named local regressions to investigate.
-  - **Impact**: Correctness is still green, but performance claims and future tuning could drift if the newly broadened benchmark readout is treated as background noise instead of explicit evidence.
-  - **Evidence**: Fresh 2026-04-13 05:35 UTC `make bench` output reported `Performance has regressed.` for `fixture_loads/load_text_documents/blocky-full-output` (+2.16% time), `fixture_loads/load_text_documents/inliney-full-output` (+1.37% time), and `fixture_searches/lexical_search/trust` (+2.40% time). Most other newly broadened measurements stayed within noise or improved, so this is a focused watchlist rather than a blanket benchmark failure.
+- **Issue**: The widened Criterion harness now has named benchmark watch cases that still need repeated confirmation.
+  - **Impact**: Correctness is still green, but performance claims could drift if a single red benchmark readout is treated as either a confirmed slowdown or something to ignore completely.
+  - **Evidence**: Fresh 2026-04-13 05:35 UTC `make bench` output reported `Performance has regressed.` for `fixture_loads/load_text_documents/blocky-full-output` (+2.16% time), `fixture_loads/load_text_documents/inliney-full-output` (+1.37% time), and `fixture_searches/lexical_search/trust` (+2.40% time). Fresh 2026-04-13 06:28 UTC sequential single-filter reruns through `make bench-watch` then reported `Performance has improved.` for all three.
   - **Status**: watch
-  - **Next action**: keep the watchlist rerunnable through `make bench-watch`, but treat the earlier red readout as likely local Criterion baseline noise unless repeated isolated reruns fail again. Fresh 2026-04-13 06:28 UTC sequential single-filter reruns for all three cases reported `Performance has improved.` instead of regressed.
+  - **Next action**: keep the watchlist rerunnable through `make bench-watch`, and only escalate these cases from noise-checks to real regressions if repeated isolated reruns stay red.
 
 - **Issue**: qmd still exposes a broader `bench` CLI surface than smart-query.
   - **Impact**: smart-query can now gather in-repo benchmark evidence, but it still cannot claim qmd-like CLI parity for `bench`, and the current benchmark corpus breadth is still narrower than the broader parity story.

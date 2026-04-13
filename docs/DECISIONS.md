@@ -44,6 +44,11 @@
 - `make bench BENCH_FILTER=...` is the primitive benchmark rerun path.
 - `make bench-watch` should loop the watchlist sequentially instead of passing multiple positional filters at once.
 
+## 2026-04-13 — Do not treat one red Criterion watch run as a confirmed regression
+- The 2026-04-13 05:35 UTC broadened benchmark pass is evidence, but not by itself a reason to start hot-path tuning.
+- The immediate 06:28 UTC isolated `make bench-watch` reruns for `blocky-full-output`, `inliney-full-output`, and lexical `trust` all reported `Performance has improved.` instead.
+- Until repeated isolated reruns stay red, treat those cases as benchmark-watch items and likely local baseline noise rather than confirmed runtime regressions.
+
 ## 2026-04-10 — `get` defaults to qmd-like plain-text output, with `--json` opt-in
 - The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.

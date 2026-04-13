@@ -4,6 +4,7 @@
 - Added `BENCH_FILTER` plumbing to the smart-query `Makefile` so `make bench` can rerun a single Criterion case instead of only the whole benchmark suite.
 - Added `make bench-watch` as a sequential watchlist wrapper over `BENCH_WATCH_FILTERS` after live verification showed Criterion 0.5 here rejects a combined multi-filter positional invocation.
 - Finished the isolated benchmark watchlist rerun on `fixture_loads/load_text_documents/blocky-full-output`, `fixture_loads/load_text_documents/inliney-full-output`, and `fixture_searches/lexical_search/trust`; all three improved on immediate rerun, so the earlier red readout is currently treated as local baseline noise rather than a confirmed runtime regression.
+- Memory-management pass reconciled the canonical docs, backlog, pipeline handoff, and machine state to the 267-test / 166-live-qmd baseline, synced the stage wording to the benchmark-noise interpretation, and removed stale backlog wording that still treated the earlier 258/157 checkpoint as current.
 
 ## 2026-04-10
 - Created dedicated project-memory files for smart-query based on the HubSpot project's hybrid markdown + JSON memory loop.
