@@ -14,8 +14,8 @@ use smart_query_core::{
 use super::SearchArgs;
 use super::VsearchArgs;
 use super::cli::{
-    Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, DEFAULT_MULTI_GET_MAX_BYTES,
-    MultiGetOutputFormat, SearchOutputFormat,
+    ChunkStrategy, Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT,
+    DEFAULT_MULTI_GET_MAX_BYTES, MultiGetOutputFormat, SearchOutputFormat,
 };
 use super::collection::{describe_update_embedding_state, describe_update_embedding_transition};
 use super::corpus::load_corpus_from;
@@ -70,6 +70,7 @@ fn query_help_describes_routed_retrieval_surface() {
 
     assert!(help.contains("merges in current persisted vector hits"));
     assert!(help.contains("--collection <COLLECTION>"));
+    assert!(help.contains("--chunk-strategy <CHUNK_STRATEGY>"));
 }
 
 #[test]
@@ -217,6 +218,7 @@ fn query_without_current_embeddings_stays_lexical() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            chunk_strategy: None,
             json: true,
             files: false,
             csv: false,
@@ -264,6 +266,7 @@ fn query_with_current_embeddings_merges_hits_as_hybrid() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            chunk_strategy: None,
             json: true,
             files: false,
             csv: false,
@@ -310,6 +313,7 @@ fn query_without_selected_collection_stays_lexical_even_when_embeddings_exist() 
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            chunk_strategy: None,
             json: true,
             files: false,
             csv: false,
@@ -362,6 +366,7 @@ fn query_falls_back_to_lexical_when_embeddings_are_stale() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            chunk_strategy: None,
             json: true,
             files: false,
             csv: false,
@@ -417,6 +422,7 @@ fn query_falls_back_to_lexical_when_embedding_summary_freshness_is_unknown() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            chunk_strategy: None,
             json: true,
             files: false,
             csv: false,
@@ -624,6 +630,7 @@ fn query_front_door_preserves_hybrid_and_vector_only_hits_with_current_embedding
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            chunk_strategy: None,
             json: true,
             files: false,
             csv: false,
@@ -1058,6 +1065,18 @@ fn query_cli_accepts_search_compatibility_flags() {
             assert!(args.no_rerank);
             assert!(args.line_numbers);
             assert!(args.explain);
+        }
+        command => panic!("expected query command, got {command:?}"),
+    }
+}
+
+#[test]
+fn query_cli_accepts_chunk_strategy_compatibility_flag() {
+    let cli = Cli::parse_from(["smart-query", "query", "trust", "--chunk-strategy", "auto"]);
+
+    match cli.command {
+        Commands::Query(args) => {
+            assert_eq!(args.chunk_strategy, Some(ChunkStrategy::Auto));
         }
         command => panic!("expected query command, got {command:?}"),
     }

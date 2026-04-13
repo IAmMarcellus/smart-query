@@ -1239,6 +1239,29 @@ fn embed_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
 }
 
 #[test]
+fn query_help_surface_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let smart_query_output = run_smart_query(repo_root.as_path(), &["query", "--help"])?;
+    let qmd_output = run_qmd(repo_root.as_path(), &["query", "--help"])?;
+
+    assert!(smart_query_output.contains("Front-door query surface"));
+    assert!(smart_query_output.contains("--collection <COLLECTION>"));
+    assert!(smart_query_output.contains("--chunk-strategy <CHUNK_STRATEGY>"));
+    assert!(smart_query_output.contains("possible values: auto, regex"));
+
+    assert!(qmd_output.contains("qmd query <query>"));
+    assert!(qmd_output.contains("Structured query document"));
+    assert!(qmd_output.contains("--chunk-strategy <auto|regex>"));
+
+    Ok(())
+}
+
+#[test]
 fn cleanup_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");

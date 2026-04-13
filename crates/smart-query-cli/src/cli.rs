@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use smart_query_core::DEFAULT_SEARCH_LIMIT;
 
 pub(crate) const DEFAULT_JSON_SEARCH_LIMIT: usize = 20;
@@ -23,6 +23,12 @@ pub(crate) enum MultiGetOutputFormat {
     Files,
     Csv,
     Xml,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum ChunkStrategy {
+    Auto,
+    Regex,
 }
 
 #[derive(Debug, Parser)]
@@ -127,6 +133,12 @@ pub(crate) struct SearchArgs {
         help = "Accept qmd's explain flag. On the current lexical subset this preserves the observed search output while richer retrieval traces remain future work."
     )]
     pub(crate) explain: bool,
+    #[arg(
+        long,
+        value_enum,
+        help = "Compatibility shim for qmd's shared chunk-strategy surface. Accepted now, but the current query/search path does not change retrieval behavior from this flag yet."
+    )]
+    pub(crate) chunk_strategy: Option<ChunkStrategy>,
     #[arg(
         long,
         conflicts_with_all = ["files", "csv", "md", "xml"],

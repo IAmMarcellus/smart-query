@@ -3,6 +3,11 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-13
+- Testing/review follow-up (22:42 UTC):
+  - Re-read the required project memory/state/parity docs, kept the slice narrow on the routed `query` front door, then reviewed only `crates/smart-query-cli/src/cli.rs`, `crates/smart-query-cli/src/tests.rs`, `crates/smart-query-cli/tests/qmd_side_by_side.rs`, and local `qmd query --help` / `smart-query query --help` evidence instead of reopening the broader repo.
+  - Landed one small contained CLI parity fix instead of leaving a vague gap note: `smart-query query` now accepts qmd's shared `--chunk-strategy <auto|regex>` surface as an explicit compatibility shim, and the focused query tests now lock both parser acceptance and live-qmd help-surface evidence.
+  - Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli query_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side query_ -- --nocapture`; all completed successfully.
+  - Focused result: the routed-query slice is green at **14 passed; 0 failed** in the unit/help binary plus **3 passed; 0 failed** in the live-qmd checks. The checked parity gain here is the shared query `--chunk-strategy` front-door contract, not broader typed-query or reranking parity.
 - Testing/review follow-up (20:19 UTC):
   - Re-read the required project memory/state/parity docs, chose the persisted `vsearch` parity slice only, then reviewed just `crates/smart-query-cli/tests/qmd_side_by_side.rs`, the adjacent `vsearch` unit/help tests, and local `qmd vsearch --help` evidence instead of reopening the broader repo.
   - Landed one small contained parity-harness fix: the live-qmd `vsearch` runtime test now uses qmd's documented `--collection <name>` flag instead of a positional collection argument, and the side-by-side assertion now checks exact parsed doc/path/title/snippet key-contract equality for the scoped `trustworthy retrieval` fixture query instead of only checking for non-empty JSON.
