@@ -16,7 +16,7 @@
 
 - **Issue**: Project memory/state drifted from the actual verified test baseline.
   - **Impact**: Review lanes could understate the real validation surface and leave future parity decisions anchored to stale counts or stale maintainability metadata.
-  - **Evidence**: This drift showed up multiple times during the 2026-04-11 and 2026-04-13 widening passes as the verified baseline moved from 78 to 83, then 91, then 96, then 100, then 104, then 110, then 112, then 116, then 119, then 122, then 132, then 140, then 146, then 152, then 155, then 162, then 165, then 167, then 205, then 210, then 214, then 225, then 236, then 247, then 258, and now **267 tests overall** (`68 + 166 + 33`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 267 tests overall (`68 + 166 + 33`), and this pass also reconciled the current 2026-04-13 runtime measurements to the actual working tree: a `241`-line production CLI, `280`-line `cli.rs`, `979`-line `retrieval.rs`, `894`-line `search.rs`, `818`-line `status.rs`, `2578`-line extracted CLI unit-test surface, and `5719`-line live-qmd harness.
+  - **Evidence**: This drift showed up multiple times during the 2026-04-11 and 2026-04-13 widening passes as the verified baseline moved from 78 to 83, then 91, then 96, then 100, then 104, then 110, then 112, then 116, then 119, then 122, then 132, then 140, then 146, then 152, then 155, then 162, then 165, then 167, then 205, then 210, then 214, then 225, then 236, then 247, then 258, then 267, then 275, and now **278 tests overall** (`73 + 166 + 39`). The issue is resolved when canonical markdown, append-only logs, and `state/project_state.json` all point at the same latest verified baseline instead of leaving older intermediate counts behind. The current aligned baseline is now 278 tests overall (`73 + 166 + 39`), and this pass also reconciled the current 2026-04-13 runtime measurements to the actual working tree: a `251`-line production CLI, `314`-line `cli.rs`, `978`-line `retrieval.rs`, `894`-line `search.rs`, `866`-line `status.rs`, `2681`-line extracted CLI unit-test surface, and `5719`-line live-qmd harness.
   - **Status**: resolved
   - **Next action**: keep canonical markdown, testing/work logs, and `state/project_state.json` aligned whenever the verified baseline or tracked maintainability metadata changes.
 
@@ -31,6 +31,12 @@
   - **Evidence**: Resolved on 2026-04-12 by reviewing `crates/smart-query-cli/src/cli.rs`, updating the `--full` help text to state the actual covered contract, and re-verifying with `cargo fmt --all --check`, `cargo test -p smart-query-cli --bin smart-query --quiet`, and `cargo run -q -p smart-query-cli -- search --help`.
   - **Status**: resolved
   - **Next action**: keep help text and durable docs aligned whenever human and structured qmd-compatibility contracts intentionally diverge.
+
+- **Issue**: `smart-query embed --help` overstated the runnable CLI surface for the new persisted embedding slice.
+  - **Impact**: Users and parity-review lanes could believe unregistered `--corpus-root` embedding runs were supported, but the command actually failed unless `--collection` was provided, which weakened trust in the new embed surface and left avoidable help drift versus qmd's explicit collection-scoped usage.
+  - **Evidence**: Resolved on 2026-04-13 during the 08:05 UTC testing/review rerun by replacing flattened corpus args in `crates/smart-query-cli/src/cli.rs` with explicit required `-c/--collection`, adding qmd-like `-f/--force`, wiring `crates/smart-query-cli/src/embed.rs` directly to the required collection string, and locking the help/error contract with `embed_help_requires_registered_collection_and_omits_corpus_root` in `crates/smart-query-cli/src/tests.rs`. Post-fix verification then stayed green with `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo run -p smart-query-cli -- embed --help`, and a fresh local `qmd embed --help` capture.
+  - **Status**: resolved
+  - **Next action**: keep embed help/docs aligned with the real collection-scoped persisted-state contract until unregistered-corpus embedding is actually implemented.
 
 - **Issue**: XML full-output text rendering over-escaped block-heavy content versus live qmd.
   - **Impact**: `search --full --xml` could drift on block-heavy documents by emitting `&gt;` inside text nodes where live qmd keeps literal `>` characters, which weakens trust in full-output parity on richer corpora.
@@ -58,9 +64,9 @@
 
 - **Issue**: The new persisted `embed` slice is not yet coupled to `update`, `vsearch`, or `cleanup`.
   - **Impact**: Embedding state is now real, but lifecycle semantics are still incomplete, so collections can have current file snapshots and stale embedding state without an explicit coupled refresh path yet.
-  - **Evidence**: `smart-query embed` now writes deterministic full-document vectors plus registry summaries and is covered by missing-provider, stale-state, rebuild, and partial-failure tests, but top-level `update` does not yet refresh or invalidate embedding state and downstream vector retrieval still does not exist.
+  - **Evidence**: `smart-query embed` now writes deterministic full-document vectors plus registry summaries, embedding summaries now persist a source snapshot, and both `status` and `update` now report `current for latest snapshot`, `stale vs latest snapshot`, or `freshness unknown`. Top-level `update` still does not auto-refresh or auto-invalidate embedding state, downstream vector retrieval still does not exist, and future `cleanup` rules are still undefined.
   - **Status**: open
-  - **Next action**: decide `update` coupling, stale-state reporting, and cleanup rules before layering `vsearch` on top.
+  - **Next action**: decide `update` auto-refresh versus auto-invalidation semantics and cleanup rules now that stale-state reporting is explicit, then layer `vsearch` on top.
 
 - **Issue**: The core lexical path silently accepted unsupported `SearchMode` values.
   - **Impact**: Internal callers could accidentally send `Query` or `Vsearch` requests into `lexical_search` and get plain lexical `search` behavior without an explicit failure, which overstated the implemented API surface.
@@ -178,7 +184,7 @@
 
 - **Issue**: The widened Criterion harness now has named benchmark watch cases that still need repeated confirmation.
   - **Impact**: Correctness is still green, but performance claims could drift if a single red benchmark readout is treated as either a confirmed slowdown or something to ignore completely.
-  - **Evidence**: Fresh 2026-04-13 05:35 UTC `make bench` output reported `Performance has regressed.` for `fixture_loads/load_text_documents/blocky-full-output` (+2.16% time), `fixture_loads/load_text_documents/inliney-full-output` (+1.37% time), and `fixture_searches/lexical_search/trust` (+2.40% time). Fresh 2026-04-13 06:28 UTC sequential single-filter reruns through `make bench-watch` then reported `Performance has improved.` for all three.
+  - **Evidence**: Fresh 2026-04-13 05:35 UTC `make bench` output reported `Performance has regressed.` for `fixture_loads/load_text_documents/blocky-full-output` (+2.16% time), `fixture_loads/load_text_documents/inliney-full-output` (+1.37% time), and `fixture_searches/lexical_search/trust` (+2.40% time). Fresh 2026-04-13 06:28 UTC sequential single-filter reruns through `make bench-watch` then reported `Performance has improved.` for all three. Fresh 2026-04-13 08:05 UTC single-filter rerun on the current edited tree, `make bench BENCH_FILTER=fixture_searches/lexical_search/trust`, flipped the lexical watch case back to `Performance has regressed.` at about **+2.21%** time, so the watchlist is still noisy rather than settled.
   - **Status**: watch
   - **Next action**: keep the watchlist rerunnable through `make bench-watch`, and only escalate these cases from noise-checks to real regressions if repeated isolated reruns stay red.
 

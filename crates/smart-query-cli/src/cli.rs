@@ -153,6 +153,12 @@ pub(crate) struct SearchArgs {
 #[derive(Debug, Args)]
 pub(crate) struct EmbedArgs {
     #[arg(
+        short = 'c',
+        long,
+        help = "Build embeddings for one registered collection so persisted state stays tied to a named corpus."
+    )]
+    pub(crate) collection: String,
+    #[arg(
         long,
         default_value = "local-hash",
         help = "Embedding provider identifier for the current persisted vector slice."
@@ -171,12 +177,11 @@ pub(crate) struct EmbedArgs {
     )]
     pub(crate) dimensions: usize,
     #[arg(
+        short = 'f',
         long,
         help = "Rebuild all stored embeddings even when the previous state is still current."
     )]
     pub(crate) force: bool,
-    #[command(flatten)]
-    pub(crate) corpus: CorpusArgs,
 }
 
 impl SearchArgs {

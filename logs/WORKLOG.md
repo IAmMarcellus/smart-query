@@ -7,6 +7,9 @@
 - Added `make bench-watch` as a sequential watchlist wrapper over `BENCH_WATCH_FILTERS` after live verification showed Criterion 0.5 here rejects a combined multi-filter positional invocation.
 - Finished the isolated benchmark watchlist rerun on `fixture_loads/load_text_documents/blocky-full-output`, `fixture_loads/load_text_documents/inliney-full-output`, and `fixture_searches/lexical_search/trust`; all three improved on immediate rerun, so the earlier red readout is currently treated as local baseline noise rather than a confirmed runtime regression.
 - Memory-management pass reconciled the canonical docs, backlog, pipeline handoff, and machine state to the 267-test / 166-live-qmd baseline, synced the stage wording to the benchmark-noise interpretation, and removed stale backlog wording that still treated the earlier 258/157 checkpoint as current.
+- Hardened the new embed lifecycle seam by persisting source snapshots beside embedding summaries, teaching `status` / `update` to report `current`, `stale`, or `freshness unknown`, and fixing the `status` renderer to propagate formatted embed-timestamp errors cleanly.
+- Re-ran the full Rust gate on the lifecycle-edited tree: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace --quiet` all passed, moving the verified workspace baseline to 278 tests overall (`73` CLI/unit, `166` live qmd side-by-side, `39` core).
+- Reconciled the durable docs, worklog, testing log, pipeline handoff, and machine state to the new embed-freshness lifecycle behavior and the 278-test baseline.
 
 ## 2026-04-10
 - Created dedicated project-memory files for smart-query based on the HubSpot project's hybrid markdown + JSON memory loop.

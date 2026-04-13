@@ -6,8 +6,9 @@ use std::{
 
 use serde::Serialize;
 use smart_query_core::{
-    CollectionEmbeddingSummary, CollectionFileSummary, CollectionFreshnessReport, CollectionRecord,
-    CollectionRegistry, CollectionScanSummary, compare_collection_snapshot_to_live, corpus_stats,
+    CollectionEmbeddingFreshness, CollectionEmbeddingSummary, CollectionFileSummary,
+    CollectionFreshnessReport, CollectionRecord, CollectionRegistry, CollectionScanSummary,
+    compare_collection_snapshot_to_live, compare_embedding_summary_to_scan, corpus_stats,
 };
 
 use crate::{
@@ -221,14 +222,28 @@ pub(crate) fn build_status_collection(
     let last_scanned_display = scan
         .map(|scan| format_unix_seconds_for_status(scan.last_scanned_unix_seconds))
         .transpose()?;
+    let embedding_lifecycle_state =
+        describe_embedding_lifecycle_state(record.embedding.as_ref(), scan);
     let lifecycle_state = match scan {
-        Some(scan) => format!(
-            "last updated {}{}",
-            format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?,
-            freshness
-                .map(|status| format!(" ({})", describe_collection_freshness_status(status)))
-                .unwrap_or_default()
-        ),
+        Some(scan) => {
+            let mut details = Vec::new();
+            if let Some(status) = freshness {
+                details.push(describe_collection_freshness_status(status));
+            }
+            if let Some(embedding_state) = embedding_lifecycle_state.as_ref() {
+                details.push(format!("embedding {embedding_state}"));
+            }
+
+            format!(
+                "last updated {}{}",
+                format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?,
+                if details.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", details.join("; "))
+                }
+            )
+        }
         None => "registered (never updated)".to_owned(),
     };
     let (health, index_state) = match scan {
@@ -407,6 +422,20 @@ fn describe_collection_freshness_status(status: &CollectionFreshnessStatus) -> S
             format!("live freshness check failed: {error}")
         }
     }
+}
+
+fn describe_embedding_lifecycle_state(
+    summary: Option<&CollectionEmbeddingSummary>,
+    scan: Option<&CollectionScanSummary>,
+) -> Option<String> {
+    let summary = summary?;
+    let scan = scan?;
+
+    Some(match compare_embedding_summary_to_scan(summary, scan) {
+        Some(CollectionEmbeddingFreshness::Current) => "current for latest snapshot".to_owned(),
+        Some(CollectionEmbeddingFreshness::Stale) => "stale vs latest snapshot".to_owned(),
+        None => "freshness unknown (built before snapshot metadata)".to_owned(),
+    })
 }
 
 pub(crate) fn collection_freshness_status(
@@ -630,7 +659,7 @@ pub(crate) fn render_status_output(status: &StatusOutput, json: bool) -> Result<
             let lines = status
                 .registered_collections
                 .iter()
-                .flat_map(|collection| {
+                .map(|collection| {
                     let mut lines = vec![
                         format!("  {} ({})", collection.name, collection.qmd_uri_prefix),
                         format!("    Root:     {}", collection.root.display()),
@@ -667,11 +696,12 @@ pub(crate) fn render_status_output(status: &StatusOutput, json: bool) -> Result<
                     }
                     if let Some(embedding) = collection.embedding.as_ref() {
                         lines.push(format!(
-                            "    Embedding: {}/{} ({} dims, {} chunks)",
+                            "    Embedding: {}/{} ({} dims, {} chunks, built {})",
                             embedding.provider,
                             embedding.model,
                             embedding.dimensions,
                             embedding.chunk_count,
+                            format_unix_seconds_for_status(embedding.built_at_unix_seconds)?,
                         ));
                     }
                     lines.extend([
@@ -679,8 +709,11 @@ pub(crate) fn render_status_output(status: &StatusOutput, json: bool) -> Result<
                         format!("    Source:   {}", collection.metadata_source),
                         format!("    Metadata: {} file snapshot(s)", collection.files.len()),
                     ]);
-                    lines
+                    Ok::<Vec<String>, String>(lines)
                 })
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .flatten()
                 .collect::<Vec<_>>()
                 .join("\n");
 

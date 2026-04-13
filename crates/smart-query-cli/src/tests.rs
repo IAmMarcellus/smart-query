@@ -4,9 +4,10 @@ use clap::{CommandFactory, Parser};
 use tempfile::tempdir;
 
 use smart_query_core::{
-    CollectionFileFreshness, CollectionFileFreshnessState, CollectionFileSummary,
-    CollectionFreshnessReport, CollectionRecord, DEFAULT_SEARCH_LIMIT, DocumentSlice,
-    HitDisplayAnchor, HitSource, ParsedTargetReference, RawHit, SourceRange, TextDocument,
+    CollectionEmbeddingSummary, CollectionFileFreshness, CollectionFileFreshnessState,
+    CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionScanSummary,
+    DEFAULT_SEARCH_LIMIT, DocumentSlice, EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource,
+    ParsedTargetReference, RawHit, SourceRange, TextDocument,
 };
 
 use super::SearchHitOutput;
@@ -14,6 +15,7 @@ use super::cli::{
     Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, DEFAULT_MULTI_GET_MAX_BYTES,
     MultiGetOutputFormat, SearchOutputFormat,
 };
+use super::collection::describe_update_embedding_state;
 use super::corpus::load_corpus_from;
 use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
@@ -51,6 +53,122 @@ fn search_help_documents_shared_corpus_flags() {
 
     assert!(help.contains("Read documents from this corpus root"));
     assert!(help.contains("Filter by one registered collection name"));
+}
+
+#[test]
+fn embed_help_requires_registered_collection_and_omits_corpus_root() {
+    let mut command = Cli::command();
+    let embed = command
+        .find_subcommand_mut("embed")
+        .expect("embed subcommand should exist");
+    let mut help = Vec::new();
+    embed
+        .write_long_help(&mut help)
+        .expect("embed help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("Build embeddings for one registered collection"));
+    assert!(help.contains("-f, --force"));
+    assert!(!help.contains("--corpus-root"));
+
+    let error = Cli::try_parse_from(["smart-query", "embed"])
+        .expect_err("embed should require an explicit collection");
+    let rendered = error.to_string();
+    assert!(rendered.contains("--collection <COLLECTION>"));
+}
+
+#[test]
+fn update_embedding_state_reports_current_stale_and_unknown_snapshots() {
+    let scan = CollectionScanSummary {
+        document_count: 2,
+        total_lines: 8,
+        total_size_bytes: 256,
+        latest_modified_unix_seconds: Some(1_775_796_600),
+        last_scanned_unix_seconds: 1_775_796_610,
+        files: vec![],
+    };
+    let current = CollectionEmbeddingSummary {
+        provider: "local-hash".to_owned(),
+        model: "hash-terms-v1".to_owned(),
+        dimensions: 256,
+        document_count: 2,
+        chunk_count: 2,
+        built_at_unix_seconds: 1_775_796_605,
+        state_path: Path::new("state/embeddings/sq-fixtures.json").to_path_buf(),
+        source_snapshot: Some(EmbeddingSourceSnapshot {
+            document_count: 2,
+            total_lines: 8,
+            total_size_bytes: 256,
+            latest_modified_unix_seconds: Some(1_775_796_600),
+        }),
+    };
+    let stale = CollectionEmbeddingSummary {
+        source_snapshot: Some(EmbeddingSourceSnapshot {
+            total_lines: 7,
+            ..current.source_snapshot.clone().unwrap()
+        }),
+        ..current.clone()
+    };
+    let unknown = CollectionEmbeddingSummary {
+        source_snapshot: None,
+        ..current.clone()
+    };
+
+    assert_eq!(
+        describe_update_embedding_state(Some(&current), &scan).as_deref(),
+        Some("embedding current for latest snapshot")
+    );
+    assert_eq!(
+        describe_update_embedding_state(Some(&stale), &scan).as_deref(),
+        Some("embedding stale vs latest snapshot")
+    );
+    assert_eq!(
+        describe_update_embedding_state(Some(&unknown), &scan).as_deref(),
+        Some("embedding freshness unknown")
+    );
+    assert!(describe_update_embedding_state(None, &scan).is_none());
+}
+
+#[test]
+fn build_status_collection_reports_stale_embedding_lifecycle_state() {
+    let repo = tempdir().unwrap();
+    let record = CollectionRecord {
+        name: "sq-fixtures".to_owned(),
+        root: Path::new("fixtures/corpus").to_path_buf(),
+        display_root: Path::new(".").to_path_buf(),
+        glob: "*.md".to_owned(),
+        embedding: Some(CollectionEmbeddingSummary {
+            provider: "local-hash".to_owned(),
+            model: "hash-terms-v1".to_owned(),
+            dimensions: 256,
+            document_count: 1,
+            chunk_count: 1,
+            built_at_unix_seconds: 1_775_796_605,
+            state_path: Path::new("state/embeddings/sq-fixtures.json").to_path_buf(),
+            source_snapshot: Some(EmbeddingSourceSnapshot {
+                document_count: 1,
+                total_lines: 4,
+                total_size_bytes: 124,
+                latest_modified_unix_seconds: Some(1_775_796_600),
+            }),
+        }),
+        scan: Some(CollectionScanSummary {
+            document_count: 1,
+            total_lines: 5,
+            total_size_bytes: 155,
+            latest_modified_unix_seconds: Some(1_775_796_601),
+            last_scanned_unix_seconds: 1_775_796_610,
+            files: vec![],
+        }),
+    };
+
+    let status_collection = build_status_collection(repo.path(), &record, None).unwrap();
+
+    assert!(
+        status_collection
+            .lifecycle_state
+            .contains("embedding stale vs latest snapshot")
+    );
 }
 
 #[test]

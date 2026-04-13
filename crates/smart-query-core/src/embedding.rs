@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    CollectionRegistry, Result, SmartQueryError, TextDocument, canonicalize_search_term,
-    load_text_documents_matching, qmd_glob_matches,
+    CollectionRegistry, CollectionScanSummary, Result, SmartQueryError, TextDocument,
+    canonicalize_search_term, load_text_documents_matching, qmd_glob_matches,
 };
 
 pub const EMBEDDING_STATE_VERSION: u32 = 1;
@@ -65,6 +65,33 @@ pub struct CollectionEmbeddingSummary {
     pub chunk_count: usize,
     pub built_at_unix_seconds: u64,
     pub state_path: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_snapshot: Option<EmbeddingSourceSnapshot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmbeddingSourceSnapshot {
+    pub document_count: usize,
+    pub total_lines: usize,
+    #[serde(default)]
+    pub total_size_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_modified_unix_seconds: Option<u64>,
+}
+
+impl EmbeddingSourceSnapshot {
+    fn matches_scan(&self, scan: &CollectionScanSummary) -> bool {
+        self.document_count == scan.document_count
+            && self.total_lines == scan.total_lines
+            && self.total_size_bytes == scan.total_size_bytes
+            && self.latest_modified_unix_seconds == scan.latest_modified_unix_seconds
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollectionEmbeddingFreshness {
+    Current,
+    Stale,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,6 +106,8 @@ pub struct CollectionEmbeddingState {
     pub display_root: PathBuf,
     pub glob: String,
     pub built_at_unix_seconds: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_snapshot: Option<EmbeddingSourceSnapshot>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<EmbeddedDocument>,
 }
@@ -124,6 +153,7 @@ pub fn embed_collection(
         load_text_documents_matching(&resolved.root, &resolved.display_root, |collection_path| {
             qmd_glob_matches(&glob, collection_path)
         })?;
+    let source_snapshot = build_embedding_source_snapshot(&resolved.root, &documents)?;
 
     let absolute_state_path = embedding_state_path(repo_root, collection_name);
     let relative_state_path = store_repo_relative_path(repo_root, &absolute_state_path);
@@ -191,6 +221,7 @@ pub fn embed_collection(
         display_root: record.display_root.clone(),
         glob: record.glob.clone(),
         built_at_unix_seconds,
+        source_snapshot: Some(source_snapshot.clone()),
         documents: embedded_documents,
     };
 
@@ -205,6 +236,7 @@ pub fn embed_collection(
             chunk_count,
             built_at_unix_seconds,
             state_path: relative_state_path.clone(),
+            source_snapshot: Some(source_snapshot),
         }),
     )?;
     registry.save()?;
@@ -251,6 +283,19 @@ pub fn load_collection_embedding_state(
     Ok(Some(state))
 }
 
+pub fn compare_embedding_summary_to_scan(
+    summary: &CollectionEmbeddingSummary,
+    scan: &CollectionScanSummary,
+) -> Option<CollectionEmbeddingFreshness> {
+    summary
+        .source_snapshot
+        .as_ref()
+        .map(|snapshot| match snapshot.matches_scan(scan) {
+            true => CollectionEmbeddingFreshness::Current,
+            false => CollectionEmbeddingFreshness::Stale,
+        })
+}
+
 fn save_collection_embedding_state(
     path: impl AsRef<Path>,
     state: &CollectionEmbeddingState,
@@ -272,6 +317,36 @@ fn save_collection_embedding_state(
     fs::write(path, format!("{json}\n")).map_err(|source| SmartQueryError::Io {
         path: path.to_path_buf(),
         source,
+    })
+}
+
+fn build_embedding_source_snapshot(
+    root: &Path,
+    documents: &[TextDocument],
+) -> Result<EmbeddingSourceSnapshot> {
+    let stats = crate::corpus_stats(documents);
+    let files = documents
+        .iter()
+        .map(|document| {
+            let path = root.join(document.collection_path());
+            let metadata = fs::metadata(&path).map_err(|source| SmartQueryError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            let modified = metadata.modified().map_err(|source| SmartQueryError::Io {
+                path: path.clone(),
+                source,
+            })?;
+
+            Ok((metadata.len(), system_time_to_unix_seconds(modified)?))
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    Ok(EmbeddingSourceSnapshot {
+        document_count: stats.document_count,
+        total_lines: stats.total_lines,
+        total_size_bytes: files.iter().map(|(size, _)| *size).sum(),
+        latest_modified_unix_seconds: files.iter().map(|(_, modified)| *modified).max(),
     })
 }
 
@@ -466,8 +541,9 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{
-        CollectionEmbeddingState, DEFAULT_EMBEDDING_DIMENSIONS, EmbeddingBuildOptions,
-        embed_collection, embedding_state_path, load_collection_embedding_state,
+        CollectionEmbeddingFreshness, CollectionEmbeddingState, DEFAULT_EMBEDDING_DIMENSIONS,
+        EmbeddingBuildOptions, compare_embedding_summary_to_scan, embed_collection,
+        embedding_state_path, load_collection_embedding_state,
     };
     use crate::{CollectionRegistry, SmartQueryError};
 
@@ -539,6 +615,43 @@ mod tests {
         assert_eq!(summary.document_count, 2);
         assert_eq!(summary.chunk_count, 2);
         assert_eq!(summary.state_path, report.state_path);
+        let source_snapshot = summary
+            .source_snapshot
+            .as_ref()
+            .expect("embedding source snapshot should be recorded");
+        assert_eq!(source_snapshot.document_count, 2);
+        assert_eq!(source_snapshot.total_lines, 8);
+        assert!(source_snapshot.total_size_bytes > 0);
+
+        assert_eq!(state.source_snapshot, summary.source_snapshot);
+    }
+
+    #[test]
+    fn embedding_summary_reports_stale_after_collection_refresh_changes_snapshot() {
+        let repo = create_fixture_repo();
+        embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+        fs::write(
+            repo.path().join("fixtures/corpus/beta.md"),
+            "# Beta\nrelease checklist\nvector retrieval now has fresh notes\nextra lifecycle delta\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let refreshed = registry.refresh("sq-fixtures").unwrap();
+        let summary = refreshed
+            .embedding
+            .as_ref()
+            .expect("embedding summary should remain recorded after refresh");
+        let scan = refreshed
+            .scan
+            .as_ref()
+            .expect("refresh should persist a scan summary");
+
+        assert_eq!(
+            compare_embedding_summary_to_scan(summary, scan),
+            Some(CollectionEmbeddingFreshness::Stale)
+        );
     }
 
     #[test]

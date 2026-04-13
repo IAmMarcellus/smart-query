@@ -3,7 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use smart_query_core::{CollectionRecord, CollectionRegistry};
+use smart_query_core::{
+    CollectionEmbeddingFreshness, CollectionEmbeddingSummary, CollectionRecord, CollectionRegistry,
+    CollectionScanSummary, compare_embedding_summary_to_scan,
+};
 
 use crate::{
     cli::{CollectionCommands, UpdateArgs},
@@ -33,13 +36,16 @@ pub(crate) fn run_update(args: UpdateArgs) -> Result<(), String> {
                 .ok_or_else(|| format!("missing scan summary for collection `{}`", record.name))?;
             let updated = format_unix_seconds_for_status(scan.last_scanned_unix_seconds)?;
             Ok(format!(
-                "- {} (qmd://{}/): {} files, {} lines, {}, scanned {}",
+                "- {} (qmd://{}/): {} files, {} lines, {}, scanned {}{}",
                 record.name,
                 record.name,
                 scan.document_count,
                 scan.total_lines,
                 human_size(scan.total_size_bytes),
-                updated
+                updated,
+                describe_update_embedding_state(record.embedding.as_ref(), scan)
+                    .map(|state| format!(", {state}"))
+                    .unwrap_or_default()
             ))
         })
         .collect::<Result<Vec<_>, String>>()?
@@ -47,6 +53,23 @@ pub(crate) fn run_update(args: UpdateArgs) -> Result<(), String> {
 
     println!("{scope}\n{details}");
     Ok(())
+}
+
+pub(crate) fn describe_update_embedding_state(
+    embedding: Option<&CollectionEmbeddingSummary>,
+    scan: &CollectionScanSummary,
+) -> Option<String> {
+    let embedding = embedding?;
+
+    Some(match compare_embedding_summary_to_scan(embedding, scan) {
+        Some(CollectionEmbeddingFreshness::Current) => {
+            "embedding current for latest snapshot".to_owned()
+        }
+        Some(CollectionEmbeddingFreshness::Stale) => {
+            "embedding stale vs latest snapshot".to_owned()
+        }
+        None => "embedding freshness unknown".to_owned(),
+    })
 }
 
 pub(crate) fn run_collection(command: CollectionCommands) -> Result<(), String> {

@@ -14,10 +14,11 @@ pub use crate::collection::{
 };
 pub use crate::corpus::{LineMap, TextDocument, load_text_documents, load_text_documents_matching};
 pub use crate::embedding::{
-    CollectionEmbeddingState, CollectionEmbeddingSummary, DEFAULT_EMBEDDING_DIMENSIONS,
-    DEFAULT_EMBEDDING_MODEL, DEFAULT_EMBEDDING_PROVIDER, EMBEDDING_CHUNKING_STRATEGY,
-    EMBEDDING_STATE_DIR, EMBEDDING_STATE_VERSION, EmbeddedChunk, EmbeddedDocument,
-    EmbeddingBuildOptions, EmbeddingRunReport, embed_collection, embedding_state_path,
+    CollectionEmbeddingFreshness, CollectionEmbeddingState, CollectionEmbeddingSummary,
+    DEFAULT_EMBEDDING_DIMENSIONS, DEFAULT_EMBEDDING_MODEL, DEFAULT_EMBEDDING_PROVIDER,
+    EMBEDDING_CHUNKING_STRATEGY, EMBEDDING_STATE_DIR, EMBEDDING_STATE_VERSION, EmbeddedChunk,
+    EmbeddedDocument, EmbeddingBuildOptions, EmbeddingRunReport, EmbeddingSourceSnapshot,
+    compare_embedding_summary_to_scan, embed_collection, embedding_state_path,
     load_collection_embedding_state,
 };
 pub use crate::error::{Result, SmartQueryError};

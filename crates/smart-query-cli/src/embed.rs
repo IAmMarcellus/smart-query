@@ -5,17 +5,10 @@ use smart_query_core::{EmbeddingBuildOptions, embed_collection};
 use crate::{cli::EmbedArgs, formatting::format_unix_seconds_for_status};
 
 pub(crate) fn run_embed(args: EmbedArgs) -> Result<(), String> {
-    let collection_name = args
-        .corpus
-        .collection
-        .as_deref()
-        .ok_or_else(|| {
-            "embed currently requires --collection so persisted vector state stays tied to a registered corpus".to_owned()
-        })?;
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let report = embed_collection(
         &cwd,
-        collection_name,
+        &args.collection,
         EmbeddingBuildOptions {
             provider: args.provider,
             model: args.model,
