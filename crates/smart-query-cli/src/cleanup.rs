@@ -178,9 +178,14 @@ fn plan_cleanup(
             Ok(None) => {}
             Err(error) => {
                 let invalid_summary_context = invalid_summary_contexts.get(&state_path);
+                let inferred_collection = invalid_summary_context
+                    .map(|context| context.collection.clone())
+                    .or_else(|| {
+                        infer_registry_collection_for_state_path(repo_root, registry, &state_path)
+                    });
                 state_file_removals.push(CleanupStateFileRemoval {
                     path: state_path,
-                    collection: invalid_summary_context.map(|context| context.collection.clone()),
+                    collection: inferred_collection,
                     reason: invalid_summary_context
                         .map(|context| {
                             format!(
@@ -405,6 +410,24 @@ fn classify_unreferenced_state(
             }
         },
     }
+}
+
+fn infer_registry_collection_for_state_path(
+    repo_root: &Path,
+    registry: &CollectionRegistry,
+    state_path: &Path,
+) -> Option<String> {
+    registry.list().into_iter().find_map(|record| {
+        let canonical_state_path = embedding_state_path(repo_root, &record.name);
+        if canonical_state_path == state_path {
+            return Some(record.name);
+        }
+
+        record.embedding.as_ref().and_then(|summary| {
+            let summary_state_path = resolve_record_path(repo_root, &summary.state_path);
+            (summary_state_path == state_path).then(|| record.name.clone())
+        })
+    })
 }
 
 fn list_embedding_state_files(repo_root: &Path) -> Result<Vec<PathBuf>, String> {
@@ -895,6 +918,88 @@ mod tests {
                 .as_str()
                 .unwrap()
                 .contains("embedding state is no longer trusted by collection `sq-fixtures`")
+        );
+    }
+
+    #[test]
+    fn cleanup_dry_run_attributes_unreadable_unreferenced_state_to_registry_collection() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::create_dir_all(repo.path().join("state/embeddings")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        registry.save().unwrap();
+
+        let state_path = embedding_state_path(repo.path(), "sq-fixtures");
+        fs::write(&state_path, "{ definitely-not-valid-json").unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Registry repairs: 0"));
+        assert!(output.contains("State file removals: 1"));
+        assert!(output.contains(
+            "- state/embeddings/sq-fixtures.json [sq-fixtures] : invalid persisted embedding state"
+        ));
+    }
+
+    #[test]
+    fn cleanup_json_dry_run_attributes_unreadable_unreferenced_state_to_registry_collection() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::create_dir_all(repo.path().join("state/embeddings")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        registry.save().unwrap();
+
+        let state_path = embedding_state_path(repo.path(), "sq-fixtures");
+        fs::write(&state_path, "{ definitely-not-valid-json").unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: true,
+            },
+        )
+        .unwrap();
+
+        let output: Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(output["summary"]["registry_repairs"], Value::from(0));
+        assert_eq!(output["summary"]["state_file_removals"], Value::from(1));
+        assert_eq!(
+            output["state_file_removals"][0]["collection"],
+            Value::String("sq-fixtures".to_owned())
+        );
+        assert!(
+            output["state_file_removals"][0]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("invalid persisted embedding state")
         );
     }
 
