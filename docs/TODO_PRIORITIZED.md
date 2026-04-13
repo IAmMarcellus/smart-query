@@ -9,16 +9,11 @@
    - Fresh 2026-04-13 18:31 UTC coverage now also locks readable wrong-collection canonical-state attribution, so human and JSON dry-run output keep the registry collection that owns the canonical path instead of falling back to the embedded state's self-declared owner when no current embedding summary remains.
    - Next follow-through: widen any remaining cleanup edge cases beyond the now-checked missing-state-file / unreadable referenced-state / unreadable unreferenced canonical-state / readable wrong-collection referenced-state / readable wrong-collection canonical-state variants, then add higher-level routed-`query` front-door coverage only where the rank-merge guardrails still leave ambiguity.
 
-2. **Keep `query`, `cleanup`, and `vsearch` honesty aligned with the real command surface**
-   - `query` is a real routed front door: lexical everywhere, optional persisted-vector merge only for one selected registered collection with current matching snapshots.
-   - `cleanup` is a real safety-first embedding-state repair/remove surface, not a stub.
-   - `vsearch` is a real collection-scoped persisted-state consumer, not a broad hybrid claim.
-
-3. **Broaden search and non-search parity from the re-baselined live-qmd inventory**
+2. **Broaden search and non-search parity from the re-baselined live-qmd inventory**
    - Keep the `166`-test live-qmd suite and the broader `295`-test workspace baseline green while widening `search`, `multi-get`, and lifecycle evidence.
    - Favor new targeted contract coverage over more score churn unless fresh local qmd evidence demands a tolerance update.
 
-4. **Keep benchmark conclusions evidence-first**
+3. **Keep benchmark conclusions evidence-first**
    - Use `make bench`, `make bench-watch`, and shardable `make test-qmd*` reruns as the sanctioned guardrails.
    - Treat lexical `trust` and the current watchlist as noisy until repeated isolated reruns stay red.
 

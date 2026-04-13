@@ -1,6 +1,7 @@
 # Worklog
 
 ## 2026-04-13
+- Memory-management pass pruned a stale NOW backlog item that only repeated already-implemented command-surface reality, and refreshed `docs/PIPELINE_RUN.md` so the handoff matches the 18:31 UTC readable wrong-collection canonical-state cleanup attribution slice instead of stopping at the older 18:19 UTC checkpoint.
 - Tightened the routed-`query` merge seam in `crates/smart-query-cli/src/main.rs` so merged query ordering now uses a dedicated rank-based sort score across lexical-only, vector-only, and hybrid candidates instead of mixing raw lexical scores with fused hybrid scores.
 - Widened routed-`query` merge-boundary coverage in `crates/smart-query-cli/src/tests.rs` with explicit checks for rank-based ordering, lexical-anchor preservation on hybrid hits, and vector-only carry-through beside lexical-only hits.
 - Re-ran focused verification on the query slice: `cargo fmt --all` and `cargo test -p smart-query-cli query_ -- --nocapture` both passed, with routed-query coverage now at `12 passed; 0 failed` plus `2` live-qmd checks.
