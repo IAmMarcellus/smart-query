@@ -1,12 +1,16 @@
-use std::{env, fs, path::Path, process::ExitCode, time::UNIX_EPOCH};
+use std::{
+    cmp::Ordering, collections::BTreeMap, env, fs, path::Path, process::ExitCode, time::UNIX_EPOCH,
+};
 
 use clap::Parser;
 use serde::Serialize;
 use smart_query_core::{
-    CollectionRegistry, EmbeddingSourceSnapshot, MVP_COMMANDS, SearchMode, SearchRequest,
-    get_slice, lexical_search, load_collection_embedding_state, vector_search,
+    CollectionEmbeddingState, CollectionRegistry, EMBEDDING_CHUNKING_STRATEGY,
+    EMBEDDING_STATE_VERSION, EmbeddingSourceSnapshot, HitSource, RawHit, SearchMode, SearchRequest,
+    TextDocument, get_slice, lexical_search, load_collection_embedding_state, vector_search,
 };
 
+mod cleanup;
 mod cli;
 mod collection;
 mod corpus;
@@ -18,6 +22,7 @@ mod multi_get;
 mod search;
 mod status;
 
+use cleanup::run_cleanup;
 use cli::{Cli, Commands, MultiGetArgs, MultiGetOutputFormat, SearchArgs, VsearchArgs};
 use collection::{run_collection, run_update};
 use corpus::{load_corpus, load_corpus_from, resolve_record_path};
@@ -58,7 +63,7 @@ fn run(command: Commands) -> Result<(), String> {
         Commands::Collection { command } => run_collection(command),
         Commands::Update(args) => run_update(args),
         Commands::Embed(args) => run_embed(args),
-        Commands::Cleanup => unimplemented_command("cleanup"),
+        Commands::Cleanup(args) => run_cleanup(args),
     }
 }
 
@@ -78,6 +83,17 @@ fn run_vsearch(args: VsearchArgs) -> Result<(), String> {
 }
 
 fn run_search_mode(args: SearchArgs, mode: SearchMode) -> Result<(), String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    let output = render_search_mode_from(&cwd, args, mode)?;
+    println!("{output}");
+    Ok(())
+}
+
+fn render_search_mode_from(
+    cwd: &Path,
+    args: SearchArgs,
+    mode: SearchMode,
+) -> Result<String, String> {
     if let Some(min_score) = args.min_score {
         if !(0.0..=1.0).contains(&min_score) {
             return Err(format!(
@@ -86,22 +102,35 @@ fn run_search_mode(args: SearchArgs, mode: SearchMode) -> Result<(), String> {
         }
     }
 
-    let loaded = load_corpus(&args.corpus, None)?;
+    let loaded = load_corpus_from(cwd, &args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
     let query = args.query.clone();
-    let lexical_limit = if args.all || args.min_score.is_some() {
-        loaded.documents.len()
-    } else {
-        args.resolved_limit()
-    };
+    let retrieval_limit =
+        if matches!(mode, SearchMode::Query) || args.all || args.min_score.is_some() {
+            loaded.documents.len()
+        } else {
+            args.resolved_limit()
+        };
     let _candidate_limit = args.candidate_limit;
     let _no_rerank = args.no_rerank;
     let _explain = args.explain;
-    let hits = lexical_search(
-        &loaded.documents,
-        &SearchRequest::new(mode, query.clone()).with_limit(lexical_limit),
-    )
-    .map_err(|error| error.to_string())?;
+    let hits = match mode {
+        SearchMode::Query => route_query_hits(
+            cwd,
+            &loaded.documents,
+            loaded.collection_name(),
+            &query,
+            retrieval_limit,
+        )?,
+        SearchMode::Search => lexical_search(
+            &loaded.documents,
+            &SearchRequest::new(mode, query.clone()).with_limit(retrieval_limit),
+        )
+        .map_err(|error| error.to_string())?,
+        SearchMode::Vsearch => {
+            return Err("vsearch should use the dedicated vector-search path".to_owned());
+        }
+    };
     let hits = hits
         .into_iter()
         .map(|hit| {
@@ -124,11 +153,177 @@ fn run_search_mode(args: SearchArgs, mode: SearchMode) -> Result<(), String> {
         .take(args.resolved_limit())
         .collect::<Vec<_>>();
 
-    println!(
-        "{}",
-        render_search_output(&hits, args.output_format(), args.full)?
-    );
-    Ok(())
+    render_search_output(&hits, args.output_format(), args.full)
+}
+
+fn route_query_hits(
+    cwd: &Path,
+    documents: &[TextDocument],
+    collection_name: Option<&str>,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<RawHit>, String> {
+    let lexical_hits = lexical_search(
+        documents,
+        &SearchRequest::new(SearchMode::Query, query).with_limit(limit),
+    )
+    .map_err(|error| error.to_string())?;
+
+    let Some(collection_name) = collection_name else {
+        return Ok(lexical_hits);
+    };
+    let Some(state) = load_current_query_embedding_state(cwd, collection_name, documents)? else {
+        return Ok(lexical_hits);
+    };
+
+    let vector_hits = vector_search(
+        documents,
+        &state,
+        &SearchRequest::new(SearchMode::Vsearch, query).with_limit(limit),
+    )
+    .map_err(|error| error.to_string())?;
+
+    Ok(merge_query_hits(lexical_hits, vector_hits))
+}
+
+fn load_current_query_embedding_state(
+    cwd: &Path,
+    collection_name: &str,
+    documents: &[TextDocument],
+) -> Result<Option<CollectionEmbeddingState>, String> {
+    let registry = CollectionRegistry::load(cwd).map_err(|error| error.to_string())?;
+    let record = registry
+        .show(collection_name)
+        .map_err(|error| error.to_string())?;
+    let Some(summary) = record.embedding else {
+        return Ok(None);
+    };
+    let Some(summary_snapshot) = summary.source_snapshot.as_ref() else {
+        return Ok(None);
+    };
+
+    let live_snapshot = build_live_embedding_snapshot(cwd, documents)?;
+    if !embedding_snapshot_matches(summary_snapshot, &live_snapshot) {
+        return Ok(None);
+    }
+
+    let state_path = resolve_record_path(cwd, &summary.state_path);
+    let Some(state) =
+        load_collection_embedding_state(&state_path).map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let Some(state_snapshot) = state.source_snapshot.as_ref() else {
+        return Ok(None);
+    };
+    if !embedding_snapshot_matches(state_snapshot, &live_snapshot) {
+        return Ok(None);
+    }
+    if state.version != EMBEDDING_STATE_VERSION
+        || state.chunking_strategy != EMBEDDING_CHUNKING_STRATEGY
+        || state.collection != collection_name
+        || state.provider != summary.provider
+        || state.model != summary.model
+        || state.dimensions != summary.dimensions
+        || state.source_root != record.root
+        || state.display_root != record.display_root
+        || state.glob != record.glob
+    {
+        return Ok(None);
+    }
+
+    Ok(Some(state))
+}
+
+#[derive(Default)]
+struct QueryMergedHit {
+    lexical_hit: Option<RawHit>,
+    lexical_rank: Option<usize>,
+    vector_hit: Option<RawHit>,
+    vector_rank: Option<usize>,
+}
+
+fn merge_query_hits(lexical_hits: Vec<RawHit>, vector_hits: Vec<RawHit>) -> Vec<RawHit> {
+    let lexical_total = lexical_hits.len();
+    let vector_total = vector_hits.len();
+    let mut merged = BTreeMap::<String, QueryMergedHit>::new();
+
+    for (rank, hit) in lexical_hits.into_iter().enumerate() {
+        let entry = merged.entry(hit.source.path.clone()).or_default();
+        entry.lexical_rank = Some(rank);
+        entry.lexical_hit = Some(hit);
+    }
+    for (rank, hit) in vector_hits.into_iter().enumerate() {
+        let entry = merged.entry(hit.source.path.clone()).or_default();
+        entry.vector_rank = Some(rank);
+        entry.vector_hit = Some(hit);
+    }
+
+    let mut merged_hits = merged
+        .into_values()
+        .filter_map(|candidate| candidate.into_raw_hit(lexical_total, vector_total))
+        .collect::<Vec<_>>();
+    merged_hits.sort_by(compare_query_hits);
+    merged_hits
+}
+
+impl QueryMergedHit {
+    fn into_raw_hit(self, lexical_total: usize, vector_total: usize) -> Option<RawHit> {
+        let fused_score = self.fused_score(lexical_total, vector_total);
+        match (self.lexical_hit, self.vector_hit) {
+            (Some(mut lexical_hit), Some(_vector_hit)) => {
+                lexical_hit.hit_source = HitSource::Hybrid;
+                lexical_hit.score = fused_score;
+                Some(lexical_hit)
+            }
+            (Some(lexical_hit), None) => Some(lexical_hit),
+            (None, Some(vector_hit)) => Some(vector_hit),
+            (None, None) => None,
+        }
+    }
+
+    fn fused_score(&self, lexical_total: usize, vector_total: usize) -> f32 {
+        let lexical_score = self
+            .lexical_rank
+            .map(|rank| rank_fraction(rank, lexical_total))
+            .unwrap_or(0.0);
+        let vector_score = self
+            .vector_rank
+            .map(|rank| rank_fraction(rank, vector_total))
+            .unwrap_or(0.0);
+
+        match (self.lexical_rank, self.vector_rank) {
+            (Some(_), Some(_)) => (lexical_score + vector_score) / 2.0,
+            (Some(_), None) => lexical_score,
+            (None, Some(_)) => vector_score,
+            (None, None) => 0.0,
+        }
+    }
+}
+
+fn rank_fraction(rank: usize, total: usize) -> f32 {
+    if total == 0 {
+        0.0
+    } else {
+        (total.saturating_sub(rank) as f32) / (total as f32)
+    }
+}
+
+fn compare_query_hits(left: &RawHit, right: &RawHit) -> Ordering {
+    right
+        .score
+        .partial_cmp(&left.score)
+        .unwrap_or(Ordering::Equal)
+        .then_with(|| source_count(right.hit_source).cmp(&source_count(left.hit_source)))
+        .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+        .then_with(|| left.source.path.cmp(&right.source.path))
+}
+
+fn source_count(hit_source: HitSource) -> usize {
+    match hit_source {
+        HitSource::Hybrid => 2,
+        HitSource::Lexical | HitSource::Vector => 1,
+    }
 }
 
 fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> {
@@ -391,13 +586,6 @@ struct SearchHitOutput {
     raw_score: f32,
     hit_source: smart_query_core::HitSource,
     raw_snippet: String,
-}
-
-fn unimplemented_command(command_name: &str) -> Result<(), String> {
-    Err(format!(
-        "smart-query scaffold created, but `{command_name}` is not implemented yet. Frozen MVP surface: {}",
-        MVP_COMMANDS.join(", ")
-    ))
 }
 
 #[cfg(test)]

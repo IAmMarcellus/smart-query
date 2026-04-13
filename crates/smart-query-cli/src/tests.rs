@@ -8,9 +8,10 @@ use smart_query_core::{
     CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionRegistry,
     CollectionScanSummary, DEFAULT_SEARCH_LIMIT, DocumentSlice, EmbeddingBuildOptions,
     EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, ParsedTargetReference, RawHit,
-    SourceRange, TextDocument, embed_collection,
+    SearchMode, SourceRange, TextDocument, embed_collection,
 };
 
+use super::SearchArgs;
 use super::VsearchArgs;
 use super::cli::{
     Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, DEFAULT_MULTI_GET_MAX_BYTES,
@@ -39,7 +40,7 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
-use super::{SearchHitOutput, render_vsearch_from};
+use super::{SearchHitOutput, render_search_mode_from, render_vsearch_from};
 
 #[test]
 fn root_help_describes_current_command_surface() {
@@ -52,7 +53,40 @@ fn root_help_describes_current_command_surface() {
 
     assert!(help.contains("Front-door query surface"));
     assert!(help.contains("Persisted-state vector search"));
-    assert!(help.contains("Cleanup scaffold. Not implemented yet"));
+    assert!(help.contains("Repair or remove untrusted persisted embedding state"));
+}
+
+#[test]
+fn query_help_describes_routed_retrieval_surface() {
+    let mut command = Cli::command();
+    let query = command
+        .find_subcommand_mut("query")
+        .expect("query subcommand should exist");
+    let mut help = Vec::new();
+    query
+        .write_long_help(&mut help)
+        .expect("query help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("merges in current persisted vector hits"));
+    assert!(help.contains("--collection <COLLECTION>"));
+}
+
+#[test]
+fn cleanup_help_describes_safe_contract() {
+    let mut command = Cli::command();
+    let cleanup = command
+        .find_subcommand_mut("cleanup")
+        .expect("cleanup subcommand should exist");
+    let mut help = Vec::new();
+    cleanup
+        .write_long_help(&mut help)
+        .expect("cleanup help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("Without this flag, cleanup only reports what it would change"));
+    assert!(help.contains("--apply"));
+    assert!(help.contains("--collection <COLLECTION>"));
 }
 
 #[test]
@@ -153,6 +187,150 @@ fn vsearch_requires_current_collection_embeddings() {
     .unwrap_err();
 
     assert!(error.contains("smart-query embed -c sq-fixtures"));
+}
+
+#[test]
+fn query_without_current_embeddings_stays_lexical() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert!(output.contains("\"hit_source\": \"Lexical\""));
+    assert!(!output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+#[test]
+fn query_with_current_embeddings_merges_hits_as_hybrid() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert!(output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+#[test]
+fn query_falls_back_to_lexical_when_embeddings_are_stale() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\nnew drift line\n",
+    )
+    .unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert!(output.contains("\"hit_source\": \"Lexical\""));
+    assert!(!output.contains("\"hit_source\": \"Hybrid\""));
 }
 
 #[test]
@@ -2410,8 +2588,9 @@ fn status_output_defaults_to_human_summary() {
                     "status",
                     "update",
                     "embed",
+                    "cleanup",
                 ],
-                scaffold_commands: vec!["query", "cleanup"],
+                scaffold_commands: vec!["query"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -2532,8 +2711,9 @@ fn status_output_supports_explicit_json() {
                     "status",
                     "update",
                     "embed",
+                    "cleanup",
                 ],
-                scaffold_commands: vec!["query", "cleanup"],
+                scaffold_commands: vec!["query"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -2649,8 +2829,9 @@ fn status_output_can_surface_snapshot_freshness_summary() {
                     "status",
                     "update",
                     "embed",
+                    "cleanup",
                 ],
-                scaffold_commands: vec!["query", "cleanup"],
+                scaffold_commands: vec!["query"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -2756,8 +2937,9 @@ fn status_output_can_surface_live_freshness_check_failures() {
                     "status",
                     "update",
                     "embed",
+                    "cleanup",
                 ],
-                scaffold_commands: vec!["query", "cleanup"],
+                scaffold_commands: vec!["query"],
                 registered_collections: vec![StatusCollection {
                     name: "broken-fixtures".to_owned(),
                     root: Path::new("fixtures/missing").to_path_buf(),

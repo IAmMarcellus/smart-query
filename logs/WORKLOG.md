@@ -1,6 +1,10 @@
 # Worklog
 
 ## 2026-04-13
+- Made `query` real instead of a lexical alias: `crates/smart-query-cli/src/main.rs` now routes lexical retrieval everywhere and merges persisted vector hits only when one selected registered collection has current matching snapshot-backed embedding state; otherwise it falls back to lexical-only results instead of trusting stale vectors.
+- Reconciled command-surface honesty with repo reality: `crates/smart-query-cli/src/cli.rs` now describes the routed `query` contract, `crates/smart-query-cli/src/status.rs` now treats both `query` and `cleanup` as implemented commands, and new CLI tests lock query help plus lexical-only/current/stale embedding paths.
+- Re-ran focused verification on the routed-query slice: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test -p smart-query-cli query_ -- --nocapture`, and `cargo run -q -p smart-query-cli -- query --help` all passed.
+- Re-ran `/usr/bin/time -p cargo test --workspace --quiet` on the routed-query tree and reproduced two live-qmd score-tolerance failures, `search_expanded_corpus_scores_stay_within_live_qmd_tolerance` and `search_richer_full_output_corpus_scores_stay_within_live_qmd_tolerance`, so the last fully green full-tree baseline remains the earlier 287-test checkpoint while that score drift is investigated.
 - Replaced the old `embed` stub with a real persisted vertical slice: added `crates/smart-query-core/src/embedding.rs`, `crates/smart-query-cli/src/embed.rs`, typed embedding errors, registry/status wiring, deterministic `state/embeddings/<collection>.json` storage, and focused lifecycle tests for missing-provider, stale-state rebuild, force rebuild, and partial-state recovery.
 - Re-ran focused verification for the new slice: `cargo fmt --all --check`, `cargo test -p smart-query-core embed_collection -- --nocapture`, `cargo test -p smart-query-cli --bin smart-query --quiet`, and `cargo run -q -p smart-query-cli -- embed --help` all passed.
 - Added `BENCH_FILTER` plumbing to the smart-query `Makefile` so `make bench` can rerun a single Criterion case instead of only the whole benchmark suite.

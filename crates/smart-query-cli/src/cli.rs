@@ -38,7 +38,7 @@ pub(crate) struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Commands {
-    /// Front-door query surface. The current runnable slice is lexical-only until hybrid retrieval lands.
+    /// Front-door query surface. Uses lexical retrieval everywhere and merges in current persisted vector hits for one registered collection when available.
     Query(SearchArgs),
     /// Full-text lexical search on the current qmd-compatible subset.
     Search(SearchArgs),
@@ -61,8 +61,8 @@ pub(crate) enum Commands {
     Update(UpdateArgs),
     /// Build persisted embeddings for one registered collection.
     Embed(EmbedArgs),
-    /// Cleanup scaffold. Not implemented yet.
-    Cleanup,
+    /// Repair or remove untrusted persisted embedding state.
+    Cleanup(CleanupArgs),
 }
 
 #[derive(Debug, Args)]
@@ -420,6 +420,26 @@ pub(crate) struct StatusArgs {
 #[derive(Debug, Args)]
 pub(crate) struct UpdateArgs {
     pub(crate) collection: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct CleanupArgs {
+    #[arg(
+        short = 'c',
+        long,
+        help = "Limit cleanup to one registered collection and its persisted embedding artifacts."
+    )]
+    pub(crate) collection: Option<String>,
+    #[arg(
+        long,
+        help = "Apply the planned cleanup. Without this flag, cleanup only reports what it would change."
+    )]
+    pub(crate) apply: bool,
+    #[arg(
+        long,
+        help = "Emit structured JSON cleanup output instead of the default human-readable summary."
+    )]
+    pub(crate) json: bool,
 }
 
 #[derive(Debug, Subcommand)]

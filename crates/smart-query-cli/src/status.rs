@@ -139,6 +139,7 @@ pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
                     .to_owned(),
         },
         implemented_commands: vec![
+            "query",
             "search",
             "vsearch",
             "get",
@@ -148,8 +149,9 @@ pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
             "status",
             "update",
             "embed",
+            "cleanup",
         ],
-        scaffold_commands: vec!["query", "cleanup"],
+        scaffold_commands: vec![],
         registered_collections,
     };
 
