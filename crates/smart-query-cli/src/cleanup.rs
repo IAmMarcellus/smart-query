@@ -773,6 +773,137 @@ mod tests {
     }
 
     #[test]
+    fn cleanup_apply_clears_registry_even_when_state_file_removal_fails() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::create_dir_all(repo.path().join("state/embeddings")).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        let record = registry.show("sq-fixtures").unwrap();
+        let scan = record.scan.clone().unwrap();
+        registry
+            .set_embedding_summary(
+                "sq-fixtures",
+                Some(CollectionEmbeddingSummary {
+                    provider: "local-hash".to_owned(),
+                    model: "hash-terms-v1".to_owned(),
+                    dimensions: 256,
+                    document_count: scan.document_count,
+                    chunk_count: scan.document_count,
+                    built_at_unix_seconds: 1_775_796_605,
+                    state_path: Path::new("state/embeddings/sq-fixtures.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: scan.document_count,
+                        total_lines: scan.total_lines,
+                        total_size_bytes: scan.total_size_bytes,
+                        latest_modified_unix_seconds: scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let bad_state_path = repo.path().join("state/embeddings/bad.json");
+        fs::create_dir_all(&bad_state_path).unwrap();
+
+        let error = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap_err();
+
+        let registry = CollectionRegistry::load(repo.path()).unwrap();
+        assert!(registry.show("sq-fixtures").unwrap().embedding.is_none());
+        assert!(bad_state_path.exists());
+        assert!(error.contains("bad.json"));
+    }
+
+    #[test]
+    fn cleanup_apply_recovers_after_partial_failure_leaves_unreferenced_state() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/memory-notes.md"),
+            "# Memory\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::create_dir_all(repo.path().join("state/embeddings")).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        let record = registry.show("sq-fixtures").unwrap();
+        let scan = record.scan.clone().unwrap();
+        registry
+            .set_embedding_summary(
+                "sq-fixtures",
+                Some(CollectionEmbeddingSummary {
+                    provider: "local-hash".to_owned(),
+                    model: "hash-terms-v1".to_owned(),
+                    dimensions: 256,
+                    document_count: scan.document_count,
+                    chunk_count: scan.document_count,
+                    built_at_unix_seconds: 1_775_796_605,
+                    state_path: Path::new("state/embeddings/sq-fixtures.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: scan.document_count,
+                        total_lines: scan.total_lines,
+                        total_size_bytes: scan.total_size_bytes,
+                        latest_modified_unix_seconds: scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let bad_state_path = repo.path().join("state/embeddings/bad.json");
+        fs::create_dir_all(&bad_state_path).unwrap();
+
+        let _ = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap_err();
+
+        fs::remove_dir(&bad_state_path).unwrap();
+        fs::write(&bad_state_path, "{ definitely-not-valid-json").unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        let registry = CollectionRegistry::load(repo.path()).unwrap();
+        assert!(registry.show("sq-fixtures").unwrap().embedding.is_none());
+        assert!(!bad_state_path.exists());
+        assert!(output.contains("Removed persisted state files:"));
+        assert!(output.contains("invalid persisted embedding state"));
+        assert!(!output.contains("Cleared registry embedding summaries:"));
+    }
+
+    #[test]
     fn cleanup_json_dry_run_reports_pending_repairs_and_removals() {
         let repo = tempdir().unwrap();
         fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();

@@ -2,12 +2,15 @@
 
 ## NOW
 1. **Keep the newly green routed-`query` baseline honest while widening `query` and `cleanup` guardrails**
+   - Fresh 2026-04-13 15:20 UTC builder follow-through widened the real `cleanup` guardrail slice again instead of only keeping the earlier safety cases green: `crates/smart-query-cli/src/cleanup.rs` now also locks apply-time partial-failure and recovery behavior through `cleanup_apply_clears_registry_even_when_state_file_removal_fails` and `cleanup_apply_recovers_after_partial_failure_leaves_unreferenced_state`.
+   - That new evidence makes the current sequencing explicit and reviewable: `apply_cleanup(...)` still clears the registry summary before persisted-state deletion failures bubble up, and a later `cleanup --apply` run can recover by removing the leftover now-unreferenced invalid state artifact.
+   - Focused verification for the current edited tree is green: `cargo fmt --all --check`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli query_ -- --nocapture` all passed, with the cleanup slice now reporting `10 passed; 0 failed` in the unit/help binary plus `2 passed; 0 failed` in the live-qmd cleanup checks, and the adjacent routed-query slice reporting `7 passed; 0 failed` plus `2 passed; 0 failed` in its live-qmd checks.
    - Fresh 2026-04-13 14:45 UTC builder follow-through widened the real `cleanup` guardrail slice instead of only restating it: `crates/smart-query-cli/src/cleanup.rs` now has focused coverage for collection-scoped repair without cross-collection damage, unreferenced state removal when a collection no longer has an embedding summary, invalid orphaned state-file removal, and JSON dry-run summary accounting.
    - Focused verification for that cleanup slice is green on the edited tree: `cargo fmt --all --check` and `cargo test -p smart-query-cli cleanup_ -- --nocapture` both passed, with the cleanup-focused unit/help slice reporting `8 passed; 0 failed`.
    - Fresh 2026-04-13 14:28 UTC testing/review follow-through reconciled the current host-local live-qmd score envelope instead of leaving the broader tree red: expanded-corpus `side by side parity`, `queries`, `cell wants`, and `corpus`, plus richer-full-output `path and line mapping`, now have refreshed explicit score tolerances in the live harness.
    - The same pass restored the full workspace rerun to green on the current tree: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `/usr/bin/time -p cargo test --workspace --quiet`, `make bench BENCH_FILTER=fixture_searches/lexical_search/trust`, and fresh qmd/smart-query root/query/cleanup help captures all succeeded.
    - The current verified baseline is now **295 passing tests overall** (`86` CLI/unit, `166` live qmd side-by-side, `43` core).
-   - Next follow-through: keep the score-tolerance evidence explicit and stable, keep the new cleanup guardrails green, and spend the next quality work on broader routed-`query` coverage plus remaining cleanup no-op / partial-failure / recovery evidence instead of more blind score churn.
+   - Next follow-through: keep the score-tolerance evidence explicit and stable, keep the new cleanup guardrails green, and spend the next quality work on broader routed-`query` coverage plus remaining cleanup no-op / stale-state / reporting evidence instead of more blind score churn.
 
 2. **Keep `query`, `cleanup`, and `status` honesty aligned with the real command surface**
    - `cleanup` is now a real lifecycle repair/remove command, not a stub, and durable docs/state/logs should keep treating both `cleanup` and `query` as implemented but intentionally narrow.
@@ -22,8 +25,8 @@
 
 4. **Broaden `cleanup` lifecycle guardrail coverage now that the command is real**
    - Keep `cleanup` safety guarantees, dry-run behavior, reporting, and failure handling explicit in tests and docs instead of letting the code outrun the durable memory.
-   - The newly landed coverage now locks collection-scoped repair behavior, summary-less unreferenced state cleanup, invalid orphaned state-file cleanup, and JSON dry-run summary counts.
-   - Next coverage to add or widen is no-op, partial-cleanup, stale-state, and recovery/reporting behavior against registry metadata plus stored embedding artifacts.
+   - The newly landed coverage now locks collection-scoped repair behavior, summary-less unreferenced state cleanup, invalid orphaned state-file cleanup, JSON dry-run summary counts, apply-time partial-failure when persisted-state deletion fails, and recovery from leftover unreferenced invalid state on a later apply run.
+   - Next coverage to add or widen is no-op, stale-state, and reporting behavior against registry metadata plus stored embedding artifacts.
    - Keep this safety-first, do not let it drift into an underspecified destructive convenience command.
 
 5. **Broaden `search` parity evidence from the freshly re-baselined live-qmd baseline**
