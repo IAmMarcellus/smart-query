@@ -140,6 +140,7 @@ pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
         },
         implemented_commands: vec![
             "search",
+            "vsearch",
             "get",
             "multi-get",
             "collection",
@@ -148,7 +149,7 @@ pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
             "update",
             "embed",
         ],
-        scaffold_commands: vec!["query", "vsearch", "cleanup"],
+        scaffold_commands: vec!["query", "cleanup"],
         registered_collections,
     };
 

@@ -59,6 +59,12 @@
 - Auto-refresh would hide extra compute/provider work behind a metadata-oriented lifecycle command, while leaving stale summaries in place would misstate the registry state after refresh.
 - The chosen lifecycle rule is therefore: top-level `update` clears persisted embedding summaries when freshness is no longer `Current`, then reports that invalidation and tells the user to rerun `smart-query embed -c <collection>`.
 
+## 2026-04-13 — The first real `vsearch` contract should be collection-scoped persisted-state retrieval, not a broader hybrid promise
+- `vsearch` now exists to consume the deterministic persisted embedding slice, not to invent a second vector/index contract before real hybrid retrieval, reranking, or richer backends exist.
+- The authoritative inputs are the registry embedding summary plus the persisted state file, and both must carry source snapshots that match the current live collection snapshot.
+- When those snapshots are missing, stale, or orphaned, `vsearch` should fail with explicit rerun guidance (`smart-query embed -c <collection>`) instead of silently trusting old vectors or widening into a hidden fallback path.
+- The CLI contract should stay honest too: `vsearch` requires `-c/--collection`, does not advertise unsupported `--corpus-root`, and may accept compatibility shims like `-C/--candidate-limit` / `--no-rerank` / `--explain` only as explicit no-op placeholders until richer retrieval behavior is real.
+
 ## 2026-04-10 — `get` defaults to qmd-like plain-text output, with `--json` opt-in
 - The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.

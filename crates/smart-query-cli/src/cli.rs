@@ -40,7 +40,7 @@ pub(crate) struct Cli {
 pub(crate) enum Commands {
     Query(SearchArgs),
     Search(SearchArgs),
-    Vsearch(SearchArgs),
+    Vsearch(VsearchArgs),
     Get(GetArgs),
     MultiGet(MultiGetArgs),
     Collection {
@@ -151,6 +151,90 @@ pub(crate) struct SearchArgs {
 }
 
 #[derive(Debug, Args)]
+pub(crate) struct VsearchArgs {
+    pub(crate) query: String,
+    #[arg(
+        short = 'n',
+        long,
+        conflicts_with = "all",
+        help = "Max vector hits (default 5, or 20 with --json/--files to match qmd-like structured output defaults)."
+    )]
+    pub(crate) limit: Option<usize>,
+    #[arg(
+        long,
+        help = "Return all vector hits instead of the qmd-like default limit."
+    )]
+    pub(crate) all: bool,
+    #[arg(
+        long,
+        help = "Filter out vector hits whose similarity score falls below this threshold."
+    )]
+    pub(crate) min_score: Option<f32>,
+    #[arg(
+        long,
+        help = "Use qmd's observed full-output contract on the covered subset: structured formats render full document bodies, while the current human renderer keeps qmd-like snippet blocks."
+    )]
+    pub(crate) full: bool,
+    #[arg(
+        short = 'C',
+        long,
+        help = "Compatibility shim for qmd candidate-limit. Accepted now, but ignored until hybrid reranking lands."
+    )]
+    pub(crate) candidate_limit: Option<usize>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd no-rerank. Accepted now, but the current vector path has no reranker."
+    )]
+    pub(crate) no_rerank: bool,
+    #[arg(
+        long,
+        help = "Prefix search snippets with qmd-like 1-based snippet line numbers."
+    )]
+    pub(crate) line_numbers: bool,
+    #[arg(
+        long,
+        help = "Accept qmd's explain flag. The current vector slice preserves the normal output contract while richer retrieval traces remain future work."
+    )]
+    pub(crate) explain: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["files", "csv", "md", "xml"],
+        help = "Emit structured JSON search output instead of the default human-readable result blocks."
+    )]
+    pub(crate) json: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "csv", "md", "xml"],
+        help = "Emit qmd-style CSV-like file rows instead of the default human-readable result blocks."
+    )]
+    pub(crate) files: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "files", "md", "xml"],
+        help = "Emit qmd-like CSV search rows with docid, score, file, title, context, line, and snippet columns."
+    )]
+    pub(crate) csv: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "files", "csv", "xml"],
+        help = "Emit qmd-like Markdown search blocks instead of the default human-readable result blocks."
+    )]
+    pub(crate) md: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["json", "files", "csv", "md"],
+        help = "Emit qmd-like XML search output instead of the default human-readable result blocks."
+    )]
+    pub(crate) xml: bool,
+    #[arg(
+        short = 'c',
+        long,
+        help = "Search one registered collection because persisted embeddings are collection-scoped."
+    )]
+    pub(crate) collection: String,
+}
+
+#[derive(Debug, Args)]
 pub(crate) struct EmbedArgs {
     #[arg(
         short = 'c',
@@ -185,6 +269,41 @@ pub(crate) struct EmbedArgs {
 }
 
 impl SearchArgs {
+    pub(crate) fn output_format(&self) -> SearchOutputFormat {
+        if self.json {
+            SearchOutputFormat::Json
+        } else if self.files {
+            SearchOutputFormat::Files
+        } else if self.csv {
+            SearchOutputFormat::Csv
+        } else if self.md {
+            SearchOutputFormat::Markdown
+        } else if self.xml {
+            SearchOutputFormat::Xml
+        } else {
+            SearchOutputFormat::Human
+        }
+    }
+
+    pub(crate) fn resolved_limit(&self) -> usize {
+        if self.all {
+            usize::MAX
+        } else {
+            self.limit.unwrap_or(
+                if matches!(
+                    self.output_format(),
+                    SearchOutputFormat::Json | SearchOutputFormat::Files
+                ) {
+                    DEFAULT_JSON_SEARCH_LIMIT
+                } else {
+                    DEFAULT_SEARCH_LIMIT
+                },
+            )
+        }
+    }
+}
+
+impl VsearchArgs {
     pub(crate) fn output_format(&self) -> SearchOutputFormat {
         if self.json {
             SearchOutputFormat::Json

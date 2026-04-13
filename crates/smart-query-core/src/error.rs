@@ -52,9 +52,7 @@ pub enum SmartQueryError {
     UnsupportedEmbeddingProvider { provider: String, model: String },
     #[error("embedding dimensions must be greater than zero, got {dimensions}")]
     InvalidEmbeddingDimensions { dimensions: usize },
-    #[error(
-        "search mode `{mode}` is not supported by lexical search; only `search` is implemented"
-    )]
+    #[error("search mode `{mode}` is not supported by this retrieval path")]
     UnsupportedSearchMode { mode: String },
 }
 

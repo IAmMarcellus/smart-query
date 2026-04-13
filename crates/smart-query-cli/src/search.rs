@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use smart_query_core::{HitDisplayAnchor, RawHit, TextDocument, is_search_filler_term};
+use smart_query_core::{HitDisplayAnchor, HitSource, RawHit, TextDocument, is_search_filler_term};
 
 pub(crate) use smart_query_core::canonicalize_search_term;
 
@@ -215,7 +215,12 @@ pub(crate) fn build_search_hit_output(
     } else {
         String::new()
     };
-    let qmd_score = estimate_search_score(query, documents, document, hit.source.start_line);
+    let qmd_score = match hit.hit_source {
+        HitSource::Lexical => {
+            estimate_search_score(query, documents, document, hit.source.start_line)
+        }
+        HitSource::Vector | HitSource::Hybrid => hit.score,
+    };
     let score_percent = score_percent_from_score(qmd_score);
     let raw_score = hit.score;
 

@@ -1,37 +1,35 @@
 # Prioritized TODO
 
 ## NOW
-1. **Harden the newly landed `embed` slice and carry it into the lifecycle path**
-   - The first real persisted embedding vertical slice now exists: `smart-query embed` builds deterministic full-document `local-hash` / `hash-terms-v1` vectors, stores them under `state/embeddings/<collection>.json`, records per-collection embedding metadata in `state/collections.json`, and surfaces that state through `status`.
-   - Fresh 2026-04-13 08:05 UTC testing/review follow-through fixed a real CLI-contract bug in that slice: `embed --help` no longer advertises unsupported `--corpus-root` input, now requires `-c/--collection` up front, and now exposes qmd-like `-f/--force`. Keep future lifecycle work from widening the advertised surface ahead of the real runtime contract again.
-   - Fresh 2026-04-13 08:34 UTC builder/testing follow-through hardened the lifecycle seam instead of leaving freshness implied: embedding summaries now persist a source snapshot beside the vector metadata, and both `status` and `update` now report `current for latest snapshot`, `stale vs latest snapshot`, or `freshness unknown` instead of pretending pre-refresh embeddings are still current after `update` changes a collection snapshot.
-   - Fresh 2026-04-13 09:29 UTC builder follow-through carried that lifecycle seam into top-level refresh semantics: `CollectionRegistry::refresh` now auto-invalidates persisted embedding summaries whenever the refreshed collection snapshot no longer matches the stored embedding snapshot, and CLI `update` reports the invalidation transition instead of only restating the final freshness state.
-   - Remaining follow-through: define what `cleanup` is allowed to remove or repair now that `update` invalidates stale embedding state automatically, keep rerun guidance explicit (`smart-query embed -c <collection>`), and avoid widening the contract ahead of a real `vsearch` consumer.
-   - Keep the storage contract explicit and deterministic before layering more retrieval behavior on top.
+1. **Finish the persisted `embed` / `vsearch` lifecycle and define `cleanup`**
+   - The first real persisted embedding vertical slice now exists and now has a real retrieval consumer: `smart-query embed` builds deterministic full-document `local-hash` / `hash-terms-v1` vectors under `state/embeddings/<collection>.json`, and fresh 2026-04-13 11:20 UTC builder/testing follow-through wired `smart-query vsearch` to that stored state instead of leaving the command scaffold-only.
+   - The current `vsearch` contract is intentionally narrow and explicit: it requires `-c/--collection`, treats the registry embedding summary as authoritative, requires both the registry summary and persisted state to carry source snapshots, rejects stale or orphaned state, and tells the user to rerun `smart-query embed -c <collection>` instead of guessing.
+   - Fresh same-pass CLI honesty follow-through also removed stale shared-search help drift: `vsearch --help` now requires `--collection <COLLECTION>` up front and no longer advertises unsupported `--corpus-root` input.
+   - Fresh 2026-04-13 09:29 UTC builder follow-through still defines the surrounding lifecycle rule: `CollectionRegistry::refresh` auto-invalidates persisted embedding summaries whenever the refreshed collection snapshot no longer matches the stored embedding snapshot, and CLI `update` reports the invalidation transition instead of only restating the final freshness state.
+   - Remaining follow-through: define what `cleanup` is allowed to remove or repair now that `update` invalidates stale embedding state automatically and `vsearch` only consumes current persisted state.
+   - Keep the storage contract explicit and deterministic before layering chunking, hybrid retrieval, or broader model/device claims on top.
 
-2. **Implement `vsearch` on top of the new persisted embedding/vector layer**
-   - Define the runnable `vsearch` contract now that a real persisted embedding path exists instead of letting it remain an advertised future mode.
-   - Build vector retrieval over `state/embeddings/<collection>.json` or the next compatible evolved storage shape, without throwing away the new persisted-state contract.
-   - Decide and document candidate merge/ranking behavior relative to lexical retrieval.
-   - Add end-to-end tests for hit ordering, empty-index behavior, missing-embedding behavior, and mixed-corpus retrieval cases.
-   - Keep `UnsupportedSearchMode` or equivalent safeguards until the real path is live.
-
-3. **Implement `query` as a real retrieval mode, not a lexical alias**
-   - Define what `query` means semantically relative to current `search`, including retrieval, ranking, and response contract.
+2. **Implement `query` as a real retrieval mode, not a lexical alias**
+   - Define what `query` means semantically relative to current `search` and the new vector-only `vsearch`, including retrieval, ranking, and response contract.
    - Decide whether `query` is lexical-only first, hybrid first, or a routed front door over multiple retrieval strategies.
    - Implement the command surface and backing retrieval path explicitly rather than silently falling through to current lexical search.
    - Add contract tests that make its behavior distinguishable, reviewable, and honest.
    - Keep help text and docs explicit until the implementation is real.
 
+3. **Broaden non-search and vector guardrail evidence from the new persisted-state `vsearch` slice**
+   - Keep or widen tests for missing `-c/--collection`, missing registry embedding summary, missing persisted state file, missing source snapshots, stale summary/state versus the live corpus snapshot, and vector-hit ordering / rendering behavior.
+   - Keep the current vector slice honest: document-level full-document embeddings, existing search renderers/output formats, placeholder `candidate-limit` / `no-rerank` / `explain` acceptance only, and no premature hybrid or reranker claims.
+   - Re-run focused `vsearch` smoke/help checks whenever the contract shifts so help text does not outrun behavior again.
+
 4. **Implement `cleanup` with explicit safety and lifecycle rules**
    - Define exactly what state `cleanup` is allowed to remove or repair.
    - Specify safety guarantees, dry-run behavior, reporting, and failure handling before wiring destructive paths.
-   - Implement cleanup behavior against registry metadata, stored artifacts, and future embedding/vector state without risking silent data loss.
+   - Implement cleanup behavior against registry metadata, stored artifacts, and the now-real persisted embedding/vector state without risking silent data loss.
    - Add tests for no-op, partial-cleanup, stale-state, and recovery/reporting paths.
-   - Keep this safety-first; do not ship it as an underspecified destructive convenience command.
+   - Keep this safety-first, do not ship it as an underspecified destructive convenience command.
 
 5. **Broaden `search` parity evidence from the freshly re-baselined live-qmd baseline**
-   - Fresh 2026-04-13 08:34 UTC post-lifecycle verification on the current tree kept the whole baseline green after the embed freshness follow-through: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace --quiet` all completed successfully. The current verified workspace baseline is now **278 tests overall** (`73` CLI/unit, `166` live qmd side-by-side, `39` core), which supersedes the earlier `275`-test checkpoint on this tree.
+   - Fresh 2026-04-13 11:20 UTC post-`vsearch` verification on the current tree kept the whole baseline green after the persisted-state vector follow-through: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --quiet`, and `cargo run -q -p smart-query-cli -- vsearch --help` all completed successfully. The current verified workspace baseline is now **286 tests overall** (`77` CLI/unit, `166` live qmd side-by-side, `43` core), which supersedes the earlier `278`-test checkpoint on this tree.
    - Fresh 08:05 UTC benchmark evidence also keeps the watchlist unresolved instead of prematurely closed: the isolated lexical `trust` rerun still reported `Performance has regressed.` at about **+2.21%** time, so `make bench-watch` remains a repeat-measurement/noise-check tool rather than proof the benchmark story is settled.
    - Fresh 2026-04-13 05:35 UTC testing/review verification completed the combined rerun instead of leaving the wider live-qmd inventory pending: `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` stayed green, `make test-qmd-search` finished at `119 passed; 0 failed` in `362.49s`, `make test-qmd-multi-get` finished at `44 passed; 0 failed` in `86.19s`, `cargo test --workspace --quiet` finished at **267 tests overall** (`68` CLI/unit, `166` live qmd side-by-side, `33` core) with the live-qmd slice at `447.97s`, and `make bench` completed in `3m28.092s`.
    - Fresh 2026-04-13 06:28 UTC builder follow-through finished the benchmark-watch plumbing instead of leaving those regressions as one-off console output: `Makefile` now exposes single-filter `BENCH_FILTER`-driven `make bench` plus sequential `make bench-watch` over `BENCH_WATCH_FILTERS`, because Criterion 0.5 on this host rejects a multi-positional-filter invocation for the watchlist.

@@ -19,7 +19,7 @@ pub use crate::embedding::{
     EMBEDDING_CHUNKING_STRATEGY, EMBEDDING_STATE_DIR, EMBEDDING_STATE_VERSION, EmbeddedChunk,
     EmbeddedDocument, EmbeddingBuildOptions, EmbeddingRunReport, EmbeddingSourceSnapshot,
     compare_embedding_summary_to_scan, embed_collection, embedding_state_path,
-    load_collection_embedding_state,
+    load_collection_embedding_state, vector_search,
 };
 pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{

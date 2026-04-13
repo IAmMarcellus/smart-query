@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    CollectionRegistry, CollectionScanSummary, Result, SmartQueryError, TextDocument,
-    canonicalize_search_term, load_text_documents_matching, qmd_glob_matches,
+    CollectionRegistry, CollectionScanSummary, HitDisplayAnchor, HitSource, RawHit, Result,
+    SearchMode, SearchRequest, SmartQueryError, TextDocument, canonicalize_search_term,
+    load_text_documents_matching, qmd_glob_matches,
 };
 
 pub const EMBEDDING_STATE_VERSION: u32 = 1;
@@ -296,6 +297,64 @@ pub fn compare_embedding_summary_to_scan(
         })
 }
 
+pub fn vector_search(
+    documents: &[TextDocument],
+    state: &CollectionEmbeddingState,
+    request: &SearchRequest,
+) -> Result<Vec<RawHit>> {
+    if !matches!(request.mode, SearchMode::Vsearch) {
+        return Err(SmartQueryError::UnsupportedSearchMode {
+            mode: request.mode.as_str().to_owned(),
+        });
+    }
+
+    if request.limit == 0 || documents.is_empty() || state.documents.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let query_terms = tokenize_embedding_terms(&request.query);
+    if query_terms.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let query_vector = embed_terms(&query_terms, state.dimensions);
+    let documents_by_path = documents
+        .iter()
+        .map(|document| (document.collection_path().to_path_buf(), document))
+        .collect::<BTreeMap<_, _>>();
+    let mut hits = Vec::new();
+
+    for embedded_document in &state.documents {
+        let Some(document) = documents_by_path.get(&embedded_document.path).copied() else {
+            continue;
+        };
+
+        let Some((score, line_number, display_anchor)) = best_vector_hit(
+            document,
+            embedded_document,
+            &query_terms,
+            &query_vector,
+            state.dimensions,
+        )?
+        else {
+            continue;
+        };
+
+        hits.push(RawHit::from_document_with_anchor(
+            document,
+            line_number,
+            line_number,
+            score,
+            HitSource::Vector,
+            display_anchor,
+        )?);
+    }
+
+    hits.sort_by(compare_vector_hits);
+    hits.truncate(request.limit);
+    Ok(hits)
+}
+
 fn save_collection_embedding_state(
     path: impl AsRef<Path>,
     state: &CollectionEmbeddingState,
@@ -318,6 +377,112 @@ fn save_collection_embedding_state(
         path: path.to_path_buf(),
         source,
     })
+}
+
+fn best_vector_hit(
+    document: &TextDocument,
+    embedded_document: &EmbeddedDocument,
+    query_terms: &[String],
+    query_vector: &[f32],
+    dimensions: usize,
+) -> Result<Option<(f32, usize, HitDisplayAnchor)>> {
+    let score = embedded_document
+        .chunks
+        .iter()
+        .filter(|chunk| chunk.vector.len() == dimensions)
+        .map(|chunk| dot_product(query_vector, &chunk.vector))
+        .max_by(|left, right| left.total_cmp(right));
+    let Some(score) = score else {
+        return Ok(None);
+    };
+    if score <= 0.0 {
+        return Ok(None);
+    }
+
+    if let Some(line_number) = best_vector_anchor_line(document, query_terms)? {
+        return Ok(Some((score, line_number, HitDisplayAnchor::MatchedLine)));
+    }
+
+    let line_number = document_body_start_line(document)?;
+    let display_anchor = if line_number == 1 {
+        HitDisplayAnchor::DocumentStart
+    } else {
+        HitDisplayAnchor::BodyStart
+    };
+
+    Ok(Some((score, line_number, display_anchor)))
+}
+
+fn best_vector_anchor_line(
+    document: &TextDocument,
+    query_terms: &[String],
+) -> Result<Option<usize>> {
+    let mut best_line = None;
+    let mut best_score = 0usize;
+
+    for line_number in 1..=document.line_count() {
+        let line_terms = tokenize_embedding_terms(&document.line_text(line_number)?);
+        if line_terms.is_empty() {
+            continue;
+        }
+
+        let line_terms = line_terms
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>();
+        let score = query_terms
+            .iter()
+            .filter(|term| line_terms.contains(term.as_str()))
+            .count();
+
+        if score > best_score {
+            best_score = score;
+            best_line = Some(line_number);
+        }
+    }
+
+    if best_score == 0 {
+        Ok(None)
+    } else {
+        Ok(best_line)
+    }
+}
+
+fn document_body_start_line(document: &TextDocument) -> Result<usize> {
+    let first_line = document.line_text(1)?;
+    let search_start = if first_line.trim_start().starts_with('#') {
+        2
+    } else {
+        1
+    };
+
+    for line_number in search_start..=document.line_count() {
+        if !document.line_text(line_number)?.trim().is_empty() {
+            return Ok(line_number);
+        }
+    }
+
+    Ok(1)
+}
+
+fn compare_vector_hits(left: &RawHit, right: &RawHit) -> std::cmp::Ordering {
+    right
+        .score
+        .total_cmp(&left.score)
+        .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+        .then_with(|| {
+            vector_path_depth(&left.source.path).cmp(&vector_path_depth(&right.source.path))
+        })
+        .then_with(|| left.source.path.cmp(&right.source.path))
+}
+
+fn vector_path_depth(path: &str) -> usize {
+    path.split('/')
+        .filter(|segment| !segment.is_empty())
+        .count()
+}
+
+fn dot_product(left: &[f32], right: &[f32]) -> f32 {
+    left.iter().zip(right).map(|(a, b)| a * b).sum()
 }
 
 fn build_embedding_source_snapshot(
@@ -542,9 +707,12 @@ mod tests {
 
     use super::{
         CollectionEmbeddingState, DEFAULT_EMBEDDING_DIMENSIONS, EmbeddingBuildOptions,
-        embed_collection, embedding_state_path, load_collection_embedding_state,
+        embed_collection, embedding_state_path, load_collection_embedding_state, vector_search,
     };
-    use crate::{CollectionRegistry, SmartQueryError};
+    use crate::{
+        CollectionRegistry, HitDisplayAnchor, HitSource, SearchMode, SearchRequest,
+        SmartQueryError, load_text_documents,
+    };
 
     fn create_fixture_repo() -> tempfile::TempDir {
         let repo = tempdir().unwrap();
@@ -728,5 +896,62 @@ mod tests {
             error,
             SmartQueryError::UnsupportedEmbeddingProvider { provider, .. } if provider == "missing"
         ));
+    }
+
+    #[test]
+    fn vector_search_ranks_documents_from_persisted_embeddings() {
+        let repo = create_fixture_repo();
+        embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+        let documents =
+            load_text_documents(repo.path().join("fixtures/corpus"), repo.path()).unwrap();
+        let state =
+            load_collection_embedding_state(embedding_state_path(repo.path(), "sq-fixtures"))
+                .unwrap()
+                .unwrap();
+
+        let hits = vector_search(
+            &documents,
+            &state,
+            &SearchRequest::new(SearchMode::Vsearch, "registry trust release").with_limit(2),
+        )
+        .unwrap();
+
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].hit_source, HitSource::Vector);
+        assert_eq!(hits[0].display_anchor, HitDisplayAnchor::MatchedLine);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/alpha.md");
+        assert_eq!(hits[0].source.start_line, 2);
+        assert_eq!(hits[1].source.path, "fixtures/corpus/beta.md");
+        assert!(hits[0].score > hits[1].score);
+    }
+
+    #[test]
+    fn vector_search_returns_no_hits_for_empty_embedding_state() {
+        let repo = create_fixture_repo();
+        let documents =
+            load_text_documents(repo.path().join("fixtures/corpus"), repo.path()).unwrap();
+
+        let hits = vector_search(
+            &documents,
+            &CollectionEmbeddingState {
+                version: 1,
+                collection: "sq-fixtures".to_owned(),
+                provider: "local-hash".to_owned(),
+                model: "hash-terms-v1".to_owned(),
+                dimensions: DEFAULT_EMBEDDING_DIMENSIONS,
+                chunking_strategy: "full-document-v1".to_owned(),
+                source_root: "fixtures/corpus".into(),
+                display_root: ".".into(),
+                glob: "*.md".to_owned(),
+                built_at_unix_seconds: 0,
+                source_snapshot: None,
+                documents: Vec::new(),
+            },
+            &SearchRequest::new(SearchMode::Vsearch, "registry trust").with_limit(5),
+        )
+        .unwrap();
+
+        assert!(hits.is_empty());
     }
 }

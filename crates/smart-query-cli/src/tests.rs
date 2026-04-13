@@ -5,12 +5,13 @@ use tempfile::tempdir;
 
 use smart_query_core::{
     CollectionEmbeddingSummary, CollectionFileFreshness, CollectionFileFreshnessState,
-    CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionScanSummary,
-    DEFAULT_SEARCH_LIMIT, DocumentSlice, EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource,
-    ParsedTargetReference, RawHit, SourceRange, TextDocument,
+    CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionRegistry,
+    CollectionScanSummary, DEFAULT_SEARCH_LIMIT, DocumentSlice, EmbeddingBuildOptions,
+    EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, ParsedTargetReference, RawHit,
+    SourceRange, TextDocument, embed_collection,
 };
 
-use super::SearchHitOutput;
+use super::VsearchArgs;
 use super::cli::{
     Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT, DEFAULT_MULTI_GET_MAX_BYTES,
     MultiGetOutputFormat, SearchOutputFormat,
@@ -38,6 +39,7 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
+use super::{SearchHitOutput, render_vsearch_from};
 
 #[test]
 fn search_help_documents_shared_corpus_flags() {
@@ -75,6 +77,118 @@ fn embed_help_requires_registered_collection_and_omits_corpus_root() {
         .expect_err("embed should require an explicit collection");
     let rendered = error.to_string();
     assert!(rendered.contains("--collection <COLLECTION>"));
+}
+
+#[test]
+fn vsearch_help_requires_registered_collection_and_omits_corpus_root() {
+    let mut command = Cli::command();
+    let vsearch = command
+        .find_subcommand_mut("vsearch")
+        .expect("vsearch subcommand should exist");
+    let mut help = Vec::new();
+    vsearch
+        .write_long_help(&mut help)
+        .expect("vsearch help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("Search one registered collection"));
+    assert!(!help.contains("--corpus-root"));
+
+    let error = Cli::try_parse_from(["smart-query", "vsearch", "trustworthy retrieval"])
+        .expect_err("vsearch should require an explicit collection");
+    let rendered = error.to_string();
+    assert!(rendered.contains("--collection <COLLECTION>"));
+}
+
+#[test]
+fn vsearch_requires_current_collection_embeddings() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    let error = render_vsearch_from(
+        repo.path(),
+        VsearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: None,
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            collection: "sq-fixtures".to_owned(),
+        },
+    )
+    .unwrap_err();
+
+    assert!(error.contains("smart-query embed -c sq-fixtures"));
+}
+
+#[test]
+fn vsearch_renders_vector_hits_from_persisted_state() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\nregistry health snapshot\ntrust line mapping\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\nrelease checklist\nvector retrieval remains future work\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_vsearch_from(
+        repo.path(),
+        VsearchArgs {
+            query: "registry trust release".to_owned(),
+            limit: Some(2),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            collection: "sq-fixtures".to_owned(),
+        },
+    )
+    .unwrap();
+
+    assert!(output.contains("\"hit_source\": \"Vector\""));
+    assert!(output.contains("qmd://sq-fixtures/alpha.md"));
+    assert!(output.contains("qmd://sq-fixtures/beta.md"));
 }
 
 #[test]
@@ -2274,6 +2388,7 @@ fn status_output_defaults_to_human_summary() {
                 },
                 implemented_commands: vec![
                     "search",
+                    "vsearch",
                     "get",
                     "multi-get",
                     "collection",
@@ -2282,7 +2397,7 @@ fn status_output_defaults_to_human_summary() {
                     "update",
                     "embed",
                 ],
-                scaffold_commands: vec!["query", "vsearch", "cleanup"],
+                scaffold_commands: vec!["query", "cleanup"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -2395,6 +2510,7 @@ fn status_output_supports_explicit_json() {
                 },
                 implemented_commands: vec![
                     "search",
+                    "vsearch",
                     "get",
                     "multi-get",
                     "collection",
@@ -2403,7 +2519,7 @@ fn status_output_supports_explicit_json() {
                     "update",
                     "embed",
                 ],
-                scaffold_commands: vec!["query", "vsearch", "cleanup"],
+                scaffold_commands: vec!["query", "cleanup"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -2511,6 +2627,7 @@ fn status_output_can_surface_snapshot_freshness_summary() {
                 },
                 implemented_commands: vec![
                     "search",
+                    "vsearch",
                     "get",
                     "multi-get",
                     "collection",
@@ -2519,7 +2636,7 @@ fn status_output_can_surface_snapshot_freshness_summary() {
                     "update",
                     "embed",
                 ],
-                scaffold_commands: vec!["query", "vsearch", "cleanup"],
+                scaffold_commands: vec!["query", "cleanup"],
                 registered_collections: vec![StatusCollection {
                     name: "sq-fixtures".to_owned(),
                     root: Path::new("fixtures/corpus").to_path_buf(),
@@ -2617,6 +2734,7 @@ fn status_output_can_surface_live_freshness_check_failures() {
                 },
                 implemented_commands: vec![
                     "search",
+                    "vsearch",
                     "get",
                     "multi-get",
                     "collection",
@@ -2625,7 +2743,7 @@ fn status_output_can_surface_live_freshness_check_failures() {
                     "update",
                     "embed",
                 ],
-                scaffold_commands: vec!["query", "vsearch", "cleanup"],
+                scaffold_commands: vec!["query", "cleanup"],
                 registered_collections: vec![StatusCollection {
                     name: "broken-fixtures".to_owned(),
                     root: Path::new("fixtures/missing").to_path_buf(),
