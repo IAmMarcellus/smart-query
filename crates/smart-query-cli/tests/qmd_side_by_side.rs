@@ -1216,6 +1216,84 @@ fn multi_get_single_wildcard_directory_glob_outputs_match_live_qmd_contracts() -
 }
 
 #[test]
+fn vsearch_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let smart_query_output = run_smart_query(repo_root.as_path(), &["vsearch", "--help"])?;
+    let qmd_output = run_qmd(repo_root.as_path(), &["vsearch", "--help"])?;
+
+    assert!(
+        smart_query_output.contains("Persisted-state vector search for one registered collection")
+    );
+    assert!(smart_query_output.contains("--collection <COLLECTION>"));
+    assert!(smart_query_output.contains("--json"));
+    assert!(!smart_query_output.contains("--corpus-root"));
+
+    assert!(qmd_output.contains("qmd vsearch <query>"));
+    assert!(qmd_output.contains("--json"));
+    assert!(qmd_output.contains("--collection <name>"));
+
+    Ok(())
+}
+
+#[test]
+fn vsearch_json_runtime_contract_stays_collection_scoped() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["vsearch", query, &harness.collection_name, "--json"],
+    )?;
+
+    let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+    let qmd = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+    assert!(
+        !smart_query.is_empty(),
+        "smart-query vsearch should return at least one hit"
+    );
+    assert!(
+        smart_query.iter().all(|hit| hit
+            .path
+            .contains(&format!("qmd://{}/", harness.collection_name))),
+        "smart-query vsearch should stay collection-scoped"
+    );
+    assert!(
+        !qmd.is_empty(),
+        "live qmd vsearch should return some hits on this host after embedding"
+    );
+    assert!(
+        qmd_output.starts_with('[') && qmd_output.ends_with(']'),
+        "live qmd vsearch should emit json output"
+    );
+
+    Ok(())
+}
+
+#[test]
 fn status_matches_live_qmd_section_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -4913,6 +4991,13 @@ fn prepare_qmd_collection(harness: &HarnessWorkspace) -> Result<(), String> {
         ],
     )?;
     run_qmd_harness(harness, &["update", &harness.collection_name])?;
+    Ok(())
+}
+
+fn prepare_qmd_collection_with_embeddings(harness: &HarnessWorkspace) -> Result<(), String> {
+    prepare_qmd_collection(harness)?;
+    run_qmd_harness(harness, &["embed", "-c", &harness.collection_name])?;
+    run_smart_query(harness.path(), &["embed", "-c", &harness.collection_name])?;
     Ok(())
 }
 
