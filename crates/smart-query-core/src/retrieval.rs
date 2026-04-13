@@ -12,7 +12,7 @@ pub struct CorpusStats {
 }
 
 pub fn lexical_search(documents: &[TextDocument], request: &SearchRequest) -> Result<Vec<RawHit>> {
-    if request.mode != SearchMode::Search {
+    if !matches!(request.mode, SearchMode::Search | SearchMode::Query) {
         return Err(SmartQueryError::UnsupportedSearchMode {
             mode: request.mode.as_str().to_owned(),
         });
@@ -533,7 +533,7 @@ mod tests {
         canonicalize_search_term, corpus_stats, get_slice, lexical_search, list_collection_paths,
         list_document_paths,
     };
-    use crate::{SearchMode, SearchRequest, SmartQueryError, load_text_documents};
+    use crate::{SearchMode, SearchRequest, load_text_documents};
 
     #[derive(Debug, Deserialize)]
     struct SmokeQueryFixture {
@@ -953,16 +953,15 @@ mod tests {
     fn lexical_search_rejects_non_search_modes() {
         let documents = fixture_documents();
 
-        let error = lexical_search(
+        let hits = lexical_search(
             &documents,
             &SearchRequest::new(SearchMode::Query, "trust").with_limit(3),
         )
-        .unwrap_err();
+        .unwrap();
 
-        assert!(matches!(
-            error,
-            SmartQueryError::UnsupportedSearchMode { mode } if mode == "query"
-        ));
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source.path, "fixtures/corpus/memory-notes.md");
+        assert_eq!(hits[0].source.start_line, 3);
     }
 
     fn fixture_documents() -> Vec<crate::TextDocument> {

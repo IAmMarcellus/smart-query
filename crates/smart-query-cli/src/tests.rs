@@ -56,6 +56,7 @@ fn search_help_documents_shared_corpus_flags() {
 #[test]
 fn search_cli_defaults_to_qmd_result_limit() {
     let cli = Cli::parse_from(["smart-query", "search", "trust"]);
+    let query_cli = Cli::parse_from(["smart-query", "query", "trust"]);
     let json_cli = Cli::parse_from(["smart-query", "search", "trust", "--json"]);
     let files_cli = Cli::parse_from(["smart-query", "search", "trust", "--files"]);
     let explicit_cli = Cli::parse_from(["smart-query", "search", "trust", "--json", "-n", "7"]);
@@ -68,6 +69,15 @@ fn search_cli_defaults_to_qmd_result_limit() {
             assert_eq!(args.resolved_limit(), 5);
         }
         command => panic!("expected search command, got {command:?}"),
+    }
+
+    match query_cli.command {
+        Commands::Query(args) => {
+            assert_eq!(args.limit, None);
+            assert_eq!(args.resolved_limit(), DEFAULT_SEARCH_LIMIT);
+            assert_eq!(args.resolved_limit(), 5);
+        }
+        command => panic!("expected query command, got {command:?}"),
     }
 
     match json_cli.command {
@@ -108,6 +118,33 @@ fn search_cli_defaults_to_qmd_result_limit() {
 }
 
 #[test]
+fn query_cli_accepts_search_compatibility_flags() {
+    let cli = Cli::parse_from([
+        "smart-query",
+        "query",
+        "trust",
+        "--min-score",
+        "0.88",
+        "-C",
+        "40",
+        "--no-rerank",
+        "--line-numbers",
+        "--explain",
+    ]);
+
+    match cli.command {
+        Commands::Query(args) => {
+            assert_eq!(args.min_score, Some(0.88));
+            assert_eq!(args.candidate_limit, Some(40));
+            assert!(args.no_rerank);
+            assert!(args.line_numbers);
+            assert!(args.explain);
+        }
+        command => panic!("expected query command, got {command:?}"),
+    }
+}
+
+#[test]
 fn search_cli_accepts_qmd_compatibility_flags() {
     let cli = Cli::parse_from([
         "smart-query",
@@ -131,6 +168,36 @@ fn search_cli_accepts_qmd_compatibility_flags() {
             assert!(args.explain);
         }
         command => panic!("expected search command, got {command:?}"),
+    }
+}
+
+#[test]
+fn query_output_format_matches_search_surface() {
+    let json_cli = Cli::parse_from(["smart-query", "query", "trust", "--json"]);
+    let files_cli = Cli::parse_from(["smart-query", "query", "trust", "--files"]);
+    let csv_cli = Cli::parse_from(["smart-query", "query", "trust", "--csv"]);
+    let md_cli = Cli::parse_from(["smart-query", "query", "trust", "--md"]);
+    let xml_cli = Cli::parse_from(["smart-query", "query", "trust", "--xml"]);
+
+    match json_cli.command {
+        Commands::Query(args) => assert_eq!(args.output_format(), SearchOutputFormat::Json),
+        command => panic!("expected query command, got {command:?}"),
+    }
+    match files_cli.command {
+        Commands::Query(args) => assert_eq!(args.output_format(), SearchOutputFormat::Files),
+        command => panic!("expected query command, got {command:?}"),
+    }
+    match csv_cli.command {
+        Commands::Query(args) => assert_eq!(args.output_format(), SearchOutputFormat::Csv),
+        command => panic!("expected query command, got {command:?}"),
+    }
+    match md_cli.command {
+        Commands::Query(args) => assert_eq!(args.output_format(), SearchOutputFormat::Markdown),
+        command => panic!("expected query command, got {command:?}"),
+    }
+    match xml_cli.command {
+        Commands::Query(args) => assert_eq!(args.output_format(), SearchOutputFormat::Xml),
+        command => panic!("expected query command, got {command:?}"),
     }
 }
 

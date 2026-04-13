@@ -43,12 +43,12 @@ fn main() -> ExitCode {
 
 fn run(command: Commands) -> Result<(), String> {
     match command {
+        Commands::Query(args) => run_query(args),
         Commands::Search(args) => run_search(args),
         Commands::Get(args) => run_get(args),
         Commands::MultiGet(args) => run_multi_get(args),
         Commands::Ls(args) => run_ls(args),
         Commands::Status(args) => run_status(args),
-        Commands::Query(_) => unimplemented_command("query"),
         Commands::Vsearch(_) => unimplemented_command("vsearch"),
         Commands::Collection { command } => run_collection(command),
         Commands::Update(args) => run_update(args),
@@ -57,7 +57,15 @@ fn run(command: Commands) -> Result<(), String> {
     }
 }
 
+fn run_query(args: SearchArgs) -> Result<(), String> {
+    run_search_mode(args, SearchMode::Query)
+}
+
 fn run_search(args: SearchArgs) -> Result<(), String> {
+    run_search_mode(args, SearchMode::Search)
+}
+
+fn run_search_mode(args: SearchArgs, mode: SearchMode) -> Result<(), String> {
     if let Some(min_score) = args.min_score {
         if !(0.0..=1.0).contains(&min_score) {
             return Err(format!(
@@ -79,7 +87,7 @@ fn run_search(args: SearchArgs) -> Result<(), String> {
     let _explain = args.explain;
     let hits = lexical_search(
         &loaded.documents,
-        &SearchRequest::new(SearchMode::Search, query.clone()).with_limit(lexical_limit),
+        &SearchRequest::new(mode, query.clone()).with_limit(lexical_limit),
     )
     .map_err(|error| error.to_string())?;
     let hits = hits
