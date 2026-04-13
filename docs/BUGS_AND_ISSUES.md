@@ -170,11 +170,11 @@
   - **Status**: watch
   - **Next action**: preserve the full serial gate, but start treating suite sharding or lighter developer-targeted rerun slices as a quality-of-life priority alongside the missing benchmark harness.
 
-- **Issue**: No project-native benchmark harness exists yet.
-  - **Impact**: smart-query cannot make evidence-backed performance or quality-throughput claims against qmd even though the comparison target already exposes `bench`.
-  - **Evidence**: Fresh 2026-04-13 02:19 UTC combined verification re-ran a repo scan for `benches` / `*bench*`, captured `qmd --help` plus `qmd search --help` / `qmd multi-get --help` / `qmd status --help` / `qmd bench --help`, and confirmed the repo still has no `benches/` tree or other in-repo benchmark harness while the current local qmd surface still exposes `bench` on this host.
-  - **Status**: open
-  - **Next action**: add at least one repeatable fixture-driven benchmark harness before claiming speed or retrieval-quality wins beyond correctness and compatibility gates.
+- **Issue**: qmd still exposes a broader `bench` CLI surface than smart-query.
+  - **Impact**: smart-query can now gather in-repo benchmark evidence, but it still cannot claim qmd-like CLI parity for `bench`, and the current benchmark corpus breadth is still narrower than the broader parity story.
+  - **Evidence**: Resolved the total-harness absence on 2026-04-13 02:46 UTC by adding `crates/smart-query-core/benches/fixture_retrieval.rs`, wiring Criterion through `crates/smart-query-core/Cargo.toml`, adding `make bench`, and successfully running `make bench` on this host. Local qmd still exposes CLI `bench`, while smart-query currently exposes the benchmark path through Cargo/Make rather than a qmd-like top-level command.
+  - **Status**: watch
+  - **Next action**: decide whether to add a qmd-like CLI `bench` surface or keep `cargo bench` / `make bench` as the sanctioned path, and broaden the benchmark corpus beyond the first fixture-backed harness before making strong speed claims.
 
 - **Issue**: The corpus loader still eagerly scans the filesystem on each command.
   - **Impact**: Larger corpora will still be slow, and unscoped loads remain more brittle than a real ingestion/index boundary.

@@ -8,6 +8,8 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-13
+- Fresh 2026-04-13 builder/testing follow-through at 02:46 UTC added a real in-repo benchmark harness: `crates/smart-query-core/benches/fixture_retrieval.rs` now benchmarks `load_text_documents` plus representative `lexical_search` queries across the fixture, expanded, nested-path, richer-full-output, and footnotey corpora; `crates/smart-query-core/Cargo.toml` now exposes the Criterion bench target; `Makefile` now provides `make bench`; and `make bench` succeeded on this host after the fresh `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace --quiet` rerun stayed green.
+- That 02:46 UTC follow-through narrows the parity boundary instead of removing it entirely: smart-query no longer lacks an in-repo benchmark harness, but local qmd still exposes a broader CLI `bench` surface and the new harness is still fixture-backed rather than a broad product benchmark story.
 - Fresh 2026-04-13 testing/review verification at 02:19 UTC re-ran the current full Rust gate on the post-footnotey working tree: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace --quiet` all passed on this host, and fresh local CLI-surface captures for `qmd --help`, `qmd search --help`, `qmd multi-get --help`, `qmd status --help`, `qmd bench --help`, `cargo run -q -p smart-query-cli -- --help`, `cargo run -q -p smart-query-cli -- search --help`, `cargo run -q -p smart-query-cli -- multi-get --help`, and `cargo run -q -p smart-query-cli -- status --help` also succeeded.
 - That 02:19 UTC rerun promoted the working tree from the earlier pre-footnotey `247`-test snapshot to a fresh verified baseline of **258 passing tests overall** (`68` CLI/unit, `157` live qmd side-by-side, `33` core). `cargo test --workspace --quiet` finished cleanly with the live-qmd slice reporting `157 passed; 0 failed`, `435.84s` inside libtest, and `436.97s` wall-clock for the timed workspace run.
 - The same rerun kept the parity boundary explicit instead of hand-wavy: the covered `search`, `multi-get`, `get`, `ls`, `status`, and registry-backed lifecycle subset remains green on the current host, but local qmd still exposes materially broader product surface including `query`, `vsearch`, `context`, `embed`, `cleanup`, `mcp`, and `bench`, and fresh repo inspection still found no project-native benchmark harness or `benches/` tree in smart-query.
@@ -230,9 +232,9 @@ Legend:
 - [ ] `mcp` or equivalent agent-facing surface if required later
   - QMD baseline: exposed in live CLI help.
   - smart-query status: explicitly deferred beyond MVP.
-- [ ] `bench` or equivalent benchmark harness
+- [~] `bench` or equivalent benchmark harness
   - QMD baseline: exposed in live CLI help.
-  - smart-query status: explicitly deferred and still absent; fresh repo inspection still found no `benches/` tree or project-native benchmark harness.
+  - smart-query status: an equivalent project-native harness now exists via Criterion in `crates/smart-query-core/benches/fixture_retrieval.rs` and `make bench`, but there is still no qmd-like CLI `bench` surface and the current harness is intentionally fixture-backed rather than a broad product benchmark corpus.
 
 ## Result-quality expectations
 - [x] trustworthy path output inside the fixture corpus

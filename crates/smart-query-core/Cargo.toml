@@ -6,6 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[[bench]]
+name = "fixture_retrieval"
+harness = false
+
 [dependencies]
 glob = "0.3"
 serde.workspace = true
@@ -13,5 +17,6 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+criterion = "0.5"
 serde_json.workspace = true
 tempfile = "3.15"

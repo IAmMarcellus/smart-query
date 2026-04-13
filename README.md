@@ -90,7 +90,24 @@ Baseline commands once Rust is available on the host:
 - `make fmt-check`
 - `make clippy`
 - `make test`
+- `make test-qmd`
+- `make test-qmd-search`
+- `make test-qmd-full-output`
+- `make test-qmd-multi-get`
+- `make bench`
 - `make check`
+
+Live-qmd sharding helpers:
+- `make test-qmd` runs the full `qmd_side_by_side` integration suite
+- `make test-qmd-search` runs the search-focused live-qmd slice
+- `make test-qmd-full-output` runs the fuller-output live-qmd slice
+- `make test-qmd-multi-get` runs the non-search `multi-get` live-qmd slice
+- `make test-qmd QMD_TEST_FILTER=footnotey` runs any ad hoc filtered live-qmd slice through the same wrapper
+
+Benchmark harness:
+- `make bench`
+- runs the fixture-backed Criterion harness at `crates/smart-query-core/benches/fixture_retrieval.rs`
+- currently benchmarks deterministic corpus loads plus representative lexical-search queries on the fixture, expanded, nested-path, richer-full-output, and footnote corpora
 
 ## Document map
 
