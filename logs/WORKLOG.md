@@ -29,6 +29,9 @@
 - Widened the routed-query guardrail slice in parallel: `crates/smart-query-cli/src/tests.rs` now locks the lexical fallback when embedding-summary freshness is unknown, so ambient persisted vectors still do not turn into silent hybrid behavior.
 - Re-ran focused verification on the edited tree with `cargo fmt --all`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli query_ -- --nocapture`; all passed again, with cleanup at `14 passed; 0 failed` plus `2` live-qmd checks and query at `9 passed; 0 failed` plus `2` live-qmd checks.
 
+- Tightened `cleanup` attribution again in `crates/smart-query-cli/src/cleanup.rs`: when a broken summary points at a readable persisted state file that actually belongs to another collection, cleanup now keeps the referencing collection as the repair/removal context instead of falling back to the loaded state's self-declared owner.
+- Widened cleanup guardrail coverage with focused human and JSON regressions for that wrong-collection case, then re-ran `cargo fmt --all`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli query_ -- --nocapture`; all passed, with cleanup now at `19 passed; 0 failed` plus `2` live-qmd checks.
+
 ## 2026-04-10
 - Created dedicated project-memory files for smart-query based on the HubSpot project's hybrid markdown + JSON memory loop.
 - Added canonical memory files, append-only logs, a machine-readable state file, and a feature-parity tracker.

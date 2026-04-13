@@ -158,18 +158,19 @@ fn plan_cleanup(
 
         match loaded_state {
             Ok(Some(state)) => {
+                let invalid_summary_context = invalid_summary_contexts.get(&state_path);
                 if let Some(reason) = classify_unreferenced_state(
                     repo_root,
                     registry,
                     &state_path,
                     &state,
-                    invalid_summary_contexts
-                        .get(&state_path)
-                        .map(|context| context.reason.as_str()),
+                    invalid_summary_context,
                 ) {
                     state_file_removals.push(CleanupStateFileRemoval {
                         path: state_path,
-                        collection: Some(state.collection),
+                        collection: invalid_summary_context
+                            .map(|context| context.collection.clone())
+                            .or_else(|| Some(state.collection.clone())),
                         reason,
                     });
                 }
@@ -367,8 +368,15 @@ fn classify_unreferenced_state(
     registry: &CollectionRegistry,
     state_path: &Path,
     state: &CollectionEmbeddingState,
-    invalid_summary_reason: Option<&str>,
+    invalid_summary_context: Option<&InvalidSummaryContext>,
 ) -> Option<String> {
+    if let Some(context) = invalid_summary_context {
+        return Some(format!(
+            "embedding state is no longer trusted by collection `{}` ({})",
+            context.collection, context.reason
+        ));
+    }
+
     let owner = registry.show(&state.collection).ok();
     match owner {
         None => Some(format!(
@@ -389,16 +397,10 @@ fn classify_unreferenced_state(
                         display_path(repo_root, &current_state_path)
                     ))
                 } else {
-                    match invalid_summary_reason {
-                        Some(reason) => Some(format!(
-                            "embedding state is no longer trusted by collection `{}` ({reason})",
-                            state.collection
-                        )),
-                        None => Some(format!(
-                            "embedding state is no longer trusted by collection `{}`",
-                            state.collection
-                        )),
-                    }
+                    Some(format!(
+                        "embedding state is no longer trusted by collection `{}`",
+                        state.collection
+                    ))
                 }
             }
         },
@@ -893,6 +895,151 @@ mod tests {
                 .as_str()
                 .unwrap()
                 .contains("embedding state is no longer trusted by collection `sq-fixtures`")
+        );
+    }
+
+    #[test]
+    fn cleanup_dry_run_prefers_referencing_collection_context_for_wrong_collection_state() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        let alpha_scan = registry.show("alpha").unwrap().scan.unwrap();
+        registry.set_embedding_summary("beta", None).unwrap();
+        registry
+            .set_embedding_summary(
+                "alpha",
+                Some(CollectionEmbeddingSummary {
+                    provider: beta_summary.provider,
+                    model: beta_summary.model,
+                    dimensions: beta_summary.dimensions,
+                    document_count: alpha_scan.document_count,
+                    chunk_count: alpha_scan.document_count,
+                    built_at_unix_seconds: beta_summary.built_at_unix_seconds,
+                    state_path: Path::new("state/embeddings/beta.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: alpha_scan.document_count,
+                        total_lines: alpha_scan.total_lines,
+                        total_size_bytes: alpha_scan.total_size_bytes,
+                        latest_modified_unix_seconds: alpha_scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Registry repairs: 1"));
+        assert!(output.contains("State file removals: 1"));
+        assert!(output.contains("embedding state belongs to collection `beta` instead of `alpha`"));
+        assert!(output.contains(
+            "- state/embeddings/beta.json [alpha] : embedding state is no longer trusted by collection `alpha` (embedding state belongs to collection `beta` instead of `alpha`)"
+        ));
+        assert!(!output.contains("collection `beta` has no current embedding summary"));
+    }
+
+    #[test]
+    fn cleanup_json_dry_run_prefers_referencing_collection_context_for_wrong_collection_state() {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/shared.md"),
+            "# Shared\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        let alpha_scan = registry.show("alpha").unwrap().scan.unwrap();
+        registry.set_embedding_summary("beta", None).unwrap();
+        registry
+            .set_embedding_summary(
+                "alpha",
+                Some(CollectionEmbeddingSummary {
+                    provider: beta_summary.provider,
+                    model: beta_summary.model,
+                    dimensions: beta_summary.dimensions,
+                    document_count: alpha_scan.document_count,
+                    chunk_count: alpha_scan.document_count,
+                    built_at_unix_seconds: beta_summary.built_at_unix_seconds,
+                    state_path: Path::new("state/embeddings/beta.json").to_path_buf(),
+                    source_snapshot: Some(EmbeddingSourceSnapshot {
+                        document_count: alpha_scan.document_count,
+                        total_lines: alpha_scan.total_lines,
+                        total_size_bytes: alpha_scan.total_size_bytes,
+                        latest_modified_unix_seconds: alpha_scan.latest_modified_unix_seconds,
+                    }),
+                }),
+            )
+            .unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: None,
+                apply: false,
+                json: true,
+            },
+        )
+        .unwrap();
+
+        let output: Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(output["summary"]["registry_repairs"], Value::from(1));
+        assert_eq!(output["summary"]["state_file_removals"], Value::from(1));
+        assert_eq!(
+            output["state_file_removals"][0]["collection"],
+            Value::String("alpha".to_owned())
+        );
+        assert_eq!(
+            output["state_file_removals"][0]["reason"],
+            Value::String(
+                "embedding state is no longer trusted by collection `alpha` (embedding state belongs to collection `beta` instead of `alpha`)"
+                    .to_owned()
+            )
         );
     }
 
