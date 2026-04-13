@@ -1394,6 +1394,78 @@ fn vsearch_json_runtime_contract_matches_live_qmd_key_contracts() -> Result<(), 
 }
 
 #[test]
+fn vsearch_files_runtime_contract_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--files",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--files",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_search_files_output(&smart_query_output)?,
+        parse_search_files_output(&strip_qmd_vsearch_runtime_prelude(&qmd_output))?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn vsearch_default_output_runtime_contract_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["vsearch", query, "--collection", &harness.collection_name],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["vsearch", query, "--collection", &harness.collection_name],
+    )?;
+
+    assert_eq!(
+        parse_search_default_output(&smart_query_output)?,
+        parse_search_default_output(&strip_qmd_vsearch_runtime_prelude(&qmd_output))?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn status_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -5571,6 +5643,19 @@ fn normalize_output_lines(output: &str) -> Vec<String> {
         .lines()
         .map(|line| line.trim_end().to_owned())
         .collect()
+}
+
+fn strip_qmd_vsearch_runtime_prelude(output: &str) -> String {
+    let lines = output.lines().collect::<Vec<_>>();
+    let Some(start_index) = lines
+        .iter()
+        .position(|line| line.starts_with("Searching ") && line.contains("vector quer"))
+        .map(|index| index + 1)
+    else {
+        return output.trim().to_owned();
+    };
+
+    lines[start_index..].join("\n").trim().to_owned()
 }
 
 fn parse_search_files_output(output: &str) -> Result<Vec<SearchFilesContract>, String> {

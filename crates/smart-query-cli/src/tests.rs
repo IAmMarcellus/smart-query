@@ -586,6 +586,102 @@ fn query_merge_keeps_vector_only_hits_alongside_lexical_only_hits() {
 }
 
 #[test]
+fn query_front_door_preserves_hybrid_and_vector_only_hits_with_current_embeddings() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval stays visible\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ntrustworthy release notes stay readable\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nretrieval quality matters in practice\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+
+    assert_eq!(hits.len(), 3);
+    assert_eq!(hits[0]["file"], "qmd://sq-fixtures/alpha.md");
+    assert_eq!(hits[0]["hit_source"], "Hybrid");
+    assert_eq!(hits[0]["source"]["start_line"], 2);
+    assert!(
+        hits[0]["snippet"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("trustworthy retrieval stays visible")
+    );
+
+    let hits_by_file = hits
+        .iter()
+        .map(|hit| {
+            (
+                hit["file"].as_str().unwrap().to_owned(),
+                hit["hit_source"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(
+        hits_by_file
+            .get("qmd://sq-fixtures/alpha.md")
+            .map(String::as_str),
+        Some("Hybrid")
+    );
+    assert_eq!(
+        hits_by_file
+            .get("qmd://sq-fixtures/beta.md")
+            .map(String::as_str),
+        Some("Vector")
+    );
+    assert_eq!(
+        hits_by_file
+            .get("qmd://sq-fixtures/gamma.md")
+            .map(String::as_str),
+        Some("Vector")
+    );
+}
+
+#[test]
 fn vsearch_renders_vector_hits_from_persisted_state() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
@@ -633,6 +729,96 @@ fn vsearch_renders_vector_hits_from_persisted_state() {
     assert!(output.contains("\"hit_source\": \"Vector\""));
     assert!(output.contains("qmd://sq-fixtures/alpha.md"));
     assert!(output.contains("qmd://sq-fixtures/beta.md"));
+}
+
+#[test]
+fn vsearch_json_contract_surfaces_all_collection_scoped_hits_when_requested() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval stays visible\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ntrustworthy release notes stay readable\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nretrieval quality matters in practice\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_vsearch_from(
+        repo.path(),
+        VsearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: None,
+            all: true,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            collection: "sq-fixtures".to_owned(),
+        },
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("vsearch json should be an array");
+
+    assert_eq!(hits.len(), 3);
+    assert!(hits.iter().all(|hit| hit["hit_source"] == "Vector"));
+    assert!(hits.iter().all(|hit| {
+        hit["file"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("qmd://sq-fixtures/")
+    }));
+
+    let titles_by_file = hits
+        .iter()
+        .map(|hit| {
+            (
+                hit["file"].as_str().unwrap().to_owned(),
+                hit["title"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(
+        titles_by_file
+            .get("qmd://sq-fixtures/alpha.md")
+            .map(String::as_str),
+        Some("Alpha")
+    );
+    assert_eq!(
+        titles_by_file
+            .get("qmd://sq-fixtures/beta.md")
+            .map(String::as_str),
+        Some("Beta")
+    );
+    assert_eq!(
+        titles_by_file
+            .get("qmd://sq-fixtures/gamma.md")
+            .map(String::as_str),
+        Some("Gamma")
+    );
 }
 
 #[test]

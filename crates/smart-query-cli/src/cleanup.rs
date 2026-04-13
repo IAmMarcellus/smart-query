@@ -1691,7 +1691,7 @@ mod tests {
 
     #[test]
     fn cleanup_scoped_to_collection_removes_canonical_state_even_when_other_collection_has_broken_reference()
-    {
+     {
         let repo = tempdir().unwrap();
         fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
         fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
@@ -1753,7 +1753,7 @@ mod tests {
 
     #[test]
     fn cleanup_apply_scoped_to_collection_removes_canonical_state_even_when_other_collection_has_broken_reference()
-    {
+     {
         let repo = tempdir().unwrap();
         fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
         fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
