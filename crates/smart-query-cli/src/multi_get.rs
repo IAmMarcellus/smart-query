@@ -209,7 +209,7 @@ pub(crate) fn render_multi_get_markdown(
             ))
         })
         .collect::<Result<Vec<_>, _>>()
-        .map(|sections| sections.join("\n\n"))
+        .map(finalize_multi_get_markdown)
 }
 
 pub(crate) fn collection_name_from_targets(targets: &[String]) -> Result<Option<String>, String> {
@@ -456,7 +456,15 @@ pub(crate) fn render_multi_get_markdown_entries(
             }
         })
         .collect::<Result<Vec<_>, _>>()
-        .map(|sections| sections.join("\n\n"))
+        .map(finalize_multi_get_markdown)
+}
+
+fn finalize_multi_get_markdown(sections: Vec<String>) -> String {
+    if sections.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", sections.join("\n\n"))
+    }
 }
 
 pub(crate) fn render_multi_get_files_entries(entries: &[MultiGetRenderEntry]) -> String {

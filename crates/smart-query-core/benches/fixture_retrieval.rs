@@ -37,6 +37,30 @@ const CORPUS_FIXTURES: &[CorpusFixture] = &[
         relative_root: "fixtures/corpus-search-full",
     },
     CorpusFixture {
+        name: "blocky-full-output",
+        relative_root: "fixtures/corpus-search-blocks",
+    },
+    CorpusFixture {
+        name: "listy-full-output",
+        relative_root: "fixtures/corpus-search-lists",
+    },
+    CorpusFixture {
+        name: "tabley-full-output",
+        relative_root: "fixtures/corpus-search-tables",
+    },
+    CorpusFixture {
+        name: "linky-full-output",
+        relative_root: "fixtures/corpus-search-links",
+    },
+    CorpusFixture {
+        name: "sectiony-full-output",
+        relative_root: "fixtures/corpus-search-sections",
+    },
+    CorpusFixture {
+        name: "inliney-full-output",
+        relative_root: "fixtures/corpus-search-inline",
+    },
+    CorpusFixture {
         name: "footnotes",
         relative_root: "fixtures/corpus-search-footnotes",
     },
@@ -77,6 +101,60 @@ const SEARCH_FIXTURES: &[SearchFixture] = &[
             relative_root: "fixtures/corpus-search-full",
         },
         query: "registry health summaries",
+        limit: 5,
+    },
+    SearchFixture {
+        name: "blockquote-detail",
+        corpus: CorpusFixture {
+            name: "blocky-full-output",
+            relative_root: "fixtures/corpus-search-blocks",
+        },
+        query: "blockquote detail",
+        limit: 5,
+    },
+    SearchFixture {
+        name: "nested-bullets-visible",
+        corpus: CorpusFixture {
+            name: "listy-full-output",
+            relative_root: "fixtures/corpus-search-lists",
+        },
+        query: "nested bullets visible",
+        limit: 5,
+    },
+    SearchFixture {
+        name: "mapping-confidence-cells",
+        corpus: CorpusFixture {
+            name: "tabley-full-output",
+            relative_root: "fixtures/corpus-search-tables",
+        },
+        query: "mapping confidence cells",
+        limit: 5,
+    },
+    SearchFixture {
+        name: "reference-target-definitions",
+        corpus: CorpusFixture {
+            name: "linky-full-output",
+            relative_root: "fixtures/corpus-search-links",
+        },
+        query: "reference target definitions",
+        limit: 5,
+    },
+    SearchFixture {
+        name: "registry-chapter-markers",
+        corpus: CorpusFixture {
+            name: "sectiony-full-output",
+            relative_root: "fixtures/corpus-search-sections",
+        },
+        query: "registry chapter markers",
+        limit: 5,
+    },
+    SearchFixture {
+        name: "inline-code-spans",
+        corpus: CorpusFixture {
+            name: "inliney-full-output",
+            relative_root: "fixtures/corpus-search-inline",
+        },
+        query: "inline code spans",
         limit: 5,
     },
     SearchFixture {

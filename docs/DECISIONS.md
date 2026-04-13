@@ -39,6 +39,11 @@
 - `qmd://<collection>/<file>` resolution for `get`, `multi-get`, `ls`, `search`, and `status` should use stored collection metadata, not transient CLI-only shims.
 - Future lifecycle and file-state work should extend that registry-backed path instead of reintroducing formatting-only collection assumptions.
 
+## 2026-04-13 — Treat Criterion watchlists as sequential single-filter reruns
+- Criterion 0.5 for `fixture_retrieval` on this host rejects a combined multi-positional-filter invocation.
+- `make bench BENCH_FILTER=...` is the primitive benchmark rerun path.
+- `make bench-watch` should loop the watchlist sequentially instead of passing multiple positional filters at once.
+
 ## 2026-04-10 — `get` defaults to qmd-like plain-text output, with `--json` opt-in
 - The runnable `get` command should behave more like qmd by defaulting to plain-text slices instead of JSON.
 - Structured JSON output remains available behind an explicit `--json` flag so tests and programmatic workflows keep a stable escape hatch.
