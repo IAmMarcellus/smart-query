@@ -42,6 +42,20 @@ use super::status::{
 use super::{SearchHitOutput, render_vsearch_from};
 
 #[test]
+fn root_help_describes_current_command_surface() {
+    let mut command = Cli::command();
+    let mut help = Vec::new();
+    command
+        .write_long_help(&mut help)
+        .expect("root help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("Front-door query surface"));
+    assert!(help.contains("Persisted-state vector search"));
+    assert!(help.contains("Cleanup scaffold. Not implemented yet"));
+}
+
+#[test]
 fn search_help_documents_shared_corpus_flags() {
     let mut command = Cli::command();
     let search = command

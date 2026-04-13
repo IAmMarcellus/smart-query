@@ -38,19 +38,30 @@ pub(crate) struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Commands {
+    /// Front-door query surface. The current runnable slice is lexical-only until hybrid retrieval lands.
     Query(SearchArgs),
+    /// Full-text lexical search on the current qmd-compatible subset.
     Search(SearchArgs),
+    /// Persisted-state vector search for one registered collection.
     Vsearch(VsearchArgs),
+    /// Show one document or line slice.
     Get(GetArgs),
+    /// Batch fetch documents via qmd-style patterns.
     MultiGet(MultiGetArgs),
+    /// Manage registered collections.
     Collection {
         #[command(subcommand)]
         command: CollectionCommands,
     },
+    /// List files in the current corpus or registered collection.
     Ls(LsArgs),
+    /// Show corpus, registry, and embedding lifecycle status.
     Status(StatusArgs),
+    /// Refresh registry-backed collection snapshots.
     Update(UpdateArgs),
+    /// Build persisted embeddings for one registered collection.
     Embed(EmbedArgs),
+    /// Cleanup scaffold. Not implemented yet.
     Cleanup,
 }
 
@@ -413,21 +424,19 @@ pub(crate) struct UpdateArgs {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum CollectionCommands {
+    /// Register a collection root and glob.
     Add {
         name: String,
         path: String,
         #[arg(long, default_value = "**/*")]
         glob: String,
     },
-    Remove {
-        name: String,
-    },
-    Rename {
-        from: String,
-        to: String,
-    },
-    Show {
-        name: String,
-    },
+    /// Remove a registered collection.
+    Remove { name: String },
+    /// Rename a registered collection.
+    Rename { from: String, to: String },
+    /// Show one registered collection.
+    Show { name: String },
+    /// List registered collections.
     List,
 }
