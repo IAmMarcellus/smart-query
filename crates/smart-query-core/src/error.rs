@@ -42,6 +42,16 @@ pub enum SmartQueryError {
         #[source]
         source: serde_json::Error,
     },
+    #[error("embedding state at {path:?} is invalid: {source}")]
+    InvalidEmbeddingState {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("embedding provider `{provider}` with model `{model}` is not supported")]
+    UnsupportedEmbeddingProvider { provider: String, model: String },
+    #[error("embedding dimensions must be greater than zero, got {dimensions}")]
+    InvalidEmbeddingDimensions { dimensions: usize },
     #[error(
         "search mode `{mode}` is not supported by lexical search; only `search` is implemented"
     )]

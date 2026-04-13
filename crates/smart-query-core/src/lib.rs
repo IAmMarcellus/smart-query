@@ -1,5 +1,6 @@
 pub mod collection;
 pub mod corpus;
+pub mod embedding;
 pub mod error;
 pub mod query;
 pub mod result;
@@ -12,6 +13,13 @@ pub use crate::collection::{
     scan_collection_record,
 };
 pub use crate::corpus::{LineMap, TextDocument, load_text_documents, load_text_documents_matching};
+pub use crate::embedding::{
+    CollectionEmbeddingState, CollectionEmbeddingSummary, DEFAULT_EMBEDDING_DIMENSIONS,
+    DEFAULT_EMBEDDING_MODEL, DEFAULT_EMBEDDING_PROVIDER, EMBEDDING_CHUNKING_STRATEGY,
+    EMBEDDING_STATE_DIR, EMBEDDING_STATE_VERSION, EmbeddedChunk, EmbeddedDocument,
+    EmbeddingBuildOptions, EmbeddingRunReport, embed_collection, embedding_state_path,
+    load_collection_embedding_state,
+};
 pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{
     DEFAULT_SEARCH_LIMIT, MVP_COMMANDS, SearchMode, SearchRequest, canonicalize_search_term,

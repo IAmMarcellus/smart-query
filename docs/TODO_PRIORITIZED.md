@@ -1,16 +1,14 @@
 # Prioritized TODO
 
 ## NOW
-1. **Implement `embed` as a real top-priority workstream**
-   - Define the embedding contract: model/provider abstraction, request/response shapes, error handling, batching behavior, and deterministic metadata recording.
-   - Choose and document the first persistent vector storage/index path instead of leaving the vector layer implicit.
-   - Implement embedding generation, persistence, refresh/update flows, and registry integration so embeddings are not just transient experiments.
-   - Add verification coverage for embedding lifecycle behavior, including missing-provider, stale-state, rebuild, and partial-failure cases.
-   - Keep scope honest: this is foundational product work, not a small parity patch.
+1. **Harden the newly landed `embed` slice and carry it into the lifecycle path**
+   - The first real persisted embedding vertical slice now exists: `smart-query embed` builds deterministic full-document `local-hash` / `hash-terms-v1` vectors, stores them under `state/embeddings/<collection>.json`, records per-collection embedding metadata in `state/collections.json`, and surfaces that state through `status`.
+   - Next follow-through: decide whether top-level `update` should invalidate or refresh embedding state automatically, how stale embedding state should be reported in lifecycle output, and what `cleanup` will be allowed to remove once destructive paths exist.
+   - Keep the storage contract explicit and deterministic before layering more retrieval behavior on top.
 
-2. **Implement `vsearch` on top of the real embedding/vector layer**
-   - Define the runnable `vsearch` contract instead of letting it remain an advertised future mode.
-   - Build vector retrieval over the chosen persistent embedding/index path.
+2. **Implement `vsearch` on top of the new persisted embedding/vector layer**
+   - Define the runnable `vsearch` contract now that a real persisted embedding path exists instead of letting it remain an advertised future mode.
+   - Build vector retrieval over `state/embeddings/<collection>.json` or the next compatible evolved storage shape, without throwing away the new persisted-state contract.
    - Decide and document candidate merge/ranking behavior relative to lexical retrieval.
    - Add end-to-end tests for hit ordering, empty-index behavior, missing-embedding behavior, and mixed-corpus retrieval cases.
    - Keep `UnsupportedSearchMode` or equivalent safeguards until the real path is live.

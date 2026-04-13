@@ -51,10 +51,16 @@
   - **Next action**: keep flattened/shared clap args explicitly documented on every qmd-facing command surface instead of assuming clap's merged help will stay obvious.
 
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
-  - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, `embed`, and `cleanup` remain scaffold stubs.
-  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and `update` run against the deterministic fixture corpus / registry path, but the remaining MVP commands still return the scaffold or unimplemented message.
+  - **Impact**: Drop-in replacement risk is still high because `query`, `vsearch`, and `cleanup` remain scaffold stubs and the new `embed` slice is still a first deterministic foundation rather than full vector-search parity.
+  - **Evidence**: `search`, `get`, `multi-get`, `collection`, `ls`, `status`, and `update` run against the deterministic fixture corpus / registry path, and `embed` now has a first persisted deterministic implementation backed by `state/embeddings/<collection>.json` plus registry metadata. The remaining MVP stub surface is now `query`, `vsearch`, and `cleanup`.
   - **Status**: open
-  - **Next action**: keep shrinking the remaining MVP stub surface after the new `update` implementation.
+  - **Next action**: keep shrinking the remaining MVP stub surface after the new persisted `embed` landing, starting with `vsearch` on top of the stored embedding state.
+
+- **Issue**: The new persisted `embed` slice is not yet coupled to `update`, `vsearch`, or `cleanup`.
+  - **Impact**: Embedding state is now real, but lifecycle semantics are still incomplete, so collections can have current file snapshots and stale embedding state without an explicit coupled refresh path yet.
+  - **Evidence**: `smart-query embed` now writes deterministic full-document vectors plus registry summaries and is covered by missing-provider, stale-state, rebuild, and partial-failure tests, but top-level `update` does not yet refresh or invalidate embedding state and downstream vector retrieval still does not exist.
+  - **Status**: open
+  - **Next action**: decide `update` coupling, stale-state reporting, and cleanup rules before layering `vsearch` on top.
 
 - **Issue**: The core lexical path silently accepted unsupported `SearchMode` values.
   - **Impact**: Internal callers could accidentally send `Query` or `Vsearch` requests into `lexical_search` and get plain lexical `search` behavior without an explicit failure, which overstated the implemented API surface.

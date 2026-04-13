@@ -6,8 +6,8 @@ use std::{
 
 use serde::Serialize;
 use smart_query_core::{
-    CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionRegistry,
-    CollectionScanSummary, compare_collection_snapshot_to_live, corpus_stats,
+    CollectionEmbeddingSummary, CollectionFileSummary, CollectionFreshnessReport, CollectionRecord,
+    CollectionRegistry, CollectionScanSummary, compare_collection_snapshot_to_live, corpus_stats,
 };
 
 use crate::{
@@ -119,7 +119,12 @@ pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
         indexing_mode: "direct-scan registry-backed collection snapshots".to_owned(),
         index,
         models: StatusModels {
-            embedding: "not configured".to_owned(),
+            embedding: describe_embedding_model(
+                active_collection_record
+                    .as_ref()
+                    .and_then(|record| record.embedding.as_ref()),
+                &registered_collections,
+            )?,
             reranking: "not configured".to_owned(),
             generation: "n/a (retrieval-only engine)".to_owned(),
         },
@@ -140,8 +145,9 @@ pub(crate) fn run_status(args: StatusArgs) -> Result<(), String> {
             "ls",
             "status",
             "update",
+            "embed",
         ],
-        scaffold_commands: vec!["query", "vsearch", "embed", "cleanup"],
+        scaffold_commands: vec!["query", "vsearch", "cleanup"],
         registered_collections,
     };
 
@@ -162,6 +168,35 @@ fn latest_modified_timestamp(loaded: &LoadedCorpus) -> Result<Option<SystemTime>
         })
         .collect::<Result<Vec<_>, _>>()
         .map(|timestamps| timestamps.into_iter().max())
+}
+
+fn describe_embedding_model(
+    active_summary: Option<&CollectionEmbeddingSummary>,
+    registered_collections: &[StatusCollection],
+) -> Result<String, String> {
+    if let Some(summary) = active_summary {
+        return Ok(format!(
+            "{}/{} ({} dims, {} docs, {} chunks, built {})",
+            summary.provider,
+            summary.model,
+            summary.dimensions,
+            summary.document_count,
+            summary.chunk_count,
+            format_unix_seconds_for_status(summary.built_at_unix_seconds)?,
+        ));
+    }
+
+    let embedded_collections = registered_collections
+        .iter()
+        .filter(|collection| collection.embedding.is_some())
+        .count();
+    if embedded_collections == 0 {
+        Ok("not configured".to_owned())
+    } else {
+        Ok(format!(
+            "configured for {embedded_collections} registered collection(s)"
+        ))
+    }
 }
 
 pub(crate) fn build_status_collection(
@@ -210,6 +245,7 @@ pub(crate) fn build_status_collection(
         root,
         display_root,
         glob: record.glob.clone(),
+        embedding: record.embedding.clone(),
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: scan.map(|scan| scan.document_count).unwrap_or(0),
         total_lines: scan.map(|scan| scan.total_lines).unwrap_or(0),
@@ -268,6 +304,7 @@ fn build_live_status_collection(
             .map(|collection| collection.display_root.clone())
             .unwrap_or_else(|| PathBuf::from(".")),
         glob: record.glob.clone(),
+        embedding: record.embedding.clone(),
         qmd_uri_prefix: format!("qmd://{}/", record.name),
         document_count: stats.document_count,
         total_lines: stats.total_lines,
@@ -628,6 +665,15 @@ pub(crate) fn render_status_output(status: &StatusOutput, json: bool) -> Result<
                             "    Freshness: live check failed ({freshness_error})"
                         ));
                     }
+                    if let Some(embedding) = collection.embedding.as_ref() {
+                        lines.push(format!(
+                            "    Embedding: {}/{} ({} dims, {} chunks)",
+                            embedding.provider,
+                            embedding.model,
+                            embedding.dimensions,
+                            embedding.chunk_count,
+                        ));
+                    }
                     lines.extend([
                         format!("    Refresh:  {}", collection.update_command),
                         format!("    Source:   {}", collection.metadata_source),
@@ -704,6 +750,8 @@ pub(crate) struct StatusCollection {
     pub(crate) root: PathBuf,
     pub(crate) display_root: PathBuf,
     pub(crate) glob: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) embedding: Option<CollectionEmbeddingSummary>,
     pub(crate) qmd_uri_prefix: String,
     pub(crate) document_count: usize,
     pub(crate) total_lines: usize,

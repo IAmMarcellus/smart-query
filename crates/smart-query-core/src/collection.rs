@@ -8,6 +8,7 @@ use std::{
 use glob::{MatchOptions, Pattern};
 use serde::{Deserialize, Serialize};
 
+use crate::embedding::CollectionEmbeddingSummary;
 use crate::{Result, SmartQueryError, corpus_stats, load_text_documents_matching};
 
 const COLLECTIONS_STATE_PATH: &str = "state/collections.json";
@@ -29,6 +30,8 @@ pub struct CollectionRecord {
     pub display_root: PathBuf,
     #[serde(default = "default_collection_glob")]
     pub glob: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedding: Option<CollectionEmbeddingSummary>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan: Option<CollectionScanSummary>,
 }
@@ -177,6 +180,7 @@ impl CollectionRegistry {
             root: self.store_path(&root),
             display_root: self.store_path(&display_root),
             glob,
+            embedding: None,
             scan: None,
         };
         let mut record = record;
@@ -221,6 +225,21 @@ impl CollectionRegistry {
             .iter()
             .map(|name| self.refresh(name))
             .collect::<Result<Vec<_>>>()
+    }
+
+    pub fn set_embedding_summary(
+        &mut self,
+        name: &str,
+        embedding: Option<CollectionEmbeddingSummary>,
+    ) -> Result<CollectionRecord> {
+        let mut record = self.collections.get(name).cloned().ok_or_else(|| {
+            SmartQueryError::CollectionNotFound {
+                name: name.to_owned(),
+            }
+        })?;
+        record.embedding = embedding;
+        self.collections.insert(name.to_owned(), record.clone());
+        Ok(record)
     }
 
     pub fn remove(&mut self, name: &str) -> Result<CollectionRecord> {

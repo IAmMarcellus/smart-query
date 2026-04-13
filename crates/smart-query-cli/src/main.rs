@@ -7,6 +7,7 @@ use smart_query_core::{MVP_COMMANDS, SearchMode, SearchRequest, get_slice, lexic
 mod cli;
 mod collection;
 mod corpus;
+mod embed;
 mod formatting;
 mod get;
 mod ls;
@@ -17,6 +18,7 @@ mod status;
 use cli::{Cli, Commands, MultiGetArgs, MultiGetOutputFormat, SearchArgs};
 use collection::{run_collection, run_update};
 use corpus::{load_corpus, resolve_record_path};
+use embed::run_embed;
 use formatting::PathFormatter;
 use get::run_get;
 use ls::run_ls;
@@ -52,7 +54,7 @@ fn run(command: Commands) -> Result<(), String> {
         Commands::Vsearch(_) => unimplemented_command("vsearch"),
         Commands::Collection { command } => run_collection(command),
         Commands::Update(args) => run_update(args),
-        Commands::Embed => unimplemented_command("embed"),
+        Commands::Embed(args) => run_embed(args),
         Commands::Cleanup => unimplemented_command("cleanup"),
     }
 }

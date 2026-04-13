@@ -50,7 +50,7 @@ pub(crate) enum Commands {
     Ls(LsArgs),
     Status(StatusArgs),
     Update(UpdateArgs),
-    Embed,
+    Embed(EmbedArgs),
     Cleanup,
 }
 
@@ -146,6 +146,35 @@ pub(crate) struct SearchArgs {
         help = "Emit qmd-like XML search output instead of the default human-readable result blocks."
     )]
     pub(crate) xml: bool,
+    #[command(flatten)]
+    pub(crate) corpus: CorpusArgs,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct EmbedArgs {
+    #[arg(
+        long,
+        default_value = "local-hash",
+        help = "Embedding provider identifier for the current persisted vector slice."
+    )]
+    pub(crate) provider: String,
+    #[arg(
+        long,
+        default_value = "hash-terms-v1",
+        help = "Embedding model identifier for the selected provider."
+    )]
+    pub(crate) model: String,
+    #[arg(
+        long,
+        default_value_t = 256,
+        help = "Embedding vector width for the current provider/model pair."
+    )]
+    pub(crate) dimensions: usize,
+    #[arg(
+        long,
+        help = "Rebuild all stored embeddings even when the previous state is still current."
+    )]
+    pub(crate) force: bool,
     #[command(flatten)]
     pub(crate) corpus: CorpusArgs,
 }

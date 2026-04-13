@@ -1,6 +1,8 @@
 # Worklog
 
 ## 2026-04-13
+- Replaced the old `embed` stub with a real persisted vertical slice: added `crates/smart-query-core/src/embedding.rs`, `crates/smart-query-cli/src/embed.rs`, typed embedding errors, registry/status wiring, deterministic `state/embeddings/<collection>.json` storage, and focused lifecycle tests for missing-provider, stale-state rebuild, force rebuild, and partial-state recovery.
+- Re-ran focused verification for the new slice: `cargo fmt --all --check`, `cargo test -p smart-query-core embed_collection -- --nocapture`, `cargo test -p smart-query-cli --bin smart-query --quiet`, and `cargo run -q -p smart-query-cli -- embed --help` all passed.
 - Added `BENCH_FILTER` plumbing to the smart-query `Makefile` so `make bench` can rerun a single Criterion case instead of only the whole benchmark suite.
 - Added `make bench-watch` as a sequential watchlist wrapper over `BENCH_WATCH_FILTERS` after live verification showed Criterion 0.5 here rejects a combined multi-filter positional invocation.
 - Finished the isolated benchmark watchlist rerun on `fixture_loads/load_text_documents/blocky-full-output`, `fixture_loads/load_text_documents/inliney-full-output`, and `fixture_searches/lexical_search/trust`; all three improved on immediate rerun, so the earlier red readout is currently treated as local baseline noise rather than a confirmed runtime regression.
