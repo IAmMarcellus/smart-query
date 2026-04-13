@@ -13,7 +13,8 @@
 
 2. **Broaden search and non-search parity from the re-baselined live-qmd inventory**
    - Keep the `174`-test live-qmd suite and the broader `331`-test workspace baseline green while widening `search`, `multi-get`, and lifecycle evidence.
-   - Favor new targeted contract coverage over more score churn unless fresh local qmd evidence demands a tolerance update.
+   - Fresh 2026-04-13 20:19 UTC coverage now also locks the persisted `vsearch` harness to qmd's documented `--collection <name>` path, and one scoped `trustworthy retrieval` fixture query now compares exact parsed doc/path/title/snippet key-contract equality instead of merely proving non-empty JSON.
+   - Favor new targeted contract coverage over more score churn unless fresh local qmd evidence demands a tolerance update, and widen `vsearch` breadth only from that documented scoped invocation.
 
 3. **Keep benchmark conclusions evidence-first**
    - Use `make bench`, `make bench-watch`, and shardable `make test-qmd*` reruns as the sanctioned guardrails.

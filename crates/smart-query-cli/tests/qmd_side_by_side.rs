@@ -1328,7 +1328,7 @@ fn cleanup_runtime_contract_reports_dry_run_json_summary() -> Result<(), String>
 }
 
 #[test]
-fn vsearch_json_runtime_contract_stays_collection_scoped() -> Result<(), String> {
+fn vsearch_json_runtime_contract_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
         return Ok(());
@@ -1352,7 +1352,13 @@ fn vsearch_json_runtime_contract_stays_collection_scoped() -> Result<(), String>
     )?;
     let qmd_output = run_qmd_harness(
         &harness,
-        &["vsearch", query, &harness.collection_name, "--json"],
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
     )?;
 
     let smart_query = parse_smart_query_search_hits_in_order(&smart_query_output)?;
@@ -1373,9 +1379,16 @@ fn vsearch_json_runtime_contract_stays_collection_scoped() -> Result<(), String>
         "live qmd vsearch should return some hits on this host after embedding"
     );
     assert!(
+        qmd.iter().all(|hit| hit
+            .path
+            .contains(&format!("qmd://{}/", harness.collection_name))),
+        "live qmd vsearch should stay collection-scoped when invoked with --collection"
+    );
+    assert!(
         qmd_output.starts_with('[') && qmd_output.ends_with(']'),
         "live qmd vsearch should emit json output"
     );
+    assert_eq!(smart_query, qmd);
 
     Ok(())
 }

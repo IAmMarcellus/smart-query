@@ -3,6 +3,12 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-13
+- Testing/review follow-up (20:19 UTC):
+  - Re-read the required project memory/state/parity docs, chose the persisted `vsearch` parity slice only, then reviewed just `crates/smart-query-cli/tests/qmd_side_by_side.rs`, the adjacent `vsearch` unit/help tests, and local `qmd vsearch --help` evidence instead of reopening the broader repo.
+  - Landed one small contained parity-harness fix: the live-qmd `vsearch` runtime test now uses qmd's documented `--collection <name>` flag instead of a positional collection argument, and the side-by-side assertion now checks exact parsed doc/path/title/snippet key-contract equality for the scoped `trustworthy retrieval` fixture query instead of only checking for non-empty JSON.
+  - A same-pass manual probe confirmed why the fix mattered on this host: positional `qmd vsearch <query> <collection> --json` leaked ambient cross-collection hits, while `qmd vsearch <query> --collection <name> --json` stayed scoped and matched smart-query's current fixture result.
+  - Re-ran `cargo fmt --all` and `cargo test -p smart-query-cli vsearch_ -- --nocapture`; both completed successfully.
+  - Focused result: the `vsearch` slice is green at **3 passed; 0 failed** in the unit/help binary plus **2 passed; 0 failed** in the live-qmd checks. The checked parity gain here is one exact scoped key-contract comparison on the current fixture query, not broad qmd `vsearch` parity.
 - Testing/review follow-up (16:26 UTC):
   - Re-read the required project memory/state/parity docs, chose the cleanup reporting slice only, then reviewed `crates/smart-query-cli/src/cleanup.rs`, the existing cleanup help/runtime tests, and the local `qmd cleanup --help` surface instead of reopening the broader repo.
   - Landed one small contained cleanup-quality fix: unreadable referenced persisted state files now keep their owning collection in planned removal output, and focused cleanup coverage now also locks the missing-state-file no-removal variant plus unreadable-state collection context in both human and JSON output.

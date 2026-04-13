@@ -68,6 +68,12 @@
   - **Status**: resolved
   - **Next action**: keep root help descriptions aligned with the real command contract whenever top-level wiring changes, especially while `query` and `cleanup` stay intentionally narrower than qmd.
 
+- **Issue**: The live-qmd `vsearch` runtime test used the wrong qmd collection invocation.
+  - **Impact**: Parity review could over-credit the persisted `vsearch` slice because `qmd vsearch <query> <collection> --json` on this host leaked ambient cross-collection hits, so the old check only proved that both tools returned some JSON rather than that scoped smart-query and scoped qmd agreed on the same result contract.
+  - **Evidence**: Resolved on 2026-04-13 at 20:19 UTC by switching `crates/smart-query-cli/tests/qmd_side_by_side.rs` to `qmd vsearch <query> --collection <name> --json`, then tightening the assertion from non-empty/scoped output to exact parsed key-contract equality on the `trustworthy retrieval` fixture query. Focused verification with `cargo fmt --all` and `cargo test -p smart-query-cli vsearch_ -- --nocapture` then passed at `3` unit/help plus `2` live-qmd checks.
+  - **Status**: resolved
+  - **Next action**: keep future `vsearch` side-by-side probes on the documented `--collection` path and widen beyond this one fixture query only with equally explicit scoped contracts.
+
 - **Issue**: The required QMD-compatible CLI surface is only partially implemented.
   - **Impact**: Drop-in replacement risk is still high because smart-query still lacks qmd's typed query grammar, broader hybrid/rerank semantics, context/mcp surface, and broader cleanup/index maintenance behavior even though the top-level command inventory is less stubby than before.
   - **Evidence**: `query`, `search`, `vsearch`, `get`, `multi-get`, `collection`, `ls`, `status`, `update`, `embed`, and `cleanup` now all run on the current deterministic fixture/registry path. `query` is a real routed front door over lexical hits plus current persisted vector hits for one selected registered collection, and `cleanup` is a real embedding-state repair/remove surface with dry-run, `--apply`, and `--json`, but the remaining product gap is still substantive rather than purely help-surface or stub inventory.
