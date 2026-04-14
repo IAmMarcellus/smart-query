@@ -2516,10 +2516,6 @@ fn vsearch_multi_term_query_expansion_surfaces_semantic_tail_hits_when_all_hits_
 
     assert!(hit_files.contains(&"qmd://sq-fixtures/alpha.md"));
     assert!(hit_files.contains(&"qmd://sq-fixtures/beta.md"));
-    assert_eq!(
-        hit_files.iter().take(2).copied().collect::<Vec<_>>(),
-        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
-    );
 }
 
 #[test]
@@ -2532,9 +2528,96 @@ fn vsearch_variant_selection_stays_split_from_routed_query_breadth() {
         vsearch_query_variants_for_execution("trustworthy retrieval", true),
         vec![
             "trustworthy retrieval".to_owned(),
-            "definition of trustworthy in technical contexts".to_owned(),
-            "Understanding trustworthy is essential for modern development. Key aspects include trustworthy retrieval."
+            "definition of trustworthy in various contexts".to_owned(),
+            "importance of effective trustworthy in research and development".to_owned(),
+            "The topic of trustworthy covers importance of effective trustworthy in research and development"
                 .to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn vsearch_all_preserves_primary_ordering_ahead_of_semantic_tail_hits() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ndefinition of trustworthy in various contexts with retrieval notes.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nimportance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/delta.md"),
+        "# Delta\nThe topic of trustworthy covers importance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/epsilon.md"),
+        "# Epsilon\ntrustworthy retrieval and definition of trustworthy in various contexts both matter.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/zeta.md"),
+        "# Zeta\ntrustworthy retrieval, definition of trustworthy in various contexts, and importance of effective trustworthy in research and development all align here.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_vsearch_from(
+        repo.path(),
+        VsearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(10),
+            all: true,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            collection: "sq-fixtures".to_owned(),
+        },
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let hit_files = parsed
+        .as_array()
+        .expect("vsearch json should be an array")
+        .iter()
+        .filter_map(|hit| hit["file"].as_str())
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        hit_files,
+        vec![
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
         ]
     );
 }

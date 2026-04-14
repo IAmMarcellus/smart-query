@@ -2693,7 +2693,8 @@ fn vsearch_files_runtime_contract_matches_live_qmd_key_contracts() -> Result<(),
 }
 
 #[test]
-fn vsearch_default_output_runtime_contract_matches_live_qmd_key_contracts() -> Result<(), String> {
+fn vsearch_default_output_runtime_contract_matches_live_qmd_key_contracts_with_explicit_result_window()
+-> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
         return Ok(());
@@ -2707,17 +2708,74 @@ fn vsearch_default_output_runtime_contract_matches_live_qmd_key_contracts() -> R
     let query = "trustworthy retrieval";
     let smart_query_output = run_smart_query(
         harness.path(),
-        &["vsearch", query, "--collection", &harness.collection_name],
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "-n",
+            "20",
+        ],
     )?;
     let qmd_output = run_qmd_harness(
         &harness,
-        &["vsearch", query, "--collection", &harness.collection_name],
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "-n",
+            "20",
+        ],
     )?;
 
     assert_eq!(
         parse_search_default_output(&smart_query_output)?,
         parse_search_default_output(&strip_qmd_vsearch_runtime_prelude(&qmd_output))?
     );
+
+    Ok(())
+}
+
+#[test]
+fn vsearch_default_output_low_score_fixture_still_diverges_from_live_qmd_without_explicit_result_window()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "trustworthy retrieval";
+    let smart_query_default = run_smart_query(
+        harness.path(),
+        &["vsearch", query, "--collection", &harness.collection_name],
+    )?;
+    let qmd_default = run_qmd_harness(
+        &harness,
+        &["vsearch", query, "--collection", &harness.collection_name],
+    )?;
+    let qmd_json = run_qmd_harness(
+        &harness,
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        strip_qmd_vsearch_runtime_prelude(&qmd_default),
+        "No results found."
+    );
+    assert_eq!(parse_search_default_output(&smart_query_default)?.len(), 1);
+    assert_eq!(parse_qmd_search_hits_in_order(&qmd_json)?.len(), 1);
 
     Ok(())
 }

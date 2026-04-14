@@ -255,9 +255,12 @@ pub fn expand_vsearch_query_variants(query: &str) -> Vec<String> {
 
     if seed_terms.len() > 1 {
         let focus = &seed_terms[0];
-        variants.push(format!("definition of {focus} in technical contexts"));
+        variants.push(format!("definition of {focus} in various contexts"));
         variants.push(format!(
-            "Understanding {focus} is essential for modern development. Key aspects include {query}."
+            "importance of effective {focus} in research and development"
+        ));
+        variants.push(format!(
+            "The topic of {focus} covers importance of effective {focus} in research and development"
         ));
     }
 
@@ -548,8 +551,9 @@ mod tests {
             expand_vsearch_query_variants("trustworthy retrieval"),
             vec![
                 "trustworthy retrieval".to_owned(),
-                "definition of trustworthy in technical contexts".to_owned(),
-                "Understanding trustworthy is essential for modern development. Key aspects include trustworthy retrieval."
+                "definition of trustworthy in various contexts".to_owned(),
+                "importance of effective trustworthy in research and development".to_owned(),
+                "The topic of trustworthy covers importance of effective trustworthy in research and development"
                     .to_owned(),
             ]
         );

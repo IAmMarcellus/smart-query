@@ -708,13 +708,13 @@ fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering
 
 fn compare_vector_variant_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering {
     right
-        .sort_score
-        .partial_cmp(&left.sort_score)
+        .primary_rank_score
+        .partial_cmp(&left.primary_rank_score)
         .unwrap_or(Ordering::Equal)
         .then_with(|| {
             right
-                .primary_rank_score
-                .partial_cmp(&left.primary_rank_score)
+                .sort_score
+                .partial_cmp(&left.sort_score)
                 .unwrap_or(Ordering::Equal)
         })
         .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
