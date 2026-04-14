@@ -453,6 +453,21 @@ mod tests {
     }
 
     #[test]
+    fn typed_multi_term_single_vec_queries_stay_literal_per_line() {
+        assert_eq!(
+            plan_query_routing("vec: trustworthy retrieval").unwrap(),
+            QueryRoutingPlan {
+                display_query: "trustworthy retrieval".to_owned(),
+                lexical_query: None,
+                vector_query: Some("trustworthy retrieval".to_owned()),
+                vector_queries: vec!["trustworthy retrieval".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
+                is_structured: true,
+            }
+        );
+    }
+
+    #[test]
     fn typed_hyde_only_documents_preserve_secondary_matched_lines() {
         let plan = plan_query_routing("hyde: retrieval\nhyde: cargo").unwrap();
 

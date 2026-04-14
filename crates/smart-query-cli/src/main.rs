@@ -1,5 +1,10 @@
 use std::{
-    cmp::Ordering, collections::BTreeMap, env, fs, path::Path, process::ExitCode, time::UNIX_EPOCH,
+    cmp::Ordering,
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
+    path::Path,
+    process::ExitCode,
+    time::UNIX_EPOCH,
 };
 
 use clap::Parser;
@@ -127,9 +132,12 @@ fn render_search_mode_from(
             query_plan
                 .as_ref()
                 .expect("query mode should always build a routing plan"),
-            retrieval_limit,
-            args.candidate_limit,
-            args.no_rerank,
+            RouteQueryOptions {
+                limit: retrieval_limit,
+                candidate_limit: args.candidate_limit,
+                no_rerank: args.no_rerank,
+                exhaustive_vector_breadth: args.all || args.min_score.is_some(),
+            },
         )?,
         SearchMode::Search => lexical_search(
             &loaded.documents,
@@ -165,16 +173,21 @@ fn render_search_mode_from(
     render_search_output(&hits, args.output_format(), args.full)
 }
 
+struct RouteQueryOptions {
+    limit: usize,
+    candidate_limit: Option<usize>,
+    no_rerank: bool,
+    exhaustive_vector_breadth: bool,
+}
+
 fn route_query_hits(
     cwd: &Path,
     documents: &[TextDocument],
     collection_name: Option<&str>,
     query_plan: &smart_query_core::QueryRoutingPlan,
-    limit: usize,
-    candidate_limit: Option<usize>,
-    no_rerank: bool,
+    options: RouteQueryOptions,
 ) -> Result<Vec<RawHit>, String> {
-    let branch_limit = candidate_limit.unwrap_or(limit);
+    let branch_limit = options.candidate_limit.unwrap_or(options.limit);
     let score_mode = routed_query_score_mode(query_plan);
     let lexical_hits = match query_plan.lexical_query.as_deref() {
         Some(query) => lexical_search(
@@ -196,10 +209,15 @@ fn route_query_hits(
         return Ok(lexical_hits);
     };
 
+    let vector_queries = vector_query_variants_for_execution(
+        &query_plan.vector_queries,
+        options.exhaustive_vector_breadth,
+    );
+
     let mut vector_hits = run_vector_query_variants_with_metadata(
         documents,
         &state,
-        &query_plan.vector_queries,
+        &vector_queries,
         branch_limit,
         query_plan.normalize_secondary_vector_hits_to_document_start,
     )?;
@@ -209,13 +227,51 @@ fn route_query_hits(
     }
 
     let mut merged_hits =
-        merge_query_hits_with_mode(lexical_hits, vector_hits, no_rerank, score_mode);
+        merge_query_hits_with_mode(lexical_hits, vector_hits, options.no_rerank, score_mode);
 
-    if candidate_limit.is_some() {
+    if options.candidate_limit.is_some() {
         merged_hits.truncate(branch_limit);
     }
 
     Ok(merged_hits)
+}
+
+fn vector_query_variants_for_execution(
+    queries: &[String],
+    exhaustive_vector_breadth: bool,
+) -> Vec<String> {
+    if !exhaustive_vector_breadth || queries.len() != 1 {
+        return queries.to_vec();
+    }
+
+    let query = queries[0].trim();
+    if query.split_whitespace().count() <= 1 {
+        return queries.to_vec();
+    }
+
+    let mut variants = expand_vector_query_variants(query);
+    variants.push(format!("definition of {query} in various contexts"));
+    variants.push(format!(
+        "importance of effective {query} in research and development"
+    ));
+    variants.push(format!(
+        "The topic of {query} covers importance of effective {query} in research and development"
+    ));
+
+    let mut deduped = Vec::new();
+    let mut seen = BTreeSet::new();
+    for variant in variants {
+        let trimmed = variant.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let owned = trimmed.to_owned();
+        if seen.insert(owned.clone()) {
+            deduped.push(owned);
+        }
+    }
+
+    deduped
 }
 
 fn run_vector_query_variants(
@@ -806,10 +862,12 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
     let _candidate_limit = args.candidate_limit;
     let _no_rerank = args.no_rerank;
     let _explain = args.explain;
+    let vector_queries =
+        vector_query_variants_for_execution(&[query.clone()], args.all || args.min_score.is_some());
     let hits = run_vector_query_variants(
         &loaded.documents,
         &state,
-        &expand_vector_query_variants(&query),
+        &vector_queries,
         search_limit,
         true,
     )?;

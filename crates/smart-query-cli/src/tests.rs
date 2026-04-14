@@ -823,6 +823,75 @@ fn query_typed_vec_document_surfaces_vector_hits_with_current_embeddings() {
 }
 
 #[test]
+fn query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_requested() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval stays visible\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\nimportance of effective trustworthy retrieval in research and development\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nrelease checklist and deployment chores\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "vec: trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: true,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+    let hit_files = hits
+        .iter()
+        .filter_map(|hit| hit["file"].as_str())
+        .collect::<Vec<_>>();
+
+    assert!(hit_files.contains(&"qmd://sq-fixtures/alpha.md"));
+    assert!(hit_files.contains(&"qmd://sq-fixtures/beta.md"));
+    assert_eq!(
+        hit_files.iter().take(2).copied().collect::<Vec<_>>(),
+        vec!["qmd://sq-fixtures/beta.md", "qmd://sq-fixtures/alpha.md"]
+    );
+}
+
+#[test]
 fn query_typed_multi_term_vec_default_rerank_matches_qmd_like_scores() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
@@ -2381,6 +2450,72 @@ fn vsearch_query_expansion_surfaces_semantic_tail_hits() {
     assert!(
         hits.iter()
             .any(|hit| hit["file"] == "qmd://sq-fixtures/beta.md")
+    );
+}
+
+#[test]
+fn vsearch_multi_term_query_expansion_surfaces_semantic_tail_hits_when_all_hits_are_requested() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval stays visible\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\nimportance of effective trustworthy retrieval in research and development\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nrelease checklist and deployment chores\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_vsearch_from(
+        repo.path(),
+        VsearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: true,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            collection: "sq-fixtures".to_owned(),
+        },
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("vsearch json should be an array");
+
+    let hit_files = hits
+        .iter()
+        .filter_map(|hit| hit["file"].as_str())
+        .collect::<Vec<_>>();
+
+    assert!(hit_files.contains(&"qmd://sq-fixtures/alpha.md"));
+    assert!(hit_files.contains(&"qmd://sq-fixtures/beta.md"));
+    assert_eq!(
+        hit_files.iter().take(2).copied().collect::<Vec<_>>(),
+        vec!["qmd://sq-fixtures/beta.md", "qmd://sq-fixtures/alpha.md"]
     );
 }
 
