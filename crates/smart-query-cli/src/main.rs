@@ -175,6 +175,7 @@ fn route_query_hits(
     no_rerank: bool,
 ) -> Result<Vec<RawHit>, String> {
     let branch_limit = candidate_limit.unwrap_or(limit);
+    let has_lexical_branch = query_plan.lexical_query.is_some();
     let lexical_hits = match query_plan.lexical_query.as_deref() {
         Some(query) => lexical_search(
             documents,
@@ -207,7 +208,14 @@ fn route_query_hits(
         vector_hits = normalize_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    Ok(merge_query_hits(lexical_hits, vector_hits, no_rerank))
+    let has_vector_branch = !vector_hits.is_empty();
+    let mut merged_hits = merge_query_hits(lexical_hits, vector_hits, no_rerank);
+
+    if candidate_limit.is_some() && has_lexical_branch && has_vector_branch {
+        merged_hits.truncate(branch_limit);
+    }
+
+    Ok(merged_hits)
 }
 
 fn run_vector_query_variants(
@@ -416,6 +424,8 @@ fn merge_query_hits(
     vector_hits: Vec<RawHit>,
     no_rerank: bool,
 ) -> Vec<RawHit> {
+    let has_lexical_hits = !lexical_hits.is_empty();
+    let has_vector_hits = !vector_hits.is_empty();
     let lexical_total = lexical_hits.len();
     let vector_total = vector_hits.len();
     let mut merged = BTreeMap::<String, QueryMergedHit>::new();
@@ -436,6 +446,16 @@ fn merge_query_hits(
         .filter_map(|candidate| candidate.into_routed_hit(lexical_total, vector_total, no_rerank))
         .collect::<Vec<_>>();
     merged_hits.sort_by(compare_query_hits);
+
+    if no_rerank && has_lexical_hits && has_vector_hits {
+        let merged_total = merged_hits.len();
+        for (rank, candidate) in merged_hits.iter_mut().enumerate() {
+            let display_score = rank_fraction(rank, merged_total);
+            candidate.display_score = display_score;
+            candidate.hit.routing_score = Some(display_score);
+        }
+    }
+
     merged_hits
         .into_iter()
         .map(|candidate| candidate.hit)

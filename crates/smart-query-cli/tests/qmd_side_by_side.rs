@@ -1524,6 +1524,102 @@ fn query_typed_lex_and_vec_document_matches_live_qmd_key_contracts() -> Result<(
 }
 
 #[test]
+fn query_typed_lex_and_vec_document_candidate_limit_matches_live_qmd_key_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "lex: ship\nvec: trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--candidate-limit",
+            "1",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--candidate-limit",
+            "1",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_lex_and_vec_document_no_rerank_matches_live_qmd_key_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "lex: ship\nvec: trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_single_term_typed_vec_document_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
