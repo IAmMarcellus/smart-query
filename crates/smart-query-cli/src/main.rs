@@ -445,10 +445,15 @@ fn merge_query_hits(
         .collect::<Vec<_>>();
     merged_hits.sort_by(compare_query_hits);
 
-    if no_rerank && has_lexical_hits && has_vector_hits {
+    if has_lexical_hits && has_vector_hits {
         let merged_total = merged_hits.len();
         for (rank, candidate) in merged_hits.iter_mut().enumerate() {
-            let display_score = rank_fraction(rank, merged_total);
+            let rank_score = rank_fraction(rank, merged_total);
+            let display_score = if no_rerank {
+                rank_score
+            } else {
+                routed_query_display_score(rank_score, candidate.hit.hit_source, false)
+            };
             candidate.display_score = display_score;
             candidate.hit.routing_score = Some(display_score);
         }
