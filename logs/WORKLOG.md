@@ -1,6 +1,7 @@
 # Worklog
 
 ## 2026-04-14
+- Memory-management pass trimmed one real coherence seam without changing project claims: `docs/TODO_PRIORITIZED.md` now keeps the routed-`query` next step on broader reranking/hybrid semantics instead of repeating already-closed seams, `docs/PIPELINE_RUN.md` now reflects the latest 07:07 UTC targeted rerun plus current maintainability counts, and `state/project_state.json` now mirrors that same stage wording and memory-lane timestamp.
 - Closed one more routed-query candidate-limit seam against local qmd: vector-only multi-line `vec:` and `hyde:` documents now truncate after merged vector-variant ordering instead of leaking extra merged hits past `--candidate-limit 1`.
 - Landed the contained runtime fix in `crates/smart-query-cli/src/main.rs`, added focused CLI regressions in `crates/smart-query-cli/src/tests.rs`, widened live-qmd side-by-side coverage in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, and re-ran `cargo fmt --all`, the two focused CLI/unit checks, the two focused live-qmd checks, and `cargo clippy -p smart-query-cli --tests -- -D warnings`; all passed.
 - Reconciled `docs/TODO_PRIORITIZED.md`, `docs/STATUS.md`, `docs/PIPELINE_RUN.md`, `logs/WORKLOG.md`, `logs/TESTING_LOG.md`, `docs/FEATURE_PARITY.md`, `docs/BUILD_QUALITY_NOTES.md`, `docs/BUGS_AND_ISSUES.md`, and `state/project_state.json` to the 07:07 UTC vector-only multi-line candidate-limit follow-through while keeping the next preferred seam on broader routed reranking and hybrid semantics.
