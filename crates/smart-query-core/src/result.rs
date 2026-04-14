@@ -58,6 +58,7 @@ impl DocumentSlice {
 pub struct RawHit {
     pub source: SourceRange,
     pub score: f32,
+    pub routing_score: Option<f32>,
     pub snippet: String,
     pub hit_source: HitSource,
     pub display_anchor: HitDisplayAnchor,
@@ -104,6 +105,7 @@ impl RawHit {
                 end_line,
             },
             score,
+            routing_score: None,
             snippet,
             hit_source,
             display_anchor,

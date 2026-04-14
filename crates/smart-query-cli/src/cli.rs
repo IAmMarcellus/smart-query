@@ -115,12 +115,12 @@ pub(crate) struct SearchArgs {
     #[arg(
         short = 'C',
         long,
-        help = "Compatibility shim for qmd candidate-limit. Accepted now, but ignored until reranking lands."
+        help = "Cap pre-merge candidates per retrieval branch for routed query, matching qmd's candidate-limit surface. Plain search still ignores it until reranking lands."
     )]
     pub(crate) candidate_limit: Option<usize>,
     #[arg(
         long,
-        help = "Compatibility shim for qmd no-rerank. Accepted now, but the current lexical path has no reranker."
+        help = "For routed query, keep the merged rank score without the routed source bonus on the covered qmd-compatible slice. Plain search still has no reranker."
     )]
     pub(crate) no_rerank: bool,
     #[arg(

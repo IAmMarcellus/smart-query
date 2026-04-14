@@ -72,6 +72,7 @@ fn query_help_describes_routed_retrieval_surface() {
     assert!(help.contains("merges in current persisted vector hits"));
     assert!(help.contains("--collection <COLLECTION>"));
     assert!(help.contains("--chunk-strategy <CHUNK_STRATEGY>"));
+    assert!(help.contains("keep the merged rank score without the routed source bonus"));
 }
 
 #[test]
@@ -283,6 +284,107 @@ fn query_with_current_embeddings_merges_hits_as_hybrid() {
     .unwrap();
 
     assert!(output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+#[test]
+fn query_candidate_limit_caps_pre_merge_candidates_with_current_embeddings() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\nCell wants trustworthy retrieval over vague synthesis.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\nShip the Cargo workspace scaffold.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/semantic-notes.md"),
+        "# Semantic Notes\nReliable ranking matters when retrieval trust is thin.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let unlimited = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "expand: retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+    let capped = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "expand: retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: Some(1),
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let unlimited_hits = serde_json::from_str::<Value>(&unlimited)
+        .unwrap()
+        .as_array()
+        .cloned()
+        .unwrap();
+    let capped_hits = serde_json::from_str::<Value>(&capped)
+        .unwrap()
+        .as_array()
+        .cloned()
+        .unwrap();
+
+    assert!(unlimited_hits.len() > capped_hits.len());
+    assert!(capped_hits.len() <= 2);
+    assert!(capped_hits.iter().all(|hit| {
+        matches!(
+            hit["hit_source"].as_str(),
+            Some("Hybrid") | Some("Lexical") | Some("Vector")
+        )
+    }));
 }
 
 #[test]
@@ -849,6 +951,7 @@ fn query_merge_test_hit(
             end_line: start_line,
         },
         score,
+        routing_score: None,
         snippet: snippet.to_owned(),
         hit_source,
         display_anchor,
@@ -910,6 +1013,7 @@ fn query_merge_uses_rank_based_ordering_across_hybrid_and_single_source_hits() {
                 HitDisplayAnchor::MatchedLine,
             ),
         ],
+        false,
     );
 
     assert_eq!(merged.len(), 5);
@@ -939,6 +1043,7 @@ fn query_merge_preserves_lexical_anchor_for_hybrid_hits() {
             HitSource::Vector,
             HitDisplayAnchor::BodyStart,
         )],
+        false,
     );
 
     assert_eq!(merged.len(), 1);
@@ -946,7 +1051,35 @@ fn query_merge_preserves_lexical_anchor_for_hybrid_hits() {
     assert_eq!(merged[0].source.start_line, 7);
     assert_eq!(merged[0].display_anchor, HitDisplayAnchor::MatchedLine);
     assert_eq!(merged[0].snippet, "lexical alpha");
-    assert!((merged[0].score - 1.0).abs() < f32::EPSILON);
+    assert!((merged[0].score - 8.0).abs() < f32::EPSILON);
+    assert!((merged[0].routing_score.unwrap_or_default() - 0.93).abs() < f32::EPSILON);
+}
+
+#[test]
+fn query_merge_no_rerank_preserves_fused_rank_score() {
+    let merged = merge_query_hits(
+        vec![query_merge_test_hit(
+            "fixtures/corpus/alpha.md",
+            7,
+            8.0,
+            "lexical alpha",
+            HitSource::Lexical,
+            HitDisplayAnchor::MatchedLine,
+        )],
+        vec![query_merge_test_hit(
+            "fixtures/corpus/alpha.md",
+            2,
+            0.7,
+            "vector alpha",
+            HitSource::Vector,
+            HitDisplayAnchor::BodyStart,
+        )],
+        true,
+    );
+
+    assert_eq!(merged.len(), 1);
+    assert_eq!(merged[0].hit_source, HitSource::Hybrid);
+    assert!((merged[0].routing_score.unwrap_or_default() - 1.0).abs() < f32::EPSILON);
 }
 
 #[test]
@@ -968,6 +1101,7 @@ fn query_merge_keeps_vector_only_hits_alongside_lexical_only_hits() {
             HitSource::Vector,
             HitDisplayAnchor::BodyStart,
         )],
+        false,
     );
 
     assert_eq!(merged.len(), 2);
@@ -1074,6 +1208,226 @@ fn query_front_door_preserves_hybrid_and_vector_only_hits_with_current_embedding
             .map(String::as_str),
         Some("Vector")
     );
+}
+
+#[test]
+fn query_structured_vector_scores_use_routed_ordering_while_preserving_raw_vector_scores() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "vec: retrieval\nvec: cargo".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+
+    assert_eq!(hits.len(), 2);
+    assert!(hits[0]["score"].as_f64().unwrap() > hits[0]["raw_score"].as_f64().unwrap());
+    assert!(hits[1]["score"].as_f64().unwrap() > hits[1]["raw_score"].as_f64().unwrap());
+    assert!(hits[0]["score"].as_f64().unwrap() > hits[1]["score"].as_f64().unwrap());
+}
+
+#[test]
+fn query_hybrid_scores_use_routed_ordering_while_preserving_underlying_raw_scores() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval stays visible\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ntrustworthy release notes stay readable\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nretrieval quality matters in practice\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+    let hybrid = hits
+        .iter()
+        .find(|hit| hit["hit_source"] == "Hybrid")
+        .expect("hybrid hit should exist");
+
+    assert_ne!(
+        hybrid["score"].as_f64().unwrap(),
+        hybrid["raw_score"].as_f64().unwrap()
+    );
+}
+
+#[test]
+fn query_no_rerank_uses_unadjusted_rank_scores_for_routed_hits() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let default_output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "expand: retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+    let no_rerank_output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "expand: retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: true,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let default_hits: Value = serde_json::from_str(&default_output).unwrap();
+    let no_rerank_hits: Value = serde_json::from_str(&no_rerank_output).unwrap();
+    let default_hits = default_hits
+        .as_array()
+        .expect("query json should be an array");
+    let no_rerank_hits = no_rerank_hits
+        .as_array()
+        .expect("query json should be an array");
+
+    assert_eq!(default_hits.len(), 2);
+    assert_eq!(no_rerank_hits.len(), 2);
+    assert_eq!(default_hits[0]["file"], no_rerank_hits[0]["file"]);
+    assert_eq!(default_hits[1]["file"], no_rerank_hits[1]["file"]);
+    assert!(default_hits[0]["score"].as_f64().unwrap() < 1.0);
+    assert_eq!(no_rerank_hits[0]["score"].as_f64().unwrap(), 1.0);
+    assert_eq!(no_rerank_hits[1]["score"].as_f64().unwrap(), 0.5);
+    assert_eq!(default_hits[0]["raw_score"], no_rerank_hits[0]["raw_score"]);
+    assert_eq!(default_hits[1]["raw_score"], no_rerank_hits[1]["raw_score"]);
 }
 
 #[test]
@@ -2323,6 +2677,7 @@ fn search_output_includes_qmd_style_docid_title_and_snippet_contract() {
                 end_line: 3,
             },
             score: 110.14286,
+            routing_score: None,
             snippet: "Cell wants trustworthy retrieval over vague synthesis.".to_owned(),
             hit_source: HitSource::Lexical,
             display_anchor: HitDisplayAnchor::MatchedLine,
@@ -2644,6 +2999,7 @@ fn search_output_includes_qmd_like_line_numbered_snippets_when_requested() {
                 end_line: 4,
             },
             score: 220.0,
+            routing_score: None,
             snippet: "Path and line mapping matter more than glossy demos.".to_owned(),
             hit_source: HitSource::Lexical,
             display_anchor: HitDisplayAnchor::MatchedLine,

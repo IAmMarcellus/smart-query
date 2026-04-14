@@ -215,12 +215,12 @@ pub(crate) fn build_search_hit_output(
     } else {
         String::new()
     };
-    let qmd_score = match hit.hit_source {
+    let qmd_score = hit.routing_score.unwrap_or_else(|| match hit.hit_source {
         HitSource::Lexical => {
             estimate_search_score(query, documents, document, hit.source.start_line)
         }
         HitSource::Vector | HitSource::Hybrid => hit.score,
-    };
+    });
     let score_percent = score_percent_from_score(qmd_score);
     let raw_score = hit.score;
 
