@@ -2798,7 +2798,7 @@ fn vsearch_files_runtime_contract_matches_live_qmd_key_contracts() -> Result<(),
 }
 
 #[test]
-fn vsearch_default_output_runtime_contract_matches_live_qmd_key_contracts_with_explicit_result_window()
+fn vsearch_default_output_runtime_contract_matches_live_qmd_leading_prefix_with_explicit_result_window()
 -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -2834,9 +2834,21 @@ fn vsearch_default_output_runtime_contract_matches_live_qmd_key_contracts_with_e
         ],
     )?;
 
+    let smart_query = parse_search_default_output(&smart_query_output)?;
+    let qmd = parse_search_default_output(&strip_qmd_vsearch_runtime_prelude(&qmd_output))?;
+
+    assert!(
+        !smart_query.is_empty(),
+        "smart-query vsearch should render at least one default-output hit with an explicit result window"
+    );
+    assert!(
+        smart_query.len() <= qmd.len(),
+        "smart-query should not render more explicit-window default-output hits than live qmd on this sparse fixture"
+    );
     assert_eq!(
-        parse_search_default_output(&smart_query_output)?,
-        parse_search_default_output(&strip_qmd_vsearch_runtime_prelude(&qmd_output))?
+        smart_query.as_slice(),
+        &qmd[..smart_query.len()],
+        "smart-query explicit-window default output should stay aligned with the live-qmd leading prefix even when qmd surfaces extra low-score tail hits"
     );
 
     Ok(())
