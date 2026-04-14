@@ -2,6 +2,14 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+## 2026-04-14
+- Testing/review follow-up (00:12 UTC):
+  - Re-read the required project memory/state/parity docs, kept the slice narrow on routed `query` typed-document parity, then reviewed only `crates/smart-query-core/src/query.rs`, `crates/smart-query-cli/src/main.rs`, `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` plus local `qmd query --help` / focused fixture probes instead of reopening the broader repo.
+  - Landed one small contained parity/quality fix instead of leaving a vague gap note: typed `query` documents now reject empty typed `lex:` / `vec:` / `hyde:` lines and unmatched double quotes on typed plus leading `intent:` lines through explicit line-scoped `InvalidQueryDocument` errors, matching the checked local qmd parser boundary for this slice.
+  - Widened the live-qmd lane to lock the concrete front-door contracts that were actually checked on this host: `intent:` + `lex:` and `intent:` + `hyde:` fixture-hit parity, empty `vec:` rejection, and unmatched-quote `lex:` rejection.
+  - Re-ran `cargo fmt --all`, `cargo test -p smart-query-core query -- --nocapture`, `cargo test -p smart-query-cli query_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side query_ -- --nocapture`; all completed successfully.
+  - Focused result: the routed-query slice is green at **15 passed; 0 failed** in core query checks, **17 passed; 0 failed** in CLI/unit/help checks, and **9 passed; 0 failed** in live-qmd checks. The checked parity gain here is stricter typed-document front-door behavior on the covered `intent:` / `lex:` / `hyde:` cases, not broader qmd auto-expansion, reranking, or `intent:`-only semantics.
+
 ## 2026-04-13
 - Testing/review follow-up (22:42 UTC):
   - Re-read the required project memory/state/parity docs, kept the slice narrow on the routed `query` front door, then reviewed only `crates/smart-query-cli/src/cli.rs`, `crates/smart-query-cli/src/tests.rs`, `crates/smart-query-cli/tests/qmd_side_by_side.rs`, and local `qmd query --help` / `smart-query query --help` evidence instead of reopening the broader repo.
