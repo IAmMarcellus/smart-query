@@ -175,6 +175,7 @@ fn route_query_hits(
     no_rerank: bool,
 ) -> Result<Vec<RawHit>, String> {
     let branch_limit = candidate_limit.unwrap_or(limit);
+    let score_mode = routed_query_score_mode(query_plan);
     let lexical_hits = match query_plan.lexical_query.as_deref() {
         Some(query) => lexical_search(
             documents,
@@ -195,7 +196,7 @@ fn route_query_hits(
         return Ok(lexical_hits);
     };
 
-    let mut vector_hits = run_vector_query_variants(
+    let mut vector_hits = run_vector_query_variants_with_metadata(
         documents,
         &state,
         &query_plan.vector_queries,
@@ -204,10 +205,11 @@ fn route_query_hits(
     )?;
 
     if query_plan.is_structured && query_plan.lexical_query.is_some() {
-        vector_hits = normalize_vector_hits_to_document_start(vector_hits, documents)?;
+        vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    let mut merged_hits = merge_query_hits(lexical_hits, vector_hits, no_rerank);
+    let mut merged_hits =
+        merge_query_hits_with_mode(lexical_hits, vector_hits, no_rerank, score_mode);
 
     if candidate_limit.is_some() {
         merged_hits.truncate(branch_limit);
@@ -223,6 +225,25 @@ fn run_vector_query_variants(
     limit: usize,
     normalize_secondary_hits_to_document_start: bool,
 ) -> Result<Vec<RawHit>, String> {
+    Ok(run_vector_query_variants_with_metadata(
+        documents,
+        state,
+        queries,
+        limit,
+        normalize_secondary_hits_to_document_start,
+    )?
+    .into_iter()
+    .map(|hit| hit.hit)
+    .collect())
+}
+
+fn run_vector_query_variants_with_metadata(
+    documents: &[TextDocument],
+    state: &CollectionEmbeddingState,
+    queries: &[String],
+    limit: usize,
+    normalize_secondary_hits_to_document_start: bool,
+) -> Result<Vec<RoutedVectorHit>, String> {
     let documents_by_path = documents_by_path(documents)?;
     let mut variant_hits = Vec::new();
 
@@ -249,13 +270,18 @@ fn run_vector_query_variants(
     Ok(merge_vector_variant_hits(variant_hits))
 }
 
-fn normalize_vector_hits_to_document_start(
-    hits: Vec<RawHit>,
+fn normalize_routed_vector_hits_to_document_start(
+    hits: Vec<RoutedVectorHit>,
     documents: &[TextDocument],
-) -> Result<Vec<RawHit>, String> {
+) -> Result<Vec<RoutedVectorHit>, String> {
     let documents_by_path = documents_by_path(documents)?;
     hits.into_iter()
-        .map(|hit| normalize_vector_hit_to_document_start(hit, &documents_by_path))
+        .map(|hit| {
+            Ok(RoutedVectorHit {
+                hit: normalize_vector_hit_to_document_start(hit.hit, &documents_by_path)?,
+                saw_primary: hit.saw_primary,
+            })
+        })
         .collect()
 }
 
@@ -290,7 +316,7 @@ fn documents_by_path(
         .collect()
 }
 
-fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<RawHit> {
+fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<RoutedVectorHit> {
     let mut merged = BTreeMap::<String, VectorVariantMergedHit>::new();
 
     for (is_primary, hits) in variant_hits {
@@ -341,7 +367,13 @@ fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<RawH
         })
         .collect::<Vec<_>>();
     ranked.sort_by(compare_vector_variant_hits);
-    ranked.into_iter().map(|candidate| candidate.hit).collect()
+    ranked
+        .into_iter()
+        .map(|candidate| RoutedVectorHit {
+            saw_primary: candidate.primary_rank_score > 0.0,
+            hit: candidate.hit,
+        })
+        .collect()
 }
 
 fn load_current_query_embedding_state(
@@ -399,6 +431,7 @@ struct QueryMergedHit {
     lexical_rank: Option<usize>,
     vector_hit: Option<RawHit>,
     vector_rank: Option<usize>,
+    vector_saw_primary: bool,
 }
 
 struct QueryRoutedHit {
@@ -417,10 +450,42 @@ struct VectorVariantMergedHit {
     saw_primary: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum QueryDisplayScoreMode {
+    Standard,
+    StructuredVectorPrimaryMultiTerm,
+}
+
+struct RoutedVectorHit {
+    hit: RawHit,
+    saw_primary: bool,
+}
+
+#[cfg(test)]
 fn merge_query_hits(
     lexical_hits: Vec<RawHit>,
     vector_hits: Vec<RawHit>,
     no_rerank: bool,
+) -> Vec<RawHit> {
+    merge_query_hits_with_mode(
+        lexical_hits,
+        vector_hits
+            .into_iter()
+            .map(|hit| RoutedVectorHit {
+                hit,
+                saw_primary: false,
+            })
+            .collect(),
+        no_rerank,
+        QueryDisplayScoreMode::Standard,
+    )
+}
+
+fn merge_query_hits_with_mode(
+    lexical_hits: Vec<RawHit>,
+    vector_hits: Vec<RoutedVectorHit>,
+    no_rerank: bool,
+    score_mode: QueryDisplayScoreMode,
 ) -> Vec<RawHit> {
     let has_lexical_hits = !lexical_hits.is_empty();
     let has_vector_hits = !vector_hits.is_empty();
@@ -434,14 +499,17 @@ fn merge_query_hits(
         entry.lexical_hit = Some(hit);
     }
     for (rank, hit) in vector_hits.into_iter().enumerate() {
-        let entry = merged.entry(hit.source.path.clone()).or_default();
+        let entry = merged.entry(hit.hit.source.path.clone()).or_default();
         entry.vector_rank = Some(rank);
-        entry.vector_hit = Some(hit);
+        entry.vector_saw_primary = hit.saw_primary;
+        entry.vector_hit = Some(hit.hit);
     }
 
     let mut merged_hits = merged
         .into_values()
-        .filter_map(|candidate| candidate.into_routed_hit(lexical_total, vector_total, no_rerank))
+        .filter_map(|candidate| {
+            candidate.into_routed_hit(lexical_total, vector_total, no_rerank, score_mode)
+        })
         .collect::<Vec<_>>();
     merged_hits.sort_by(compare_query_hits);
 
@@ -452,7 +520,13 @@ fn merge_query_hits(
             let display_score = if no_rerank {
                 rank_score
             } else {
-                routed_query_display_score(rank_score, candidate.hit.hit_source, false)
+                routed_query_display_score(
+                    rank_score,
+                    candidate.hit.hit_source,
+                    false,
+                    score_mode,
+                    candidate.hit.hit_source == HitSource::Vector,
+                )
             };
             candidate.display_score = display_score;
             candidate.hit.routing_score = Some(display_score);
@@ -471,6 +545,7 @@ impl QueryMergedHit {
         lexical_total: usize,
         vector_total: usize,
         no_rerank: bool,
+        score_mode: QueryDisplayScoreMode,
     ) -> Option<QueryRoutedHit> {
         let sort_score = self.fused_score(lexical_total, vector_total);
         match (self.lexical_hit, self.vector_hit) {
@@ -481,6 +556,8 @@ impl QueryMergedHit {
                     sort_score,
                     lexical_hit.hit_source,
                     no_rerank,
+                    score_mode,
+                    false,
                 ));
                 Some(QueryRoutedHit {
                     sort_score,
@@ -494,6 +571,8 @@ impl QueryMergedHit {
                     sort_score,
                     lexical_hit.hit_source,
                     no_rerank,
+                    score_mode,
+                    false,
                 ));
                 Some(QueryRoutedHit {
                     sort_score,
@@ -507,6 +586,8 @@ impl QueryMergedHit {
                     sort_score,
                     vector_hit.hit_source,
                     no_rerank,
+                    score_mode,
+                    self.vector_saw_primary,
                 ));
                 Some(QueryRoutedHit {
                     sort_score,
@@ -598,13 +679,60 @@ fn source_priority(hit_source: HitSource) -> usize {
     }
 }
 
-fn routed_query_display_score(sort_score: f32, hit_source: HitSource, no_rerank: bool) -> f32 {
+fn routed_query_display_score(
+    sort_score: f32,
+    hit_source: HitSource,
+    no_rerank: bool,
+    score_mode: QueryDisplayScoreMode,
+    vector_saw_primary: bool,
+) -> f32 {
     if no_rerank {
         return sort_score;
     }
 
-    let _ = hit_source;
-    (sort_score * 0.76 + 0.12).min(1.0)
+    if matches!(
+        score_mode,
+        QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+    ) && matches!(hit_source, HitSource::Vector)
+        && vector_saw_primary
+    {
+        return round_routed_query_score((sort_score * 0.84 + 0.09).min(1.0));
+    }
+
+    round_routed_query_score((sort_score * 0.76 + 0.12).min(1.0))
+}
+
+fn routed_query_score_mode(
+    query_plan: &smart_query_core::QueryRoutingPlan,
+) -> QueryDisplayScoreMode {
+    if query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && primary_vector_query_is_multi_term(query_plan)
+    {
+        QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+    } else {
+        QueryDisplayScoreMode::Standard
+    }
+}
+
+fn primary_vector_query_is_multi_term(query_plan: &smart_query_core::QueryRoutingPlan) -> bool {
+    query_plan
+        .vector_queries
+        .first()
+        .is_some_and(|query| multi_term_query(query))
+}
+
+fn multi_term_query(query: &str) -> bool {
+    query
+        .split_whitespace()
+        .map(|term| term.trim_matches(|character: char| !character.is_alphanumeric()))
+        .filter(|term| !term.is_empty())
+        .nth(1)
+        .is_some()
+}
+
+fn round_routed_query_score(score: f32) -> f32 {
+    (score * 100.0).round() / 100.0
 }
 
 fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> {
