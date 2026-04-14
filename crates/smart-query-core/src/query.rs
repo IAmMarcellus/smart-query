@@ -261,21 +261,14 @@ pub fn expand_vector_query_variants_with_intent(query: &str, intent: Option<&str
     dedupe_query_variants(variants)
 }
 
-fn build_structured_vector_queries(vector_terms: &[String], intent: Option<&str>) -> Vec<String> {
+fn build_structured_vector_queries(vector_terms: &[String], _intent: Option<&str>) -> Vec<String> {
     if vector_terms.is_empty() {
         return Vec::new();
     }
 
     let mut variants = Vec::new();
     for term in vector_terms {
-        variants.extend(expand_vector_query_variants_with_intent(term, intent));
-    }
-
-    if vector_terms.len() > 1 {
-        variants.extend(expand_vector_query_variants_with_intent(
-            &vector_terms.join(" "),
-            intent,
-        ));
+        variants.extend(expand_vector_query_variants(term));
     }
 
     dedupe_query_variants(variants)
@@ -438,9 +431,27 @@ mod tests {
                     "importance of effective retrieval in research and development".to_owned(),
                     "The topic of retrieval covers importance of effective retrieval in research and development"
                         .to_owned(),
-                    "comparison retrieval".to_owned(),
                     "trusted answer".to_owned(),
-                    "retrieval trusted answer".to_owned(),
+                ],
+                is_structured: true,
+            }
+        );
+    }
+
+    #[test]
+    fn typed_single_term_vec_queries_expand_without_blending_intent_text() {
+        assert_eq!(
+            plan_query_routing("intent: comparison\nvec: retrieval").unwrap(),
+            QueryRoutingPlan {
+                display_query: "retrieval".to_owned(),
+                lexical_query: None,
+                vector_query: Some("retrieval".to_owned()),
+                vector_queries: vec![
+                    "retrieval".to_owned(),
+                    "definition of retrieval in various contexts".to_owned(),
+                    "importance of effective retrieval in research and development".to_owned(),
+                    "The topic of retrieval covers importance of effective retrieval in research and development"
+                        .to_owned(),
                 ],
                 is_structured: true,
             }
