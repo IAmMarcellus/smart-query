@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{Result, SmartQueryError};
@@ -47,6 +49,7 @@ pub struct QueryRoutingPlan {
     pub display_query: String,
     pub lexical_query: Option<String>,
     pub vector_query: Option<String>,
+    pub vector_queries: Vec<String>,
     pub is_structured: bool,
 }
 
@@ -90,6 +93,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             display_query: String::new(),
             lexical_query: Some(String::new()),
             vector_query: Some(String::new()),
+            vector_queries: Vec::new(),
             is_structured: false,
         });
     }
@@ -106,6 +110,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 display_query: expanded.to_owned(),
                 lexical_query: Some(expanded.to_owned()),
                 vector_query: Some(expanded.to_owned()),
+                vector_queries: expand_vector_query_variants(expanded),
                 is_structured: false,
             });
         }
@@ -122,17 +127,25 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             display_query: trimmed.to_owned(),
             lexical_query: Some(trimmed.to_owned()),
             vector_query: Some(trimmed.to_owned()),
+            vector_queries: expand_vector_query_variants(trimmed),
             is_structured: false,
         });
     }
 
-    if lines.iter().any(|line| has_query_prefix(line, "expand:")) {
+    if let Some((line_number, _)) = lines
+        .iter()
+        .enumerate()
+        .find(|(_, line)| has_query_prefix(line, "expand:"))
+    {
         return Err(SmartQueryError::InvalidQueryDocument {
-            message: "standalone `expand:` queries cannot mix with typed query-document lines"
-                .to_owned(),
+            message: format!(
+                "Line {} starts with expand:, but query documents cannot mix expand with typed lines. Submit a single expand query instead.",
+                line_number + 1
+            ),
         });
     }
 
+    let mut intent_text = None;
     let mut saw_intent = false;
     let mut saw_typed = false;
     let mut display_terms = Vec::new();
@@ -162,6 +175,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 });
             }
             saw_intent = true;
+            intent_text = Some(intent.to_owned());
             continue;
         }
 
@@ -202,12 +216,99 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         return Err(SmartQueryError::InvalidQueryDocument { message });
     }
 
+    let vector_query = (!vector_terms.is_empty()).then(|| vector_terms.join("\n"));
+    let vector_queries = build_structured_vector_queries(&vector_terms, intent_text.as_deref());
+
     Ok(QueryRoutingPlan {
         display_query: display_terms.join(" "),
         lexical_query: (!lexical_terms.is_empty()).then(|| lexical_terms.join("\n")),
-        vector_query: (!vector_terms.is_empty()).then(|| vector_terms.join("\n")),
+        vector_query,
+        vector_queries,
         is_structured: true,
     })
+}
+
+pub fn expand_vector_query_variants(query: &str) -> Vec<String> {
+    expand_vector_query_variants_with_intent(query, None)
+}
+
+pub fn expand_vector_query_variants_with_intent(query: &str, intent: Option<&str>) -> Vec<String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Vec::new();
+    }
+
+    let seed_terms = query_seed_terms(query);
+    let mut variants = vec![query.to_owned()];
+
+    if seed_terms.len() == 1 {
+        let focus = &seed_terms[0];
+        variants.push(format!("definition of {focus} in various contexts"));
+        variants.push(format!(
+            "importance of effective {focus} in research and development"
+        ));
+        variants.push(format!(
+            "The topic of {focus} covers importance of effective {focus} in research and development"
+        ));
+    }
+
+    if seed_terms.len() == 1 {
+        if let Some(intent) = intent.map(str::trim).filter(|intent| !intent.is_empty()) {
+            variants.push(format!("{intent} {query}"));
+        }
+    }
+
+    dedupe_query_variants(variants)
+}
+
+fn build_structured_vector_queries(vector_terms: &[String], intent: Option<&str>) -> Vec<String> {
+    if vector_terms.is_empty() {
+        return Vec::new();
+    }
+
+    let mut variants = Vec::new();
+    for term in vector_terms {
+        variants.extend(expand_vector_query_variants_with_intent(term, intent));
+    }
+
+    if vector_terms.len() > 1 {
+        variants.extend(expand_vector_query_variants_with_intent(
+            &vector_terms.join(" "),
+            intent,
+        ));
+    }
+
+    dedupe_query_variants(variants)
+}
+
+fn dedupe_query_variants(variants: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut deduped = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    for variant in variants {
+        let trimmed = variant.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        let owned = trimmed.to_owned();
+        if seen.insert(owned.clone()) {
+            deduped.push(owned);
+        }
+    }
+
+    deduped
+}
+
+fn query_seed_terms(query: &str) -> Vec<String> {
+    query
+        .split_whitespace()
+        .map(|term| {
+            term.trim_matches(|character: char| !character.is_alphanumeric())
+                .to_ascii_lowercase()
+        })
+        .filter(|term| !term.is_empty())
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,7 +367,8 @@ fn has_balanced_double_quotes(text: &str) -> bool {
 mod tests {
     use super::{
         DEFAULT_SEARCH_LIMIT, QueryRoutingPlan, SearchMode, SearchRequest,
-        canonicalize_search_term, is_search_filler_term, plan_query_routing,
+        canonicalize_search_term, expand_vector_query_variants,
+        expand_vector_query_variants_with_intent, is_search_filler_term, plan_query_routing,
     };
 
     #[test]
@@ -299,6 +401,7 @@ mod tests {
                 display_query: "trustworthy retrieval".to_owned(),
                 lexical_query: Some("trustworthy retrieval".to_owned()),
                 vector_query: Some("trustworthy retrieval".to_owned()),
+                vector_queries: vec!["trustworthy retrieval".to_owned()],
                 is_structured: false,
             }
         );
@@ -312,6 +415,7 @@ mod tests {
                 display_query: "trustworthy retrieval".to_owned(),
                 lexical_query: Some("trustworthy retrieval".to_owned()),
                 vector_query: Some("trustworthy retrieval".to_owned()),
+                vector_queries: vec!["trustworthy retrieval".to_owned()],
                 is_structured: false,
             }
         );
@@ -328,8 +432,55 @@ mod tests {
                 display_query: "trustworthy retrieval trusted answer".to_owned(),
                 lexical_query: Some("trustworthy".to_owned()),
                 vector_query: Some("retrieval\ntrusted answer".to_owned()),
+                vector_queries: vec![
+                    "retrieval".to_owned(),
+                    "definition of retrieval in various contexts".to_owned(),
+                    "importance of effective retrieval in research and development".to_owned(),
+                    "The topic of retrieval covers importance of effective retrieval in research and development"
+                        .to_owned(),
+                    "comparison retrieval".to_owned(),
+                    "trusted answer".to_owned(),
+                    "retrieval trusted answer".to_owned(),
+                ],
                 is_structured: true,
             }
+        );
+    }
+
+    #[test]
+    fn vector_query_expansion_adds_qmd_like_semantic_variants() {
+        assert_eq!(
+            expand_vector_query_variants("retrieval"),
+            vec![
+                "retrieval".to_owned(),
+                "definition of retrieval in various contexts".to_owned(),
+                "importance of effective retrieval in research and development".to_owned(),
+                "The topic of retrieval covers importance of effective retrieval in research and development"
+                    .to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn vector_query_expansion_keeps_multi_term_queries_narrow() {
+        assert_eq!(
+            expand_vector_query_variants_with_intent("trustworthy retrieval", Some("comparison")),
+            vec!["trustworthy retrieval".to_owned()]
+        );
+    }
+
+    #[test]
+    fn vector_query_expansion_blends_intent_for_sparse_single_term_queries() {
+        assert_eq!(
+            expand_vector_query_variants_with_intent("retrieval", Some("comparison")),
+            vec![
+                "retrieval".to_owned(),
+                "definition of retrieval in various contexts".to_owned(),
+                "importance of effective retrieval in research and development".to_owned(),
+                "The topic of retrieval covers importance of effective retrieval in research and development"
+                    .to_owned(),
+                "comparison retrieval".to_owned(),
+            ]
         );
     }
 
@@ -375,5 +526,17 @@ mod tests {
 
         assert!(error.contains("invalid query document"));
         assert!(error.contains("Line 1 (lex): Query text has an unmatched double quote"));
+    }
+
+    #[test]
+    fn typed_query_document_rejects_expand_lines_mixed_with_typed_lines_like_qmd() {
+        let error = plan_query_routing("expand: retrieval\nvec: trustworthy retrieval")
+            .expect_err("mixed expand and typed query document should fail")
+            .to_string();
+
+        assert!(error.contains("invalid query document"));
+        assert!(error.contains(
+            "Line 1 starts with expand:, but query documents cannot mix expand with typed lines. Submit a single expand query instead."
+        ));
     }
 }

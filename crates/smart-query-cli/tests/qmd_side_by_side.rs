@@ -1262,6 +1262,48 @@ fn query_help_surface_matches_live_qmd_key_contracts() -> Result<(), String> {
 }
 
 #[test]
+fn query_expand_document_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_lex_document_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -1425,6 +1467,53 @@ fn query_intent_and_hyde_document_matches_live_qmd_key_contracts() -> Result<(),
         parse_smart_query_search_hits_in_order(&smart_query_output)?,
         parse_qmd_search_hits_in_order(&qmd_output)?
     );
+
+    Ok(())
+}
+
+#[test]
+fn query_expand_document_rejects_mixed_typed_lines_like_live_qmd_key_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let query = "expand: retrieval\nvec: trustworthy retrieval";
+    let smart_query_output = run_smart_query_capture(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_capture_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert!(!smart_query_output.success);
+    assert!(!qmd_output.success);
+    assert!(smart_query_output.stderr.contains(
+        "Line 1 starts with expand:, but query documents cannot mix expand with typed lines. Submit a single expand query instead."
+    ));
+    assert!(qmd_output.stderr.contains(
+        "Line 1 starts with expand:, but query documents cannot mix expand with typed lines. Submit a single expand query instead."
+    ));
 
     Ok(())
 }
@@ -1727,6 +1816,49 @@ fn vsearch_json_runtime_contract_matches_live_qmd_key_contracts() -> Result<(), 
         "live qmd vsearch should emit json output"
     );
     assert_eq!(smart_query, qmd);
+
+    Ok(())
+}
+
+#[test]
+fn vsearch_json_runtime_contract_matches_live_qmd_key_contracts_for_sparse_single_term_query()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
 
     Ok(())
 }
@@ -5996,6 +6128,18 @@ fn strip_qmd_vsearch_runtime_prelude(output: &str) -> String {
     lines[start_index..].join("\n").trim().to_owned()
 }
 
+fn strip_qmd_json_runtime_prelude(output: &str) -> String {
+    let lines = output.lines().collect::<Vec<_>>();
+    let Some(start_index) = lines.iter().position(|line| {
+        let trimmed = line.trim_start();
+        trimmed.starts_with('[') || trimmed.starts_with('{')
+    }) else {
+        return output.trim().to_owned();
+    };
+
+    lines[start_index..].join("\n").trim().to_owned()
+}
+
 fn parse_search_files_output(output: &str) -> Result<Vec<SearchFilesContract>, String> {
     normalize_output_lines(output)
         .into_iter()
@@ -6248,7 +6392,8 @@ fn parse_qmd_search_hits(output: &str) -> Result<Vec<SearchHitKeyContract>, Stri
 }
 
 fn parse_qmd_search_hits_in_order(output: &str) -> Result<Vec<SearchHitKeyContract>, String> {
-    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let value = serde_json::from_str::<Value>(&strip_qmd_json_runtime_prelude(output))
+        .map_err(|error| error.to_string())?;
     let hits = value
         .as_array()
         .ok_or_else(|| "qmd search output is not a JSON array".to_owned())?;
@@ -6278,7 +6423,8 @@ fn parse_smart_query_search_scores(output: &str) -> Result<Vec<SearchScoreContra
 }
 
 fn parse_qmd_search_scores(output: &str) -> Result<Vec<SearchScoreContract>, String> {
-    let value = serde_json::from_str::<Value>(output).map_err(|error| error.to_string())?;
+    let value = serde_json::from_str::<Value>(&strip_qmd_json_runtime_prelude(output))
+        .map_err(|error| error.to_string())?;
     let hits = value
         .as_array()
         .ok_or_else(|| "qmd search output is not a JSON array".to_owned())?;
