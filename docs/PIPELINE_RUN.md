@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-and-persisted-vector-slice-with-routed-query-front-door-typed-and-standalone-expand-query-documents-literal-structured-vector-lines-primary-line-aware-multi-line-vector-order-pure-hyde-secondary-matched-line-preservation-merged-candidate-limit-truncation-for-both-vector-only-and-mixed-source-routed-query-contracts-final-mixed-source-display-score-rescaling-covered-no-rerank-score-contracts-and-corroboration-aware-hybrid-ordering-plus-persisted-vsearch-json-files-human-default-and-query-chunk-strategy-compatibility-contracts-on-top-of-the-green-333-test-workspace-baseline
+- current_stage: fixture-backed-lexical-and-persisted-vector-slice-with-routed-query-front-door-typed-and-standalone-expand-query-documents-literal-structured-vector-lines-primary-line-aware-multi-line-vector-order-pure-hyde-secondary-matched-line-preservation-pure-hyde-and-mixed-lex-vec-hyde-no-rerank-contracts-merged-candidate-limit-truncation-for-both-vector-only-and-mixed-source-routed-query-contracts-final-mixed-source-display-score-rescaling-covered-no-rerank-score-contracts-and-corroboration-aware-hybrid-ordering-plus-persisted-vsearch-json-files-human-default-and-query-chunk-strategy-compatibility-contracts-on-top-of-the-green-333-test-workspace-baseline
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
