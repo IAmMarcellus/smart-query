@@ -195,8 +195,13 @@ fn route_query_hits(
         return Ok(lexical_hits);
     };
 
-    let mut vector_hits =
-        run_vector_query_variants(documents, &state, &query_plan.vector_queries, branch_limit)?;
+    let mut vector_hits = run_vector_query_variants(
+        documents,
+        &state,
+        &query_plan.vector_queries,
+        branch_limit,
+        query_plan.normalize_secondary_vector_hits_to_document_start,
+    )?;
 
     if query_plan.is_structured && query_plan.lexical_query.is_some() {
         vector_hits = normalize_vector_hits_to_document_start(vector_hits, documents)?;
@@ -210,6 +215,7 @@ fn run_vector_query_variants(
     state: &CollectionEmbeddingState,
     queries: &[String],
     limit: usize,
+    normalize_secondary_hits_to_document_start: bool,
 ) -> Result<Vec<RawHit>, String> {
     let documents_by_path = documents_by_path(documents)?;
     let mut variant_hits = Vec::new();
@@ -222,7 +228,7 @@ fn run_vector_query_variants(
         )
         .map_err(|error| error.to_string())?;
 
-        if index > 0 {
+        if index > 0 && normalize_secondary_hits_to_document_start {
             hits = hits
                 .into_iter()
                 .map(|hit| normalize_vector_hit_to_document_start(hit, &documents_by_path))
@@ -659,6 +665,7 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
         &state,
         &expand_vector_query_variants(&query),
         search_limit,
+        true,
     )?;
     let hits = hits
         .into_iter()

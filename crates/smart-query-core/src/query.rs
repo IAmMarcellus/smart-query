@@ -50,6 +50,7 @@ pub struct QueryRoutingPlan {
     pub lexical_query: Option<String>,
     pub vector_query: Option<String>,
     pub vector_queries: Vec<String>,
+    pub normalize_secondary_vector_hits_to_document_start: bool,
     pub is_structured: bool,
 }
 
@@ -94,6 +95,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             lexical_query: Some(String::new()),
             vector_query: Some(String::new()),
             vector_queries: Vec::new(),
+            normalize_secondary_vector_hits_to_document_start: true,
             is_structured: false,
         });
     }
@@ -111,6 +113,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 lexical_query: Some(expanded.to_owned()),
                 vector_query: Some(expanded.to_owned()),
                 vector_queries: expand_vector_query_variants(expanded),
+                normalize_secondary_vector_hits_to_document_start: true,
                 is_structured: false,
             });
         }
@@ -128,6 +131,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             lexical_query: Some(trimmed.to_owned()),
             vector_query: Some(trimmed.to_owned()),
             vector_queries: expand_vector_query_variants(trimmed),
+            normalize_secondary_vector_hits_to_document_start: true,
             is_structured: false,
         });
     }
@@ -147,6 +151,8 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     let mut saw_intent = false;
     let mut saw_typed = false;
+    let mut saw_vec = false;
+    let mut saw_hyde = false;
     let mut display_terms = Vec::new();
     let mut lexical_terms = Vec::new();
     let mut vector_terms = Vec::new();
@@ -201,7 +207,14 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         display_terms.push(text.to_owned());
         match kind {
             TypedQueryKind::Lex => lexical_terms.push(text.to_owned()),
-            TypedQueryKind::Vec | TypedQueryKind::Hyde => vector_terms.push(text.to_owned()),
+            TypedQueryKind::Vec => {
+                saw_vec = true;
+                vector_terms.push(text.to_owned());
+            }
+            TypedQueryKind::Hyde => {
+                saw_hyde = true;
+                vector_terms.push(text.to_owned());
+            }
         }
     }
 
@@ -222,6 +235,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         lexical_query: (!lexical_terms.is_empty()).then(|| lexical_terms.join("\n")),
         vector_query,
         vector_queries,
+        normalize_secondary_vector_hits_to_document_start: !saw_hyde || saw_vec,
         is_structured: true,
     })
 }
@@ -384,6 +398,7 @@ mod tests {
                 lexical_query: Some("trustworthy retrieval".to_owned()),
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
                 is_structured: false,
             }
         );
@@ -398,6 +413,7 @@ mod tests {
                 lexical_query: Some("trustworthy retrieval".to_owned()),
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
                 is_structured: false,
             }
         );
@@ -415,6 +431,7 @@ mod tests {
                 lexical_query: Some("trustworthy".to_owned()),
                 vector_query: Some("retrieval\ntrusted answer".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "trusted answer".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
                 is_structured: true,
             }
         );
@@ -429,6 +446,24 @@ mod tests {
                 lexical_query: None,
                 vector_query: Some("retrieval".to_owned()),
                 vector_queries: vec!["retrieval".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
+                is_structured: true,
+            }
+        );
+    }
+
+    #[test]
+    fn typed_hyde_only_documents_preserve_secondary_matched_lines() {
+        let plan = plan_query_routing("hyde: retrieval\nhyde: cargo").unwrap();
+
+        assert_eq!(
+            plan,
+            QueryRoutingPlan {
+                display_query: "retrieval cargo".to_owned(),
+                lexical_query: None,
+                vector_query: Some("retrieval\ncargo".to_owned()),
+                vector_queries: vec!["retrieval".to_owned(), "cargo".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: false,
                 is_structured: true,
             }
         );
