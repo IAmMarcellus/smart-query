@@ -2855,6 +2855,113 @@ fn vsearch_default_output_runtime_contract_matches_live_qmd_leading_prefix_with_
 }
 
 #[test]
+fn vsearch_json_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "vsearch",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    if let Some(qmd_query_count) = parse_qmd_vsearch_runtime_query_count(&qmd_output) {
+        assert!(
+            qmd_query_count > 1,
+            "live qmd broader-corpus default vsearch should announce a helper-family search instead of one literal query when it emits a runtime prelude"
+        );
+    }
+
+    let smart_query = parse_smart_query_search_hits(&smart_query_output)?;
+    let qmd = parse_qmd_search_hits(&qmd_output)?;
+
+    assert_eq!(smart_query.len(), 6);
+    assert_eq!(
+        smart_query, qmd,
+        "broader-corpus default vsearch json should stay collection-scoped and match the live-qmd hit set even while default ordering still differs on this host"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn vsearch_default_output_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_hit_set()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["vsearch", query, "--collection", &harness.collection_name],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["vsearch", query, "--collection", &harness.collection_name],
+    )?;
+
+    if let Some(qmd_query_count) = parse_qmd_vsearch_runtime_query_count(&qmd_output) {
+        assert!(
+            qmd_query_count > 1,
+            "live qmd broader-corpus default vsearch should announce a helper-family search instead of one literal query when it emits a runtime prelude"
+        );
+    }
+
+    let mut smart_query = parse_search_default_output(&smart_query_output)?;
+    let mut qmd = parse_search_default_output(&strip_qmd_vsearch_runtime_prelude(&qmd_output))?;
+
+    smart_query.sort_by(|left, right| {
+        left.location
+            .cmp(&right.location)
+            .then(left.docid.cmp(&right.docid))
+    });
+    qmd.sort_by(|left, right| {
+        left.location
+            .cmp(&right.location)
+            .then(left.docid.cmp(&right.docid))
+    });
+
+    assert_eq!(smart_query.len(), 5);
+    assert_eq!(
+        smart_query, qmd,
+        "broader-corpus default vsearch human output should match the live-qmd default-window hit set even while default ordering still differs on this host"
+    );
+
+    Ok(())
+}
+
+#[test]
 fn vsearch_default_output_low_score_fixture_remains_unstable_on_live_qmd_without_explicit_result_window()
 -> Result<(), String> {
     if !qmd_available() {
@@ -7077,6 +7184,20 @@ fn normalize_output_lines(output: &str) -> Vec<String> {
         .lines()
         .map(|line| line.trim_end().to_owned())
         .collect()
+}
+
+fn parse_qmd_vsearch_runtime_query_count(output: &str) -> Option<usize> {
+    let start = output.find("Searching ")? + "Searching ".len();
+    let digits = output[start..]
+        .chars()
+        .take_while(|character| character.is_ascii_digit())
+        .collect::<String>();
+
+    if digits.is_empty() {
+        return None;
+    }
+
+    digits.parse::<usize>().ok()
 }
 
 fn strip_qmd_vsearch_runtime_prelude(output: &str) -> String {
