@@ -175,7 +175,6 @@ fn route_query_hits(
     no_rerank: bool,
 ) -> Result<Vec<RawHit>, String> {
     let branch_limit = candidate_limit.unwrap_or(limit);
-    let has_lexical_branch = query_plan.lexical_query.is_some();
     let lexical_hits = match query_plan.lexical_query.as_deref() {
         Some(query) => lexical_search(
             documents,
@@ -208,10 +207,9 @@ fn route_query_hits(
         vector_hits = normalize_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    let has_vector_branch = !vector_hits.is_empty();
     let mut merged_hits = merge_query_hits(lexical_hits, vector_hits, no_rerank);
 
-    if candidate_limit.is_some() && has_lexical_branch && has_vector_branch {
+    if candidate_limit.is_some() {
         merged_hits.truncate(branch_limit);
     }
 

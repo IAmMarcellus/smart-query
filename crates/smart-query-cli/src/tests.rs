@@ -1005,6 +1005,120 @@ fn query_multi_line_hyde_document_preserves_secondary_matched_line() {
 }
 
 #[test]
+fn query_multi_line_vector_document_candidate_limit_caps_merged_hits_to_the_top_result() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "**/*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "vec: retrieval\nvec: cargo".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: Some(1),
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0]["file"], "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(hits[0]["hit_source"], "Vector");
+}
+
+#[test]
+fn query_multi_line_hyde_document_candidate_limit_caps_merged_hits_to_the_top_result() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "**/*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "hyde: retrieval\nhyde: cargo".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: Some(1),
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0]["file"], "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(hits[0]["hit_source"], "Vector");
+}
+
+#[test]
 fn query_structured_hybrid_hit_stays_ahead_of_vector_only_hits_after_multi_line_vector_merge() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
