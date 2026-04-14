@@ -145,7 +145,6 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         });
     }
 
-    let mut intent_text = None;
     let mut saw_intent = false;
     let mut saw_typed = false;
     let mut display_terms = Vec::new();
@@ -175,7 +174,6 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 });
             }
             saw_intent = true;
-            intent_text = Some(intent.to_owned());
             continue;
         }
 
@@ -217,7 +215,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
     }
 
     let vector_query = (!vector_terms.is_empty()).then(|| vector_terms.join("\n"));
-    let vector_queries = build_structured_vector_queries(&vector_terms, intent_text.as_deref());
+    let vector_queries = build_structured_vector_queries(&vector_terms);
 
     Ok(QueryRoutingPlan {
         display_query: display_terms.join(" "),
@@ -261,17 +259,8 @@ pub fn expand_vector_query_variants_with_intent(query: &str, intent: Option<&str
     dedupe_query_variants(variants)
 }
 
-fn build_structured_vector_queries(vector_terms: &[String], _intent: Option<&str>) -> Vec<String> {
-    if vector_terms.is_empty() {
-        return Vec::new();
-    }
-
-    let mut variants = Vec::new();
-    for term in vector_terms {
-        variants.extend(expand_vector_query_variants(term));
-    }
-
-    dedupe_query_variants(variants)
+fn build_structured_vector_queries(vector_terms: &[String]) -> Vec<String> {
+    dedupe_query_variants(vector_terms.iter().cloned())
 }
 
 fn dedupe_query_variants(variants: impl IntoIterator<Item = String>) -> Vec<String> {
@@ -425,34 +414,21 @@ mod tests {
                 display_query: "trustworthy retrieval trusted answer".to_owned(),
                 lexical_query: Some("trustworthy".to_owned()),
                 vector_query: Some("retrieval\ntrusted answer".to_owned()),
-                vector_queries: vec![
-                    "retrieval".to_owned(),
-                    "definition of retrieval in various contexts".to_owned(),
-                    "importance of effective retrieval in research and development".to_owned(),
-                    "The topic of retrieval covers importance of effective retrieval in research and development"
-                        .to_owned(),
-                    "trusted answer".to_owned(),
-                ],
+                vector_queries: vec!["retrieval".to_owned(), "trusted answer".to_owned()],
                 is_structured: true,
             }
         );
     }
 
     #[test]
-    fn typed_single_term_vec_queries_expand_without_blending_intent_text() {
+    fn typed_single_term_vec_queries_stay_per_line_without_intent_blending() {
         assert_eq!(
             plan_query_routing("intent: comparison\nvec: retrieval").unwrap(),
             QueryRoutingPlan {
                 display_query: "retrieval".to_owned(),
                 lexical_query: None,
                 vector_query: Some("retrieval".to_owned()),
-                vector_queries: vec![
-                    "retrieval".to_owned(),
-                    "definition of retrieval in various contexts".to_owned(),
-                    "importance of effective retrieval in research and development".to_owned(),
-                    "The topic of retrieval covers importance of effective retrieval in research and development"
-                        .to_owned(),
-                ],
+                vector_queries: vec!["retrieval".to_owned()],
                 is_structured: true,
             }
         );
