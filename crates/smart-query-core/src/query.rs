@@ -244,6 +244,26 @@ pub fn expand_vector_query_variants(query: &str) -> Vec<String> {
     expand_vector_query_variants_with_intent(query, None)
 }
 
+pub fn expand_vsearch_query_variants(query: &str) -> Vec<String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Vec::new();
+    }
+
+    let seed_terms = query_seed_terms(query);
+    let mut variants = vec![query.to_owned()];
+
+    if seed_terms.len() > 1 {
+        let focus = &seed_terms[0];
+        variants.push(format!("definition of {focus} in technical contexts"));
+        variants.push(format!(
+            "Understanding {focus} is essential for modern development. Key aspects include {query}."
+        ));
+    }
+
+    dedupe_query_variants(variants)
+}
+
 pub fn expand_vector_query_variants_with_intent(query: &str, intent: Option<&str>) -> Vec<String> {
     let query = query.trim();
     if query.is_empty() {
@@ -364,7 +384,8 @@ mod tests {
     use super::{
         DEFAULT_SEARCH_LIMIT, QueryRoutingPlan, SearchMode, SearchRequest,
         canonicalize_search_term, expand_vector_query_variants,
-        expand_vector_query_variants_with_intent, is_search_filler_term, plan_query_routing,
+        expand_vector_query_variants_with_intent, expand_vsearch_query_variants,
+        is_search_filler_term, plan_query_routing,
     };
 
     #[test]
@@ -518,6 +539,27 @@ mod tests {
                     .to_owned(),
                 "comparison retrieval".to_owned(),
             ]
+        );
+    }
+
+    #[test]
+    fn vsearch_query_expansion_adds_qmd_like_default_multi_term_semantic_variants() {
+        assert_eq!(
+            expand_vsearch_query_variants("trustworthy retrieval"),
+            vec![
+                "trustworthy retrieval".to_owned(),
+                "definition of trustworthy in technical contexts".to_owned(),
+                "Understanding trustworthy is essential for modern development. Key aspects include trustworthy retrieval."
+                    .to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn vsearch_query_expansion_keeps_single_term_queries_literal() {
+        assert_eq!(
+            expand_vsearch_query_variants("retrieval"),
+            vec!["retrieval".to_owned()]
         );
     }
 

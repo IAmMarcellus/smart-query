@@ -41,7 +41,10 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
-use super::{SearchHitOutput, merge_query_hits, render_search_mode_from, render_vsearch_from};
+use super::{
+    SearchHitOutput, merge_query_hits, render_search_mode_from, render_vsearch_from,
+    vsearch_query_variants_for_execution,
+};
 
 #[test]
 fn root_help_describes_current_command_surface() {
@@ -2515,7 +2518,24 @@ fn vsearch_multi_term_query_expansion_surfaces_semantic_tail_hits_when_all_hits_
     assert!(hit_files.contains(&"qmd://sq-fixtures/beta.md"));
     assert_eq!(
         hit_files.iter().take(2).copied().collect::<Vec<_>>(),
-        vec!["qmd://sq-fixtures/beta.md", "qmd://sq-fixtures/alpha.md"]
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
+    );
+}
+
+#[test]
+fn vsearch_variant_selection_stays_split_from_routed_query_breadth() {
+    assert_eq!(
+        vsearch_query_variants_for_execution("trustworthy retrieval", false),
+        vec!["trustworthy retrieval".to_owned()]
+    );
+    assert_eq!(
+        vsearch_query_variants_for_execution("trustworthy retrieval", true),
+        vec![
+            "trustworthy retrieval".to_owned(),
+            "definition of trustworthy in technical contexts".to_owned(),
+            "Understanding trustworthy is essential for modern development. Key aspects include trustworthy retrieval."
+                .to_owned(),
+        ]
     );
 }
 

@@ -12,8 +12,9 @@ use serde::Serialize;
 use smart_query_core::{
     CollectionEmbeddingState, CollectionRegistry, EMBEDDING_CHUNKING_STRATEGY,
     EMBEDDING_STATE_VERSION, EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, RawHit,
-    SearchMode, SearchRequest, TextDocument, expand_vector_query_variants, get_slice,
-    lexical_search, load_collection_embedding_state, plan_query_routing, vector_search,
+    SearchMode, SearchRequest, TextDocument, expand_vector_query_variants,
+    expand_vsearch_query_variants, get_slice, lexical_search, load_collection_embedding_state,
+    plan_query_routing, vector_search,
 };
 
 mod cleanup;
@@ -863,7 +864,7 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
     let _no_rerank = args.no_rerank;
     let _explain = args.explain;
     let vector_queries =
-        vector_query_variants_for_execution(&[query.clone()], args.all || args.min_score.is_some());
+        vsearch_query_variants_for_execution(&query, args.all || args.min_score.is_some());
     let hits = run_vector_query_variants(
         &loaded.documents,
         &state,
@@ -894,6 +895,20 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
         .collect::<Vec<_>>();
 
     render_search_output(&hits, args.output_format(), args.full)
+}
+
+fn vsearch_query_variants_for_execution(
+    query: &str,
+    exhaustive_vector_breadth: bool,
+) -> Vec<String> {
+    if !exhaustive_vector_breadth {
+        let trimmed = query.trim();
+        return (!trimmed.is_empty())
+            .then(|| vec![trimmed.to_owned()])
+            .unwrap_or_default();
+    }
+
+    expand_vsearch_query_variants(query)
 }
 
 fn build_live_embedding_snapshot(
