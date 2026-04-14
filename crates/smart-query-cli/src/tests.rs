@@ -2650,7 +2650,7 @@ fn vsearch_default_variant_selection_stays_split_from_routed_query_breadth() {
         vsearch_query_variants_for_execution("trustworthy retrieval", false, 6),
         vec![
             "trustworthy retrieval".to_owned(),
-            "definition of trustworthy retrieval in software development".to_owned(),
+            "definition of trustworthy in the context of ai".to_owned(),
             "Understanding trustworthy retrieval is essential for modern development".to_owned(),
         ]
     );

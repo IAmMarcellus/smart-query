@@ -277,7 +277,8 @@ pub fn expand_default_vsearch_query_variants(query: &str) -> Vec<String> {
     let mut variants = vec![query.to_owned()];
 
     if seed_terms.len() > 1 {
-        variants.push(format!("definition of {query} in software development"));
+        let focus = &seed_terms[0];
+        variants.push(format!("definition of {focus} in the context of ai"));
         variants.push(format!(
             "Understanding {query} is essential for modern development"
         ));
@@ -584,7 +585,7 @@ mod tests {
             expand_default_vsearch_query_variants("trustworthy retrieval"),
             vec![
                 "trustworthy retrieval".to_owned(),
-                "definition of trustworthy retrieval in software development".to_owned(),
+                "definition of trustworthy in the context of ai".to_owned(),
                 "Understanding trustworthy retrieval is essential for modern development"
                     .to_owned(),
             ]
