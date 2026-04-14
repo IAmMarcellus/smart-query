@@ -7,7 +7,8 @@ use serde::Serialize;
 use smart_query_core::{
     CollectionEmbeddingState, CollectionRegistry, EMBEDDING_CHUNKING_STRATEGY,
     EMBEDDING_STATE_VERSION, EmbeddingSourceSnapshot, HitSource, RawHit, SearchMode, SearchRequest,
-    TextDocument, get_slice, lexical_search, load_collection_embedding_state, vector_search,
+    TextDocument, get_slice, lexical_search, load_collection_embedding_state, plan_query_routing,
+    vector_search,
 };
 
 mod cleanup;
@@ -104,7 +105,12 @@ fn render_search_mode_from(
 
     let loaded = load_corpus_from(cwd, &args.corpus, None)?;
     let path_formatter = PathFormatter::new(&loaded.documents, loaded.collection_name());
-    let query = args.query.clone();
+    let query_plan = matches!(mode, SearchMode::Query)
+        .then(|| plan_query_routing(&args.query).map_err(|error| error.to_string()))
+        .transpose()?;
+    let query = query_plan
+        .as_ref()
+        .map_or_else(|| args.query.clone(), |plan| plan.display_query.clone());
     let retrieval_limit =
         if matches!(mode, SearchMode::Query) || args.all || args.min_score.is_some() {
             loaded.documents.len()
@@ -119,7 +125,9 @@ fn render_search_mode_from(
             cwd,
             &loaded.documents,
             loaded.collection_name(),
-            &query,
+            query_plan
+                .as_ref()
+                .expect("query mode should always build a routing plan"),
             retrieval_limit,
         )?,
         SearchMode::Search => lexical_search(
@@ -160,14 +168,21 @@ fn route_query_hits(
     cwd: &Path,
     documents: &[TextDocument],
     collection_name: Option<&str>,
-    query: &str,
+    query_plan: &smart_query_core::QueryRoutingPlan,
     limit: usize,
 ) -> Result<Vec<RawHit>, String> {
-    let lexical_hits = lexical_search(
-        documents,
-        &SearchRequest::new(SearchMode::Query, query).with_limit(limit),
-    )
-    .map_err(|error| error.to_string())?;
+    let lexical_hits = match query_plan.lexical_query.as_deref() {
+        Some(query) => lexical_search(
+            documents,
+            &SearchRequest::new(SearchMode::Query, query).with_limit(limit),
+        )
+        .map_err(|error| error.to_string())?,
+        None => Vec::new(),
+    };
+
+    let Some(vector_query) = query_plan.vector_query.as_deref() else {
+        return Ok(lexical_hits);
+    };
 
     let Some(collection_name) = collection_name else {
         return Ok(lexical_hits);
@@ -179,7 +194,7 @@ fn route_query_hits(
     let vector_hits = vector_search(
         documents,
         &state,
-        &SearchRequest::new(SearchMode::Vsearch, query).with_limit(limit),
+        &SearchRequest::new(SearchMode::Vsearch, vector_query).with_limit(limit),
     )
     .map_err(|error| error.to_string())?;
 

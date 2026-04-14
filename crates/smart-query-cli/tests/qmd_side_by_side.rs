@@ -1430,6 +1430,56 @@ fn query_intent_and_hyde_document_matches_live_qmd_key_contracts() -> Result<(),
 }
 
 #[test]
+fn query_intent_only_document_rejects_like_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let query = "intent: comparison";
+    let smart_query_output = run_smart_query_capture(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_capture_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert!(!smart_query_output.success);
+    assert!(!qmd_output.success);
+    assert!(
+        smart_query_output
+            .stderr
+            .contains("intent: cannot appear alone. Add at least one lex:, vec:, or hyde: line.")
+    );
+    assert!(
+        qmd_output
+            .stderr
+            .contains("intent: cannot appear alone. Add at least one lex:, vec:, or hyde: line.")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_empty_typed_line_rejects_like_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");

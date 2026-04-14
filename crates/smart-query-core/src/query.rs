@@ -194,10 +194,12 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
     }
 
     if !saw_typed {
-        return Err(SmartQueryError::InvalidQueryDocument {
-            message: "query documents must include at least one `lex:`, `vec:`, or `hyde:` line"
-                .to_owned(),
-        });
+        let message = if saw_intent {
+            "intent: cannot appear alone. Add at least one lex:, vec:, or hyde: line.".to_owned()
+        } else {
+            "query documents must include at least one `lex:`, `vec:`, or `hyde:` line".to_owned()
+        };
+        return Err(SmartQueryError::InvalidQueryDocument { message });
     }
 
     Ok(QueryRoutingPlan {
@@ -349,6 +351,20 @@ mod tests {
 
         assert!(error.contains("invalid query document"));
         assert!(error.contains("Line 1 (vec:) must include text."));
+    }
+
+    #[test]
+    fn typed_query_document_rejects_intent_only_documents() {
+        let error = plan_query_routing("intent: comparison")
+            .expect_err("intent-only typed query document should fail")
+            .to_string();
+
+        assert!(error.contains("invalid query document"));
+        assert!(
+            error.contains(
+                "intent: cannot appear alone. Add at least one lex:, vec:, or hyde: line."
+            )
+        );
     }
 
     #[test]

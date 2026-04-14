@@ -24,6 +24,8 @@ pub enum SmartQueryError {
     InvalidTargetReference(String),
     #[error("invalid qmd target `{0}`; expected `qmd://<collection>/<path>`")]
     InvalidQmdTarget(String),
+    #[error("invalid query document: {message}")]
+    InvalidQueryDocument { message: String },
     #[error("document not found in corpus: {path}")]
     DocumentNotFound { path: String },
     #[error("collection already exists: {name}")]

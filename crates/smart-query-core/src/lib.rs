@@ -23,8 +23,8 @@ pub use crate::embedding::{
 };
 pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{
-    DEFAULT_SEARCH_LIMIT, MVP_COMMANDS, SearchMode, SearchRequest, canonicalize_search_term,
-    is_search_filler_term,
+    DEFAULT_SEARCH_LIMIT, MVP_COMMANDS, QueryRoutingPlan, SearchMode, SearchRequest,
+    canonicalize_search_term, is_search_filler_term, plan_query_routing,
 };
 pub use crate::result::{DocumentSlice, HitDisplayAnchor, HitSource, RawHit, SourceRange};
 pub use crate::retrieval::{
