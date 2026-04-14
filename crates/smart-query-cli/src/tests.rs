@@ -9,7 +9,7 @@ use smart_query_core::{
     CollectionFileSummary, CollectionFreshnessReport, CollectionRecord, CollectionRegistry,
     CollectionScanSummary, DEFAULT_SEARCH_LIMIT, DocumentSlice, EmbeddingBuildOptions,
     EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, ParsedTargetReference, RawHit,
-    SearchMode, SourceRange, TextDocument, embed_collection,
+    SearchMode, SourceRange, TextDocument, embed_collection, expand_vector_query_variants,
 };
 
 use super::SearchArgs;
@@ -2519,7 +2519,7 @@ fn vsearch_multi_term_query_expansion_surfaces_semantic_tail_hits_when_all_hits_
 }
 
 #[test]
-fn vsearch_variant_selection_stays_split_from_routed_query_breadth() {
+fn vsearch_default_variant_selection_stays_split_from_routed_query_breadth() {
     assert_eq!(
         vsearch_query_variants_for_execution("trustworthy retrieval", false),
         vec!["trustworthy retrieval".to_owned()]
@@ -2528,11 +2528,15 @@ fn vsearch_variant_selection_stays_split_from_routed_query_breadth() {
         vsearch_query_variants_for_execution("trustworthy retrieval", true),
         vec![
             "trustworthy retrieval".to_owned(),
-            "definition of trustworthy in various contexts".to_owned(),
+            "definition of trustworthy retrieval in research contexts".to_owned(),
             "importance of effective trustworthy in research and development".to_owned(),
-            "The topic of trustworthy covers importance of effective trustworthy in research and development"
+            "The topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval"
                 .to_owned(),
         ]
+    );
+    assert_eq!(
+        expand_vector_query_variants("trustworthy retrieval"),
+        vec!["trustworthy retrieval".to_owned()]
     );
 }
 
@@ -2620,6 +2624,93 @@ fn vsearch_all_preserves_primary_ordering_ahead_of_semantic_tail_hits() {
             "qmd://sq-fixtures/gamma.md",
         ]
     );
+}
+
+#[test]
+fn vsearch_query_shaped_variant_corpus_keeps_current_default_and_all_order_explicit() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ndefinition of trustworthy retrieval in research contexts with retrieval notes.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nimportance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/delta.md"),
+        "# Delta\nThe topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/epsilon.md"),
+        "# Epsilon\ntrustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/zeta.md"),
+        "# Zeta\ntrustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let expected = vec![
+        "qmd://sq-fixtures/epsilon.md",
+        "qmd://sq-fixtures/delta.md",
+        "qmd://sq-fixtures/beta.md",
+        "qmd://sq-fixtures/zeta.md",
+        "qmd://sq-fixtures/alpha.md",
+        "qmd://sq-fixtures/gamma.md",
+    ];
+
+    for all in [false, true] {
+        let output = render_vsearch_from(
+            repo.path(),
+            VsearchArgs {
+                query: "trustworthy retrieval".to_owned(),
+                limit: Some(10),
+                all,
+                min_score: None,
+                full: false,
+                candidate_limit: None,
+                no_rerank: false,
+                line_numbers: false,
+                explain: false,
+                json: true,
+                files: false,
+                csv: false,
+                md: false,
+                xml: false,
+                collection: "sq-fixtures".to_owned(),
+            },
+        )
+        .unwrap();
+
+        let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+        let hit_files = parsed
+            .as_array()
+            .expect("vsearch json should be an array")
+            .iter()
+            .filter_map(|hit| hit["file"].as_str())
+            .collect::<Vec<_>>();
+
+        assert_eq!(hit_files, expected, "unexpected vsearch order for all={all}");
+    }
 }
 
 #[test]
