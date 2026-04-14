@@ -603,13 +603,8 @@ fn routed_query_display_score(sort_score: f32, hit_source: HitSource, no_rerank:
         return sort_score;
     }
 
-    let source_bonus = match hit_source {
-        HitSource::Hybrid => 0.10,
-        HitSource::Lexical => 0.07,
-        HitSource::Vector => 0.05,
-    };
-
-    (sort_score * 0.83 + source_bonus).min(1.0)
+    let _ = hit_source;
+    (sort_score * 0.76 + 0.12).min(1.0)
 }
 
 fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> {
