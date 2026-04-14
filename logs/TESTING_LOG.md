@@ -3,6 +3,12 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-14
+- Testing/review follow-up (08:56 UTC):
+  - Re-read the required project memory/state/parity docs, kept the slice narrow on pure multi-line `hyde:` routed-query `--no-rerank` parity, then reviewed only `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs` plus a focused local-qmd fixture probe instead of reopening the broader repo.
+  - Confirmed the checked contract directly against local qmd on `hyde: retrieval\nhyde: cargo --no-rerank`: both tools kept the same two-hit ordering, preserved the secondary hit on the matched line, and used final merged-rank scores of `1.0` then `0.5`, so no runtime fix was needed on this slice.
+  - Widened durable evidence instead of over-claiming nearby seams: added `query_multi_line_hyde_document_no_rerank_uses_final_merged_rank_scores` in `crates/smart-query-cli/src/tests.rs` and `query_multi_line_hyde_document_no_rerank_matches_live_qmd_key_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli query_multi_line_hyde_document_no_rerank_uses_final_merged_rank_scores -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side query_multi_line_hyde_document_no_rerank_matches_live_qmd_key_contracts -- --nocapture`, and `cargo clippy -p smart-query-cli --tests -- -D warnings`; all completed successfully.
+  - Focused result: the checked parity gain here is explicit local-qmd agreement for pure multi-line `hyde:` routed-query `--no-rerank` behavior, not broader reranking or richer hybrid semantics.
 - Testing/review follow-up (07:07 UTC):
   - Re-read the required project memory/state/parity docs, kept the slice narrow on routed `query` multi-line vector-only candidate-limit parity, then reviewed only `crates/smart-query-cli/src/main.rs`, `crates/smart-query-cli/src/tests.rs`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` plus focused local qmd probes instead of reopening the broader repo.
   - Confirmed the concrete mismatch before the fix on both checked slices: local qmd returned only the top merged hit for `vec: retrieval\nvec: cargo --candidate-limit 1` and `hyde: retrieval\nhyde: cargo --candidate-limit 1`, while smart-query still leaked the second merged vector hit because final truncation only ran on mixed lexical-plus-vector queries.
