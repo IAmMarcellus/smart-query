@@ -2616,8 +2616,8 @@ fn vsearch_all_preserves_primary_ordering_ahead_of_semantic_tail_hits() {
     assert_eq!(
         hit_files,
         vec![
-            "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/delta.md",
@@ -2627,7 +2627,7 @@ fn vsearch_all_preserves_primary_ordering_ahead_of_semantic_tail_hits() {
 }
 
 #[test]
-fn vsearch_query_shaped_variant_corpus_keeps_current_default_and_all_order_explicit() {
+fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
     fs::write(
@@ -2670,11 +2670,11 @@ fn vsearch_query_shaped_variant_corpus_keeps_current_default_and_all_order_expli
     embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
 
     let expected = vec![
-        "qmd://sq-fixtures/epsilon.md",
-        "qmd://sq-fixtures/delta.md",
-        "qmd://sq-fixtures/beta.md",
-        "qmd://sq-fixtures/zeta.md",
         "qmd://sq-fixtures/alpha.md",
+        "qmd://sq-fixtures/epsilon.md",
+        "qmd://sq-fixtures/zeta.md",
+        "qmd://sq-fixtures/beta.md",
+        "qmd://sq-fixtures/delta.md",
         "qmd://sq-fixtures/gamma.md",
     ];
 
@@ -2709,7 +2709,10 @@ fn vsearch_query_shaped_variant_corpus_keeps_current_default_and_all_order_expli
             .filter_map(|hit| hit["file"].as_str())
             .collect::<Vec<_>>();
 
-        assert_eq!(hit_files, expected, "unexpected vsearch order for all={all}");
+        assert_eq!(
+            hit_files, expected,
+            "unexpected vsearch order for all={all}"
+        );
     }
 }
 

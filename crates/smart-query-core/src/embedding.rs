@@ -332,6 +332,7 @@ pub fn vector_search(
         let Some((score, line_number, display_anchor)) = best_vector_hit(
             document,
             embedded_document,
+            &request.query,
             &query_terms,
             &query_vector,
             state.dimensions,
@@ -382,6 +383,7 @@ fn save_collection_embedding_state(
 fn best_vector_hit(
     document: &TextDocument,
     embedded_document: &EmbeddedDocument,
+    query: &str,
     query_terms: &[String],
     query_vector: &[f32],
     dimensions: usize,
@@ -400,6 +402,8 @@ fn best_vector_hit(
     }
 
     if let Some(line_number) = best_vector_anchor_line(document, query_terms)? {
+        let line = document.line_text(line_number)?;
+        let score = exact_multi_term_phrase_vector_score(score, &line, query, line_number);
         return Ok(Some((score, line_number, HitDisplayAnchor::MatchedLine)));
     }
 
@@ -411,6 +415,51 @@ fn best_vector_hit(
     };
 
     Ok(Some((score, line_number, display_anchor)))
+}
+
+fn exact_multi_term_phrase_vector_score(
+    score: f32,
+    line: &str,
+    query: &str,
+    line_number: usize,
+) -> f32 {
+    let Some(phrase_score) = exact_multi_term_phrase_quality(line, query, line_number) else {
+        return score;
+    };
+
+    score * 0.35 + phrase_score * 0.65
+}
+
+fn exact_multi_term_phrase_quality(line: &str, query: &str, line_number: usize) -> Option<f32> {
+    let query_tokens = raw_embedding_tokens(query);
+    if query_tokens.len() < 2 {
+        return None;
+    }
+
+    let line_tokens = raw_embedding_tokens(line);
+    if line_tokens.len() < query_tokens.len() {
+        return None;
+    }
+
+    let start = line_tokens
+        .windows(query_tokens.len())
+        .position(|window| window == query_tokens.as_slice())?;
+
+    let compactness = query_tokens.len() as f32 / line_tokens.len() as f32;
+    let start_bonus = if start == 0 {
+        0.5
+    } else if start <= 2 {
+        0.2
+    } else {
+        0.05
+    };
+    let line_bonus = if line_number <= 4 {
+        (5 - line_number) as f32 * 0.02
+    } else {
+        0.0
+    };
+
+    Some((compactness + start_bonus + line_bonus).min(1.0))
 }
 
 fn best_vector_anchor_line(
@@ -628,6 +677,26 @@ fn tokenize_embedding_terms(text: &str) -> Vec<String> {
     terms.into_iter().filter(|term| !term.is_empty()).collect()
 }
 
+fn raw_embedding_tokens(text: &str) -> Vec<String> {
+    let mut terms = Vec::new();
+    let mut current = String::new();
+
+    for character in text.chars() {
+        if character.is_alphanumeric() {
+            current.extend(character.to_lowercase());
+        } else if !current.is_empty() {
+            terms.push(current.clone());
+            current.clear();
+        }
+    }
+
+    if !current.is_empty() {
+        terms.push(current);
+    }
+
+    terms
+}
+
 fn embed_terms(terms: &[String], dimensions: usize) -> Vec<f32> {
     let mut vector = vec![0.0; dimensions];
 
@@ -725,6 +794,49 @@ mod tests {
         fs::write(
             repo.path().join("fixtures/corpus/beta.md"),
             "# Beta\nrelease checklist\nvector retrieval remains future work\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+            .unwrap();
+        registry.save().unwrap();
+
+        repo
+    }
+
+    fn create_query_shaped_fixture_repo() -> tempfile::TempDir {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/alpha.md"),
+            "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/beta.md"),
+            "# Beta\ndefinition of trustworthy retrieval in research contexts with retrieval notes.\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/gamma.md"),
+            "# Gamma\nimportance of effective trustworthy in research and development.\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/delta.md"),
+            "# Delta\nThe topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/epsilon.md"),
+            "# Epsilon\ntrustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/corpus/zeta.md"),
+            "# Zeta\ntrustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.\n",
         )
         .unwrap();
 
@@ -924,6 +1036,43 @@ mod tests {
         assert_eq!(hits[0].source.start_line, 2);
         assert_eq!(hits[1].source.path, "fixtures/corpus/beta.md");
         assert!(hits[0].score > hits[1].score);
+    }
+
+    #[test]
+    fn vector_search_prefers_compact_exact_multi_term_phrase_matches() {
+        let repo = create_query_shaped_fixture_repo();
+        embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+        let documents =
+            load_text_documents(repo.path().join("fixtures/corpus"), repo.path()).unwrap();
+        let state =
+            load_collection_embedding_state(embedding_state_path(repo.path(), "sq-fixtures"))
+                .unwrap()
+                .unwrap();
+
+        let hits = vector_search(
+            &documents,
+            &state,
+            &SearchRequest::new(SearchMode::Vsearch, "trustworthy retrieval").with_limit(6),
+        )
+        .unwrap();
+
+        let paths = hits
+            .iter()
+            .map(|hit| hit.source.path.as_str())
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            paths,
+            vec![
+                "fixtures/corpus/alpha.md",
+                "fixtures/corpus/epsilon.md",
+                "fixtures/corpus/zeta.md",
+                "fixtures/corpus/beta.md",
+                "fixtures/corpus/delta.md",
+                "fixtures/corpus/gamma.md",
+            ]
+        );
     }
 
     #[test]
