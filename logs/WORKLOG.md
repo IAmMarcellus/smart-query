@@ -1,6 +1,8 @@
 # Worklog
 
 ## 2026-04-15
+- Added a dedicated routed-query tail fixture at `fixtures/corpus-query-vec-tail/` plus the live-qmd side-by-side guardrail `query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against_live_qmd`, so the earlier synthetic three-doc `query 'vec: trustworthy retrieval' --all` seam is now durably covered instead of only unit-backed.
+- Added maintained broader routed-query probe tooling with `scripts/probe_query_vec_broader_order.sh` and `make probe-query-broader-order`, then verified the current six-doc routed `query vec:` seam is narrower than before but still open: smart-query keeps `alpha, epsilon, zeta, beta, delta, gamma` while qmd currently keeps `alpha, epsilon, beta, zeta, delta, gamma` on both default and `--all`.
 - Landed one contained broader persisted-`vsearch` ordering fix in `crates/smart-query-cli/src/main.rs`: `DefaultVsearch` now compares multi-variant hits by primary literal rank first, then primary raw score, before corroborating breadth tie-breaks, so broader helper expansion no longer outranks the literal hit too aggressively on the checked six-doc corpus.
 - Updated `crates/smart-query-cli/src/tests.rs` so the broader persisted-`vsearch` guardrails now require `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md` on both default and `--all` for the checked broader corpora.
 - Re-ran `cargo fmt --all`, `make test-vsearch-broader`, and `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=3`; all passed. The maintained probe now matched live qmd exactly on this host sample, with qmd default and `--all` both holding `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md` and `Searching 4 vector queries...` on both paths.

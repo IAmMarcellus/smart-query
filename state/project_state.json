@@ -1,14 +1,14 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "routed-query-baseline-green-broader-vsearch-host-order-probe-matched",
+  "currentStage": "routed-query-baseline-green-broader-vsearch-probe-matched-query-tail-closed",
   "currentFocus": [
-    "Keep the routed-`query` baseline honest now that the latest full workspace rerun is still green at 333 tests and the earlier synthetic three-doc `gamma.md` tail seam remains closed.",
+    "Keep the routed-`query` baseline honest now that the latest full workspace rerun is still green at 333 tests and the earlier synthetic three-doc `gamma.md` tail seam is now also locked against live qmd.",
     "Broader persisted `vsearch` now keeps one shared default/`--all` order `alpha, epsilon, zeta, beta, delta, gamma` on the six-doc `fixtures/corpus-vsearch-query-shaped` corpus after `DefaultVsearch` was made more primary-literal-led.",
     "The maintained `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=3` rerun now matches live qmd exactly on the checked broader host sample, including the observed four-query prelude on both default and `--all`.",
-    "Keep the sanctioned guardrails explicit: `make test-vsearch-broader`, `make probe-vsearch-broader-order`, shardable `make test-qmd*`, and focused `cargo test -p smart-query-cli --quiet` reruns remain the cheap iteration path while the next narrow parity review shifts back toward pure vector-led routed `query` breadth/tail behavior."
+    "Keep the sanctioned guardrails explicit: `make test-vsearch-broader`, `make probe-vsearch-broader-order`, `make probe-query-broader-order`, shardable `make test-qmd*`, and focused `cargo test -p smart-query-cli --quiet` reruns remain the cheap iteration path while the next narrow parity review shifts to broader pure vector-led routed `query` ordering and score behavior."
   ],
-  "nextPriority": "Review pure vector-led routed `query vec:` exhaustive breadth/tail behavior against live qmd without regressing the newly matched broader persisted-`vsearch` probe slice.",
+  "nextPriority": "Review broader pure vector-led routed `query vec:` ordering and score behavior on `fixtures/corpus-vsearch-query-shaped` without regressing the newly matched persisted-`vsearch` probe slice or the newly closed three-doc routed-query tail fixture.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -17,24 +17,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "routed-query-baseline-green-broader-vsearch-host-order-probe-matched",
-      "lastRunAt": "2026-04-15T07:35:33Z",
-      "currentObjective": "Keep the repaired routed-query baseline green, preserve the newly matched broader persisted-vsearch rerun plus probe slice, and shift the next parity review back to pure vector-led routed-query breadth/tail behavior."
+      "status": "routed-query-baseline-green-broader-vsearch-probe-matched-query-tail-closed",
+      "lastRunAt": "2026-04-15T07:50:42Z",
+      "currentObjective": "Keep the repaired routed-query baseline green, preserve the newly matched broader persisted-vsearch rerun plus probe slice, and shift the next parity review to broader routed-query vector ordering and score behavior."
     },
     "memoryManagement": {
-      "status": "routed-query-baseline-green-broader-vsearch-host-order-probe-matched",
-      "lastRunAt": "2026-04-15T07:35:33Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 07:35 UTC broader persisted-vsearch ordering follow-through and the newly matched maintained probe slice."
+      "status": "routed-query-baseline-green-broader-vsearch-probe-matched-query-tail-closed",
+      "lastRunAt": "2026-04-15T07:50:42Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 07:50 UTC routed-query tail guardrail follow-through, the new maintained routed-query probe tool, and the still-matched broader persisted-vsearch slice."
     },
     "testingReview": {
-      "status": "routed-query-baseline-green-broader-vsearch-host-order-probe-matched",
-      "lastRunAt": "2026-04-15T07:35:33Z",
-      "currentObjective": "The latest focused verification kept the broader-corpus vsearch guardrails green and matched the maintained host probe on the checked six-doc corpus; the next unchecked item is pure vector-led routed-query breadth/tail behavior rather than this broader persisted-vsearch order slice."
+      "status": "routed-query-baseline-green-broader-vsearch-probe-matched-query-tail-closed",
+      "lastRunAt": "2026-04-15T07:50:42Z",
+      "currentObjective": "The latest focused verification kept the broader-corpus vsearch guardrails green, matched the maintained host probe on the checked six-doc corpus, and added live-qmd coverage for the three-doc routed-query tail seam; the next unchecked item is broader routed-query vector ordering and score behavior."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-real-cleanup-surface-and-broader-persisted-vsearch-host-order-probe-matched-on-the-current-six-doc-harness",
-    "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. The current fully rerun workspace baseline remains green at 333 tests overall (`116 + 174 + 43`), and the fresh 2026-04-15 07:35 UTC broader `vsearch` follow-through kept `make test-vsearch-broader` green after a contained ordering change in `crates/smart-query-cli/src/main.rs`: `DefaultVsearch` now prefers primary literal rank and primary raw score ahead of corroborating breadth. The checked smart-query-local order on `fixtures/corpus-vsearch-query-shaped` is now `alpha, epsilon, zeta, beta, delta, gamma` on both default and `--all`, and the maintained `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=3` rerun matched live qmd exactly on this host sample, including `Searching 4 vector queries...` on both paths. The durable live-qmd contract on that broader corpus is still the covered six-hit JSON set plus five-hit default-window human set. The routed `query` baseline remains intentionally narrow and green on its covered typed-document, rerank, candidate-limit, and no-rerank seams, so the next parity review shifts back toward pure vector-led routed-query breadth/tail behavior rather than this checked broader persisted-vsearch order slice."
+    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-real-cleanup-surface-broader-persisted-vsearch-probe-matched-and-three-doc-routed-query-tail-closed",
+    "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. The current fully rerun workspace baseline remains green at 333 tests overall (`116 + 174 + 43`). The fresh 2026-04-15 07:35 UTC broader `vsearch` follow-through kept `make test-vsearch-broader` green after a contained ordering change in `crates/smart-query-cli/src/main.rs`: `DefaultVsearch` now prefers primary literal rank and primary raw score ahead of corroborating breadth, the checked smart-query-local order on `fixtures/corpus-vsearch-query-shaped` is `alpha, epsilon, zeta, beta, delta, gamma` on both default and `--all`, and the maintained `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=3` rerun matched live qmd exactly on this host sample, including `Searching 4 vector queries...` on both paths. Fresh 2026-04-15 07:50 UTC follow-through then closed the smaller routed-query pure-vector tail seam durably too: `fixtures/corpus-query-vec-tail/` plus `query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against_live_qmd` now keep `query 'vec: trustworthy retrieval' --all` from regressing back to a weaker `gamma.md` tail. The new maintained `make probe-query-broader-order QUERY_BROADER_PROBE_RUNS=2` tool shows the remaining broader routed-query drift more precisely: smart-query still keeps `alpha, epsilon, zeta, beta, delta, gamma` where current qmd keeps `alpha, epsilon, beta, zeta, delta, gamma` on the six-doc query-shaped corpus, with a stronger qmd secondary score curve."
   },
-  "lastUpdated": "2026-04-15T07:35:33Z"
+  "lastUpdated": "2026-04-15T07:50:42Z"
 }
