@@ -8,6 +8,9 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-15
+- Fresh 2026-04-15 19:45 UTC builder follow-through kept the lane narrow on one link-heavy richer-corpus `multi-get --md` whole-block seam instead of reopening broader output surfaces: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_linky_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` on `fixtures/corpus-search-links`.
+- Focused verification for that slice stayed green with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_linky_ -- --nocapture`.
+- That narrows the broader whole-block backlog again without a runtime edit: the richer linky corpus now has a named exact raw-Markdown contract for an explicit qmd URI list, not only the earlier `qmd://<collection>/*.md` output-format helper, so the remaining sibling richer-corpus whole-block seam is now `inliney`.
 - Fresh 2026-04-15 19:07 UTC builder follow-through kept the lane narrow on one list-heavy richer-corpus `multi-get --md` whole-block seam instead of reopening broader output surfaces: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_listy_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` on `fixtures/corpus-search-lists`.
 - Focused verification for that slice stayed green with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_listy_ -- --nocapture`.
 - That narrows the broader whole-block backlog again without a runtime edit: the richer listy corpus now has a named exact raw-Markdown contract for an explicit qmd URI list, not only the earlier `qmd://<collection>/*.md` output-format helper.
