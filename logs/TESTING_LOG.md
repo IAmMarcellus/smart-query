@@ -3,6 +3,13 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-15
+- Testing/review follow-up (18:15 UTC):
+  - Kept the slice narrow on one still-open `multi-get --md` explicit-target failure-behavior seam instead of reopening broader output-format parity.
+  - Added `multi_get_path_blocky_single_missing_explicit_qmd_target_matches_live_qmd_no_match_behavior`, `multi_get_path_blocky_single_explicit_line_suffixed_qmd_target_matches_live_qmd_no_match_behavior`, and `multi_get_path_blocky_mixed_existing_and_missing_explicit_qmd_targets_match_live_qmd_missing_file_behavior` in `crates/smart-query-cli/tests/qmd_side_by_side.rs` so the dedicated path-block corpus now checks missing explicit targets, line-suffixed explicit-target rejection, and mixed existing-plus-missing explicit-target behavior directly against local qmd.
+  - Verification stayed green with `cargo fmt --all` plus the three direct `cargo test -p smart-query-cli --test qmd_side_by_side ... -- --nocapture` reruns for those new checks.
+  - No contained runtime fix was needed on this pass because the behavior already matched qmd; the material change was turning one still-open path-block failure-behavior seam into named, durable parity evidence.
+  - Benchmark note: no slice-specific benchmark exists for this explicit-target failure-behavior seam, so this pass stayed on focused live-qmd checks and durable parity evidence.
+
 - Testing/review follow-up (18:05 UTC):
   - Kept the slice narrow on one under-documented `multi-get --md` explicit-target seam instead of reopening broader whole-block or path-formatting surfaces.
   - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_pathy_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_pathy_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts -- --nocapture`; all completed successfully against local qmd.

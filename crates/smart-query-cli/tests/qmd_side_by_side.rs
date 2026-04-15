@@ -891,6 +891,92 @@ fn multi_get_path_blocky_root_and_nested_explicit_qmd_list_raw_markdown_matches_
 }
 
 #[test]
+fn multi_get_path_blocky_single_missing_explicit_qmd_target_matches_live_qmd_no_match_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/missing.md", harness.collection_name);
+    let smart_query =
+        run_smart_query_capture(harness.path(), &["multi-get", "--md", &target, "-l", "20"])?;
+    let qmd = run_qmd_capture_harness(&harness, &["multi-get", &target, "--md", "-l", "20"])?;
+
+    assert_eq!(smart_query.success, qmd.success);
+    assert_eq!(smart_query.stdout, qmd.stdout);
+    assert_eq!(smart_query.stderr, qmd.stderr);
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_path_blocky_single_explicit_line_suffixed_qmd_target_matches_live_qmd_no_match_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/guide.md:2", harness.collection_name);
+    let smart_query_error = run_smart_query_expect_failure(
+        harness.path(),
+        &["multi-get", "--md", &target, "-l", "20"],
+    )?;
+    let qmd_error =
+        run_qmd_expect_failure_harness(&harness, &["multi-get", &target, "--md", "-l", "20"])?;
+
+    assert_eq!(smart_query_error, qmd_error);
+    assert_eq!(
+        smart_query_error,
+        format!("No files matched pattern: {target}")
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_path_blocky_mixed_existing_and_missing_explicit_qmd_targets_match_live_qmd_missing_file_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/root-overview.md,qmd://{}/nested/missing.md",
+        harness.collection_name, harness.collection_name
+    );
+    let smart_query =
+        run_smart_query_capture(harness.path(), &["multi-get", "--md", &target, "-l", "20"])?;
+    let qmd = run_qmd_capture_harness(&harness, &["multi-get", &target, "--md", "-l", "20"])?;
+
+    assert_eq!(smart_query.success, qmd.success);
+    assert_eq!(smart_query.stdout, qmd.stdout);
+    assert_eq!(smart_query.stderr, qmd.stderr);
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_pathy_single_missing_explicit_qmd_target_matches_live_qmd_no_match_behavior()
 -> Result<(), String> {
     if !qmd_available() {

@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: The dedicated path-block shard still lacked named live-qmd coverage for `multi-get --md` explicit-target failure behavior.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit explicit-target parity because the dedicated path-block corpus had exact raw-Markdown success-shape coverage, but its missing explicit target, line-suffixed explicit-target rejection, and mixed existing-plus-missing explicit-target behavior had not been named and checked directly against live qmd.
+  - **Evidence**: Resolved on 2026-04-15 at 18:15 UTC by adding `multi_get_path_blocky_single_missing_explicit_qmd_target_matches_live_qmd_no_match_behavior`, `multi_get_path_blocky_single_explicit_line_suffixed_qmd_target_matches_live_qmd_no_match_behavior`, and `multi_get_path_blocky_mixed_existing_and_missing_explicit_qmd_targets_match_live_qmd_missing_file_behavior` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running those three focused live-qmd checks successfully after `cargo fmt --all`.
+  - **Status**: resolved
+  - **Next action**: keep these three path-block explicit-target failure-behavior guardrails green while moving the next `multi-get --md` review to another corpus or another uncovered target shape.
+
 - **Issue**: Durable parity docs under-described already-landed explicit-target `multi-get --md` raw-Markdown coverage on the dedicated pathy/path-block shards.
   - **Impact**: The broader `multi-get --md` backlog could still look more open than it really was because single explicit `qmd://<collection>/nested/guide.md` and root-plus-nested explicit qmd URI list shapes were easy to treat as unchecked even though named live-qmd contracts already existed for them.
   - **Evidence**: Resolved on 2026-04-15 at 18:05 UTC by focused re-verification of `multi_get_pathy_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts`, `multi_get_pathy_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, `multi_get_path_blocky_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts`, and `multi_get_path_blocky_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`; all four stayed green against live qmd. This pass corrects the durable docs/state story without changing runtime behavior.
