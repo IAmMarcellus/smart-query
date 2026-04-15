@@ -3,6 +3,13 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-15
+- Testing/review follow-up (18:05 UTC):
+  - Kept the slice narrow on one under-documented `multi-get --md` explicit-target seam instead of reopening broader whole-block or path-formatting surfaces.
+  - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_pathy_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_pathy_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts -- --nocapture`; all completed successfully against local qmd.
+  - No safe contained runtime fix was needed on this pass because the checked slice was already green; the material change was correcting the parity story so the dedicated pathy/path-block shard explicitly includes single-explicit and root-plus-nested explicit-list raw-Markdown contracts on both corpora.
+  - Benchmark note: no slice-specific benchmark exists for this explicit-target `multi-get --md` seam under the current in-repo benchmark surface, so this pass stayed on focused live-qmd checks and documentation/state correction rather than inventing a benchmark claim.
+  - Focused result: the next real `multi-get --md` gap now starts on another corpus or another uncovered exact whole-block target shape beyond the now-green repeated-positional, recursive-glob, explicit-list, wildcard, single-explicit, and root-plus-nested explicit-list contracts on the dedicated pathy/path-block shard.
+
 - Testing/review follow-up (12:30 UTC):
   - Kept the slice narrow on the next still-open qmd-facing cleanup help contract instead of reopening already-green embed/query help shims or broader routed/vector behavior.
   - Live help capture made the unchecked item explicit: `smart-query cleanup --help` stayed command-specific with `Repair or remove untrusted persisted embedding state`, `--collection`, `--apply`, and `--json`, while local `qmd cleanup --help` still printed the root help shell (`qmd — Quick Markdown Search`, `qmd <command> [options]`) and only listed cleanup there as `qmd cleanup                   - Clear caches, vacuum DB`.
