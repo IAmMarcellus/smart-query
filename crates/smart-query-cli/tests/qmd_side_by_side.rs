@@ -440,6 +440,22 @@ fn multi_get_pathy_single_wildcard_directory_glob_outputs_match_live_qmd_contrac
 }
 
 #[test]
+fn multi_get_pathy_segment_glob_raw_markdown_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/*.md", harness.collection_name);
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
 fn multi_get_pathy_single_wildcard_directory_glob_raw_markdown_matches_live_qmd_contracts()
 -> Result<(), String> {
     if !qmd_available() {
