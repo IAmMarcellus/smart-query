@@ -1,8 +1,8 @@
 # Prioritized TODO
 
 ## NOW
-1. **Choose the next still-open qmd-facing parity gap after the now-closed shared batch-limit and embed chunk-strategy help/parser shims**
-   - Fresh 2026-04-15 12:30 UTC live help verification says the next open gap is now specifically `cleanup --help`: `smart-query cleanup --help` stays command-specific, while local `qmd cleanup --help` still prints the root help shell and only lists cleanup there as `qmd cleanup                   - Clear caches, vacuum DB`.
+1. **Resolve the now-explicit `cleanup --help` divergence before widening to lower-value backlog work**
+   - Fresh 2026-04-15 12:30 UTC live help verification says the active open gap is specifically `cleanup --help`: `smart-query cleanup --help` stays command-specific, while local `qmd cleanup --help` still prints the root help shell and only lists cleanup there as `qmd cleanup                   - Clear caches, vacuum DB`.
    - Decide whether to emulate qmd's current root-help behavior for drop-in CLI parity or keep smart-query's narrower cleanup help and document that non-parity explicitly.
    - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam, the newly green shared batch-limit help surface, the fresh embed chunk-strategy help surface, or the scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
 
