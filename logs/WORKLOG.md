@@ -1,6 +1,9 @@
 # Worklog
 
 ## 2026-04-15
+- Closed one more richer-corpus `multi-get --md` exact whole-block evidence seam without changing runtime behavior: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_tabley_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, locking exact live-qmd raw Markdown output for `qmd://<collection>/mapping-matrix.md,qmd://<collection>/owner-matrix.md,qmd://<collection>/release-table.md` on `fixtures/corpus-search-tables`.
+- Re-ran `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_tabley_ -- --nocapture`; it passed, keeping the checked table-heavy raw-Markdown shard green at 2 checks on the edited tree.
+- Reconciled `docs/TODO_PRIORITIZED.md`, `docs/STATUS.md`, `docs/PIPELINE_RUN.md`, `logs/WORKLOG.md`, and `state/project_state.json` to the 19:19 UTC tabley explicit-qmd-list raw-Markdown follow-through while shifting the next preferred seam toward `linky` or `inliney`.
 - Closed one more richer-corpus `multi-get --md` exact whole-block evidence seam without changing runtime behavior: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_listy_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, locking exact live-qmd raw Markdown output for `qmd://<collection>/rollout-plan.md,qmd://<collection>/checklist-log.md,qmd://<collection>/mapping-rundown.md` on `fixtures/corpus-search-lists`.
 - Re-ran `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_listy_ -- --nocapture`; it passed, keeping the checked list-heavy raw-Markdown shard green at 2 checks on the edited tree.
 - Reconciled `docs/TODO_PRIORITIZED.md`, `docs/STATUS.md`, `docs/PIPELINE_RUN.md`, `logs/WORKLOG.md`, and `state/project_state.json` to the 19:07 UTC listy explicit-qmd-list raw-Markdown follow-through while shifting the next preferred seam toward another richer-corpus explicit-qmd-list or single-explicit `multi-get --md` contract.
