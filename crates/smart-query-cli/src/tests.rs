@@ -61,6 +61,37 @@ fn root_help_describes_current_command_surface() {
 }
 
 #[test]
+fn cleanup_help_request_routes_to_root_help() {
+    assert!(super::cli::cleanup_help_routes_to_root_help(&[
+        "smart-query".to_owned(),
+        "cleanup".to_owned(),
+        "--help".to_owned(),
+    ]));
+    assert!(super::cli::cleanup_help_routes_to_root_help(&[
+        "smart-query".to_owned(),
+        "cleanup".to_owned(),
+        "-h".to_owned(),
+    ]));
+    assert!(!super::cli::cleanup_help_routes_to_root_help(&[
+        "smart-query".to_owned(),
+        "cleanup".to_owned(),
+    ]));
+    assert!(!super::cli::cleanup_help_routes_to_root_help(&[
+        "smart-query".to_owned(),
+        "search".to_owned(),
+        "--help".to_owned(),
+    ]));
+}
+
+#[test]
+fn rendered_root_help_still_lists_cleanup_surface() {
+    let help = super::cli::render_root_help().expect("root help should render");
+
+    assert!(help.contains("Usage: smart-query <COMMAND>"));
+    assert!(help.contains("cleanup     Repair or remove untrusted persisted embedding state"));
+}
+
+#[test]
 fn query_help_describes_routed_retrieval_surface() {
     let mut command = Cli::command();
     let query = command

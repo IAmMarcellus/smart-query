@@ -1,7 +1,7 @@
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use smart_query_core::DEFAULT_SEARCH_LIMIT;
 
 pub(crate) const DEFAULT_JSON_SEARCH_LIMIT: usize = 20;
@@ -515,6 +515,22 @@ pub(crate) struct CleanupArgs {
         help = "Emit structured JSON cleanup output instead of the default human-readable summary."
     )]
     pub(crate) json: bool,
+}
+
+pub(crate) fn cleanup_help_routes_to_root_help(args: &[String]) -> bool {
+    matches!(args.get(1), Some(command) if command == "cleanup")
+        && args[2..]
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+}
+
+pub(crate) fn render_root_help() -> Result<String, String> {
+    let mut command = Cli::command();
+    let mut help = Vec::new();
+    command
+        .write_long_help(&mut help)
+        .map_err(|error| error.to_string())?;
+    String::from_utf8(help).map_err(|error| error.to_string())
 }
 
 #[derive(Debug, Subcommand)]

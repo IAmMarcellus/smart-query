@@ -65,6 +65,11 @@
 - When those snapshots are missing, stale, or orphaned, `vsearch` should fail with explicit rerun guidance (`smart-query embed -c <collection>`) instead of silently trusting old vectors or widening into a hidden fallback path.
 - The CLI contract should stay honest too: `vsearch` requires `-c/--collection`, does not advertise unsupported `--corpus-root`, and may accept compatibility shims like `-C/--candidate-limit` / `--no-rerank` / `--explain` only as explicit no-op placeholders until richer retrieval behavior is real.
 
+## 2026-04-15 — `cleanup --help` should route to root help like live qmd
+- `smart-query cleanup --help` and `smart-query cleanup -h` should print rendered root help instead of the narrower cleanup subcommand help because local qmd currently answers that path with its root help shell.
+- Keep the behavior change help-surface-only: direct cleanup runtime semantics and the command-specific safety-contract coverage stay intact.
+- Make the route explicit in pre-parse CLI handling and keep it locked with both unit/help checks and a live-qmd side-by-side contract.
+
 ## 2026-04-13 — `cleanup --apply` must prefer honest repair and later recovery over fake all-or-nothing semantics
 - If cleanup can safely repair registry state before a persisted-state deletion fails, it should report that partial failure honestly instead of rolling the registry summary back into a misleading "still current" state.
 - A later `cleanup --apply` run should then be able to remove the leftover now-unreferenced invalid state artifact cleanly.

@@ -47,7 +47,21 @@ use search::{build_search_hit_output, render_search_output};
 use status::run_status;
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let raw_args = env::args().collect::<Vec<_>>();
+    if cli::cleanup_help_routes_to_root_help(&raw_args) {
+        return match cli::render_root_help() {
+            Ok(help) => {
+                println!("{help}");
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::from(2)
+            }
+        };
+    }
+
+    let cli = Cli::parse_from(raw_args);
 
     match run(cli.command) {
         Ok(()) => ExitCode::SUCCESS,
