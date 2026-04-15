@@ -1,10 +1,10 @@
 # Prioritized TODO
 
 ## NOW
-1. **Choose the next still-open qmd-facing parity gap after the fresh query front-door batch-limit shim**
-   - `smart-query query` now accepts qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims, so the next narrow seam is likely either the same batch-limit help/parser surface on `search` / `vsearch` / `embed` or the next concrete `cleanup` safety/reporting edge.
-   - Prefer that remaining help-surface breadth or another concrete cleanup/reporting edge before backend or library shaping.
-   - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam or the newly green scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
+1. **Choose the next still-open qmd-facing parity gap after the now-closed shared batch-limit help/parser shim**
+   - `smart-query query`, `search`, `vsearch`, and `embed` now all accept qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims, so the next narrow seam should move away from that shared help/parser surface.
+   - Prefer another still-open qmd-facing runtime/help gap or the next concrete `cleanup` safety/reporting edge before backend or library shaping.
+   - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam, the newly green shared batch-limit help surface, or the scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
 
 2. **Keep the new scoped `cleanup` ownership slice durable**
    - Maintain `cleanup_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference`, its apply twin, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture` as the cheap ownership reruns.
@@ -20,8 +20,8 @@
    - Only make `vsearch` the next lane if it is the clearest still-open qmd-facing gap.
 
 5. **Keep the edited-tree verification story explicit and cheap**
-   - Use focused reruns, shardable `make test-qmd*`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, targeted query/help checks, and `cargo test -p smart-query-cli --quiet` as the default edited-tree checks.
-   - Treat the last fully rerun `333`-test workspace baseline as the expensive gate; the current cheap package-level check is `212` passing tests inside `smart-query-cli`.
+   - Use focused reruns, shardable `make test-qmd*`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, targeted query/help checks, and `cargo test -p smart-query-cli --quiet` when a broader package rerun is worth the cost.
+   - The current `smart-query-cli` test inventory is at least `160` unit/help tests plus `213` live-qmd side-by-side tests, and the latest attempted `cargo test -p smart-query-cli --quiet` rerun for this slice was killed externally after the unit slice passed, so do not treat that broader package rerun as freshly green.
 
 ## NEXT
 1. **Patch OpenClaw `memory-core` for pluggable backends**

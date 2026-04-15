@@ -93,17 +93,49 @@ fn query_cli_accepts_batch_memory_compatibility_flags() {
     ])
     .expect("query batch compatibility flags should parse");
 
-    let Commands::Query(QueryArgs {
-        max_docs_per_batch,
-        max_batch_mb,
-        ..
-    }) = cli.command
-    else {
+    let Commands::Query(QueryArgs { search }) = cli.command else {
         panic!("expected query command");
     };
 
-    assert_eq!(max_docs_per_batch, Some(25));
-    assert_eq!(max_batch_mb, Some(64));
+    assert_eq!(search.max_docs_per_batch, Some(25));
+    assert_eq!(search.max_batch_mb, Some(64));
+}
+
+#[test]
+fn search_help_surfaces_batch_memory_compatibility_flags() {
+    let mut command = Cli::command();
+    let search = command
+        .find_subcommand_mut("search")
+        .expect("search subcommand should exist");
+    let mut help = Vec::new();
+    search
+        .write_long_help(&mut help)
+        .expect("search help should render");
+    let help = String::from_utf8(help).expect("help should be valid utf-8");
+
+    assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(help.contains("--max-batch-mb <MAX_BATCH_MB>"));
+}
+
+#[test]
+fn search_cli_accepts_batch_memory_compatibility_flags() {
+    let cli = Cli::try_parse_from([
+        "smart-query",
+        "search",
+        "trustworthy retrieval",
+        "--max-docs-per-batch",
+        "25",
+        "--max-batch-mb",
+        "64",
+    ])
+    .expect("search batch compatibility flags should parse");
+
+    let Commands::Search(search) = cli.command else {
+        panic!("expected search command");
+    };
+
+    assert_eq!(search.max_docs_per_batch, Some(25));
+    assert_eq!(search.max_batch_mb, Some(64));
 }
 
 #[test]
@@ -153,12 +185,36 @@ fn embed_help_requires_registered_collection_and_omits_corpus_root() {
 
     assert!(help.contains("Build embeddings for one registered collection"));
     assert!(help.contains("-f, --force"));
+    assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(help.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(!help.contains("--corpus-root"));
 
     let error = Cli::try_parse_from(["smart-query", "embed"])
         .expect_err("embed should require an explicit collection");
     let rendered = error.to_string();
     assert!(rendered.contains("--collection <COLLECTION>"));
+}
+
+#[test]
+fn embed_cli_accepts_batch_memory_compatibility_flags() {
+    let cli = Cli::try_parse_from([
+        "smart-query",
+        "embed",
+        "-c",
+        "sq-fixtures",
+        "--max-docs-per-batch",
+        "25",
+        "--max-batch-mb",
+        "64",
+    ])
+    .expect("embed batch compatibility flags should parse");
+
+    let Commands::Embed(embed) = cli.command else {
+        panic!("expected embed command");
+    };
+
+    assert_eq!(embed.max_docs_per_batch, Some(25));
+    assert_eq!(embed.max_batch_mb, Some(64));
 }
 
 #[test]
@@ -174,12 +230,37 @@ fn vsearch_help_requires_registered_collection_and_omits_corpus_root() {
     let help = String::from_utf8(help).expect("help should be valid utf-8");
 
     assert!(help.contains("Search one registered collection"));
+    assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(help.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(!help.contains("--corpus-root"));
 
     let error = Cli::try_parse_from(["smart-query", "vsearch", "trustworthy retrieval"])
         .expect_err("vsearch should require an explicit collection");
     let rendered = error.to_string();
     assert!(rendered.contains("--collection <COLLECTION>"));
+}
+
+#[test]
+fn vsearch_cli_accepts_batch_memory_compatibility_flags() {
+    let cli = Cli::try_parse_from([
+        "smart-query",
+        "vsearch",
+        "trustworthy retrieval",
+        "-c",
+        "sq-fixtures",
+        "--max-docs-per-batch",
+        "25",
+        "--max-batch-mb",
+        "64",
+    ])
+    .expect("vsearch batch compatibility flags should parse");
+
+    let Commands::Vsearch(vsearch) = cli.command else {
+        panic!("expected vsearch command");
+    };
+
+    assert_eq!(vsearch.max_docs_per_batch, Some(25));
+    assert_eq!(vsearch.max_batch_mb, Some(64));
 }
 
 #[test]
@@ -210,6 +291,8 @@ fn vsearch_requires_current_collection_embeddings() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -252,6 +335,8 @@ fn query_without_current_embeddings_stays_lexical() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -300,6 +385,8 @@ fn query_with_current_embeddings_merges_hits_as_hybrid() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -357,6 +444,8 @@ fn query_candidate_limit_caps_pre_merge_candidates_with_current_embeddings() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -383,6 +472,8 @@ fn query_candidate_limit_caps_pre_merge_candidates_with_current_embeddings() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -453,6 +544,8 @@ fn query_typed_lex_and_vec_candidate_limit_caps_merged_hits_to_the_top_result() 
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -511,6 +604,8 @@ fn query_without_selected_collection_stays_lexical_even_when_embeddings_exist() 
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -564,6 +659,8 @@ fn query_falls_back_to_lexical_when_embeddings_are_stale() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -620,6 +717,8 @@ fn query_falls_back_to_lexical_when_embedding_summary_freshness_is_unknown() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -673,6 +772,8 @@ fn query_expand_document_surfaces_hybrid_and_vector_hits_with_current_embeddings
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -733,6 +834,8 @@ fn query_single_term_typed_vec_document_stays_on_the_primary_vector_hit() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -785,6 +888,8 @@ fn query_typed_lex_document_stays_lexical_even_with_current_embeddings() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -834,6 +939,8 @@ fn query_typed_vec_document_surfaces_vector_hits_with_current_embeddings() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -893,6 +1000,8 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -959,6 +1068,8 @@ fn query_typed_multi_term_vec_default_rerank_matches_qmd_like_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1020,6 +1131,8 @@ fn query_typed_multi_term_vec_all_matches_qmd_like_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1081,6 +1194,8 @@ fn query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores() 
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1142,6 +1257,8 @@ fn query_typed_multi_term_vec_and_hyde_all_matches_qmd_like_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1203,6 +1320,8 @@ fn query_intent_typed_vec_and_hyde_default_rerank_matches_qmd_like_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1264,6 +1383,8 @@ fn query_intent_lex_and_vec_default_rerank_matches_qmd_like_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1325,6 +1446,8 @@ fn query_typed_document_routes_lexical_and_vector_branches_independently() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1384,6 +1507,8 @@ fn query_multi_line_vector_document_prefers_primary_vector_line_when_ranks_tie()
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1443,6 +1568,8 @@ fn query_multi_line_hyde_document_preserves_secondary_matched_line() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1507,6 +1634,8 @@ fn query_multi_line_vector_document_candidate_limit_caps_merged_hits_to_the_top_
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1564,6 +1693,8 @@ fn query_multi_line_hyde_document_candidate_limit_caps_merged_hits_to_the_top_re
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1621,6 +1752,8 @@ fn query_multi_line_hyde_document_no_rerank_uses_final_merged_rank_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1647,6 +1780,8 @@ fn query_multi_line_hyde_document_no_rerank_uses_final_merged_rank_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1720,6 +1855,8 @@ fn query_structured_hybrid_hit_stays_ahead_of_vector_only_hits_after_multi_line_
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -1961,6 +2098,8 @@ fn query_front_door_preserves_hybrid_and_vector_only_hits_with_current_embedding
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2053,6 +2192,8 @@ fn query_structured_vector_scores_use_routed_ordering_while_preserving_raw_vecto
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2116,6 +2257,8 @@ fn query_hybrid_scores_use_routed_ordering_while_preserving_underlying_raw_score
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2178,6 +2321,8 @@ fn query_no_rerank_uses_unadjusted_rank_scores_for_routed_hits() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2204,6 +2349,8 @@ fn query_no_rerank_uses_unadjusted_rank_scores_for_routed_hits() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2273,6 +2420,8 @@ fn query_typed_lex_and_vec_no_rerank_uses_final_merged_rank_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2340,6 +2489,8 @@ fn query_typed_lex_vec_and_hyde_no_rerank_uses_final_merged_rank_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2409,6 +2560,8 @@ fn query_typed_lex_and_vec_default_rerank_scales_single_source_scores_by_final_m
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2472,6 +2625,8 @@ fn query_typed_lex_vec_and_hyde_default_rerank_matches_qmd_like_scores() {
             line_numbers: false,
             explain: false,
             chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2535,6 +2690,8 @@ fn vsearch_renders_vector_hits_from_persisted_state() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2585,6 +2742,8 @@ fn vsearch_query_expansion_surfaces_semantic_tail_hits() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2648,6 +2807,8 @@ fn vsearch_multi_term_query_expansion_surfaces_semantic_tail_hits_when_all_hits_
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2757,6 +2918,8 @@ fn vsearch_all_preserves_primary_ordering_ahead_of_semantic_tail_hits() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,
@@ -2861,6 +3024,8 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
                 no_rerank: false,
                 line_numbers: false,
                 explain: false,
+                max_docs_per_batch: None,
+                max_batch_mb: None,
                 json: true,
                 files: false,
                 csv: false,
@@ -2984,6 +3149,8 @@ fn query_typed_vec_on_broader_query_shaped_corpus_tracks_qmd_like_default_and_al
                 line_numbers: false,
                 explain: false,
                 chunk_strategy: None,
+                max_docs_per_batch: None,
+                max_batch_mb: None,
                 json: true,
                 files: false,
                 csv: false,
@@ -3054,6 +3221,8 @@ fn vsearch_json_contract_surfaces_all_collection_scoped_hits_when_requested() {
             no_rerank: false,
             line_numbers: false,
             explain: false,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
             json: true,
             files: false,
             csv: false,

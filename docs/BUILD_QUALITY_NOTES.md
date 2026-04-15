@@ -17,6 +17,12 @@ This file stores implementation guidance, quality notes, and review findings for
 - benchmark-backed performance claims
 - compatibility behavior covered by regression tests
 
+- Fresh 2026-04-15 11:30 UTC builder follow-through closed the sibling qmd-facing batch-limit quality seam without widening runtime semantics: `crates/smart-query-cli/src/cli.rs` now keeps qmd's `--max-docs-per-batch` and `--max-batch-mb` flags on shared `SearchArgs`, which lets `query` inherit them through `QueryArgs` while `search`, `vsearch`, and `embed` all expose the same compatibility shims directly.
+- The same 11:30 UTC pass kept the quality bar on durable evidence instead of a one-off help capture: `crates/smart-query-cli/src/tests.rs` now adds or strengthens six `search` / `embed` / `vsearch` parser-help regressions, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now locks the same help-surface flags against live qmd for those three sibling commands.
+- Focused verification stayed green on the edited tree: `cargo fmt --all --check`, the six focused CLI/unit help-parser reruns, the three focused live-qmd help-surface reruns, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed.
+- A same-pass `cargo test -p smart-query-cli --quiet` rerun was killed externally after the `160`-test CLI/unit slice and before the `213`-test live-qmd slice completed, so the current quality claim for this slice rests on targeted green verification rather than a fresh package-wide pass.
+- The current quality boundary is therefore the next still-open qmd-facing runtime/help or cleanup/reporting seam, not whether `search`, `vsearch`, or `embed` still reject qmd's shared batch-limit flags.
+
 - Fresh 2026-04-15 10:23 UTC testing/review follow-through kept the slice narrow on the maintained broader persisted-`vsearch` seam because the current parity docs disagreed about whether that six-doc order was still open.
 - The focused quality bar stayed green on the edited tree: `make test-vsearch-broader` and `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5` both passed.
 - The maintained five-run broader persisted-`vsearch` probe matched live qmd exactly on this host sample instead of reproducing the older drift note: smart-query default and `--all` both kept `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md`, and qmd default and `--all` kept that same order across all five reruns while announcing `Searching 3 vector queries...` each time.

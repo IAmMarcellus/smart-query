@@ -76,16 +76,6 @@ pub(crate) enum Commands {
 pub(crate) struct QueryArgs {
     #[command(flatten)]
     pub(crate) search: SearchArgs,
-    #[arg(
-        long,
-        help = "Compatibility shim for qmd's embedding batch doc cap on the query front door. Accepted now, but the current routed query path does not batch embedding work from this flag yet."
-    )]
-    pub(crate) max_docs_per_batch: Option<usize>,
-    #[arg(
-        long,
-        help = "Compatibility shim for qmd's embedding batch UTF-8 MB cap on the query front door. Accepted now, but the current routed query path does not batch embedding work from this flag yet."
-    )]
-    pub(crate) max_batch_mb: Option<usize>,
 }
 
 #[derive(Debug, Args)]
@@ -156,6 +146,16 @@ pub(crate) struct SearchArgs {
         help = "Compatibility shim for qmd's shared chunk-strategy surface. Accepted now, but the current query/search path does not change retrieval behavior from this flag yet."
     )]
     pub(crate) chunk_strategy: Option<ChunkStrategy>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch doc cap on the current search/query front door. Accepted now, but the current search and routed query paths do not batch embedding work from this flag yet."
+    )]
+    pub(crate) max_docs_per_batch: Option<usize>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch UTF-8 MB cap on the current search/query front door. Accepted now, but the current search and routed query paths do not batch embedding work from this flag yet."
+    )]
+    pub(crate) max_batch_mb: Option<usize>,
     #[arg(
         long,
         conflicts_with_all = ["files", "csv", "md", "xml"],
@@ -238,6 +238,16 @@ pub(crate) struct VsearchArgs {
     pub(crate) explain: bool,
     #[arg(
         long,
+        help = "Compatibility shim for qmd's embedding batch doc cap on the current vector-search surface. Accepted now, but the current persisted-state vector path does not batch embedding work from this flag yet."
+    )]
+    pub(crate) max_docs_per_batch: Option<usize>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch UTF-8 MB cap on the current vector-search surface. Accepted now, but the current persisted-state vector path does not batch embedding work from this flag yet."
+    )]
+    pub(crate) max_batch_mb: Option<usize>,
+    #[arg(
+        long,
         conflicts_with_all = ["files", "csv", "md", "xml"],
         help = "Emit structured JSON search output instead of the default human-readable result blocks."
     )]
@@ -306,6 +316,16 @@ pub(crate) struct EmbedArgs {
         help = "Rebuild all stored embeddings even when the previous state is still current."
     )]
     pub(crate) force: bool,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch doc cap on the current embed surface. Accepted now, but the current deterministic embed path does not batch documents from this flag yet."
+    )]
+    pub(crate) max_docs_per_batch: Option<usize>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch UTF-8 MB cap on the current embed surface. Accepted now, but the current deterministic embed path does not batch documents from this flag yet."
+    )]
+    pub(crate) max_batch_mb: Option<usize>,
 }
 
 impl SearchArgs {

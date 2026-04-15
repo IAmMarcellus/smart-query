@@ -1229,11 +1229,36 @@ fn embed_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     assert!(smart_query_output.contains("Build embeddings for one registered collection"));
     assert!(smart_query_output.contains("--collection <COLLECTION>"));
     assert!(smart_query_output.contains("--force"));
+    assert!(smart_query_output.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(smart_query_output.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(!smart_query_output.contains("--corpus-root"));
 
     assert!(qmd_output.contains("qmd embed [-f]"));
     assert!(qmd_output.contains("--max-docs-per-batch"));
     assert!(qmd_output.contains("--max-batch-mb"));
+
+    Ok(())
+}
+
+#[test]
+fn search_help_surface_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let smart_query_output = run_smart_query(repo_root.as_path(), &["search", "--help"])?;
+    let qmd_output = run_qmd(repo_root.as_path(), &["search", "--help"])?;
+
+    assert!(smart_query_output.contains("Full-text lexical search"));
+    assert!(smart_query_output.contains("--collection <COLLECTION>"));
+    assert!(smart_query_output.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(smart_query_output.contains("--max-batch-mb <MAX_BATCH_MB>"));
+
+    assert!(qmd_output.contains("qmd search <query>"));
+    assert!(qmd_output.contains("--max-docs-per-batch <n>"));
+    assert!(qmd_output.contains("--max-batch-mb <n>"));
 
     Ok(())
 }
@@ -2748,11 +2773,15 @@ fn vsearch_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     );
     assert!(smart_query_output.contains("--collection <COLLECTION>"));
     assert!(smart_query_output.contains("--json"));
+    assert!(smart_query_output.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(smart_query_output.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(!smart_query_output.contains("--corpus-root"));
 
     assert!(qmd_output.contains("qmd vsearch <query>"));
     assert!(qmd_output.contains("--json"));
     assert!(qmd_output.contains("--collection <name>"));
+    assert!(qmd_output.contains("--max-docs-per-batch <n>"));
+    assert!(qmd_output.contains("--max-batch-mb <n>"));
 
     Ok(())
 }
