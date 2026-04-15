@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: The richer footnotey corpus still lacked a named live-qmd explicit qmd URI list whole-block contract for `multi-get --md`.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit richer whole-block parity because `fixtures/corpus-search-footnotes` had the default `qmd://<collection>/*.md` output-format helper, but not a named exact raw-Markdown check for an explicit qmd URI list where inter-file footnote-heavy blocks are assembled in caller-specified order.
+  - **Evidence**: Resolved on 2026-04-15 at 18:22 UTC by adding `multi_get_footnotey_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_footnotey_ -- --nocapture` successfully.
+  - **Status**: resolved
+  - **Next action**: keep the new richer-corpus explicit-list whole-block guardrail green while moving the next `multi-get --md` review to another richer corpus or another uncovered target shape.
+
 - **Issue**: The dedicated path-block shard still lacked named live-qmd coverage for `multi-get --md` explicit-target failure behavior.
   - **Impact**: The broader `multi-get --md` backlog could still over-credit explicit-target parity because the dedicated path-block corpus had exact raw-Markdown success-shape coverage, but its missing explicit target, line-suffixed explicit-target rejection, and mixed existing-plus-missing explicit-target behavior had not been named and checked directly against live qmd.
   - **Evidence**: Resolved on 2026-04-15 at 18:15 UTC by adding `multi_get_path_blocky_single_missing_explicit_qmd_target_matches_live_qmd_no_match_behavior`, `multi_get_path_blocky_single_explicit_line_suffixed_qmd_target_matches_live_qmd_no_match_behavior`, and `multi_get_path_blocky_mixed_existing_and_missing_explicit_qmd_targets_match_live_qmd_missing_file_behavior` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running those three focused live-qmd checks successfully after `cargo fmt --all`.
