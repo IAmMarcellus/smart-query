@@ -84,6 +84,7 @@ struct SearchDefaultOutputContract {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CommandCapture {
     success: bool,
+    exit_code: i32,
     stdout: String,
     stderr: String,
 }
@@ -1984,6 +1985,63 @@ fn multi_get_mixed_glob_and_bare_collection_relative_list_matches_live_qmd_no_ma
     );
 
     Ok(())
+}
+
+#[test]
+fn multi_get_single_missing_explicit_qmd_target_matches_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(
+        &harness,
+        &format!("qmd://{}/missing.md", harness.collection_name),
+        "20",
+    )
+}
+
+#[test]
+fn multi_get_mixed_glob_and_line_suffixed_explicit_qmd_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/*.md,qmd://{}/nested/child.md:2",
+        harness.collection_name, harness.collection_name
+    );
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
+fn multi_get_mixed_glob_and_line_suffixed_bare_collection_relative_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(&harness, "*.md,nested/child.md:2", "20")
 }
 
 #[test]
@@ -8071,6 +8129,29 @@ fn assert_multi_get_raw_markdown_matches_live_qmd(
     Ok(())
 }
 
+fn assert_multi_get_failure_exit_code_matches_live_qmd(
+    harness: &HarnessWorkspace,
+    target: &str,
+    line_limit: &str,
+) -> Result<(), String> {
+    let smart_query = run_smart_query_capture(
+        harness.path(),
+        &["multi-get", "--md", target, "-l", line_limit],
+    )?;
+    let qmd = run_qmd_capture_harness(harness, &["multi-get", target, "--md", "-l", line_limit])?;
+
+    assert!(
+        !smart_query.success,
+        "smart-query unexpectedly succeeded for {target}"
+    );
+    assert!(!qmd.success, "qmd unexpectedly succeeded for {target}");
+    assert_eq!(smart_query.exit_code, qmd.exit_code);
+    assert_eq!(smart_query.stdout, qmd.stdout);
+    assert_eq!(smart_query.stderr, qmd.stderr);
+
+    Ok(())
+}
+
 fn run_smart_query(cwd: &Path, args: &[&str]) -> Result<String, String> {
     let output = run_smart_query_capture(cwd, args)?;
 
@@ -8114,6 +8195,7 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
 
     Ok(CommandCapture {
         success: output.status.success(),
+        exit_code: output.status.code().unwrap_or_default(),
         stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
         stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
     })
@@ -8166,6 +8248,7 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
 
     Ok(CommandCapture {
         success: output.status.success(),
+        exit_code: output.status.code().unwrap_or_default(),
         stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
         stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
     })
