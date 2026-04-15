@@ -4224,6 +4224,13 @@ fn multi_get_single_explicit_line_suffixed_qmd_target_skips_missing_file_short_c
 }
 
 #[test]
+fn multi_get_single_bare_collection_relative_line_target_skips_missing_file_short_circuit() {
+    let missing = collect_missing_multi_get_targets(&["nested/child.md:2".to_owned()]).unwrap();
+
+    assert!(missing.is_empty());
+}
+
+#[test]
 fn multi_get_single_explicit_qmd_target_uses_collection_relative_heading() {
     let documents = vec![TextDocument::new_with_collection_path(
         "fixtures/corpus/nested/child.md",
@@ -4268,6 +4275,24 @@ fn multi_get_single_explicit_line_suffixed_qmd_target_matches_qmd_no_match_behav
         error,
         "No files matched pattern: qmd://sq-fixtures/nested/child.md:2"
     );
+}
+
+#[test]
+fn multi_get_single_bare_collection_relative_line_target_matches_qmd_no_match_behavior() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/nested/child.md",
+        "nested/child.md",
+        "# Child\nchild line\n",
+    )];
+
+    let error = resolve_multi_get_targets(
+        &documents,
+        &["nested/child.md:2".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap_err();
+
+    assert_eq!(error, "No files matched pattern: nested/child.md:2");
 }
 
 #[test]
