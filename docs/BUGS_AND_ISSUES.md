@@ -2,6 +2,18 @@
 
 ## Tracked issues
 
+- **Issue**: The richer listy corpus still lacked a named live-qmd explicit qmd URI list whole-block contract for `multi-get --md`.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit richer whole-block parity because `fixtures/corpus-search-lists` had the default `qmd://<collection>/*.md` output-format helper, but not a named exact raw-Markdown check for an explicit qmd URI list where list-heavy blocks are assembled in caller-specified order.
+  - **Evidence**: Resolved on 2026-04-15 at 19:07 UTC by adding `multi_get_listy_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_listy_ -- --nocapture` successfully.
+  - **Status**: resolved
+  - **Next action**: keep the new richer-corpus explicit-list whole-block guardrail green while moving the next `multi-get --md` review to another richer corpus or another uncovered target shape.
+
+- **Issue**: The richer sectiony corpus still lacked a named live-qmd explicit qmd URI list whole-block contract for `multi-get --md`.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit richer whole-block parity because `fixtures/corpus-search-sections` had the default `qmd://<collection>/*.md` output-format helper, but not a named exact raw-Markdown check for an explicit qmd URI list where section-heavy blocks are assembled in caller-specified order.
+  - **Evidence**: Resolved on 2026-04-15 at 18:57 UTC by adding `multi_get_sectiony_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_sectiony_ -- --nocapture` successfully.
+  - **Status**: resolved
+  - **Next action**: keep the new richer-corpus explicit-list whole-block guardrail green while moving the next `multi-get --md` review to another richer corpus or another uncovered target shape.
+
 - **Issue**: The richer footnotey corpus still lacked a named live-qmd explicit qmd URI list whole-block contract for `multi-get --md`.
   - **Impact**: The broader `multi-get --md` backlog could still over-credit richer whole-block parity because `fixtures/corpus-search-footnotes` had the default `qmd://<collection>/*.md` output-format helper, but not a named exact raw-Markdown check for an explicit qmd URI list where inter-file footnote-heavy blocks are assembled in caller-specified order.
   - **Evidence**: Resolved on 2026-04-15 at 18:22 UTC by adding `multi_get_footnotey_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_footnotey_ -- --nocapture` successfully.

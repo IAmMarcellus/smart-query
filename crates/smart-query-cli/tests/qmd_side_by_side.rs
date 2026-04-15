@@ -310,6 +310,26 @@ fn multi_get_listy_corpus_outputs_match_live_qmd_contracts() -> Result<(), Strin
 }
 
 #[test]
+fn multi_get_listy_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-lists")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/rollout-plan.md,qmd://{}/checklist-log.md,qmd://{}/mapping-rundown.md",
+        harness.collection_name, harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
 fn multi_get_tabley_corpus_outputs_match_live_qmd_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -343,6 +363,26 @@ fn multi_get_sectiony_corpus_outputs_match_live_qmd_contracts() -> Result<(), St
     let _guard = qmd_test_guard()?;
 
     assert_multi_get_outputs_match_live_qmd_on_fixture("fixtures/corpus-search-sections")
+}
+
+#[test]
+fn multi_get_sectiony_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-sections")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/registry-chapters.md,qmd://{}/milestone-guide.md,qmd://{}/handoff-sections.md",
+        harness.collection_name, harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
 }
 
 #[test]
