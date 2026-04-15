@@ -2803,7 +2803,15 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
 
     embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
 
-    let expected = vec![
+    let default_expected = vec![
+        "qmd://sq-fixtures/epsilon.md",
+        "qmd://sq-fixtures/zeta.md",
+        "qmd://sq-fixtures/alpha.md",
+        "qmd://sq-fixtures/beta.md",
+        "qmd://sq-fixtures/delta.md",
+        "qmd://sq-fixtures/gamma.md",
+    ];
+    let exhaustive_expected = vec![
         "qmd://sq-fixtures/alpha.md",
         "qmd://sq-fixtures/epsilon.md",
         "qmd://sq-fixtures/zeta.md",
@@ -2843,8 +2851,15 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
             .filter_map(|hit| hit["file"].as_str())
             .collect::<Vec<_>>();
 
+        let expected = if all {
+            &exhaustive_expected
+        } else {
+            &default_expected
+        };
+
         assert_eq!(
-            hit_files, expected,
+            hit_files.as_slice(),
+            expected.as_slice(),
             "unexpected vsearch order for all={all}"
         );
 

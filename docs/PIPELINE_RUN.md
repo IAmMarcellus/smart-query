@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: routed-query-baseline-green-broader-default-vsearch-helper-step-landed-ordering-ranking-still-next
+- current_stage: routed-query-baseline-green-broader-default-vsearch-merge-step-landed-host-order-still-open
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot

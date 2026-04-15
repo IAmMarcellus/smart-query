@@ -221,6 +221,7 @@ fn route_query_hits(
         &vector_queries,
         branch_limit,
         query_plan.normalize_secondary_vector_hits_to_document_start,
+        VectorVariantMergeMode::Standard,
     )?;
 
     if should_prune_secondary_only_structured_vector_tails(query_plan, &options) {
@@ -313,6 +314,7 @@ fn run_vector_query_variants(
     queries: &[String],
     limit: usize,
     normalize_secondary_hits_to_document_start: bool,
+    merge_mode: VectorVariantMergeMode,
 ) -> Result<Vec<RawHit>, String> {
     Ok(run_vector_query_variants_with_metadata(
         documents,
@@ -320,6 +322,7 @@ fn run_vector_query_variants(
         queries,
         limit,
         normalize_secondary_hits_to_document_start,
+        merge_mode,
     )?
     .into_iter()
     .map(|hit| hit.hit)
@@ -332,6 +335,7 @@ fn run_vector_query_variants_with_metadata(
     queries: &[String],
     limit: usize,
     normalize_secondary_hits_to_document_start: bool,
+    merge_mode: VectorVariantMergeMode,
 ) -> Result<Vec<RoutedVectorHit>, String> {
     let documents_by_path = documents_by_path(documents)?;
     let mut variant_hits = Vec::new();
@@ -356,7 +360,7 @@ fn run_vector_query_variants_with_metadata(
         }
     }
 
-    Ok(merge_vector_variant_hits(variant_hits))
+    Ok(merge_vector_variant_hits(variant_hits, merge_mode))
 }
 
 fn normalize_routed_vector_hits_to_document_start(
@@ -405,7 +409,10 @@ fn documents_by_path(
         .collect()
 }
 
-fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<RoutedVectorHit> {
+fn merge_vector_variant_hits(
+    variant_hits: Vec<(bool, Vec<RawHit>)>,
+    merge_mode: VectorVariantMergeMode,
+) -> Vec<RoutedVectorHit> {
     let mut merged = BTreeMap::<String, VectorVariantMergedHit>::new();
 
     for (is_primary, hits) in variant_hits {
@@ -420,6 +427,7 @@ fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<Rout
                         best_hit: hit.clone(),
                         total_rank_score: 0.0,
                         primary_rank_score: 0.0,
+                        primary_raw_score: 0.0,
                         appearances: 0,
                         saw_primary: is_primary,
                     });
@@ -435,6 +443,7 @@ fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<Rout
             if is_primary {
                 entry.saw_primary = true;
                 entry.primary_rank_score = entry.primary_rank_score.max(rank_score);
+                entry.primary_raw_score = entry.primary_raw_score.max(hit.score);
             }
             if replace_hit {
                 entry.best_raw_score = hit.score;
@@ -446,16 +455,24 @@ fn merge_vector_variant_hits(variant_hits: Vec<(bool, Vec<RawHit>)>) -> Vec<Rout
     let mut ranked = merged
         .into_values()
         .map(|candidate| {
-            let sort_score = candidate.total_rank_score / candidate.appearances as f32;
+            let average_rank_score = candidate.total_rank_score / candidate.appearances as f32;
+            let sort_score = match merge_mode {
+                VectorVariantMergeMode::Standard => average_rank_score,
+                VectorVariantMergeMode::DefaultVsearch => {
+                    candidate.primary_raw_score + candidate.total_rank_score * 0.15
+                }
+            };
             QueryRoutedHit {
                 sort_score,
                 display_score: sort_score,
                 primary_rank_score: candidate.primary_rank_score,
+                total_rank_score: candidate.total_rank_score,
+                primary_raw_score: candidate.primary_raw_score,
                 hit: candidate.best_hit,
             }
         })
         .collect::<Vec<_>>();
-    ranked.sort_by(compare_vector_variant_hits);
+    ranked.sort_by(|left, right| compare_vector_variant_hits(left, right, merge_mode));
     ranked
         .into_iter()
         .map(|candidate| RoutedVectorHit {
@@ -527,6 +544,8 @@ struct QueryRoutedHit {
     sort_score: f32,
     display_score: f32,
     primary_rank_score: f32,
+    total_rank_score: f32,
+    primary_raw_score: f32,
     hit: RawHit,
 }
 
@@ -535,8 +554,15 @@ struct VectorVariantMergedHit {
     best_raw_score: f32,
     total_rank_score: f32,
     primary_rank_score: f32,
+    primary_raw_score: f32,
     appearances: usize,
     saw_primary: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum VectorVariantMergeMode {
+    Standard,
+    DefaultVsearch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -652,6 +678,8 @@ impl QueryMergedHit {
                     sort_score,
                     display_score: lexical_hit.routing_score.unwrap_or(sort_score),
                     primary_rank_score: 0.0,
+                    total_rank_score: 0.0,
+                    primary_raw_score: 0.0,
                     hit: lexical_hit,
                 })
             }
@@ -667,6 +695,8 @@ impl QueryMergedHit {
                     sort_score,
                     display_score: lexical_hit.routing_score.unwrap_or(sort_score),
                     primary_rank_score: 0.0,
+                    total_rank_score: 0.0,
+                    primary_raw_score: 0.0,
                     hit: lexical_hit,
                 })
             }
@@ -682,6 +712,8 @@ impl QueryMergedHit {
                     sort_score,
                     display_score: vector_hit.routing_score.unwrap_or(sort_score),
                     primary_rank_score: 0.0,
+                    total_rank_score: 0.0,
+                    primary_raw_score: 0.0,
                     hit: vector_hit,
                 })
             }
@@ -738,19 +770,43 @@ fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering
         .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
 }
 
-fn compare_vector_variant_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering {
-    right
-        .primary_rank_score
-        .partial_cmp(&left.primary_rank_score)
-        .unwrap_or(Ordering::Equal)
-        .then_with(|| {
-            right
-                .sort_score
-                .partial_cmp(&left.sort_score)
-                .unwrap_or(Ordering::Equal)
-        })
-        .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
-        .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
+fn compare_vector_variant_hits(
+    left: &QueryRoutedHit,
+    right: &QueryRoutedHit,
+    merge_mode: VectorVariantMergeMode,
+) -> Ordering {
+    match merge_mode {
+        VectorVariantMergeMode::Standard => right
+            .primary_rank_score
+            .partial_cmp(&left.primary_rank_score)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                right
+                    .sort_score
+                    .partial_cmp(&left.sort_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+            .then_with(|| left.hit.source.path.cmp(&right.hit.source.path)),
+        VectorVariantMergeMode::DefaultVsearch => right
+            .sort_score
+            .partial_cmp(&left.sort_score)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                right
+                    .total_rank_score
+                    .partial_cmp(&left.total_rank_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| {
+                right
+                    .primary_raw_score
+                    .partial_cmp(&left.primary_raw_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+            .then_with(|| left.hit.source.path.cmp(&right.hit.source.path)),
+    }
 }
 
 fn source_count(hit_source: HitSource) -> usize {
@@ -906,6 +962,11 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
         &vector_queries,
         search_limit,
         true,
+        if vector_queries.len() > 1 && !args.all && args.min_score.is_none() {
+            VectorVariantMergeMode::DefaultVsearch
+        } else {
+            VectorVariantMergeMode::Standard
+        },
     )?;
     let hit_count = hits.len();
     let multi_variant = vector_queries.len() > 1;
