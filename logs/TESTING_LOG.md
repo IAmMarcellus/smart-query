@@ -2,6 +2,15 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+## 2026-04-15
+- Testing/review follow-up (03:08 UTC):
+  - Kept the slice narrow on broader default persisted-`vsearch` helper-family plus ordering/ranking parity, then reviewed only the adjacent `vsearch` execution/parity surfaces and the already-open six-doc `fixtures/corpus-vsearch-query-shaped` evidence instead of reopening broader routed `query` or cleanup work.
+  - No safe contained runtime fix was obvious on this pass, so the result is evidence refresh rather than behavior change.
+  - Refreshed the host-qmd comparison on the same six-doc corpus: smart-query default `vsearch --json` ordered hits `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md`, while local qmd announced `Searching 4 vector queries...` and ordered the same JSON hits `zeta.md, alpha.md, epsilon.md, beta.md, delta.md, gamma.md`; the default human windows matched those respective top-five prefixes.
+  - Re-ran `cargo test -p smart-query-cli vsearch_default_variant_selection_stays_split_from_routed_query_breadth --quiet`, `cargo test -p smart-query-cli vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side vsearch_json_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set --quiet`, `cargo test -p smart-query-cli --test qmd_side_by_side vsearch_default_output_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_hit_set --quiet`, and `cargo clippy -p smart-query-cli --tests -- -D warnings`; all completed successfully.
+  - Benchmark note: no persisted-`vsearch`-specific benchmark surfaced for this narrow slice, so this pass stayed on focused tests, clippy, and a live-qmd probe instead of inventing benchmark claims.
+  - Focused result: the durable parity evidence on this path remains the green **collection-scoped six-hit JSON set** and **five-hit default-window human set** on the broader corpus. The still-open gap is explicit and narrower: default persisted-`vsearch` helper synthesis plus exact ordering/ranking parity versus host qmd.
+
 ## 2026-04-14
 - Testing/review follow-up (21:50 UTC):
   - Kept the slice narrow on persisted default-`vsearch` helper-family/runtime-contract parity only, then reviewed just `crates/smart-query-cli/tests/qmd_side_by_side.rs`, the adjacent `vsearch` helper selection/tests, and the already-open sparse-fixture local-qmd evidence instead of reopening broader routed `query` or cleanup work.

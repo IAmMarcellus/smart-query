@@ -1,12 +1,12 @@
 # Prioritized TODO
 
 ## NOW
-1. **Broader default persisted-`vsearch` ordering/ranking parity — reviewed and partially closed**
-   - Fresh 2026-04-15 probing confirmed smart-query's deterministic ordering (alpha, epsilon, zeta, beta, delta, gamma) matches qmd's most common ordering on the six-doc corpus, but qmd's neural model scores are close enough that any pair in the top-4 can swap between runs (alpha/epsilon, beta/delta observed swapping).
-   - `render_vsearch_from` now sets position-based monotonic `routing_score` on multi-variant vsearch hits using `rank_fraction * 0.84 + 0.09`, rounded to 2 decimal places. This gives vsearch JSON output monotonically non-increasing scores consistent with qmd's display contract.
-   - The unit test `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order` now also asserts score rounding (2 decimal places) and monotonicity.
-   - Strict ordering parity against live qmd is NOT lockable because qmd's ordering is non-deterministic on this corpus; the existing sorted hit-set contracts remain the durable evidence.
-   - Score magnitudes remain different (smart-query uses hash-based vectors, qmd uses neural embeddings) and are not a parity gap that rescaling can close.
+1. **Broader default persisted-`vsearch` ordering/ranking parity — still open, with fresher host evidence**
+   - Fresh 2026-04-15 03:08 UTC probing kept the checked smart-query side explicit: on the six-doc `fixtures/corpus-vsearch-query-shaped` corpus, smart-query default `vsearch` still deterministically orders JSON hits as `alpha, epsilon, zeta, beta, delta, gamma`, with the default human window showing the first five of that set.
+   - The same fresh probe showed the earlier “matches qmd's most common ordering” note is no longer supported on this host. Local qmd announced **4 vector queries** and ordered the same corpus `zeta, alpha, epsilon, beta, delta, gamma` in JSON, with the default human window showing the first five of that order.
+   - Checked and still green: `render_vsearch_from` continues to assign monotonic position-based `routing_score` on multi-variant hits via `rank_fraction * 0.84 + 0.09`, rounded to 2 decimal places, and `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order` still locks that smart-query-local order/rounding contract.
+   - Checked and still green against live qmd: the broader-corpus side-by-side tests still lock the **collection-scoped six-hit JSON set** and the **default-window five-hit human set**. Unchecked and still open: exact helper-family parity and exact ordering/ranking parity on that broader default path.
+   - Score magnitudes remain different because smart-query uses hash-based vectors while qmd uses neural embeddings. The active gap is not simple score rescaling; it is helper synthesis plus ranking/order behavior on the default persisted-`vsearch` lane.
 
 2. **Keep the persisted-`vsearch` verification story explicit and cheap**
    - Treat the last fully rerun `174`-test live-qmd inventory and green `333`-test workspace baseline as the expensive gate, and use the fresh 2026-04-15 01:45 UTC `cargo test -p smart-query-cli --quiet` rerun as the current package-level edited-tree check: **361 passing tests** (`152` CLI/unit plus `209` live-qmd/integration). Targeted `vsearch_` / `query_` slices remain the cheaper iteration path when the touched surface is narrower.
