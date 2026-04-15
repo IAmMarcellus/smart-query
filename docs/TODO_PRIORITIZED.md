@@ -10,6 +10,7 @@
 
 2. **Keep the persisted-`vsearch` verification story explicit and cheap**
    - Treat the last fully rerun `174`-test live-qmd inventory and green `333`-test workspace baseline as the expensive gate, and use the fresh 2026-04-15 01:45 UTC `cargo test -p smart-query-cli --quiet` rerun as the current package-level edited-tree check: **361 passing tests** (`152` CLI/unit plus `209` live-qmd/integration). Targeted `vsearch_` / `query_` slices remain the cheaper iteration path when the touched surface is narrower.
+   - Fresh 2026-04-15 05:19 UTC follow-through promoted the current broader default-`vsearch` slice into one sanctioned rerun command: `make test-vsearch-broader` now wraps the core helper regression, the CLI split/order guardrails, the two broader-corpus live-qmd contracts, and both focused clippy passes.
    - Keep the current collection-scoped contract wording honest: qmd's documented `--collection <name>` path, live-qmd `--files` rows, the smart-query-side `--json --all` regression for the current three-hit fixture slice, the broader-corpus local ordering guardrail `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order`, and the new broader-corpus live-qmd JSON/default hit-set contracts are the durable evidence. `cleanup` stays opportunistic unless review uncovers a new concrete ownership or reporting seam.
 
 3. **Keep benchmark conclusions evidence-first**

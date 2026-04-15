@@ -26,6 +26,15 @@ test-qmd-full-output:
 test-qmd-multi-get:
 	$(MAKE) test-qmd QMD_TEST_FILTER=multi_get_
 
+test-vsearch-broader:
+	cargo test -p smart-query-core default_vsearch_query_expansion_adds_qmd_observed_multi_term_vec_and_hyde_variants -- --nocapture
+	cargo test -p smart-query-cli vsearch_default_variant_selection_stays_split_from_routed_query_breadth -- --nocapture
+	cargo test -p smart-query-cli vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order -- --nocapture
+	cargo test -p smart-query-cli --test qmd_side_by_side vsearch_json_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set -- --nocapture
+	cargo test -p smart-query-cli --test qmd_side_by_side vsearch_default_output_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_hit_set -- --nocapture
+	cargo clippy -p smart-query-core --tests -- -D warnings
+	cargo clippy -p smart-query-cli --tests -- -D warnings
+
 bench:
 	cargo bench -p smart-query-core --bench fixture_retrieval -- $(BENCH_FILTER) --noplot
 
