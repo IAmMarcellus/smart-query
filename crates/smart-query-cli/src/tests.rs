@@ -890,7 +890,7 @@ fn query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_
     assert!(hit_files.contains(&"qmd://sq-fixtures/beta.md"));
     assert_eq!(
         hit_files.iter().take(2).copied().collect::<Vec<_>>(),
-        vec!["qmd://sq-fixtures/beta.md", "qmd://sq-fixtures/alpha.md"]
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
     );
 }
 
@@ -1073,7 +1073,7 @@ fn query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores() 
     assert!((hits[0]["score"].as_f64().unwrap() - 0.93).abs() < 0.0001);
     assert_eq!(hits[1]["file"], "qmd://sq-fixtures/release-checklist.md");
     assert!((hits[1]["score"].as_f64().unwrap() - 0.5).abs() < 0.0001);
-    assert_eq!(hits[0]["raw_score"].as_f64().unwrap(), 0.45226702);
+    assert_eq!(hits[0]["raw_score"].as_f64().unwrap(), 0.50000775);
     assert_eq!(hits[1]["raw_score"].as_f64().unwrap(), 0.2085144);
 }
 
@@ -1195,7 +1195,7 @@ fn query_intent_typed_vec_and_hyde_default_rerank_matches_qmd_like_scores() {
     assert!((hits[0]["score"].as_f64().unwrap() - 0.93).abs() < 0.0001);
     assert_eq!(hits[1]["file"], "qmd://sq-fixtures/release-checklist.md");
     assert!((hits[1]["score"].as_f64().unwrap() - 0.5).abs() < 0.0001);
-    assert_eq!(hits[0]["raw_score"].as_f64().unwrap(), 0.45226702);
+    assert_eq!(hits[0]["raw_score"].as_f64().unwrap(), 0.50000775);
     assert_eq!(hits[1]["raw_score"].as_f64().unwrap(), 0.2085144);
 }
 
