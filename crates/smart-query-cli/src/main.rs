@@ -793,9 +793,15 @@ fn compare_vector_variant_hits(
             .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
             .then_with(|| left.hit.source.path.cmp(&right.hit.source.path)),
         VectorVariantMergeMode::DefaultVsearch => right
-            .sort_score
-            .partial_cmp(&left.sort_score)
+            .primary_rank_score
+            .partial_cmp(&left.primary_rank_score)
             .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                right
+                    .primary_raw_score
+                    .partial_cmp(&left.primary_raw_score)
+                    .unwrap_or(Ordering::Equal)
+            })
             .then_with(|| {
                 right
                     .total_rank_score
@@ -804,8 +810,8 @@ fn compare_vector_variant_hits(
             })
             .then_with(|| {
                 right
-                    .primary_raw_score
-                    .partial_cmp(&left.primary_raw_score)
+                    .sort_score
+                    .partial_cmp(&left.sort_score)
                     .unwrap_or(Ordering::Equal)
             })
             .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
