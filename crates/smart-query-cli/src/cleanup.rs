@@ -150,8 +150,8 @@ fn plan_cleanup(
             .ok()
             .and_then(|state| state.as_ref())
             .map(|state| state.collection.as_str());
-        let referenced_by_other_collection = scope.collection.as_ref().is_some_and(|collection| {
-            is_registered_state_path_for_other_collection(
+        let canonical_for_other_collection = scope.collection.as_ref().is_some_and(|collection| {
+            is_canonical_state_path_for_other_collection(
                 repo_root,
                 registry,
                 collection,
@@ -161,7 +161,7 @@ fn plan_cleanup(
         if !scope.includes_file(
             &state_path,
             state_collection,
-            referenced_by_other_collection,
+            canonical_for_other_collection,
         ) {
             continue;
         }
@@ -172,6 +172,11 @@ fn plan_cleanup(
                 let inferred_collection = invalid_summary_context
                     .map(|context| context.collection.clone())
                     .or_else(|| {
+                        (scope.collection.as_deref() == Some(state.collection.as_str())
+                            && !canonical_for_other_collection)
+                            .then(|| state.collection.clone())
+                    })
+                    .or_else(|| {
                         infer_registry_collection_for_state_path(repo_root, registry, &state_path)
                     })
                     .or_else(|| Some(state.collection.clone()));
@@ -181,6 +186,8 @@ fn plan_cleanup(
                     &state_path,
                     &state,
                     invalid_summary_context,
+                    scope.collection.as_deref(),
+                    canonical_for_other_collection,
                 ) {
                     state_file_removals.push(CleanupStateFileRemoval {
                         path: state_path,
@@ -260,7 +267,7 @@ impl CleanupScope {
         &self,
         path: &Path,
         state_collection: Option<&str>,
-        referenced_by_other_collection: bool,
+        canonical_for_other_collection: bool,
     ) -> bool {
         match self.collection.as_deref() {
             None => true,
@@ -269,13 +276,13 @@ impl CleanupScope {
                     .as_ref()
                     .is_some_and(|candidate| candidate == path)
                     || self.summary_state_paths.contains(path)
-                    || (!referenced_by_other_collection && state_collection == Some(collection))
+                    || (!canonical_for_other_collection && state_collection == Some(collection))
             }
         }
     }
 }
 
-fn is_registered_state_path_for_other_collection(
+fn is_canonical_state_path_for_other_collection(
     repo_root: &Path,
     registry: &CollectionRegistry,
     scoped_collection: &str,
@@ -287,13 +294,7 @@ fn is_registered_state_path_for_other_collection(
         }
 
         let canonical_state_path = embedding_state_path(repo_root, &record.name);
-        if canonical_state_path == state_path {
-            return true;
-        }
-
-        record.embedding.as_ref().is_some_and(|summary| {
-            resolve_record_path(repo_root, &summary.state_path) == state_path
-        })
+        canonical_state_path == state_path
     })
 }
 
@@ -414,12 +415,40 @@ fn classify_unreferenced_state(
     state_path: &Path,
     state: &CollectionEmbeddingState,
     invalid_summary_context: Option<&InvalidSummaryContext>,
+    scoped_collection: Option<&str>,
+    canonical_for_other_collection: bool,
 ) -> Option<String> {
     if let Some(context) = invalid_summary_context {
         return Some(format!(
             "embedding state is no longer trusted by collection `{}` ({})",
             context.collection, context.reason
         ));
+    }
+
+    if scoped_collection == Some(state.collection.as_str()) && !canonical_for_other_collection {
+        if let Ok(record) = registry.show(&state.collection) {
+            return match record.embedding {
+                None => Some(format!(
+                    "embedding state is unreferenced because collection `{}` has no current embedding summary",
+                    state.collection
+                )),
+                Some(summary) => {
+                    let current_state_path = resolve_record_path(repo_root, &summary.state_path);
+                    if current_state_path != state_path {
+                        Some(format!(
+                            "embedding state is unreferenced because collection `{}` now points to `{}`",
+                            state.collection,
+                            display_path(repo_root, &current_state_path)
+                        ))
+                    } else {
+                        Some(format!(
+                            "embedding state is no longer trusted by collection `{}`",
+                            state.collection
+                        ))
+                    }
+                }
+            };
+        }
     }
 
     if let Some(path_collection) =
@@ -1813,6 +1842,137 @@ mod tests {
             "embedding state is unreferenced because collection `alpha` has no current embedding summary"
         ));
         assert!(!alpha_state_path.exists());
+    }
+
+    #[test]
+    fn cleanup_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference()
+     {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/alpha.md"),
+            "# Alpha\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/beta.md"),
+            "# Beta\nregistry health\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+
+        embed_collection(repo.path(), "alpha", EmbeddingBuildOptions::default()).unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        let moved_alpha_state_path = repo.path().join("state/embeddings/alpha-owned-alt.json");
+        fs::rename(&alpha_state_path, &moved_alpha_state_path).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        registry
+            .set_embedding_summary(
+                "beta",
+                Some(CollectionEmbeddingSummary {
+                    state_path: Path::new("state/embeddings/alpha-owned-alt.json").to_path_buf(),
+                    ..beta_summary
+                }),
+            )
+            .unwrap();
+        registry.set_embedding_summary("alpha", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: false,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("Registry repairs: 0"));
+        assert!(output.contains("State file removals: 1"));
+        assert!(output.contains(
+            "embedding state is unreferenced because collection `alpha` has no current embedding summary"
+        ));
+        assert!(output.contains("alpha-owned-alt.json [alpha]"));
+        assert!(moved_alpha_state_path.exists());
+    }
+
+    #[test]
+    fn cleanup_apply_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference()
+     {
+        let repo = tempdir().unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/alpha")).unwrap();
+        fs::create_dir_all(repo.path().join("fixtures/beta")).unwrap();
+        fs::write(
+            repo.path().join("fixtures/alpha/alpha.md"),
+            "# Alpha\ntrustworthy retrieval\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.path().join("fixtures/beta/beta.md"),
+            "# Beta\nregistry health\n",
+        )
+        .unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        registry
+            .add("alpha", "fixtures/alpha", ".", "*.md")
+            .unwrap();
+        registry.add("beta", "fixtures/beta", ".", "*.md").unwrap();
+        registry.save().unwrap();
+
+        embed_collection(repo.path(), "alpha", EmbeddingBuildOptions::default()).unwrap();
+        embed_collection(repo.path(), "beta", EmbeddingBuildOptions::default()).unwrap();
+
+        let alpha_state_path = embedding_state_path(repo.path(), "alpha");
+        let moved_alpha_state_path = repo.path().join("state/embeddings/alpha-owned-alt.json");
+        fs::rename(&alpha_state_path, &moved_alpha_state_path).unwrap();
+
+        let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+        let beta_summary = registry.show("beta").unwrap().embedding.unwrap();
+        registry
+            .set_embedding_summary(
+                "beta",
+                Some(CollectionEmbeddingSummary {
+                    state_path: Path::new("state/embeddings/alpha-owned-alt.json").to_path_buf(),
+                    ..beta_summary
+                }),
+            )
+            .unwrap();
+        registry.set_embedding_summary("alpha", None).unwrap();
+        registry.save().unwrap();
+
+        let output = run_cleanup_from(
+            repo.path(),
+            CleanupArgs {
+                collection: Some("alpha".to_owned()),
+                apply: true,
+                json: false,
+            },
+        )
+        .unwrap();
+
+        let registry = CollectionRegistry::load(repo.path()).unwrap();
+        assert!(registry.show("alpha").unwrap().embedding.is_none());
+        assert!(registry.show("beta").unwrap().embedding.is_some());
+        assert!(output.contains("Scope: alpha"));
+        assert!(output.contains("Removed persisted state files:"));
+        assert!(output.contains(
+            "embedding state is unreferenced because collection `alpha` has no current embedding summary"
+        ));
+        assert!(!moved_alpha_state_path.exists());
     }
 
     #[test]
