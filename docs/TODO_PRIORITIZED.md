@@ -1,10 +1,16 @@
 # Prioritized TODO
 
 ## NOW
-1. **Review broader default persisted-`vsearch` ordering/ranking parity on the six-doc query-shaped corpus**
-   - Fresh 2026-04-14 22:16 UTC follow-through closed the broader-corpus oracle-coverage gap without widening routed `query`: `fixtures/corpus-vsearch-query-shaped/` now carries the six-doc corpus, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now locks both `vsearch_json_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set` and `vsearch_default_output_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_hit_set`.
-   - The host story is intentionally narrow where it needs to be: sparse fixture corpora still keep only the leading-prefix JSON contract, the leading-prefix explicit-window human-default contract, and the explicit low-score instability note, while the broader six-doc corpus now carries the durable live-qmd hit-set oracle for default `vsearch`.
-   - The active unchecked item is no longer missing broader-corpus oracle coverage. It is broader default persisted-`vsearch` ordering/ranking parity, so the next review should stay inside `run_vector_query_variants`, `run_vector_query_variants_with_metadata`, and `normalize_routed_vector_hits_to_document_start` without reopening routed `query vec:` breadth or the already-covered parser/rerank seams.
+1. **Fix pre-existing routed `query` test failures on the current HEAD**
+   - Three tests are failing at HEAD: `query_intent_typed_vec_and_hyde_default_rerank_matches_qmd_like_scores`, `query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_requested`, and `query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores`.
+   - These failures predate the vsearch ordering/ranking follow-through and need investigation before the workspace baseline can return to green.
+
+2. **Broader default persisted-`vsearch` ordering/ranking parity — reviewed and partially closed**
+   - Fresh 2026-04-15 probing confirmed smart-query's deterministic ordering (alpha, epsilon, zeta, beta, delta, gamma) matches qmd's most common ordering on the six-doc corpus, but qmd's neural model scores are close enough that any pair in the top-4 can swap between runs (alpha/epsilon, beta/delta observed swapping).
+   - `render_vsearch_from` now sets position-based monotonic `routing_score` on multi-variant vsearch hits using `rank_fraction * 0.84 + 0.09`, rounded to 2 decimal places. This gives vsearch JSON output monotonically non-increasing scores consistent with qmd's display contract.
+   - The unit test `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order` now also asserts score rounding (2 decimal places) and monotonicity.
+   - Strict ordering parity against live qmd is NOT lockable because qmd's ordering is non-deterministic on this corpus; the existing sorted hit-set contracts remain the durable evidence.
+   - Score magnitudes remain different (smart-query uses hash-based vectors, qmd uses neural embeddings) and are not a parity gap that rescaling can close.
 
 2. **Keep the persisted-`vsearch` verification story explicit and cheap**
    - Treat the last fully rerun `174`-test live-qmd inventory and green `333`-test workspace baseline as the expensive gate, and use the newer `335`-combined per-crate rerun plus targeted `vsearch_` / `query_` slices as the cheap edited-tree checks.

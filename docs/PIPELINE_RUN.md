@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: fixture-backed-lexical-and-persisted-vector-slice-with-routed-query-front-door-typed-and-standalone-expand-query-documents-literal-structured-vector-lines-primary-line-aware-multi-line-vector-order-pure-hyde-secondary-matched-line-preservation-pure-hyde-and-mixed-lex-vec-hyde-no-rerank-contracts-merged-candidate-limit-truncation-for-both-vector-only-and-mixed-source-routed-query-contracts-final-mixed-source-display-score-rescaling-plus-primary-multi-term-vector-led-default-rerank-score-contracts-plus-intent-led-structured-vector-and-hybrid-key-contracts-and-corroboration-aware-hybrid-ordering-plus-persisted-vsearch-json-files-human-default-and-query-chunk-strategy-compatibility-contracts-plus-a-vsearch-specific-exhaustive-helper-split-query-shaped-helper-family-live-qmd-default-instability-aware-contracts-and-a-compact-exact-phrase-vector-ranking-fix-plus-fixture-backed-routed-query-all-multi-term-typed-vec-and-vec-hyde-oracle-guardrails-plus-a-broader-corpus-only-default-vsearch-three-query-helper-family-step-plus-a-qmd-shaped-focus-term-definition-helper-adjustment-plus-broader-query-shaped-live-qmd-hit-set-contracts-on-top-of-the-green-333-test-workspace-baseline
+- current_stage: broader-vsearch-ordering-ranking-parity-reviewed-with-monotonic-display-scores-plus-three-pre-existing-routed-query-test-failures-needing-investigation
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot

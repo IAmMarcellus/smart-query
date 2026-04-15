@@ -2843,6 +2843,30 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
             hit_files, expected,
             "unexpected vsearch order for all={all}"
         );
+
+        let hit_scores = parsed
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|hit| hit["score"].as_f64())
+            .collect::<Vec<_>>();
+
+        if !all {
+            for (i, score) in hit_scores.iter().enumerate() {
+                let rounded = (*score * 100.0).round() / 100.0;
+                assert!(
+                    (score - rounded).abs() < 1e-6,
+                    "vsearch score at position {i} should be rounded to 2 decimal places, got {score}"
+                );
+            }
+
+            for window in hit_scores.windows(2) {
+                assert!(
+                    window[0] >= window[1],
+                    "vsearch scores should be monotonically non-increasing: {hit_scores:?}"
+                );
+            }
+        }
     }
 }
 

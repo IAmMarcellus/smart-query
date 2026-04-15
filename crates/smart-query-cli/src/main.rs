@@ -875,6 +875,21 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
         search_limit,
         true,
     )?;
+    let hit_count = hits.len();
+    let multi_variant = vector_queries.len() > 1;
+    let hits = hits
+        .into_iter()
+        .enumerate()
+        .map(|(rank, mut hit)| {
+            if multi_variant {
+                let position_score = rank_fraction(rank, hit_count);
+                hit.routing_score = Some(round_routed_query_score(
+                    (position_score * 0.84 + 0.09).min(1.0),
+                ));
+            }
+            hit
+        })
+        .collect::<Vec<_>>();
     let hits = hits
         .into_iter()
         .map(|hit| {
