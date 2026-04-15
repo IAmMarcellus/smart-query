@@ -1579,6 +1579,60 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
+fn query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "vec: trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    if let Some(qmd_query_count) = parse_qmd_structured_query_count(&qmd_output) {
+        assert_eq!(
+            qmd_query_count, 1,
+            "live qmd broader routed query vec probe should stay on one structured vector query when it emits a runtime prelude"
+        );
+    }
+
+    let smart_query = parse_smart_query_search_hits(&smart_query_output)?;
+    let qmd = parse_qmd_search_hits(&qmd_output)?;
+
+    assert_eq!(smart_query.len(), 6);
+    assert_eq!(
+        smart_query, qmd,
+        "broader-corpus routed query vec json should stay collection-scoped and match the live-qmd hit set even while middle ordering and score shaping still differ on this host"
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_vec_and_hyde_document_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -7234,6 +7288,21 @@ fn normalize_output_lines(output: &str) -> Vec<String> {
 fn parse_qmd_vsearch_runtime_query_count(output: &str) -> Option<usize> {
     let start = output.find("Searching ")? + "Searching ".len();
     let digits = output[start..]
+        .chars()
+        .take_while(|character| character.is_ascii_digit())
+        .collect::<String>();
+
+    if digits.is_empty() {
+        return None;
+    }
+
+    digits.parse::<usize>().ok()
+}
+
+fn parse_qmd_structured_query_count(output: &str) -> Option<usize> {
+    let start = output.find("Structured search:")? + "Structured search:".len();
+    let digits = output[start..]
+        .trim_start()
         .chars()
         .take_while(|character| character.is_ascii_digit())
         .collect::<String>();

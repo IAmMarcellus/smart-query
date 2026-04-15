@@ -3,6 +3,15 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-15
+- Testing/review follow-up (08:05 UTC):
+  - Kept the slice narrow on the remaining broader routed pure-vector `query vec:` seam on the six-doc `fixtures/corpus-vsearch-query-shaped` corpus, then reviewed only the maintained probe path plus the adjacent routed-query live-qmd harness instead of reopening broader repo surfaces.
+  - No safe contained runtime fix was obvious on this pass, so the result is stronger evidence and one new guardrail rather than behavior change.
+  - Added `query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`; it keeps the broader routed `query 'vec: trustworthy retrieval' --json` six-hit set collection-scoped against local qmd and also checks for a single structured vector query when qmd emits that prelude.
+  - Re-ran `cargo fmt --all`, `cargo test -p smart-query-cli --test qmd_side_by_side query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set -- --nocapture`, `cargo test -p smart-query-cli query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side query_typed_vec_document_matches_live_qmd_key_contracts -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against_live_qmd -- --nocapture`, `make probe-query-broader-order QUERY_BROADER_PROBE_RUNS=5`, and `cargo clippy -p smart-query-cli --tests -- -D warnings`; all completed successfully.
+  - The maintained five-run broader probe stayed stable on this host: smart-query default and `--all` both kept `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md` with scores `0.93, 0.79, 0.65, 0.51, 0.37, 0.23`, while qmd default and `--all` both kept `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md` across all five reruns with `Structured search: 1 queries (vec)` each time.
+  - Benchmark note: no routed-query benchmark exists for this slice under the current in-repo benchmark surface, so this pass stayed on focused tests, clippy, and the maintained live-qmd probe instead of inventing a benchmark claim.
+  - Focused result: the broader routed-query six-hit set is now under a dedicated live-qmd side-by-side contract, and the remaining unchecked item is narrower and explicit, namely the stable `beta.md` versus `zeta.md` middle-order plus secondary-score-shaping drift on the six-doc query-shaped corpus.
+
 - Testing/review follow-up (06:21 UTC):
   - Kept the slice narrow on broader persisted-`vsearch` ordering/ranking parity, then reviewed only the adjacent merge/runtime/tests plus the maintained six-doc `fixtures/corpus-vsearch-query-shaped` probe path instead of reopening routed `query`, cleanup, or broader repo state.
   - No safe contained runtime fix was obvious on this pass, so the result is evidence refresh rather than behavior change.
