@@ -3731,14 +3731,11 @@ fn multi_get_cli_defaults_and_accepts_qmd_max_bytes() {
 }
 
 #[test]
-fn multi_get_accepts_repeated_and_comma_separated_explicit_targets() {
-    let targets = vec![
-        "fixtures/corpus/memory-notes.md, fixtures/corpus/release-checklist.md".to_owned(),
-        "fixtures/corpus/memory-notes.md:3".to_owned(),
-    ];
+fn multi_get_accepts_comma_separated_explicit_targets() {
+    let target = "fixtures/corpus/memory-notes.md, fixtures/corpus/release-checklist.md, fixtures/corpus/memory-notes.md:3";
 
     assert_eq!(
-        expand_multi_get_targets(&targets),
+        expand_multi_get_targets(target),
         vec![
             "fixtures/corpus/memory-notes.md".to_owned(),
             "fixtures/corpus/release-checklist.md".to_owned(),
@@ -3748,11 +3745,32 @@ fn multi_get_accepts_repeated_and_comma_separated_explicit_targets() {
 }
 
 #[test]
+fn multi_get_keeps_only_the_first_positional_target_in_the_documented_slot() {
+    let cli = Cli::try_parse_from([
+        "smart-query",
+        "multi-get",
+        "fixtures/corpus/memory-notes.md",
+        "fixtures/corpus/release-checklist.md",
+    ])
+    .expect("multi-get should continue accepting qmd-like extra positional spillover");
+
+    let Commands::MultiGet(args) = cli.command else {
+        panic!("expected multi-get command");
+    };
+
+    assert_eq!(args.target, "fixtures/corpus/memory-notes.md");
+    assert_eq!(
+        args._extra_targets,
+        vec!["fixtures/corpus/release-checklist.md".to_owned()]
+    );
+}
+
+#[test]
 fn multi_get_keeps_mixed_glob_and_explicit_comma_targets_as_one_pattern() {
-    let targets = vec!["qmd://sq-fixtures/*.md,qmd://sq-fixtures/search-playbook.md".to_owned()];
+    let target = "qmd://sq-fixtures/*.md,qmd://sq-fixtures/search-playbook.md";
 
     assert_eq!(
-        expand_multi_get_targets(&targets),
+        expand_multi_get_targets(target),
         vec!["qmd://sq-fixtures/*.md,qmd://sq-fixtures/search-playbook.md".to_owned()]
     );
 }
@@ -5185,6 +5203,79 @@ fn multi_get_markdown_preserves_terminal_newline_for_untruncated_sections() {
 }
 
 #[test]
+fn multi_get_markdown_preserves_blank_line_before_truncation_marker_when_next_line_is_blank() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root-overview.md",
+        "root-overview.md",
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n> Root summaries should keep quoted handoff context.\n",
+    )];
+
+    let output = render_multi_get_markdown(
+        &[DocumentSlice {
+            source: SourceRange {
+                path: "fixtures/corpus/root-overview.md".to_owned(),
+                start_line: 1,
+                end_line: 3,
+            },
+            snippet: "# Root Overview\n\nPath formatting should survive qmd style migration."
+                .to_owned(),
+        }],
+        &[ResolvedMultiGetTarget {
+            slice_target: "qmd://sq-fixtures/root-overview.md".to_owned(),
+            markdown_heading: "root-overview.md".to_owned(),
+            files_entry: "root-overview.md".to_owned(),
+            was_explicit: true,
+        }],
+        &documents,
+    )
+    .unwrap();
+
+    assert!(
+        output.contains(
+            "Path formatting should survive qmd style migration.\n\n\n[... truncated 3 more lines]"
+        ),
+        "{output}"
+    );
+}
+
+#[test]
+fn multi_get_json_entries_preserve_blank_line_before_truncation_marker_when_next_line_is_blank() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root-overview.md",
+        "root-overview.md",
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n> Root summaries should keep quoted handoff context.\n",
+    )];
+
+    let output = render_multi_get_json_entries(
+        &[MultiGetRenderEntry::Slice {
+            target: ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root-overview.md".to_owned(),
+                markdown_heading: "root-overview.md".to_owned(),
+                files_entry: "root-overview.md".to_owned(),
+                was_explicit: false,
+            },
+            slice: DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/root-overview.md".to_owned(),
+                    start_line: 1,
+                    end_line: 3,
+                },
+                snippet: "# Root Overview\n\nPath formatting should survive qmd style migration."
+                    .to_owned(),
+            },
+        }],
+        &documents,
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(
+        parsed[0]["body"],
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n\n[... truncated 3 more lines]"
+    );
+}
+
+#[test]
 fn multi_get_files_output_uses_resolved_file_entries() {
     let output = render_multi_get_files(&[
         ResolvedMultiGetTarget {
@@ -5244,6 +5335,15 @@ fn multi_get_markdown_entries_render_qmd_like_skipped_sections() {
             },
             MultiGetRenderEntry::Skipped {
                 target: ResolvedMultiGetTarget {
+                    slice_target: "qmd://sq-fixtures/nested/memory-notes.md".to_owned(),
+                    markdown_heading: "nested/memory-notes.md".to_owned(),
+                    files_entry: "nested/memory-notes.md".to_owned(),
+                    was_explicit: false,
+                },
+                reason: multi_get_skip_reason("nested/memory-notes.md", 124, 100),
+            },
+            MultiGetRenderEntry::Skipped {
+                target: ResolvedMultiGetTarget {
                     slice_target: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     markdown_heading: "qmd://sq-fixtures/memory-notes.md".to_owned(),
                     files_entry: "qmd://sq-fixtures/memory-notes.md".to_owned(),
@@ -5257,8 +5357,8 @@ fn multi_get_markdown_entries_render_qmd_like_skipped_sections() {
     .unwrap();
 
     assert!(output.contains("## memory-notes.md\n\n> File too large (0KB > 0KB). Use 'qmd get memory-notes.md' to retrieve."));
-    assert!(output.contains("## qmd://sq-fixtures/memory-notes.md"));
-    assert!(!output.contains("**Title:** memory-notes.md"));
+    assert!(output.contains("## nested/memory-notes.md\n\n**Title:** memory-notes.md\n\n> File too large (0KB > 0KB). Use 'qmd get nested/memory-notes.md' to retrieve."));
+    assert!(output.contains("## qmd://sq-fixtures/memory-notes.md\n\n**Title:** memory-notes.md"));
     assert!(output.contains("Use 'qmd get qmd://sq-fixtures/memory-notes.md' to retrieve."));
 }
 
@@ -5414,6 +5514,41 @@ fn multi_get_csv_entries_render_qmd_like_body_and_skip_shapes() {
 }
 
 #[test]
+fn multi_get_csv_entries_preserve_blank_line_before_truncation_marker_when_next_line_is_blank() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root-overview.md",
+        "root-overview.md",
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n> Root summaries should keep quoted handoff context.\n",
+    )];
+
+    let output = render_multi_get_csv_entries(
+        &[MultiGetRenderEntry::Slice {
+            target: ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root-overview.md".to_owned(),
+                markdown_heading: "root-overview.md".to_owned(),
+                files_entry: "root-overview.md".to_owned(),
+                was_explicit: false,
+            },
+            slice: DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/root-overview.md".to_owned(),
+                    start_line: 1,
+                    end_line: 3,
+                },
+                snippet: "# Root Overview\n\nPath formatting should survive qmd style migration."
+                    .to_owned(),
+            },
+        }],
+        &documents,
+    )
+    .unwrap();
+
+    assert!(output.contains(
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n\n[... truncated 3 more lines]"
+    ));
+}
+
+#[test]
 fn multi_get_xml_entries_render_qmd_like_body_and_skip_shapes() {
     let documents = vec![
         TextDocument::new_with_collection_path(
@@ -5464,6 +5599,41 @@ fn multi_get_xml_entries_render_qmd_like_body_and_skip_shapes() {
         output,
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<documents>\n  <document>\n    <file>memory-notes.md</file>\n    <title>Memory Notes</title>\n    <body># Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n\n[... truncated 1 more lines]</body>\n  </document>\n  <document>\n    <file>release-checklist.md</file>\n    <title>release-checklist.md</title>\n    <skipped>true</skipped>\n    <reason>File too large (0KB &gt; 0KB). Use &apos;qmd get release-checklist.md&apos; to retrieve.</reason>\n  </document>\n</documents>"
     );
+}
+
+#[test]
+fn multi_get_xml_entries_preserve_blank_line_before_truncation_marker_when_next_line_is_blank() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root-overview.md",
+        "root-overview.md",
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n> Root summaries should keep quoted handoff context.\n",
+    )];
+
+    let output = render_multi_get_xml_entries(
+        &[MultiGetRenderEntry::Slice {
+            target: ResolvedMultiGetTarget {
+                slice_target: "qmd://sq-fixtures/root-overview.md".to_owned(),
+                markdown_heading: "root-overview.md".to_owned(),
+                files_entry: "root-overview.md".to_owned(),
+                was_explicit: false,
+            },
+            slice: DocumentSlice {
+                source: SourceRange {
+                    path: "fixtures/corpus/root-overview.md".to_owned(),
+                    start_line: 1,
+                    end_line: 3,
+                },
+                snippet: "# Root Overview\n\nPath formatting should survive qmd style migration."
+                    .to_owned(),
+            },
+        }],
+        &documents,
+    )
+    .unwrap();
+
+    assert!(output.contains(
+        "# Root Overview\n\nPath formatting should survive qmd style migration.\n\n\n[... truncated 3 more lines]"
+    ));
 }
 
 #[test]

@@ -6,29 +6,24 @@ use smart_query_core::{DocumentSlice, ParsedTargetReference, TextDocument, qmd_g
 
 use crate::search::{extract_markdown_title, fallback_title_from_path};
 
-pub(crate) fn expand_multi_get_targets(targets: &[String]) -> Vec<String> {
-    targets
-        .iter()
-        .flat_map(|target| {
-            let split_targets = target
-                .split(',')
-                .map(str::trim)
-                .filter(|target| !target.is_empty())
-                .collect::<Vec<_>>();
+pub(crate) fn expand_multi_get_targets(target: &str) -> Vec<String> {
+    let split_targets = target
+        .split(',')
+        .map(str::trim)
+        .filter(|target| !target.is_empty())
+        .collect::<Vec<_>>();
 
-            let contains_glob_target = split_targets.iter().any(|target| {
-                ParsedTargetReference::parse(target)
-                    .ok()
-                    .is_some_and(|reference| reference.is_glob())
-            });
+    let contains_glob_target = split_targets.iter().any(|target| {
+        ParsedTargetReference::parse(target)
+            .ok()
+            .is_some_and(|reference| reference.is_glob())
+    });
 
-            if split_targets.len() > 1 && contains_glob_target {
-                vec![target.trim().to_owned()]
-            } else {
-                split_targets.into_iter().map(str::to_owned).collect()
-            }
-        })
-        .collect()
+    if split_targets.len() > 1 && contains_glob_target {
+        vec![target.trim().to_owned()]
+    } else {
+        split_targets.into_iter().map(str::to_owned).collect()
+    }
 }
 
 pub(crate) fn collect_missing_multi_get_targets(targets: &[String]) -> Result<Vec<String>, String> {
@@ -192,20 +187,10 @@ pub(crate) fn render_multi_get_markdown(
             let heading = target.markdown_heading.as_str();
             let title = extract_markdown_title(document.text())
                 .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
-            let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
-            let mut snippet = slice.snippet.clone();
-            if truncated_lines == 0 && !snippet.ends_with('\n') {
-                snippet.push('\n');
-            }
-            let truncation = if truncated_lines > 0 {
-                format!("\n\n[... truncated {truncated_lines} more lines]")
-            } else {
-                String::new()
-            };
+            let body = render_multi_get_body(document, slice);
 
             Ok(format!(
-                "## {heading}\n\n**Title:** {title}\n\n```\n{}{truncation}\n```",
-                snippet
+                "## {heading}\n\n**Title:** {title}\n\n```\n{body}\n```"
             ))
         })
         .collect::<Result<Vec<_>, _>>()
@@ -435,24 +420,25 @@ pub(crate) fn render_multi_get_markdown_entries(
                     })?;
                 let title = extract_markdown_title(document.text())
                     .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
-                let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
-                let mut snippet = slice.snippet.clone();
-                if truncated_lines == 0 && !snippet.ends_with('\n') {
-                    snippet.push('\n');
-                }
-                let truncation = if truncated_lines > 0 {
-                    format!("\n\n[... truncated {truncated_lines} more lines]")
-                } else {
-                    String::new()
-                };
+                let body = render_multi_get_body(document, slice);
 
                 Ok(format!(
-                    "## {}\n\n**Title:** {title}\n\n```\n{}{truncation}\n```",
-                    target.markdown_heading, snippet
+                    "## {}\n\n**Title:** {title}\n\n```\n{body}\n```",
+                    target.markdown_heading
                 ))
             }
             MultiGetRenderEntry::Skipped { target, reason } => {
-                Ok(format!("## {}\n\n> {reason}", target.markdown_heading))
+                let title = multi_get_skipped_title(target);
+                let title_block = if title == target.markdown_heading {
+                    String::new()
+                } else {
+                    format!("\n\n**Title:** {title}")
+                };
+
+                Ok(format!(
+                    "## {}{title_block}\n\n> {reason}",
+                    target.markdown_heading
+                ))
             }
         })
         .collect::<Result<Vec<_>, _>>()
@@ -465,6 +451,54 @@ fn finalize_multi_get_markdown(sections: Vec<String>) -> String {
     } else {
         format!("{}\n", sections.join("\n\n"))
     }
+}
+
+fn render_multi_get_body(document: &TextDocument, slice: &DocumentSlice) -> String {
+    let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
+    let mut body = slice.snippet.clone();
+
+    if truncated_lines == 0 {
+        if !body.ends_with('\n') {
+            body.push('\n');
+        }
+        return body;
+    }
+
+    if multi_get_truncation_should_preserve_blank_line(document, slice.source.end_line)
+        && !body.ends_with('\n')
+    {
+        body.push('\n');
+    }
+
+    format!("{body}\n\n[... truncated {truncated_lines} more lines]")
+}
+
+fn multi_get_truncation_should_preserve_blank_line(
+    document: &TextDocument,
+    end_line: usize,
+) -> bool {
+    if multi_get_line_is_blank(document, end_line) {
+        return multi_get_has_nonblank_line_after(document, end_line);
+    }
+
+    let next_line = end_line.saturating_add(1);
+    multi_get_line_is_blank(document, next_line)
+        && multi_get_has_nonblank_line_after(document, next_line)
+}
+
+fn multi_get_has_nonblank_line_after(document: &TextDocument, line_number: usize) -> bool {
+    ((line_number.saturating_add(1))..=document.line_count())
+        .any(|candidate| !multi_get_line_is_blank(document, candidate))
+}
+
+fn multi_get_line_is_blank(document: &TextDocument, line_number: usize) -> bool {
+    if line_number == 0 || line_number > document.line_count() {
+        return false;
+    }
+
+    document
+        .line_text(line_number)
+        .is_ok_and(|line| line.trim().is_empty())
 }
 
 pub(crate) fn render_multi_get_files_entries(entries: &[MultiGetRenderEntry]) -> String {
@@ -631,19 +665,7 @@ fn build_multi_get_body_entry(
         })?;
     let title = extract_markdown_title(document.text())
         .unwrap_or_else(|| fallback_title_from_path(document.collection_path()));
-    let truncated_lines = document.line_count().saturating_sub(slice.source.end_line);
-    let body = if truncated_lines > 0 {
-        format!(
-            "{}\n\n[... truncated {truncated_lines} more lines]",
-            slice.snippet
-        )
-    } else {
-        let mut body = slice.snippet.clone();
-        if !body.ends_with('\n') {
-            body.push('\n');
-        }
-        body
-    };
+    let body = render_multi_get_body(document, slice);
 
     Ok(MultiGetBodyEntry {
         file: target.files_entry.clone(),

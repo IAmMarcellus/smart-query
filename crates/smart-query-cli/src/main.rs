@@ -1261,7 +1261,7 @@ fn embedding_snapshot_matches(
 }
 
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
-    let requested_targets = expand_multi_get_targets(&args.targets);
+    let requested_targets = expand_multi_get_targets(&args.target);
     let missing_targets = collect_missing_multi_get_targets(&requested_targets)?;
 
     if !missing_targets.is_empty() {

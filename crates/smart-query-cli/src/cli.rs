@@ -437,7 +437,9 @@ pub(crate) struct GetArgs {
 
 #[derive(Debug, Args)]
 pub(crate) struct MultiGetArgs {
-    pub(crate) targets: Vec<String>,
+    pub(crate) target: String,
+    #[arg(hide = true)]
+    pub(crate) _extra_targets: Vec<String>,
     #[arg(short = 'l', long = "lines", default_value_t = 20)]
     pub(crate) lines: usize,
     #[arg(

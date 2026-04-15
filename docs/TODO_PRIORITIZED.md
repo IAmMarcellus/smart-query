@@ -2,12 +2,13 @@
 
 ## NOW
 1. **Advance the next still-open `multi-get --md` parity slice**
-   - Fresh 2026-04-15 14:45 UTC follow-through already closed the two checked path-block Markdown seams: skipped `--max-bytes` sections now keep qmd-like conditional `**Title:** <basename>` lines for path-shaped or URI-shaped headings, and truncated Markdown blocks now preserve qmd's visible blank separator before the `[...] truncated ...` marker when the slice ends on or right before a blank source line.
-   - The next best still-open qmd-facing candidate remains broader `multi-get --md` target-shape and whole-block evidence beyond that now-green path-block corpus.
+   - Fresh 2026-04-15 15:45 UTC follow-through kept the broader shard honest: the full current `multi_get_` CLI/unit plus live-qmd side-by-side sweeps are green, and the repeated-positional target seam is now closed so `multi-get` matches qmd's first-target-only positional behavior.
+   - The earlier 2026-04-15 14:45 UTC path-block Markdown seams also stay closed: skipped `--max-bytes` sections keep qmd-like conditional `**Title:** <basename>` lines for path-shaped or URI-shaped headings, and truncated Markdown blocks preserve qmd's visible blank separator before the `[...] truncated ...` marker only when later non-blank content remains.
+   - The next best still-open qmd-facing candidate remains broader `multi-get --md` target-shape and whole-block evidence beyond the now-green repeated-positional and path-block contracts.
 
 2. **Keep the newly closed path-block `multi-get --md` contracts durable**
-   - Maintain `multi_get_markdown_entries_render_qmd_like_skipped_sections`, `multi_get_markdown_preserves_blank_line_before_truncation_marker_when_next_line_is_blank`, `multi_get_json_entries_preserve_blank_line_before_truncation_marker_when_next_line_is_blank`, `multi_get_path_blocky_recursive_glob_markdown_max_bytes_matches_live_qmd_skip_contracts`, `multi_get_path_blocky_explicit_qmd_list_markdown_max_bytes_matches_live_qmd_skip_contracts`, `multi_get_path_blocky_recursive_glob_raw_markdown_truncation_matches_live_qmd_contracts`, and `multi_get_path_blocky_explicit_qmd_list_raw_markdown_truncation_matches_live_qmd_contracts` as the cheap reruns for the closed path-block seams.
-   - Treat these as guardrails for already-matched Markdown skip/truncation behavior, not as the next feature lane.
+   - Maintain `multi_get_keeps_only_the_first_positional_target_in_the_documented_slot`, `multi_get_repeated_positional_targets_follow_live_qmd_first_target_behavior`, `multi_get_markdown_entries_render_qmd_like_skipped_sections`, `multi_get_markdown_preserves_blank_line_before_truncation_marker_when_next_line_is_blank`, `multi_get_json_entries_preserve_blank_line_before_truncation_marker_when_next_line_is_blank`, `multi_get_path_blocky_recursive_glob_markdown_max_bytes_matches_live_qmd_skip_contracts`, `multi_get_path_blocky_explicit_qmd_list_markdown_max_bytes_matches_live_qmd_skip_contracts`, `multi_get_path_blocky_recursive_glob_raw_markdown_truncation_matches_live_qmd_contracts`, and `multi_get_path_blocky_explicit_qmd_list_raw_markdown_truncation_matches_live_qmd_contracts` as the cheap reruns for the newly matched `multi-get` seams.
+   - Treat these as guardrails for already-matched first-target and Markdown skip/truncation behavior, not as the next feature lane.
 
 3. **Keep the already matched help and scoped-cleanup shims green without promoting them above open parity work**
    - Maintain the cleanup-help route, scoped cleanup ownership rule, shared batch-limit parser/help shims, and embed chunk-strategy shim through their focused guardrails, including `cleanup_help_request_routes_to_root_help`, `rendered_root_help_still_lists_cleanup_surface`, `cleanup_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference`, `embed_cli_accepts_chunk_strategy_and_batch_memory_compatibility_flags`, and the sibling `search` / `vsearch` help-surface checks.
@@ -19,6 +20,7 @@
 
 5. **Keep the edited-tree verification story explicit and cheap**
    - Use focused reruns, shardable `make test-qmd*`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, targeted multi-get/query/help checks, and `cargo test -p smart-query-cli --quiet` when a broader package rerun is worth the cost.
+   - The latest broad `multi-get` shard checkpoint is green on the edited tree: `cargo fmt --all && cargo test -p smart-query-cli multi_get_ -- --nocapture && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_ -- --nocapture`, plus `cargo clippy -p smart-query-cli --tests -- -D warnings`.
    - The current `smart-query-cli` package inventory is `162` CLI/unit/help tests plus `213` live-qmd side-by-side tests, and the latest `cargo test -p smart-query-cli --quiet` rerun is freshly green at `375 passed; 0 failed`.
 
 ## NEXT

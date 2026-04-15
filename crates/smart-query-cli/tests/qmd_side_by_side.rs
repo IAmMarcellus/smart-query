@@ -161,33 +161,11 @@ fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
     let harness = HarnessWorkspace::setup()?;
     prepare_qmd_collection(&harness)?;
 
-    let smart_query_output = run_smart_query(
-        harness.path(),
-        &[
-            "multi-get",
-            "--md",
-            &format!("qmd://{}/*.md", harness.collection_name),
-            "-l",
-            "4",
-        ],
-    )?;
-    let qmd_output = run_qmd_harness(
+    assert_multi_get_markdown_matches_live_qmd(
         &harness,
-        &[
-            "multi-get",
-            &format!("qmd://{}/*.md", harness.collection_name),
-            "--md",
-            "-l",
-            "4",
-        ],
-    )?;
-
-    assert_eq!(
-        parse_markdown_sections(&smart_query_output),
-        parse_markdown_sections(&qmd_output)
-    );
-
-    Ok(())
+        &format!("qmd://{}/*.md", harness.collection_name),
+        "4",
+    )
 }
 
 #[test]
@@ -495,6 +473,255 @@ fn multi_get_pathy_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_q
         "qmd://{}/nested/guide.md,qmd://{}/root-overview.md",
         harness.collection_name, harness.collection_name
     );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
+fn multi_get_path_blocky_recursive_glob_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture_target(
+        "fixtures/corpus-multi-get-path-blocks",
+        "20",
+        |harness| format!("qmd://{}/**/*.md", harness.collection_name),
+    )
+}
+
+#[test]
+fn multi_get_path_blocky_recursive_glob_raw_markdown_truncation_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/**/*.md", harness.collection_name);
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "4")
+}
+
+#[test]
+fn multi_get_path_blocky_recursive_glob_markdown_max_bytes_matches_live_qmd_skip_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/**/*.md", harness.collection_name);
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--md", &target, "--max-bytes", "175"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--md", "--max-bytes", "175"],
+    )?;
+
+    let smart_sections = parse_markdown_sections(&smart_query_output);
+    let qmd_sections = parse_markdown_sections(&qmd_output);
+
+    assert_eq!(smart_sections, qmd_sections);
+    assert_eq!(smart_sections.len(), 3);
+    assert_eq!(smart_sections[0].heading, "root-overview.md");
+    assert_eq!(smart_sections[0].title, None);
+    assert_eq!(
+        smart_sections[0].quoted_body.as_deref(),
+        Some("File too large (0KB > 0KB). Use 'qmd get root-overview.md' to retrieve.")
+    );
+    assert_eq!(smart_sections[1].heading, "nested/guide.md");
+    assert_eq!(smart_sections[1].title.as_deref(), Some("Nested Guide"));
+    assert_eq!(smart_sections[2].heading, "nested/deeper/ordering.md");
+    assert_eq!(smart_sections[2].title.as_deref(), Some("ordering.md"));
+    assert_eq!(
+        smart_sections[2].quoted_body.as_deref(),
+        Some("File too large (0KB > 0KB). Use 'qmd get nested/deeper/ordering.md' to retrieve.")
+    );
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_path_blocky_explicit_qmd_list_outputs_match_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture_target(
+        "fixtures/corpus-multi-get-path-blocks",
+        "20",
+        |harness| {
+            format!(
+                "qmd://{}/nested/deeper/ordering.md,qmd://{}/root-overview.md,qmd://{}/nested/guide.md",
+                harness.collection_name, harness.collection_name, harness.collection_name
+            )
+        },
+    )
+}
+
+#[test]
+fn multi_get_path_blocky_explicit_qmd_list_raw_markdown_truncation_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/nested/deeper/ordering.md,qmd://{}/root-overview.md,qmd://{}/nested/guide.md",
+        harness.collection_name, harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "4")
+}
+
+#[test]
+fn multi_get_path_blocky_explicit_qmd_list_markdown_max_bytes_matches_live_qmd_skip_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/nested/deeper/ordering.md,qmd://{}/root-overview.md,qmd://{}/nested/guide.md",
+        harness.collection_name, harness.collection_name, harness.collection_name
+    );
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &["multi-get", "--md", &target, "--max-bytes", "175"],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &["multi-get", &target, "--md", "--max-bytes", "175"],
+    )?;
+
+    let smart_sections = parse_markdown_sections(&smart_query_output);
+    let qmd_sections = parse_markdown_sections(&qmd_output);
+
+    assert_eq!(smart_sections, qmd_sections);
+    assert_eq!(smart_sections.len(), 3);
+    assert_eq!(
+        smart_sections[0].heading,
+        format!(
+            "qmd://{}/nested/deeper/ordering.md",
+            harness.collection_name
+        )
+    );
+    assert_eq!(smart_sections[0].title.as_deref(), Some("ordering.md"));
+    assert_eq!(
+        smart_sections[0].quoted_body.as_deref(),
+        Some(
+            format!(
+                "File too large (0KB > 0KB). Use 'qmd get qmd://{}/nested/deeper/ordering.md' to retrieve.",
+                harness.collection_name
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(
+        smart_sections[1].heading,
+        format!("qmd://{}/root-overview.md", harness.collection_name)
+    );
+    assert_eq!(smart_sections[1].title.as_deref(), Some("root-overview.md"));
+    assert_eq!(
+        smart_sections[1].quoted_body.as_deref(),
+        Some(
+            format!(
+                "File too large (0KB > 0KB). Use 'qmd get qmd://{}/root-overview.md' to retrieve.",
+                harness.collection_name
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(
+        smart_sections[2].heading,
+        format!("qmd://{}/nested/guide.md", harness.collection_name)
+    );
+    assert_eq!(smart_sections[2].title.as_deref(), Some("Nested Guide"));
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_path_blocky_segment_glob_outputs_match_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture_target(
+        "fixtures/corpus-multi-get-path-blocks",
+        "20",
+        |harness| format!("qmd://{}/nested/*.md", harness.collection_name),
+    )
+}
+
+#[test]
+fn multi_get_path_blocky_single_wildcard_directory_glob_outputs_match_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    assert_multi_get_outputs_match_live_qmd_on_fixture_target(
+        "fixtures/corpus-multi-get-path-blocks",
+        "20",
+        |harness| format!("qmd://{}/*/*.md", harness.collection_name),
+    )
+}
+
+#[test]
+fn multi_get_path_blocky_single_explicit_qmd_target_raw_markdown_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/guide.md", harness.collection_name);
     assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
 }
 
@@ -821,33 +1048,11 @@ fn multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts() -> R
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
 
-    let smart_query_output = run_smart_query(
-        harness.path(),
-        &[
-            "multi-get",
-            "--md",
-            &format!("qmd://{}/*.md", harness.collection_name),
-            "-l",
-            "4",
-        ],
-    )?;
-    let qmd_output = run_qmd_harness(
+    assert_multi_get_markdown_matches_live_qmd(
         &harness,
-        &[
-            "multi-get",
-            &format!("qmd://{}/*.md", harness.collection_name),
-            "--md",
-            "-l",
-            "4",
-        ],
-    )?;
-
-    assert_eq!(
-        parse_markdown_sections(&smart_query_output),
-        parse_markdown_sections(&qmd_output)
-    );
-
-    Ok(())
+        &format!("qmd://{}/*.md", harness.collection_name),
+        "4",
+    )
 }
 
 #[test]
@@ -862,17 +1067,11 @@ fn multi_get_single_explicit_qmd_target_matches_live_qmd_key_contracts() -> Resu
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
     prepare_qmd_collection(&harness)?;
 
-    let target = format!("qmd://{}/nested/child.md", harness.collection_name);
-    let smart_query_output =
-        run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
-    let qmd_output = run_qmd_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
-
-    assert_eq!(
-        parse_markdown_sections(&smart_query_output),
-        parse_markdown_sections(&qmd_output)
-    );
-
-    Ok(())
+    assert_multi_get_markdown_matches_live_qmd(
+        &harness,
+        &format!("qmd://{}/nested/child.md", harness.collection_name),
+        "3",
+    )
 }
 
 #[test]
@@ -889,6 +1088,36 @@ fn multi_get_single_explicit_qmd_target_outputs_match_live_qmd_contracts() -> Re
 
     let target = format!("qmd://{}/nested/child.md", harness.collection_name);
     assert_multi_get_outputs_match_live_qmd(&harness, &target, "3")
+}
+
+#[test]
+fn multi_get_repeated_positional_targets_follow_live_qmd_first_target_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let first = format!("qmd://{}/memory-notes.md", harness.collection_name);
+    let second = format!("qmd://{}/release-checklist.md", harness.collection_name);
+
+    let smart_query = run_smart_query_raw(
+        harness.path(),
+        &["multi-get", "--md", &first, &second, "-l", "3"],
+    )?;
+    let qmd = run_qmd_raw(
+        harness.path(),
+        &["multi-get", &first, &second, "--md", "-l", "3"],
+    )?;
+
+    assert_eq!(smart_query, qmd);
+
+    Ok(())
 }
 
 #[test]
@@ -931,20 +1160,14 @@ fn multi_get_nested_explicit_qmd_list_matches_live_qmd_key_contracts() -> Result
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
     prepare_qmd_collection(&harness)?;
 
-    let target = format!(
-        "qmd://{}/nested/child.md,qmd://{}/root.md",
-        harness.collection_name, harness.collection_name
-    );
-    let smart_query_output =
-        run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
-    let qmd_output = run_qmd_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
-
-    assert_eq!(
-        parse_markdown_sections(&smart_query_output),
-        parse_markdown_sections(&qmd_output)
-    );
-
-    Ok(())
+    assert_multi_get_markdown_matches_live_qmd(
+        &harness,
+        &format!(
+            "qmd://{}/nested/child.md,qmd://{}/root.md",
+            harness.collection_name, harness.collection_name
+        ),
+        "3",
+    )
 }
 
 #[test]
@@ -1013,20 +1236,14 @@ fn multi_get_expanded_corpus_explicit_qmd_list_matches_live_qmd_key_contracts() 
     let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
     prepare_qmd_collection(&harness)?;
 
-    let target = format!(
-        "qmd://{}/memory-notes.md,qmd://{}/search-playbook.md",
-        harness.collection_name, harness.collection_name
-    );
-    let smart_query_output =
-        run_smart_query(harness.path(), &["multi-get", "--md", &target, "-l", "4"])?;
-    let qmd_output = run_qmd_harness(&harness, &["multi-get", &target, "--md", "-l", "4"])?;
-
-    assert_eq!(
-        parse_markdown_sections(&smart_query_output),
-        parse_markdown_sections(&qmd_output)
-    );
-
-    Ok(())
+    assert_multi_get_markdown_matches_live_qmd(
+        &harness,
+        &format!(
+            "qmd://{}/memory-notes.md,qmd://{}/search-playbook.md",
+            harness.collection_name, harness.collection_name
+        ),
+        "4",
+    )
 }
 
 #[test]
@@ -6992,15 +7209,7 @@ fn assert_multi_get_outputs_match_live_qmd(
     target: &str,
     line_limit: &str,
 ) -> Result<(), String> {
-    let smart_query_markdown = run_smart_query(
-        harness.path(),
-        &["multi-get", "--md", target, "-l", line_limit],
-    )?;
-    let qmd_markdown = run_qmd_harness(harness, &["multi-get", target, "--md", "-l", line_limit])?;
-    assert_eq!(
-        parse_markdown_sections(&smart_query_markdown),
-        parse_markdown_sections(&qmd_markdown)
-    );
+    assert_multi_get_markdown_matches_live_qmd(harness, target, line_limit)?;
 
     let smart_query_json = run_smart_query(
         harness.path(),
@@ -7034,6 +7243,29 @@ fn assert_multi_get_outputs_match_live_qmd(
     assert_eq!(
         normalize_output_lines(&smart_query_files),
         normalize_output_lines(&qmd_files)
+    );
+
+    Ok(())
+}
+
+fn assert_multi_get_markdown_matches_live_qmd(
+    harness: &HarnessWorkspace,
+    target: &str,
+    line_limit: &str,
+) -> Result<(), String> {
+    let smart_query_markdown = run_smart_query_raw(
+        harness.path(),
+        &["multi-get", "--md", target, "-l", line_limit],
+    )?;
+    let qmd_markdown = run_qmd_raw(
+        harness.path(),
+        &["multi-get", target, "--md", "-l", line_limit],
+    )?;
+
+    assert_eq!(smart_query_markdown, qmd_markdown);
+    assert_eq!(
+        parse_markdown_sections(&smart_query_markdown),
+        parse_markdown_sections(&qmd_markdown)
     );
 
     Ok(())
