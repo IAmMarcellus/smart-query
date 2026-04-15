@@ -223,6 +223,10 @@ fn route_query_hits(
         query_plan.normalize_secondary_vector_hits_to_document_start,
     )?;
 
+    if should_prune_secondary_only_structured_vector_tails(query_plan, &options) {
+        vector_hits = prune_secondary_only_structured_vector_tails(vector_hits);
+    }
+
     if query_plan.is_structured && query_plan.lexical_query.is_some() {
         vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
@@ -273,6 +277,34 @@ fn vector_query_variants_for_execution(
     }
 
     deduped
+}
+
+fn should_prune_secondary_only_structured_vector_tails(
+    query_plan: &smart_query_core::QueryRoutingPlan,
+    options: &RouteQueryOptions,
+) -> bool {
+    options.exhaustive_vector_breadth
+        && query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && query_plan.vector_queries.len() == 1
+        && primary_vector_query_is_multi_term(query_plan)
+}
+
+fn prune_secondary_only_structured_vector_tails(
+    hits: Vec<RoutedVectorHit>,
+) -> Vec<RoutedVectorHit> {
+    let Some(weakest_primary_raw_score) = hits
+        .iter()
+        .filter(|hit| hit.saw_primary)
+        .map(|hit| hit.hit.score)
+        .min_by(|left, right| left.partial_cmp(right).unwrap_or(Ordering::Equal))
+    else {
+        return hits;
+    };
+
+    hits.into_iter()
+        .filter(|hit| hit.saw_primary || hit.hit.score >= weakest_primary_raw_score)
+        .collect()
 }
 
 fn run_vector_query_variants(

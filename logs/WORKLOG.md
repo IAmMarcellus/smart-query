@@ -1,6 +1,9 @@
 # Worklog
 
 ## 2026-04-15
+- Closed the last explicit synthetic routed-`query` tail gap on `query "vec: trustworthy retrieval" --all`: `crates/smart-query-cli/src/main.rs` now prunes weaker secondary-only carried tail hits for exhaustive structured multi-term vector-only queries when they fall below the weakest primary-supported raw hit.
+- Upgraded the old top-two-only note into the stronger regression `query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits` in `crates/smart-query-cli/src/tests.rs`, so the checked three-doc corpus must now return exactly `alpha.md`, `beta.md` and exclude `gamma.md`.
+- Verified the change with `cargo fmt --all`, the focused routed-query unit reruns, the adjacent `vsearch` ordering guardrail, the existing live-qmd `query_multi_term_typed_vec_document_all_matches_live_qmd_key_contracts` check, and a fresh manual live-qmd re-check of the three-doc synthetic corpus; smart-query and qmd now agree on the two-hit `alpha.md`, `beta.md` contract there.
 - Reviewed broader default persisted-`vsearch` ordering/ranking parity on the six-doc query-shaped corpus: probed live qmd 4 times and confirmed smart-query's deterministic ordering matches qmd's most common ordering, but qmd's alpha/epsilon and beta/delta can swap between runs due to close neural model scores.
 - Added position-based monotonic `routing_score` to vsearch hits in `render_vsearch_from`: multi-variant queries now get `rank_fraction * 0.84 + 0.09` scores rounded to 2 decimal places, making JSON output scores monotonically non-increasing.
 - Added score rounding and monotonicity assertions to `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order`.

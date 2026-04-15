@@ -1,9 +1,10 @@
 # Prioritized TODO
 
 ## NOW
-1. **Keep the routed `query` baseline honest after closing the stale-test drift**
-   - Fresh 2026-04-15 00:32 UTC follow-through showed the 3 failing HEAD tests were stale or overfit unit expectations rather than a live routed-query regression: both `*_qmd_like_scores` checks now match the current checked `memory-notes.md` `raw_score` of `0.50000775`, and `query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_requested` now asserts the verified top-two `alpha.md`, `beta.md` contract instead of the earlier beta-first expectation.
-   - Keep one unchecked note explicit instead of over-claiming parity: on the same synthetic three-doc `query vec: trustworthy retrieval --all` corpus, smart-query still keeps an extra low-score `gamma.md` tail while local qmd returned only `alpha.md` and `beta.md`, so the repaired unit only claims checked top-two parity on this seam.
+1. **Keep the routed `query` baseline honest after closing the synthetic `gamma.md` tail seam**
+   - Fresh 2026-04-15 01:23 UTC follow-through landed one contained routed-`query` runtime fix in `crates/smart-query-cli/src/main.rs`: exhaustive structured multi-term vector-only queries now prune weaker secondary-only carried tail hits when they fall below the weakest primary-supported raw hit on the checked seam.
+   - The focused regression is now explicit instead of only top-two-scoped: `query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits` proves the three-doc `query vec: trustworthy retrieval --all` corpus now returns only `alpha.md` and `beta.md` and no longer keeps the earlier low-score `gamma.md` carry-through.
+   - Fresh manual live-qmd re-check on the same corpus now agrees on the two-hit contract (`alpha.md`, `beta.md`), so this seam is no longer an unchecked note.
 
 2. **Broader default persisted-`vsearch` ordering/ranking parity — reviewed and partially closed**
    - Fresh 2026-04-15 probing confirmed smart-query's deterministic ordering (alpha, epsilon, zeta, beta, delta, gamma) matches qmd's most common ordering on the six-doc corpus, but qmd's neural model scores are close enough that any pair in the top-4 can swap between runs (alpha/epsilon, beta/delta observed swapping).

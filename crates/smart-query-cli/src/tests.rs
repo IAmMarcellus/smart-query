@@ -826,7 +826,7 @@ fn query_typed_vec_document_surfaces_vector_hits_with_current_embeddings() {
 }
 
 #[test]
-fn query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_requested() {
+fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
     fs::write(
@@ -886,8 +886,10 @@ fn query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_
         .filter_map(|hit| hit["file"].as_str())
         .collect::<Vec<_>>();
 
+    assert_eq!(hits.len(), 2);
     assert!(hit_files.contains(&"qmd://sq-fixtures/alpha.md"));
     assert!(hit_files.contains(&"qmd://sq-fixtures/beta.md"));
+    assert!(!hit_files.contains(&"qmd://sq-fixtures/gamma.md"));
     assert_eq!(
         hit_files.iter().take(2).copied().collect::<Vec<_>>(),
         vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
