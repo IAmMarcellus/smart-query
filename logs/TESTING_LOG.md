@@ -3,6 +3,14 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-15
+- Testing/review follow-up (04:13 UTC):
+  - Kept the slice narrow on broader default persisted-`vsearch` ordering/ranking parity, then reviewed only the adjacent helper/merge/runtime surfaces plus the existing six-doc `fixtures/corpus-vsearch-query-shaped` oracle instead of reopening broader routed `query` or cleanup work.
+  - No safe contained runtime fix was obvious on this pass, so the result is evidence refresh rather than behavior change.
+  - Re-ran `cargo test -p smart-query-core query::tests::default_vsearch_query_expansion_adds_qmd_observed_multi_term_vec_and_hyde_variants -- --exact --nocapture`, `cargo test -p smart-query-cli tests::vsearch_default_variant_selection_stays_split_from_routed_query_breadth -- --exact --nocapture`, `cargo test -p smart-query-cli tests::vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order -- --exact --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side vsearch_json_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set -- --exact --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side vsearch_default_output_runtime_contract_on_broader_query_shaped_corpus_matches_live_qmd_hit_set -- --exact --nocapture`, `cargo clippy -p smart-query-core --tests -- -D warnings`, and `cargo clippy -p smart-query-cli --tests -- -D warnings`; all completed successfully.
+  - Refreshed the clean-harness live-qmd comparison on the same six-doc corpus: smart-query default `vsearch` kept `epsilon.md, zeta.md, alpha.md, beta.md, delta.md, gamma.md`, while local qmd announced `Searching 3 vector queries...` and kept the same six hits as `epsilon.md, zeta.md, beta.md, alpha.md, delta.md, gamma.md`; the default human windows matched those respective top-five prefixes.
+  - Benchmark note: no persisted-`vsearch`-specific benchmark surfaced for this narrow slice, so this pass stayed on focused tests, clippy, and a live-qmd probe instead of inventing benchmark claims.
+  - Focused result: the durable parity evidence on this path remains the green **collection-scoped six-hit JSON set** and **five-hit default-window human set** on the broader corpus, and the remaining checked gap is now the narrower `alpha.md` versus `beta.md` placement under otherwise matching top-two/default-window behavior.
+
 - Testing/review follow-up (03:08 UTC):
   - Kept the slice narrow on broader default persisted-`vsearch` helper-family plus ordering/ranking parity, then reviewed only the adjacent `vsearch` execution/parity surfaces and the already-open six-doc `fixtures/corpus-vsearch-query-shaped` evidence instead of reopening broader routed `query` or cleanup work.
   - No safe contained runtime fix was obvious on this pass, so the result is evidence refresh rather than behavior change.

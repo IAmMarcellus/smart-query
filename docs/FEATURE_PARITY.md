@@ -274,7 +274,7 @@ Legend:
 - [~] `vsearch` vector-only search
   - QMD baseline: command present in live CLI help.
   - smart-query status: runnable persisted-state vector search now exists on the current narrow slice. It requires `-c/--collection`, reads deterministic full-document vectors from `state/embeddings/<collection>.json`, requires the registry embedding summary and persisted state file to carry matching source snapshots, rejects stale or orphaned state with explicit `smart-query embed -c <collection>` rerun guidance, and renders vector hits through the existing search output pipeline.
-  - remaining gaps: still collection-scoped and full-document-only, no chunked vector index, no hybrid merge/rerank flow, no broader backend/model parity, no `--corpus-root` path, and no qmd-like wider vector/index lifecycle yet.
+  - remaining gaps: still collection-scoped and full-document-only, no chunked vector index, no hybrid merge/rerank flow, no broader backend/model parity, no `--corpus-root` path, and no qmd-like wider vector/index lifecycle yet. On the checked six-doc broader default-`vsearch` corpus, live-qmd hit-set/default-window parity is now covered and the current concrete ordering drift is narrower, namely `beta` versus `alpha` placement after the matching `epsilon`, `zeta` top-two under host-variant helper behavior.
 - [~] `get` single-document retrieval
   - QMD baseline: live smoke test returned the requested slice as plain text from a `qmd://...` target.
   - smart-query status: runnable bare-path and qmd-URI resolution with deterministic line slicing, live CLI verification, and a live qmd side-by-side test that matches fixture-corpus output exactly.
