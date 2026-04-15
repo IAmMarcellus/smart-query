@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: The broader generic `corpus-multi-get-paths` shard still lacked named exact raw-Markdown contracts for its two wildcard `multi-get --md` target shapes.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit generic path-format parity because `fixtures/corpus-multi-get-paths` had named live-qmd outputs coverage for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md`, but not dedicated exact raw-Markdown checks for those whole-block wildcard shapes.
+  - **Evidence**: Resolved on 2026-04-15 at 21:15 UTC by adding `multi_get_segment_glob_raw_markdown_matches_live_qmd_contracts` plus `multi_get_single_wildcard_directory_glob_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_segment_glob_ -- --nocapture && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_single_wildcard_directory_glob_ -- --nocapture` successfully.
+  - **Status**: resolved
+  - **Next action**: keep the new broader generic wildcard raw-Markdown guardrails green while moving the next `multi-get --md` review to another still-uncovered broader generic seam such as recursive-glob or an explicit qmd target/list shape.
+
 - **Issue**: The broader generic `corpus-multi-get-paths` shard still lacked a named live-qmd bare collection-relative explicit-list contract for `multi-get --md`.
   - **Impact**: The broader `multi-get --md` backlog could still over-credit generic path-format parity because `fixtures/corpus-multi-get-paths` had named live-qmd coverage for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md`, but not for a caller-ordered bare collection-relative explicit list like `nested/deeper/grandchild.md,root.md,nested/child.md`.
   - **Evidence**: Resolved on 2026-04-15 at 20:59 UTC by adding `multi_get_bare_collection_relative_explicit_list_outputs_match_live_qmd_contracts` plus `multi_get_bare_collection_relative_explicit_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_bare_collection_relative_explicit_list_ -- --nocapture` successfully.

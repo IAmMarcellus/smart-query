@@ -1851,6 +1851,22 @@ fn multi_get_segment_glob_outputs_match_live_qmd_contracts() -> Result<(), Strin
 }
 
 #[test]
+fn multi_get_segment_glob_raw_markdown_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/nested/*.md", harness.collection_name);
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "3")
+}
+
+#[test]
 fn multi_get_bare_collection_relative_explicit_list_outputs_match_live_qmd_contracts()
 -> Result<(), String> {
     if !qmd_available() {
@@ -1924,6 +1940,23 @@ fn multi_get_single_wildcard_directory_glob_outputs_match_live_qmd_contracts() -
 
     let target = format!("qmd://{}/*/*.md", harness.collection_name);
     assert_multi_get_outputs_match_live_qmd(&harness, &target, "3")
+}
+
+#[test]
+fn multi_get_single_wildcard_directory_glob_raw_markdown_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/*/*.md", harness.collection_name);
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "3")
 }
 
 #[test]
