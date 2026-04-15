@@ -386,6 +386,22 @@ fn multi_get_pathy_recursive_glob_outputs_match_live_qmd_contracts() -> Result<(
 }
 
 #[test]
+fn multi_get_pathy_recursive_glob_raw_markdown_matches_live_qmd_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/**/*.md", harness.collection_name);
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
 fn multi_get_pathy_explicit_qmd_list_outputs_match_live_qmd_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -404,6 +420,26 @@ fn multi_get_pathy_explicit_qmd_list_outputs_match_live_qmd_contracts() -> Resul
             )
         },
     )
+}
+
+#[test]
+fn multi_get_pathy_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts() -> Result<(), String>
+{
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-search-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/nested/deeper/ordering.md,qmd://{}/root-overview.md,qmd://{}/nested/guide.md",
+        harness.collection_name, harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
 }
 
 #[test]
@@ -526,6 +562,24 @@ fn multi_get_path_blocky_recursive_glob_outputs_match_live_qmd_contracts() -> Re
 }
 
 #[test]
+fn multi_get_path_blocky_recursive_glob_raw_markdown_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!("qmd://{}/**/*.md", harness.collection_name);
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
 fn multi_get_path_blocky_recursive_glob_raw_markdown_truncation_matches_live_qmd_contracts()
 -> Result<(), String> {
     if !qmd_available() {
@@ -610,6 +664,27 @@ fn multi_get_path_blocky_explicit_qmd_list_outputs_match_live_qmd_contracts() ->
             )
         },
     )
+}
+
+#[test]
+fn multi_get_path_blocky_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/nested/deeper/ordering.md,qmd://{}/root-overview.md,qmd://{}/nested/guide.md",
+        harness.collection_name, harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
 }
 
 #[test]
