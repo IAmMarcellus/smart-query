@@ -181,6 +181,9 @@ struct RouteQueryOptions {
     exhaustive_vector_breadth: bool,
 }
 
+const STRUCTURED_VECTOR_QUERY_SCORE_FLOOR: f32 = 0.30;
+const STRUCTURED_VECTOR_QUERY_SCORE_EXPONENT: f32 = 1.8;
+
 fn route_query_hits(
     cwd: &Path,
     documents: &[TextDocument],
@@ -230,6 +233,13 @@ fn route_query_hits(
 
     if query_plan.is_structured && query_plan.lexical_query.is_some() {
         vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
+    }
+
+    if pure_structured_primary_multi_term_vector_query(query_plan) {
+        if let Some(primary_query) = query_plan.vector_queries.first() {
+            vector_hits =
+                annotate_structured_primary_multi_term_vector_quality(vector_hits, primary_query);
+        }
     }
 
     let mut merged_hits =
@@ -373,9 +383,37 @@ fn normalize_routed_vector_hits_to_document_start(
             Ok(RoutedVectorHit {
                 hit: normalize_vector_hit_to_document_start(hit.hit, &documents_by_path)?,
                 saw_primary: hit.saw_primary,
+                structured_query_quality: hit.structured_query_quality,
             })
         })
         .collect()
+}
+
+fn annotate_structured_primary_multi_term_vector_quality(
+    hits: Vec<RoutedVectorHit>,
+    query: &str,
+) -> Vec<RoutedVectorHit> {
+    let mut annotated = hits
+        .into_iter()
+        .map(|mut hit| {
+            if hit.saw_primary {
+                hit.structured_query_quality =
+                    structured_primary_multi_term_vector_quality(&hit.hit, query);
+            }
+            hit
+        })
+        .collect::<Vec<_>>();
+
+    if annotated
+        .iter()
+        .any(|hit| hit.structured_query_quality.is_some())
+    {
+        for hit in annotated.iter_mut().filter(|hit| hit.saw_primary) {
+            hit.structured_query_quality.get_or_insert(0.0);
+        }
+    }
+
+    annotated
 }
 
 fn normalize_vector_hit_to_document_start(
@@ -473,6 +511,7 @@ fn merge_vector_variant_hits(
                 total_rank_score: candidate.total_rank_score,
                 primary_raw_score: candidate.primary_raw_score,
                 hit: candidate.best_hit,
+                structured_query_quality: None,
             }
         })
         .collect::<Vec<_>>();
@@ -482,6 +521,7 @@ fn merge_vector_variant_hits(
         .map(|candidate| RoutedVectorHit {
             saw_primary: candidate.primary_rank_score > 0.0,
             hit: candidate.hit,
+            structured_query_quality: None,
         })
         .collect()
 }
@@ -542,6 +582,7 @@ struct QueryMergedHit {
     vector_hit: Option<RawHit>,
     vector_rank: Option<usize>,
     vector_saw_primary: bool,
+    vector_query_quality: Option<f32>,
 }
 
 struct QueryRoutedHit {
@@ -551,6 +592,7 @@ struct QueryRoutedHit {
     total_rank_score: f32,
     primary_raw_score: f32,
     hit: RawHit,
+    structured_query_quality: Option<f32>,
 }
 
 struct VectorVariantMergedHit {
@@ -578,6 +620,7 @@ enum QueryDisplayScoreMode {
 struct RoutedVectorHit {
     hit: RawHit,
     saw_primary: bool,
+    structured_query_quality: Option<f32>,
 }
 
 #[cfg(test)]
@@ -593,6 +636,7 @@ fn merge_query_hits(
             .map(|hit| RoutedVectorHit {
                 hit,
                 saw_primary: false,
+                structured_query_quality: None,
             })
             .collect(),
         no_rerank,
@@ -621,6 +665,7 @@ fn merge_query_hits_with_mode(
         let entry = merged.entry(hit.hit.source.path.clone()).or_default();
         entry.vector_rank = Some(rank);
         entry.vector_saw_primary = hit.saw_primary;
+        entry.vector_query_quality = hit.structured_query_quality;
         entry.vector_hit = Some(hit.hit);
     }
 
@@ -650,6 +695,14 @@ fn merge_query_hits_with_mode(
             candidate.display_score = display_score;
             candidate.hit.routing_score = Some(display_score);
         }
+    } else if !has_lexical_hits
+        && has_vector_hits
+        && matches!(
+            score_mode,
+            QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+        )
+    {
+        apply_structured_primary_multi_term_vector_scores(&mut merged_hits);
     }
 
     merged_hits
@@ -685,6 +738,7 @@ impl QueryMergedHit {
                     total_rank_score: 0.0,
                     primary_raw_score: 0.0,
                     hit: lexical_hit,
+                    structured_query_quality: None,
                 })
             }
             (Some(mut lexical_hit), None) => {
@@ -702,23 +756,46 @@ impl QueryMergedHit {
                     total_rank_score: 0.0,
                     primary_raw_score: 0.0,
                     hit: lexical_hit,
+                    structured_query_quality: None,
                 })
             }
             (None, Some(mut vector_hit)) => {
-                vector_hit.routing_score = Some(routed_query_display_score(
-                    sort_score,
-                    vector_hit.hit_source,
-                    no_rerank,
+                let (sort_score, display_score) = if matches!(
                     score_mode,
-                    self.vector_saw_primary,
-                ));
+                    QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+                ) && self.vector_saw_primary
+                {
+                    if let Some(quality) = self.vector_query_quality {
+                        (quality, quality)
+                    } else {
+                        let display_score = routed_query_display_score(
+                            sort_score,
+                            vector_hit.hit_source,
+                            no_rerank,
+                            score_mode,
+                            self.vector_saw_primary,
+                        );
+                        (sort_score, display_score)
+                    }
+                } else {
+                    let display_score = routed_query_display_score(
+                        sort_score,
+                        vector_hit.hit_source,
+                        no_rerank,
+                        score_mode,
+                        self.vector_saw_primary,
+                    );
+                    (sort_score, display_score)
+                };
+                vector_hit.routing_score = Some(display_score);
                 Some(QueryRoutedHit {
                     sort_score,
-                    display_score: vector_hit.routing_score.unwrap_or(sort_score),
+                    display_score,
                     primary_rank_score: 0.0,
                     total_rank_score: 0.0,
                     primary_raw_score: 0.0,
                     hit: vector_hit,
+                    structured_query_quality: self.vector_query_quality,
                 })
             }
             (None, None) => None,
@@ -770,8 +847,90 @@ fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering
         .then_with(|| {
             source_priority(right.hit.hit_source).cmp(&source_priority(left.hit.hit_source))
         })
+        .then_with(|| {
+            right
+                .structured_query_quality
+                .unwrap_or(0.0)
+                .partial_cmp(&left.structured_query_quality.unwrap_or(0.0))
+                .unwrap_or(Ordering::Equal)
+        })
         .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
         .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
+}
+
+fn apply_structured_primary_multi_term_vector_scores(hits: &mut [QueryRoutedHit]) {
+    let Some(max_quality) = hits
+        .iter()
+        .filter_map(|candidate| candidate.structured_query_quality)
+        .max_by(|left, right| left.partial_cmp(right).unwrap_or(Ordering::Equal))
+    else {
+        return;
+    };
+
+    if max_quality <= 0.0 {
+        return;
+    }
+
+    for candidate in hits.iter_mut() {
+        let Some(quality) = candidate.structured_query_quality else {
+            continue;
+        };
+
+        let display_score =
+            structured_primary_multi_term_vector_display_score(quality, max_quality);
+        candidate.display_score = display_score;
+        candidate.hit.routing_score = Some(display_score);
+    }
+}
+
+fn structured_primary_multi_term_vector_display_score(quality: f32, max_quality: f32) -> f32 {
+    if quality <= 0.0 || max_quality <= 0.0 {
+        return STRUCTURED_VECTOR_QUERY_SCORE_FLOOR;
+    }
+
+    let normalized_quality = (quality / max_quality).clamp(0.0, 1.0);
+    round_routed_query_score(
+        STRUCTURED_VECTOR_QUERY_SCORE_FLOOR
+            + (0.93 - STRUCTURED_VECTOR_QUERY_SCORE_FLOOR)
+                * normalized_quality.powf(STRUCTURED_VECTOR_QUERY_SCORE_EXPONENT),
+    )
+}
+
+fn structured_primary_multi_term_vector_quality(hit: &RawHit, query: &str) -> Option<f32> {
+    let query_tokens = compatibility_tokens(query);
+    if query_tokens.len() < 2 {
+        return None;
+    }
+
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    if line_tokens.len() < query_tokens.len() {
+        return None;
+    }
+
+    let start = line_tokens
+        .windows(query_tokens.len())
+        .position(|window| window == query_tokens.as_slice())?;
+
+    let compactness = query_tokens.len() as f32 / line_tokens.len() as f32;
+    let line_bonus = if hit.source.start_line <= 4 {
+        (5usize.saturating_sub(hit.source.start_line)) as f32 * 0.02
+    } else {
+        0.0
+    };
+    let start_bonus = if start == 0 { 0.02 } else { 0.0 };
+    let start_penalty = start as f32 * 0.02;
+
+    Some((compactness + line_bonus + start_bonus - start_penalty).clamp(0.0, 1.0))
+}
+
+fn compatibility_tokens(text: &str) -> Vec<String> {
+    text.split_whitespace()
+        .map(|term| {
+            term.trim_matches(|character: char| !character.is_alphanumeric())
+                .to_ascii_lowercase()
+        })
+        .filter(|term| !term.is_empty())
+        .collect()
 }
 
 fn compare_vector_variant_hits(
@@ -868,6 +1027,15 @@ fn routed_query_score_mode(
     } else {
         QueryDisplayScoreMode::Standard
     }
+}
+
+fn pure_structured_primary_multi_term_vector_query(
+    query_plan: &smart_query_core::QueryRoutingPlan,
+) -> bool {
+    query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && query_plan.vector_queries.len() == 1
+        && primary_vector_query_is_multi_term(query_plan)
 }
 
 fn primary_vector_query_is_multi_term(query_plan: &smart_query_core::QueryRoutingPlan) -> bool {

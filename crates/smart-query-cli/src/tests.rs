@@ -2890,6 +2890,104 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
 }
 
 #[test]
+fn query_typed_vec_on_broader_query_shaped_corpus_tracks_qmd_like_default_and_all_order() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ndefinition of trustworthy retrieval in research contexts with retrieval notes.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nimportance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/delta.md"),
+        "# Delta\nThe topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/epsilon.md"),
+        "# Epsilon\ntrustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/zeta.md"),
+        "# Zeta\ntrustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let expected_files = vec![
+        "qmd://sq-fixtures/alpha.md",
+        "qmd://sq-fixtures/epsilon.md",
+        "qmd://sq-fixtures/beta.md",
+        "qmd://sq-fixtures/zeta.md",
+        "qmd://sq-fixtures/delta.md",
+        "qmd://sq-fixtures/gamma.md",
+    ];
+    let expected_scores = vec![0.93, 0.55, 0.50, 0.43, 0.41, 0.30];
+
+    for all in [false, true] {
+        let output = render_search_mode_from(
+            repo.path(),
+            SearchArgs {
+                query: "vec: trustworthy retrieval".to_owned(),
+                limit: Some(10),
+                all,
+                min_score: None,
+                full: false,
+                candidate_limit: None,
+                no_rerank: false,
+                line_numbers: false,
+                explain: false,
+                chunk_strategy: None,
+                json: true,
+                files: false,
+                csv: false,
+                md: false,
+                xml: false,
+                corpus: CorpusArgs {
+                    corpus_root: "fixtures/corpus".into(),
+                    collection: Some("sq-fixtures".to_owned()),
+                },
+            },
+            SearchMode::Query,
+        )
+        .unwrap();
+
+        let parsed: Value = serde_json::from_str(&output).unwrap();
+        let hits = parsed.as_array().expect("query json should be an array");
+        let hit_files = hits
+            .iter()
+            .filter_map(|hit| hit["file"].as_str())
+            .collect::<Vec<_>>();
+        let hit_scores = hits
+            .iter()
+            .filter_map(|hit| hit["score"].as_f64())
+            .map(|score| score as f32)
+            .collect::<Vec<_>>();
+
+        assert_eq!(hit_files, expected_files);
+        assert_eq!(hit_scores, expected_scores);
+    }
+}
+
+#[test]
 fn vsearch_json_contract_surfaces_all_collection_scoped_hits_when_requested() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
