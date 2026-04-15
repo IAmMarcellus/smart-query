@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: Dedicated live-qmd raw-Markdown evidence for a root-plus-nested explicit qmd URI list on the path-block corpus was still missing.
+  - **Impact**: The broader `multi-get --md` parity lane could still over-credit the path-block shard because its wildcard and skip/truncation seams were already locked, but the exact whole-block Markdown contract for an explicit root-plus-nested qmd URI list was not yet named and checked directly against live qmd.
+  - **Evidence**: Resolved on 2026-04-15 at 17:15 UTC by adding `multi_get_path_blocky_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, which locks exact `--md` output for `qmd://<collection>/nested/guide.md,qmd://<collection>/root-overview.md` against live qmd on `fixtures/corpus-multi-get-path-blocks`. Fresh verification stayed green with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_ -- --nocapture`.
+  - **Status**: resolved
+  - **Next action**: keep the new path-block explicit-list raw-Markdown contract green while moving the next `multi-get --md` review to another corpus or another uncovered exact whole-block target shape.
+
 - **Issue**: Dedicated live-qmd raw-Markdown evidence for `smart-query multi-get --md qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` on the path-block corpus was still missing.
   - **Impact**: The broader `multi-get --md` parity lane could still over-credit the path-block shard because skip/truncation behavior was already locked, but the exact whole-block Markdown contracts for its two main wildcard target shapes were not yet named and checked directly against live qmd.
   - **Evidence**: Resolved on 2026-04-15 at 16:45 UTC by adding `multi_get_path_blocky_segment_glob_raw_markdown_matches_live_qmd_contracts` plus `multi_get_path_blocky_single_wildcard_directory_glob_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, which lock exact `--md` output for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` against live qmd on `fixtures/corpus-multi-get-path-blocks`. Fresh verification stayed green with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_ -- --nocapture`.

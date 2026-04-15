@@ -795,6 +795,27 @@ fn multi_get_path_blocky_single_explicit_qmd_target_raw_markdown_matches_live_qm
 }
 
 #[test]
+fn multi_get_path_blocky_root_and_nested_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness =
+        HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-path-blocks")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/nested/guide.md,qmd://{}/root-overview.md",
+        harness.collection_name, harness.collection_name
+    );
+    assert_multi_get_raw_markdown_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
 fn multi_get_pathy_single_missing_explicit_qmd_target_matches_live_qmd_no_match_behavior()
 -> Result<(), String> {
     if !qmd_available() {
