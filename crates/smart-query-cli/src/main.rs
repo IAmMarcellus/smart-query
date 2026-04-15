@@ -41,10 +41,11 @@ use formatting::PathFormatter;
 use get::run_get;
 use ls::run_ls;
 use multi_get::{
-    MultiGetRenderEntry, collect_missing_multi_get_targets, collection_name_from_targets,
-    expand_multi_get_targets, find_multi_get_document, multi_get_skip_reason,
-    plan_multi_get_targets, render_multi_get_csv_entries, render_multi_get_files_entries,
-    render_multi_get_json_entries, render_multi_get_markdown_entries, render_multi_get_xml_entries,
+    MultiGetRenderEntry, collection_name_from_targets, expand_multi_get_targets,
+    filter_runnable_multi_get_targets, find_multi_get_document, multi_get_skip_reason,
+    plan_multi_get_targets_for_requested_targets, render_multi_get_csv_entries,
+    render_multi_get_files_entries, render_multi_get_json_entries,
+    render_multi_get_markdown_entries, render_multi_get_xml_entries,
 };
 use search::{build_search_hit_output, render_search_output};
 use status::run_status;
@@ -1263,18 +1264,38 @@ fn embedding_snapshot_matches(
         && expected.latest_modified_unix_seconds == current.latest_modified_unix_seconds
 }
 
+fn ordered_missing_multi_get_targets(
+    requested_targets: &[String],
+    preflight_missing_targets: &[String],
+    missing_explicit_targets: &[String],
+) -> Vec<String> {
+    requested_targets
+        .iter()
+        .filter(|target| {
+            preflight_missing_targets
+                .iter()
+                .any(|missing| missing == *target)
+                || missing_explicit_targets
+                    .iter()
+                    .any(|missing| missing == *target)
+        })
+        .cloned()
+        .collect()
+}
+
 fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
     let requested_targets = expand_multi_get_targets(&args.target);
-    let missing_targets = collect_missing_multi_get_targets(&requested_targets)?;
+    let (runnable_targets, preflight_missing_targets) =
+        filter_runnable_multi_get_targets(&requested_targets)?;
 
-    if !missing_targets.is_empty() {
-        for target in missing_targets {
+    if runnable_targets.is_empty() {
+        for target in preflight_missing_targets {
             eprintln!("File not found: {target}");
         }
         return Ok(());
     }
 
-    let inferred_collection = collection_name_from_targets(&requested_targets)?;
+    let inferred_collection = collection_name_from_targets(&runnable_targets)?;
     let effective_collection = match inferred_collection {
         Some(collection) => Some(collection),
         None => {
@@ -1283,10 +1304,11 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         }
     };
     let loaded = load_corpus(&args.corpus, effective_collection.as_deref())?;
-    let plan = plan_multi_get_targets(
+    let plan = plan_multi_get_targets_for_requested_targets(
         &loaded.documents,
-        &requested_targets,
+        &runnable_targets,
         loaded.collection_name(),
+        requested_targets.len(),
     )?;
     let targets = plan.targets;
     let missing_explicit_targets = plan.missing_explicit_targets;
@@ -1299,7 +1321,11 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
             ));
         }
 
-        for target in missing_explicit_targets {
+        for target in ordered_missing_multi_get_targets(
+            &requested_targets,
+            &preflight_missing_targets,
+            &missing_explicit_targets,
+        ) {
             eprintln!("File not found: {target}");
         }
 
@@ -1358,7 +1384,11 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         }
     }
 
-    for target in missing_explicit_targets {
+    for target in ordered_missing_multi_get_targets(
+        &requested_targets,
+        &preflight_missing_targets,
+        &missing_explicit_targets,
+    ) {
         eprintln!("File not found: {target}");
     }
 

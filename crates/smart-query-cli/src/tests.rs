@@ -25,7 +25,8 @@ use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
 use super::multi_get::{
     MultiGetRenderEntry, ResolvedMultiGetPlan, ResolvedMultiGetTarget,
     collect_missing_multi_get_targets, collection_name_from_target, collection_name_from_targets,
-    expand_multi_get_targets, multi_get_skip_reason, plan_multi_get_targets,
+    expand_multi_get_targets, filter_runnable_multi_get_targets, multi_get_skip_reason,
+    plan_multi_get_targets, plan_multi_get_targets_for_requested_targets,
     render_multi_get_csv_entries, render_multi_get_files, render_multi_get_files_entries,
     render_multi_get_json_entries, render_multi_get_markdown, render_multi_get_markdown_entries,
     render_multi_get_xml_entries, resolve_multi_get_targets,
@@ -4224,10 +4225,36 @@ fn multi_get_single_explicit_line_suffixed_qmd_target_skips_missing_file_short_c
 }
 
 #[test]
+fn multi_get_mixed_explicit_targets_filter_out_line_suffixed_entries_before_resolution() {
+    let (runnable, missing) = filter_runnable_multi_get_targets(&[
+        "qmd://sq-fixtures/root.md".to_owned(),
+        "qmd://sq-fixtures/nested/child.md:2".to_owned(),
+    ])
+    .unwrap();
+
+    assert_eq!(runnable, vec!["qmd://sq-fixtures/root.md".to_owned()]);
+    assert_eq!(
+        missing,
+        vec!["qmd://sq-fixtures/nested/child.md:2".to_owned()]
+    );
+}
+
+#[test]
 fn multi_get_single_bare_collection_relative_line_target_skips_missing_file_short_circuit() {
     let missing = collect_missing_multi_get_targets(&["nested/child.md:2".to_owned()]).unwrap();
 
     assert!(missing.is_empty());
+}
+
+#[test]
+fn multi_get_mixed_bare_collection_relative_targets_filter_out_line_suffixed_entries_before_resolution()
+ {
+    let (runnable, missing) =
+        filter_runnable_multi_get_targets(&["root.md".to_owned(), "nested/child.md:2".to_owned()])
+            .unwrap();
+
+    assert_eq!(runnable, vec!["root.md".to_owned()]);
+    assert_eq!(missing, vec!["nested/child.md:2".to_owned()]);
 }
 
 #[test]
@@ -4293,6 +4320,61 @@ fn multi_get_single_bare_collection_relative_line_target_matches_qmd_no_match_be
     .unwrap_err();
 
     assert_eq!(error, "No files matched pattern: nested/child.md:2");
+}
+
+#[test]
+fn multi_get_filtered_single_explicit_target_keeps_multi_target_qmd_uri_rendering() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root.md",
+        "root.md",
+        "# Root\nroot line\n",
+    )];
+
+    let plan = plan_multi_get_targets_for_requested_targets(
+        &documents,
+        &["qmd://sq-fixtures/root.md".to_owned()],
+        Some("sq-fixtures"),
+        2,
+    )
+    .unwrap();
+
+    assert_eq!(
+        plan.targets,
+        vec![ResolvedMultiGetTarget {
+            slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+            markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+            files_entry: "qmd://sq-fixtures/root.md".to_owned(),
+            was_explicit: true,
+        }]
+    );
+}
+
+#[test]
+fn multi_get_filtered_single_bare_collection_relative_target_keeps_multi_target_qmd_uri_rendering()
+{
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root.md",
+        "root.md",
+        "# Root\nroot line\n",
+    )];
+
+    let plan = plan_multi_get_targets_for_requested_targets(
+        &documents,
+        &["root.md".to_owned()],
+        Some("sq-fixtures"),
+        2,
+    )
+    .unwrap();
+
+    assert_eq!(
+        plan.targets,
+        vec![ResolvedMultiGetTarget {
+            slice_target: "root.md".to_owned(),
+            markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+            files_entry: "qmd://sq-fixtures/root.md".to_owned(),
+            was_explicit: true,
+        }]
+    );
 }
 
 #[test]

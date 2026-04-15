@@ -1759,6 +1759,34 @@ fn multi_get_single_missing_bare_collection_relative_target_matches_live_qmd_no_
 }
 
 #[test]
+fn multi_get_mixed_existing_and_line_suffixed_explicit_qmd_targets_match_live_qmd_missing_file_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/root.md,qmd://{}/nested/child.md:2",
+        harness.collection_name, harness.collection_name
+    );
+    let smart_query =
+        run_smart_query_capture(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
+    let qmd = run_qmd_capture_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
+
+    assert_eq!(smart_query.success, qmd.success);
+    assert_eq!(smart_query.stdout, qmd.stdout);
+    assert_eq!(smart_query.stderr, qmd.stderr);
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_mixed_existing_and_missing_explicit_qmd_targets_match_live_qmd_missing_file_behavior()
 -> Result<(), String> {
     if !qmd_available() {
@@ -1778,6 +1806,31 @@ fn multi_get_mixed_existing_and_missing_explicit_qmd_targets_match_live_qmd_miss
     let smart_query =
         run_smart_query_capture(harness.path(), &["multi-get", "--md", &target, "-l", "3"])?;
     let qmd = run_qmd_capture_harness(&harness, &["multi-get", &target, "--md", "-l", "3"])?;
+
+    assert_eq!(smart_query.success, qmd.success);
+    assert_eq!(smart_query.stdout, qmd.stdout);
+    assert_eq!(smart_query.stderr, qmd.stderr);
+
+    Ok(())
+}
+
+#[test]
+fn multi_get_mixed_existing_and_line_suffixed_bare_collection_relative_targets_match_live_qmd_missing_file_behavior()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-nested")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = "root.md,nested/child.md:2";
+    let smart_query =
+        run_smart_query_capture(harness.path(), &["multi-get", "--md", target, "-l", "3"])?;
+    let qmd = run_qmd_capture_harness(&harness, &["multi-get", target, "--md", "-l", "3"])?;
 
     assert_eq!(smart_query.success, qmd.success);
     assert_eq!(smart_query.stdout, qmd.stdout);

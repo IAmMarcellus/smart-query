@@ -44,6 +44,19 @@ pub(crate) fn collect_missing_multi_get_targets(targets: &[String]) -> Result<Ve
         .map(|targets| targets.into_iter().flatten().collect())
 }
 
+pub(crate) fn filter_runnable_multi_get_targets(
+    targets: &[String],
+) -> Result<(Vec<String>, Vec<String>), String> {
+    let missing_targets = collect_missing_multi_get_targets(targets)?;
+    let runnable_targets = targets
+        .iter()
+        .filter(|target| !missing_targets.iter().any(|missing| missing == *target))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    Ok((runnable_targets, missing_targets))
+}
+
 #[cfg(test)]
 pub(crate) fn resolve_multi_get_targets(
     documents: &[TextDocument],
@@ -53,20 +66,22 @@ pub(crate) fn resolve_multi_get_targets(
     Ok(plan_multi_get_targets(documents, targets, collection_name)?.targets)
 }
 
-pub(crate) fn plan_multi_get_targets(
+fn plan_multi_get_targets_with_context(
     documents: &[TextDocument],
     targets: &[String],
     collection_name: Option<&str>,
+    allow_single_explicit_target_rendering: bool,
 ) -> Result<ResolvedMultiGetPlan, String> {
     let mut resolved = Vec::new();
     let mut missing_explicit_targets = Vec::new();
-    let single_explicit_target = matches!(
-        targets,
-        [target]
-            if ParsedTargetReference::parse(target)
-                .ok()
-                .is_some_and(|reference| !reference.is_glob())
-    );
+    let single_explicit_target = allow_single_explicit_target_rendering
+        && matches!(
+            targets,
+            [target]
+                if ParsedTargetReference::parse(target)
+                    .ok()
+                    .is_some_and(|reference| !reference.is_glob())
+        );
 
     for target in targets {
         let reference = ParsedTargetReference::parse(target).map_err(|error| error.to_string())?;
@@ -134,6 +149,29 @@ pub(crate) fn plan_multi_get_targets(
         targets: resolved,
         missing_explicit_targets,
     })
+}
+
+#[cfg(test)]
+pub(crate) fn plan_multi_get_targets(
+    documents: &[TextDocument],
+    targets: &[String],
+    collection_name: Option<&str>,
+) -> Result<ResolvedMultiGetPlan, String> {
+    plan_multi_get_targets_with_context(documents, targets, collection_name, true)
+}
+
+pub(crate) fn plan_multi_get_targets_for_requested_targets(
+    documents: &[TextDocument],
+    targets: &[String],
+    collection_name: Option<&str>,
+    requested_target_count: usize,
+) -> Result<ResolvedMultiGetPlan, String> {
+    plan_multi_get_targets_with_context(
+        documents,
+        targets,
+        collection_name,
+        requested_target_count == 1,
+    )
 }
 
 fn multi_get_glob_sort_key(target: &ResolvedMultiGetTarget) -> (usize, &str) {
