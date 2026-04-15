@@ -1,6 +1,7 @@
 # Worklog
 
 ## 2026-04-15
+- Memory-management pass trimmed one real drift seam without changing project claims: `docs/STATUS.md` now drops stale chronology that still described the broader routed pure-`vec:` order/score gap as open, and `docs/TODO_PRIORITIZED.md` now keeps a cleaner parity-first backlog with the current `212`-test cheap package check and `333`-test full baseline explicit.
 - Closed the broader six-doc pure-`vec:` routed-query order/score seam in `crates/smart-query-cli/src/main.rs`: pure structured multi-term `vec:` routes now annotate primary hits with compactness/position quality, use that signal only for pure-vector-only ordering and display-score shaping, and leave mixed `vec:` + `hyde:` routes on the broader structured score mode.
 - Re-ran `cargo test -p smart-query-cli --test qmd_side_by_side query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_order_and_close_scores -- --nocapture`; it passed, so the broader six-doc routed `query 'vec: trustworthy retrieval' --json` slice is no longer only hit-set matched.
 - Re-ran `make probe-query-broader-order QUERY_BROADER_PROBE_RUNS=2`; smart-query default and `--all` now both match live qmd at `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md`, with qmd still announcing one structured vector query when it emits a routed prelude.
