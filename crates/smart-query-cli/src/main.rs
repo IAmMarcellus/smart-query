@@ -966,7 +966,7 @@ fn render_vsearch_from(cwd: &Path, args: VsearchArgs) -> Result<String, String> 
         &vector_queries,
         search_limit,
         true,
-        if vector_queries.len() > 1 && !args.all && args.min_score.is_none() {
+        if vector_queries.len() > 1 {
             VectorVariantMergeMode::DefaultVsearch
         } else {
             VectorVariantMergeMode::Standard
@@ -1017,11 +1017,11 @@ fn vsearch_query_variants_for_execution(
     exhaustive_vector_breadth: bool,
     document_count: usize,
 ) -> Vec<String> {
-    if !exhaustive_vector_breadth {
-        if document_count >= 5 {
-            return expand_default_vsearch_query_variants(query);
-        }
+    if document_count >= 5 {
+        return expand_default_vsearch_query_variants(query);
+    }
 
+    if !exhaustive_vector_breadth {
         let trimmed = query.trim();
         return (!trimmed.is_empty())
             .then(|| vec![trimmed.to_owned()])

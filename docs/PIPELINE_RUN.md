@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: routed-query-baseline-green-broader-default-vsearch-beta-over-alpha-step-landed-exact-host-order-still-unlocked
+- current_stage: routed-query-baseline-green-broader-vsearch-default-all-split-closed-host-order-helper-family-still-unlocked
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -16,6 +16,7 @@
   - smart-query is the retrieval engine replacing QMD.
   - smart-query should stay focused on retrieval and not absorb OpenMem's modeling responsibilities.
   - qmd-compatible result behavior matters for trust and migration.
+  - The broader persisted-`vsearch` local contract is now one shared default/all helper+merge lane on larger collections, while exact host order/helper-family parity still needs maintained probes because the host can settle into different stable broader families across reruns.
   - CLI and library interfaces are first-class in the MVP.
   - parity claims must be backed by live QMD comparisons and fixtures, not planning language.
   - The initial codebase should prove path/line/snippet trust before hybrid retrieval complexity lands.

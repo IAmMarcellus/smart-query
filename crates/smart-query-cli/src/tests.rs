@@ -2662,9 +2662,9 @@ fn vsearch_default_variant_selection_stays_split_from_routed_query_breadth() {
         vsearch_query_variants_for_execution("trustworthy retrieval", true, 6),
         vec![
             "trustworthy retrieval".to_owned(),
-            "definition of trustworthy retrieval in research contexts".to_owned(),
-            "importance of effective trustworthy in research and development".to_owned(),
-            "The topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval"
+            "definition of trustworthy retrieval and its significance".to_owned(),
+            "importance of reliability in data retrieval processes".to_owned(),
+            "The topic of trustworthy retrieval covers definition of trustworthy retrieval and its significance"
                 .to_owned(),
         ]
     );
@@ -2750,9 +2750,9 @@ fn vsearch_all_preserves_primary_ordering_ahead_of_semantic_tail_hits() {
     assert_eq!(
         hit_files,
         vec![
-            "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/delta.md",
             "qmd://sq-fixtures/gamma.md",
@@ -2812,10 +2812,10 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
         "qmd://sq-fixtures/gamma.md",
     ];
     let exhaustive_expected = vec![
-        "qmd://sq-fixtures/alpha.md",
         "qmd://sq-fixtures/epsilon.md",
         "qmd://sq-fixtures/zeta.md",
         "qmd://sq-fixtures/beta.md",
+        "qmd://sq-fixtures/alpha.md",
         "qmd://sq-fixtures/delta.md",
         "qmd://sq-fixtures/gamma.md",
     ];
