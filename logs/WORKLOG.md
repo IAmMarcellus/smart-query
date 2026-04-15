@@ -10,6 +10,7 @@
 - Confirmed strict ordering parity against live qmd is NOT lockable — kept existing sorted hit-set contracts as durable evidence.
 - Discovered 3 pre-existing routed `query` test failures at HEAD (predate this work): `query_intent_typed_vec_and_hyde_default_rerank_matches_qmd_like_scores`, `query_typed_multi_term_vec_all_surfaces_semantic_tail_hits_when_all_hits_are_requested`, `query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores`.
 - Verification: 149/152 CLI tests pass (3 pre-existing), 8/8 vsearch live-qmd tests pass, clippy clean.
+- Memory-maintenance verification at 01:45 UTC corrected that stale failure note: `cargo test -p smart-query-cli --quiet` is now fully green at `361` tests (`152` CLI/unit plus `209` live-qmd/integration), so the current open lane is broader default persisted-`vsearch` ordering/ranking parity, not a red routed-`query` baseline.
 
 ## 2026-04-14
 - Narrowed one remaining broader default persisted-`vsearch` helper-family drift without widening runtime breadth: `crates/smart-query-core/src/query.rs` now uses the qmd-shaped focus-term `definition of {focus} in the context of ai` wording for the broader-corpus default helper family, and `crates/smart-query-cli/src/tests.rs` now expects that exact runtime contract in `vsearch_default_variant_selection_stays_split_from_routed_query_breadth`.

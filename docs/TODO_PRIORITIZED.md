@@ -1,23 +1,18 @@
 # Prioritized TODO
 
 ## NOW
-1. **Keep the routed `query` baseline honest after closing the synthetic `gamma.md` tail seam**
-   - Fresh 2026-04-15 01:23 UTC follow-through landed one contained routed-`query` runtime fix in `crates/smart-query-cli/src/main.rs`: exhaustive structured multi-term vector-only queries now prune weaker secondary-only carried tail hits when they fall below the weakest primary-supported raw hit on the checked seam.
-   - The focused regression is now explicit instead of only top-two-scoped: `query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits` proves the three-doc `query vec: trustworthy retrieval --all` corpus now returns only `alpha.md` and `beta.md` and no longer keeps the earlier low-score `gamma.md` carry-through.
-   - Fresh manual live-qmd re-check on the same corpus now agrees on the two-hit contract (`alpha.md`, `beta.md`), so this seam is no longer an unchecked note.
-
-2. **Broader default persisted-`vsearch` ordering/ranking parity — reviewed and partially closed**
+1. **Broader default persisted-`vsearch` ordering/ranking parity — reviewed and partially closed**
    - Fresh 2026-04-15 probing confirmed smart-query's deterministic ordering (alpha, epsilon, zeta, beta, delta, gamma) matches qmd's most common ordering on the six-doc corpus, but qmd's neural model scores are close enough that any pair in the top-4 can swap between runs (alpha/epsilon, beta/delta observed swapping).
    - `render_vsearch_from` now sets position-based monotonic `routing_score` on multi-variant vsearch hits using `rank_fraction * 0.84 + 0.09`, rounded to 2 decimal places. This gives vsearch JSON output monotonically non-increasing scores consistent with qmd's display contract.
    - The unit test `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order` now also asserts score rounding (2 decimal places) and monotonicity.
    - Strict ordering parity against live qmd is NOT lockable because qmd's ordering is non-deterministic on this corpus; the existing sorted hit-set contracts remain the durable evidence.
    - Score magnitudes remain different (smart-query uses hash-based vectors, qmd uses neural embeddings) and are not a parity gap that rescaling can close.
 
-3. **Keep the persisted-`vsearch` verification story explicit and cheap**
-   - Treat the last fully rerun `174`-test live-qmd inventory and green `333`-test workspace baseline as the expensive gate, and use the newer `335`-combined per-crate rerun plus targeted `vsearch_` / `query_` slices as the cheap edited-tree checks.
+2. **Keep the persisted-`vsearch` verification story explicit and cheap**
+   - Treat the last fully rerun `174`-test live-qmd inventory and green `333`-test workspace baseline as the expensive gate, and use the fresh 2026-04-15 01:45 UTC `cargo test -p smart-query-cli --quiet` rerun as the current package-level edited-tree check: **361 passing tests** (`152` CLI/unit plus `209` live-qmd/integration). Targeted `vsearch_` / `query_` slices remain the cheaper iteration path when the touched surface is narrower.
    - Keep the current collection-scoped contract wording honest: qmd's documented `--collection <name>` path, live-qmd `--files` rows, the smart-query-side `--json --all` regression for the current three-hit fixture slice, the broader-corpus local ordering guardrail `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order`, and the new broader-corpus live-qmd JSON/default hit-set contracts are the durable evidence. `cleanup` stays opportunistic unless review uncovers a new concrete ownership or reporting seam.
 
-4. **Keep benchmark conclusions evidence-first**
+3. **Keep benchmark conclusions evidence-first**
    - Use `make bench`, `make bench-watch`, and shardable `make test-qmd*` reruns as the sanctioned guardrails.
    - Treat lexical `trust` and the current watchlist as noisy until repeated isolated reruns stay red.
 
