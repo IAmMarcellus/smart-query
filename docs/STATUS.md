@@ -1,6 +1,9 @@
 # Status - smart-query
 
 ## Current state
+- Fresh 2026-04-15 12:22 UTC follow-through closed one more narrow qmd-facing help/parser seam on `embed`: `crates/smart-query-cli/src/cli.rs` now accepts qmd's shared `--chunk-strategy <auto|regex>` flag on `EmbedArgs` as an explicit compatibility shim without changing the current deterministic embed runtime.
+- The new embed help/parser guardrails are green together: `embed_help_requires_registered_collection_and_omits_corpus_root`, `embed_cli_accepts_chunk_strategy_and_batch_memory_compatibility_flags`, and `embed_help_surface_matches_live_qmd_contracts` now lock the fresh `embed --chunk-strategy` surface beside the earlier batch-limit coverage.
+- Fresh focused verification for this embed help slice is green on the edited tree: `cargo fmt --all --check`, the two focused CLI/unit reruns, the live-qmd embed-help rerun, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed.
 - Fresh 2026-04-15 11:30 UTC follow-through closed the sibling qmd-facing batch-limit help/parser seam on the remaining command surfaces: `crates/smart-query-cli/src/cli.rs` now keeps `--max-docs-per-batch` and `--max-batch-mb` on shared `SearchArgs`, so `query` inherits them through `QueryArgs`, and `search`, `vsearch`, and `embed` all accept the same qmd-style flags as explicit compatibility shims without changing runtime batching behavior.
 - The new shared help/parser guardrails are green together: `search_help_surfaces_batch_memory_compatibility_flags`, `search_cli_accepts_batch_memory_compatibility_flags`, `embed_help_requires_registered_collection_and_omits_corpus_root`, `embed_cli_accepts_batch_memory_compatibility_flags`, `vsearch_help_requires_registered_collection_and_omits_corpus_root`, `vsearch_cli_accepts_batch_memory_compatibility_flags`, `search_help_surface_matches_live_qmd_key_contracts`, `embed_help_surface_matches_live_qmd_contracts`, and `vsearch_help_surface_matches_live_qmd_contracts` now lock the shared batch-limit surface on all covered qmd-facing siblings.
 - Fresh focused verification for this shared batch-limit slice is green on the edited tree: `cargo fmt --all --check`, the six focused CLI/unit help-parser reruns, the three focused live-qmd help-surface reruns, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed.
@@ -15,8 +18,8 @@
 - Fresh focused verification for the earlier query-help slice is still green on the edited tree: `cargo fmt --all --check`, `cargo test -p smart-query-cli query_help_describes_routed_retrieval_surface -- --nocapture`, `cargo test -p smart-query-cli query_cli_accepts_batch_memory_compatibility_flags -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side query_help_surface_matches_live_qmd_key_contracts -- --nocapture`, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed. The older `333`-test workspace checkpoint remains historical evidence only; it is not a fresh whole-tree rerun for the current larger test inventory.
 
 ## Current focus
-1. Choose the next still-open qmd-facing gap after the now-closed shared batch-limit shim across `query`, `search`, `vsearch`, and `embed`, with the next likely small seam now shifting to another concrete cleanup/reporting edge or another still-open qmd-facing command contract.
-2. Keep the fresh shared batch-limit shim durable together with the scoped cleanup ownership rule, the broader routed-query guardrails, and the broader persisted-`vsearch` slice via the maintained focused reruns and probes.
+1. Choose the next still-open qmd-facing gap after the now-closed shared batch-limit and embed chunk-strategy shims, with the next likely small seam now shifting to another concrete cleanup/reporting edge or another still-open qmd-facing command contract.
+2. Keep the fresh embed chunk-strategy shim durable together with the shared batch-limit shim, the scoped cleanup ownership rule, the broader routed-query guardrails, and the broader persisted-`vsearch` slice via the maintained focused reruns and probes.
 3. Preserve parity-first sequencing: do not let benchmark noise, polish-only hardening, or backend shaping outrank still-open qmd CLI parity gaps.
 
 ## Blocked / watch
@@ -28,4 +31,4 @@
 - Benchmark watch items remain noisy rather than confirmed regressions. Use `make bench-watch` before treating them as tuning priorities.
 
 ## Next useful milestone
-Land one more narrow qmd-facing parity slice, most likely another cleanup/reporting edge or another still-open qmd-facing command contract, without regressing the shared batch-limit help surface, the scoped cleanup ownership guardrail, the broader routed-query guardrails, or the broader persisted-`vsearch` probes.
+Land one more narrow qmd-facing parity slice, most likely another cleanup/reporting edge or another still-open qmd-facing command contract, without regressing the shared batch-limit help surface, the new embed chunk-strategy help surface, the scoped cleanup ownership guardrail, the broader routed-query guardrails, or the broader persisted-`vsearch` probes.

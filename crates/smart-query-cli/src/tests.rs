@@ -185,6 +185,8 @@ fn embed_help_requires_registered_collection_and_omits_corpus_root() {
 
     assert!(help.contains("Build embeddings for one registered collection"));
     assert!(help.contains("-f, --force"));
+    assert!(help.contains("--chunk-strategy <CHUNK_STRATEGY>"));
+    assert!(help.contains("possible values: auto, regex"));
     assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
     assert!(help.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(!help.contains("--corpus-root"));
@@ -196,23 +198,26 @@ fn embed_help_requires_registered_collection_and_omits_corpus_root() {
 }
 
 #[test]
-fn embed_cli_accepts_batch_memory_compatibility_flags() {
+fn embed_cli_accepts_chunk_strategy_and_batch_memory_compatibility_flags() {
     let cli = Cli::try_parse_from([
         "smart-query",
         "embed",
         "-c",
         "sq-fixtures",
+        "--chunk-strategy",
+        "auto",
         "--max-docs-per-batch",
         "25",
         "--max-batch-mb",
         "64",
     ])
-    .expect("embed batch compatibility flags should parse");
+    .expect("embed chunk-strategy and batch compatibility flags should parse");
 
     let Commands::Embed(embed) = cli.command else {
         panic!("expected embed command");
     };
 
+    assert_eq!(embed.chunk_strategy, Some(ChunkStrategy::Auto));
     assert_eq!(embed.max_docs_per_batch, Some(25));
     assert_eq!(embed.max_batch_mb, Some(64));
 }

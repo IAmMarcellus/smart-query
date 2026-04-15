@@ -1229,11 +1229,14 @@ fn embed_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     assert!(smart_query_output.contains("Build embeddings for one registered collection"));
     assert!(smart_query_output.contains("--collection <COLLECTION>"));
     assert!(smart_query_output.contains("--force"));
+    assert!(smart_query_output.contains("--chunk-strategy <CHUNK_STRATEGY>"));
+    assert!(smart_query_output.contains("possible values: auto, regex"));
     assert!(smart_query_output.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
     assert!(smart_query_output.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(!smart_query_output.contains("--corpus-root"));
 
     assert!(qmd_output.contains("qmd embed [-f]"));
+    assert!(qmd_output.contains("--chunk-strategy <auto|regex>"));
     assert!(qmd_output.contains("--max-docs-per-batch"));
     assert!(qmd_output.contains("--max-batch-mb"));
 

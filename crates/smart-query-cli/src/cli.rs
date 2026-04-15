@@ -318,6 +318,12 @@ pub(crate) struct EmbedArgs {
     pub(crate) force: bool,
     #[arg(
         long,
+        value_enum,
+        help = "Compatibility shim for qmd's shared chunk-strategy surface on embed. Accepted now, but the current deterministic embed path does not change behavior from this flag yet."
+    )]
+    pub(crate) chunk_strategy: Option<ChunkStrategy>,
+    #[arg(
+        long,
         help = "Compatibility shim for qmd's embedding batch doc cap on the current embed surface. Accepted now, but the current deterministic embed path does not batch documents from this flag yet."
     )]
     pub(crate) max_docs_per_batch: Option<usize>,

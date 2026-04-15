@@ -1,25 +1,29 @@
 # Prioritized TODO
 
 ## NOW
-1. **Choose the next still-open qmd-facing parity gap after the now-closed shared batch-limit help/parser shim**
-   - `smart-query query`, `search`, `vsearch`, and `embed` now all accept qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims, so the next narrow seam should move away from that shared help/parser surface.
+1. **Choose the next still-open qmd-facing parity gap after the now-closed shared batch-limit and embed chunk-strategy help/parser shims**
+   - `smart-query query`, `search`, `vsearch`, and `embed` now all accept qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims, and `embed` now also accepts qmd's shared `--chunk-strategy <auto|regex>` surface beside the already-covered `query` help path.
    - Prefer another still-open qmd-facing runtime/help gap or the next concrete `cleanup` safety/reporting edge before backend or library shaping.
-   - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam, the newly green shared batch-limit help surface, or the scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
+   - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam, the newly green shared batch-limit help surface, the fresh embed chunk-strategy help surface, or the scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
 
-2. **Keep the new scoped `cleanup` ownership slice durable**
+2. **Keep the new embed chunk-strategy help slice durable**
+   - Maintain `embed_help_requires_registered_collection_and_omits_corpus_root`, `embed_cli_accepts_chunk_strategy_and_batch_memory_compatibility_flags`, and `cargo test -p smart-query-cli --test qmd_side_by_side embed_help_surface_matches_live_qmd_contracts -- --nocapture` as the cheap reruns for the newly closed qmd-facing `embed --chunk-strategy` seam.
+   - Treat this as a parser/help compatibility shim only: the current deterministic embed path still does not change behavior from `--chunk-strategy` yet.
+
+3. **Keep the new scoped `cleanup` ownership slice durable**
    - Maintain `cleanup_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference`, its apply twin, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture` as the cheap ownership reruns.
    - The scoped rule is now: block only files that are the canonical state path for another collection, not every file another collection merely references.
 
-3. **Keep the newly matched broader routed pure-`vec:` slice durable**
+4. **Keep the newly matched broader routed pure-`vec:` slice durable**
    - Keep the broader six-hit set check, `query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_order_and_close_scores`, the three-doc `query 'vec: trustworthy retrieval' --all` tail-prune contract, and `make probe-query-broader-order QUERY_BROADER_PROBE_RUNS=2` in the maintained parity story.
    - Treat that six-doc routed-query seam as closed on the checked host sample, not as an open backlog item.
 
-4. **Keep the broader persisted-`vsearch` slice honest without letting it crowd out higher-value parity work**
+5. **Keep the broader persisted-`vsearch` slice honest without letting it crowd out higher-value parity work**
    - Preserve `make test-vsearch-broader` and `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5` as the maintained rerun paths.
    - Treat the checked six-doc broader order/helper-family seam as green on the maintained host sample unless a new rerun reopens it.
    - Only make `vsearch` the next lane if it is the clearest still-open qmd-facing gap.
 
-5. **Keep the edited-tree verification story explicit and cheap**
+6. **Keep the edited-tree verification story explicit and cheap**
    - Use focused reruns, shardable `make test-qmd*`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, targeted query/help checks, and `cargo test -p smart-query-cli --quiet` when a broader package rerun is worth the cost.
    - The current `smart-query-cli` test inventory is at least `160` unit/help tests plus `213` live-qmd side-by-side tests, and the latest attempted `cargo test -p smart-query-cli --quiet` rerun for this slice was killed externally after the unit slice passed, so do not treat that broader package rerun as freshly green.
 
