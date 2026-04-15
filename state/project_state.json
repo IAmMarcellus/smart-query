@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "multi-get-md-linky-explicit-list-guarded",
+  "currentStage": "multi-get-md-inliney-explicit-list-guarded",
   "currentFocus": [
-    "Keep the active parity lane on broader `multi-get --md` target-shape and whole-block evidence now that the checked repeated-positional first-target seam, the dedicated pathy/path-block recursive-glob, explicit-list, wildcard, single-explicit, root-plus-nested explicit-list, and explicit-target failure-behavior seams, the richer listy/sectiony/footnotey/tabley/linky explicit qmd URI list whole-block seams, and the earlier path-block skip-title/truncation seams are closed.",
-    "Keep the newly landed `multi_get_linky_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` guardrail honest now that `fixtures/corpus-search-links` locks a caller-ordered explicit qmd URI list against live qmd.",
-    "Shift the next parity-first review to the remaining richer `inliney` sibling seam, preferably another named explicit qmd URI list raw-Markdown contract before considering a fallback single-explicit slice.",
+    "Keep the active parity lane on broader `multi-get --md` target-shape and whole-block evidence now that the checked repeated-positional first-target seam, the dedicated pathy/path-block recursive-glob, explicit-list, wildcard, single-explicit, root-plus-nested explicit-list, and explicit-target failure-behavior seams, the richer listy/sectiony/footnotey/tabley/linky/inliney explicit qmd URI list whole-block seams, and the earlier path-block skip-title/truncation seams are closed.",
+    "Keep the newly landed `multi_get_inliney_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` guardrail honest now that `fixtures/corpus-search-inline` locks a caller-ordered explicit qmd URI list against live qmd.",
+    "Shift the next parity-first review to the remaining richer `blocky` seam, preferably another named explicit qmd URI list raw-Markdown contract before considering a fallback single-explicit or other target-shape slice.",
     "Keep the already green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership rule, broader routed pure-`vec:` probe-matched slice, and broader persisted-`vsearch` probe-matched slice honest while `multi-get --md` remains the open backlog head.",
     "Keep the current edited-tree verification story explicit: the package now lists `167` CLI/unit/help tests plus `240` live-qmd side-by-side tests (`407` total listed tests), so prefer focused shards until a wider runtime change justifies another full package rerun."
   ],
-  "nextPriority": "Land the next still-open qmd-facing parity slice in broader `multi-get --md` coverage by closing the remaining richer `inliney` whole-block seam without regressing the repeated-positional first-target contract, the dedicated pathy/path-block raw-Markdown and explicit-target failure-behavior contracts, the richer listy/sectiony/footnotey/tabley/linky explicit qmd URI list whole-block contracts, the path-block skip/truncation contracts, or the now-green cleanup/help and routed/vector seams.",
+  "nextPriority": "Land the next still-open qmd-facing parity slice in broader `multi-get --md` coverage by closing the remaining richer `blocky` whole-block seam without regressing the repeated-positional first-target contract, the dedicated pathy/path-block raw-Markdown and explicit-target failure-behavior contracts, the richer listy/sectiony/footnotey/tabley/linky/inliney explicit qmd URI list whole-block contracts, the path-block skip/truncation contracts, or the now-green cleanup/help and routed/vector seams.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "multi-get-md-linky-explicit-list-guarded",
-      "lastRunAt": "2026-04-15T19:45:00Z",
-      "currentObjective": "Keep the newly landed linky explicit-qmd-list raw-Markdown contract honest, preserve the already green pathy/path-block, listy/sectiony/footnotey/tabley, cleanup/help, and routed/vector slices, and move the next parity lane to the remaining richer inliney multi-get --md whole-block seam."
+      "status": "multi-get-md-inliney-explicit-list-guarded",
+      "lastRunAt": "2026-04-15T20:05:00Z",
+      "currentObjective": "Keep the newly landed inliney explicit-qmd-list raw-Markdown contract honest, preserve the already green pathy/path-block, listy/sectiony/footnotey/tabley/linky, cleanup/help, and routed/vector slices, and move the next parity lane to the remaining richer blocky multi-get --md whole-block seam."
     },
     "memoryManagement": {
-      "status": "multi-get-md-linky-explicit-list-guarded",
-      "lastRunAt": "2026-04-15T19:45:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 19:45 UTC linky explicit-list raw-Markdown follow-through and the narrowed next step on inliney."
+      "status": "multi-get-md-inliney-explicit-list-guarded",
+      "lastRunAt": "2026-04-15T20:05:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 20:05 UTC inliney explicit-list raw-Markdown follow-through and the narrowed next step on blocky."
     },
     "testingReview": {
-      "status": "multi-get-md-linky-explicit-list-guarded",
-      "lastRunAt": "2026-04-15T19:45:00Z",
-      "currentObjective": "The latest verification kept the lane narrow on the richer linky explicit qmd URI list whole-block seam, confirmed it matches local qmd without a runtime edit, and left the remaining richer-corpus backlog head on inliney."
+      "status": "multi-get-md-inliney-explicit-list-guarded",
+      "lastRunAt": "2026-04-15T20:05:00Z",
+      "currentObjective": "The latest verification kept the lane narrow on the richer inliney explicit qmd URI list whole-block seam, confirmed it matches local qmd without a runtime edit, and left the remaining richer-corpus backlog head on blocky."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-broader-query-order-and-close-scores-matched-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-listy-sectiony-footnotey-tabley-linky-raw-and-path-block-markdown-contracts-green",
-    "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. Fresh 2026-04-15 19:45 UTC builder follow-through kept the current lane narrow on one richer-corpus `multi-get --md` whole-block seam instead of reopening already-green fixes: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_linky_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, and `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_linky_ -- --nocapture` passed, so `fixtures/corpus-search-links` is no longer missing named live-qmd-backed explicit qmd URI list raw-Markdown coverage. The earlier 2026-04-15 listy, sectiony, footnotey, and tabley follow-throughs still stand beside it, so the richer explicit-list whole-block backlog has narrowed to the remaining `inliney` sibling seam. The dedicated pathy/path-block recursive-glob, explicit-list, wildcard, single-explicit, root-plus-nested explicit-list, and explicit-target failure-behavior contracts remain explicitly green, as do the path-block Markdown skip/truncation contracts, the cleanup-help route, the shared help-surface shims, the scoped cleanup ownership guardrail, the broader routed pure-`vec:` probe-matched slice, and the broader persisted-`vsearch` probe-matched slice. The current `smart-query-cli` package inventory listed on this edited tree is `167` CLI/unit/help tests plus `240` live-qmd side-by-side tests (`407` total listed tests), but the recommended next move is still a focused `multi_get_inliney_` shard rerun rather than a full package pass."
+    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-broader-query-order-and-close-scores-matched-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-listy-sectiony-footnotey-tabley-linky-inliney-raw-and-path-block-markdown-contracts-green",
+    "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. Fresh 2026-04-15 20:05 UTC testing/review follow-through kept the current lane narrow on one richer-corpus `multi-get --md` whole-block seam instead of reopening already-green fixes: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_inliney_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, and `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_inliney_ -- --nocapture` passed, so `fixtures/corpus-search-inline` is no longer missing named live-qmd-backed explicit qmd URI list raw-Markdown coverage. A same-pass inventory grep now makes the richer-corpus backlog explicit instead of vague: named explicit raw-Markdown contracts are present for `listy`, `tabley`, `linky`, `sectiony`, `inliney`, and `footnotey`, while `blocky` still only has `multi_get_blocky_corpus_outputs_match_live_qmd_contracts`. The dedicated pathy/path-block recursive-glob, explicit-list, wildcard, single-explicit, root-plus-nested explicit-list, and explicit-target failure-behavior contracts remain explicitly green, as do the path-block Markdown skip/truncation contracts, the cleanup-help route, the shared help-surface shims, the scoped cleanup ownership guardrail, the broader routed pure-`vec:` probe-matched slice, and the broader persisted-`vsearch` probe-matched slice. The current `smart-query-cli` package inventory listed on this edited tree is `167` CLI/unit/help tests plus `240` live-qmd side-by-side tests (`407` total listed tests), but the recommended next move is now a focused `multi_get_blocky_` shard rather than a full package pass."
   },
-  "lastUpdated": "2026-04-15T19:45:00Z"
+  "lastUpdated": "2026-04-15T20:05:00Z"
 }

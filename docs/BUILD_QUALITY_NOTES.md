@@ -17,6 +17,11 @@ This file stores implementation guidance, quality notes, and review findings for
 - benchmark-backed performance claims
 - compatibility behavior covered by regression tests
 
+- Fresh 2026-04-15 20:05 UTC testing/review follow-through kept quality work on one inline-heavy richer-corpus `multi-get --md` whole-block seam instead of broad churn or runtime edits: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_inliney_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, so `fixtures/corpus-search-inline` now locks an explicit qmd URI list whole-block contract directly against live qmd.
+- Focused verification stayed green on the edited tree with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_inliney_ -- --nocapture`.
+- The current quality boundary is therefore narrower and clearer again: the richer inliney corpus now has both its default `qmd://<collection>/*.md` output-format helper and a named exact raw-Markdown explicit-list guardrail, while a fresh inventory grep leaves `blocky` as the remaining richer-corpus whole-block candidate because only `multi_get_blocky_corpus_outputs_match_live_qmd_contracts` is present there.
+- No benchmark claim changed in this pass; the evidence is deliberately limited to focused live-qmd comparison for the chosen narrow seam.
+
 - Fresh 2026-04-15 19:45 UTC builder follow-through kept quality work on one link-heavy richer-corpus `multi-get --md` whole-block seam instead of broad churn or runtime edits: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `multi_get_linky_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts`, so `fixtures/corpus-search-links` now locks an explicit qmd URI list whole-block contract directly against live qmd.
 - Focused verification stayed green on the edited tree with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_linky_ -- --nocapture`.
 - The current quality boundary is therefore narrower and clearer again: the richer linky corpus now has both its default `qmd://<collection>/*.md` output-format helper and a named exact raw-Markdown explicit-list guardrail, so the next quality move should stay on the remaining richer `inliney` corpus or another uncovered `multi-get --md` target shape rather than revisiting this linky slice.
