@@ -1,6 +1,7 @@
 # Worklog
 
 ## 2026-04-15
+- Memory-management pass trimmed one real drift seam without changing project claims: `docs/PIPELINE_RUN.md` now matches the current 06:47 UTC broader persisted-`vsearch` state instead of carrying stale split-era handoff text, and `docs/TODO_PRIORITIZED.md` now drops volatile probe-specific backlog wording in favor of the durable open helper-family/order gap.
 - Closed the broader persisted-`vsearch` smart-query-local default/all split on larger collections: `crates/smart-query-cli/src/main.rs` now routes both broader default and exhaustive `vsearch` through the same default helper family when `document_count >= 5`, and keeps both on the same `DefaultVsearch` merge mode.
 - Updated the broader local guardrails in `crates/smart-query-cli/src/tests.rs` so `vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order` now requires one shared `epsilon.md, zeta.md, beta.md, alpha.md, delta.md, gamma.md` order on both paths, while the adjacent broader-tail guardrail stayed explicit and green.
 - Re-ran `make test-vsearch-broader` successfully after the runtime/test update. A fresh `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5` rerun then showed smart-query keeping that shared local order while live qmd on this host held a different stable four-query order (`alpha.md, epsilon.md, zeta.md, delta.md, beta.md, gamma.md`), which keeps exact host-order/helper-family parity open even though the self-inflicted smart-query default/all split is now gone.
