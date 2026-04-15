@@ -32,7 +32,10 @@ mod status;
 use cleanup::run_cleanup;
 use cli::{Cli, Commands, MultiGetArgs, MultiGetOutputFormat, QueryArgs, SearchArgs, VsearchArgs};
 use collection::{run_collection, run_update};
-use corpus::{load_corpus, load_corpus_from, resolve_record_path};
+use corpus::{
+    infer_single_collection_name_for_corpus_root, load_corpus, load_corpus_from,
+    resolve_record_path,
+};
 use embed::run_embed;
 use formatting::PathFormatter;
 use get::run_get;
@@ -1271,10 +1274,15 @@ fn run_multi_get(args: MultiGetArgs) -> Result<(), String> {
         return Ok(());
     }
 
-    let loaded = load_corpus(
-        &args.corpus,
-        collection_name_from_targets(&requested_targets)?.as_deref(),
-    )?;
+    let inferred_collection = collection_name_from_targets(&requested_targets)?;
+    let effective_collection = match inferred_collection {
+        Some(collection) => Some(collection),
+        None => {
+            let cwd = env::current_dir().map_err(|error| error.to_string())?;
+            infer_single_collection_name_for_corpus_root(&cwd, &args.corpus)?
+        }
+    };
+    let loaded = load_corpus(&args.corpus, effective_collection.as_deref())?;
     let plan = plan_multi_get_targets(
         &loaded.documents,
         &requested_targets,

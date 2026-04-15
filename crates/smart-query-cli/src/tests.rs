@@ -18,7 +18,7 @@ use super::cli::{
     DEFAULT_MULTI_GET_MAX_BYTES, MultiGetOutputFormat, SearchOutputFormat,
 };
 use super::collection::{describe_update_embedding_state, describe_update_embedding_transition};
-use super::corpus::load_corpus_from;
+use super::corpus::{infer_single_collection_name_for_corpus_root, load_corpus_from};
 use super::formatting::{PathFormatter, human_size};
 use super::get::render_get_output;
 use super::ls::{LsEntry, ls_entries_from_scan, render_ls_output};
@@ -3861,6 +3861,75 @@ fn registered_collection_overrides_corpus_root_loading() {
 }
 
 #[test]
+fn corpus_root_infers_single_matching_registered_collection_for_multi_get_style_loading() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::create_dir_all(repo.path().join("state")).unwrap();
+    fs::write(
+        repo.path().join("state/collections.json"),
+        r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures",
+      "root": "fixtures/corpus",
+      "display_root": "."
+    }
+  ]
+}
+"#,
+    )
+    .unwrap();
+
+    let inferred = infer_single_collection_name_for_corpus_root(
+        repo.path(),
+        &CorpusArgs {
+            corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+            collection: None,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(inferred.as_deref(), Some("sq-fixtures"));
+}
+
+#[test]
+fn corpus_root_does_not_infer_collection_when_multiple_registered_roots_match() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::create_dir_all(repo.path().join("state")).unwrap();
+    fs::write(
+        repo.path().join("state/collections.json"),
+        r#"{
+  "collections": [
+    {
+      "name": "sq-fixtures-a",
+      "root": "fixtures/corpus",
+      "display_root": "."
+    },
+    {
+      "name": "sq-fixtures-b",
+      "root": "fixtures/corpus",
+      "display_root": "."
+    }
+  ]
+}
+"#,
+    )
+    .unwrap();
+
+    let inferred = infer_single_collection_name_for_corpus_root(
+        repo.path(),
+        &CorpusArgs {
+            corpus_root: Path::new("fixtures/corpus").to_path_buf(),
+            collection: None,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(inferred, None);
+}
+
+#[test]
 fn registered_collection_glob_filters_loaded_documents() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
@@ -4300,6 +4369,70 @@ fn multi_get_explicit_qmd_target_lists_preserve_full_uri_headings_for_nested_pat
             },
             ResolvedMultiGetTarget {
                 slice_target: "qmd://sq-fixtures/root.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
+                files_entry: "qmd://sq-fixtures/root.md".to_owned(),
+                was_explicit: true,
+            },
+        ]
+    );
+}
+
+#[test]
+fn multi_get_single_bare_collection_relative_target_keeps_bare_heading() {
+    let documents = vec![TextDocument::new_with_collection_path(
+        "fixtures/corpus/root.md",
+        "root.md",
+        "# Root\nroot line\n",
+    )];
+
+    let targets =
+        resolve_multi_get_targets(&documents, &["root.md".to_owned()], Some("sq-fixtures"))
+            .unwrap();
+
+    assert_eq!(
+        targets,
+        vec![ResolvedMultiGetTarget {
+            slice_target: "root.md".to_owned(),
+            markdown_heading: "root.md".to_owned(),
+            files_entry: "root.md".to_owned(),
+            was_explicit: true,
+        }]
+    );
+}
+
+#[test]
+fn multi_get_bare_collection_relative_target_lists_render_qmd_uri_headings() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/root.md",
+            "root.md",
+            "# Root\nroot line\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/nested/child.md",
+            "nested/child.md",
+            "# Child\nchild line\n",
+        ),
+    ];
+
+    let targets = resolve_multi_get_targets(
+        &documents,
+        &["nested/child.md".to_owned(), "root.md".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        targets,
+        vec![
+            ResolvedMultiGetTarget {
+                slice_target: "nested/child.md".to_owned(),
+                markdown_heading: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                files_entry: "qmd://sq-fixtures/nested/child.md".to_owned(),
+                was_explicit: true,
+            },
+            ResolvedMultiGetTarget {
+                slice_target: "root.md".to_owned(),
                 markdown_heading: "qmd://sq-fixtures/root.md".to_owned(),
                 files_entry: "qmd://sq-fixtures/root.md".to_owned(),
                 was_explicit: true,

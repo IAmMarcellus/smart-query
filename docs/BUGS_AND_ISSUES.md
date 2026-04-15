@@ -2,6 +2,18 @@
 
 ## Tracked issues
 
+- **Issue**: The broader generic `corpus-multi-get-paths` shard still lacked a named live-qmd bare collection-relative explicit-list contract for `multi-get --md`.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit generic path-format parity because `fixtures/corpus-multi-get-paths` had named live-qmd coverage for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md`, but not for a caller-ordered bare collection-relative explicit list like `nested/deeper/grandchild.md,root.md,nested/child.md`.
+  - **Evidence**: Resolved on 2026-04-15 at 20:59 UTC by adding `multi_get_bare_collection_relative_explicit_list_outputs_match_live_qmd_contracts` plus `multi_get_bare_collection_relative_explicit_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_bare_collection_relative_explicit_list_ -- --nocapture` successfully.
+  - **Status**: resolved
+  - **Next action**: keep the new broader generic bare-relative explicit-list guardrails green while moving the next `multi-get --md` review to another still-uncovered broader target shape or path format.
+
+- **Issue**: The richer blocky corpus still lacked a named live-qmd explicit qmd URI list whole-block contract for `multi-get --md`.
+  - **Impact**: The broader `multi-get --md` backlog could still over-credit richer whole-block parity because `fixtures/corpus-search-blocks` had the default `qmd://<collection>/*.md` output-format helper, but not a named exact raw-Markdown check for an explicit qmd URI list where block-heavy bodies are assembled in caller-specified order.
+  - **Evidence**: Resolved on 2026-04-15 at 20:17 UTC by adding `multi_get_blocky_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_blocky_ -- --nocapture` successfully. This closes the richer explicit-list sibling family for `blocky`, `listy`, `tabley`, `linky`, `sectiony`, `inliney`, and `footnotey`.
+  - **Status**: resolved
+  - **Next action**: keep the new richer-corpus explicit-list whole-block guardrail green while moving the next `multi-get --md` review to a freshly inventoried broader target-shape or path-format seam.
+
 - **Issue**: The richer inliney corpus still lacked a named live-qmd explicit qmd URI list whole-block contract for `multi-get --md`.
   - **Impact**: The broader `multi-get --md` backlog could still over-credit richer whole-block parity because `fixtures/corpus-search-inline` had the default `qmd://<collection>/*.md` output-format helper, but not a named exact raw-Markdown check for an explicit qmd URI list where inline-heavy blocks are assembled in caller-specified order.
   - **Evidence**: Resolved on 2026-04-15 at 20:05 UTC by adding `multi_get_inliney_explicit_qmd_list_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_inliney_ -- --nocapture` successfully. A same-pass inventory grep also confirmed named explicit raw-Markdown contracts for `listy`, `tabley`, `linky`, `sectiony`, `inliney`, and `footnotey`, while `blocky` still only showed `multi_get_blocky_corpus_outputs_match_live_qmd_contracts`.

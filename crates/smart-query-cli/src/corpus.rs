@@ -27,6 +27,26 @@ pub(crate) fn load_corpus(
     load_corpus_from(&cwd, args, inferred_collection)
 }
 
+pub(crate) fn infer_single_collection_name_for_corpus_root(
+    cwd: &Path,
+    args: &CorpusArgs,
+) -> Result<Option<String>, String> {
+    let resolved_corpus_root = resolve_record_path(cwd, &args.corpus_root);
+    let matching_names = CollectionRegistry::load(cwd)
+        .map_err(|error| error.to_string())?
+        .list()
+        .into_iter()
+        .filter_map(|record| {
+            (resolve_record_path(cwd, &record.root) == resolved_corpus_root).then_some(record.name)
+        })
+        .collect::<Vec<_>>();
+
+    match matching_names.as_slice() {
+        [name] => Ok(Some(name.clone())),
+        _ => Ok(None),
+    }
+}
+
 pub(crate) fn load_corpus_from(
     cwd: &Path,
     args: &CorpusArgs,

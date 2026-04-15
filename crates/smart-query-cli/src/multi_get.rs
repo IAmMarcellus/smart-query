@@ -62,12 +62,12 @@ pub(crate) fn plan_multi_get_targets(
 ) -> Result<ResolvedMultiGetPlan, String> {
     let mut resolved = Vec::new();
     let mut missing_explicit_targets = Vec::new();
-    let single_explicit_qmd_target = matches!(
+    let single_explicit_target = matches!(
         targets,
         [target]
             if ParsedTargetReference::parse(target)
                 .ok()
-                .is_some_and(|reference| !reference.is_glob() && reference.collection_name().is_some())
+                .is_some_and(|reference| !reference.is_glob())
     );
 
     for target in targets {
@@ -90,9 +90,14 @@ pub(crate) fn plan_multi_get_targets(
                 markdown_heading: render_explicit_markdown_heading(
                     &reference,
                     target,
-                    single_explicit_qmd_target,
+                    collection_name,
+                    single_explicit_target,
                 ),
-                files_entry: render_explicit_files_entry(&reference, single_explicit_qmd_target),
+                files_entry: render_explicit_files_entry(
+                    &reference,
+                    collection_name,
+                    single_explicit_target,
+                ),
                 was_explicit: true,
             });
             continue;
@@ -286,10 +291,15 @@ fn render_markdown_heading(
 fn render_explicit_markdown_heading(
     reference: &ParsedTargetReference,
     target: &str,
-    single_explicit_qmd_target: bool,
+    collection_name: Option<&str>,
+    single_explicit_target: bool,
 ) -> String {
-    if single_explicit_qmd_target && reference.collection_name().is_some() {
+    if single_explicit_target
+        && (reference.collection_name().is_some() || collection_name.is_some())
+    {
         reference.match_path().to_owned()
+    } else if let Some(collection) = reference.collection_name().or(collection_name) {
+        format!("qmd://{collection}/{}", reference.match_path())
     } else {
         target.to_owned()
     }
@@ -309,10 +319,11 @@ fn render_files_entry(
 
 fn render_explicit_files_entry(
     reference: &ParsedTargetReference,
-    single_explicit_qmd_target: bool,
+    collection_name: Option<&str>,
+    single_explicit_target: bool,
 ) -> String {
-    match reference.collection_name() {
-        Some(_) if single_explicit_qmd_target => reference.match_path().to_owned(),
+    match reference.collection_name().or(collection_name) {
+        Some(_) if single_explicit_target => reference.match_path().to_owned(),
         Some(collection) => format!("qmd://{collection}/{}", reference.match_path()),
         None => reference.match_path().to_owned(),
     }
