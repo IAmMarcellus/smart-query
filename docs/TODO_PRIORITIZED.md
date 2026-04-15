@@ -14,7 +14,8 @@
    - Treat that six-doc routed-query seam as closed on the checked host sample, not as an open backlog item.
 
 4. **Keep the broader persisted-`vsearch` slice honest without letting it crowd out higher-value parity work**
-   - Preserve `make test-vsearch-broader` and `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=3` as the maintained rerun paths.
+   - Preserve `make test-vsearch-broader` and `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5` as the maintained rerun paths.
+   - Treat the checked six-doc broader order/helper-family seam as green on the maintained host sample unless a new rerun reopens it.
    - Only make `vsearch` the next lane if it is the clearest still-open qmd-facing gap.
 
 5. **Keep the edited-tree verification story explicit and cheap**

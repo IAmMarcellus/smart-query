@@ -3,6 +3,14 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-15
+- Testing/review follow-up (10:23 UTC):
+  - Kept the slice narrow on the maintained broader persisted-`vsearch` seam because the current parity docs disagreed about whether the six-doc order/helper-family sample was still open.
+  - No runtime change was needed. This pass was a verification-and-doc-realignment run.
+  - Re-ran `make test-vsearch-broader`; it completed successfully and covered the maintained core helper expansion check, the smart-query-local broader ordering guardrails, the two live-qmd broader-corpus contracts, and focused `smart-query-core` plus `smart-query-cli` clippy.
+  - Re-ran `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5`; it completed successfully and showed smart-query default and `--all` both keeping `qmd://.../alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md`, while qmd default and `--all` kept that same order across all five reruns with `Searching 3 vector queries...` each time.
+  - Benchmark note: no persisted-`vsearch`-specific benchmark surfaced for this narrow slice, so this pass stayed on focused tests, clippy, and the maintained live-qmd probe instead of inventing a benchmark claim.
+  - Focused result: the checked broader persisted-`vsearch` order/helper-family seam remains green on the maintained host sample, so the real follow-up is to keep the probe path honest while shifting effort back to still-open routed/vector or `cleanup` work.
+
 - Testing/review follow-up (08:05 UTC):
   - Kept the slice narrow on the remaining broader routed pure-vector `query vec:` seam on the six-doc `fixtures/corpus-vsearch-query-shaped` corpus, then reviewed only the maintained probe path plus the adjacent routed-query live-qmd harness instead of reopening broader repo surfaces.
   - No safe contained runtime fix was obvious on this pass, so the result is stronger evidence and one new guardrail rather than behavior change.
