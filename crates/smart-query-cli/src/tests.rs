@@ -2806,8 +2806,8 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
     let default_expected = vec![
         "qmd://sq-fixtures/epsilon.md",
         "qmd://sq-fixtures/zeta.md",
-        "qmd://sq-fixtures/alpha.md",
         "qmd://sq-fixtures/beta.md",
+        "qmd://sq-fixtures/alpha.md",
         "qmd://sq-fixtures/delta.md",
         "qmd://sq-fixtures/gamma.md",
     ];

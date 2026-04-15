@@ -459,7 +459,11 @@ fn merge_vector_variant_hits(
             let sort_score = match merge_mode {
                 VectorVariantMergeMode::Standard => average_rank_score,
                 VectorVariantMergeMode::DefaultVsearch => {
-                    candidate.primary_raw_score + candidate.total_rank_score * 0.15
+                    let corroborating_rank_score =
+                        (candidate.total_rank_score - candidate.primary_rank_score).max(0.0);
+                    candidate.primary_raw_score
+                        + candidate.total_rank_score * 0.15
+                        + corroborating_rank_score * 0.08
                 }
             };
             QueryRoutedHit {

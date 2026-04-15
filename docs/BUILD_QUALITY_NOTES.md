@@ -17,7 +17,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - benchmark-backed performance claims
 - compatibility behavior covered by regression tests
 
-- Fresh 2026-04-15 04:13 UTC testing/review follow-through kept the persisted-`vsearch` quality story honest by staying on the same broader default-ordering slice and not landing another speculative runtime tweak.
+- Fresh 2026-04-15 04:34 UTC testing/review follow-through kept the persisted-`vsearch` quality story honest by staying on the same broader default-ordering slice and landing one contained, evidence-backed default-merge tweak instead of another broad helper or routing change.
 - The same pass reconfirmed the focused quality bars on that slice: the broader-corpus smart-query-local default/all guardrails, the live-qmd broader hit-set/default-window contracts, a fresh clean-harness manual qmd comparison, and focused `smart-query-core` plus `smart-query-cli` clippy all stayed green.
 - The remaining quality gap is narrower and more explicit again after that pass: on the checked six-doc broader corpus, smart-query default `vsearch` still keeps `epsilon, zeta, alpha, beta, delta, gamma`, while a fresh clean-harness live-qmd probe on this host announced `Searching 3 vector queries...` and kept `epsilon, zeta, beta, alpha, delta, gamma`, so the current concrete drift is down to `alpha` versus `beta` placement rather than the earlier broader host-order spread.
 - The next quality review should stay narrow on whether the default persisted-`vsearch` merge/ranking path needs a little more qmd-like corroboration to move `beta` ahead of `alpha` without reopening already-green routed-query seams, exhaustive `vsearch`, or helper-family wording.
