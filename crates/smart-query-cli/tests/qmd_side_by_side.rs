@@ -2740,7 +2740,7 @@ fn query_unbalanced_quote_rejects_like_live_qmd_key_contracts() -> Result<(), St
 }
 
 #[test]
-fn cleanup_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
+fn cleanup_help_surface_records_live_qmd_root_help_divergence() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
         return Ok(());
@@ -2750,12 +2750,18 @@ fn cleanup_help_surface_matches_live_qmd_contracts() -> Result<(), String> {
     let smart_query_output = run_smart_query(repo_root.as_path(), &["cleanup", "--help"])?;
     let qmd_output = run_qmd(repo_root.as_path(), &["cleanup", "--help"])?;
 
+    assert!(smart_query_output.contains("Repair or remove untrusted persisted embedding state"));
     assert!(
         smart_query_output.contains("Without this flag, cleanup only reports what it would change")
     );
     assert!(smart_query_output.contains("--apply"));
     assert!(smart_query_output.contains("--json"));
-    assert!(qmd_output.contains("qmd cleanup"));
+    assert!(!smart_query_output.contains("qmd <command> [options]"));
+
+    assert!(qmd_output.contains("qmd — Quick Markdown Search"));
+    assert!(qmd_output.contains("qmd <command> [options]"));
+    assert!(qmd_output.contains("qmd cleanup                   - Clear caches, vacuum DB"));
+    assert!(!qmd_output.contains("Without this flag, cleanup only reports what it would change"));
 
     Ok(())
 }

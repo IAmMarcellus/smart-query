@@ -1,6 +1,10 @@
 # Status - smart-query
 
 ## Current state
+- Fresh 2026-04-15 12:30 UTC testing/review kept the lane narrow on the next still-open qmd-facing cleanup help seam instead of reopening already-green query/embed help shims or broader routed/vector behavior.
+- Live help comparison now makes the cleanup gap explicit: `smart-query cleanup --help` is still command-specific (`Repair or remove untrusted persisted embedding state`, `--collection`, `--apply`, `--json`), while local `qmd cleanup --help` still prints the root help shell (`qmd — Quick Markdown Search`, `qmd <command> [options]`) and only advertises cleanup there as `qmd cleanup                   - Clear caches, vacuum DB`.
+- One small contained evidence fix landed in the same pass: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now records that reality with `cleanup_help_surface_records_live_qmd_root_help_divergence` instead of naming the check as if cleanup-help parity were already achieved.
+- Fresh focused verification for this cleanup-help slice is green on the edited tree: `cargo test -p smart-query-cli cleanup_help_describes_safe_contract -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_help_surface_records_live_qmd_root_help_divergence -- --nocapture`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`, `cargo fmt --all --check`, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed.
 - Fresh 2026-04-15 12:22 UTC follow-through closed one more narrow qmd-facing help/parser seam on `embed`: `crates/smart-query-cli/src/cli.rs` now accepts qmd's shared `--chunk-strategy <auto|regex>` flag on `EmbedArgs` as an explicit compatibility shim without changing the current deterministic embed runtime.
 - The new embed help/parser guardrails are green together: `embed_help_requires_registered_collection_and_omits_corpus_root`, `embed_cli_accepts_chunk_strategy_and_batch_memory_compatibility_flags`, and `embed_help_surface_matches_live_qmd_contracts` now lock the fresh `embed --chunk-strategy` surface beside the earlier batch-limit coverage.
 - Fresh focused verification for this embed help slice is green on the edited tree: `cargo fmt --all --check`, the two focused CLI/unit reruns, the live-qmd embed-help rerun, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed.
@@ -18,7 +22,7 @@
 - Fresh focused verification for the earlier query-help slice is still green on the edited tree: `cargo fmt --all --check`, `cargo test -p smart-query-cli query_help_describes_routed_retrieval_surface -- --nocapture`, `cargo test -p smart-query-cli query_cli_accepts_batch_memory_compatibility_flags -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side query_help_surface_matches_live_qmd_key_contracts -- --nocapture`, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed. The older `333`-test workspace checkpoint remains historical evidence only; it is not a fresh whole-tree rerun for the current larger test inventory.
 
 ## Current focus
-1. Choose the next still-open qmd-facing gap after the now-closed shared batch-limit and embed chunk-strategy shims, with the next likely small seam now shifting to another concrete cleanup/reporting edge or another still-open qmd-facing command contract.
+1. Decide the next move on the now-explicit cleanup help divergence, with the concrete open question being whether to emulate qmd's current root-help behavior for `cleanup --help` or keep smart-query's narrower command-specific help and document that non-parity deliberately.
 2. Keep the fresh embed chunk-strategy shim durable together with the shared batch-limit shim, the scoped cleanup ownership rule, the broader routed-query guardrails, and the broader persisted-`vsearch` slice via the maintained focused reruns and probes.
 3. Preserve parity-first sequencing: do not let benchmark noise, polish-only hardening, or backend shaping outrank still-open qmd CLI parity gaps.
 
@@ -26,9 +30,10 @@
 - No hard toolchain blocker is active.
 - The current `smart-query-cli` package inventory is larger than the older `212`-test checkpoint, with `160` CLI/unit/help tests plus `213` live-qmd side-by-side tests in the package, so focused reruns remain the default iteration path.
 - A fresh package-wide `cargo test -p smart-query-cli --quiet` result is still missing for this slice because the latest attempted rerun was killed externally before the live-qmd half finished.
+- Cleanup help parity is now an explicit open watch item, not a vague suspicion: local qmd still serves root help on `cleanup --help`, while smart-query serves narrow command help for the real embedding-state cleanup slice.
 - The runnable implementation is still narrower than qmd: no persistent postings index, no broad vector backend/model parity, no reranker-backed hybrid retrieval, and no qmd-like CLI `bench` surface even though the in-repo Criterion harness exists.
 - `embed`, `vsearch`, `query`, and `cleanup` are real on the current fixture and persisted-state slice and should stay described that way. The remaining gap is breadth, parity evidence, and backend sophistication, not missing top-level command wiring.
 - Benchmark watch items remain noisy rather than confirmed regressions. Use `make bench-watch` before treating them as tuning priorities.
 
 ## Next useful milestone
-Land one more narrow qmd-facing parity slice, most likely another cleanup/reporting edge or another still-open qmd-facing command contract, without regressing the shared batch-limit help surface, the new embed chunk-strategy help surface, the scoped cleanup ownership guardrail, the broader routed-query guardrails, or the broader persisted-`vsearch` probes.
+Resolve or deliberately codify the cleanup help contract, then land the next narrow qmd-facing parity slice without regressing the shared batch-limit help surface, the new embed chunk-strategy help surface, the scoped cleanup ownership guardrail, the broader routed-query guardrails, or the broader persisted-`vsearch` probes.

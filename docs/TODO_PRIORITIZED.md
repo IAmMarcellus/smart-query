@@ -2,8 +2,8 @@
 
 ## NOW
 1. **Choose the next still-open qmd-facing parity gap after the now-closed shared batch-limit and embed chunk-strategy help/parser shims**
-   - `smart-query query`, `search`, `vsearch`, and `embed` now all accept qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims, and `embed` now also accepts qmd's shared `--chunk-strategy <auto|regex>` surface beside the already-covered `query` help path.
-   - Prefer another still-open qmd-facing runtime/help gap or the next concrete `cleanup` safety/reporting edge before backend or library shaping.
+   - Fresh 2026-04-15 12:30 UTC live help verification says the next open gap is now specifically `cleanup --help`: `smart-query cleanup --help` stays command-specific, while local `qmd cleanup --help` still prints the root help shell and only lists cleanup there as `qmd cleanup                   - Clear caches, vacuum DB`.
+   - Decide whether to emulate qmd's current root-help behavior for drop-in CLI parity or keep smart-query's narrower cleanup help and document that non-parity explicitly.
    - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam, the newly green shared batch-limit help surface, the fresh embed chunk-strategy help surface, or the scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
 
 2. **Keep the new embed chunk-strategy help slice durable**
@@ -11,7 +11,7 @@
    - Treat this as a parser/help compatibility shim only: the current deterministic embed path still does not change behavior from `--chunk-strategy` yet.
 
 3. **Keep the new scoped `cleanup` ownership slice durable**
-   - Maintain `cleanup_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference`, its apply twin, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture` as the cheap ownership reruns.
+   - Maintain `cleanup_scoped_to_collection_removes_noncanonical_owned_state_even_when_other_collection_has_broken_reference`, its apply twin, `cleanup_help_describes_safe_contract`, `cleanup_help_surface_records_live_qmd_root_help_divergence`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture` as the cheap reruns for the current cleanup surface.
    - The scoped rule is now: block only files that are the canonical state path for another collection, not every file another collection merely references.
 
 4. **Keep the newly matched broader routed pure-`vec:` slice durable**

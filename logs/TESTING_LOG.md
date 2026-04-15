@@ -3,6 +3,14 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-15
+- Testing/review follow-up (12:30 UTC):
+  - Kept the slice narrow on the next still-open qmd-facing cleanup help contract instead of reopening already-green embed/query help shims or broader routed/vector behavior.
+  - Live help capture made the unchecked item explicit: `smart-query cleanup --help` stayed command-specific with `Repair or remove untrusted persisted embedding state`, `--collection`, `--apply`, and `--json`, while local `qmd cleanup --help` still printed the root help shell (`qmd — Quick Markdown Search`, `qmd <command> [options]`) and only listed cleanup there as `qmd cleanup                   - Clear caches, vacuum DB`.
+  - Landed one small contained evidence fix instead of a risky runtime change: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now renames the cleanup help check to `cleanup_help_surface_records_live_qmd_root_help_divergence` and locks the observed root-help versus command-help difference directly.
+  - Re-ran `cargo test -p smart-query-cli cleanup_help_describes_safe_contract -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_help_surface_records_live_qmd_root_help_divergence -- --nocapture`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`, `cargo fmt --all --check`, and `cargo clippy -p smart-query-cli --tests -- -D warnings`; all completed successfully.
+  - Benchmark note: no cleanup-help-specific benchmark exists under the current in-repo benchmark surface, so this pass stayed on focused tests, live help capture, and clippy instead of inventing a benchmark claim.
+  - Focused result: cleanup help parity is still open, but it is now explicit and evidence-backed rather than implied by a misleading test name.
+
 - Testing/review follow-up (10:23 UTC):
   - Kept the slice narrow on the maintained broader persisted-`vsearch` seam because the current parity docs disagreed about whether the six-doc order/helper-family sample was still open.
   - No runtime change was needed. This pass was a verification-and-doc-realignment run.
