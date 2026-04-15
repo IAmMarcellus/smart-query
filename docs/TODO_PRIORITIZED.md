@@ -1,8 +1,9 @@
 # Prioritized TODO
 
 ## NOW
-1. **Choose the next still-open qmd-facing parity gap after the fresh scoped-`cleanup` ownership fix**
-   - Prefer another routed/vector breadth decision or the next concrete `cleanup` safety/reporting edge before backend or library shaping.
+1. **Choose the next still-open qmd-facing parity gap after the fresh query front-door batch-limit shim**
+   - `smart-query query` now accepts qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims, so the next narrow seam is likely either the same batch-limit help/parser surface on `search` / `vsearch` / `embed` or the next concrete `cleanup` safety/reporting edge.
+   - Prefer that remaining help-surface breadth or another concrete cleanup/reporting edge before backend or library shaping.
    - Do not reopen the now-green broader six-doc routed pure-`vec:` order/close-score seam or the newly green scoped noncanonical-owned-state cleanup guardrail unless a new regression appears.
 
 2. **Keep the new scoped `cleanup` ownership slice durable**
@@ -19,7 +20,7 @@
    - Only make `vsearch` the next lane if it is the clearest still-open qmd-facing gap.
 
 5. **Keep the edited-tree verification story explicit and cheap**
-   - Use focused reruns, shardable `make test-qmd*`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, and `cargo test -p smart-query-cli --quiet` as the default edited-tree checks.
+   - Use focused reruns, shardable `make test-qmd*`, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, targeted query/help checks, and `cargo test -p smart-query-cli --quiet` as the default edited-tree checks.
    - Treat the last fully rerun `333`-test workspace baseline as the expensive gate; the current cheap package-level check is `212` passing tests inside `smart-query-cli`.
 
 ## NEXT

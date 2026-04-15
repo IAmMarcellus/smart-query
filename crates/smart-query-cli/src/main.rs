@@ -30,7 +30,7 @@ mod search;
 mod status;
 
 use cleanup::run_cleanup;
-use cli::{Cli, Commands, MultiGetArgs, MultiGetOutputFormat, SearchArgs, VsearchArgs};
+use cli::{Cli, Commands, MultiGetArgs, MultiGetOutputFormat, QueryArgs, SearchArgs, VsearchArgs};
 use collection::{run_collection, run_update};
 use corpus::{load_corpus, load_corpus_from, resolve_record_path};
 use embed::run_embed;
@@ -74,8 +74,8 @@ fn run(command: Commands) -> Result<(), String> {
     }
 }
 
-fn run_query(args: SearchArgs) -> Result<(), String> {
-    run_search_mode(args, SearchMode::Query)
+fn run_query(args: QueryArgs) -> Result<(), String> {
+    run_search_mode(args.into_search_args(), SearchMode::Query)
 }
 
 fn run_search(args: SearchArgs) -> Result<(), String> {

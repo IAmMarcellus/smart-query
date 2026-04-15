@@ -1,3 +1,4 @@
+use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -45,7 +46,7 @@ pub(crate) struct Cli {
 #[derive(Debug, Subcommand)]
 pub(crate) enum Commands {
     /// Front-door query surface. Uses lexical retrieval everywhere and merges in current persisted vector hits for one registered collection when available.
-    Query(SearchArgs),
+    Query(QueryArgs),
     /// Full-text lexical search on the current qmd-compatible subset.
     Search(SearchArgs),
     /// Persisted-state vector search for one registered collection.
@@ -69,6 +70,22 @@ pub(crate) enum Commands {
     Embed(EmbedArgs),
     /// Repair or remove untrusted persisted embedding state.
     Cleanup(CleanupArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct QueryArgs {
+    #[command(flatten)]
+    pub(crate) search: SearchArgs,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch doc cap on the query front door. Accepted now, but the current routed query path does not batch embedding work from this flag yet."
+    )]
+    pub(crate) max_docs_per_batch: Option<usize>,
+    #[arg(
+        long,
+        help = "Compatibility shim for qmd's embedding batch UTF-8 MB cap on the query front door. Accepted now, but the current routed query path does not batch embedding work from this flag yet."
+    )]
+    pub(crate) max_batch_mb: Option<usize>,
 }
 
 #[derive(Debug, Args)]
@@ -323,6 +340,26 @@ impl SearchArgs {
                 },
             )
         }
+    }
+}
+
+impl QueryArgs {
+    pub(crate) fn into_search_args(self) -> SearchArgs {
+        self.search
+    }
+}
+
+impl Deref for QueryArgs {
+    type Target = SearchArgs;
+
+    fn deref(&self) -> &Self::Target {
+        &self.search
+    }
+}
+
+impl DerefMut for QueryArgs {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.search
     }
 }
 

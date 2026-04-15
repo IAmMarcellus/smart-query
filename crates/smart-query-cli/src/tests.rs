@@ -12,7 +12,6 @@ use smart_query_core::{
     SearchMode, SourceRange, TextDocument, embed_collection, expand_vector_query_variants,
 };
 
-use super::SearchArgs;
 use super::VsearchArgs;
 use super::cli::{
     ChunkStrategy, Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT,
@@ -41,6 +40,7 @@ use super::status::{
     build_status_collection, build_status_registry, collection_freshness_status,
     render_status_output,
 };
+use super::{QueryArgs, SearchArgs};
 use super::{
     SearchHitOutput, merge_query_hits, render_search_mode_from, render_vsearch_from,
     vsearch_query_variants_for_execution,
@@ -75,7 +75,35 @@ fn query_help_describes_routed_retrieval_surface() {
     assert!(help.contains("merges in current persisted vector hits"));
     assert!(help.contains("--collection <COLLECTION>"));
     assert!(help.contains("--chunk-strategy <CHUNK_STRATEGY>"));
+    assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
+    assert!(help.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(help.contains("keep the merged rank score without the routed source bonus"));
+}
+
+#[test]
+fn query_cli_accepts_batch_memory_compatibility_flags() {
+    let cli = Cli::try_parse_from([
+        "smart-query",
+        "query",
+        "trustworthy retrieval",
+        "--max-docs-per-batch",
+        "25",
+        "--max-batch-mb",
+        "64",
+    ])
+    .expect("query batch compatibility flags should parse");
+
+    let Commands::Query(QueryArgs {
+        max_docs_per_batch,
+        max_batch_mb,
+        ..
+    }) = cli.command
+    else {
+        panic!("expected query command");
+    };
+
+    assert_eq!(max_docs_per_batch, Some(25));
+    assert_eq!(max_batch_mb, Some(64));
 }
 
 #[test]

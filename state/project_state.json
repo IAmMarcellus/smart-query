@@ -1,14 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "cleanup-scoped-owned-noncanonical-state-guardrail-green",
+  "currentStage": "query-batch-limit-help-shim-green",
   "currentFocus": [
+    "Keep the fresh query front-door batch-limit shim honest now that `smart-query query` accepts qmd's `--max-docs-per-batch` and `--max-batch-mb` flags without widening routed retrieval behavior.",
     "Keep the fresh scoped `cleanup` ownership slice honest now that scoped cleanup blocks only canonical state paths for other collections and no longer lets a broken cross-collection summary shield a noncanonical state file still owned by the scoped collection.",
     "Keep the routed-`query` baseline honest now that the broader six-doc pure `vec:` seam, the earlier synthetic three-doc `gamma.md` tail seam, and the broader six-hit routed-query set are all green against live qmd on the checked host sample.",
     "Broader persisted `vsearch` still keeps one shared default/`--all` order `alpha, epsilon, zeta, beta, delta, gamma` on the six-doc `fixtures/corpus-vsearch-query-shaped` corpus, and the maintained `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5` rerun still matches live qmd on the checked sample with `Searching 3 vector queries...` on each qmd rerun.",
-    "Keep the sanctioned guardrails explicit: `cargo test -p smart-query-cli cleanup_ -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`, `make test-vsearch-broader`, `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5`, `make probe-query-broader-order`, shardable `make test-qmd*`, and focused `cargo test -p smart-query-cli --quiet` reruns remain the cheap iteration path while the next narrow parity review shifts to the next still-open routed/vector or cleanup/reporting seam."
+    "Keep the sanctioned guardrails explicit: targeted query/help checks, `cargo test -p smart-query-cli cleanup_ -- --nocapture`, `cargo test -p smart-query-cli --test qmd_side_by_side cleanup_ -- --nocapture`, `make test-vsearch-broader`, `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5`, `make probe-query-broader-order`, shardable `make test-qmd*`, and focused `cargo test -p smart-query-cli --quiet` reruns remain the cheap iteration path while the next narrow parity review shifts to the next still-open qmd-facing help-surface or cleanup/reporting seam."
   ],
-  "nextPriority": "Choose and attack the next still-open parity gap after the now-green scoped noncanonical-owned-state cleanup slice and the already matched broader pure-`vec:` routed-query order/score slice, with the next likely entry point being another cleanup/reporting edge or a richer routed/vector breadth decision that is still narrower than the broader architecture work.",
+  "nextPriority": "Choose and attack the next still-open parity gap after the now-green query front-door batch-limit shim, the scoped noncanonical-owned-state cleanup slice, and the already matched broader pure-`vec:` routed-query order/score slice, with the next likely entry point being the same batch-limit help surface on sibling qmd-facing commands or another cleanup/reporting edge that is still narrower than the broader architecture work.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -17,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "cleanup-scoped-owned-noncanonical-state-guardrail-green",
-      "lastRunAt": "2026-04-15T10:20:00Z",
-      "currentObjective": "Keep the new scoped cleanup ownership guardrail green, preserve the matched broader routed-query and broader persisted-vsearch slices, and shift the next parity review away from already closed seams."
+      "status": "query-batch-limit-help-shim-green",
+      "lastRunAt": "2026-04-15T10:54:00Z",
+      "currentObjective": "Keep the new query batch-limit shim green, preserve the matched scoped cleanup, broader routed-query, and broader persisted-vsearch slices, and shift the next parity review away from already closed seams."
     },
     "memoryManagement": {
-      "status": "cleanup-scoped-owned-noncanonical-state-guardrail-green",
-      "lastRunAt": "2026-04-15T10:20:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 10:20 UTC scoped cleanup ownership follow-through plus the still-matched routed-query and broader persisted-vsearch probes."
+      "status": "query-batch-limit-help-shim-green",
+      "lastRunAt": "2026-04-15T10:54:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 10:54 UTC query batch-limit help follow-through plus the still-matched scoped cleanup, routed-query, and broader persisted-vsearch probes."
     },
     "testingReview": {
-      "status": "cleanup-scoped-owned-noncanonical-state-guardrail-green",
-      "lastRunAt": "2026-04-15T10:23:00Z",
-      "currentObjective": "The latest focused verification kept the broader persisted-vsearch shard and five-run live-qmd probe green while preserving the broader routed-query and scoped cleanup guardrails."
+      "status": "query-batch-limit-help-shim-green",
+      "lastRunAt": "2026-04-15T10:54:00Z",
+      "currentObjective": "The latest focused verification kept the new query batch-limit help slice green while preserving the broader routed-query, broader persisted-vsearch, and scoped cleanup guardrails."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-real-cleanup-surface-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-broader-query-order-and-close-scores-matched-and-scoped-cleanup-owned-state-guardrail-green",
-    "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. The current fully rerun workspace baseline remains green at 333 tests overall (`116 + 174 + 43`). Fresh 2026-04-15 10:20 UTC follow-through refined `crates/smart-query-cli/src/cleanup.rs` so collection-scoped cleanup now treats only canonical state paths for other collections as out of scope, and `classify_unreferenced_state(...)` now preserves scoped ownership for a noncanonical state file even when another collection has a broken summary pointing at it. The new dry-run and apply regressions for `state/embeddings/alpha-owned-alt.json` are green beside the earlier canonical-state cleanup protections. Fresh 2026-04-15 10:23 UTC verification then rechecked the maintained broader persisted-`vsearch` slice with `make test-vsearch-broader` plus `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5`; smart-query and live qmd both kept `alpha, epsilon, zeta, beta, delta, gamma` on default and `--all` across five qmd reruns, with qmd announcing `Searching 3 vector queries...` each time. The broader routed-query guardrails are still green together on `fixtures/corpus-vsearch-query-shaped`, the maintained `make probe-query-broader-order QUERY_BROADER_PROBE_RUNS=2` rerun still matches live qmd on both default and `--all`, and the latest cheap edited-tree package rerun is green at 212 tests inside `smart-query-cli`."
+    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-query-batch-limit-help-shim-green-real-cleanup-surface-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-broader-query-order-and-close-scores-matched-and-scoped-cleanup-owned-state-guardrail-green",
+    "notes": "smart-query now has runnable `query`, `search`, `vsearch`, `get`, `multi-get`, registry-backed collection lifecycle commands, `ls`, `status`, `update`, a persisted deterministic `embed` slice, and a real `cleanup` surface. The current fully rerun workspace baseline remains green at 333 tests overall (`116 + 174 + 43`). Fresh 2026-04-15 10:54 UTC follow-through wrapped `query` in `QueryArgs` so `smart-query query` now accepts qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit parser/help compatibility shims, and the focused unit/help plus live-qmd query-help reruns all stayed green beside `cargo fmt --all --check` and `cargo clippy -p smart-query-cli --tests -- -D warnings`. Fresh 2026-04-15 10:20 UTC follow-through also refined `crates/smart-query-cli/src/cleanup.rs` so collection-scoped cleanup now treats only canonical state paths for other collections as out of scope, and `classify_unreferenced_state(...)` now preserves scoped ownership for a noncanonical state file even when another collection has a broken summary pointing at it. The new dry-run and apply regressions for `state/embeddings/alpha-owned-alt.json` are green beside the earlier canonical-state cleanup protections. Fresh 2026-04-15 10:23 UTC verification then rechecked the maintained broader persisted-`vsearch` slice with `make test-vsearch-broader` plus `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5`; smart-query and live qmd both kept `alpha, epsilon, zeta, beta, delta, gamma` on default and `--all` across five qmd reruns, with qmd announcing `Searching 3 vector queries...` each time. The broader routed-query guardrails are still green together on `fixtures/corpus-vsearch-query-shaped`, the maintained `make probe-query-broader-order QUERY_BROADER_PROBE_RUNS=2` rerun still matches live qmd on both default and `--all`, and the last cheap package rerun remains green at 212 tests inside `smart-query-cli`."
   },
-  "lastUpdated": "2026-04-15T10:23:00Z"
+  "lastUpdated": "2026-04-15T10:54:00Z"
 }

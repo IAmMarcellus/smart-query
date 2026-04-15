@@ -8,6 +8,10 @@ Legend:
 - [ ] not implemented yet
 
 ## Evidence gathered on 2026-04-15
+- Fresh 2026-04-15 10:54 UTC builder follow-through closed one smaller qmd-facing query help/parser seam without widening retrieval behavior: `crates/smart-query-cli/src/cli.rs` now wraps `query` in `QueryArgs`, so `smart-query query` accepts qmd's `--max-docs-per-batch` and `--max-batch-mb` flags as explicit compatibility shims.
+- The same 10:54 UTC pass widened durable help-surface evidence instead of leaving it as a manual help capture: `crates/smart-query-cli/src/tests.rs` now strengthens `query_help_describes_routed_retrieval_surface` and adds `query_cli_accepts_batch_memory_compatibility_flags`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now requires those same flags in `query_help_surface_matches_live_qmd_key_contracts` beside the earlier `--chunk-strategy` query shim.
+- Fresh focused verification is green on that slice: `cargo fmt --all --check`, the two focused unit/help checks, the live-qmd query-help contract rerun, and `cargo clippy -p smart-query-cli --tests -- -D warnings` all passed.
+- That means the query front-door batch-limit help seam should now stay treated as green, and the next parity choice should move to another still-open qmd-facing help-surface breadth or cleanup/reporting slice instead of reopening this parser edge.
 - Fresh 2026-04-15 10:23 UTC testing/review follow-through kept the slice narrow on the maintained broader persisted-`vsearch` seam because the current docs had drifted into disagreement about whether that six-doc order was still open.
 - Re-ran `make test-vsearch-broader` plus `make probe-vsearch-broader-order VSEARCH_BROADER_PROBE_RUNS=5`; both completed successfully on the edited tree.
 - The maintained five-run broader persisted-`vsearch` probe matched live qmd exactly on this host sample instead of reproducing the older drift note: smart-query default and `--all` both kept `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md`, and qmd default and `--all` kept that same order across all five reruns while announcing `Searching 3 vector queries...` each time.
