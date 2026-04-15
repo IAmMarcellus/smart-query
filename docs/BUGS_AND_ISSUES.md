@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: Dedicated live-qmd raw-Markdown evidence for `smart-query multi-get --md qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` on the path-block corpus was still missing.
+  - **Impact**: The broader `multi-get --md` parity lane could still over-credit the path-block shard because skip/truncation behavior was already locked, but the exact whole-block Markdown contracts for its two main wildcard target shapes were not yet named and checked directly against live qmd.
+  - **Evidence**: Resolved on 2026-04-15 at 16:45 UTC by adding `multi_get_path_blocky_segment_glob_raw_markdown_matches_live_qmd_contracts` plus `multi_get_path_blocky_single_wildcard_directory_glob_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, which lock exact `--md` output for `qmd://<collection>/nested/*.md` and `qmd://<collection>/*/*.md` against live qmd on `fixtures/corpus-multi-get-path-blocks`. Fresh verification stayed green with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_path_blocky_ -- --nocapture`.
+  - **Status**: resolved
+  - **Next action**: keep the new path-block raw-Markdown contracts green while moving the next `multi-get --md` review to another corpus or another uncovered exact whole-block target shape.
+
 - **Issue**: Dedicated live-qmd raw-Markdown evidence for `smart-query multi-get --md qmd://<collection>/nested/*.md` on the pathy corpus was still missing.
   - **Impact**: The broader `multi-get --md` parity lane could look more complete than it really was because the pathy segment-glob target shape had only been covered indirectly through broader helpers rather than by its own named exact raw-Markdown contract.
   - **Evidence**: Resolved on 2026-04-15 at 16:20 UTC by adding `multi_get_pathy_segment_glob_raw_markdown_matches_live_qmd_contracts` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, which locks exact `--md` output for `qmd://<collection>/nested/*.md` against live qmd on `fixtures/corpus-search-paths`. Fresh verification stayed green with `cargo fmt --all && cargo test -p smart-query-cli --test qmd_side_by_side multi_get_pathy_segment_glob_raw_markdown_matches_live_qmd_contracts -- --nocapture`, and the broader pathy shard also stayed green with `cargo test -p smart-query-cli --test qmd_side_by_side multi_get_pathy_ -- --nocapture`.
