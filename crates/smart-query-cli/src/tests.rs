@@ -2652,8 +2652,10 @@ fn vsearch_default_variant_selection_stays_split_from_routed_query_breadth() {
         vsearch_query_variants_for_execution("trustworthy retrieval", false, 6),
         vec![
             "trustworthy retrieval".to_owned(),
-            "definition of trustworthy in the context of ai".to_owned(),
-            "Understanding trustworthy retrieval is essential for modern development".to_owned(),
+            "definition of trustworthy retrieval and its significance".to_owned(),
+            "importance of reliability in data retrieval processes".to_owned(),
+            "The topic of trustworthy retrieval covers definition of trustworthy retrieval and its significance"
+                .to_owned(),
         ]
     );
     assert_eq!(

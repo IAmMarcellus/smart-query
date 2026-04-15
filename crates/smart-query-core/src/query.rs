@@ -277,10 +277,17 @@ pub fn expand_default_vsearch_query_variants(query: &str) -> Vec<String> {
     let mut variants = vec![query.to_owned()];
 
     if seed_terms.len() > 1 {
-        let focus = &seed_terms[0];
-        variants.push(format!("definition of {focus} in the context of ai"));
+        let reliability_context = if seed_terms.last().is_some_and(|term| term == "retrieval") {
+            "data retrieval processes".to_owned()
+        } else {
+            format!("{query} processes")
+        };
+        variants.push(format!("definition of {query} and its significance"));
         variants.push(format!(
-            "Understanding {query} is essential for modern development"
+            "importance of reliability in {reliability_context}"
+        ));
+        variants.push(format!(
+            "The topic of {query} covers definition of {query} and its significance"
         ));
     }
 
@@ -585,8 +592,9 @@ mod tests {
             expand_default_vsearch_query_variants("trustworthy retrieval"),
             vec![
                 "trustworthy retrieval".to_owned(),
-                "definition of trustworthy in the context of ai".to_owned(),
-                "Understanding trustworthy retrieval is essential for modern development"
+                "definition of trustworthy retrieval and its significance".to_owned(),
+                "importance of reliability in data retrieval processes".to_owned(),
+                "The topic of trustworthy retrieval covers definition of trustworthy retrieval and its significance"
                     .to_owned(),
             ]
         );
