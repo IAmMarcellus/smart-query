@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-hyde-led-mixed-full-contract-guarded",
+  "currentStage": "query-vec-primary-mixed-broader-score-shape-open",
   "currentFocus": [
-    "Keep the active parity lane on the newly matched hyde-led mixed routed-query full-contract slice: the maintained `query $'hyde: cargo\\nvec: trustworthy retrieval' --collection <tmp> --json` harness must keep qmd's matched secondary line block, `0.56` secondary score, and heading-led primary snippet anchor.",
-    "Shift the next parity-first review to the next still-open routed-query ordering or score-shape seam, starting with `vec: trustworthy retrieval\\nhyde: cargo` and `hyde: retrieval\\nhyde: cargo`, instead of reopening the now-closed hyde-led mixed slice.",
+    "Close the broader vec-primary mixed routed-query score-shape seam on the maintained six-doc query-shaped corpus: `query $'vec: trustworthy retrieval\\nhyde: cargo' --collection <tmp> --json` already matches local qmd on order, but it still drifts on the middle score curve (`0.55/0.50` versus `0.56/0.44`).",
+    "Keep the newly matched hyde-led mixed routed-query full contract durable: the maintained `hyde: cargo` plus `vec: trustworthy retrieval` harness must keep qmd's matched secondary line block, `0.56` secondary score, and heading-led primary snippet anchor.",
+    "After the broader vec+hyde score curve is resolved or explicitly documented, shift the next parity-first review to `hyde: retrieval\\nhyde: cargo` instead of reopening the now-closed hyde-led mixed slice.",
     "Preserve the earlier broader pure-`vec:` default-rerank and `--no-rerank` slices, the broader lexical-dropout `--no-rerank` slice, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the parser/runtime tolerance fixes, and the small-corpus `query expand:` runtime fix so this latest hyde-led closure stays layered on top of already guarded adjacent contracts.",
-    "Keep the already green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership rule, broader routed pure-`vec:` probe-matched slice, broader persisted-`vsearch` probe-matched slice, and refreshed `multi-get --md` evidence honest while query parity remains the live backlog head.",
     "Keep the current edited-tree verification story explicit and cheap by preferring focused routed-query/runtime/help shards until a wider runtime change justifies another full package rerun."
   ],
-  "nextPriority": "Use the newly closed hyde-led mixed two-doc harness as a maintained guardrail, then return to the next still-open qmd-facing routed-query ordering, score-shape, or help-surface slice beyond the now-guarded broader pure-`vec:` default and `--no-rerank` slices, the parser-tolerance edges, the `query --help` shell-overview and detailed-syntax surfaces, and the small-corpus `query expand:` contract.",
+  "nextPriority": "Use the newly closed hyde-led mixed two-doc harness as a maintained guardrail, then close the now-explicit broader vec-primary mixed score-shape seam on the six-doc query-shaped corpus before moving to `hyde: retrieval\\nhyde: cargo` or another routed-query/help slice beyond the now-guarded broader pure-`vec:` default and `--no-rerank` slices, the parser-tolerance edges, the `query --help` shell-overview and detailed-syntax surfaces, and the small-corpus `query expand:` contract.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-hyde-led-mixed-full-contract-guarded",
-      "lastRunAt": "2026-04-16T20:31:00Z",
-      "currentObjective": "Keep the newly matched hyde-led mixed full-contract harness honest, then inventory the next still-open routed-query ordering or score-shape seam without regressing the earlier broader pure-`vec:`, parser-tolerance, help, and small-corpus expand guardrails."
+      "status": "query-vec-primary-mixed-broader-score-shape-open",
+      "lastRunAt": "2026-04-16T20:53:00Z",
+      "currentObjective": "Close the broader vec-primary mixed routed-query score-shape seam on the maintained six-doc corpus without regressing the newly matched hyde-led two-doc harness or the earlier broader pure-`vec:`, parser-tolerance, help, and small-corpus expand guardrails."
     },
     "memoryManagement": {
-      "status": "query-hyde-led-mixed-full-contract-guarded",
-      "lastRunAt": "2026-04-16T20:31:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 20:31 UTC hyde-led mixed full-contract closure while preserving the earlier broader pure-`vec:`, parser-tolerance, help, and small-corpus expand guardrails."
+      "status": "query-vec-primary-mixed-broader-score-shape-open",
+      "lastRunAt": "2026-04-16T20:53:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 20:53 UTC broader vec-primary mixed score-drift inventory while preserving the 20:31 UTC hyde-led mixed closure and the earlier broader pure-`vec:`, parser-tolerance, help, and small-corpus expand guardrails."
     },
     "testingReview": {
-      "status": "query-hyde-led-mixed-full-contract-guarded",
-      "lastRunAt": "2026-04-16T20:31:00Z",
-      "currentObjective": "The latest focused verification closed the hyde-led mixed routed-query full contract on the maintained two-doc harness, leaving the next inventory step on another routed-query ordering or score-shape seam."
+      "status": "query-vec-primary-mixed-broader-score-shape-open",
+      "lastRunAt": "2026-04-16T20:53:00Z",
+      "currentObjective": "The latest focused verification kept the vec-primary mixed routed-query order green against live qmd on the maintained six-doc corpus while making the remaining exact score-shape drift explicit."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-16 20:31 UTC builder follow-through closed the remaining hyde-led mixed routed-query seam without widening retrieval breadth: on the maintained two-doc harness corpus, `query $'hyde: cargo\\nvec: trustworthy retrieval' --collection <tmp> --json` now matches live qmd on the matched secondary `trustworthy retrieval` line block, the secondary explicit-`vec:` score (`0.56`), and the heading-led primary cargo-hit snippet anchor. `crates/smart-query-core/src/query.rs` now records the narrow `hyde_primary_then_vec_mixed` routing shape, `crates/smart-query-cli/src/main.rs` now uses that hint to normalize hyde-primary hits back to document start and render the qmd-like mixed hyde+vec score curve, `crates/smart-query-cli/src/tests.rs` strengthens `query_typed_hyde_then_vec_preserves_secondary_matched_line`, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` strengthens `query_typed_hyde_then_vec_document_preserves_secondary_hit_contract_like_live_qmd`. The recommended next move is to keep this two-doc hyde-led harness as a maintained guardrail and inventory the next still-open routed-query ordering or score-shape seam instead of reopening this one."
+    "notes": "Fresh 2026-04-16 20:53 UTC testing/review inventory kept the active parity lane narrow on the first post-hyde-led routed-query candidate: on the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus, `query $'vec: trustworthy retrieval\\nhyde: cargo' --collection <tmp> --json` already matches live qmd on hit order but still misses exact broader score parity. smart-query currently renders `0.93, 0.55, 0.50, 0.43, 0.41, 0.30`, while local qmd renders `0.93, 0.56, 0.44, 0.43, 0.41, 0.30`, so the active routed-query gap is now the broader vec-primary mixed score curve rather than the earlier hyde-led mixed two-doc harness. The 2026-04-16 20:31 UTC hyde-led mixed closure still stands: `crates/smart-query-core/src/query.rs` records the narrow `hyde_primary_then_vec_mixed` routing shape, `crates/smart-query-cli/src/main.rs` uses it to normalize hyde-primary hits back to document start and render qmd-like mixed hyde+vec scores on that two-doc slice, and the strengthened local plus live-qmd guards keep the matched secondary line block, the `0.56` secondary score, and the heading-led primary snippet anchor durable."
   },
-  "lastUpdated": "2026-04-16T20:31:00Z"
+  "lastUpdated": "2026-04-16T20:53:00Z"
 }

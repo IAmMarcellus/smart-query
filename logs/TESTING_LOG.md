@@ -3,6 +3,13 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-16
+- Testing/review follow-up (20:53 UTC):
+  - Kept the slice narrow on the first post-hyde-led routed-query candidate instead of reopening the now-closed `hyde: cargo\nvec: trustworthy retrieval` harness or unrelated `multi-get --md` work.
+  - Compared smart-query against local qmd only on `query $'vec: trustworthy retrieval\nhyde: cargo' --collection <tmp> --json` over the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus and made the exact remaining gap explicit: both tools now keep `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md`, but smart-query renders `0.93, 0.55, 0.50, 0.43, 0.41, 0.30` where qmd renders `0.93, 0.56, 0.44, 0.43, 0.41, 0.30`.
+  - Re-ran `cargo test -q -p smart-query-cli query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores && cargo test -q -p smart-query-cli query_typed_vec_and_hyde_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_close_scores && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_vec_and_hyde_document_matches_live_qmd_key_contracts -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_vec_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_order_and_close_scores -- --nocapture`; it completed successfully.
+  - No safe contained runtime fix was landed on this pass because the next responsible step is to inspect the broader vec-primary mixed score-shaping heuristic before tightening the existing live-qmd guard beyond its current exact-order-plus-`<= 0.06` drift allowance.
+  - Benchmark note: no slice-specific benchmark exists for this broader vec+hyde score-shape seam under the current in-repo benchmark surface, so this pass stayed on focused local and live-qmd checks instead of inventing a benchmark claim.
+
 - Testing/review follow-up (18:37 UTC):
   - Kept the slice narrow on the still-open broader pure `vec:` routed `query --no-rerank` seam instead of reopening the newly matched parser/runtime tolerance work, broader default pure-`vec:` slice, or unrelated `multi-get --md` families.
   - Direct live-qmd comparison made the exact mismatch explicit first on the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus: `smart-query query 'vec: trustworthy retrieval' --collection <tmp> --no-rerank --json` still kept `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md`, while local `qmd query` on the same slice kept `alpha.md, epsilon.md, zeta.md, beta.md, delta.md, gamma.md`; both used the same reciprocal final-rank score curve `1.0, 0.5, 0.33, 0.25, 0.2, 0.17`.
