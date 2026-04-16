@@ -4241,6 +4241,155 @@ fn query_typed_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_ord
 }
 
 #[test]
+fn query_typed_hyde_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "hyde: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus routed query hyde json should now match live qmd order on the maintained six-doc query-shaped corpus"
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus routed query hyde json should now match live qmd scores on the maintained six-doc query-shaped corpus"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_hyde_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "hyde: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus pure hyde routed query --no-rerank json should match live qmd order on the maintained six-doc query-shaped corpus"
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus pure hyde routed query --no-rerank json should match live qmd reciprocal final-rank score shape on the maintained six-doc query-shaped corpus"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_hyde_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "hyde: retrieval\nhyde: cargo";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus routed query hyde+hyde json should now match live qmd order on the maintained six-doc query-shaped corpus"
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus routed query hyde+hyde json should now match live qmd scores on the maintained six-doc query-shaped corpus"
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_when_lexical_branch_drops_out()
 -> Result<(), String> {
     if !qmd_available() {

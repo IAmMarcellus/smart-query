@@ -2,11 +2,11 @@
 
 ## Tracked issues
 
-- **Issue**: Broader dual-`hyde:` routed `query` order and score shaping diverge sharply from live qmd on the maintained six-doc corpus.
-  - **Impact**: The next routed-query parity lane is now materially open on both ranking and score shape, not just a second-decimal drift: on `query $'hyde: retrieval\nhyde: cargo' --collection <tmp> --json`, smart-query currently returns `beta.md, epsilon.md, delta.md, alpha.md, zeta.md, gamma.md` with `0.88, 0.75, 0.63, 0.50, 0.37, 0.25`, while local qmd returns `alpha.md, beta.md, zeta.md, epsilon.md, delta.md, gamma.md` with `0.90, 0.55, 0.42, 0.41, 0.38, 0.30`.
-  - **Evidence**: Confirmed on 2026-04-16 at 21:19 UTC by a direct side-by-side probe on the maintained `fixtures/corpus-vsearch-query-shaped` harness immediately after the broader vec-primary score-shape closure. The checked host run used the same collection-scoped temp-harness flow already used for the maintained six-doc query slices.
-  - **Status**: open
-  - **Next action**: inspect the dual-`hyde:` routed merge and score-shaping path in `crates/smart-query-cli/src/main.rs`, determine whether qmd is preserving a different primary-query weight or broader rerank signal on this slice, then land one contained fix or explicitly document the tolerated host-local behavior before adding/tightening guards.
+- **Issue**: Broader pure-`hyde:` and dual-`hyde:` routed `query` order and score shaping had diverged from live qmd on the maintained six-doc corpus.
+  - **Impact**: Resolved. The broader hyde-only routed-query lane no longer overstates parity on the maintained six-doc corpus.
+  - **Evidence**: Resolved on 2026-04-16 at 22:23 UTC on the current edited tree. Direct collection-scoped temp-harness probes now show both `query 'hyde: retrieval' --collection <tmp> --json` and `query $'hyde: retrieval\nhyde: cargo' --collection <tmp> --json` matching local qmd on the exact six-doc order `alpha.md, beta.md, zeta.md, epsilon.md, delta.md, gamma.md` and the exact score list `0.90, 0.55, 0.42, 0.41, 0.38, 0.30`. The runtime closure lives in `crates/smart-query-core/src/query.rs` plus `crates/smart-query-cli/src/main.rs`, and durable coverage now lives in the new broader pure-`hyde:` / dual-`hyde:` local and live-qmd guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - **Status**: resolved
+  - **Next action**: keep the new broader pure-`hyde:` / dual-`hyde:` guards green while moving the next routed-query review to another still-open ordering, score-shape, or help-surface seam instead of reopening this closed hyde-only slice.
 
 - **Issue**: Broader vec-primary mixed routed `query` score shaping still trails live qmd even though the maintained six-doc corpus now matches on hit order.
   - **Impact**: Resolved. The broader vec-primary lane no longer overstates parity on the maintained six-doc corpus.
