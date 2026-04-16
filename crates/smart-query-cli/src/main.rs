@@ -264,6 +264,11 @@ fn route_query_hits(
         vector_hits = prune_secondary_only_vector_tails(query_plan, vector_hits);
     }
 
+    if hyde_primary_then_vec_mixed_query(query_plan) {
+        vector_hits =
+            normalize_primary_routed_vector_hits_to_document_start(vector_hits, documents)?;
+    }
+
     if query_plan.is_structured && query_plan.lexical_query.is_some() {
         vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
@@ -543,6 +548,27 @@ fn normalize_routed_vector_hits_to_document_start(
         .collect()
 }
 
+fn normalize_primary_routed_vector_hits_to_document_start(
+    hits: Vec<RoutedVectorHit>,
+    documents: &[TextDocument],
+) -> Result<Vec<RoutedVectorHit>, String> {
+    let documents_by_path = documents_by_path(documents)?;
+    hits.into_iter()
+        .map(|hit| {
+            let hit = if hit.saw_primary {
+                RoutedVectorHit {
+                    hit: normalize_vector_hit_to_document_start(hit.hit, &documents_by_path)?,
+                    saw_primary: hit.saw_primary,
+                    structured_query_quality: hit.structured_query_quality,
+                }
+            } else {
+                hit
+            };
+            Ok(hit)
+        })
+        .collect()
+}
+
 fn annotate_structured_primary_multi_term_vector_quality(
     hits: Vec<RoutedVectorHit>,
     query: &str,
@@ -768,6 +794,7 @@ enum VectorVariantMergeMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum QueryDisplayScoreMode {
     Standard,
+    HydePrimaryThenVecMixed,
     StructuredVectorPrimaryMultiTerm,
 }
 
@@ -859,6 +886,7 @@ fn merge_query_hits_with_mode(
         )
     {
         apply_structured_primary_multi_term_vector_scores(&mut merged_hits);
+        merged_hits.sort_by(compare_query_hits);
     }
 
     merged_hits
@@ -1166,6 +1194,12 @@ fn routed_query_display_score(
         return sort_score;
     }
 
+    if matches!(score_mode, QueryDisplayScoreMode::HydePrimaryThenVecMixed)
+        && matches!(hit_source, HitSource::Vector)
+    {
+        return round_routed_query_score((sort_score * 0.64 + 0.24).min(1.0));
+    }
+
     if matches!(
         score_mode,
         QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
@@ -1181,7 +1215,9 @@ fn routed_query_display_score(
 fn routed_query_score_mode(
     query_plan: &smart_query_core::QueryRoutingPlan,
 ) -> QueryDisplayScoreMode {
-    if query_plan.is_structured
+    if hyde_primary_then_vec_mixed_query(query_plan) {
+        QueryDisplayScoreMode::HydePrimaryThenVecMixed
+    } else if query_plan.is_structured
         && query_plan.lexical_query.is_none()
         && primary_vector_query_is_multi_term(query_plan)
     {
@@ -1196,8 +1232,14 @@ fn pure_structured_primary_multi_term_vector_query(
 ) -> bool {
     query_plan.is_structured
         && query_plan.lexical_query.is_none()
-        && query_plan.vector_queries.len() == 1
         && primary_vector_query_is_multi_term(query_plan)
+}
+
+fn hyde_primary_then_vec_mixed_query(query_plan: &smart_query_core::QueryRoutingPlan) -> bool {
+    query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && query_plan.hyde_primary_then_vec_mixed
+        && !primary_vector_query_is_multi_term(query_plan)
 }
 
 fn primary_vector_query_is_multi_term(query_plan: &smart_query_core::QueryRoutingPlan) -> bool {

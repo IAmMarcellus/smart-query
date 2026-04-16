@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: query-pure-vec-no-rerank-parity-guarded
+- current_stage: query-hyde-led-mixed-full-contract-guarded
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -18,6 +18,7 @@
 - `smart-query cleanup --help` and `smart-query cleanup -h` should keep routing to rendered root help like the checked local qmd path, while direct cleanup help rendering remains the explicit safety/documentation contract.
 - Live qmd's routed-query runtime is looser than the documented grammar on the checked host: `expand:/intent:/lex:/vec:/hyde:` prefixes are accepted case-insensitively, one `intent:` line may appear after typed lines, and `expand:   ` is rejected as an invalid empty explicit expand query.
 - The broader six-doc pure-`vec:` routed `query` seam on `fixtures/corpus-vsearch-query-shaped` is now matched on both default rerank and `--no-rerank` order plus the observed reciprocal final-rank score curve on the checked host sample.
+- Live qmd treats hyde-led mixed typed documents differently from vec-led ones on the checked host: for `query $'hyde: cargo\nvec: trustworthy retrieval' --collection <tmp> --json`, the secondary explicit-`vec:` hit keeps its matched line block, the secondary score stays at `0.56`, and the primary cargo hit anchors back to the heading-led document start; smart-query now matches that maintained two-doc contract.
 - The smaller routed `query vec:` three-doc `--all` tail-prune seam remains covered by both a local unit and a live-qmd side-by-side test.
 - For broader persisted `vsearch` collections (`>=5` docs), smart-query still intentionally keeps default and `--all` on one shared broader helper family and one shared `DefaultVsearch` merge lane.
 - The durable live-qmd contract on `fixtures/corpus-vsearch-query-shaped` for persisted `vsearch` is still the collection-scoped six-hit JSON set plus the five-hit default-window human set.
@@ -30,16 +31,18 @@
 - qmd-style `multi-get` should honor only the first positional target; extra positional spillover may parse for compatibility but should not change execution.
 
 ## Current focus
-- Keep the active parity lane on the newly matched broader pure-`vec:` routed `query --no-rerank` slice: the maintained six-doc corpus must keep qmd's raw-vector middle ordering (`zeta.md` before `beta.md`) together with reciprocal final-rank scores.
-- Preserve the earlier broader pure-`vec:` default-rerank slice, the broader lexical-dropout `--no-rerank` slice, the routed-query parser-tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, and the small-corpus `query expand:` fix so this latest no-rerank closure stays layered on top of the already guarded adjacent contracts.
-- Keep the broader generic `multi-get --md` sibling-family and explicit-target failure inventory durable, but treat it as a maintained green shard instead of the active backlog head now that query parity is back to being the highest-value open lane.
+- Keep the active parity lane on the newly matched hyde-led mixed routed full-contract slice: the maintained `query $'hyde: cargo\nvec: trustworthy retrieval' --collection <tmp> --json` harness must keep qmd's matched secondary line block, `0.56` secondary score, and heading-led primary snippet anchor.
+- Move the next parity-first review to the next still-open routed-query ordering or score-shape seam, starting with `vec: trustworthy retrieval\nhyde: cargo` and `hyde: retrieval\nhyde: cargo`, before widening scope to a different command lane.
+- Preserve the earlier broader pure-`vec:` default-rerank and `--no-rerank` slices, the broader lexical-dropout `--no-rerank` slice, the routed-query parser-tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, and the small-corpus `query expand:` fix so this latest hyde-led closure stays layered on top of the already guarded adjacent contracts.
+- Keep the broader generic `multi-get --md` sibling-family and explicit-target failure inventory durable, but treat it as a maintained green shard instead of the active backlog head while query parity remains the highest-value open lane.
 - Preserve the now-green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership guardrail, broader routed pure-`vec:` guardrails, broader persisted-`vsearch` probe-matched slice, and richer `multi-get --md` contracts together while routed-query parity remains the live backlog head.
-- Preserve the sanctioned verification story: `cargo fmt --all && cargo test -q -p smart-query-cli query_typed_vec_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_order_and_scores -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_order_and_close_scores -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_when_lexical_branch_drops_out -- --nocapture`, while the earlier parser/help/expand checks, `multi_get_` shards, `make test-vsearch-broader`, `make probe-vsearch-broader-order`, `make probe-query-broader-order`, and shardable `make test-qmd*` remain the preferred broader reruns.
+- Preserve the sanctioned verification story: `cargo fmt --all && cargo test -q -p smart-query-core typed_hyde_then_vec_documents_preserve_secondary_matched_lines_like_qmd && cargo test -q -p smart-query-cli query_typed_hyde_then_vec_preserves_secondary_matched_line && cargo test -q -p smart-query-cli query_multi_line_hyde_document_preserves_secondary_matched_line && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_hyde_then_vec_document_preserves_secondary_hit_contract_like_live_qmd`, plus the adjacent broader score-mode guard `cargo test -q -p smart-query-cli query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores`, while the earlier broader pure-`vec:` reruns, parser/help/expand checks, `multi_get_` shards, `make test-vsearch-broader`, `make probe-vsearch-broader-order`, `make probe-query-broader-order`, and shardable `make test-qmd*` remain the preferred broader reruns.
 
 ## Durable state
-- Fresh 2026-04-16 18:37 UTC testing/review follow-through closed one more real qmd-facing routed-query ordering gap without widening retrieval breadth: direct live-qmd probes on the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus showed pure `vec:` `query --no-rerank --json` was still keeping the default quality-reranked middle order (`beta.md` before `zeta.md`) even though local qmd dropped back to raw vector order (`zeta.md` before `beta.md`) while keeping the same reciprocal final-rank score curve.
-- `crates/smart-query-cli/src/main.rs` now applies the structured pure-`vec:` quality ordering only when reranking is active, so pure `vec:` `--no-rerank` preserves underlying vector order before the existing reciprocal final-rank score rewrite instead of reusing the default reranked middle ordering.
-- `crates/smart-query-cli/src/tests.rs` now adds `query_typed_vec_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_order_and_scores`, `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `query_typed_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores`, and the focused verification bundle listed above stayed green beside the earlier broader default-rerank and lexical-dropout `--no-rerank` guardrails.
+- Fresh 2026-04-16 20:31 UTC builder follow-through closed the remaining hyde-led mixed routed-query seam on the maintained two-doc harness without widening retrieval breadth: `query $'hyde: cargo\nvec: trustworthy retrieval' --collection <tmp> --json` now matches live qmd on the secondary explicit-`vec:` line block, the `0.56` secondary score, and the heading-led primary cargo-hit snippet anchor.
+- `crates/smart-query-core/src/query.rs` now records the narrow `hyde_primary_then_vec_mixed` routing shape, and `crates/smart-query-cli/src/main.rs` now uses that hint to normalize hyde-primary hits back to document start and render the qmd-like mixed hyde+vec score curve without reopening the earlier pure-`vec:` and hyde-only lanes.
+- `crates/smart-query-core/src/query.rs` still keeps `typed_hyde_then_vec_documents_preserve_secondary_matched_lines_like_qmd`, `crates/smart-query-cli/src/tests.rs` strengthens `query_typed_hyde_then_vec_preserves_secondary_matched_line` to assert the primary snippet/source anchor plus both scores, `crates/smart-query-cli/tests/qmd_side_by_side.rs` strengthens `query_typed_hyde_then_vec_document_preserves_secondary_hit_contract_like_live_qmd` to compare the full two-hit key contract plus score list, and the focused verification bundle listed above stayed green beside the earlier multi-line hyde guardrail and the adjacent broader score-mode rerun.
+- That means the hyde-led mixed two-doc harness is now a maintained guardrail instead of an open seam, so the next parity-first pass should move to the next still-open routed-query ordering or score-shape lane instead of reopening this one or the already matched broader pure-`vec:` work.
 - Fresh 2026-04-16 18:08 UTC builder follow-through still stands too: `crates/smart-query-core/src/query.rs` now makes routed-query prefix matching ASCII-case-insensitive, accepts one `intent:` line anywhere in a typed query document while still rejecting duplicate and empty intent lines, and rejects empty explicit `expand:` queries with qmd-like error text.
 - The earlier 2026-04-16 17:15 UTC `query --help` shell-overview follow-through and 05:54 UTC small-corpus `query expand:` runtime fix still stand, so the next parity-first review should move to another still-open routed-query ordering, score-shape, or remaining help-text seam beyond the guarded broader pure-`vec:` default and `--no-rerank` slices, the parser-tolerance work, both guarded `query --help` surfaces, and the small-corpus expand contract.
 - Fresh 2026-04-16 04:16 UTC builder follow-through closed one more broader generic explicit-target `multi-get --md` missing-file family without landing speculative runtime churn: live qmd treats all-missing explicit-target lists and surviving-plus-two-missing explicit-target lists as rc-0 partial-output behavior, so the checked explicit-qmd-URI and bare collection-relative forms keep `File not found: ...` stderr, preserve the surviving Markdown block when present, and do not degrade into no-match failure behavior.
@@ -121,21 +124,23 @@ from pathlib import Path
 import re
 
 text = Path('crates/smart-query-cli/tests/qmd_side_by_side.rs').read_text()
+closed = (
+    'help_surface',
+    'expand_document',
+    'non_leading_mixed_case_intent',
+    'uppercase_expand',
+    'empty_expand',
+    'typed_vec_on_broader_query_shaped',
+    'vec_on_three_doc',
+    'typed_hyde_then_vec_document',
+)
 for name in sorted(set(re.findall(r'fn (query_[^(]+)', text))):
-    if any(token in name for token in (
-        'help_surface',
-        'expand_document',
-        'non_leading_mixed_case_intent',
-        'uppercase_expand',
-        'empty_expand',
-        'typed_vec_on_broader_query_shaped',
-        'vec_on_three_doc',
-    )):
+    if any(token in name for token in closed):
         continue
     print(name)
 PY`
 
-Then pick the next still-open routed-query ordering, score-shape, or help-text seam that is not already covered by the guarded broader pure-`vec:` default and `--no-rerank` slices.
+Then pick the next still-open routed-query ordering or score-shape seam, starting with `vec: trustworthy retrieval\nhyde: cargo` and `hyde: retrieval\nhyde: cargo`, that is not already covered by the guarded broader pure-`vec:` default and `--no-rerank` slices or the newly closed hyde-led mixed full-contract harness.
 
 ## Open questions
 - Which routed-query ordering, score-shape, or remaining help-text seam is the highest-value next parity slice now that both `query --help` surfaces, the small-corpus expand contract, and the newly guarded parser-tolerance slice are covered?

@@ -4301,6 +4301,65 @@ fn query_typed_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_matches_live
 }
 
 #[test]
+fn query_typed_vec_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_order_and_close_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "vec: trustworthy retrieval\nhyde: cargo";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus routed query vec+hyde json should now match live qmd order on the maintained six-doc query-shaped corpus"
+    );
+
+    let smart_query_scores = parse_smart_query_search_scores(&smart_query_output)?;
+    let qmd_scores = parse_qmd_search_scores(&qmd_output)?;
+    assert_eq!(smart_query_scores.len(), qmd_scores.len());
+
+    for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
+        let observed_drift = (smart_query_score.score - qmd_score.score).abs();
+        assert!(
+            observed_drift <= 0.06 + 0.001,
+            "broader-corpus routed query vec+hyde score drift stayed too large: smart-query={}, qmd={}, observed_drift={}",
+            smart_query_score.score,
+            qmd_score.score,
+            observed_drift,
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_vec_and_hyde_document_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -4338,6 +4397,63 @@ fn query_typed_vec_and_hyde_document_matches_live_qmd_key_contracts() -> Result<
         parse_smart_query_search_hits_in_order(&smart_query_output)?,
         parse_qmd_search_hits_in_order(&qmd_output)?
     );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_hyde_then_vec_document_preserves_secondary_hit_contract_like_live_qmd()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "hyde: cargo\nvec: trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    let smart_hits = parse_smart_query_search_hits_in_order(&smart_query_output)?;
+    let qmd_hits = parse_qmd_search_hits_in_order(&qmd_output)?;
+
+    assert_eq!(
+        smart_hits
+            .iter()
+            .map(|hit| hit.path.as_str())
+            .collect::<Vec<_>>(),
+        qmd_hits
+            .iter()
+            .map(|hit| hit.path.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(smart_hits, qmd_hits);
     assert_eq!(
         parse_smart_query_search_scores(&smart_query_output)?,
         parse_qmd_search_scores(&qmd_output)?

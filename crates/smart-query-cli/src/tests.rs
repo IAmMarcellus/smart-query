@@ -1506,6 +1506,81 @@ fn query_typed_multi_term_vec_and_hyde_default_rerank_matches_qmd_like_scores() 
 }
 
 #[test]
+fn query_typed_hyde_then_vec_preserves_secondary_matched_line() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "**/*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "hyde: cargo\nvec: trustworthy retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let hits: Value = serde_json::from_str(&output).unwrap();
+    let hits = hits.as_array().expect("query json should be an array");
+
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0]["file"], "qmd://sq-fixtures/release-checklist.md");
+    assert!((hits[0]["score"].as_f64().unwrap() - 0.88).abs() < 0.0001);
+    assert_eq!(hits[0]["source"]["start_line"].as_u64().unwrap(), 1);
+    assert_eq!(
+        hits[0]["snippet"].as_str().unwrap(),
+        "@@ -1,3 @@ (0 before, 3 after)\n# Release Checklist\n\nShip the Cargo workspace scaffold."
+    );
+    assert_eq!(hits[1]["file"], "qmd://sq-fixtures/memory-notes.md");
+    assert!((hits[1]["score"].as_f64().unwrap() - 0.56).abs() < 0.0001);
+    assert_eq!(hits[1]["source"]["start_line"].as_u64().unwrap(), 3);
+    assert!(
+        hits[1]["raw_snippet"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Cell wants trustworthy retrieval over vague synthesis.")
+    );
+    assert_eq!(hits[0]["raw_score"].as_f64().unwrap(), 0.2085144);
+    assert_eq!(hits[1]["raw_score"].as_f64().unwrap(), 0.50000775);
+}
+
+#[test]
 fn query_typed_multi_term_vec_and_hyde_all_matches_qmd_like_scores() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
@@ -3622,6 +3697,105 @@ fn query_typed_vec_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_orde
         ]
     );
     assert_eq!(hit_scores, vec![1.0, 0.5, 0.33, 0.25, 0.2, 0.17]);
+}
+
+#[test]
+fn query_typed_vec_and_hyde_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_close_scores()
+{
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ndefinition of trustworthy retrieval in research contexts with retrieval notes.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nimportance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/delta.md"),
+        "# Delta\nThe topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/epsilon.md"),
+        "# Epsilon\ntrustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/zeta.md"),
+        "# Zeta\ntrustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "vec: trustworthy retrieval\nhyde: cargo".to_owned(),
+            limit: Some(10),
+            all: true,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+    let hit_files = hits
+        .iter()
+        .filter_map(|hit| hit["file"].as_str())
+        .collect::<Vec<_>>();
+    let hit_scores = hits
+        .iter()
+        .filter_map(|hit| hit["score"].as_f64())
+        .map(|score| score as f32)
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        hit_files,
+        vec![
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+        ]
+    );
+    assert_eq!(hit_scores, vec![0.93, 0.55, 0.50, 0.43, 0.41, 0.30]);
 }
 
 #[test]

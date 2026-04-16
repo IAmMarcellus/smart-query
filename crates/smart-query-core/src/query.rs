@@ -51,6 +51,7 @@ pub struct QueryRoutingPlan {
     pub vector_query: Option<String>,
     pub vector_queries: Vec<String>,
     pub normalize_secondary_vector_hits_to_document_start: bool,
+    pub hyde_primary_then_vec_mixed: bool,
     pub is_expand_query: bool,
     pub is_structured: bool,
 }
@@ -97,6 +98,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             vector_query: Some(String::new()),
             vector_queries: Vec::new(),
             normalize_secondary_vector_hits_to_document_start: true,
+            hyde_primary_then_vec_mixed: false,
             is_expand_query: false,
             is_structured: false,
         });
@@ -110,12 +112,18 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     if lines.len() == 1 {
         if let Some(expanded) = strip_query_prefix(lines[0], "expand:") {
+            if expanded.is_empty() {
+                return Err(SmartQueryError::InvalidQueryDocument {
+                    message: "expand: query must include text.".to_owned(),
+                });
+            }
             return Ok(QueryRoutingPlan {
                 display_query: expanded.to_owned(),
                 lexical_query: Some(expanded.to_owned()),
                 vector_query: Some(expanded.to_owned()),
                 vector_queries: expand_vector_query_variants(expanded),
                 normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: true,
                 is_structured: false,
             });
@@ -135,6 +143,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             vector_query: Some(trimmed.to_owned()),
             vector_queries: expand_vector_query_variants(trimmed),
             normalize_secondary_vector_hits_to_document_start: true,
+            hyde_primary_then_vec_mixed: false,
             is_expand_query: false,
             is_structured: false,
         });
@@ -155,25 +164,27 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     let mut saw_intent = false;
     let mut saw_typed = false;
-    let mut saw_vec = false;
-    let mut saw_hyde = false;
     let mut display_terms = Vec::new();
     let mut lexical_terms = Vec::new();
     let mut vector_terms = Vec::new();
+    let mut first_vector_kind = None;
+    let mut saw_vec = false;
+    let mut saw_hyde = false;
 
     for (index, line) in lines.iter().enumerate() {
         let line_number = index + 1;
 
         if let Some(intent) = strip_query_prefix(line, "intent:") {
-            if index != 0 || saw_intent || saw_typed {
+            if saw_intent {
                 return Err(SmartQueryError::InvalidQueryDocument {
-                    message: "`intent:` is only supported as a single optional leading line"
-                        .to_owned(),
+                    message: format!(
+                        "Line {line_number}: only one intent: line is allowed per query document."
+                    ),
                 });
             }
             if intent.is_empty() {
                 return Err(SmartQueryError::InvalidQueryDocument {
-                    message: format!("Line {line_number} (intent:) must include text."),
+                    message: format!("Line {line_number}: intent: must include text."),
                 });
             }
             if !has_balanced_double_quotes(intent) {
@@ -212,10 +223,12 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         match kind {
             TypedQueryKind::Lex => lexical_terms.push(text.to_owned()),
             TypedQueryKind::Vec => {
+                first_vector_kind.get_or_insert(TypedQueryKind::Vec);
                 saw_vec = true;
                 vector_terms.push(text.to_owned());
             }
             TypedQueryKind::Hyde => {
+                first_vector_kind.get_or_insert(TypedQueryKind::Hyde);
                 saw_hyde = true;
                 vector_terms.push(text.to_owned());
             }
@@ -233,13 +246,18 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     let vector_query = (!vector_terms.is_empty()).then(|| vector_terms.join("\n"));
     let vector_queries = build_structured_vector_queries(&vector_terms);
+    let normalize_secondary_vector_hits_to_document_start =
+        !matches!(first_vector_kind, Some(TypedQueryKind::Hyde));
+    let hyde_primary_then_vec_mixed =
+        matches!(first_vector_kind, Some(TypedQueryKind::Hyde)) && saw_hyde && saw_vec;
 
     Ok(QueryRoutingPlan {
         display_query: display_terms.join(" "),
         lexical_query: (!lexical_terms.is_empty()).then(|| lexical_terms.join("\n")),
         vector_query,
         vector_queries,
-        normalize_secondary_vector_hits_to_document_start: !saw_hyde || saw_vec,
+        normalize_secondary_vector_hits_to_document_start,
+        hyde_primary_then_vec_mixed,
         is_expand_query: false,
         is_structured: true,
     })
@@ -380,11 +398,19 @@ impl TypedQueryKind {
 }
 
 fn has_query_prefix(line: &str, prefix: &str) -> bool {
-    line.trim_start().starts_with(prefix)
+    strip_query_prefix(line, prefix).is_some()
 }
 
 fn strip_query_prefix<'a>(line: &'a str, prefix: &str) -> Option<&'a str> {
-    line.trim_start().strip_prefix(prefix).map(str::trim)
+    let trimmed = line.trim_start();
+    if trimmed.len() < prefix.len() {
+        return None;
+    }
+
+    let (candidate, rest) = trimmed.split_at(prefix.len());
+    candidate
+        .eq_ignore_ascii_case(prefix)
+        .then_some(rest.trim())
 }
 
 fn parse_typed_query_line(line: &str) -> Option<(TypedQueryKind, &str)> {
@@ -455,6 +481,7 @@ mod tests {
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: false,
                 is_structured: false,
             }
@@ -471,6 +498,54 @@ mod tests {
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
+                is_expand_query: true,
+                is_structured: false,
+            }
+        );
+    }
+
+    #[test]
+    fn explicit_expand_query_requires_text_like_qmd_runtime() {
+        let error = plan_query_routing("expand:   ")
+            .expect_err("empty expand query should fail")
+            .to_string();
+
+        assert!(error.contains("invalid query document"));
+        assert!(error.contains("expand: query must include text."));
+    }
+
+    #[test]
+    fn query_prefixes_match_case_insensitively_like_qmd_runtime() {
+        assert_eq!(
+            plan_query_routing("VeC: retrieval\nHyDe: cargo").unwrap(),
+            QueryRoutingPlan {
+                display_query: "retrieval cargo".to_owned(),
+                lexical_query: None,
+                vector_query: Some("retrieval\ncargo".to_owned()),
+                vector_queries: vec!["retrieval".to_owned(), "cargo".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
+                is_expand_query: false,
+                is_structured: true,
+            }
+        );
+
+        assert_eq!(
+            plan_query_routing("EXPAND: retrieval").unwrap(),
+            QueryRoutingPlan {
+                display_query: "retrieval".to_owned(),
+                lexical_query: Some("retrieval".to_owned()),
+                vector_query: Some("retrieval".to_owned()),
+                vector_queries: vec![
+                    "retrieval".to_owned(),
+                    "definition of retrieval in various contexts".to_owned(),
+                    "importance of effective retrieval in research and development".to_owned(),
+                    "The topic of retrieval covers importance of effective retrieval in research and development"
+                        .to_owned(),
+                ],
+                normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: true,
                 is_structured: false,
             }
@@ -490,6 +565,7 @@ mod tests {
                 vector_query: Some("retrieval\ntrusted answer".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "trusted answer".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: false,
                 is_structured: true,
             }
@@ -506,6 +582,24 @@ mod tests {
                 vector_query: Some("retrieval".to_owned()),
                 vector_queries: vec!["retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
+                is_expand_query: false,
+                is_structured: true,
+            }
+        );
+    }
+
+    #[test]
+    fn intent_line_can_appear_after_typed_lines_like_qmd_runtime() {
+        assert_eq!(
+            plan_query_routing("vec: retrieval\nINTENT: comparison").unwrap(),
+            QueryRoutingPlan {
+                display_query: "retrieval".to_owned(),
+                lexical_query: None,
+                vector_query: Some("retrieval".to_owned()),
+                vector_queries: vec!["retrieval".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: false,
                 is_structured: true,
             }
@@ -522,6 +616,7 @@ mod tests {
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: false,
                 is_structured: true,
             }
@@ -540,6 +635,26 @@ mod tests {
                 vector_query: Some("retrieval\ncargo".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "cargo".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: false,
+                hyde_primary_then_vec_mixed: false,
+                is_expand_query: false,
+                is_structured: true,
+            }
+        );
+    }
+
+    #[test]
+    fn typed_hyde_then_vec_documents_preserve_secondary_matched_lines_like_qmd() {
+        let plan = plan_query_routing("hyde: cargo\nvec: trustworthy retrieval").unwrap();
+
+        assert_eq!(
+            plan,
+            QueryRoutingPlan {
+                display_query: "cargo trustworthy retrieval".to_owned(),
+                lexical_query: None,
+                vector_query: Some("cargo\ntrustworthy retrieval".to_owned()),
+                vector_queries: vec!["cargo".to_owned(), "trustworthy retrieval".to_owned()],
+                normalize_secondary_vector_hits_to_document_start: false,
+                hyde_primary_then_vec_mixed: true,
                 is_expand_query: false,
                 is_structured: true,
             }
@@ -681,5 +796,15 @@ mod tests {
         assert!(error.contains(
             "Line 1 starts with expand:, but query documents cannot mix expand with typed lines. Submit a single expand query instead."
         ));
+    }
+
+    #[test]
+    fn typed_query_document_rejects_duplicate_intent_lines_like_qmd_runtime() {
+        let error = plan_query_routing("intent: comparison\nintent: summary\nvec: retrieval")
+            .expect_err("duplicate intent lines should fail")
+            .to_string();
+
+        assert!(error.contains("invalid query document"));
+        assert!(error.contains("Line 2: only one intent: line is allowed per query document."));
     }
 }
