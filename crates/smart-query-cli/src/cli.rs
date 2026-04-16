@@ -7,6 +7,35 @@ use smart_query_core::DEFAULT_SEARCH_LIMIT;
 pub(crate) const DEFAULT_JSON_SEARCH_LIMIT: usize = 20;
 pub(crate) const DEFAULT_MULTI_GET_MAX_BYTES: usize = 10_240;
 
+const QUERY_HELP_DETAILS: &str = r#"Query syntax (smart-query query):
+  smart-query queries are either a single expand query (no prefix) or a multi-line
+  document where every line is typed with lex:, vec:, or hyde:. This grammar
+  matches the currently covered qmd-facing routed-query contract.
+
+  Grammar:
+    query           = expand_query | query_document ;
+    expand_query    = text | explicit_expand ;
+    explicit_expand = "expand:" text ;
+    query_document  = [ intent_line ] { typed_line } ;
+    intent_line     = "intent:" text newline ;
+    typed_line      = type ":" text newline ;
+    type            = "lex" | "vec" | "hyde" ;
+    text            = quoted_phrase | plain_text ;
+    quoted_phrase   = '"' { character } '"' ;
+    plain_text      = { character } ;
+    newline         = "\n" ;
+
+  Examples:
+    smart-query query "how does auth work"                      # single-line -> implicit expand
+    smart-query query $'lex: CAP theorem\nvec: consistency'     # typed query document
+    smart-query query $'lex: "exact matches" sports -baseball' # phrase + negation lex search
+    smart-query query $'hyde: Hypothetical answer text'          # hyde-only document
+
+  Constraints:
+    - Standalone expand queries cannot mix with typed lines.
+    - Query documents allow only lex:, vec:, or hyde: prefixes.
+    - Each typed line must be single-line text with balanced quotes."#;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SearchOutputFormat {
     Human,
@@ -526,6 +555,25 @@ pub(crate) fn cleanup_help_routes_to_root_help(args: &[String]) -> bool {
             .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
 }
 
+pub(crate) fn query_help_routes_to_detailed_help(args: &[String]) -> bool {
+    matches!(args.get(1), Some(command) if command == "query")
+        && args[2..]
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+}
+
+fn render_subcommand_help(name: &str) -> Result<String, String> {
+    let mut command = Cli::command();
+    let subcommand = command
+        .find_subcommand_mut(name)
+        .ok_or_else(|| format!("missing `{name}` subcommand"))?;
+    let mut help = Vec::new();
+    subcommand
+        .write_long_help(&mut help)
+        .map_err(|error| error.to_string())?;
+    String::from_utf8(help).map_err(|error| error.to_string())
+}
+
 pub(crate) fn render_root_help() -> Result<String, String> {
     let mut command = Cli::command();
     let mut help = Vec::new();
@@ -533,6 +581,17 @@ pub(crate) fn render_root_help() -> Result<String, String> {
         .write_long_help(&mut help)
         .map_err(|error| error.to_string())?;
     String::from_utf8(help).map_err(|error| error.to_string())
+}
+
+pub(crate) fn render_query_help() -> Result<String, String> {
+    let help = render_subcommand_help("query")?;
+    let (before_options, options_and_rest) = help
+        .split_once("\nOptions:\n")
+        .ok_or_else(|| "query help missing Options section".to_owned())?;
+
+    Ok(format!(
+        "{before_options}\n\n{QUERY_HELP_DETAILS}\n\nOptions:\n{options_and_rest}"
+    ))
 }
 
 #[derive(Debug, Subcommand)]

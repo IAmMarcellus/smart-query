@@ -82,6 +82,23 @@ fn cleanup_help_request_routes_to_root_help() {
         "search".to_owned(),
         "--help".to_owned(),
     ]));
+
+    assert!(super::cli::query_help_routes_to_detailed_help(&[
+        "smart-query".to_owned(),
+        "query".to_owned(),
+        "--help".to_owned(),
+    ]));
+    assert!(super::cli::query_help_routes_to_detailed_help(&[
+        "smart-query".to_owned(),
+        "query".to_owned(),
+        "trustworthy retrieval".to_owned(),
+        "-h".to_owned(),
+    ]));
+    assert!(!super::cli::query_help_routes_to_detailed_help(&[
+        "smart-query".to_owned(),
+        "search".to_owned(),
+        "--help".to_owned(),
+    ]));
 }
 
 #[test]
@@ -94,15 +111,7 @@ fn rendered_root_help_still_lists_cleanup_surface() {
 
 #[test]
 fn query_help_describes_routed_retrieval_surface() {
-    let mut command = Cli::command();
-    let query = command
-        .find_subcommand_mut("query")
-        .expect("query subcommand should exist");
-    let mut help = Vec::new();
-    query
-        .write_long_help(&mut help)
-        .expect("query help should render");
-    let help = String::from_utf8(help).expect("help should be valid utf-8");
+    let help = super::cli::render_query_help().expect("query help should render");
 
     assert!(help.contains("merges in current persisted vector hits"));
     assert!(help.contains("--collection <COLLECTION>"));
@@ -110,6 +119,11 @@ fn query_help_describes_routed_retrieval_surface() {
     assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
     assert!(help.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(help.contains("keep the merged rank score without the routed source bonus"));
+    assert!(help.contains("Query syntax (smart-query query):"));
+    assert!(help.contains("Examples:"));
+    assert!(help.contains("Constraints:"));
+    assert!(help.contains("Standalone expand queries cannot mix with typed lines."));
+    assert!(help.contains("Each typed line must be single-line text with balanced quotes."));
 }
 
 #[test]
@@ -536,14 +550,19 @@ fn query_candidate_limit_caps_pre_merge_candidates_with_current_embeddings() {
         .cloned()
         .unwrap();
 
-    assert!(unlimited_hits.len() > capped_hits.len());
-    assert!(capped_hits.len() <= 2);
-    assert!(capped_hits.iter().all(|hit| {
-        matches!(
-            hit["hit_source"].as_str(),
-            Some("Hybrid") | Some("Lexical") | Some("Vector")
-        )
-    }));
+    assert_eq!(unlimited_hits.len(), 2);
+    assert_eq!(capped_hits.len(), 1);
+    assert_eq!(unlimited_hits[0]["file"], capped_hits[0]["file"]);
+    assert_eq!(
+        unlimited_hits[0]["file"],
+        "qmd://sq-fixtures/semantic-notes.md"
+    );
+    assert_eq!(
+        unlimited_hits[1]["file"],
+        "qmd://sq-fixtures/memory-notes.md"
+    );
+    assert_eq!(unlimited_hits[0]["hit_source"], "Hybrid");
+    assert_eq!(capped_hits[0]["hit_source"], "Hybrid");
 }
 
 #[test]
@@ -775,7 +794,7 @@ fn query_falls_back_to_lexical_when_embedding_summary_freshness_is_unknown() {
 }
 
 #[test]
-fn query_expand_document_surfaces_hybrid_and_vector_hits_with_current_embeddings() {
+fn query_expand_document_prunes_secondary_only_vector_tails_with_current_embeddings() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
     fs::write(
@@ -786,6 +805,11 @@ fn query_expand_document_surfaces_hybrid_and_vector_hits_with_current_embeddings
     fs::write(
         repo.path().join("fixtures/corpus/release-checklist.md"),
         "# Release Checklist\nShip the Cargo workspace scaffold.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/semantic-notes.md"),
+        "# Semantic Notes\nReliable ranking matters when retrieval trust is thin.\n",
     )
     .unwrap();
 
@@ -828,12 +852,11 @@ fn query_expand_document_surfaces_hybrid_and_vector_hits_with_current_embeddings
     let parsed: Value = serde_json::from_str(&output).unwrap();
     let hits = parsed.as_array().expect("query json should be an array");
 
-    assert!(hits.iter().any(|hit| {
-        hit["file"] == "qmd://sq-fixtures/memory-notes.md" && hit["hit_source"] == "Hybrid"
-    }));
-    assert!(hits.iter().any(|hit| {
-        hit["file"] == "qmd://sq-fixtures/release-checklist.md" && hit["hit_source"] == "Vector"
-    }));
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0]["file"], "qmd://sq-fixtures/semantic-notes.md");
+    assert_eq!(hits[0]["hit_source"], "Hybrid");
+    assert_eq!(hits[1]["file"], "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(hits[1]["hit_source"], "Hybrid");
 }
 
 #[test]
@@ -2329,12 +2352,17 @@ fn query_no_rerank_uses_unadjusted_rank_scores_for_routed_hits() {
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
     fs::write(
         repo.path().join("fixtures/corpus/memory-notes.md"),
-        "# Memory Notes\n\nCell wants trustworthy retrieval over vague synthesis.\nPath and line mapping matter more than glossy demos.\n",
+        "# Memory\nCell wants trustworthy retrieval over vague synthesis.\n",
     )
     .unwrap();
     fs::write(
         repo.path().join("fixtures/corpus/release-checklist.md"),
-        "# Release Checklist\n\nShip the Cargo workspace scaffold.\nValidate snippet and line-range mapping.\nFreeze the MVP command surface from qmd evidence.\n",
+        "# Release Checklist\nShip the Cargo workspace scaffold.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/semantic-notes.md"),
+        "# Semantic Notes\nReliable ranking matters when retrieval trust is thin.\n",
     )
     .unwrap();
 
@@ -2413,13 +2441,18 @@ fn query_no_rerank_uses_unadjusted_rank_scores_for_routed_hits() {
 
     assert_eq!(default_hits.len(), 2);
     assert_eq!(no_rerank_hits.len(), 2);
-    assert_eq!(default_hits[0]["file"], no_rerank_hits[0]["file"]);
-    assert_eq!(default_hits[1]["file"], no_rerank_hits[1]["file"]);
-    assert!(default_hits[0]["score"].as_f64().unwrap() < 1.0);
+    assert_eq!(
+        default_hits[0]["file"],
+        "qmd://sq-fixtures/semantic-notes.md"
+    );
+    assert_eq!(default_hits[1]["file"], "qmd://sq-fixtures/memory-notes.md");
+    assert_eq!(no_rerank_hits[0]["file"], default_hits[0]["file"]);
+    assert_eq!(no_rerank_hits[1]["file"], default_hits[1]["file"]);
+    assert_eq!(default_hits[0]["score"].as_f64().unwrap(), 0.88);
+    assert_eq!(default_hits[1]["score"].as_f64().unwrap(), 0.5);
     assert_eq!(no_rerank_hits[0]["score"].as_f64().unwrap(), 1.0);
     assert_eq!(no_rerank_hits[1]["score"].as_f64().unwrap(), 0.5);
     assert_eq!(default_hits[0]["raw_score"], no_rerank_hits[0]["raw_score"]);
-    assert_eq!(default_hits[1]["raw_score"], no_rerank_hits[1]["raw_score"]);
 }
 
 #[test]

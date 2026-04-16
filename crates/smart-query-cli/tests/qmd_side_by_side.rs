@@ -3589,12 +3589,19 @@ fn query_help_surface_matches_live_qmd_key_contracts() -> Result<(), String> {
     assert!(smart_query_output.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
     assert!(smart_query_output.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(smart_query_output.contains("possible values: auto, regex"));
+    assert!(smart_query_output.contains("Query syntax (smart-query query):"));
+    assert!(smart_query_output.contains("Examples:"));
+    assert!(smart_query_output.contains("Constraints:"));
+    assert!(smart_query_output.contains("Standalone expand queries cannot mix with typed lines."));
 
     assert!(qmd_output.contains("qmd query <query>"));
     assert!(qmd_output.contains("Structured query document"));
     assert!(qmd_output.contains("--chunk-strategy <auto|regex>"));
     assert!(qmd_output.contains("--max-docs-per-batch <n>"));
     assert!(qmd_output.contains("--max-batch-mb <n>"));
+    assert!(qmd_output.contains("Query syntax (qmd query):"));
+    assert!(qmd_output.contains("Examples:"));
+    assert!(qmd_output.contains("Constraints:"));
 
     Ok(())
 }
@@ -3697,6 +3704,152 @@ fn query_expand_document_no_rerank_matches_live_qmd_key_contracts() -> Result<()
     let _guard = qmd_test_guard()?;
 
     let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_expand_document_small_corpus_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-query-expand")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_expand_document_small_corpus_candidate_limit_matches_live_qmd_key_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-query-expand")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--candidate-limit",
+            "1",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--candidate-limit",
+            "1",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_expand_document_small_corpus_no_rerank_matches_live_qmd_key_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-query-expand")?;
     prepare_qmd_collection_with_embeddings(&harness)?;
 
     let query = "expand: retrieval";

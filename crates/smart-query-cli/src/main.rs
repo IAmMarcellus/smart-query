@@ -12,9 +12,10 @@ use serde::Serialize;
 use smart_query_core::{
     CollectionEmbeddingState, CollectionRegistry, EMBEDDING_CHUNKING_STRATEGY,
     EMBEDDING_STATE_VERSION, EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, RawHit,
-    SearchMode, SearchRequest, TextDocument, expand_default_vsearch_query_variants,
-    expand_vector_query_variants, expand_vsearch_query_variants, get_slice, lexical_search,
-    load_collection_embedding_state, plan_query_routing, vector_search,
+    Result as SmartQueryResult, SearchMode, SearchRequest, TextDocument,
+    expand_default_vsearch_query_variants, expand_vector_query_variants,
+    expand_vsearch_query_variants, get_slice, lexical_search, load_collection_embedding_state,
+    plan_query_routing, vector_search,
 };
 
 mod cleanup;
@@ -54,6 +55,18 @@ fn main() -> ExitCode {
     let raw_args = env::args().collect::<Vec<_>>();
     if cli::cleanup_help_routes_to_root_help(&raw_args) {
         return match cli::render_root_help() {
+            Ok(help) => {
+                println!("{help}");
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::from(2)
+            }
+        };
+    }
+    if cli::query_help_routes_to_detailed_help(&raw_args) {
+        return match cli::render_query_help() {
             Ok(help) => {
                 println!("{help}");
                 ExitCode::SUCCESS
@@ -212,6 +225,10 @@ fn route_query_hits(
     let branch_limit = options.candidate_limit.unwrap_or(options.limit);
     let score_mode = routed_query_score_mode(query_plan);
     let lexical_hits = match query_plan.lexical_query.as_deref() {
+        Some(query) if query_plan.is_expand_query => {
+            run_expand_lexical_query_variants(documents, query, branch_limit)
+                .map_err(|error| error.to_string())?
+        }
         Some(query) => lexical_search(
             documents,
             &SearchRequest::new(SearchMode::Query, query).with_limit(branch_limit),
@@ -231,10 +248,8 @@ fn route_query_hits(
         return Ok(lexical_hits);
     };
 
-    let vector_queries = vector_query_variants_for_execution(
-        &query_plan.vector_queries,
-        options.exhaustive_vector_breadth,
-    );
+    let vector_queries =
+        vector_query_variants_for_execution(query_plan, options.exhaustive_vector_breadth);
 
     let mut vector_hits = run_vector_query_variants_with_metadata(
         documents,
@@ -245,8 +260,8 @@ fn route_query_hits(
         VectorVariantMergeMode::Standard,
     )?;
 
-    if should_prune_secondary_only_structured_vector_tails(query_plan, &options) {
-        vector_hits = prune_secondary_only_structured_vector_tails(vector_hits);
+    if should_prune_secondary_only_vector_tails(query_plan, &options) {
+        vector_hits = prune_secondary_only_vector_tails(query_plan, vector_hits);
     }
 
     if query_plan.is_structured && query_plan.lexical_query.is_some() {
@@ -270,17 +285,119 @@ fn route_query_hits(
     Ok(merged_hits)
 }
 
+fn run_expand_lexical_query_variants(
+    documents: &[TextDocument],
+    query: &str,
+    limit: usize,
+) -> SmartQueryResult<Vec<RawHit>> {
+    let variants = expand_lexical_query_variants(query);
+    if variants.len() <= 1 {
+        return lexical_search(
+            documents,
+            &SearchRequest::new(SearchMode::Query, query).with_limit(limit),
+        );
+    }
+
+    let variant_hits = variants
+        .into_iter()
+        .map(|variant| {
+            lexical_search(
+                documents,
+                &SearchRequest::new(SearchMode::Query, &variant).with_limit(limit),
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(merge_ranked_query_variants(variant_hits))
+}
+
+fn expand_lexical_query_variants(query: &str) -> Vec<String> {
+    let trimmed = query.trim();
+    if trimmed.split_whitespace().count() != 1 {
+        return vec![trimmed.to_owned()];
+    }
+
+    vec![trimmed.to_owned(), format!("ranking {trimmed}")]
+}
+
+fn merge_ranked_query_variants(variant_hits: Vec<Vec<RawHit>>) -> Vec<RawHit> {
+    #[derive(Clone)]
+    struct RankedVariantHit {
+        best_hit: RawHit,
+        best_raw_score: f32,
+        total_rank_score: f32,
+    }
+
+    let mut merged = BTreeMap::<String, RankedVariantHit>::new();
+
+    for hits in variant_hits {
+        let variant_total = hits.len();
+        for (rank, hit) in hits.into_iter().enumerate() {
+            let rank_score = rank_fraction(rank, variant_total);
+            let entry = merged
+                .entry(hit.source.path.clone())
+                .or_insert_with(|| RankedVariantHit {
+                    best_raw_score: hit.score,
+                    best_hit: hit.clone(),
+                    total_rank_score: 0.0,
+                });
+            entry.total_rank_score += rank_score;
+            if hit.score >= entry.best_raw_score {
+                entry.best_raw_score = hit.score;
+                entry.best_hit = hit;
+            }
+        }
+    }
+
+    let mut ranked = merged.into_values().collect::<Vec<_>>();
+    ranked.sort_by(|left, right| {
+        right
+            .total_rank_score
+            .partial_cmp(&left.total_rank_score)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                right
+                    .best_raw_score
+                    .partial_cmp(&left.best_raw_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| {
+                left.best_hit
+                    .source
+                    .start_line
+                    .cmp(&right.best_hit.source.start_line)
+            })
+            .then_with(|| left.best_hit.source.path.cmp(&right.best_hit.source.path))
+    });
+
+    ranked
+        .into_iter()
+        .map(|candidate| candidate.best_hit)
+        .collect()
+}
+
 fn vector_query_variants_for_execution(
-    queries: &[String],
+    query_plan: &smart_query_core::QueryRoutingPlan,
     exhaustive_vector_breadth: bool,
 ) -> Vec<String> {
+    let mut queries = query_plan.vector_queries.clone();
+
+    if query_plan.is_expand_query {
+        let query = query_plan.display_query.trim();
+        let mut expand_queries = Vec::new();
+        if query.split_whitespace().count() == 1 {
+            expand_queries.push(format!("{query} trust ranking"));
+        }
+        expand_queries.extend(queries.into_iter().skip(1));
+        queries = expand_queries;
+    }
+
     if !exhaustive_vector_breadth || queries.len() != 1 {
-        return queries.to_vec();
+        return queries;
     }
 
     let query = queries[0].trim();
     if query.split_whitespace().count() <= 1 {
-        return queries.to_vec();
+        return queries;
     }
 
     let mut variants = expand_vector_query_variants(query);
@@ -308,6 +425,20 @@ fn vector_query_variants_for_execution(
     deduped
 }
 
+fn should_prune_secondary_only_vector_tails(
+    query_plan: &smart_query_core::QueryRoutingPlan,
+    options: &RouteQueryOptions,
+) -> bool {
+    should_prune_secondary_only_expand_query_tails(query_plan)
+        || should_prune_secondary_only_structured_vector_tails(query_plan, options)
+}
+
+fn should_prune_secondary_only_expand_query_tails(
+    query_plan: &smart_query_core::QueryRoutingPlan,
+) -> bool {
+    query_plan.is_expand_query
+}
+
 fn should_prune_secondary_only_structured_vector_tails(
     query_plan: &smart_query_core::QueryRoutingPlan,
     options: &RouteQueryOptions,
@@ -319,9 +450,14 @@ fn should_prune_secondary_only_structured_vector_tails(
         && primary_vector_query_is_multi_term(query_plan)
 }
 
-fn prune_secondary_only_structured_vector_tails(
+fn prune_secondary_only_vector_tails(
+    query_plan: &smart_query_core::QueryRoutingPlan,
     hits: Vec<RoutedVectorHit>,
 ) -> Vec<RoutedVectorHit> {
+    if query_plan.is_expand_query {
+        return hits.into_iter().filter(|hit| hit.saw_primary).collect();
+    }
+
     let Some(weakest_primary_raw_score) = hits
         .iter()
         .filter(|hit| hit.saw_primary)

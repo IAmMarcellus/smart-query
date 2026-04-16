@@ -3,6 +3,14 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-16
+- Testing/review follow-up (06:23 UTC):
+  - Kept the slice narrow on the next genuinely open routed-query/help seam instead of reopening the newly matched small-corpus `expand:` runtime work or the exhausted `multi-get --md` sibling families.
+  - Direct help capture made the gap explicit first: `smart-query query --help` already exposed the shared compatibility flags, but unlike local `qmd query --help` it still lacked the structured-query `Query syntax`, `Examples`, and `Constraints` guidance.
+  - Landed one small contained help-path fix: `crates/smart-query-cli/src/cli.rs` now adds `query_help_routes_to_detailed_help(...)` plus `render_query_help()`, and `crates/smart-query-cli/src/main.rs` now intercepts `query --help` / `query -h` before clap parsing so the user-facing help keeps clap's options while adding qmd-like routed-query grammar/examples/constraints sections.
+  - Widened durable evidence instead of stopping at a manual probe: `crates/smart-query-cli/src/tests.rs` now verifies the new query-help routing/details locally, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now strengthens `query_help_surface_matches_live_qmd_key_contracts` to require those detailed sections beside the earlier shared-flag assertions.
+  - Re-ran `cargo fmt --all && cargo test -q -p smart-query-cli cleanup_help_request_routes_to_root_help -- --nocapture && cargo test -q -p smart-query-cli query_help_describes_routed_retrieval_surface -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_help_surface_matches_live_qmd_key_contracts -- --nocapture`; it completed successfully.
+  - Benchmark note: no slice-specific benchmark exists for this help-surface parity fix, so this pass stayed on focused local and live-qmd checks instead of inventing a benchmark claim.
+
 - Testing/review follow-up (04:23 UTC):
   - Kept the slice narrow on a durable-doc drift inside the broader generic `multi-get --md` failure inventory instead of reopening runtime behavior or broader command surfaces.
   - Compared smart-query against local qmd only on the already-landed segment-glob sibling family beyond the earlier plus-missing note and made the checked coverage explicit: surviving-explicit, surviving-plus-missing, and line-suffixed combinations on both explicit-qmd-URI and bare collection-relative paths are already guarded and stayed green.
