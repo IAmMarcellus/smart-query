@@ -4180,20 +4180,11 @@ fn query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_sc
         "broader-corpus routed query vec json should now match live qmd order on the maintained six-doc query-shaped corpus"
     );
 
-    let smart_query_scores = parse_smart_query_search_scores(&smart_query_output)?;
-    let qmd_scores = parse_qmd_search_scores(&qmd_output)?;
-    assert_eq!(smart_query_scores.len(), qmd_scores.len());
-
-    for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
-        let observed_drift = (smart_query_score.score - qmd_score.score).abs();
-        assert!(
-            observed_drift <= 0.06 + 0.001,
-            "broader-corpus routed query vec score drift stayed too large: smart-query={}, qmd={}, observed_drift={}",
-            smart_query_score.score,
-            qmd_score.score,
-            observed_drift,
-        );
-    }
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus routed query vec json should now match live qmd scores on the maintained six-doc query-shaped corpus"
+    );
 
     Ok(())
 }
@@ -4341,20 +4332,11 @@ fn query_typed_vec_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_orde
         "broader-corpus routed query vec+hyde json should now match live qmd order on the maintained six-doc query-shaped corpus"
     );
 
-    let smart_query_scores = parse_smart_query_search_scores(&smart_query_output)?;
-    let qmd_scores = parse_qmd_search_scores(&qmd_output)?;
-    assert_eq!(smart_query_scores.len(), qmd_scores.len());
-
-    for (smart_query_score, qmd_score) in smart_query_scores.iter().zip(qmd_scores.iter()) {
-        let observed_drift = (smart_query_score.score - qmd_score.score).abs();
-        assert!(
-            observed_drift <= 0.06 + 0.001,
-            "broader-corpus routed query vec+hyde score drift stayed too large: smart-query={}, qmd={}, observed_drift={}",
-            smart_query_score.score,
-            qmd_score.score,
-            observed_drift,
-        );
-    }
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus routed query vec+hyde json should now match live qmd scores on the maintained six-doc query-shaped corpus"
+    );
 
     Ok(())
 }

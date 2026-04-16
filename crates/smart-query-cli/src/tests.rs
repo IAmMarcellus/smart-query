@@ -3552,7 +3552,7 @@ fn query_typed_vec_on_broader_query_shaped_corpus_tracks_qmd_like_default_and_al
         "qmd://sq-fixtures/delta.md",
         "qmd://sq-fixtures/gamma.md",
     ];
-    let expected_scores = vec![0.93, 0.55, 0.50, 0.43, 0.41, 0.30];
+    let expected_scores = vec![0.93, 0.56, 0.44, 0.43, 0.41, 0.30];
 
     for all in [false, true] {
         let output = render_search_mode_from(
@@ -3795,7 +3795,7 @@ fn query_typed_vec_and_hyde_on_broader_query_shaped_corpus_tracks_qmd_like_order
             "qmd://sq-fixtures/gamma.md",
         ]
     );
-    assert_eq!(hit_scores, vec![0.93, 0.55, 0.50, 0.43, 0.41, 0.30]);
+    assert_eq!(hit_scores, vec![0.93, 0.56, 0.44, 0.43, 0.41, 0.30]);
 }
 
 #[test]

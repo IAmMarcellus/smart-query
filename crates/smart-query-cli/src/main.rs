@@ -213,7 +213,9 @@ struct RouteQueryOptions {
 }
 
 const STRUCTURED_VECTOR_QUERY_SCORE_FLOOR: f32 = 0.30;
-const STRUCTURED_VECTOR_QUERY_SCORE_EXPONENT: f32 = 1.8;
+const STRUCTURED_VECTOR_QUERY_SCORE_EXPONENT: f32 = 2.4;
+const STRUCTURED_VECTOR_QUERY_COMPACTNESS_WEIGHT: f32 = 1.15;
+const STRUCTURED_VECTOR_QUERY_REPEAT_EXACT_BONUS: f32 = 0.05;
 
 fn route_query_hits(
     cwd: &Path,
@@ -1097,11 +1099,17 @@ fn structured_primary_multi_term_vector_quality(hit: &RawHit, query: &str) -> Op
         return None;
     }
 
-    let start = line_tokens
+    let exact_match_starts = line_tokens
         .windows(query_tokens.len())
-        .position(|window| window == query_tokens.as_slice())?;
+        .enumerate()
+        .filter_map(|(index, window)| (window == query_tokens.as_slice()).then_some(index))
+        .collect::<Vec<_>>();
+    let start = *exact_match_starts.first()?;
+    let repeat_exact_bonus = (exact_match_starts.len().saturating_sub(1) as f32)
+        * STRUCTURED_VECTOR_QUERY_REPEAT_EXACT_BONUS;
 
-    let compactness = query_tokens.len() as f32 / line_tokens.len() as f32;
+    let compactness = STRUCTURED_VECTOR_QUERY_COMPACTNESS_WEIGHT * query_tokens.len() as f32
+        / line_tokens.len() as f32;
     let line_bonus = if hit.source.start_line <= 4 {
         (5usize.saturating_sub(hit.source.start_line)) as f32 * 0.02
     } else {
@@ -1110,7 +1118,10 @@ fn structured_primary_multi_term_vector_quality(hit: &RawHit, query: &str) -> Op
     let start_bonus = if start == 0 { 0.02 } else { 0.0 };
     let start_penalty = start as f32 * 0.02;
 
-    Some((compactness + line_bonus + start_bonus - start_penalty).clamp(0.0, 1.0))
+    Some(
+        (compactness + line_bonus + start_bonus + repeat_exact_bonus - start_penalty)
+            .clamp(0.0, 1.0),
+    )
 }
 
 fn compatibility_tokens(text: &str) -> Vec<String> {
