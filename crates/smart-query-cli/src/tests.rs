@@ -4045,6 +4045,56 @@ fn multi_get_rejects_line_suffixed_glob_targets_for_registered_collections() {
 }
 
 #[test]
+fn multi_get_rejects_missing_glob_targets_for_registered_collections() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\ntrust\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\nship\n",
+        ),
+    ];
+
+    let error = resolve_multi_get_targets(
+        &documents,
+        &["qmd://sq-fixtures/missing*.md".to_owned()],
+        Some("sq-fixtures"),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        error,
+        "No files matched pattern: qmd://sq-fixtures/missing*.md"
+    );
+}
+
+#[test]
+fn multi_get_rejects_missing_bare_collection_relative_glob_targets() {
+    let documents = vec![
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/memory-notes.md",
+            "memory-notes.md",
+            "# Memory Notes\ntrust\n",
+        ),
+        TextDocument::new_with_collection_path(
+            "fixtures/corpus/release-checklist.md",
+            "release-checklist.md",
+            "# Release Checklist\nship\n",
+        ),
+    ];
+
+    let error =
+        resolve_multi_get_targets(&documents, &["missing*.md".to_owned()], Some("sq-fixtures"))
+            .unwrap_err();
+
+    assert_eq!(error, "No files matched pattern: missing*.md");
+}
+
+#[test]
 fn multi_get_recursive_globs_prefer_shallower_paths_before_lexical_order() {
     let documents = vec![
         TextDocument::new_with_collection_path(
