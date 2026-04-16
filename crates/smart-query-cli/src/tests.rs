@@ -43,8 +43,8 @@ use super::status::{
 };
 use super::{QueryArgs, SearchArgs};
 use super::{
-    SearchHitOutput, merge_query_hits, render_search_mode_from, render_vsearch_from,
-    vsearch_query_variants_for_execution,
+    SearchHitOutput, merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
+    render_vsearch_from, vsearch_query_variants_for_execution,
 };
 
 #[test]
@@ -4374,6 +4374,31 @@ fn multi_get_filtered_single_bare_collection_relative_target_keeps_multi_target_
             files_entry: "qmd://sq-fixtures/root.md".to_owned(),
             was_explicit: true,
         }]
+    );
+}
+
+#[test]
+fn multi_get_ordered_missing_targets_preserve_requested_order_across_preflight_and_resolved_missing_entries()
+ {
+    let requested_targets = vec![
+        "qmd://sq-fixtures/root.md".to_owned(),
+        "qmd://sq-fixtures/nested/missing.md".to_owned(),
+        "qmd://sq-fixtures/nested/child.md:2".to_owned(),
+        "qmd://sq-fixtures/nested/deeper/grandchild.md".to_owned(),
+    ];
+
+    let missing_targets = ordered_missing_multi_get_targets(
+        &requested_targets,
+        &["qmd://sq-fixtures/nested/child.md:2".to_owned()],
+        &["qmd://sq-fixtures/nested/missing.md".to_owned()],
+    );
+
+    assert_eq!(
+        missing_targets,
+        vec![
+            "qmd://sq-fixtures/nested/missing.md".to_owned(),
+            "qmd://sq-fixtures/nested/child.md:2".to_owned(),
+        ]
     );
 }
 
