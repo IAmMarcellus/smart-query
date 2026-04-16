@@ -3,6 +3,13 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-16
+- Testing/review follow-up (04:23 UTC):
+  - Kept the slice narrow on a durable-doc drift inside the broader generic `multi-get --md` failure inventory instead of reopening runtime behavior or broader command surfaces.
+  - Compared smart-query against local qmd only on the already-landed segment-glob sibling family beyond the earlier plus-missing note and made the checked coverage explicit: surviving-explicit, surviving-plus-missing, and line-suffixed combinations on both explicit-qmd-URI and bare collection-relative paths are already guarded and stayed green.
+  - Re-ran `cargo fmt --all && cargo test -q -p smart-query-cli --test qmd_side_by_side segment_glob_and_existing_ -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side segment_glob_existing_and_missing_ -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side segment_glob_and_line_suffixed_ -- --nocapture`; it completed successfully (`6 passed; 0 failed` total across the three focused reruns).
+  - No contained runtime fix was needed on this pass because the checked slice already matched qmd; the material change was correcting durable docs/state so the segment-glob sibling family is treated as fully named rather than partly open.
+  - Benchmark note: no slice-specific benchmark exists for this failure-family docs correction, so this pass stayed on focused live-qmd comparison and state/docs repair instead of inventing a benchmark claim.
+
 - Testing/review follow-up (02:05 UTC):
   - Kept the slice narrow on one fresh broader generic `multi-get --md` failure seam outside the already-covered mixed-glob and line-suffixed-glob families instead of reopening broader output-format or runtime work.
   - Compared smart-query against local qmd only on the segment-glob-plus-missing explicit slice and made the checked contract explicit: both tools treat `qmd://<collection>/nested/*.md,qmd://<collection>/missing.md` and `nested/*.md,missing.md` as one failed pattern with `No files matched pattern: ...` plus exit code `1`, not as segment-glob success plus missing-file reporting.
