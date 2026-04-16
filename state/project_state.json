@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-help-detailed-surface-parity-guarded",
+  "currentStage": "query-help-shell-overview-parity-guarded",
   "currentFocus": [
-    "Keep the active parity lane on the newly matched detailed `query --help` surface: smart-query now mirrors local qmd's structured-query grammar/examples/constraints guidance while preserving the earlier shared-flag help surface.",
+    "Keep the active parity lane on the newly matched broader `query --help` shell-overview surface: smart-query now mirrors qmd's overview/context headings while preserving the earlier detailed syntax/examples/constraints guidance and clap-rendered options.",
     "Preserve the earlier small-corpus `query expand:` runtime fix together with its deterministic lexical corroboration, stronger trust-and-ranking expand vector primary, and expand-only secondary-tail pruning rule.",
-    "Shift the next parity-first review to another routed-query or help-surface seam beyond the now-guarded detailed `query --help` surface and the small-corpus expand contract, while keeping the already exhausted broader `multi-get --md` sibling-family inventory as durable green evidence rather than the active backlog head.",
-    "Keep the already green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership rule, broader routed pure-`vec:` probe-matched slice, broader persisted-`vsearch` probe-matched slice, and the refreshed `multi-get --md` evidence honest while query parity remains the live backlog head.",
-    "Keep the current edited-tree verification story explicit and cheap by preferring focused shards and inventory diffs until a wider runtime change justifies another full package rerun."
+    "Shift the next parity-first review to another routed-query ordering, score-shape, or remaining help-text seam beyond both guarded `query --help` surfaces and the small-corpus expand contract, while keeping the broader `multi-get --md` inventory as durable green evidence rather than the active backlog head.",
+    "Keep the already green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership rule, broader routed pure-`vec:` probe-matched slice, broader persisted-`vsearch` probe-matched slice, and refreshed `multi-get --md` evidence honest while query/help parity remains the live backlog head.",
+    "Keep the current edited-tree verification story explicit and cheap by preferring focused routed-query/help shards until a wider runtime change justifies another full package rerun."
   ],
-  "nextPriority": "Land the next still-open qmd-facing routed-query or help-surface slice beyond the now-guarded detailed `query --help` surface and the small-corpus `query expand:` contract, without regressing the earlier default expand fixture, the routed pure-`vec:` probes, the persisted-`vsearch` probes, the repeated-positional first-target contract, the dedicated pathy/path-block raw-Markdown and explicit-target failure-behavior contracts, the broader generic recursive-glob/segment-glob/single-wildcard-directory/missing-glob/bare-relative/nested explicit-list/single explicit-target/expanded explicit-list guardrails, the broader explicit-target all-missing and surviving-plus-two-missing guardrails, the broader generic bare-relative single-missing/mixed-missing/mixed-glob/single-line-target/explicit-line-target failure guardrails, the richer blocky/listy/sectiony/footnotey/tabley/linky/inliney explicit qmd URI list whole-block contracts, the path-block skip/truncation contracts, or the now-green cleanup/help shims.",
+  "nextPriority": "Land the next still-open qmd-facing routed-query ordering, score-shape, or help-surface slice beyond the now-guarded `query --help` shell-overview and detailed-syntax surfaces plus the small-corpus `query expand:` contract, without regressing the cleanup-help route, the shared help shims, the scoped cleanup ownership guardrail, the broader `multi-get --md` evidence, the broader pure-`vec:` routed-query probe, or the broader persisted-`vsearch` probe.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-help-detailed-surface-parity-guarded",
-      "lastRunAt": "2026-04-16T06:23:00Z",
-      "currentObjective": "Keep the newly matched detailed `query --help` surface honest while preserving the earlier small-corpus `query expand:` runtime fix, then move the next parity lane to another routed-query/help seam."
+      "status": "query-help-shell-overview-parity-guarded",
+      "lastRunAt": "2026-04-16T17:15:00Z",
+      "currentObjective": "Keep the newly matched broader `query --help` shell-overview surface honest alongside the earlier detailed help and small-corpus `query expand:` fix, then move the next parity lane to another routed-query/help seam."
     },
     "memoryManagement": {
-      "status": "query-help-detailed-surface-parity-guarded",
-      "lastRunAt": "2026-04-16T06:23:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 06:23 UTC detailed `query --help` parity fix while preserving the earlier small-corpus `query expand:` guardrails and shifting the next step to another routed-query/help gap."
+      "status": "query-help-shell-overview-parity-guarded",
+      "lastRunAt": "2026-04-16T17:15:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 17:15 UTC `query --help` shell-overview parity fix while preserving the earlier detailed help and small-corpus `query expand:` guardrails."
     },
     "testingReview": {
-      "status": "query-help-detailed-surface-parity-guarded",
-      "lastRunAt": "2026-04-16T06:23:00Z",
-      "currentObjective": "The latest focused verification closed the detailed `query --help` mismatch and kept the strengthened local plus live-qmd help checks green, while the earlier small-corpus `query expand:` checks remain green too, leaving the next inventory step on another routed-query/help seam."
+      "status": "query-help-shell-overview-parity-guarded",
+      "lastRunAt": "2026-04-16T17:15:00Z",
+      "currentObjective": "The latest focused verification closed the broader `query --help` shell-overview mismatch and kept the strengthened local plus live-qmd help checks green, while the earlier small-corpus `query expand:` checks remain green too, leaving the next inventory step on another routed-query/help seam."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-broader-query-order-and-close-scores-matched-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-16 06:23 UTC testing/review follow-through closed one real qmd-facing `query --help` parity gap without widening retrieval behavior: direct help capture showed smart-query already exposed the shared compatibility flags, but it was still materially thinner than local qmd on the structured-query grammar, examples, and constraints surface. `crates/smart-query-cli/src/cli.rs` now adds `query_help_routes_to_detailed_help(...)` plus `render_query_help()`, `crates/smart-query-cli/src/main.rs` now intercepts `query --help` / `query -h` before clap parsing, `crates/smart-query-cli/src/tests.rs` now locks the new routing/details locally, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now strengthens `query_help_surface_matches_live_qmd_key_contracts` to require those sections beside the earlier shared-flag assertions. Focused verification stayed green with `cargo fmt --all`, two targeted local help-path reruns, and one targeted live-qmd help-surface rerun. The earlier 2026-04-16 05:54 UTC small-corpus `query expand:` runtime fix still stands, so the recommended next move is now another routed-query/help-surface review beyond both this newly matched detailed help surface and the guarded small-corpus expand slice while treating the refreshed broader `multi-get --md` sibling-family inventory as durable green evidence rather than the active backlog head."
+    "notes": "Fresh 2026-04-16 17:15 UTC builder follow-through closed one more qmd-facing `query --help` parity gap without widening retrieval behavior: after the earlier detailed-syntax fix, direct help capture still showed smart-query materially thinner than local qmd on the broader shell-overview/context surface. `crates/smart-query-cli/src/cli.rs` now adds `QUERY_HELP_CONTEXT`, `render_query_help()` now splices it ahead of the earlier detailed guidance, `crates/smart-query-cli/src/tests.rs` now locks those broader headings plus the explicit qmd-only-surface note locally, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now strengthens `query_help_surface_matches_live_qmd_key_contracts` to require the same broader headings on both smart-query and qmd output. Focused verification stayed green with the combined routed-query/help and small-corpus expand rerun bundle, so the recommended next move is now another routed-query ordering, score-shape, or remaining help-text review beyond both guarded `query --help` surfaces and the small-corpus expand slice while treating the refreshed broader `multi-get --md` inventory as durable green evidence rather than the active backlog head."
   },
-  "lastUpdated": "2026-04-16T06:23:00Z"
+  "lastUpdated": "2026-04-16T17:15:00Z"
 }

@@ -51,6 +51,7 @@ pub struct QueryRoutingPlan {
     pub vector_query: Option<String>,
     pub vector_queries: Vec<String>,
     pub normalize_secondary_vector_hits_to_document_start: bool,
+    pub is_expand_query: bool,
     pub is_structured: bool,
 }
 
@@ -96,6 +97,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             vector_query: Some(String::new()),
             vector_queries: Vec::new(),
             normalize_secondary_vector_hits_to_document_start: true,
+            is_expand_query: false,
             is_structured: false,
         });
     }
@@ -114,6 +116,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 vector_query: Some(expanded.to_owned()),
                 vector_queries: expand_vector_query_variants(expanded),
                 normalize_secondary_vector_hits_to_document_start: true,
+                is_expand_query: true,
                 is_structured: false,
             });
         }
@@ -132,6 +135,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             vector_query: Some(trimmed.to_owned()),
             vector_queries: expand_vector_query_variants(trimmed),
             normalize_secondary_vector_hits_to_document_start: true,
+            is_expand_query: false,
             is_structured: false,
         });
     }
@@ -236,6 +240,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         vector_query,
         vector_queries,
         normalize_secondary_vector_hits_to_document_start: !saw_hyde || saw_vec,
+        is_expand_query: false,
         is_structured: true,
     })
 }
@@ -450,6 +455,7 @@ mod tests {
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                is_expand_query: false,
                 is_structured: false,
             }
         );
@@ -465,6 +471,7 @@ mod tests {
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                is_expand_query: true,
                 is_structured: false,
             }
         );
@@ -483,6 +490,7 @@ mod tests {
                 vector_query: Some("retrieval\ntrusted answer".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "trusted answer".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                is_expand_query: false,
                 is_structured: true,
             }
         );
@@ -498,6 +506,7 @@ mod tests {
                 vector_query: Some("retrieval".to_owned()),
                 vector_queries: vec!["retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                is_expand_query: false,
                 is_structured: true,
             }
         );
@@ -513,6 +522,7 @@ mod tests {
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: true,
+                is_expand_query: false,
                 is_structured: true,
             }
         );
@@ -530,6 +540,7 @@ mod tests {
                 vector_query: Some("retrieval\ncargo".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "cargo".to_owned()],
                 normalize_secondary_vector_hits_to_document_start: false,
+                is_expand_query: false,
                 is_structured: true,
             }
         );

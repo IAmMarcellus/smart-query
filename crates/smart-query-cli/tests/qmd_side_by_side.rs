@@ -3589,6 +3589,14 @@ fn query_help_surface_matches_live_qmd_key_contracts() -> Result<(), String> {
     assert!(smart_query_output.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
     assert!(smart_query_output.contains("--max-batch-mb <MAX_BATCH_MB>"));
     assert!(smart_query_output.contains("possible values: auto, regex"));
+    assert!(smart_query_output.contains("Primary commands:"));
+    assert!(smart_query_output.contains("Collections & context:"));
+    assert!(smart_query_output.contains("Maintenance:"));
+    assert!(smart_query_output.contains("AI agents & integrations:"));
+    assert!(smart_query_output.contains("Global options:"));
+    assert!(smart_query_output.contains("Search options:"));
+    assert!(smart_query_output.contains("Embed/query options:"));
+    assert!(smart_query_output.contains("Multi-get options:"));
     assert!(smart_query_output.contains("Query syntax (smart-query query):"));
     assert!(smart_query_output.contains("Examples:"));
     assert!(smart_query_output.contains("Constraints:"));
@@ -3596,6 +3604,14 @@ fn query_help_surface_matches_live_qmd_key_contracts() -> Result<(), String> {
 
     assert!(qmd_output.contains("qmd query <query>"));
     assert!(qmd_output.contains("Structured query document"));
+    assert!(qmd_output.contains("Primary commands:"));
+    assert!(qmd_output.contains("Collections & context:"));
+    assert!(qmd_output.contains("Maintenance:"));
+    assert!(qmd_output.contains("AI agents & integrations:"));
+    assert!(qmd_output.contains("Global options:"));
+    assert!(qmd_output.contains("Search options:"));
+    assert!(qmd_output.contains("Embed/query options:"));
+    assert!(qmd_output.contains("Multi-get options:"));
     assert!(qmd_output.contains("--chunk-strategy <auto|regex>"));
     assert!(qmd_output.contains("--max-docs-per-batch <n>"));
     assert!(qmd_output.contains("--max-batch-mb <n>"));

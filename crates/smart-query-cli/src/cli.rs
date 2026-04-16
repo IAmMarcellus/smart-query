@@ -36,6 +36,53 @@ const QUERY_HELP_DETAILS: &str = r#"Query syntax (smart-query query):
     - Query documents allow only lex:, vec:, or hyde: prefixes.
     - Each typed line must be single-line text with balanced quotes."#;
 
+const QUERY_HELP_CONTEXT: &str = r#"Primary commands:
+  smart-query query <query>          - Routed front door for lexical + current persisted vector state
+  smart-query search <query>         - Full-text lexical search on the qmd-compatible subset
+  smart-query vsearch <query>        - Persisted-state vector similarity search
+  smart-query get <file>[:line]      - Show one document, optional line slice
+  smart-query multi-get <pattern>    - Batch fetch via qmd-style glob or explicit target lists
+
+Collections & context:
+  smart-query collection add/list/remove/rename/show  - Manage registered collections
+  smart-query ls [--collection <name>]                - Inspect tracked files on the current subset
+
+Maintenance:
+  smart-query status                 - View registry, corpus, and embedding lifecycle status
+  smart-query update [collection]    - Refresh registry-backed collection snapshots
+  smart-query embed -c <collection>  - Generate or refresh persisted embeddings
+  smart-query cleanup                - Repair or remove untrusted persisted embedding state
+
+AI agents & integrations:
+  - smart-query stays retrieval-only on the current runnable subset.
+  - qmd-specific mcp, skill, and bench CLI surfaces are not implemented here yet.
+  - The broader stack still expects patched OpenClaw memory-core, smart-query for retrieval,
+    and OpenMem layered on top.
+
+Global options:
+  --corpus-root <path>         - Read from an ad hoc corpus root when not using a collection
+  -c, --collection <name>      - Filter routed retrieval to one registered collection
+  qmd-style --index and QMD_EDITOR_URI surfaces are not exposed on the current smart-query subset.
+
+Search options:
+  -n, --limit <n>              - Max results (default 5, or 20 for --files/--json)
+  --all                        - Return all matches
+  --min-score <n>              - Minimum routed similarity score
+  --full                       - Use the current qmd-compatible full-output contract
+  -C, --candidate-limit <n>    - Cap routed candidates before merge
+  --no-rerank                  - Keep routed merge scores without the current source bonus
+  --line-numbers               - Include line numbers in snippets
+  --explain                    - Preserve the observed explain surface on the covered subset
+  --files | --json | --csv | --md | --xml  - Output format
+
+Embed/query options:
+  --chunk-strategy <auto|regex> - Compatibility shim for qmd's shared chunking surface
+  --max-docs-per-batch <n>      - Compatibility shim for qmd's embedding batch doc cap
+  --max-batch-mb <n>            - Compatibility shim for qmd's embedding batch UTF-8 MB cap
+
+Multi-get options:
+  smart-query multi-get -l <n> --max-bytes <n> --json/--csv/--md/--xml/--files"#;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SearchOutputFormat {
     Human,
@@ -590,7 +637,7 @@ pub(crate) fn render_query_help() -> Result<String, String> {
         .ok_or_else(|| "query help missing Options section".to_owned())?;
 
     Ok(format!(
-        "{before_options}\n\n{QUERY_HELP_DETAILS}\n\nOptions:\n{options_and_rest}"
+        "{before_options}\n\n{QUERY_HELP_CONTEXT}\n\n{QUERY_HELP_DETAILS}\n\nOptions:\n{options_and_rest}"
     ))
 }
 

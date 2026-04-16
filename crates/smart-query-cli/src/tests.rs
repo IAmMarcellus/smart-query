@@ -114,6 +114,20 @@ fn query_help_describes_routed_retrieval_surface() {
     let help = super::cli::render_query_help().expect("query help should render");
 
     assert!(help.contains("merges in current persisted vector hits"));
+    assert!(help.contains("Primary commands:"));
+    assert!(help.contains("Collections & context:"));
+    assert!(help.contains("Maintenance:"));
+    assert!(help.contains("AI agents & integrations:"));
+    assert!(help.contains("Global options:"));
+    assert!(help.contains("Search options:"));
+    assert!(help.contains("Embed/query options:"));
+    assert!(help.contains("Multi-get options:"));
+    assert!(
+        help.contains(
+            "qmd-specific mcp, skill, and bench CLI surfaces are not implemented here yet."
+        )
+    );
+    assert!(help.contains("qmd-style --index and QMD_EDITOR_URI surfaces are not exposed"));
     assert!(help.contains("--collection <COLLECTION>"));
     assert!(help.contains("--chunk-strategy <CHUNK_STRATEGY>"));
     assert!(help.contains("--max-docs-per-batch <MAX_DOCS_PER_BATCH>"));
