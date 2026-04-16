@@ -226,7 +226,36 @@ fn route_query_hits(
     options: RouteQueryOptions,
 ) -> Result<Vec<RawHit>, String> {
     let branch_limit = options.candidate_limit.unwrap_or(options.limit);
-    let score_mode = routed_query_score_mode(query_plan);
+    let hyde_primary_exact_witness_fallback = query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && query_plan.hyde_primary_then_vec_mixed
+        && query_plan.vector_queries.len() > 1
+        && query_plan
+            .vector_queries
+            .first()
+            .is_some_and(|query| !single_term_query_has_exact_corpus_witness(documents, query));
+    let hyde_primary_then_vec_mixed =
+        hyde_primary_then_vec_mixed_query(query_plan) && !hyde_primary_exact_witness_fallback;
+    let effective_primary_vector_query = if hyde_primary_exact_witness_fallback {
+        query_plan.vector_queries.get(1)
+    } else {
+        query_plan.vector_queries.first()
+    };
+    let structured_primary_multi_term_vector = query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && effective_primary_vector_query.is_some_and(|query| multi_term_query(query));
+    let pure_structured_primary_single_term_hyde = query_plan.is_structured
+        && query_plan.lexical_query.is_none()
+        && query_plan.primary_vector_is_hyde
+        && !structured_primary_multi_term_vector
+        && !hyde_primary_exact_witness_fallback;
+    let score_mode = if hyde_primary_then_vec_mixed {
+        QueryDisplayScoreMode::HydePrimaryThenVecMixed
+    } else if structured_primary_multi_term_vector {
+        QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+    } else {
+        QueryDisplayScoreMode::Standard
+    };
     let lexical_hits = match query_plan.lexical_query.as_deref() {
         Some(query) if query_plan.is_expand_query => {
             run_expand_lexical_query_variants(documents, query, branch_limit)
@@ -251,15 +280,19 @@ fn route_query_hits(
         return Ok(lexical_hits);
     };
 
-    let vector_queries =
-        vector_query_variants_for_execution(query_plan, options.exhaustive_vector_breadth);
+    let vector_queries = if hyde_primary_exact_witness_fallback {
+        query_plan.vector_queries.iter().skip(1).cloned().collect()
+    } else {
+        vector_query_variants_for_execution(query_plan, options.exhaustive_vector_breadth)
+    };
 
     let mut vector_hits = run_vector_query_variants_with_metadata(
         documents,
         &state,
         &vector_queries,
         branch_limit,
-        query_plan.normalize_secondary_vector_hits_to_document_start,
+        hyde_primary_exact_witness_fallback
+            || query_plan.normalize_secondary_vector_hits_to_document_start,
         VectorVariantMergeMode::Standard,
     )?;
 
@@ -267,13 +300,13 @@ fn route_query_hits(
         vector_hits = prune_secondary_only_vector_tails(query_plan, vector_hits);
     }
 
-    if hyde_primary_then_vec_mixed_query(query_plan) {
+    if hyde_primary_then_vec_mixed {
         vector_hits =
             normalize_primary_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    if pure_structured_primary_single_term_hyde_query(query_plan) {
-        if let Some(primary_query) = query_plan.vector_queries.first() {
+    if pure_structured_primary_single_term_hyde {
+        if let Some(primary_query) = effective_primary_vector_query {
             vector_hits = sort_structured_primary_single_term_hyde_hits(vector_hits, primary_query);
         }
     }
@@ -282,8 +315,8 @@ fn route_query_hits(
         vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    if pure_structured_primary_multi_term_vector_query(query_plan) {
-        if let Some(primary_query) = query_plan.vector_queries.first() {
+    if structured_primary_multi_term_vector {
+        if let Some(primary_query) = effective_primary_vector_query {
             vector_hits =
                 annotate_structured_primary_multi_term_vector_quality(vector_hits, primary_query);
         }
@@ -292,8 +325,8 @@ fn route_query_hits(
     let mut merged_hits =
         merge_query_hits_with_mode(lexical_hits, vector_hits, options.no_rerank, score_mode);
 
-    if !options.no_rerank && pure_structured_primary_single_term_hyde_query(query_plan) {
-        if let Some(primary_query) = query_plan.vector_queries.first() {
+    if !options.no_rerank && pure_structured_primary_single_term_hyde {
+        if let Some(primary_query) = effective_primary_vector_query {
             apply_structured_primary_single_term_hyde_scores(&mut merged_hits, primary_query);
         }
     }
@@ -1390,6 +1423,20 @@ fn compatibility_tokens(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn single_term_query_has_exact_corpus_witness(documents: &[TextDocument], query: &str) -> bool {
+    let query_tokens = compatibility_tokens(query);
+    if query_tokens.len() != 1 {
+        return false;
+    }
+
+    let needle = &query_tokens[0];
+    documents.iter().any(|document| {
+        compatibility_tokens(document.text())
+            .iter()
+            .any(|token| token == needle)
+    })
+}
+
 fn compare_vector_variant_hits(
     left: &QueryRoutedHit,
     right: &QueryRoutedHit,
@@ -1477,38 +1524,6 @@ fn routed_query_display_score(
     }
 
     round_routed_query_score((sort_score * 0.76 + 0.12).min(1.0))
-}
-
-fn routed_query_score_mode(
-    query_plan: &smart_query_core::QueryRoutingPlan,
-) -> QueryDisplayScoreMode {
-    if hyde_primary_then_vec_mixed_query(query_plan) {
-        QueryDisplayScoreMode::HydePrimaryThenVecMixed
-    } else if query_plan.is_structured
-        && query_plan.lexical_query.is_none()
-        && primary_vector_query_is_multi_term(query_plan)
-    {
-        QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
-    } else {
-        QueryDisplayScoreMode::Standard
-    }
-}
-
-fn pure_structured_primary_multi_term_vector_query(
-    query_plan: &smart_query_core::QueryRoutingPlan,
-) -> bool {
-    query_plan.is_structured
-        && query_plan.lexical_query.is_none()
-        && primary_vector_query_is_multi_term(query_plan)
-}
-
-fn pure_structured_primary_single_term_hyde_query(
-    query_plan: &smart_query_core::QueryRoutingPlan,
-) -> bool {
-    query_plan.is_structured
-        && query_plan.lexical_query.is_none()
-        && query_plan.primary_vector_is_hyde
-        && !primary_vector_query_is_multi_term(query_plan)
 }
 
 fn hyde_primary_then_vec_mixed_query(query_plan: &smart_query_core::QueryRoutingPlan) -> bool {

@@ -2,6 +2,18 @@
 
 ## Tracked issues
 
+- **Issue**: Broader lexical-plus-vector structured `query` merge/score behavior still diverges from live qmd on the maintained six-doc corpus.
+  - **Impact**: The next parity-first routed-query slice is still open because the maintained-corpus mixed lexical/vector lane can overstate confidence and rank shape relative to qmd even after the broader hyde-only, vec-only, vec+hyde, and hyde-led mixed closures.
+  - **Evidence**: Fresh 2026-04-16 22:59 UTC direct collection-scoped probes on `fixtures/corpus-vsearch-query-shaped` still show clear drift on both default rerank and `--no-rerank`. For `query $'lex: trustworthy\nvec: retrieval' --collection <tmp> --json`, smart-query currently renders `delta.md, epsilon.md, beta.md, zeta.md, alpha.md, gamma.md` while local qmd renders `alpha.md, zeta.md, epsilon.md, delta.md, beta.md, gamma.md`; adding a trailing `hyde: cargo` line keeps the same smart-query order while local qmd still differs on both default rerank and `--no-rerank`.
+  - **Status**: open
+  - **Next action**: inspect the broader lexical-plus-vector merge/ordering path in `crates/smart-query-cli/src/main.rs`, then add maintained-corpus local and live-qmd guards for the default and `--no-rerank` lexical-plus-vector cases before landing the narrowest real fix.
+
+- **Issue**: Broader hyde-led mixed routed `query` behavior still diverged from live qmd when the leading single-term `hyde:` query had no exact corpus witness.
+  - **Impact**: Resolved. The broader hyde-led mixed six-doc lane no longer overstates parity on the maintained query-shaped corpus.
+  - **Evidence**: Resolved on 2026-04-16 at 22:59 UTC on the current edited tree. Direct collection-scoped temp-harness probes now show both `query $'hyde: cargo\nvec: trustworthy retrieval' --collection <tmp> --json` and the same command with `--no-rerank` matching local qmd exactly on the maintained six-doc corpus. The runtime closure lives in `crates/smart-query-cli/src/main.rs`, which now falls back to the explicit secondary `vec:` route when the leading single-term structured `hyde:` query has no exact corpus witness, and durable coverage now lives in the new broader hyde-led mixed local and live-qmd guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs` beside the earlier two-doc contract guard.
+  - **Status**: resolved
+  - **Next action**: keep the new broader hyde-led mixed guards green while moving the next routed-query review to the broader lexical-plus-vector seam instead of reopening this closed hyde-led mixed slice.
+
 - **Issue**: Broader pure-`hyde:` and dual-`hyde:` routed `query` order and score shaping had diverged from live qmd on the maintained six-doc corpus.
   - **Impact**: Resolved. The broader hyde-only routed-query lane no longer overstates parity on the maintained six-doc corpus.
   - **Evidence**: Resolved on 2026-04-16 at 22:23 UTC on the current edited tree. Direct collection-scoped temp-harness probes now show both `query 'hyde: retrieval' --collection <tmp> --json` and `query $'hyde: retrieval\nhyde: cargo' --collection <tmp> --json` matching local qmd on the exact six-doc order `alpha.md, beta.md, zeta.md, epsilon.md, delta.md, gamma.md` and the exact score list `0.90, 0.55, 0.42, 0.41, 0.38, 0.30`. The runtime closure lives in `crates/smart-query-core/src/query.rs` plus `crates/smart-query-cli/src/main.rs`, and durable coverage now lives in the new broader pure-`hyde:` / dual-`hyde:` local and live-qmd guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
