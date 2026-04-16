@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-help-shell-overview-parity-guarded",
+  "currentStage": "query-pure-vec-no-rerank-parity-guarded",
   "currentFocus": [
-    "Keep the active parity lane on the newly matched broader `query --help` shell-overview surface: smart-query now mirrors qmd's overview/context headings while preserving the earlier detailed syntax/examples/constraints guidance and clap-rendered options.",
-    "Preserve the earlier small-corpus `query expand:` runtime fix together with its deterministic lexical corroboration, stronger trust-and-ranking expand vector primary, and expand-only secondary-tail pruning rule.",
-    "Shift the next parity-first review to another routed-query ordering, score-shape, or remaining help-text seam beyond both guarded `query --help` surfaces and the small-corpus expand contract, while keeping the broader `multi-get --md` inventory as durable green evidence rather than the active backlog head.",
-    "Keep the already green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership rule, broader routed pure-`vec:` probe-matched slice, broader persisted-`vsearch` probe-matched slice, and refreshed `multi-get --md` evidence honest while query/help parity remains the live backlog head.",
-    "Keep the current edited-tree verification story explicit and cheap by preferring focused routed-query/help shards until a wider runtime change justifies another full package rerun."
+    "Keep the active parity lane on the newly matched broader pure-`vec:` `query --no-rerank` slice: the maintained six-doc corpus must keep qmd's raw-vector middle ordering together with reciprocal final-rank scores.",
+    "Preserve the earlier broader pure-`vec:` default-rerank slice, the broader lexical-dropout `--no-rerank` slice, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the parser/runtime tolerance fixes, and the small-corpus `query expand:` runtime fix so the latest no-rerank closure stays layered on top of already guarded adjacent contracts.",
+    "Shift the next parity-first review to another routed-query ordering, score-shape, or remaining help-text seam beyond the guarded pure-`vec:` default and `--no-rerank` slices, the parser-tolerance work, both guarded `query --help` surfaces, and the small-corpus expand contract, while keeping the broader `multi-get --md` inventory as durable green evidence rather than the active backlog head.",
+    "Keep the already green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership rule, broader routed pure-`vec:` probe-matched slice, broader persisted-`vsearch` probe-matched slice, and refreshed `multi-get --md` evidence honest while query parity remains the live backlog head.",
+    "Keep the current edited-tree verification story explicit and cheap by preferring focused routed-query/runtime/help shards until a wider runtime change justifies another full package rerun."
   ],
-  "nextPriority": "Land the next still-open qmd-facing routed-query ordering, score-shape, or help-surface slice beyond the now-guarded `query --help` shell-overview and detailed-syntax surfaces plus the small-corpus `query expand:` contract, without regressing the cleanup-help route, the shared help shims, the scoped cleanup ownership guardrail, the broader `multi-get --md` evidence, the broader pure-`vec:` routed-query probe, or the broader persisted-`vsearch` probe.",
+  "nextPriority": "Land the next still-open qmd-facing routed-query ordering, score-shape, or help-surface slice beyond the now-guarded broader pure-`vec:` default and `--no-rerank` slices, the parser-tolerance edges, the `query --help` shell-overview and detailed-syntax surfaces, and the small-corpus `query expand:` contract, without regressing the cleanup-help route, the shared help shims, the scoped cleanup ownership guardrail, the broader `multi-get --md` evidence, the broader pure-`vec:` routed-query probe, or the broader persisted-`vsearch` probe.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-help-shell-overview-parity-guarded",
-      "lastRunAt": "2026-04-16T17:15:00Z",
-      "currentObjective": "Keep the newly matched broader `query --help` shell-overview surface honest alongside the earlier detailed help and small-corpus `query expand:` fix, then move the next parity lane to another routed-query/help seam."
+      "status": "query-pure-vec-no-rerank-parity-guarded",
+      "lastRunAt": "2026-04-16T18:37:00Z",
+      "currentObjective": "Keep the newly matched broader pure-`vec:` `query --no-rerank` slice honest alongside the earlier broader pure-`vec:` default, parser-tolerance, `query --help`, and small-corpus `query expand:` fixes, then move the next parity lane to another routed-query ordering, score-shape, or help seam."
     },
     "memoryManagement": {
-      "status": "query-help-shell-overview-parity-guarded",
-      "lastRunAt": "2026-04-16T17:15:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 17:15 UTC `query --help` shell-overview parity fix while preserving the earlier detailed help and small-corpus `query expand:` guardrails."
+      "status": "query-pure-vec-no-rerank-parity-guarded",
+      "lastRunAt": "2026-04-16T18:37:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 18:37 UTC broader pure-`vec:` `--no-rerank` parity fix while preserving the earlier default pure-`vec:`, parser-tolerance, help, and small-corpus expand guardrails."
     },
     "testingReview": {
-      "status": "query-help-shell-overview-parity-guarded",
-      "lastRunAt": "2026-04-16T17:15:00Z",
-      "currentObjective": "The latest focused verification closed the broader `query --help` shell-overview mismatch and kept the strengthened local plus live-qmd help checks green, while the earlier small-corpus `query expand:` checks remain green too, leaving the next inventory step on another routed-query/help seam."
+      "status": "query-pure-vec-no-rerank-parity-guarded",
+      "lastRunAt": "2026-04-16T18:37:00Z",
+      "currentObjective": "The latest focused verification closed the broader pure-`vec:` `query --no-rerank` middle-order mismatch on the maintained six-doc corpus, leaving the next inventory step on another routed-query ordering, score-shape, or help seam."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-broader-query-order-and-close-scores-matched-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-16 17:15 UTC builder follow-through closed one more qmd-facing `query --help` parity gap without widening retrieval behavior: after the earlier detailed-syntax fix, direct help capture still showed smart-query materially thinner than local qmd on the broader shell-overview/context surface. `crates/smart-query-cli/src/cli.rs` now adds `QUERY_HELP_CONTEXT`, `render_query_help()` now splices it ahead of the earlier detailed guidance, `crates/smart-query-cli/src/tests.rs` now locks those broader headings plus the explicit qmd-only-surface note locally, and `crates/smart-query-cli/tests/qmd_side_by_side.rs` now strengthens `query_help_surface_matches_live_qmd_key_contracts` to require the same broader headings on both smart-query and qmd output. Focused verification stayed green with the combined routed-query/help and small-corpus expand rerun bundle, so the recommended next move is now another routed-query ordering, score-shape, or remaining help-text review beyond both guarded `query --help` surfaces and the small-corpus expand slice while treating the refreshed broader `multi-get --md` inventory as durable green evidence rather than the active backlog head."
+    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
+    "notes": "Fresh 2026-04-16 18:37 UTC testing/review follow-through closed one more real qmd-facing routed-query ordering gap without widening retrieval breadth: direct live-qmd probes on the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus showed pure `vec:` `query --no-rerank --json` was still keeping the default quality-reranked middle order (`beta.md` before `zeta.md`) even though local qmd dropped back to raw vector order (`zeta.md` before `beta.md`) while keeping the same reciprocal final-rank score curve. `crates/smart-query-cli/src/main.rs` now applies the structured pure-`vec:` quality ordering only when reranking is active, `crates/smart-query-cli/src/tests.rs` now adds `query_typed_vec_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_order_and_scores`, `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `query_typed_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores`, and the focused verification bundle stayed green together with the adjacent broader default-rerank and lexical-dropout `--no-rerank` guardrails. The recommended next move is now another routed-query ordering, score-shape, or remaining help-text review beyond the guarded broader pure-`vec:` default and `--no-rerank` slices, the parser-tolerance slice, both `query --help` surfaces, and the small-corpus expand slice while treating the refreshed broader `multi-get --md` inventory as durable green evidence rather than the active backlog head."
   },
-  "lastUpdated": "2026-04-16T17:15:00Z"
+  "lastUpdated": "2026-04-16T18:37:00Z"
 }

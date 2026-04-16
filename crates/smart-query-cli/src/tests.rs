@@ -470,6 +470,215 @@ fn query_with_current_embeddings_merges_hits_as_hybrid() {
 }
 
 #[test]
+fn query_accepts_non_leading_mixed_case_intent_and_typed_prefixes_like_qmd_runtime() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\nCell wants trustworthy retrieval over vague synthesis.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/release-checklist.md"),
+        "# Release Checklist\nShip the Cargo workspace scaffold.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let lowercase = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "vec: trustworthy retrieval\nintent: comparison\nhyde: cargo".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let mixed_case = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "VeC: trustworthy retrieval\nINTENT: comparison\nHyDe: cargo".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert_eq!(mixed_case, lowercase);
+}
+
+#[test]
+fn query_accepts_uppercase_expand_prefix_like_qmd_runtime() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let lowercase = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "expand: retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let uppercase = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "EXPAND: retrieval".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    assert_eq!(uppercase, lowercase);
+}
+
+#[test]
+fn query_rejects_empty_expand_prefix_like_qmd_runtime() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/memory-notes.md"),
+        "# Memory\ntrustworthy retrieval\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    let error = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "expand:   ".to_owned(),
+            limit: Some(5),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap_err();
+
+    assert!(error.contains("expand: query must include text."));
+}
+
+#[test]
 fn query_candidate_limit_caps_pre_merge_candidates_with_current_embeddings() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
@@ -2102,6 +2311,57 @@ fn query_merge_no_rerank_preserves_fused_rank_score() {
 }
 
 #[test]
+fn query_merge_no_rerank_uses_reciprocal_final_rank_scores_for_mixed_routes() {
+    let merged = merge_query_hits(
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus/alpha.md",
+                2,
+                9.0,
+                "lexical alpha",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus/beta.md",
+                4,
+                6.0,
+                "lexical beta",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+        ],
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus/alpha.md",
+                2,
+                0.95,
+                "vector alpha",
+                HitSource::Vector,
+                HitDisplayAnchor::BodyStart,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus/gamma.md",
+                3,
+                0.8,
+                "vector gamma",
+                HitSource::Vector,
+                HitDisplayAnchor::BodyStart,
+            ),
+        ],
+        true,
+    );
+
+    assert_eq!(merged.len(), 3);
+    assert_eq!(merged[0].source.path, "fixtures/corpus/alpha.md");
+    assert_eq!(merged[1].source.path, "fixtures/corpus/beta.md");
+    assert_eq!(merged[2].source.path, "fixtures/corpus/gamma.md");
+    assert_eq!(merged[0].routing_score, Some(1.0));
+    assert_eq!(merged[1].routing_score, Some(0.5));
+    assert_eq!(merged[2].routing_score, Some(0.33));
+}
+
+#[test]
 fn query_merge_keeps_vector_only_hits_alongside_lexical_only_hits() {
     let merged = merge_query_hits(
         vec![query_merge_test_hit(
@@ -3264,6 +3524,104 @@ fn query_typed_vec_on_broader_query_shaped_corpus_tracks_qmd_like_default_and_al
         assert_eq!(hit_files, expected_files);
         assert_eq!(hit_scores, expected_scores);
     }
+}
+
+#[test]
+fn query_typed_vec_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_order_and_scores() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ndefinition of trustworthy retrieval in research contexts with retrieval notes.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nimportance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/delta.md"),
+        "# Delta\nThe topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/epsilon.md"),
+        "# Epsilon\ntrustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/zeta.md"),
+        "# Zeta\ntrustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "vec: trustworthy retrieval".to_owned(),
+            limit: Some(10),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: true,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    let hits = parsed.as_array().expect("query json should be an array");
+    let hit_files = hits
+        .iter()
+        .filter_map(|hit| hit["file"].as_str())
+        .collect::<Vec<_>>();
+    let hit_scores = hits
+        .iter()
+        .filter_map(|hit| hit["score"].as_f64())
+        .map(|score| score as f32)
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        hit_files,
+        vec![
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+        ]
+    );
+    assert_eq!(hit_scores, vec![1.0, 0.5, 0.33, 0.25, 0.2, 0.17]);
 }
 
 #[test]

@@ -831,21 +831,23 @@ fn merge_query_hits_with_mode(
         .collect::<Vec<_>>();
     merged_hits.sort_by(compare_query_hits);
 
-    if has_lexical_hits && has_vector_hits {
+    if no_rerank {
+        for (rank, candidate) in merged_hits.iter_mut().enumerate() {
+            let display_score = round_routed_query_score(reciprocal_rank_score(rank));
+            candidate.display_score = display_score;
+            candidate.hit.routing_score = Some(display_score);
+        }
+    } else if has_lexical_hits && has_vector_hits {
         let merged_total = merged_hits.len();
         for (rank, candidate) in merged_hits.iter_mut().enumerate() {
             let rank_score = rank_fraction(rank, merged_total);
-            let display_score = if no_rerank {
-                rank_score
-            } else {
-                routed_query_display_score(
-                    rank_score,
-                    candidate.hit.hit_source,
-                    false,
-                    score_mode,
-                    candidate.hit.hit_source == HitSource::Vector,
-                )
-            };
+            let display_score = routed_query_display_score(
+                rank_score,
+                candidate.hit.hit_source,
+                false,
+                score_mode,
+                candidate.hit.hit_source == HitSource::Vector,
+            );
             candidate.display_score = display_score;
             candidate.hit.routing_score = Some(display_score);
         }
@@ -914,10 +916,12 @@ impl QueryMergedHit {
                 })
             }
             (None, Some(mut vector_hit)) => {
-                let (sort_score, display_score) = if matches!(
-                    score_mode,
-                    QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
-                ) && self.vector_saw_primary
+                let (sort_score, display_score) = if !no_rerank
+                    && matches!(
+                        score_mode,
+                        QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+                    )
+                    && self.vector_saw_primary
                 {
                     if let Some(quality) = self.vector_query_quality {
                         (quality, quality)
@@ -984,6 +988,10 @@ fn rank_fraction(rank: usize, total: usize) -> f32 {
     } else {
         (total.saturating_sub(rank) as f32) / (total as f32)
     }
+}
+
+fn reciprocal_rank_score(rank: usize) -> f32 {
+    1.0 / (rank + 1) as f32
 }
 
 fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering {

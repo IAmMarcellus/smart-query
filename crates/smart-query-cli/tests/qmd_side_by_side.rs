@@ -4199,6 +4199,108 @@ fn query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_sc
 }
 
 #[test]
+fn query_typed_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "vec: trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus pure vec routed query --no-rerank json should match live qmd order on the maintained six-doc query-shaped corpus"
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus pure vec routed query --no-rerank json should match live qmd reciprocal final-rank score shape on the maintained six-doc query-shaped corpus"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_when_lexical_branch_drops_out()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "lex: cargo\nvec: trustworthy retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus routed query --no-rerank json should match live qmd order on the maintained six-doc query-shaped corpus when the lexical branch drops out and the vector branch carries the route"
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus routed query --no-rerank json should match live qmd reciprocal final-rank score shape on the maintained six-doc query-shaped corpus when the lexical branch drops out and the vector branch carries the route"
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_vec_and_hyde_document_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -5021,6 +5123,99 @@ fn query_intent_lex_and_vec_document_matches_live_qmd_key_contracts() -> Result<
 }
 
 #[test]
+fn query_non_leading_mixed_case_intent_vec_and_hyde_document_matches_live_qmd_key_contracts()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "VeC: trustworthy retrieval\nINTENT: comparison\nHyDe: cargo";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_uppercase_expand_document_matches_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "EXPAND: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_expand_document_rejects_mixed_typed_lines_like_live_qmd_key_contracts()
 -> Result<(), String> {
     if !qmd_available() {
@@ -5063,6 +5258,56 @@ fn query_expand_document_rejects_mixed_typed_lines_like_live_qmd_key_contracts()
     assert!(qmd_output.stderr.contains(
         "Line 1 starts with expand:, but query documents cannot mix expand with typed lines. Submit a single expand query instead."
     ));
+
+    Ok(())
+}
+
+#[test]
+fn query_empty_expand_document_rejects_like_live_qmd_key_contracts() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let query = "expand:   ";
+    let smart_query_output = run_smart_query_capture(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_capture_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert!(!smart_query_output.success);
+    assert!(!qmd_output.success);
+    assert!(
+        smart_query_output
+            .stderr
+            .contains("expand: query must include text.")
+    );
+    assert!(
+        qmd_output
+            .stderr
+            .contains("expand: query must include text.")
+    );
 
     Ok(())
 }
