@@ -2,6 +2,15 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+## 2026-04-16
+- Testing/review follow-up (00:23 UTC):
+  - Kept the slice narrow on the remaining explicitly tracked broader generic `multi-get --md` mixed-glob-plus-missing-only failure seam instead of reopening already-green mixed-line-target, target-shape, or help/runtime slices.
+  - Compared smart-query against local qmd only on the missing-only mixed-glob slice and made the checked contract explicit: both tools treat `qmd://<collection>/missing*.md,qmd://<collection>/missing.md` and `missing*.md,missing.md` as one failed pattern with `No files matched pattern: ...` plus exit code `1`, not as missing-file reporting.
+  - Added `multi_get_mixed_glob_and_missing_explicit_qmd_targets_match_live_qmd_failure_exit_code` plus `multi_get_mixed_glob_and_missing_bare_collection_relative_targets_match_live_qmd_failure_exit_code` in `crates/smart-query-cli/tests/qmd_side_by_side.rs` to lock that missing-only mixed-glob behavior directly against live qmd on both path styles.
+  - Re-ran `cargo fmt --all && cargo test -q -p smart-query-cli --test qmd_side_by_side mixed_glob_and_missing_ -- --nocapture`; it completed successfully (`2 passed; 0 failed`).
+  - No contained runtime fix was needed on this pass because the checked slice already matched qmd; the material change was turning the remaining explicitly tracked mixed-glob failure seam into named, durable parity evidence.
+  - Benchmark note: no slice-specific benchmark exists for this missing-only mixed-glob failure behavior, so this pass stayed on focused live-qmd comparison and guardrail tightening instead of inventing a benchmark claim.
+
 ## 2026-04-15
 - Testing/review follow-up (22:11 UTC):
   - Kept the slice narrow on one broader generic `multi-get --md` mixed-line-target failure seam instead of reopening broader target-shape or output-format coverage.

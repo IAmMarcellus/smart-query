@@ -2,11 +2,17 @@
 
 ## Tracked issues
 
+- **Issue**: Broader generic all-no-match mixed-glob-plus-missing-only `multi-get --md` failure behavior was still under-guarded.
+  - **Impact**: The broader generic failure backlog could still over-credit parity because mixed-glob inputs like `qmd://<collection>/missing*.md,qmd://<collection>/missing.md` or `missing*.md,missing.md` could look like they should degrade into missing-file reporting, while live qmd actually fails the entire positional list as one no-match pattern with exit code `1`.
+  - **Evidence**: Resolved on 2026-04-16 at 00:23 UTC by adding `multi_get_mixed_glob_and_missing_explicit_qmd_targets_match_live_qmd_failure_exit_code` plus `multi_get_mixed_glob_and_missing_bare_collection_relative_targets_match_live_qmd_failure_exit_code` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -q -p smart-query-cli --test qmd_side_by_side mixed_glob_and_missing_ -- --nocapture` successfully (`2 passed; 0 failed`). The checked host run did not reveal a new runtime mismatch, so this closure is an evidence/guardrail tightening rather than a code-path fix.
+  - **Status**: resolved
+  - **Next action**: keep the new missing-only mixed-glob guardrails green while moving the next `multi-get --md` review to a fresh broader generic failure inventory or another qmd-facing command/runtime gap.
+
 - **Issue**: Broader generic mixed-glob `multi-get --md` failure behavior was still under-guarded when a glob was combined with both missing and surviving explicit targets.
   - **Impact**: The broader generic failure backlog could still over-credit parity because mixed-glob inputs like `qmd://<collection>/*.md,qmd://<collection>/missing.md,qmd://<collection>/search-playbook.md` or `*.md,missing.md,search-playbook.md` look like they should preserve the surviving explicit target, but live qmd actually fails the entire positional list as one no-match pattern with exit code `1`.
   - **Evidence**: Resolved on 2026-04-16 at 00:09 UTC by adding `multi_get_mixed_glob_missing_and_existing_explicit_qmd_targets_match_live_qmd_failure_exit_code` plus `multi_get_mixed_glob_missing_and_existing_bare_collection_relative_targets_match_live_qmd_failure_exit_code` in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, then re-running `cargo fmt --all && cargo test -q -p smart-query-cli --test qmd_side_by_side mixed_glob_missing_and_existing_` successfully (`2 passed; 0 failed`). The checked host run did not reveal a new runtime mismatch, so this closure is an evidence/guardrail tightening rather than a code-path fix.
   - **Status**: resolved
-  - **Next action**: keep the new mixed-glob spillover guardrails green while moving the next `multi-get --md` review to another mixed-glob failure seam, likely the all-no-match mixed-glob-plus-missing-only or mixed-glob-plus-missing-plus-line-suffixed shapes, or another qmd-facing command/runtime gap.
+  - **Next action**: keep the new mixed-glob spillover guardrails green while moving the next `multi-get --md` review to a fresh broader generic failure inventory or another qmd-facing command/runtime gap.
 
 - **Issue**: Broader generic bare collection-relative mixed-target `multi-get --md` failure behavior was still under-guarded because live qmd could render surviving Markdown headings through a different registered collection name even when the relative-path/body contract matched.
   - **Impact**: The broader generic failure backlog could still over-credit parity because the mixed surviving-target and all-missing bare-relative shapes could look divergent under direct stdout comparison even when the actual relative-path/body behavior matched, which blocked stable side-by-side evidence for that slice.
