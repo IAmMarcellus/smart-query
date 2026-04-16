@@ -1573,6 +1573,49 @@ fn multi_get_line_suffixed_glob_and_existing_explicit_bare_collection_relative_t
 }
 
 #[test]
+fn multi_get_line_suffixed_glob_existing_and_missing_explicit_qmd_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(
+        &harness,
+        &format!(
+            "qmd://{}/*.md:2,qmd://{}/search-playbook.md,qmd://{}/missing.md",
+            harness.collection_name, harness.collection_name, harness.collection_name
+        ),
+        "20",
+    )
+}
+
+#[test]
+fn multi_get_line_suffixed_glob_existing_and_missing_bare_collection_relative_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(
+        &harness,
+        "*.md:2,search-playbook.md,missing.md",
+        "20",
+    )
+}
+
+#[test]
 fn multi_get_expanded_corpus_markdown_glob_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -2205,6 +2248,50 @@ fn multi_get_mixed_glob_existing_and_line_suffixed_bare_collection_relative_targ
 }
 
 #[test]
+fn multi_get_mixed_glob_existing_missing_and_line_suffixed_explicit_qmd_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    let target = format!(
+        "qmd://{}/*.md,qmd://{}/search-playbook.md,qmd://{}/missing.md,qmd://{}/registry-health.md:2",
+        harness.collection_name,
+        harness.collection_name,
+        harness.collection_name,
+        harness.collection_name
+    );
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(&harness, &target, "20")
+}
+
+#[test]
+fn multi_get_mixed_glob_existing_missing_and_line_suffixed_bare_collection_relative_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-expanded")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(
+        &harness,
+        "*.md,search-playbook.md,missing.md,registry-health.md:2",
+        "20",
+    )
+}
+
+#[test]
 fn multi_get_mixed_glob_and_missing_explicit_qmd_targets_match_live_qmd_failure_exit_code()
 -> Result<(), String> {
     if !qmd_available() {
@@ -2295,6 +2382,45 @@ fn multi_get_single_missing_glob_bare_collection_relative_target_matches_live_qm
     prepare_qmd_collection(&harness)?;
 
     assert_multi_get_failure_exit_code_matches_live_qmd(&harness, "missing*.md", "20")
+}
+
+#[test]
+fn multi_get_segment_glob_and_missing_explicit_qmd_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(
+        &harness,
+        &format!(
+            "qmd://{}/nested/*.md,qmd://{}/missing.md",
+            harness.collection_name, harness.collection_name
+        ),
+        "20",
+    )
+}
+
+#[test]
+fn multi_get_segment_glob_and_missing_bare_collection_relative_targets_match_live_qmd_failure_exit_code()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-multi-get-paths")?;
+    prepare_qmd_collection(&harness)?;
+
+    assert_multi_get_failure_exit_code_matches_live_qmd(&harness, "nested/*.md,missing.md", "20")
 }
 
 #[test]

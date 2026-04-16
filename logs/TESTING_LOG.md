@@ -3,6 +3,15 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-16
+- Testing/review follow-up (02:05 UTC):
+  - Kept the slice narrow on one fresh broader generic `multi-get --md` failure seam outside the already-covered mixed-glob and line-suffixed-glob families instead of reopening broader output-format or runtime work.
+  - Compared smart-query against local qmd only on the segment-glob-plus-missing explicit slice and made the checked contract explicit: both tools treat `qmd://<collection>/nested/*.md,qmd://<collection>/missing.md` and `nested/*.md,missing.md` as one failed pattern with `No files matched pattern: ...` plus exit code `1`, not as segment-glob success plus missing-file reporting.
+  - Added `multi_get_segment_glob_and_missing_explicit_qmd_targets_match_live_qmd_failure_exit_code` plus `multi_get_segment_glob_and_missing_bare_collection_relative_targets_match_live_qmd_failure_exit_code` in `crates/smart-query-cli/tests/qmd_side_by_side.rs` to lock that path-shaped-glob failure behavior directly against live qmd on both path styles.
+  - Re-ran `cargo fmt --all && cargo test -q -p smart-query-cli --test qmd_side_by_side segment_glob_and_missing_ -- --nocapture`; it completed successfully (`2 passed; 0 failed`).
+  - Also re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side line_suffixed_glob_existing_and_missing_ -- --nocapture` plus `cargo test -q -p smart-query-cli --test qmd_side_by_side mixed_glob_existing_missing_and_line_suffixed_ -- --nocapture` to validate the already-present same-lane broader-failure guardrails staged in the same focused commit; both completed successfully (`4 passed; 0 failed`).
+  - No contained runtime fix was needed on this pass because the checked slice already matched qmd; the material change was turning one fresh broader generic failure seam into named, durable parity evidence.
+  - Benchmark note: no slice-specific benchmark exists for this segment-glob-plus-missing failure behavior, so this pass stayed on focused live-qmd comparison and guardrail tightening instead of inventing a benchmark claim.
+
 - Testing/review follow-up (00:23 UTC):
   - Kept the slice narrow on the remaining explicitly tracked broader generic `multi-get --md` mixed-glob-plus-missing-only failure seam instead of reopening already-green mixed-line-target, target-shape, or help/runtime slices.
   - Compared smart-query against local qmd only on the missing-only mixed-glob slice and made the checked contract explicit: both tools treat `qmd://<collection>/missing*.md,qmd://<collection>/missing.md` and `missing*.md,missing.md` as one failed pattern with `No files matched pattern: ...` plus exit code `1`, not as missing-file reporting.
