@@ -137,6 +137,7 @@ closed = (
     'typed_vec_on_broader_query_shaped',
     'vec_on_three_doc',
     'typed_hyde_then_vec_document',
+    'typed_vec_and_hyde_on_broader_query_shaped',
 )
 for name in sorted(set(re.findall(r'fn (query_[^(]+)', text))):
     if any(token in name for token in closed):
@@ -144,7 +145,7 @@ for name in sorted(set(re.findall(r'fn (query_[^(]+)', text))):
     print(name)
 PY`
 
-Then pick the next still-open routed-query ordering or score-shape seam, starting with `vec: trustworthy retrieval\nhyde: cargo` and `hyde: retrieval\nhyde: cargo`, that is not already covered by the guarded broader pure-`vec:` default and `--no-rerank` slices or the newly closed hyde-led mixed full-contract harness.
+Then pick the next still-open routed-query ordering or score-shape seam, starting with `hyde: retrieval\nhyde: cargo`, that is not already covered by the guarded broader pure-`vec:` default and `--no-rerank` slices, the now-exact vec+hyde six-doc guard, or the newly closed hyde-led mixed full-contract harness.
 
 ## Open questions
 - Which routed-query ordering, score-shape, or remaining help-text seam is the highest-value next parity slice now that both `query --help` surfaces, the small-corpus expand contract, and the newly guarded parser-tolerance slice are covered?
