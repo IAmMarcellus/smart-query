@@ -4086,7 +4086,7 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing is probe-unstable across helper families and orderings on the current host"]
+#[ignore = "live qmd broader expand routing is probe-unstable on the current host across beta/epsilon leading-order flips and five-hit versus six-hit tails"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4130,7 +4130,7 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing is probe-unstable across helper families and orderings on the current host"]
+#[ignore = "live qmd broader expand routing is probe-unstable on the current host across beta/epsilon leading-order flips and five-hit versus six-hit tails"]
 fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4178,7 +4178,7 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing is probe-unstable across helper families and orderings on the current host"]
+#[ignore = "live qmd broader expand routing is probe-unstable on the current host across beta/epsilon leading-order flips and five-hit versus six-hit tails"]
 fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
 -> Result<(), String> {
     if !qmd_available() {
