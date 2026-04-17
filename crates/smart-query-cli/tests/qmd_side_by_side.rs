@@ -4086,7 +4086,7 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing is probe-unstable on the current host across beta/epsilon leading-order flips and five-hit versus six-hit tails"]
+#[ignore = "live qmd broader expand routing is probe-unstable on the current host across conflicting leading windows and five-hit versus six-hit broader results"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4130,7 +4130,7 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing is probe-unstable on the current host across beta/epsilon leading-order flips and five-hit versus six-hit tails"]
+#[ignore = "live qmd broader expand routing is probe-unstable on the current host across conflicting leading windows and five-hit versus six-hit broader results"]
 fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4178,7 +4178,7 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing is probe-unstable on the current host across beta/epsilon leading-order flips and five-hit versus six-hit tails"]
+#[ignore = "live qmd broader expand routing is probe-unstable on the current host across conflicting leading windows and five-hit versus six-hit broader results"]
 fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4791,7 +4791,7 @@ fn query_typed_single_term_lex_on_broader_query_shaped_corpus_no_rerank_matches_
 }
 
 #[test]
-fn query_candidate_limit_on_broader_query_shaped_corpus_matches_live_qmd_for_single_term_lexical_routes()
+fn query_candidate_limit_on_broader_query_shaped_corpus_matches_live_qmd_for_single_term_and_hybrid_routes()
 -> Result<(), String> {
     assert_broader_query_shaped_query_matches_live_qmd(
         "lex: trustworthy",
@@ -4804,6 +4804,54 @@ fn query_candidate_limit_on_broader_query_shaped_corpus_matches_live_qmd_for_sin
         &["-C", "2"],
         "broader-corpus intent+lex routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
         "broader-corpus intent+lex routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "vec: retrieval",
+        &["-C", "2"],
+        "broader-corpus pure structured vec routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus pure structured vec routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "intent: compare\nvec: retrieval",
+        &["-C", "2"],
+        "broader-corpus intent+vec routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus intent+vec routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "hyde: retrieval",
+        &["-C", "2"],
+        "broader-corpus pure structured hyde routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus pure structured hyde routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "intent: compare\nhyde: retrieval",
+        &["-C", "2"],
+        "broader-corpus intent+hyde routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus intent+hyde routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "lex: trustworthy\nvec: retrieval",
+        &["-C", "2"],
+        "broader-corpus lex+vec routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus lex+vec routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "lex: trustworthy\nhyde: cargo",
+        &["-C", "2"],
+        "broader-corpus lex+hyde routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus lex+hyde routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "intent: compare\nlex: trustworthy\nvec: retrieval",
+        &["-C", "2"],
+        "broader-corpus intent+lex+vec routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus intent+lex+vec routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "intent: compare\nlex: trustworthy\nhyde: cargo",
+        &["-C", "2"],
+        "broader-corpus intent+lex+hyde routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus intent+lex+hyde routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
     )
 }
 

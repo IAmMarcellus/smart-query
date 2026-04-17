@@ -4068,8 +4068,8 @@ fn query_typed_single_term_lex_on_broader_query_shaped_corpus_no_rerank_tracks_q
 }
 
 #[test]
-fn query_candidate_limit_on_broader_query_shaped_corpus_tracks_qmd_like_single_term_lexical_orders()
-{
+fn query_candidate_limit_on_broader_query_shaped_corpus_tracks_qmd_like_single_term_and_hybrid_orders()
+ {
     let repo = setup_broader_query_shaped_repo();
 
     let pure_lex =
@@ -4093,6 +4093,109 @@ fn query_candidate_limit_on_broader_query_shaped_corpus_tracks_qmd_like_single_t
     assert_eq!(
         broader_query_shaped_hit_scores(&intent_lex),
         vec![0.93, 0.55]
+    );
+
+    let pure_vec =
+        render_query_json_from_broader_query_shaped_repo(&repo, "vec: retrieval", Some(2), false);
+    assert_eq!(
+        broader_query_shaped_hit_files(&pure_vec),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
+    );
+    assert_eq!(broader_query_shaped_hit_scores(&pure_vec), vec![0.90, 0.55]);
+
+    let intent_vec = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "intent: compare\nvec: retrieval",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&intent_vec),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&intent_vec),
+        vec![0.88, 0.50]
+    );
+
+    let pure_hyde =
+        render_query_json_from_broader_query_shaped_repo(&repo, "hyde: retrieval", Some(2), false);
+    assert_eq!(
+        broader_query_shaped_hit_files(&pure_hyde),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&pure_hyde),
+        vec![0.90, 0.55]
+    );
+
+    let intent_hyde = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "intent: compare\nhyde: retrieval",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&intent_hyde),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&intent_hyde),
+        vec![0.88, 0.50]
+    );
+
+    let lex_vec = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: trustworthy\nvec: retrieval",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&lex_vec),
+        vec!["qmd://sq-fixtures/zeta.md", "qmd://sq-fixtures/alpha.md"]
+    );
+    assert_eq!(broader_query_shaped_hit_scores(&lex_vec), vec![0.93, 0.56]);
+
+    let lex_hyde = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: trustworthy\nhyde: cargo",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&lex_hyde),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/zeta.md"]
+    );
+    assert_eq!(broader_query_shaped_hit_scores(&lex_hyde), vec![0.93, 0.56]);
+
+    let intent_lex_vec = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "intent: compare\nlex: trustworthy\nvec: retrieval",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&intent_lex_vec),
+        vec!["qmd://sq-fixtures/zeta.md", "qmd://sq-fixtures/alpha.md"]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&intent_lex_vec),
+        vec![0.93, 0.55]
+    );
+
+    let intent_lex_hyde = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "intent: compare\nlex: trustworthy\nhyde: cargo",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&intent_lex_hyde),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/zeta.md"]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&intent_lex_hyde),
+        vec![0.92, 0.55]
     );
 }
 

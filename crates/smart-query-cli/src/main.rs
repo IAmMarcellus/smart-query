@@ -326,7 +326,8 @@ fn route_query_hits(
     };
 
     if options.candidate_limit.is_some()
-        && (query_plan.is_expand_query || structured_single_term_lexical)
+        && (query_plan.is_expand_query
+            || (structured_single_term_lexical && query_plan.vector_query.is_none()))
     {
         lexical_hits.truncate(branch_limit);
     }
@@ -348,11 +349,18 @@ fn route_query_hits(
         vector_query_variants_for_execution(query_plan, options.exhaustive_vector_breadth)
     };
 
+    let vector_retrieval_limit =
+        if options.candidate_limit.is_some() && structured_primary_single_term_vector {
+            options.limit.max(branch_limit)
+        } else {
+            branch_limit
+        };
+
     let mut vector_hits = run_vector_query_variants_with_metadata(
         documents,
         &state,
         &vector_queries,
-        branch_limit,
+        vector_retrieval_limit,
         hyde_primary_exact_witness_fallback
             || query_plan.normalize_secondary_vector_hits_to_document_start,
         VectorVariantMergeMode::Standard,

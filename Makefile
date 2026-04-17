@@ -2,6 +2,7 @@ QMD_TEST_FILTER ?=
 BENCH_FILTER ?=
 VSEARCH_BROADER_PROBE_RUNS ?= 5
 QUERY_BROADER_PROBE_RUNS ?= 3
+QUERY_EXPAND_BROADER_PROBE_RUNS ?= 5
 BENCH_WATCH_FILTERS = fixture_loads/load_text_documents/blocky-full-output fixture_loads/load_text_documents/inliney-full-output fixture_searches/lexical_search/trust
 
 fmt:
@@ -43,6 +44,9 @@ probe-vsearch-broader-order:
 
 probe-query-broader-order:
 	./scripts/probe_query_vec_broader_order.sh $(QUERY_BROADER_PROBE_RUNS)
+
+probe-query-expand-broader-order:
+	./scripts/probe_query_expand_broader_order.sh $(QUERY_EXPAND_BROADER_PROBE_RUNS)
 
 bench:
 	cargo bench -p smart-query-core --bench fixture_retrieval -- $(BENCH_FILTER) --noplot
