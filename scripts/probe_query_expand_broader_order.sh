@@ -92,6 +92,51 @@ def normalize_file_label(value):
         return match.group(1)
     return value
 
+def normalize_expansion_step(step: str):
+    lower = step.lower().strip()
+    prefix, sep, body = lower.partition(":")
+    if not sep:
+        return lower
+
+    tokens = set(re.findall(r"[a-z0-9]+", body))
+    markers = []
+    if "definition" in tokens:
+        markers.append("definition")
+    if "importance" in tokens:
+        markers.append("importance")
+    if "retrieval" in tokens:
+        markers.append("retrieval")
+    if "research" in tokens:
+        markers.append("research")
+    if "context" in tokens or "contexts" in tokens:
+        markers.append("contexts")
+    if "data" in tokens or "processing" in tokens:
+        markers.append("data")
+    if "application" in tokens or "applications" in tokens:
+        markers.append("applications")
+    if "significance" in tokens:
+        markers.append("significance")
+    if "effective" in tokens or "efficient" in tokens:
+        markers.append("efficiency")
+    if "development" in tokens or "modern" in tokens:
+        markers.append("development")
+    if "future" in tokens or "ethical" in tokens or "debates" in tokens or "topic" in tokens:
+        markers.append("speculative")
+    if "understanding" in tokens:
+        markers.append("understanding")
+    if "retrieving" in tokens:
+        markers.append("retrieving")
+
+    if not markers:
+        markers.append("other")
+
+    return f"{prefix}:{'+'.join(markers)}"
+
+def normalize_expansion_signature(prelude):
+    if not prelude:
+        return []
+    return [normalize_expansion_step(step) for step in prelude]
+
 tool, mode, run_label, workdir, collection_name, stdout_path, stderr_path = sys.argv[1:8]
 stdout_text = pathlib.Path(stdout_path).read_text(encoding="utf-8")
 stderr_text = pathlib.Path(stderr_path).read_text(encoding="utf-8")
@@ -100,6 +145,7 @@ combined = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", combined)
 combined = combined.replace("\r", "")
 query_count = parse_query_count(combined)
 expansion_prelude = parse_expansion_prelude(combined)
+expansion_signature = normalize_expansion_signature(expansion_prelude)
 start = combined.find("[")
 if start == -1:
     raise SystemExit(
@@ -116,6 +162,7 @@ print(json.dumps({
     "collection_name": collection_name,
     "query_count": query_count,
     "expansion_prelude": expansion_prelude,
+    "expansion_signature": expansion_signature,
     "hit_count": len(items),
     "files": files,
     "normalized_files": normalized_files,
@@ -196,6 +243,9 @@ for record in records:
     if record["tool"].startswith("qmd-"):
         qmd_groups[record["tool"]].append(record)
 
+def render_signature(signature):
+    return " | ".join(signature) if signature else "<none>"
+
 print(
     f"Broader standalone expand-order probe on fixtures/corpus-vsearch-query-shaped ({runs} fresh qmd reruns)"
 )
@@ -206,6 +256,7 @@ for mode in ("default", "candidate-limit", "no-rerank"):
     scores = ", ".join(str(score) for score in record["scores"])
     print(f"smart-query {mode}: {files}")
     print(f"  hit-count: {record['hit_count']}; scores: {scores}")
+    print(f"  expansion-signature: {render_signature(record.get('expansion_signature') or [])}")
     print(f"  workdir: {record['workdir']}")
     print(f"  collection: {record['collection_name']}")
     print(f"  raw stdout: {record['stdout_path']}")
@@ -213,6 +264,12 @@ for mode in ("default", "candidate-limit", "no-rerank"):
 
 for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     group = qmd_groups[label]
+    mode = label.removeprefix("qmd-")
+    smart_record = smart_query[mode]
+    smart_files = smart_record["normalized_files"]
+    smart_top_two = tuple(smart_files[:2])
+    smart_top_four = tuple(smart_files[:4])
+
     order_counts = Counter(tuple(record["normalized_files"]) for record in group)
     hit_counts = Counter(record["hit_count"] for record in group)
     leader_counts = Counter(
@@ -221,8 +278,26 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     )
     query_counts = Counter(record["query_count"] for record in group)
     prelude_counts = Counter(tuple(record.get("expansion_prelude") or []) for record in group)
+    signature_counts = Counter(tuple(record.get("expansion_signature") or []) for record in group)
+    top_two_counts = Counter(tuple(record["normalized_files"][:2]) for record in group)
+    top_four_counts = Counter(tuple(record["normalized_files"][:4]) for record in group)
+    smart_overlap = Counter()
+    for record in group:
+        files_tuple = tuple(record["normalized_files"])
+        if files_tuple == tuple(smart_files):
+            smart_overlap["full-order-match"] += 1
+        elif tuple(record["normalized_files"][:4]) == smart_top_four:
+            smart_overlap["top4-match"] += 1
+        elif tuple(record["normalized_files"][:2]) == smart_top_two:
+            smart_overlap["top2-match"] += 1
+        elif record["normalized_files"][:1] == smart_files[:1]:
+            smart_overlap["leader-match"] += 1
+        else:
+            smart_overlap["no-prefix-match"] += 1
+
     modal_order, _ = order_counts.most_common(1)[0]
     modal_query_count, _ = query_counts.most_common(1)[0]
+    modal_signature, _ = signature_counts.most_common(1)[0]
     print(f"{label}: observed {len(order_counts)} distinct order(s) across {len(group)} run(s)")
     for order, count in order_counts.most_common():
         print(f"  - {count}x: {', '.join(order)}")
@@ -236,12 +311,39 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         for value, count in leader_counts.most_common()
     )
     print(f"  leaders: {rendered_leaders}")
+    rendered_top_twos = ", ".join(
+        f"{count}x {', '.join(value) if value else '<none>'}"
+        for value, count in top_two_counts.most_common()
+    )
+    print(f"  top-2 pairs: {rendered_top_twos}")
+    rendered_top_fours = ", ".join(
+        f"{count}x {', '.join(value) if value else '<none>'}"
+        for value, count in top_four_counts.most_common()
+    )
+    print(f"  top-4 prefixes: {rendered_top_fours}")
     rendered_query_counts = ", ".join(
         f"{count}x {value if value is not None else '?'} queries"
         for value, count in sorted(query_counts.items(), key=lambda item: (item[0] is None, item[0]))
     )
     print(f"  query-counts: {rendered_query_counts}")
-    print(f"  expansion preludes: {len(prelude_counts)} distinct")
+    rendered_overlap = ", ".join(
+        f"{count}x {value}"
+        for value, count in smart_overlap.most_common()
+    )
+    print(f"  overlap versus smart-query {mode}: {rendered_overlap}")
+    print(f"  expansion signatures: {len(signature_counts)} distinct")
+    for signature, count in signature_counts.most_common():
+        related_orders = Counter(
+            tuple(record["normalized_files"])
+            for record in group
+            if tuple(record.get("expansion_signature") or []) == signature
+        )
+        rendered_orders = "; ".join(
+            f"{order_count}x {', '.join(order)}"
+            for order, order_count in related_orders.most_common()
+        )
+        print(f"    - {count}x: {render_signature(signature)} -> {rendered_orders}")
+    print(f"  raw expansion preludes: {len(prelude_counts)} distinct")
     for prelude, count in prelude_counts.most_common():
         rendered = " | ".join(prelude) if prelude else "<none>"
         print(f"    - {count}x: {rendered}")
@@ -249,15 +351,19 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     for record in sorted(group, key=lambda value: value["run_label"]):
         files = ", ".join(record["normalized_files"])
         query_count = record["query_count"] if record["query_count"] is not None else "?"
+        signature = tuple(record.get("expansion_signature") or [])
         marker_parts = []
         if tuple(record["normalized_files"]) != modal_order:
             marker_parts.append("order-outlier")
         if record["query_count"] != modal_query_count:
             marker_parts.append("query-count-outlier")
+        if signature != modal_signature:
+            marker_parts.append("signature-outlier")
         marker = f" [{', '.join(marker_parts)}]" if marker_parts else ""
         print(
             f"    - {record['run_label']}: {query_count} queries, {record['hit_count']} hits, {files}{marker}"
         )
+        print(f"      signature: {render_signature(signature)}")
         if marker_parts:
             print(f"      workdir: {record['workdir']}")
             print(f"      collection: {record['collection_name']}")
