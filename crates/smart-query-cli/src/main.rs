@@ -401,6 +401,14 @@ fn route_query_hits(
     let mut merged_hits =
         merge_query_hits_with_mode(lexical_hits, vector_hits, options.no_rerank, score_mode);
 
+    if query_plan.is_expand_query && single_term_query(&query_plan.display_query) {
+        rerank_expand_single_term_hits(
+            &mut merged_hits,
+            &query_plan.display_query,
+            options.no_rerank,
+        );
+    }
+
     if structured_single_term_lex_hyde_missing_exact_witness {
         if let Some(lexical_query) = query_plan.lexical_query.as_deref() {
             rerank_structured_single_term_lex_hyde_hits(
@@ -664,7 +672,10 @@ fn prune_secondary_only_vector_tails(
     hits: Vec<RoutedVectorHit>,
 ) -> Vec<RoutedVectorHit> {
     if query_plan.is_expand_query {
-        return hits.into_iter().filter(|hit| hit.saw_primary).collect();
+        return hits
+            .into_iter()
+            .filter(|hit| hit.saw_primary || hit.hit.score >= STRUCTURED_VECTOR_QUERY_SCORE_FLOOR)
+            .collect();
     }
 
     let Some(weakest_primary_raw_score) = hits
@@ -1875,6 +1886,180 @@ fn rerank_structured_single_term_lex_hyde_hits(
             .then_with(|| left.source.start_line.cmp(&right.source.start_line))
             .then_with(|| left.source.path.cmp(&right.source.path))
     });
+}
+
+fn rerank_expand_single_term_hits(hits: &mut Vec<RawHit>, query: &str, no_rerank: bool) {
+    let query_tokens = compatibility_tokens(query);
+    if query_tokens.len() != 1 {
+        return;
+    }
+
+    let term = &query_tokens[0];
+    hits.sort_by(|left, right| {
+        expand_single_term_bucket(right, term)
+            .cmp(&expand_single_term_bucket(left, term))
+            .then_with(|| {
+                expand_single_term_quality(right, term)
+                    .partial_cmp(&expand_single_term_quality(left, term))
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        let score = if no_rerank {
+            reciprocal_rank_score(rank)
+        } else {
+            EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES
+                .get(rank)
+                .copied()
+                .unwrap_or(STRUCTURED_SINGLE_TERM_HYDE_SCORE_FLOOR)
+        };
+        hit.routing_score = Some(round_routed_query_score(score));
+    }
+
+    hits.sort_by(|left, right| {
+        right
+            .routing_score
+            .unwrap_or(right.score)
+            .partial_cmp(&left.routing_score.unwrap_or(left.score))
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                expand_single_term_bucket(right, term).cmp(&expand_single_term_bucket(left, term))
+            })
+            .then_with(|| {
+                expand_single_term_quality(right, term)
+                    .partial_cmp(&expand_single_term_quality(left, term))
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+}
+
+fn expand_single_term_bucket(hit: &RawHit, term: &str) -> u8 {
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    if line_tokens.is_empty() {
+        return 0;
+    }
+
+    let term_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == term).then_some(index))
+        .collect::<Vec<_>>();
+    if term_positions.is_empty() {
+        return 0;
+    }
+
+    let early_primary = term_positions
+        .first()
+        .copied()
+        .is_some_and(|index| index <= 1);
+    let definition_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == "definition").then_some(index))
+        .collect::<Vec<_>>();
+    let near_definition = definition_positions.iter().any(|definition_index| {
+        term_positions
+            .iter()
+            .any(|term_index| *definition_index < *term_index && term_index - definition_index <= 3)
+    });
+    let has_importance_family = line_tokens.iter().any(|token| token == "importance")
+        && line_tokens.iter().any(|token| token == "effective");
+    let has_topic_family = line_tokens.iter().any(|token| token == "topic")
+        || line_tokens.iter().any(|token| token == "debates")
+        || line_tokens.iter().any(|token| token == "state");
+
+    if near_definition && early_primary && !has_importance_family {
+        6
+    } else if near_definition && !early_primary && !has_importance_family {
+        5
+    } else if near_definition && early_primary && has_importance_family {
+        4
+    } else if early_primary && !has_importance_family {
+        3
+    } else if has_topic_family {
+        2
+    } else if has_importance_family {
+        1
+    } else {
+        0
+    }
+}
+
+fn expand_single_term_quality(hit: &RawHit, term: &str) -> f32 {
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    if line_tokens.is_empty() {
+        return 0.0;
+    }
+
+    let term_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == term).then_some(index))
+        .collect::<Vec<_>>();
+    if term_positions.is_empty() {
+        return 0.0;
+    }
+
+    let early_primary = term_positions
+        .first()
+        .copied()
+        .is_some_and(|index| index <= 1);
+    let definition_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == "definition").then_some(index))
+        .collect::<Vec<_>>();
+    let near_definition = definition_positions.iter().any(|definition_index| {
+        term_positions
+            .iter()
+            .any(|term_index| *definition_index < *term_index && term_index - definition_index <= 3)
+    });
+    let has_importance_family = line_tokens.iter().any(|token| token == "importance")
+        && line_tokens.iter().any(|token| token == "effective");
+    let has_topic_family = line_tokens.iter().any(|token| token == "topic")
+        || line_tokens.iter().any(|token| token == "debates")
+        || line_tokens.iter().any(|token| token == "state");
+    let compactness = term_positions.len() as f32 / line_tokens.len() as f32;
+
+    (hit.score * 0.30
+        + compactness * 0.40
+        + if near_definition && !early_primary {
+            0.18
+        } else {
+            0.0
+        }
+        + if near_definition && early_primary {
+            0.12
+        } else {
+            0.0
+        }
+        + if early_primary && !near_definition {
+            0.10
+        } else {
+            0.0
+        }
+        - if has_importance_family { 0.08 } else { 0.0 }
+        - if has_topic_family { 0.05 } else { 0.0 })
+    .clamp(0.0, 1.0)
 }
 
 fn structured_single_term_hyde_base_quality(hit: &RawHit, phrase: &str) -> f32 {

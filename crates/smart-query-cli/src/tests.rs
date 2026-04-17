@@ -1049,7 +1049,7 @@ fn expand_query_vector_variants_follow_current_qmd_like_single_term_family() {
 }
 
 #[test]
-fn query_expand_document_prunes_secondary_only_vector_tails_with_current_embeddings() {
+fn query_expand_document_prunes_weak_secondary_only_vector_tails_with_current_embeddings() {
     let repo = tempdir().unwrap();
     fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
     fs::write(
@@ -3952,9 +3952,10 @@ fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
         .collect::<Vec<_>>()
 }
 
-// These broader six-doc standalone `expand:` guards intentionally lock the current edited-tree
-// output only. Live-qmd parity for this slice is checked separately because the current host qmd
-// still diverges on top-window order, candidate-limit order, and secondary-tail breadth.
+// These broader six-doc standalone `expand:` guards intentionally lock the current deterministic
+// local output only. Fresh live-qmd probes for this slice currently flap between different helper
+// families and orders, so the durable guardrail here stays local while that host-side variance is
+// tracked in docs/worklog evidence.
 
 #[test]
 fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window() {
@@ -3965,16 +3966,17 @@ fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
-            "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/epsilon.md",
-            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
         ]
     );
     assert_eq!(
         broader_query_shaped_hit_scores(&parsed),
-        vec![0.88, 0.50, 0.38, 0.35, 0.32]
+        vec![0.88, 0.50, 0.38, 0.35, 0.32, 0.30]
     );
 }
 
@@ -3990,7 +3992,7 @@ fn query_expand_candidate_limit_on_broader_query_shaped_corpus_captures_current_
 
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
-        vec!["qmd://sq-fixtures/beta.md", "qmd://sq-fixtures/epsilon.md"]
+        vec!["qmd://sq-fixtures/epsilon.md", "qmd://sq-fixtures/beta.md"]
     );
     assert_eq!(broader_query_shaped_hit_scores(&parsed), vec![0.88, 0.50]);
 }
@@ -4004,16 +4006,17 @@ fn query_expand_no_rerank_on_broader_query_shaped_corpus_captures_current_local_
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
-            "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/epsilon.md",
-            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
         ]
     );
     assert_eq!(
         broader_query_shaped_hit_scores(&parsed),
-        vec![1.0, 0.5, 0.33, 0.25, 0.2]
+        vec![1.0, 0.5, 0.33, 0.25, 0.2, 0.17]
     );
 }
 

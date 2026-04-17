@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-live-qmd-order-candidate-limit-no-rerank-and-tail-open",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-six-hit-set-and-candidate-limit-green-default-and-no-rerank-order-variance-open",
   "currentFocus": [
-    "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again but the fresh 11:11 UTC live-qmd probes reopened the broader six-doc default order, `-C 2` order, and `--no-rerank` order claims.",
-    "The broader six-doc `expand:` lane is not tail-only on the checked host sample: qmd still emits a sixth `gamma.md` secondary-only tail on default / `--no-rerank`, and smart-query still diverges from live qmd on the visible default, `-C 2`, and `--no-rerank` ordering paths on `fixtures/corpus-vsearch-query-shaped`.",
+    "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again and the broader six-doc lane keeps the six-hit set plus the current live-qmd `-C 2` pair, but fresh 13:26 UTC live-qmd probes still disagree on broader default and `--no-rerank` order.",
+    "The broader six-doc `expand:` lane is no longer a missing-tail problem on the current edited tree: smart-query now keeps `gamma.md` in the broader six-hit set, the current host matches `epsilon.md, beta.md` on `-C 2`, and the remaining mismatch is host-variant broader ordering on default rerank and `--no-rerank` on `fixtures/corpus-vsearch-query-shaped`.",
     "Keep the broader pure structured single-term `lex:` default / `--no-rerank` / `-C 2` guards plus the maintained `intent+lex -C 2` guard durable alongside the already green broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader lex+hyde, broader intent-shaped, and hyde-led mixed routed-query slices.",
-    "Preserve the parser/runtime tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the now-again-green small-corpus `expand:` slice, and the broader lexical-dropout `--no-rerank` slice while the broader maintained-corpus `expand:` order-plus-tail seam stays open.",
-    "Keep verification explicit and cheap by preferring focused local/live-qmd `expand:` reruns until another wider runtime change justifies a broader package pass."
+    "Preserve the parser/runtime tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the now-again-green small-corpus `expand:` slice, and the broader lexical-dropout `--no-rerank` slice while the broader maintained-corpus `expand:` default / `--no-rerank` order seam stays open.",
+    "Keep verification explicit and cheap by preferring focused local `expand:` reruns plus targeted ignored live-qmd probes until another wider runtime change justifies a broader package pass."
   ],
-  "nextPriority": "Use the now-again-green small-corpus `expand:` guardrails together with the helper-family unit guards, the honest broader `expand:` local guards, the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and --no-rerank / intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, and hyde-led mixed guardrails as maintained coverage, then either close or honestly rescope the reopened broader maintained-corpus `expand:` default / `-C 2` / `--no-rerank` order seam plus the qmd-only `gamma.md` tail before widening back out to the adjacent single-term vector / hybrid candidate-limit lane.",
+  "nextPriority": "Use the now-again-green small-corpus `expand:` guardrails together with the helper-family unit guards, the honest broader `expand:` local guards, the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and --no-rerank / intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, and hyde-led mixed guardrails as maintained coverage, then either find a stable broader maintained-corpus `expand:` default / `--no-rerank` ordering signal or keep that lane explicitly probe-unstable before widening back out to the adjacent single-term vector / hybrid candidate-limit lane.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-qmd-order-candidate-limit-no-rerank-and-tail-open",
-      "lastRunAt": "2026-04-17T11:11:00Z",
-      "currentObjective": "Keep the now-again-green small-corpus `expand:` guards durable while the broader maintained-corpus `expand:` lane is rechecked honestly: the 11:11 UTC host sample still diverges from live qmd on default order, `-C 2` order, `--no-rerank` order, and the qmd-only `gamma.md` secondary tail."
+      "status": "query-small-corpus-expand-green-broader-expand-six-hit-set-and-candidate-limit-green-default-and-no-rerank-order-variance-open",
+      "lastRunAt": "2026-04-17T13:26:00Z",
+      "currentObjective": "Keep the now-again-green small-corpus `expand:` guards durable while the broader maintained-corpus `expand:` lane is rechecked honestly: the current host now matches smart-query on the six-hit set and `-C 2`, but broader default and `--no-rerank` order still diverge in different ways."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-qmd-order-candidate-limit-no-rerank-and-tail-open",
-      "lastRunAt": "2026-04-17T11:11:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 11:11 UTC broader `expand:` recheck: the small-corpus `expand:` default rerank, `-C 1`, and `--no-rerank` contracts are still green, but the broader six-doc default / `-C 2` / `--no-rerank` closure claim was reopened and only the local guard names now stay green on the edited tree."
+      "status": "query-small-corpus-expand-green-broader-expand-six-hit-set-and-candidate-limit-green-default-and-no-rerank-order-variance-open",
+      "lastRunAt": "2026-04-17T13:26:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 13:26 UTC broader `expand:` recheck: the small-corpus `expand:` default rerank, `-C 1`, and `--no-rerank` contracts are still green, the broader six-doc tree now keeps the six-hit set and current `-C 2` pair green, and the remaining blocker is probe-unstable broader default / `--no-rerank` ordering."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-qmd-order-candidate-limit-no-rerank-and-tail-open",
-      "lastRunAt": "2026-04-17T11:11:00Z",
-      "currentObjective": "The latest focused verification keeps the active routed-query blocker on the broader maintained-corpus `expand:` lane: the dedicated small-corpus `expand:` guards and helper-family unit tests are still green, but fresh host probes show the six-doc default, `-C 2`, and `--no-rerank` paths still diverge from live qmd and qmd still adds a sixth `gamma.md` tail."
+      "status": "query-small-corpus-expand-green-broader-expand-six-hit-set-and-candidate-limit-green-default-and-no-rerank-order-variance-open",
+      "lastRunAt": "2026-04-17T13:26:00Z",
+      "currentObjective": "The latest focused verification keeps the active routed-query blocker on the broader maintained-corpus `expand:` lane: the dedicated small-corpus `expand:` guards and the honest broader six-hit local guards are green, but fresh host probes still split broader default and `--no-rerank` order away from the deterministic local tree."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-default-candidate-limit-and-no-rerank-order-plus-tail-still-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-17 11:11 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green, renamed the broader six-doc local `expand:` guards so they no longer overclaim live-qmd parity, and rechecked the broader maintained-corpus `expand:` lane directly against fresh host-local qmd. The checked host sample still diverges from smart-query on default order, `-C 2` order, `--no-rerank` order, and the qmd-only sixth `gamma.md` secondary tail on `fixtures/corpus-vsearch-query-shaped`."
+    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-six-hit-set-and-current-candidate-limit-green-default-and-no-rerank-order-variance-still-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
+    "notes": "Fresh 2026-04-17 13:26 UTC builder/testing follow-through kept the dedicated small-corpus standalone `expand:` shard green, preserved the broader six-doc local `expand:` guards as honest edited-tree baselines, and rechecked the broader maintained-corpus `expand:` lane directly against fresh host-local qmd. The current host now matches smart-query on the six-hit set and on `-C 2`, but broader default and `--no-rerank` order still diverge in different ways on `fixtures/corpus-vsearch-query-shaped`, which keeps this lane probe-unstable rather than fully closed."
   },
-  "lastUpdated": "2026-04-17T11:11:00Z"
+  "lastUpdated": "2026-04-17T13:26:00Z"
 }

@@ -4086,6 +4086,148 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
+#[ignore = "live qmd broader expand routing is probe-unstable across helper families and orderings on the current host"]
+fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+    );
+
+    Ok(())
+}
+
+#[test]
+#[ignore = "live qmd broader expand routing is probe-unstable across helper families and orderings on the current host"]
+fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--candidate-limit",
+            "2",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--candidate-limit",
+            "2",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+    );
+
+    Ok(())
+}
+
+#[test]
+#[ignore = "live qmd broader expand routing is probe-unstable across helper families and orderings on the current host"]
+fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "expand: retrieval";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_vec_on_broader_query_shaped_corpus_matches_live_qmd_collection_scoped_hit_set()
 -> Result<(), String> {
     if !qmd_available() {
