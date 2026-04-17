@@ -4587,6 +4587,84 @@ fn query_typed_hyde_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_ord
     Ok(())
 }
 
+fn assert_broader_query_shaped_query_matches_live_qmd(
+    query: &str,
+    extra_args: &[&str],
+    order_context: &str,
+    score_context: &str,
+) -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let mut args = vec!["query", query, "--collection", &harness.collection_name];
+    args.extend_from_slice(extra_args);
+    args.push("--json");
+
+    let smart_query_output = run_smart_query(harness.path(), &args)?;
+    let qmd_output = run_qmd_harness(&harness, &args)?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "{}",
+        order_context
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "{}",
+        score_context
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_single_term_lex_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "lex: trustworthy",
+        &[],
+        "broader-corpus pure structured lex routed query json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus pure structured lex routed query json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )
+}
+
+#[test]
+fn query_typed_single_term_lex_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "lex: trustworthy",
+        &["--no-rerank"],
+        "broader-corpus pure structured lex routed query --no-rerank json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus pure structured lex routed query --no-rerank json should match live qmd reciprocal final-rank score shape on the maintained six-doc query-shaped corpus",
+    )
+}
+
+#[test]
+fn query_candidate_limit_on_broader_query_shaped_corpus_matches_live_qmd_for_single_term_lexical_routes()
+-> Result<(), String> {
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "lex: trustworthy",
+        &["-C", "2"],
+        "broader-corpus pure structured lex routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus pure structured lex routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )?;
+    assert_broader_query_shaped_query_matches_live_qmd(
+        "intent: compare\nlex: trustworthy",
+        &["-C", "2"],
+        "broader-corpus intent+lex routed query candidate-limit json should match live qmd order on the maintained six-doc query-shaped corpus",
+        "broader-corpus intent+lex routed query candidate-limit json should match live qmd scores on the maintained six-doc query-shaped corpus",
+    )
+}
+
 #[test]
 fn query_typed_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_when_lexical_branch_drops_out()
 -> Result<(), String> {

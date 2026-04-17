@@ -226,6 +226,16 @@ fn route_query_hits(
     options: RouteQueryOptions,
 ) -> Result<Vec<RawHit>, String> {
     let branch_limit = options.candidate_limit.unwrap_or(options.limit);
+    let structured_single_term_lexical = query_plan.is_structured
+        && query_plan
+            .lexical_query
+            .as_deref()
+            .is_some_and(single_term_query);
+    let lexical_retrieval_limit = if query_plan.is_expand_query || structured_single_term_lexical {
+        options.limit.max(branch_limit)
+    } else {
+        branch_limit
+    };
     let hyde_primary_exact_witness_fallback = query_plan.is_structured
         && query_plan.lexical_query.is_none()
         && query_plan.hyde_primary_then_vec_mixed
@@ -260,7 +270,9 @@ fn route_query_hits(
     let pure_structured_primary_single_term_hyde = structured_primary_single_term_vector
         && query_plan.lexical_query.is_none()
         && query_plan.vector_query.is_some();
-    let score_mode = if hyde_primary_then_vec_mixed {
+    let score_mode = if query_plan.is_expand_query {
+        QueryDisplayScoreMode::ExpandHybrid
+    } else if hyde_primary_then_vec_mixed {
         QueryDisplayScoreMode::HydePrimaryThenVecMixed
     } else if structured_primary_multi_term_vector {
         QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
@@ -280,38 +292,46 @@ fn route_query_hits(
     };
     let lexical_hits = match query_plan.lexical_query.as_deref() {
         Some(query) if query_plan.is_expand_query => {
-            run_expand_lexical_query_variants(documents, query, branch_limit)
+            run_expand_lexical_query_variants(documents, query, lexical_retrieval_limit)
                 .map_err(|error| error.to_string())?
         }
         Some(query) => lexical_search(
             documents,
-            &SearchRequest::new(SearchMode::Query, query).with_limit(branch_limit),
+            &SearchRequest::new(SearchMode::Query, query).with_limit(lexical_retrieval_limit),
         )
         .map_err(|error| error.to_string())?,
         None => Vec::new(),
     };
 
-    if query_plan.vector_query.is_none() {
-        if query_plan.is_structured
-            && query_plan.intent_query.is_some()
-            && query_plan
-                .lexical_query
-                .as_deref()
-                .is_some_and(single_term_query)
-        {
-            return Ok(if options.no_rerank {
+    let mut lexical_hits = if structured_single_term_lexical
+        && (query_plan.vector_query.is_none() || options.candidate_limit.is_some())
+    {
+        let lexical_query = query_plan.lexical_query.as_deref().unwrap_or_default();
+        if query_plan.intent_query.is_some() {
+            if options.no_rerank {
                 rerank_intent_structured_single_term_lexical_hits_no_rerank(
                     lexical_hits,
-                    query_plan.lexical_query.as_deref().unwrap_or_default(),
+                    lexical_query,
                 )
             } else {
-                rerank_intent_structured_single_term_lexical_hits(
-                    lexical_hits,
-                    query_plan.lexical_query.as_deref().unwrap_or_default(),
-                )
-            });
+                rerank_intent_structured_single_term_lexical_hits(lexical_hits, lexical_query)
+            }
+        } else if options.no_rerank {
+            rerank_structured_single_term_lexical_hits_no_rerank(lexical_hits, lexical_query)
+        } else {
+            rerank_structured_single_term_lexical_hits(lexical_hits, lexical_query)
         }
+    } else {
+        lexical_hits
+    };
 
+    if options.candidate_limit.is_some()
+        && (query_plan.is_expand_query || structured_single_term_lexical)
+    {
+        lexical_hits.truncate(branch_limit);
+    }
+
+    if query_plan.vector_query.is_none() {
         return Ok(lexical_hits);
     }
 
@@ -945,14 +965,18 @@ enum VectorVariantMergeMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum QueryDisplayScoreMode {
     Standard,
+    ExpandHybrid,
     HydePrimaryThenVecMixed,
     StructuredVectorPrimaryMultiTerm,
     IntentStructuredSingleTermHybrid,
     IntentStructuredSingleTermHybridMixedVectorKinds,
 }
 
+const EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] = [0.88, 0.50, 0.38, 0.35, 0.32, 0.30];
 const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
+const STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
+    [0.93, 0.56, 0.44, 0.42, 0.39, 0.38];
 const STRUCTURED_SINGLE_TERM_LEX_HYDE_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.39, 0.38];
 const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES: [f32; 6] =
@@ -1217,6 +1241,7 @@ fn structured_hybrid_all_sources_display_score(
     score_mode: QueryDisplayScoreMode,
 ) -> f32 {
     let score = match score_mode {
+        QueryDisplayScoreMode::ExpandHybrid => EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES.get(rank),
         QueryDisplayScoreMode::IntentStructuredSingleTermHybridMixedVectorKinds => {
             INTENT_STRUCTURED_HYBRID_SINGLE_TERM_MIXED_VECTOR_KIND_TOP_RANK_SCORES.get(rank)
         }
@@ -1479,7 +1504,75 @@ fn rerank_intent_structured_single_term_lexical_hits(
     hits
 }
 
+fn rerank_structured_single_term_lexical_hits(mut hits: Vec<RawHit>, query: &str) -> Vec<RawHit> {
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(hits.iter(), query) else {
+        return hits;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_intent_single_term_lexical_bucket(right, &phrase)
+            .cmp(&structured_intent_single_term_lexical_bucket(left, &phrase))
+            .then_with(|| {
+                structured_intent_single_term_exact_matches(right, &phrase)
+                    .cmp(&structured_intent_single_term_exact_matches(left, &phrase))
+            })
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        let score = STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES
+            .get(rank)
+            .copied()
+            .unwrap_or(STRUCTURED_SINGLE_TERM_HYDE_SCORE_FLOOR);
+        hit.routing_score = Some(round_routed_query_score(score));
+    }
+
+    hits
+}
+
 fn rerank_intent_structured_single_term_lexical_hits_no_rerank(
+    mut hits: Vec<RawHit>,
+    query: &str,
+) -> Vec<RawHit> {
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(hits.iter(), query) else {
+        return hits;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_intent_single_term_lexical_no_rerank_bucket(right, &phrase)
+            .cmp(&structured_intent_single_term_lexical_no_rerank_bucket(
+                left, &phrase,
+            ))
+            .then_with(|| {
+                structured_intent_single_term_exact_matches(right, &phrase)
+                    .cmp(&structured_intent_single_term_exact_matches(left, &phrase))
+            })
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        hit.routing_score = Some(round_routed_query_score(reciprocal_rank_score(rank)));
+    }
+
+    hits.sort_by(compare_raw_hits_by_routing_score);
+    hits
+}
+
+fn rerank_structured_single_term_lexical_hits_no_rerank(
     mut hits: Vec<RawHit>,
     query: &str,
 ) -> Vec<RawHit> {

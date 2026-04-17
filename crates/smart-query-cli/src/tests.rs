@@ -46,7 +46,8 @@ use super::{
     SearchHitOutput, merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
     render_vsearch_from, rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
-    vsearch_query_variants_for_execution,
+    rerank_structured_single_term_lexical_hits,
+    rerank_structured_single_term_lexical_hits_no_rerank, vsearch_query_variants_for_execution,
 };
 
 #[test]
@@ -2597,6 +2598,164 @@ fn query_intent_single_term_lexical_no_rerank_matches_maintained_qmd_like_order_
 }
 
 #[test]
+fn query_structured_single_term_lexical_rerank_matches_maintained_qmd_like_order_and_scores() {
+    let reranked = rerank_structured_single_term_lexical_hits(
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/zeta.md",
+                2,
+                0.87,
+                "trustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/delta.md",
+                2,
+                0.87,
+                "The topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/epsilon.md",
+                2,
+                0.87,
+                "trustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/alpha.md",
+                2,
+                0.87,
+                "trustworthy retrieval keeps primary intent obvious.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/beta.md",
+                2,
+                0.87,
+                "definition of trustworthy retrieval in research contexts with retrieval notes.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/gamma.md",
+                2,
+                0.87,
+                "importance of effective trustworthy in research and development.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+        ],
+        "trustworthy",
+    );
+
+    let hit_paths = reranked
+        .iter()
+        .map(|hit| hit.source.path.as_str())
+        .collect::<Vec<_>>();
+    let hit_scores = reranked
+        .iter()
+        .map(|hit| hit.routing_score.expect("reranked score should be present"))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        hit_paths,
+        vec![
+            "fixtures/corpus-vsearch-query-shaped/zeta.md",
+            "fixtures/corpus-vsearch-query-shaped/epsilon.md",
+            "fixtures/corpus-vsearch-query-shaped/alpha.md",
+            "fixtures/corpus-vsearch-query-shaped/delta.md",
+            "fixtures/corpus-vsearch-query-shaped/gamma.md",
+            "fixtures/corpus-vsearch-query-shaped/beta.md",
+        ]
+    );
+    assert_eq!(hit_scores, vec![0.93, 0.56, 0.44, 0.42, 0.39, 0.38]);
+}
+
+#[test]
+fn query_structured_single_term_lexical_no_rerank_matches_maintained_qmd_like_order_and_scores() {
+    let reranked = rerank_structured_single_term_lexical_hits_no_rerank(
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/zeta.md",
+                2,
+                0.87,
+                "trustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/delta.md",
+                2,
+                0.87,
+                "The topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/epsilon.md",
+                2,
+                0.87,
+                "trustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/alpha.md",
+                2,
+                0.87,
+                "trustworthy retrieval keeps primary intent obvious.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/beta.md",
+                2,
+                0.87,
+                "definition of trustworthy retrieval in research contexts with retrieval notes.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/gamma.md",
+                2,
+                0.87,
+                "importance of effective trustworthy in research and development.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+        ],
+        "trustworthy",
+    );
+
+    let hit_paths = reranked
+        .iter()
+        .map(|hit| hit.source.path.as_str())
+        .collect::<Vec<_>>();
+    let hit_scores = reranked
+        .iter()
+        .map(|hit| hit.routing_score.expect("reranked score should be present"))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        hit_paths,
+        vec![
+            "fixtures/corpus-vsearch-query-shaped/zeta.md",
+            "fixtures/corpus-vsearch-query-shaped/epsilon.md",
+            "fixtures/corpus-vsearch-query-shaped/delta.md",
+            "fixtures/corpus-vsearch-query-shaped/alpha.md",
+            "fixtures/corpus-vsearch-query-shaped/gamma.md",
+            "fixtures/corpus-vsearch-query-shaped/beta.md",
+        ]
+    );
+    assert_eq!(hit_scores, vec![1.0, 0.5, 0.33, 0.25, 0.2, 0.17]);
+}
+
+#[test]
 fn query_merge_keeps_vector_only_hits_alongside_lexical_only_hits() {
     let merged = merge_query_hits(
         vec![query_merge_test_hit(
@@ -3659,6 +3818,185 @@ fn vsearch_query_shaped_variant_corpus_tracks_qmd_like_default_and_all_order() {
             }
         }
     }
+}
+
+fn setup_broader_query_shaped_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\ntrustworthy retrieval keeps primary intent obvious.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\ndefinition of trustworthy retrieval in research contexts with retrieval notes.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nimportance of effective trustworthy in research and development.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/delta.md"),
+        "# Delta\nThe topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/epsilon.md"),
+        "# Epsilon\ntrustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/zeta.md"),
+        "# Zeta\ntrustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    embed_collection(repo.path(), "sq-fixtures", EmbeddingBuildOptions::default()).unwrap();
+
+    repo
+}
+
+fn render_query_json_from_broader_query_shaped_repo(
+    repo: &tempfile::TempDir,
+    query: &str,
+    candidate_limit: Option<usize>,
+    no_rerank: bool,
+) -> Value {
+    serde_json::from_str(
+        &render_search_mode_from(
+            repo.path(),
+            SearchArgs {
+                query: query.to_owned(),
+                limit: Some(10),
+                all: false,
+                min_score: None,
+                full: false,
+                candidate_limit,
+                no_rerank,
+                line_numbers: false,
+                explain: false,
+                chunk_strategy: None,
+                max_docs_per_batch: None,
+                max_batch_mb: None,
+                json: true,
+                files: false,
+                csv: false,
+                md: false,
+                xml: false,
+                corpus: CorpusArgs {
+                    corpus_root: "fixtures/corpus".into(),
+                    collection: Some("sq-fixtures".to_owned()),
+                },
+            },
+            SearchMode::Query,
+        )
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+fn broader_query_shaped_hit_files(parsed: &Value) -> Vec<&str> {
+    parsed
+        .as_array()
+        .expect("query json should be an array")
+        .iter()
+        .filter_map(|hit| hit["file"].as_str())
+        .collect::<Vec<_>>()
+}
+
+fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
+    parsed
+        .as_array()
+        .expect("query json should be an array")
+        .iter()
+        .filter_map(|hit| hit["score"].as_f64())
+        .map(|score| score as f32)
+        .collect::<Vec<_>>()
+}
+
+#[test]
+fn query_typed_single_term_lex_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed =
+        render_query_json_from_broader_query_shaped_repo(&repo, "lex: trustworthy", None, false);
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+            "qmd://sq-fixtures/beta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![0.93, 0.56, 0.44, 0.42, 0.39, 0.38]
+    );
+}
+
+#[test]
+fn query_typed_single_term_lex_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_order_and_scores()
+ {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed =
+        render_query_json_from_broader_query_shaped_repo(&repo, "lex: trustworthy", None, true);
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/gamma.md",
+            "qmd://sq-fixtures/beta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![1.0, 0.5, 0.33, 0.25, 0.2, 0.17]
+    );
+}
+
+#[test]
+fn query_candidate_limit_on_broader_query_shaped_corpus_tracks_qmd_like_single_term_lexical_orders()
+{
+    let repo = setup_broader_query_shaped_repo();
+
+    let pure_lex =
+        render_query_json_from_broader_query_shaped_repo(&repo, "lex: trustworthy", Some(2), false);
+    assert_eq!(
+        broader_query_shaped_hit_files(&pure_lex),
+        vec!["qmd://sq-fixtures/zeta.md", "qmd://sq-fixtures/epsilon.md"]
+    );
+    assert_eq!(broader_query_shaped_hit_scores(&pure_lex), vec![0.93, 0.56]);
+
+    let intent_lex = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "intent: compare\nlex: trustworthy",
+        Some(2),
+        false,
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&intent_lex),
+        vec!["qmd://sq-fixtures/zeta.md", "qmd://sq-fixtures/epsilon.md"]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&intent_lex),
+        vec![0.93, 0.55]
+    );
 }
 
 #[test]
