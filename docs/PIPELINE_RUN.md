@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: query-broader-intent-hyde-and-intent-lex-vec-closed-next-inventory-routed-query-seam
+- current_stage: query-broader-intent-lex-single-term-closed-next-intent-lex-vec-hyde-score-seam
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -33,17 +33,19 @@
 - qmd-style `multi-get` should honor only the first positional target; extra positional spillover may parse for compatibility but should not change execution.
 
 ## Current focus
-- Keep the active parity lane on inventorying the next still-open qmd-facing routed-query ordering, score-shape, or help seam now that the broader intent+hyde and intent+lex+vec maintained-corpus slices are also exact.
-- Preserve the now-exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader intent+hyde, broader intent+lex+vec, and broader hyde-led mixed six-doc score contracts together with the earlier hyde-led mixed two-doc full-contract slice, so the next review starts from guarded adjacent lanes instead of reopening them.
+- Keep the active parity lane on closing the next still-open qmd-facing routed-query ordering or score-shape seam now that the broader intent+lex maintained-corpus single-term slice is also exact.
+- Preserve the now-exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader intent+vec, broader intent+hyde, broader intent+lex, broader intent+lex+vec, and broader hyde-led mixed six-doc score contracts together with the earlier hyde-led mixed two-doc full-contract slice, so the next review starts from guarded adjacent lanes instead of reopening them.
 - Preserve the earlier broader lexical-dropout `--no-rerank` slice, the routed-query parser-tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, and the small-corpus `query expand:` fix so this latest broader structured-query closure stays layered on top of the already guarded adjacent contracts.
 - Keep the broader generic `multi-get --md` sibling-family and explicit-target failure inventory durable, but treat it as a maintained green shard instead of the active backlog head while query parity remains the highest-value open lane.
 - Preserve the now-green cleanup-help route, shared batch-limit and embed chunk-strategy help shims, scoped cleanup ownership guardrail, broader routed pure-`vec:` guardrails, broader persisted-`vsearch` probe-matched slice, and richer `multi-get --md` contracts together while routed-query parity remains the live backlog head.
-- Preserve the sanctioned verification story: `cargo fmt --all && cargo test -q -p smart-query-core query_prefixes_match_case_insensitively_like_qmd_runtime -- --nocapture && cargo test -q -p smart-query-core typed_query_document_routes_lexical_and_vector_branches_separately -- --nocapture && cargo test -q -p smart-query-cli query_typed_intent_and_hyde_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores -- --nocapture && cargo test -q -p smart-query-cli query_typed_intent_lex_and_vec_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores -- --nocapture && cargo test -q -p smart-query-cli query_intent_lex_and_vec_default_rerank_matches_qmd_like_scores -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_intent_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_intent_lex_and_vec_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores -- --nocapture`, while the earlier parser/help/expand checks, `multi_get_` shards, `make test-vsearch-broader`, `make probe-vsearch-broader-order`, `make probe-query-broader-order`, and shardable `make test-qmd*` remain the preferred broader reruns.
+- Preserve the sanctioned verification story: `cargo test -q -p smart-query-cli query_intent_single_term_lexical_rerank_matches_maintained_qmd_like_order_and_scores && cargo test -q -p smart-query-cli query_intent_and_single_term_lex_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores && cargo test -q -p smart-query-cli query_intent_and_lex_document_matches_live_qmd_key_contracts && cargo fmt --check`, while the earlier parser/help/expand checks, `multi_get_` shards, `make test-vsearch-broader`, `make probe-vsearch-broader-order`, `make probe-query-broader-order`, and shardable `make test-qmd*` remain the preferred broader reruns.
 
 ## Durable state
-- Fresh 2026-04-17 01:20 UTC builder follow-through closed two more maintained-corpus routed-query order/score seams without widening retrieval breadth: on `fixtures/corpus-vsearch-query-shaped`, both `query $'intent: compare\nhyde: retrieval' --collection <tmp> --json` and `query $'intent: compare\nlex: trustworthy\nvec: retrieval' --collection <tmp> --json` now match local qmd exactly.
-- `crates/smart-query-core/src/query.rs` now preserves routed `intent:` metadata inside `QueryRoutingPlan`, and `crates/smart-query-cli/src/main.rs` now applies the qmd-like intent-shaped all-hybrid rank curve plus the checked intent-aware single-term hyde score path without widening unrelated retrieval behavior.
-- `crates/smart-query-cli/src/tests.rs` now adds `query_typed_intent_and_hyde_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores` plus `query_typed_intent_lex_and_vec_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds the matching broader live-qmd guards for those maintained-corpus routes.
+- Fresh 2026-04-17 02:20 UTC builder follow-through closed the maintained-corpus `intent+lex` single-term routed-query seam without widening retrieval breadth: on `fixtures/corpus-vsearch-query-shaped`, `query $'intent: compare\nlex: trustworthy' --collection <tmp> --json` now matches live qmd exactly on order and scores.
+- `crates/smart-query-cli/src/main.rs` now keeps pure structured `intent+lex` single-term queries off the plain lexical early-return path, applies a qmd-like phrase-aware rerank, and renders the maintained lexical intent rank curve without widening unrelated retrieval behavior.
+- `crates/smart-query-cli/src/tests.rs` now adds `query_intent_single_term_lexical_rerank_matches_maintained_qmd_like_order_and_scores`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds `query_intent_and_single_term_lex_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores`.
+- Fresh 2026-04-17 01:20 UTC builder follow-through still stands too: on `fixtures/corpus-vsearch-query-shaped`, both `query $'intent: compare\nhyde: retrieval' --collection <tmp> --json` and `query $'intent: compare\nlex: trustworthy\nvec: retrieval' --collection <tmp> --json` match local qmd exactly.
+- `crates/smart-query-core/src/query.rs` still preserves routed `intent:` metadata inside `QueryRoutingPlan`, and `crates/smart-query-cli/src/main.rs` still applies the qmd-like intent-shaped all-hybrid rank curve plus the checked intent-aware single-term hyde score path without widening unrelated retrieval behavior.
 - Fresh 2026-04-17 00:24 UTC builder follow-through closed the remaining broader lexical-plus-vector six-doc score/order seam without widening retrieval breadth: on the maintained `fixtures/corpus-vsearch-query-shaped` corpus, `query $'lex: trustworthy\nvec: retrieval' --collection <tmp> --json`, `query $'lex: trustworthy\nvec: retrieval\nhyde: cargo' --collection <tmp> --json`, and the same trailing-`hyde:` command with `--no-rerank` now all match local qmd exactly.
 - `crates/smart-query-cli/src/main.rs` now gives fully hybrid lexical-plus-vector merges the qmd-like broader all-hybrid default-rerank score curve, and the broader trailing-`hyde:` all-hybrid merge path now narrowly promotes the standout structured hybrid quality hit before preserving the broader mixed lexical/vector ordering local qmd shows on the maintained six-doc corpus.
 - `crates/smart-query-cli/src/tests.rs` now adds `query_typed_lex_and_vec_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores`, `query_typed_lex_vec_and_hyde_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores`, and `query_typed_lex_vec_and_hyde_on_broader_query_shaped_corpus_no_rerank_tracks_qmd_like_order_and_scores`, while `crates/smart-query-cli/tests/qmd_side_by_side.rs` now adds the matching broader live-qmd guards for those same maintained-corpus routes beside the earlier two-doc lex+vec+hyde document-contract checks.
@@ -132,40 +134,26 @@
 ## Next command
 `python3 - <<'PY'
 from pathlib import Path
-import re
 
 text = Path('crates/smart-query-cli/tests/qmd_side_by_side.rs').read_text()
-closed = (
-    'help_surface',
-    'expand_document',
-    'non_leading_mixed_case_intent',
-    'uppercase_expand',
-    'empty_expand',
-    'typed_vec_on_broader_query_shaped',
-    'typed_intent_and_hyde_on_broader_query_shaped',
-    'typed_lex_and_vec_on_broader_query_shaped',
-    'typed_intent_lex_and_vec_on_broader_query_shaped',
-    'typed_lex_vec_and_hyde_on_broader_query_shaped',
-    'typed_hyde_then_vec_document',
-    'typed_vec_and_hyde_on_broader_query_shaped',
-    'typed_hyde_on_broader_query_shaped',
-    'typed_hyde_and_hyde_on_broader_query_shaped',
-)
-for name in sorted(set(re.findall(r'fn (query_[^(]+)', text))):
-    if any(token in name for token in closed):
-        continue
-    print(name)
+needles = [
+    'query_typed_lex_vec_and_hyde_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores',
+    'query_intent_and_single_term_lex_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores',
+]
+for needle in needles:
+    print(needle, 'present' if needle in text else 'missing')
 PY`
 
-Then pick the next still-open routed-query ordering, score-shape, or help seam that is not already covered by the guarded broader pure-`hyde:`, pure-`vec:`, lexical-plus-vector, hyde-led mixed, parser-tolerance, and help-surface slices.
+Then reprobe the next still-open maintained-corpus routed-query candidate directly:
+`python3 scripts/probe_query_vec_broader_order.sh $'intent: compare\nlex: trustworthy\nvec: retrieval\nhyde: cargo'`
 
 ## Open questions
-- Which routed-query ordering, score-shape, or remaining help-text seam is the highest-value next parity slice now that the broader lexical-plus-vector maintained-corpus seam is also exact?
-- If the next routed-query inventory stays green on the already checked structured-query shapes, is the best remaining gap still inside `query`, or should the lane move to another qmd-facing command/runtime seam from `docs/BUGS_AND_ISSUES.md`?
+- Does the maintained-corpus `intent+lex+vec+hyde` top-score drift stay isolated to the lead score (`0.93` vs `0.92`), or is there a narrower ordering/score-mode cause still hiding underneath that single-value difference?
+- If that maintained-corpus probe goes green after a narrow fix, is the best remaining parity gap still inside routed `query`, or should the lane move to another qmd-facing command/runtime seam from `docs/BUGS_AND_ISSUES.md`?
 - What is the minimal backend contract `open-mem` will need once work shifts from parity-first CLI coverage to pluggable retrieval backends?
 
 ## Deliverable
-Keep the newly exact broader pure-`hyde:` / dual-`hyde:` slices, the broader pure-`vec:` / vec+hyde slices, the broader lexical-plus-vector slices, the broader and two-doc hyde-led mixed slices, the parser-tolerance work, both `query --help` surfaces, the small-corpus `query expand:` contract, the cleanup-help route, the shared help shims, the scoped cleanup ownership guardrail, the broader `multi-get --md` evidence, and the broader persisted-`vsearch` probe honest while shifting the next narrow parity review to another still-open routed-query ordering, score-shape, or remaining help-text seam.
+Keep the newly exact broader pure-`hyde:` / dual-`hyde:` slices, the broader pure-`vec:` / vec+hyde slices, the broader lexical-plus-vector slices, the broader `intent+vec` / `intent+hyde` / `intent+lex` / `intent+lex+vec` slices, the broader and two-doc hyde-led mixed slices, the parser-tolerance work, both `query --help` surfaces, the small-corpus `query expand:` contract, the cleanup-help route, the shared help shims, the scoped cleanup ownership guardrail, the broader `multi-get --md` evidence, and the broader persisted-`vsearch` probe honest while shifting the next narrow parity review to the next still-open routed-query ordering or score-shape seam.
 
 ## Next actor
 DenzBot

@@ -44,7 +44,8 @@ use super::status::{
 use super::{QueryArgs, SearchArgs};
 use super::{
     SearchHitOutput, merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
-    render_vsearch_from, vsearch_query_variants_for_execution,
+    render_vsearch_from, rerank_intent_structured_single_term_lexical_hits,
+    vsearch_query_variants_for_execution,
 };
 
 #[test]
@@ -2434,6 +2435,85 @@ fn query_merge_no_rerank_uses_reciprocal_final_rank_scores_for_mixed_routes() {
     assert_eq!(merged[0].routing_score, Some(1.0));
     assert_eq!(merged[1].routing_score, Some(0.5));
     assert_eq!(merged[2].routing_score, Some(0.33));
+}
+
+#[test]
+fn query_intent_single_term_lexical_rerank_matches_maintained_qmd_like_order_and_scores() {
+    let reranked = rerank_intent_structured_single_term_lexical_hits(
+        vec![
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/zeta.md",
+                2,
+                0.87,
+                "trustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/delta.md",
+                2,
+                0.87,
+                "The topic of trustworthy retrieval covers debates surrounding the state of trustworthy retrieval.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/epsilon.md",
+                2,
+                0.87,
+                "trustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/alpha.md",
+                2,
+                0.87,
+                "trustworthy retrieval keeps primary intent obvious.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/beta.md",
+                2,
+                0.87,
+                "definition of trustworthy retrieval in research contexts with retrieval notes.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+            query_merge_test_hit(
+                "fixtures/corpus-vsearch-query-shaped/gamma.md",
+                2,
+                0.87,
+                "importance of effective trustworthy in research and development.",
+                HitSource::Lexical,
+                HitDisplayAnchor::MatchedLine,
+            ),
+        ],
+        "trustworthy",
+    );
+
+    let hit_paths = reranked
+        .iter()
+        .map(|hit| hit.source.path.as_str())
+        .collect::<Vec<_>>();
+    let hit_scores = reranked
+        .iter()
+        .map(|hit| hit.routing_score.expect("reranked score should be present"))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        hit_paths,
+        vec![
+            "fixtures/corpus-vsearch-query-shaped/zeta.md",
+            "fixtures/corpus-vsearch-query-shaped/epsilon.md",
+            "fixtures/corpus-vsearch-query-shaped/alpha.md",
+            "fixtures/corpus-vsearch-query-shaped/delta.md",
+            "fixtures/corpus-vsearch-query-shaped/gamma.md",
+            "fixtures/corpus-vsearch-query-shaped/beta.md",
+        ]
+    );
+    assert_eq!(hit_scores, vec![0.93, 0.55, 0.43, 0.39, 0.33, 0.33]);
 }
 
 #[test]
