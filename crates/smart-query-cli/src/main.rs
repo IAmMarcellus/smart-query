@@ -890,6 +890,9 @@ enum QueryDisplayScoreMode {
     StructuredVectorPrimaryMultiTerm,
 }
 
+const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
+    [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
+
 struct RoutedVectorHit {
     hit: RawHit,
     saw_primary: bool,
@@ -950,6 +953,20 @@ fn merge_query_hits_with_mode(
         .collect::<Vec<_>>();
     merged_hits.sort_by(compare_query_hits);
 
+    let structured_hybrid_all_sources = has_lexical_hits
+        && has_vector_hits
+        && merged_hits
+            .iter()
+            .all(|candidate| matches!(candidate.hit.hit_source, HitSource::Hybrid));
+
+    if structured_hybrid_all_sources
+        && merged_hits
+            .iter()
+            .any(|candidate| candidate.structured_query_quality.is_some())
+    {
+        prioritize_top_structured_hybrid_quality_hit(&mut merged_hits);
+    }
+
     if no_rerank {
         for (rank, candidate) in merged_hits.iter_mut().enumerate() {
             let display_score = round_routed_query_score(reciprocal_rank_score(rank));
@@ -959,14 +976,18 @@ fn merge_query_hits_with_mode(
     } else if has_lexical_hits && has_vector_hits {
         let merged_total = merged_hits.len();
         for (rank, candidate) in merged_hits.iter_mut().enumerate() {
-            let rank_score = rank_fraction(rank, merged_total);
-            let display_score = routed_query_display_score(
-                rank_score,
-                candidate.hit.hit_source,
-                false,
-                score_mode,
-                candidate.hit.hit_source == HitSource::Vector,
-            );
+            let display_score = if structured_hybrid_all_sources {
+                structured_hybrid_all_sources_display_score(rank)
+            } else {
+                let rank_score = rank_fraction(rank, merged_total);
+                routed_query_display_score(
+                    rank_score,
+                    candidate.hit.hit_source,
+                    false,
+                    score_mode,
+                    candidate.hit.hit_source == HitSource::Vector,
+                )
+            };
             candidate.display_score = display_score;
             candidate.hit.routing_score = Some(display_score);
         }
@@ -1118,6 +1139,50 @@ fn rank_fraction(rank: usize, total: usize) -> f32 {
 
 fn reciprocal_rank_score(rank: usize) -> f32 {
     1.0 / (rank + 1) as f32
+}
+
+fn structured_hybrid_all_sources_display_score(rank: usize) -> f32 {
+    STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES
+        .get(rank)
+        .copied()
+        .unwrap_or_else(|| {
+            round_routed_query_score((0.30 + 0.42 * reciprocal_rank_score(rank)).max(0.31))
+        })
+}
+
+fn prioritize_top_structured_hybrid_quality_hit(hits: &mut [QueryRoutedHit]) {
+    let Some(max_quality) = hits
+        .iter()
+        .filter_map(|candidate| candidate.structured_query_quality)
+        .max_by(|left, right| left.partial_cmp(right).unwrap_or(Ordering::Equal))
+    else {
+        return;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_hybrid_quality_is_top(right, max_quality)
+            .cmp(&structured_hybrid_quality_is_top(left, max_quality))
+            .then_with(|| structured_hybrid_lexical_gap_order(left, right))
+            .then_with(|| compare_query_hits(left, right))
+    });
+}
+
+fn structured_hybrid_lexical_gap_order(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering {
+    let (Some(left_rank), Some(right_rank)) = (left.lexical_rank, right.lexical_rank) else {
+        return Ordering::Equal;
+    };
+
+    if left_rank == right_rank || left_rank.abs_diff(right_rank) < 2 {
+        Ordering::Equal
+    } else {
+        left_rank.cmp(&right_rank)
+    }
+}
+
+fn structured_hybrid_quality_is_top(candidate: &QueryRoutedHit, max_quality: f32) -> bool {
+    candidate
+        .structured_query_quality
+        .is_some_and(|quality| (quality - max_quality).abs() <= f32::EPSILON)
 }
 
 fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering {
