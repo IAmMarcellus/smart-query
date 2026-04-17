@@ -47,6 +47,7 @@ pub struct SearchRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueryRoutingPlan {
     pub display_query: String,
+    pub intent_query: Option<String>,
     pub lexical_query: Option<String>,
     pub vector_query: Option<String>,
     pub vector_queries: Vec<String>,
@@ -95,6 +96,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
     if trimmed.is_empty() {
         return Ok(QueryRoutingPlan {
             display_query: String::new(),
+            intent_query: None,
             lexical_query: Some(String::new()),
             vector_query: Some(String::new()),
             vector_queries: Vec::new(),
@@ -121,6 +123,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             }
             return Ok(QueryRoutingPlan {
                 display_query: expanded.to_owned(),
+                intent_query: None,
                 lexical_query: Some(expanded.to_owned()),
                 vector_query: Some(expanded.to_owned()),
                 vector_queries: expand_vector_query_variants(expanded),
@@ -142,6 +145,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
     if !looks_structured {
         return Ok(QueryRoutingPlan {
             display_query: trimmed.to_owned(),
+            intent_query: None,
             lexical_query: Some(trimmed.to_owned()),
             vector_query: Some(trimmed.to_owned()),
             vector_queries: expand_vector_query_variants(trimmed),
@@ -168,6 +172,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     let mut saw_intent = false;
     let mut saw_typed = false;
+    let mut intent_query = None;
     let mut display_terms = Vec::new();
     let mut lexical_terms = Vec::new();
     let mut vector_terms = Vec::new();
@@ -199,6 +204,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 });
             }
             saw_intent = true;
+            intent_query = Some(intent.to_owned());
             continue;
         }
 
@@ -257,6 +263,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     Ok(QueryRoutingPlan {
         display_query: display_terms.join(" "),
+        intent_query,
         lexical_query: (!lexical_terms.is_empty()).then(|| lexical_terms.join("\n")),
         vector_query,
         vector_queries,
@@ -482,6 +489,7 @@ mod tests {
             plan_query_routing("trustworthy retrieval").unwrap(),
             QueryRoutingPlan {
                 display_query: "trustworthy retrieval".to_owned(),
+                intent_query: None,
                 lexical_query: Some("trustworthy retrieval".to_owned()),
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
@@ -500,6 +508,7 @@ mod tests {
             plan_query_routing("expand: trustworthy retrieval").unwrap(),
             QueryRoutingPlan {
                 display_query: "trustworthy retrieval".to_owned(),
+                intent_query: None,
                 lexical_query: Some("trustworthy retrieval".to_owned()),
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
@@ -528,6 +537,7 @@ mod tests {
             plan_query_routing("VeC: retrieval\nHyDe: cargo").unwrap(),
             QueryRoutingPlan {
                 display_query: "retrieval cargo".to_owned(),
+                intent_query: None,
                 lexical_query: None,
                 vector_query: Some("retrieval\ncargo".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "cargo".to_owned()],
@@ -543,6 +553,7 @@ mod tests {
             plan_query_routing("EXPAND: retrieval").unwrap(),
             QueryRoutingPlan {
                 display_query: "retrieval".to_owned(),
+                intent_query: None,
                 lexical_query: Some("retrieval".to_owned()),
                 vector_query: Some("retrieval".to_owned()),
                 vector_queries: vec![
@@ -570,6 +581,7 @@ mod tests {
             .unwrap(),
             QueryRoutingPlan {
                 display_query: "trustworthy retrieval trusted answer".to_owned(),
+                intent_query: Some("comparison".to_owned()),
                 lexical_query: Some("trustworthy".to_owned()),
                 vector_query: Some("retrieval\ntrusted answer".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "trusted answer".to_owned()],
@@ -588,6 +600,7 @@ mod tests {
             plan_query_routing("intent: comparison\nvec: retrieval").unwrap(),
             QueryRoutingPlan {
                 display_query: "retrieval".to_owned(),
+                intent_query: Some("comparison".to_owned()),
                 lexical_query: None,
                 vector_query: Some("retrieval".to_owned()),
                 vector_queries: vec!["retrieval".to_owned()],
@@ -606,6 +619,7 @@ mod tests {
             plan_query_routing("vec: retrieval\nINTENT: comparison").unwrap(),
             QueryRoutingPlan {
                 display_query: "retrieval".to_owned(),
+                intent_query: Some("comparison".to_owned()),
                 lexical_query: None,
                 vector_query: Some("retrieval".to_owned()),
                 vector_queries: vec!["retrieval".to_owned()],
@@ -624,6 +638,7 @@ mod tests {
             plan_query_routing("vec: trustworthy retrieval").unwrap(),
             QueryRoutingPlan {
                 display_query: "trustworthy retrieval".to_owned(),
+                intent_query: None,
                 lexical_query: None,
                 vector_query: Some("trustworthy retrieval".to_owned()),
                 vector_queries: vec!["trustworthy retrieval".to_owned()],
@@ -644,6 +659,7 @@ mod tests {
             plan,
             QueryRoutingPlan {
                 display_query: "retrieval cargo".to_owned(),
+                intent_query: None,
                 lexical_query: None,
                 vector_query: Some("retrieval\ncargo".to_owned()),
                 vector_queries: vec!["retrieval".to_owned(), "cargo".to_owned()],
@@ -664,6 +680,7 @@ mod tests {
             plan,
             QueryRoutingPlan {
                 display_query: "cargo trustworthy retrieval".to_owned(),
+                intent_query: None,
                 lexical_query: None,
                 vector_query: Some("cargo\ntrustworthy retrieval".to_owned()),
                 vector_queries: vec!["cargo".to_owned(), "trustworthy retrieval".to_owned()],

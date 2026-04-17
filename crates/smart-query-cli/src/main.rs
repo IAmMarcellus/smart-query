@@ -14,8 +14,8 @@ use smart_query_core::{
     EMBEDDING_STATE_VERSION, EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, RawHit,
     Result as SmartQueryResult, SearchMode, SearchRequest, TextDocument,
     expand_default_vsearch_query_variants, expand_vector_query_variants,
-    expand_vsearch_query_variants, get_slice, lexical_search, load_collection_embedding_state,
-    plan_query_routing, vector_search,
+    expand_vector_query_variants_with_intent, expand_vsearch_query_variants, get_slice,
+    lexical_search, load_collection_embedding_state, plan_query_routing, vector_search,
 };
 
 mod cleanup;
@@ -254,6 +254,11 @@ fn route_query_hits(
         QueryDisplayScoreMode::HydePrimaryThenVecMixed
     } else if structured_primary_multi_term_vector {
         QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
+    } else if query_plan.intent_query.is_some()
+        && structured_primary_single_term_vector
+        && query_plan.lexical_query.is_some()
+    {
+        QueryDisplayScoreMode::IntentStructuredSingleTermHybrid
     } else {
         QueryDisplayScoreMode::Standard
     };
@@ -342,7 +347,11 @@ fn route_query_hits(
 
     if !options.no_rerank && pure_structured_primary_single_term_hyde {
         if let Some(primary_query) = effective_primary_vector_query {
-            apply_structured_primary_single_term_hyde_scores(&mut merged_hits, primary_query);
+            apply_structured_primary_single_term_hyde_scores(
+                &mut merged_hits,
+                primary_query,
+                query_plan.intent_query.is_some(),
+            );
         }
     }
 
@@ -454,7 +463,10 @@ fn vector_query_variants_for_execution(
             .first()
             .is_some_and(|query| query.split_whitespace().count() == 1)
     {
-        let mut expanded_queries = expand_vector_query_variants(&queries[0]);
+        let mut expanded_queries = expand_vector_query_variants_with_intent(
+            &queries[0],
+            query_plan.intent_query.as_deref(),
+        );
         expanded_queries.extend(queries.into_iter().skip(1));
 
         let mut deduped_queries = Vec::new();
@@ -888,10 +900,13 @@ enum QueryDisplayScoreMode {
     Standard,
     HydePrimaryThenVecMixed,
     StructuredVectorPrimaryMultiTerm,
+    IntentStructuredSingleTermHybrid,
 }
 
 const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
+const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES: [f32; 6] =
+    [0.93, 0.55, 0.43, 0.38, 0.35, 0.31];
 
 struct RoutedVectorHit {
     hit: RawHit,
@@ -977,7 +992,7 @@ fn merge_query_hits_with_mode(
         let merged_total = merged_hits.len();
         for (rank, candidate) in merged_hits.iter_mut().enumerate() {
             let display_score = if structured_hybrid_all_sources {
-                structured_hybrid_all_sources_display_score(rank)
+                structured_hybrid_all_sources_display_score(rank, score_mode)
             } else {
                 let rank_score = rank_fraction(rank, merged_total);
                 routed_query_display_score(
@@ -1141,13 +1156,20 @@ fn reciprocal_rank_score(rank: usize) -> f32 {
     1.0 / (rank + 1) as f32
 }
 
-fn structured_hybrid_all_sources_display_score(rank: usize) -> f32 {
-    STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES
-        .get(rank)
-        .copied()
-        .unwrap_or_else(|| {
-            round_routed_query_score((0.30 + 0.42 * reciprocal_rank_score(rank)).max(0.31))
-        })
+fn structured_hybrid_all_sources_display_score(
+    rank: usize,
+    score_mode: QueryDisplayScoreMode,
+) -> f32 {
+    let score = match score_mode {
+        QueryDisplayScoreMode::IntentStructuredSingleTermHybrid => {
+            INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES.get(rank)
+        }
+        _ => STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES.get(rank),
+    };
+
+    score.copied().unwrap_or_else(|| {
+        round_routed_query_score((0.30 + 0.42 * reciprocal_rank_score(rank)).max(0.31))
+    })
 }
 
 fn prioritize_top_structured_hybrid_quality_hit(hits: &mut [QueryRoutedHit]) {
@@ -1300,9 +1322,9 @@ fn rerank_structured_primary_single_term_vector_hits_for_hybrid_merge(
     };
 
     hits.sort_by(|left, right| {
-        structured_single_term_hyde_display_score(&right.hit, &phrase)
+        structured_single_term_hyde_display_score(&right.hit, &phrase, false)
             .partial_cmp(&structured_single_term_hyde_display_score(
-                &left.hit, &phrase,
+                &left.hit, &phrase, false,
             ))
             .unwrap_or(Ordering::Equal)
             .then_with(|| right.saw_primary.cmp(&left.saw_primary))
@@ -1334,20 +1356,29 @@ fn annotate_structured_primary_single_term_vector_quality(
     };
 
     for hit in hits.iter_mut() {
-        hit.structured_query_quality =
-            Some(structured_single_term_hyde_display_score(&hit.hit, &phrase));
+        hit.structured_query_quality = Some(structured_single_term_hyde_display_score(
+            &hit.hit, &phrase, false,
+        ));
     }
 
     hits
 }
 
-fn apply_structured_primary_single_term_hyde_scores(hits: &mut Vec<RawHit>, query: &str) {
+fn apply_structured_primary_single_term_hyde_scores(
+    hits: &mut Vec<RawHit>,
+    query: &str,
+    intent_present: bool,
+) {
     let Some(phrase) = infer_structured_single_term_hyde_phrase(hits.iter(), query) else {
         return;
     };
 
     for hit in hits.iter_mut() {
-        hit.routing_score = Some(structured_single_term_hyde_display_score(hit, &phrase));
+        hit.routing_score = Some(structured_single_term_hyde_display_score(
+            hit,
+            &phrase,
+            intent_present,
+        ));
     }
 
     hits.sort_by(compare_raw_hits_by_routing_score);
@@ -1484,7 +1515,11 @@ fn structured_single_term_hyde_quality(hit: &RawHit, phrase: &str, rerank: bool)
         .clamp(0.0, 1.0)
 }
 
-fn structured_single_term_hyde_display_score(hit: &RawHit, phrase: &str) -> f32 {
+fn structured_single_term_hyde_display_score(
+    hit: &RawHit,
+    phrase: &str,
+    intent_present: bool,
+) -> f32 {
     let phrase_tokens = compatibility_tokens(phrase);
     if phrase_tokens.len() < 2 {
         return STRUCTURED_SINGLE_TERM_HYDE_SCORE_FLOOR;
@@ -1505,15 +1540,15 @@ fn structured_single_term_hyde_display_score(hit: &RawHit, phrase: &str) -> f32 
         normalized_line.contains(&format!("importance of effective {}", phrase_tokens[0]));
 
     let score = if exact_start == Some(0) && !has_definition_phrase {
-        0.90
+        if intent_present { 0.88 } else { 0.90 }
     } else if has_definition_phrase && exact_start != Some(0) {
-        0.55
+        if intent_present { 0.50 } else { 0.55 }
     } else if has_topic_phrase {
-        0.38
+        if intent_present { 0.32 } else { 0.38 }
     } else if exact_matches > 1 && has_importance_phrase {
-        0.42
+        if intent_present { 0.35 } else { 0.42 }
     } else if has_definition_phrase {
-        0.41
+        if intent_present { 0.38 } else { 0.41 }
     } else {
         STRUCTURED_SINGLE_TERM_HYDE_SCORE_FLOOR
     };

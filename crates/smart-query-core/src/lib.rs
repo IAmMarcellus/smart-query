@@ -25,7 +25,8 @@ pub use crate::error::{Result, SmartQueryError};
 pub use crate::query::{
     DEFAULT_SEARCH_LIMIT, MVP_COMMANDS, QueryRoutingPlan, SearchMode, SearchRequest,
     canonicalize_search_term, expand_default_vsearch_query_variants, expand_vector_query_variants,
-    expand_vsearch_query_variants, is_search_filler_term, plan_query_routing,
+    expand_vector_query_variants_with_intent, expand_vsearch_query_variants, is_search_filler_term,
+    plan_query_routing,
 };
 pub use crate::result::{DocumentSlice, HitDisplayAnchor, HitSource, RawHit, SourceRange};
 pub use crate::retrieval::{
