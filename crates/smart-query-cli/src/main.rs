@@ -244,11 +244,12 @@ fn route_query_hits(
     let structured_primary_multi_term_vector = query_plan.is_structured
         && query_plan.lexical_query.is_none()
         && effective_primary_vector_query.is_some_and(|query| multi_term_query(query));
-    let pure_structured_primary_single_term_hyde = query_plan.is_structured
-        && query_plan.lexical_query.is_none()
-        && query_plan.primary_vector_is_hyde
+    let structured_primary_single_term_vector = query_plan.is_structured
         && !structured_primary_multi_term_vector
         && !hyde_primary_exact_witness_fallback;
+    let pure_structured_primary_single_term_hyde = structured_primary_single_term_vector
+        && query_plan.lexical_query.is_none()
+        && query_plan.vector_query.is_some();
     let score_mode = if hyde_primary_then_vec_mixed {
         QueryDisplayScoreMode::HydePrimaryThenVecMixed
     } else if structured_primary_multi_term_vector {
@@ -305,9 +306,23 @@ fn route_query_hits(
             normalize_primary_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    if pure_structured_primary_single_term_hyde {
+    if structured_primary_single_term_vector {
         if let Some(primary_query) = effective_primary_vector_query {
             vector_hits = sort_structured_primary_single_term_hyde_hits(vector_hits, primary_query);
+
+            if query_plan.lexical_query.is_some() {
+                vector_hits = rerank_structured_primary_single_term_vector_hits_for_hybrid_merge(
+                    vector_hits,
+                    primary_query,
+                );
+
+                if query_plan.vector_queries.len() > 1 {
+                    vector_hits = annotate_structured_primary_single_term_vector_quality(
+                        vector_hits,
+                        primary_query,
+                    );
+                }
+            }
         }
     }
 
@@ -435,12 +450,28 @@ fn vector_query_variants_for_execution(
     let mut queries = query_plan.vector_queries.clone();
 
     if query_plan.is_structured
-        && query_plan.lexical_query.is_none()
-        && query_plan.primary_vector_is_hyde
-        && queries.len() == 1
-        && queries[0].split_whitespace().count() == 1
+        && queries
+            .first()
+            .is_some_and(|query| query.split_whitespace().count() == 1)
     {
-        queries = expand_vector_query_variants(&queries[0]);
+        let mut expanded_queries = expand_vector_query_variants(&queries[0]);
+        expanded_queries.extend(queries.into_iter().skip(1));
+
+        let mut deduped_queries = Vec::new();
+        let mut seen = BTreeSet::new();
+        for query in expanded_queries {
+            let trimmed = query.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+
+            let owned = trimmed.to_owned();
+            if seen.insert(owned.clone()) {
+                deduped_queries.push(owned);
+            }
+        }
+
+        queries = deduped_queries;
     }
 
     if query_plan.is_expand_query {
@@ -744,6 +775,8 @@ fn merge_vector_variant_hits(
             QueryRoutedHit {
                 sort_score,
                 display_score: sort_score,
+                lexical_rank: None,
+                vector_rank: None,
                 primary_rank_score: candidate.primary_rank_score,
                 total_rank_score: candidate.total_rank_score,
                 primary_raw_score: candidate.primary_raw_score,
@@ -825,6 +858,8 @@ struct QueryMergedHit {
 struct QueryRoutedHit {
     sort_score: f32,
     display_score: f32,
+    lexical_rank: Option<usize>,
+    vector_rank: Option<usize>,
     primary_rank_score: f32,
     total_rank_score: f32,
     primary_raw_score: f32,
@@ -975,11 +1010,13 @@ impl QueryMergedHit {
                 Some(QueryRoutedHit {
                     sort_score,
                     display_score: lexical_hit.routing_score.unwrap_or(sort_score),
+                    lexical_rank: self.lexical_rank,
+                    vector_rank: self.vector_rank,
                     primary_rank_score: 0.0,
                     total_rank_score: 0.0,
                     primary_raw_score: 0.0,
                     hit: lexical_hit,
-                    structured_query_quality: None,
+                    structured_query_quality: self.vector_query_quality,
                 })
             }
             (Some(mut lexical_hit), None) => {
@@ -993,6 +1030,8 @@ impl QueryMergedHit {
                 Some(QueryRoutedHit {
                     sort_score,
                     display_score: lexical_hit.routing_score.unwrap_or(sort_score),
+                    lexical_rank: self.lexical_rank,
+                    vector_rank: self.vector_rank,
                     primary_rank_score: 0.0,
                     total_rank_score: 0.0,
                     primary_raw_score: 0.0,
@@ -1034,6 +1073,8 @@ impl QueryMergedHit {
                 Some(QueryRoutedHit {
                     sort_score,
                     display_score,
+                    lexical_rank: self.lexical_rank,
+                    vector_rank: self.vector_rank,
                     primary_rank_score: 0.0,
                     total_rank_score: 0.0,
                     primary_raw_score: 0.0,
@@ -1058,7 +1099,7 @@ impl QueryMergedHit {
         match (self.lexical_rank, self.vector_rank) {
             (Some(_), Some(_)) => {
                 let corroboration_bonus = lexical_score.min(vector_score) / 2.0;
-                ((lexical_score + vector_score) / 2.0 + corroboration_bonus).min(1.0)
+                (lexical_score + vector_score) / 2.0 + corroboration_bonus
             }
             (Some(_), None) => lexical_score,
             (None, Some(_)) => vector_score,
@@ -1100,6 +1141,18 @@ fn compare_query_hits(left: &QueryRoutedHit, right: &QueryRoutedHit) -> Ordering
                 .unwrap_or(0.0)
                 .partial_cmp(&left.structured_query_quality.unwrap_or(0.0))
                 .unwrap_or(Ordering::Equal)
+        })
+        .then_with(|| match (left.lexical_rank, right.lexical_rank) {
+            (Some(left_rank), Some(right_rank)) => left_rank.cmp(&right_rank),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => Ordering::Equal,
+        })
+        .then_with(|| match (left.vector_rank, right.vector_rank) {
+            (Some(left_rank), Some(right_rank)) => left_rank.cmp(&right_rank),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => Ordering::Equal,
         })
         .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
         .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
@@ -1164,6 +1217,61 @@ fn sort_structured_primary_single_term_hyde_hits(
             .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
             .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
     });
+
+    hits
+}
+
+fn rerank_structured_primary_single_term_vector_hits_for_hybrid_merge(
+    mut hits: Vec<RoutedVectorHit>,
+    query: &str,
+) -> Vec<RoutedVectorHit> {
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(
+        hits.iter()
+            .filter(|hit| hit.saw_primary)
+            .map(|hit| &hit.hit),
+        query,
+    ) else {
+        return hits;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_single_term_hyde_display_score(&right.hit, &phrase)
+            .partial_cmp(&structured_single_term_hyde_display_score(
+                &left.hit, &phrase,
+            ))
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| right.saw_primary.cmp(&left.saw_primary))
+            .then_with(|| {
+                right
+                    .hit
+                    .score
+                    .partial_cmp(&left.hit.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+            .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
+    });
+
+    hits
+}
+
+fn annotate_structured_primary_single_term_vector_quality(
+    mut hits: Vec<RoutedVectorHit>,
+    query: &str,
+) -> Vec<RoutedVectorHit> {
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(
+        hits.iter()
+            .filter(|hit| hit.saw_primary)
+            .map(|hit| &hit.hit),
+        query,
+    ) else {
+        return hits;
+    };
+
+    for hit in hits.iter_mut() {
+        hit.structured_query_quality =
+            Some(structured_single_term_hyde_display_score(&hit.hit, &phrase));
+    }
 
     hits
 }

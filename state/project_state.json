@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-broader-hyde-then-vec-closed-next-open-lex-vec-merge",
+  "currentStage": "query-broader-lex-vec-no-rerank-closed-next-open-lex-vec-default-plus-lex-vec-hyde",
   "currentFocus": [
-    "Close the next still-open broader lexical-plus-vector structured-query merge/score seam on the maintained six-doc query-shaped corpus, with and without a trailing `hyde:` line.",
+    "Close the remaining broader lexical-plus-vector structured-query seam on the maintained six-doc query-shaped corpus: the default-rerank score path on `lex: trustworthy\nvec: retrieval` plus the merge/order path with a trailing `hyde:` line.",
     "Keep the now-exact broader pure-`hyde:` / dual-`hyde:` and broader hyde-led mixed six-doc guards durable alongside the earlier broader pure-`vec:` / vec+hyde guards and the two-doc hyde-led mixed full-contract guard.",
-    "Preserve the earlier broader lexical-dropout `--no-rerank` slice, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the parser/runtime tolerance fixes, and the small-corpus `query expand:` runtime fix so this latest hyde-led mixed closure stays layered on top of already guarded adjacent contracts.",
+    "Preserve the earlier broader lexical-dropout `--no-rerank` slice, the newly guarded broader base `lex+vec --no-rerank` slice, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the parser/runtime tolerance fixes, and the small-corpus `query expand:` runtime fix so this narrower lexical-plus-vector seam stays layered on top of already guarded adjacent contracts.",
     "Keep the current edited-tree verification story explicit and cheap by preferring focused routed-query/runtime/help shards until a wider runtime change justifies another full package rerun.",
     "Keep the broader `multi-get --md`, cleanup-help, shared help shim, and persisted-`vsearch` guardrails green without promoting them ahead of the open structured query parity lane."
   ],
-  "nextPriority": "Use the newly exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, and broader hyde-led mixed guardrails as maintained coverage, then close the broader lexical-plus-vector structured-query merge/score seam before moving to another slice.",
+  "nextPriority": "Use the newly exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader base `lex+vec --no-rerank`, and broader hyde-led mixed guardrails as maintained coverage, then close the remaining broader lexical-plus-vector default-score plus trailing-`hyde:` merge seam before moving to another slice.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-broader-hyde-then-vec-closed-next-open-lex-vec-merge",
-      "lastRunAt": "2026-04-16T22:59:00Z",
-      "currentObjective": "Keep the newly exact broader hyde-led mixed six-doc guards durable without regressing the already exact broader pure-`hyde:` / dual-`hyde:` and broader pure-`vec:` / vec+hyde guards, then close the next lexical-plus-vector structured-query merge/score seam."
+      "status": "query-broader-lex-vec-no-rerank-closed-next-open-lex-vec-default-plus-lex-vec-hyde",
+      "lastRunAt": "2026-04-17T00:08:00Z",
+      "currentObjective": "Keep the now-green broader base `lex+vec --no-rerank` guard durable without regressing the already exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, and broader hyde-led mixed guards, then close the remaining broader lexical-plus-vector default-score plus trailing-`hyde:` seam."
     },
     "memoryManagement": {
-      "status": "query-broader-hyde-then-vec-closed-next-open-lex-vec-merge",
-      "lastRunAt": "2026-04-16T22:59:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 22:59 UTC broader hyde-led mixed closure while preserving the earlier broader pure-`hyde:`, broader pure-`vec:`, parser-tolerance, help, and small-corpus expand closures."
+      "status": "query-broader-lex-vec-no-rerank-closed-next-open-lex-vec-default-plus-lex-vec-hyde",
+      "lastRunAt": "2026-04-17T00:08:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 00:08 UTC broader lexical-plus-vector narrowing while preserving the earlier broader pure-`hyde:`, broader pure-`vec:`, hyde-led mixed, parser-tolerance, help, and small-corpus expand closures."
     },
     "testingReview": {
-      "status": "query-broader-hyde-then-vec-closed-next-open-lex-vec-merge",
-      "lastRunAt": "2026-04-16T22:59:00Z",
-      "currentObjective": "The latest focused verification shows the current edited tree already closes the broader hyde-led mixed six-doc order-and-score seam against live qmd, so the next narrow review should close the broader lexical-plus-vector structured-query merge/score seam beyond these guarded slices."
+      "status": "query-broader-lex-vec-no-rerank-closed-next-open-lex-vec-default-plus-lex-vec-hyde",
+      "lastRunAt": "2026-04-17T00:08:00Z",
+      "currentObjective": "The latest focused verification shows the current edited tree already closes the broader base `lex+vec --no-rerank` six-doc seam against live qmd, so the next narrow review should close the remaining broader lexical-plus-vector default-score plus trailing-`hyde:` merge seam beyond these guarded slices."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-broader-pure-hyde-dual-hyde-and-hyde-then-vec-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-16 22:59 UTC testing/review follow-through showed the current edited tree already closes the broader hyde-led mixed six-doc routed-query seam instead of leaving it open: on the maintained `fixtures/corpus-vsearch-query-shaped` corpus, both `query $'hyde: cargo\\nvec: trustworthy retrieval' --collection <tmp> --json` and the same command with `--no-rerank` now match local qmd exactly. `crates/smart-query-cli/src/main.rs` now falls back to the explicit secondary `vec:` route when the leading single-term structured `hyde:` query has no exact corpus witness, which matches checked live-qmd behavior on the maintained six-doc broader corpus while preserving the earlier two-doc hyde-led mixed contract. Fresh same-run probes show the next open seam has moved to broader lexical-plus-vector structured-query merge/score behavior, with and without a trailing `hyde:` line."
+    "notes": "Fresh 2026-04-17 00:08 UTC testing/review follow-through narrowed the broader lexical-plus-vector maintained-corpus seam instead of leaving it overstated as fully open: `query $'lex: trustworthy\\nvec: retrieval' --collection <tmp> --no-rerank --json` now matches local qmd exactly on order and reciprocal final-rank scores, and durable local plus live-qmd guards now cover that base slice. The remaining open seam is narrower and explicit: smart-query still overstates the default-rerank score curve on the same base `lex+vec` slice, and adding a trailing `hyde: cargo` line still leaves order and score drift on both default rerank and `--no-rerank`."
   },
-  "lastUpdated": "2026-04-16T22:59:00Z"
+  "lastUpdated": "2026-04-17T00:08:00Z"
 }
