@@ -3,6 +3,14 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-17
+- Testing/review follow-up (08:58 UTC):
+  - Kept the slice narrow on the broader maintained-corpus `expand:` route instead of reopening the already exact broader hyde-, vec-, lexical-plus-vector, lex+hyde, intent-shaped, parser/runtime, help, cleanup, or broader `multi-get --md` lanes.
+  - Re-ran `cargo test -q -p smart-query-cli query_expand_document_ -- --nocapture` and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_ -- --nocapture`; both stayed green, so the dedicated small-corpus `expand:` default-rerank, `-C 1`, and `--no-rerank` contracts remain exact on `fixtures/corpus-query-expand`.
+  - Direct exact temp-harness probes then completed the queued six-doc re-baseline on `fixtures/corpus-vsearch-query-shaped` instead of leaving it implied: one fresh harness run returned `smart-query [('beta.md', 0.88), ('delta.md', 0.50), ('epsilon.md', 0.38), ('zeta.md', 0.35), ('alpha.md', 0.32)]` versus `qmd [('epsilon.md', 0.88), ('beta.md', 0.51), ('zeta.md', 0.38), ('alpha.md', 0.35), ('delta.md', 0.33), ('gamma.md', 0.30)]` for `query 'expand: retrieval' --collection <tmp> --json`, and `smart-query [('beta.md', 0.88), ('delta.md', 0.63)]` versus `qmd [('epsilon.md', 0.88), ('beta.md', 0.51)]` for `-C 2 --json`.
+  - Two immediate repeat fresh-harness reruns kept the broader seam open while also making host-local qmd variance explicit: qmd shifted to `beta.md, epsilon.md, alpha.md, zeta.md, delta.md, gamma.md` with `0.88, 0.50, 0.38, 0.36, 0.33, 0.30` on the default path and `beta.md, epsilon.md` with `0.88, 0.50` on `-C 2`, while smart-query stayed fixed at `beta.md, delta.md, epsilon.md, zeta.md, alpha.md` and `beta.md, delta.md`.
+  - No code change landed in this pass because the re-baseline still points to a broader six-doc `expand:` ranking/merge issue, not an obviously safe one-line closure, and the qmd-side default-order variance means the next move should stay narrow and evidence-backed.
+  - Benchmark note: no slice-specific benchmark exists for this broader maintained-corpus `expand:` re-baseline, so this pass stayed on focused local/live-qmd checks plus docs/state/log updates instead of inventing a benchmark claim.
+
 - Testing/review follow-up (06:22 UTC):
   - Kept the slice narrow on routed `expand:` parity instead of reopening the already exact broader hyde-, vec-, lexical-plus-vector, lex+hyde, intent-shaped, parser/runtime, help, or broader `multi-get --md` lanes.
   - Reverted one narrow broader-`expand:` runtime/test experiment after it failed to match live qmd reliably, so the material outcome from this pass is evidence-backed backlog correction rather than a new implementation claim.
