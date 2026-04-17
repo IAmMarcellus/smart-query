@@ -15,8 +15,7 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SMART_QUERY_BIN="$ROOT/target/debug/smart-query"
 QUERY="expand: retrieval"
-SMART_QUERY_COLLECTION="sq-expand-probe-smart-query-$$"
-SMART_QUERY_WORKDIR="$(mktemp -d)"
+SMART_QUERY_RUNS_ROOT="$(mktemp -d)"
 QMD_RUNS_ROOT="$(mktemp -d)"
 REPORT_PARENT="${QUERY_EXPAND_BROADER_REPORT_PARENT:-$ROOT/target/probe-artifacts/query-expand-broader}"
 REPORT_TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -25,8 +24,18 @@ REPORT_JSONL="$REPORT_DIR/probe-results.jsonl"
 LATEST_LINK="$REPORT_PARENT/latest"
 
 cleanup() {
-  "$SMART_QUERY_BIN" collection remove "$SMART_QUERY_COLLECTION" >/dev/null 2>&1 || true
-  "$SMART_QUERY_BIN" cleanup >/dev/null 2>&1 || true
+  if [ -d "$SMART_QUERY_RUNS_ROOT" ]; then
+    for run_dir in "$SMART_QUERY_RUNS_ROOT"/*; do
+      [ -d "$run_dir" ] || continue
+      local collection_name
+      collection_name="$(basename "$run_dir")"
+      (
+        cd "$run_dir" >/dev/null 2>&1 || exit 0
+        "$SMART_QUERY_BIN" collection remove "$collection_name" >/dev/null 2>&1 || true
+        "$SMART_QUERY_BIN" cleanup >/dev/null 2>&1 || true
+      )
+    done
+  fi
 
   if [ -d "$QMD_RUNS_ROOT" ]; then
     for run_dir in "$QMD_RUNS_ROOT"/*; do
@@ -41,7 +50,7 @@ cleanup() {
     done
   fi
 
-  rm -rf "$SMART_QUERY_WORKDIR" "$QMD_RUNS_ROOT"
+  rm -rf "$SMART_QUERY_RUNS_ROOT" "$QMD_RUNS_ROOT"
 }
 trap cleanup EXIT
 
@@ -173,56 +182,62 @@ print(json.dumps({
 PY
 }
 
-run_fresh_qmd_probe() {
-  local run="$1"
-  local run_label="run-$run"
-  local collection_name="sq-expand-probe-qmd-$$-$run"
-  local run_dir="$QMD_RUNS_ROOT/$collection_name"
+prepare_probe_run_dir() {
+  local run_dir="$1"
 
   mkdir -p "$run_dir/fixtures/corpus"
   cp "$ROOT/fixtures/corpus-vsearch-query-shaped/"*.md "$run_dir/fixtures/corpus/"
+}
+
+run_fresh_split_probe() {
+  local run="$1"
+  local run_label="run-$run"
+  local collection_name="sq-expand-probe-$$-$run"
+  local smart_query_run_dir="$SMART_QUERY_RUNS_ROOT/$collection_name"
+  local qmd_run_dir="$QMD_RUNS_ROOT/$collection_name"
+
+  prepare_probe_run_dir "$smart_query_run_dir"
+  prepare_probe_run_dir "$qmd_run_dir"
 
   (
-    cd "$run_dir"
+    cd "$smart_query_run_dir"
+
+    "$SMART_QUERY_BIN" collection add "$collection_name" fixtures/corpus --glob "**/*.md" >/dev/null
+    "$SMART_QUERY_BIN" embed -c "$collection_name" >/dev/null
+
+    capture_query_output smart-query default "$run_label" "$smart_query_run_dir" "$collection_name" \
+      "$SMART_QUERY_BIN" query "$QUERY" --collection "$collection_name" --json
+    capture_query_output smart-query candidate-limit "$run_label" "$smart_query_run_dir" "$collection_name" \
+      "$SMART_QUERY_BIN" query "$QUERY" --collection "$collection_name" --json -C 2
+    capture_query_output smart-query no-rerank "$run_label" "$smart_query_run_dir" "$collection_name" \
+      "$SMART_QUERY_BIN" query "$QUERY" --collection "$collection_name" --json --no-rerank
+  )
+
+  (
+    cd "$qmd_run_dir"
 
     qmd collection add fixtures/corpus --name "$collection_name" --glob "**/*.md" >/dev/null
     qmd update "$collection_name" >/dev/null
     qmd embed -c "$collection_name" >/dev/null
 
-    capture_query_output qmd-default default "$run_label" "$run_dir" "$collection_name" \
+    capture_query_output qmd-default default "$run_label" "$qmd_run_dir" "$collection_name" \
       qmd query "$QUERY" --collection "$collection_name" --json
-    capture_query_output qmd-candidate-limit candidate-limit "$run_label" "$run_dir" "$collection_name" \
+    capture_query_output qmd-candidate-limit candidate-limit "$run_label" "$qmd_run_dir" "$collection_name" \
       qmd query "$QUERY" --collection "$collection_name" --json -C 2
-    capture_query_output qmd-no-rerank no-rerank "$run_label" "$run_dir" "$collection_name" \
+    capture_query_output qmd-no-rerank no-rerank "$run_label" "$qmd_run_dir" "$collection_name" \
       qmd query "$QUERY" --collection "$collection_name" --json --no-rerank
   )
 }
 
-mkdir -p "$SMART_QUERY_WORKDIR/fixtures/corpus"
 mkdir -p "$REPORT_DIR"
-cp "$ROOT/fixtures/corpus-vsearch-query-shaped/"*.md "$SMART_QUERY_WORKDIR/fixtures/corpus/"
 
 mkdir -p "$REPORT_PARENT"
 ln -sfn "$REPORT_DIR" "$LATEST_LINK"
 
 cargo build -q --manifest-path "$ROOT/Cargo.toml" -p smart-query-cli
 
-(
-  cd "$SMART_QUERY_WORKDIR"
-
-  "$SMART_QUERY_BIN" collection add "$SMART_QUERY_COLLECTION" fixtures/corpus --glob "**/*.md" >/dev/null
-  "$SMART_QUERY_BIN" embed -c "$SMART_QUERY_COLLECTION" >/dev/null
-
-  capture_query_output smart-query default baseline "$SMART_QUERY_WORKDIR" "$SMART_QUERY_COLLECTION" \
-    "$SMART_QUERY_BIN" query "$QUERY" --collection "$SMART_QUERY_COLLECTION" --json
-  capture_query_output smart-query candidate-limit baseline "$SMART_QUERY_WORKDIR" "$SMART_QUERY_COLLECTION" \
-    "$SMART_QUERY_BIN" query "$QUERY" --collection "$SMART_QUERY_COLLECTION" --json -C 2
-  capture_query_output smart-query no-rerank baseline "$SMART_QUERY_WORKDIR" "$SMART_QUERY_COLLECTION" \
-    "$SMART_QUERY_BIN" query "$QUERY" --collection "$SMART_QUERY_COLLECTION" --json --no-rerank
-)
-
 for run in $(seq 1 "$RUNS"); do
-  run_fresh_qmd_probe "$run"
+  run_fresh_split_probe "$run"
 done
 
 python3 - "$REPORT_JSONL" "$RUNS" <<'PY'
@@ -233,42 +248,60 @@ from collections import Counter, defaultdict
 report_path, runs = sys.argv[1], int(sys.argv[2])
 records = [json.loads(line) for line in open(report_path, encoding="utf-8")]
 
-smart_query = {
-    record["mode"]: record
-    for record in records
-    if record["tool"] == "smart-query"
-}
+smart_query_groups = defaultdict(list)
 qmd_groups = defaultdict(list)
 for record in records:
-    if record["tool"].startswith("qmd-"):
+    if record["tool"] == "smart-query":
+        smart_query_groups[record["mode"]].append(record)
+    elif record["tool"].startswith("qmd-"):
         qmd_groups[record["tool"]].append(record)
 
 def render_signature(signature):
     return " | ".join(signature) if signature else "<none>"
 
 print(
-    f"Broader standalone expand-order probe on fixtures/corpus-vsearch-query-shaped ({runs} fresh qmd reruns)"
+    f"Broader standalone expand-order probe on fixtures/corpus-vsearch-query-shaped ({runs} paired fresh smart-query/qmd reruns)"
 )
 print(f"raw capture report: {report_path}")
 for mode in ("default", "candidate-limit", "no-rerank"):
-    record = smart_query[mode]
-    files = ", ".join(record["normalized_files"])
-    scores = ", ".join(str(score) for score in record["scores"])
-    print(f"smart-query {mode}: {files}")
-    print(f"  hit-count: {record['hit_count']}; scores: {scores}")
-    print(f"  expansion-signature: {render_signature(record.get('expansion_signature') or [])}")
-    print(f"  workdir: {record['workdir']}")
-    print(f"  collection: {record['collection_name']}")
-    print(f"  raw stdout: {record['stdout_path']}")
-    print(f"  raw stderr: {record['stderr_path']}")
+    group = smart_query_groups[mode]
+    order_counts = Counter(tuple(record["normalized_files"]) for record in group)
+    hit_counts = Counter(record["hit_count"] for record in group)
+    query_counts = Counter(record["query_count"] for record in group)
+    signature_counts = Counter(tuple(record.get("expansion_signature") or []) for record in group)
+    print(f"smart-query {mode}: observed {len(order_counts)} distinct order(s) across {len(group)} run(s)")
+    for order, count in order_counts.most_common():
+        print(f"  - {count}x: {', '.join(order)}")
+    rendered_hit_counts = ", ".join(
+        f"{count}x {value} hit{'s' if value != 1 else ''}"
+        for value, count in sorted(hit_counts.items())
+    )
+    print(f"  hit-counts: {rendered_hit_counts}")
+    rendered_query_counts = ", ".join(
+        f"{count}x {value if value is not None else '?'} queries"
+        for value, count in sorted(query_counts.items(), key=lambda item: (item[0] is None, item[0]))
+    )
+    print(f"  query-counts: {rendered_query_counts}")
+    rendered_signatures = ", ".join(
+        f"{count}x {render_signature(signature)}"
+        for signature, count in signature_counts.most_common()
+    )
+    print(f"  expansion-signatures: {rendered_signatures}")
+    first = group[0]
+    print(f"  sample workdir: {first['workdir']}")
+    print(f"  sample collection: {first['collection_name']}")
+    print(f"  sample raw stdout: {first['stdout_path']}")
+    print(f"  sample raw stderr: {first['stderr_path']}")
 
 for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     group = qmd_groups[label]
     mode = label.removeprefix("qmd-")
-    smart_record = smart_query[mode]
-    smart_files = smart_record["normalized_files"]
-    smart_top_two = tuple(smart_files[:2])
-    smart_top_four = tuple(smart_files[:4])
+    smart_group = smart_query_groups[mode]
+    smart_by_run = {record["run_label"]: record for record in smart_group}
+    smart_modal_order, _ = Counter(
+        tuple(record["normalized_files"])
+        for record in smart_group
+    ).most_common(1)[0]
 
     order_counts = Counter(tuple(record["normalized_files"]) for record in group)
     hit_counts = Counter(record["hit_count"] for record in group)
@@ -283,14 +316,20 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     top_four_counts = Counter(tuple(record["normalized_files"][:4]) for record in group)
     smart_overlap = Counter()
     for record in group:
+        smart_record = smart_by_run.get(record["run_label"])
+        paired_smart_files = (
+            smart_record["normalized_files"] if smart_record is not None else list(smart_modal_order)
+        )
+        smart_top_two = tuple(paired_smart_files[:2])
+        smart_top_four = tuple(paired_smart_files[:4])
         files_tuple = tuple(record["normalized_files"])
-        if files_tuple == tuple(smart_files):
+        if files_tuple == tuple(paired_smart_files):
             smart_overlap["full-order-match"] += 1
         elif tuple(record["normalized_files"][:4]) == smart_top_four:
             smart_overlap["top4-match"] += 1
         elif tuple(record["normalized_files"][:2]) == smart_top_two:
             smart_overlap["top2-match"] += 1
-        elif record["normalized_files"][:1] == smart_files[:1]:
+        elif record["normalized_files"][:1] == paired_smart_files[:1]:
             smart_overlap["leader-match"] += 1
         else:
             smart_overlap["no-prefix-match"] += 1
@@ -330,7 +369,7 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         f"{count}x {value}"
         for value, count in smart_overlap.most_common()
     )
-    print(f"  overlap versus smart-query {mode}: {rendered_overlap}")
+    print(f"  paired overlap versus smart-query {mode}: {rendered_overlap}")
     print(f"  expansion signatures: {len(signature_counts)} distinct")
     for signature, count in signature_counts.most_common():
         related_orders = Counter(
