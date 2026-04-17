@@ -4086,7 +4086,7 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing still has no single host-wide oracle: the maintained probe is currently beta-first, but direct side-by-side reruns still disagree on six-hit ordering"]
+#[ignore = "live qmd broader expand routing still has no single host-wide oracle: maintained probes and direct side-by-side reruns still disagree on six-hit ordering"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4130,7 +4130,7 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing still has no single host-wide oracle: the maintained probe is currently beta-first, but direct side-by-side reruns still disagree on six-hit ordering"]
+#[ignore = "live qmd broader expand routing still has no single host-wide oracle: maintained probes and direct side-by-side reruns still disagree on six-hit ordering"]
 fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4178,7 +4178,7 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing still has no single host-wide oracle: the maintained probe is currently beta-first, but direct side-by-side reruns still disagree on six-hit ordering"]
+#[ignore = "live qmd broader expand routing still has no single host-wide oracle: maintained probes and direct side-by-side reruns still disagree on six-hit ordering"]
 fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
 -> Result<(), String> {
     if !qmd_available() {

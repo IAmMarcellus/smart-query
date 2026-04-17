@@ -1994,12 +1994,16 @@ fn expand_single_term_bucket(hit: &RawHit, term: &str) -> u8 {
     let has_topic_family = line_tokens.iter().any(|token| token == "topic")
         || line_tokens.iter().any(|token| token == "debates")
         || line_tokens.iter().any(|token| token == "state");
+    let blended_definition_and_importance =
+        near_definition && early_primary && has_importance_family;
 
-    if near_definition && early_primary && !has_importance_family {
+    if blended_definition_and_importance {
+        7
+    } else if near_definition && early_primary && !has_importance_family {
         6
     } else if near_definition && !early_primary && !has_importance_family {
         5
-    } else if near_definition && early_primary && has_importance_family {
+    } else if near_definition && !early_primary && has_importance_family {
         4
     } else if early_primary && !has_importance_family {
         3
@@ -2046,6 +2050,8 @@ fn expand_single_term_quality(hit: &RawHit, term: &str) -> f32 {
     let has_topic_family = line_tokens.iter().any(|token| token == "topic")
         || line_tokens.iter().any(|token| token == "debates")
         || line_tokens.iter().any(|token| token == "state");
+    let blended_definition_and_importance =
+        near_definition && early_primary && has_importance_family;
     let compactness = term_positions.len() as f32 / line_tokens.len() as f32;
 
     (hit.score * 0.30
@@ -2065,7 +2071,16 @@ fn expand_single_term_quality(hit: &RawHit, term: &str) -> f32 {
         } else {
             0.0
         }
-        - if has_importance_family { 0.08 } else { 0.0 }
+        + if blended_definition_and_importance {
+            0.20
+        } else {
+            0.0
+        }
+        - if has_importance_family && !blended_definition_and_importance {
+            0.08
+        } else {
+            0.0
+        }
         - if has_topic_family { 0.05 } else { 0.0 })
     .clamp(0.0, 1.0)
 }

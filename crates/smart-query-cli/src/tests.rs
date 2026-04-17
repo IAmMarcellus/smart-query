@@ -3953,10 +3953,9 @@ fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
 }
 
 // These broader six-doc standalone `expand:` guards intentionally lock the current deterministic
-// local output only. The maintained 2026-04-17 broader probe currently holds one beta-first qmd
-// order on repeated reruns, but same-day direct live-qmd side-by-side checks still disagree on a
-// different six-hit order, so the durable guardrail here stays local while that broader host-side
-// mismatch/variance is tracked in docs/worklog evidence.
+// local output only. Same-day maintained probes and direct qmd reruns on this host have still
+// disagreed about the broader live order, so the durable guardrail here stays local while that
+// broader harness-variance story is tracked in docs/worklog evidence.
 
 #[test]
 fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window() {
@@ -3967,9 +3966,9 @@ fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
+            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/beta.md",
-            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
             "qmd://sq-fixtures/gamma.md",
@@ -3993,7 +3992,7 @@ fn query_expand_candidate_limit_on_broader_query_shaped_corpus_captures_current_
 
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
-        vec!["qmd://sq-fixtures/epsilon.md", "qmd://sq-fixtures/beta.md"]
+        vec!["qmd://sq-fixtures/zeta.md", "qmd://sq-fixtures/epsilon.md"]
     );
     assert_eq!(broader_query_shaped_hit_scores(&parsed), vec![0.88, 0.50]);
 }
@@ -4007,9 +4006,9 @@ fn query_expand_no_rerank_on_broader_query_shaped_corpus_captures_current_local_
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
+            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/beta.md",
-            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
             "qmd://sq-fixtures/gamma.md",
