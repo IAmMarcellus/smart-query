@@ -3953,9 +3953,10 @@ fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
 }
 
 // These broader six-doc standalone `expand:` guards intentionally lock the current deterministic
-// local output only. Fresh live-qmd probes for this slice currently flap between different helper
-// families and orders, so the durable guardrail here stays local while that host-side variance is
-// tracked in docs/worklog evidence.
+// local output only. The maintained 2026-04-17 broader probe currently holds one beta-first qmd
+// order on repeated reruns, but same-day direct live-qmd side-by-side checks still disagree on a
+// different six-hit order, so the durable guardrail here stays local while that broader host-side
+// mismatch/variance is tracked in docs/worklog evidence.
 
 #[test]
 fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window() {

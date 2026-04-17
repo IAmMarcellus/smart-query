@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-probe-tooling-landed-live-five-hit-and-six-hit-order-still-unstable-broader-single-term-vector-and-hybrid-candidate-limit-green",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-maintained-probe-stable-beta-first-side-by-side-still-conflicts-broader-single-term-vector-and-hybrid-candidate-limit-green",
   "currentFocus": [
-    "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again, but fresh 14:47 UTC probes plus the new 15:31-15:47 UTC scripted reruns still disagree with the deterministic local six-hit tree on the broader default, `-C 2`, and `--no-rerank` ordering window.",
-    "Use the new maintained `make probe-query-expand-broader-order` path to characterize host qmd variance before making any broader standalone `expand:` runtime move; do not treat a single host sample as canonical evidence.",
+    "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again. The maintained 10-run probe now disagrees with the deterministic local six-hit tree consistently on a beta-first order for broader default, `-C 2`, and `--no-rerank`.",
+    "Use the maintained `make probe-query-expand-broader-order` path as the primary parity check for this lane, but do not treat it as a host-wide oracle yet because a same-run ignored side-by-side assertion still disagrees on six-hit ordering.",
     "The adjacent broader six-doc single-term vector / hybrid `-C 2` lane is now green on the checked host: smart-query matches live qmd for pure `vec:`, `intent+vec`, pure `hyde:`, `intent+hyde`, `lex+vec`, `lex+hyde`, `intent+lex+vec`, and `intent+lex+hyde` after keeping vector breadth before truncation and delaying hybrid lexical truncation until after merge.",
     "Keep the broader pure structured single-term `lex:` default / `--no-rerank` / `-C 2` guards plus the maintained `intent+lex -C 2` guard durable alongside the already green broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader single-term vector / hybrid `-C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent-shaped, and hyde-led mixed routed-query slices.",
     "Preserve the parser/runtime tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the now-again-green small-corpus `expand:` slice, and the broader lexical-dropout `--no-rerank` slice while the broader maintained-corpus `expand:` ordering window stays open."
   ],
-  "nextPriority": "Use the now-again-green small-corpus `expand:` guardrails together with the helper-family unit guards, the honest broader `expand:` local guards, the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, now-green broader single-term vector / hybrid `-C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and --no-rerank / intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, and hyde-led mixed guardrails as maintained coverage, then either find a stable broader maintained-corpus `expand:` ordering window or keep that lane explicitly probe-unstable before widening back out again.",
+  "nextPriority": "Use the now-again-green small-corpus `expand:` guardrails together with the helper-family unit guards, the honest broader `expand:` local guards, the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, now-green broader single-term vector / hybrid `-C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and --no-rerank / intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, and hyde-led mixed guardrails as maintained coverage, then decide whether the broader maintained-corpus `expand:` route should target the now-stable beta-first probe order or remain explicitly harness-sensitive before widening back out again.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,35 +18,37 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-probe-unstable-broader-single-term-vector-and-hybrid-candidate-limit-green",
-      "lastRunAt": "2026-04-17T14:47:00Z",
-      "currentObjective": "Keep the now-green six-doc single-term vector / hybrid `-C 2` lane durable while the broader maintained-corpus `expand:` route remains the active blocker: the current host now shows multiple conflicting live-qmd broader windows, so default, `-C 2`, and `--no-rerank` still lack one stable oracle."
+      "status": "query-small-corpus-expand-green-broader-expand-maintained-probe-stable-beta-first-side-by-side-conflict-broader-single-term-vector-and-hybrid-candidate-limit-green",
+      "lastRunAt": "2026-04-17T16:44:00Z",
+      "currentObjective": "Keep the now-green six-doc single-term vector / hybrid `-C 2` lane durable while the broader maintained-corpus `expand:` route remains the active blocker: the maintained probe is now stably beta-first on default, `-C 2`, and `--no-rerank`, but the checked host still shows a conflicting direct side-by-side live-qmd order."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-probe-unstable-broader-single-term-vector-and-hybrid-candidate-limit-green",
-      "lastRunAt": "2026-04-17T14:47:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 14:47 UTC broader `expand:` recheck: the adjacent six-doc single-term vector / hybrid `-C 2` lane is still green, while the broader maintained-corpus `expand:` route is now explicitly probe-unstable across multiple conflicting order windows on the checked host."
+      "status": "query-small-corpus-expand-green-broader-expand-maintained-probe-stable-beta-first-side-by-side-conflict-broader-single-term-vector-and-hybrid-candidate-limit-green",
+      "lastRunAt": "2026-04-17T16:44:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 16:44 UTC broader `expand:` recheck: the adjacent six-doc single-term vector / hybrid `-C 2` lane is still green, while the broader maintained-corpus `expand:` route now has a stable beta-first maintained probe but still lacks one harness-independent live-qmd oracle."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-probe-unstable-broader-single-term-vector-and-hybrid-candidate-limit-green",
-      "lastRunAt": "2026-04-17T14:47:00Z",
-      "currentObjective": "The latest focused verification keeps the active routed-query blocker on the broader maintained-corpus `expand:` lane and refreshes the live evidence: the adjacent six-doc single-term vector / hybrid `-C 2` family stays closed, but broader `expand:` still has no stable live-qmd ordering oracle on the checked host."
+      "status": "query-small-corpus-expand-green-broader-expand-maintained-probe-stable-beta-first-side-by-side-conflict-broader-single-term-vector-and-hybrid-candidate-limit-green",
+      "lastRunAt": "2026-04-17T16:44:00Z",
+      "currentObjective": "The latest focused verification keeps the active routed-query blocker on the broader maintained-corpus `expand:` lane and refreshes the live evidence: the adjacent six-doc single-term vector / hybrid `-C 2` family stays closed, the maintained broader probe is now stably beta-first, and the broader host still shows a conflicting direct side-by-side live-qmd order."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-default-candidate-limit-and-no-rerank-tail-plus-order-variance-still-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-17 14:47 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green, preserved the broader six-doc local `expand:` guards as honest edited-tree baselines, and confirmed the adjacent maintained-corpus single-term vector / hybrid `-C 2` family still stays closed. The broader maintained-corpus `expand:` lane is still probe-unstable on the checked host, but the instability is wider than the earlier missing-tail note: fresh temp-harness probes returned six-hit `zeta.md`-first windows, while same-run ignored live-qmd reruns still flapped across other six-hit orders and earlier same-day probes produced five-hit variants."
+    "notes": "Fresh 2026-04-17 16:44 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green, preserved the broader six-doc local `expand:` guards as honest edited-tree baselines, and confirmed the adjacent maintained-corpus single-term vector / hybrid `-C 2` family still stays closed. The broader maintained-corpus `expand:` lane is still open, but the active evidence is now sharper than generic instability: the maintained 10-run probe held one beta-first qmd order on default / `-C 2` / `--no-rerank`, while a same-run direct ignored side-by-side assertion still failed on a different six-hit qmd order."
   },
-  "lastUpdated": "2026-04-17T15:47:20Z",
+  "lastUpdated": "2026-04-17T16:44:00Z",
   "openQuestions": [
-    "Can the broader maintained-corpus standalone `expand:` lane expose any stable live-qmd ordering invariant across default, `-C 2`, and `--no-rerank`, or does this host need to stay documented as probe-unstable for that route?"
+    "Should the broader maintained-corpus standalone `expand:` lane target the now-stable beta-first maintained probe order across default, `-C 2`, and `--no-rerank`, or do the conflicting direct side-by-side results mean this host still needs a harness-scoped caveat instead of one global oracle?"
   ],
   "nextActions": [
-    "Use `make probe-query-expand-broader-order QUERY_EXPAND_BROADER_PROBE_RUNS=5` when rechecking the broader standalone `expand:` seam so new host samples are captured consistently.",
-    "Only attempt another broader standalone `expand:` runtime tweak if the repeated probe output isolates a durable qmd-side invariant that does not reopen the adjacent green lanes.",
-    "Keep using the focused local broader-`expand:` tests as the edited-tree baseline while the live-qmd broader route remains unstable."
+    "Use `make probe-query-expand-broader-order QUERY_EXPAND_BROADER_PROBE_RUNS=10` when rechecking the broader standalone `expand:` seam so new host samples are captured through the maintained parity path.",
+    "Only attempt another broader standalone `expand:` runtime tweak after deciding whether the stable beta-first maintained probe order is the target contract and checking that choice against the conflicting direct side-by-side harness.",
+    "Keep using the focused local broader-`expand:` tests as the edited-tree baseline while the live-qmd broader route remains harness-sensitive."
   ],
   "recentProgress": [
+    "Re-ran the broader standalone `expand:` lane with focused exact local guards plus `make probe-query-expand-broader-order QUERY_EXPAND_BROADER_PROBE_RUNS=10`; the maintained probe held one qmd beta-first order across all ten reruns while smart-query stayed on the local epsilon-first baseline.",
+    "Rechecked one ignored live-qmd side-by-side assertion and found a conflicting six-hit qmd order `epsilon.md, beta.md, delta.md, zeta.md, alpha.md, gamma.md`, which keeps the broader maintained-corpus `expand:` seam explicitly harness-sensitive.",
     "Added `scripts/probe_query_expand_broader_order.sh` plus `make probe-query-expand-broader-order` so the broader maintained-corpus standalone `expand:` lane can be rechecked through a maintained temp-harness probe instead of one-off shell notes.",
     "Verified the new probe with `./scripts/probe_query_expand_broader_order.sh 2` and `make probe-query-expand-broader-order QUERY_EXPAND_BROADER_PROBE_RUNS=1`; the scripted samples observed conflicting qmd default / `--no-rerank` windows plus qmd `-C 2` `beta.md, epsilon.md` on the current host.",
     "Kept the focused local broader-`expand:` guards green and re-ran the broadened single-term / hybrid `-C 2` local and live-qmd tests before updating the project memory to keep this lane explicitly probe-unstable."
