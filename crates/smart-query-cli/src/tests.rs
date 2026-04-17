@@ -43,7 +43,8 @@ use super::status::{
 };
 use super::{QueryArgs, SearchArgs};
 use super::{
-    SearchHitOutput, merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
+    SearchHitOutput, expand_expand_vector_query_variants, expand_lexical_query_variants,
+    merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
     render_vsearch_from, rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
     rerank_structured_single_term_lexical_hits,
@@ -1017,6 +1018,34 @@ fn query_falls_back_to_lexical_when_embedding_summary_freshness_is_unknown() {
 
     assert!(output.contains("\"hit_source\": \"Lexical\""));
     assert!(!output.contains("\"hit_source\": \"Hybrid\""));
+}
+
+#[test]
+fn expand_query_lexical_variants_follow_current_qmd_like_single_term_family() {
+    assert_eq!(
+        expand_lexical_query_variants("retrieval"),
+        vec![
+            "retrieval".to_owned(),
+            "definition of retrieval".to_owned(),
+            "importance of retrieval".to_owned(),
+            "ranking retrieval".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn expand_query_vector_variants_follow_current_qmd_like_single_term_family() {
+    assert_eq!(
+        expand_expand_vector_query_variants("retrieval"),
+        vec![
+            "retrieval".to_owned(),
+            "retrieval trust ranking".to_owned(),
+            "definition of retrieval and its importance".to_owned(),
+            "definition of retrieval in data processing".to_owned(),
+            "importance of retrieval in information retrieval".to_owned(),
+            "Understanding expand: retrieval is essential for modern development. This topic covers retrieval in practice.".to_owned(),
+        ]
+    );
 }
 
 #[test]

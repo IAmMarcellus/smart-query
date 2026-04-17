@@ -460,7 +460,50 @@ fn expand_lexical_query_variants(query: &str) -> Vec<String> {
         return vec![trimmed.to_owned()];
     }
 
-    vec![trimmed.to_owned(), format!("ranking {trimmed}")]
+    let mut variants = vec![trimmed.to_owned()];
+    variants.push(format!("definition of {trimmed}"));
+    variants.push(format!("importance of {trimmed}"));
+    variants.push(format!("ranking {trimmed}"));
+    dedupe_expand_query_variants(variants)
+}
+
+fn expand_expand_vector_query_variants(query: &str) -> Vec<String> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+
+    let mut variants = vec![trimmed.to_owned()];
+    if trimmed.split_whitespace().count() == 1 {
+        variants.push(format!("{trimmed} trust ranking"));
+        variants.push(format!("definition of {trimmed} and its importance"));
+        variants.push(format!("definition of {trimmed} in data processing"));
+        variants.push(format!("importance of {trimmed} in information retrieval"));
+        variants.push(format!(
+            "Understanding expand: {trimmed} is essential for modern development. This topic covers {trimmed} in practice."
+        ));
+    }
+
+    dedupe_expand_query_variants(variants)
+}
+
+fn dedupe_expand_query_variants(variants: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut deduped = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    for variant in variants {
+        let trimmed = variant.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        let owned = trimmed.to_owned();
+        if seen.insert(owned.clone()) {
+            deduped.push(owned);
+        }
+    }
+
+    deduped
 }
 
 fn merge_ranked_query_variants(variant_hits: Vec<Vec<RawHit>>) -> Vec<RawHit> {
@@ -554,13 +597,7 @@ fn vector_query_variants_for_execution(
     }
 
     if query_plan.is_expand_query {
-        let query = query_plan.display_query.trim();
-        let mut expand_queries = Vec::new();
-        if query.split_whitespace().count() == 1 {
-            expand_queries.push(format!("{query} trust ranking"));
-        }
-        expand_queries.extend(queries.into_iter().skip(1));
-        queries = expand_queries;
+        queries = expand_expand_vector_query_variants(&query_plan.display_query);
     }
 
     if !exhaustive_vector_breadth || queries.len() != 1 {

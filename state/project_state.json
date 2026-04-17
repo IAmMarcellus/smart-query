@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-rebaseline",
+  "currentStage": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-qmd-like-family-narrowed",
   "currentFocus": [
-    "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again.",
-    "The queued six-doc re-baseline is now done: `query 'expand: retrieval' --collection <tmp> --json` and `query 'expand: retrieval' --collection <tmp> -C 2 --json` still miss live qmd on `fixtures/corpus-vsearch-query-shaped`, and host-local qmd rebuild variance is still part of that seam.",
+    "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again and the latest qmd-like helper-family pass has narrowed the broader miss.",
+    "The broader six-doc `expand:` re-baseline is now followed by one contained runtime improvement: `query 'expand: retrieval' --collection <tmp> --json` now matches the checked host qmd top-three default prefix on `fixtures/corpus-vsearch-query-shaped`, but the remaining `alpha.md` vs `delta.md` default swap and `beta.md, epsilon.md` vs `beta.md, zeta.md` `-C 2` miss are still open.",
     "Keep the broader pure structured single-term `lex:` default / `--no-rerank` / `-C 2` guards plus the maintained `intent+lex -C 2` guard durable alongside the already green broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader lex+hyde, broader intent-shaped, and hyde-led mixed routed-query slices.",
     "Preserve the parser/runtime tolerance fixes, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the now-again-green small-corpus `expand:` slice, and the broader lexical-dropout `--no-rerank` slice while the broader maintained-corpus `expand:` seam stays open.",
     "Keep verification explicit and cheap by preferring focused local/live-qmd `expand:` and broader single-term lexical reruns until a wider runtime change justifies a broader package pass."
   ],
-  "nextPriority": "Use the now-again-green small-corpus `expand:` guardrails together with the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and --no-rerank / intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, and hyde-led mixed guardrails as maintained coverage, then close or honestly rescope the now-rebaselined broader maintained-corpus `expand:` route before widening back out to the adjacent single-term vector / hybrid candidate-limit lane.",
+  "nextPriority": "Use the now-again-green small-corpus `expand:` guardrails together with the new helper-family unit guards, the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and --no-rerank / intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, and hyde-led mixed guardrails as maintained coverage, then close or honestly rescope the narrowed broader maintained-corpus `expand:` route before widening back out to the adjacent single-term vector / hybrid candidate-limit lane.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-rebaseline",
-      "lastRunAt": "2026-04-17T08:58:00Z",
-      "currentObjective": "Keep the now-again-green small-corpus `expand:` and broader single-term lexical guards durable while the freshly re-baselined broader maintained-corpus `expand:` route stays open on both default and `-C 2` JSON paths, then either close that lane narrowly or rescope it honestly before the adjacent single-term vector / hybrid candidate-limit seam retakes priority."
+      "status": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-qmd-like-family-narrowed",
+      "lastRunAt": "2026-04-17T09:33:00Z",
+      "currentObjective": "Keep the now-again-green small-corpus `expand:` guards durable while the narrowed broader maintained-corpus `expand:` route still stays open on both default and `-C 2` JSON paths, then close the remaining alpha-vs-delta default swap plus beta-zeta-vs-beta-epsilon candidate-limit miss or rescope that lane honestly before the adjacent single-term vector / hybrid candidate-limit seam retakes priority."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-rebaseline",
-      "lastRunAt": "2026-04-17T08:58:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 08:58 UTC broader `expand:` re-baseline: the small-corpus `expand:` default rerank, `-C 1`, and `--no-rerank` contracts are still green on `fixtures/corpus-query-expand`, while the broader maintained-corpus `expand:` route has now been re-checked and remains explicitly open."
+      "status": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-qmd-like-family-narrowed",
+      "lastRunAt": "2026-04-17T09:33:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 09:33 UTC helper-family follow-through: the small-corpus `expand:` default rerank, `-C 1`, and `--no-rerank` contracts are still green on `fixtures/corpus-query-expand`, and the broader maintained-corpus `expand:` route is now narrower but still explicitly open."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-rebaseline",
-      "lastRunAt": "2026-04-17T08:58:00Z",
-      "currentObjective": "The latest focused verification keeps the active routed-query blocker on the broader maintained-corpus `expand:` lane: the dedicated small-corpus `expand:` local/live-qmd guards are still green, but the broader six-doc `expand:` default and `-C 2` routes have now been re-baselined and still miss live qmd, with fresh-harness qmd variance still visible on the default path."
+      "status": "query-small-corpus-expand-and-broader-single-term-lex-seams-closed-next-broader-expand-qmd-like-family-narrowed",
+      "lastRunAt": "2026-04-17T09:33:00Z",
+      "currentObjective": "The latest focused verification keeps the active routed-query blocker on the broader maintained-corpus `expand:` lane: the dedicated small-corpus `expand:` local/live-qmd guards and the new helper-family unit tests are green, but the broader six-doc `expand:` default and `-C 2` routes still miss live qmd, with fresh-harness qmd variance still visible on the host."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-still-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-17 08:58 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green on both local and live-qmd checks, then completed the queued broader six-doc `expand:` re-baseline on `fixtures/corpus-vsearch-query-shaped`. That broader lane is still the active routed-query blocker: smart-query still misses live qmd on both the default and `-C 2` JSON paths there, and fresh-harness qmd variance is still visible on the default order, so another broader closure claim or adjacent candidate-limit work would still be premature."
+    "notes": "Fresh 2026-04-17 09:33 UTC builder/testing follow-through kept the dedicated small-corpus standalone `expand:` shard green on both local and live-qmd checks, then landed a contained qmd-like helper-family update for standalone single-term `expand:` in `crates/smart-query-cli/src/main.rs` plus matching helper-selection unit guards in `crates/smart-query-cli/src/tests.rs`. The broader six-doc `expand:` lane on `fixtures/corpus-vsearch-query-shaped` is still the active routed-query blocker, but it is now narrower: smart-query matches the checked host qmd top-three default prefix and only misses the remaining alpha-vs-delta default swap plus beta-zeta-vs-beta-epsilon candidate-limit pair, with host-local qmd variance still part of the seam."
   },
-  "lastUpdated": "2026-04-17T08:58:00Z"
+  "lastUpdated": "2026-04-17T09:33:00Z"
 }
