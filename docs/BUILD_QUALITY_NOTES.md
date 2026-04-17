@@ -8,6 +8,7 @@ This file stores implementation guidance, quality notes, and review findings for
 - Use `cargo fmt`, `clippy`, and tests as baseline gates.
 - Favor explicit types and data structures where they improve readability and debuggability.
 - Keep path, offset, and line-mapping logic heavily tested.
+- When qmd parity depends on routed-query shape rather than raw score math alone, prefer carrying an explicit routing hint in `QueryRoutingPlan` over re-inferring that shape later from merged query text or vector-query counts.
 
 ## Modern Rust expectations
 - idiomatic error handling with well-typed errors

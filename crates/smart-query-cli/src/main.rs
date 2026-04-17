@@ -257,6 +257,12 @@ fn route_query_hits(
     } else if query_plan.intent_query.is_some()
         && structured_primary_single_term_vector
         && query_plan.lexical_query.is_some()
+        && query_plan.mixed_vector_kinds
+    {
+        QueryDisplayScoreMode::IntentStructuredSingleTermHybridMixedVectorKinds
+    } else if query_plan.intent_query.is_some()
+        && structured_primary_single_term_vector
+        && query_plan.lexical_query.is_some()
     {
         QueryDisplayScoreMode::IntentStructuredSingleTermHybrid
     } else {
@@ -915,12 +921,15 @@ enum QueryDisplayScoreMode {
     HydePrimaryThenVecMixed,
     StructuredVectorPrimaryMultiTerm,
     IntentStructuredSingleTermHybrid,
+    IntentStructuredSingleTermHybridMixedVectorKinds,
 }
 
 const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
 const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.55, 0.43, 0.38, 0.35, 0.31];
+const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_MIXED_VECTOR_KIND_TOP_RANK_SCORES: [f32; 6] =
+    [0.92, 0.55, 0.43, 0.38, 0.35, 0.31];
 const INTENT_STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.55, 0.43, 0.39, 0.33, 0.33];
 
@@ -1177,6 +1186,9 @@ fn structured_hybrid_all_sources_display_score(
     score_mode: QueryDisplayScoreMode,
 ) -> f32 {
     let score = match score_mode {
+        QueryDisplayScoreMode::IntentStructuredSingleTermHybridMixedVectorKinds => {
+            INTENT_STRUCTURED_HYBRID_SINGLE_TERM_MIXED_VECTOR_KIND_TOP_RANK_SCORES.get(rank)
+        }
         QueryDisplayScoreMode::IntentStructuredSingleTermHybrid => {
             INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES.get(rank)
         }

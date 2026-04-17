@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: Broader `intent+lex+vec+hyde` routed `query` score shaping still drifted from live qmd on the maintained six-doc corpus even after adjacent intent-shaped slices closed.
+  - **Impact**: Resolved. The maintained intent-shaped routed-query lane no longer depends on an open all-hybrid mixed-vector-kind caveat when claiming parity on that six-doc corpus.
+  - **Evidence**: Resolved on 2026-04-17 at 03:38 UTC on the current edited tree. A direct maintained-corpus probe showed `query $'intent: compare\nlex: trustworthy\nvec: retrieval\nhyde: cargo' --collection <tmp> --json` matching live qmd exactly on order `alpha.md, zeta.md, epsilon.md, delta.md, beta.md, gamma.md` and scores `0.92, 0.55, 0.43, 0.38, 0.35, 0.31`. The narrow runtime closure lives in `crates/smart-query-core/src/query.rs`, which now records mixed `vec:` plus `hyde:` routed-query shape, plus `crates/smart-query-cli/src/main.rs`, which now applies the qmd-like mixed-vector-kind intent-hybrid display-score curve. Durable coverage now lives in new local and live-qmd maintained-corpus guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - **Status**: resolved
+  - **Next action**: keep the new broader `intent+lex+vec+hyde` guards green while moving the next routed-query review to another still-open ordering, score-shape, or help-text seam instead of reopening this closed all-hybrid slice.
+
 - **Issue**: Broader intent+vec routed `query` parity on the maintained six-doc corpus was still under-evidenced even after the adjacent intent-shaped slices closed.
   - **Impact**: Resolved. The maintained intent-shaped routed-query lane no longer depends on only the broader intent+hyde and intent+lex+vec proofs when claiming parity on that six-doc corpus.
   - **Evidence**: Resolved on 2026-04-17 at 02:07 UTC on the current edited tree. A direct maintained-corpus temp-harness probe showed `query $'intent: compare\nvec: trustworthy retrieval' --collection <tmp> --json` matching local qmd exactly on order `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md` and scores `0.93, 0.56, 0.44, 0.43, 0.41, 0.30`. No runtime change was needed on this pass; the durable closure is the new broader local and live-qmd guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
