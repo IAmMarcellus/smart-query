@@ -3952,6 +3952,71 @@ fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
         .collect::<Vec<_>>()
 }
 
+// These broader six-doc standalone `expand:` guards intentionally lock the current edited-tree
+// output only. Live-qmd parity for this slice is checked separately because the current host qmd
+// still diverges on top-window order, candidate-limit order, and secondary-tail breadth.
+
+#[test]
+fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed =
+        render_query_json_from_broader_query_shaped_repo(&repo, "expand: retrieval", None, false);
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/delta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![0.88, 0.50, 0.38, 0.35, 0.32]
+    );
+}
+
+#[test]
+fn query_expand_candidate_limit_on_broader_query_shaped_corpus_captures_current_local_top_pair() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "expand: retrieval",
+        Some(2),
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec!["qmd://sq-fixtures/beta.md", "qmd://sq-fixtures/epsilon.md"]
+    );
+    assert_eq!(broader_query_shaped_hit_scores(&parsed), vec![0.88, 0.50]);
+}
+
+#[test]
+fn query_expand_no_rerank_on_broader_query_shaped_corpus_captures_current_local_top_window() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed =
+        render_query_json_from_broader_query_shaped_repo(&repo, "expand: retrieval", None, true);
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/delta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![1.0, 0.5, 0.33, 0.25, 0.2]
+    );
+}
+
 #[test]
 fn query_typed_single_term_lex_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores() {
     let repo = setup_broader_query_shaped_repo();
