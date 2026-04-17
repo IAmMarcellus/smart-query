@@ -2,6 +2,12 @@
 
 ## Tracked issues
 
+- **Issue**: Broader intent+vec routed `query` parity on the maintained six-doc corpus was still under-evidenced even after the adjacent intent-shaped slices closed.
+  - **Impact**: Resolved. The maintained intent-shaped routed-query lane no longer depends on only the broader intent+hyde and intent+lex+vec proofs when claiming parity on that six-doc corpus.
+  - **Evidence**: Resolved on 2026-04-17 at 02:07 UTC on the current edited tree. A direct maintained-corpus temp-harness probe showed `query $'intent: compare\nvec: trustworthy retrieval' --collection <tmp> --json` matching local qmd exactly on order `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md` and scores `0.93, 0.56, 0.44, 0.43, 0.41, 0.30`. No runtime change was needed on this pass; the durable closure is the new broader local and live-qmd guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - **Status**: resolved
+  - **Next action**: keep the new broader intent+vec guards green while moving the next routed-query review to another still-open ordering, score-shape, or help-text seam instead of reopening this now-evidenced intent slice.
+
 - **Issue**: Broader intent-shaped routed `query` order/score behavior still diverged from live qmd on the maintained six-doc corpus.
   - **Impact**: Resolved. The previously open broader intent+hyde and intent+lex+vec maintained-corpus slices no longer overstate parity on the checked host.
   - **Evidence**: Resolved on 2026-04-17 at 01:20 UTC on the current edited tree. Direct maintained-corpus probes now show both `query $'intent: compare\nhyde: retrieval' --collection <tmp> --json` and `query $'intent: compare\nlex: trustworthy\nvec: retrieval' --collection <tmp> --json` matching local qmd exactly. The runtime closure lives in `crates/smart-query-core/src/query.rs`, which now preserves routed `intent:` metadata inside `QueryRoutingPlan`, plus `crates/smart-query-cli/src/main.rs`, which now applies the qmd-like intent-shaped all-hybrid rank curve and intent-aware structured single-term hyde score path. Durable coverage now lives in the new broader local and live-qmd guards in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.

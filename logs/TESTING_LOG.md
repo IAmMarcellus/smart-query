@@ -3,6 +3,13 @@
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
 ## 2026-04-17
+- Testing/review follow-up (02:07 UTC):
+  - Kept the slice narrow on the next routed-query inventory candidate instead of reopening the already exact broader pure-`hyde:`, dual-`hyde:`, pure-`vec:`, vec+hyde, lexical-plus-vector, intent+hyde, intent+lex+vec, hyde-led mixed, parser/runtime, help, or broader `multi-get --md` lanes.
+  - Direct smart-query versus local-qmd comparison on the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus showed the broader `intent+vec` slice was already exact: `query $'intent: compare\nvec: trustworthy retrieval' --collection <tmp> --json` matched on order `alpha.md, epsilon.md, beta.md, zeta.md, delta.md, gamma.md` and scores `0.93, 0.56, 0.44, 0.43, 0.41, 0.30`.
+  - No contained runtime fix was needed on this pass because the current edited tree already matched qmd on the checked slice; the material change was evidence-only coverage expansion in `crates/smart-query-cli/src/tests.rs` and `crates/smart-query-cli/tests/qmd_side_by_side.rs`.
+  - Re-ran `cargo fmt --all && cargo test -q -p smart-query-cli query_typed_intent_and_vec_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores -- --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side query_typed_intent_and_vec_on_broader_query_shaped_corpus_matches_live_qmd_order_and_scores -- --nocapture`; it completed successfully.
+  - Benchmark note: no slice-specific benchmark exists for this broader maintained-corpus `intent+vec` confirmation, so this pass stayed on focused local and live-qmd checks plus docs/state repair instead of inventing a benchmark claim.
+
 - Testing/review follow-up (00:08 UTC):
   - Kept the slice narrow on the maintained broader lexical-plus-vector routed-query seam instead of reopening the now-green broader pure-`hyde:`, dual-`hyde:`, broader pure-`vec:`, vec+hyde, hyde-led mixed, parser/runtime, help, or `multi-get --md` families.
   - Direct live-qmd comparison on the maintained six-doc `fixtures/corpus-vsearch-query-shaped` corpus narrowed the actual gap instead of repeating the earlier broader claim: `query $'lex: trustworthy\nvec: retrieval' --collection <tmp> --no-rerank --json` now matches local qmd exactly on order `zeta.md, alpha.md, epsilon.md, delta.md, beta.md, gamma.md` and reciprocal final-rank scores `1.0, 0.5, 0.33, 0.25, 0.2, 0.17`.

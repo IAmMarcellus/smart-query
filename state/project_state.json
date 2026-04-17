@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-broader-intent-hyde-and-intent-lex-vec-closed-next-inventory-routed-query-seam",
+  "currentStage": "query-broader-intent-vec-guarded-next-inventory-routed-query-seam",
   "currentFocus": [
-    "Inventory the next still-open qmd-facing routed-query ordering, score-shape, or help seam now that the broader intent-shaped maintained-corpus slices are also exact.",
-    "Keep the now-exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader intent+hyde, broader intent+lex+vec, and broader hyde-led mixed guards durable alongside the earlier two-doc hyde-led mixed full-contract guard.",
+    "Inventory the next still-open qmd-facing routed-query ordering, score-shape, or help seam now that the broader intent-shaped maintained-corpus slices are exact and directly guarded across intent+vec, intent+hyde, and intent+lex+vec.",
+    "Keep the now-exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader intent+vec, broader intent+hyde, broader intent+lex+vec, and broader hyde-led mixed guards durable alongside the earlier two-doc hyde-led mixed full-contract guard.",
     "Preserve the broader lexical-dropout `--no-rerank` slice, the `query --help` shell-overview plus detailed syntax/examples/constraints surfaces, the parser/runtime tolerance fixes, and the small-corpus `query expand:` runtime fix so the next query follow-through stays layered on top of guarded adjacent contracts.",
     "Keep the current edited-tree verification story explicit and cheap by preferring focused routed-query/runtime/help shards until a wider runtime change justifies another full package rerun.",
     "Keep the broader `multi-get --md`, cleanup-help, shared help shim, and persisted-`vsearch` guardrails green without promoting them ahead of the next open structured query parity lane."
   ],
-  "nextPriority": "Use the now-exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader intent+hyde, broader intent+lex+vec, and broader hyde-led mixed guardrails as maintained coverage, then inventory and close the next still-open routed-query ordering, score-shape, or help seam before moving to another slice.",
+  "nextPriority": "Use the now-exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, broader intent+vec / intent+hyde / intent+lex+vec, and broader hyde-led mixed guardrails as maintained coverage, then inventory and close the next still-open routed-query ordering, score-shape, or help seam before moving to another slice.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,24 +18,24 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-broader-intent-hyde-and-intent-lex-vec-closed-next-inventory-routed-query-seam",
-      "lastRunAt": "2026-04-17T01:20:00Z",
-      "currentObjective": "Keep the newly exact broader intent+hyde and intent+lex+vec six-doc guards durable without regressing the already exact broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, and broader hyde-led mixed guards, then inventory the next still-open routed-query ordering, score-shape, or help seam."
+      "status": "query-broader-intent-vec-guarded-next-inventory-routed-query-seam",
+      "lastRunAt": "2026-04-17T02:07:00Z",
+      "currentObjective": "Keep the newly guarded broader intent+vec six-doc slice durable beside the already exact broader intent+hyde, intent+lex+vec, pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader lexical-plus-vector, and broader hyde-led mixed guards, then inventory the next still-open routed-query ordering, score-shape, or help seam."
     },
     "memoryManagement": {
-      "status": "query-broader-intent-hyde-and-intent-lex-vec-closed-next-inventory-routed-query-seam",
-      "lastRunAt": "2026-04-17T01:20:00Z",
-      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 01:20 UTC broader intent-shaped routed-query closure while preserving the earlier broader pure-`hyde:`, broader pure-`vec:`, broader lexical-plus-vector, hyde-led mixed, parser-tolerance, help, and small-corpus expand closures."
+      "status": "query-broader-intent-vec-guarded-next-inventory-routed-query-seam",
+      "lastRunAt": "2026-04-17T02:07:00Z",
+      "currentObjective": "Keep canonical markdown, backlog wording, and machine state aligned with the 02:07 UTC broader intent+vec guardrail expansion while preserving the earlier broader intent+hyde, intent+lex+vec, broader pure-`hyde:`, broader pure-`vec:`, broader lexical-plus-vector, hyde-led mixed, parser-tolerance, help, and small-corpus expand closures."
     },
     "testingReview": {
-      "status": "query-broader-intent-hyde-and-intent-lex-vec-closed-next-inventory-routed-query-seam",
-      "lastRunAt": "2026-04-17T01:20:00Z",
-      "currentObjective": "The latest focused verification shows the current edited tree now closes the broader intent+hyde and intent+lex+vec maintained-corpus seams against live qmd, so the next narrow review should inventory the next still-open routed-query ordering, score-shape, or help seam beyond these guarded slices."
+      "status": "query-broader-intent-vec-guarded-next-inventory-routed-query-seam",
+      "lastRunAt": "2026-04-17T02:07:00Z",
+      "currentObjective": "The latest focused verification shows the current edited tree already matches live qmd on the broader intent+vec maintained-corpus slice too, so the next narrow review should inventory the next still-open routed-query ordering, score-shape, or help seam beyond these guarded intent-shaped slices."
     }
   },
   "parityStatus": {
-    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-intent-hyde-intent-lex-vec-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-17 01:20 UTC testing/review follow-through closed two more maintained-corpus routed-query seams instead of leaving intent handling as score drift: `query $'intent: compare\\nhyde: retrieval' --collection <tmp> --json` and `query $'intent: compare\\nlex: trustworthy\\nvec: retrieval' --collection <tmp> --json` now match local qmd exactly, and durable local plus live-qmd guards now cover those slices. The next open parity work should therefore move beyond the broader intent-shaped lane to another still-open routed-query ordering, score-shape, or help seam."
+    "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-and-standalone-expand-query-documents-green-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-intent-vec-intent-hyde-intent-lex-vec-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
+    "notes": "Fresh 2026-04-17 02:07 UTC testing/review follow-through kept the lane narrow and showed the maintained-corpus broader `intent+vec` slice already matching local qmd exactly on order and scores, so durable local plus live-qmd guards now cover broader `intent+vec` beside the earlier `intent+hyde` and `intent+lex+vec` slices. The next open parity work should therefore move beyond the broader intent-shaped lane to another still-open routed-query ordering, score-shape, or help seam."
   },
-  "lastUpdated": "2026-04-17T01:20:00Z"
+  "lastUpdated": "2026-04-17T02:07:00Z"
 }
