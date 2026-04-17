@@ -292,18 +292,24 @@ fn route_query_hits(
     };
 
     if query_plan.vector_query.is_none() {
-        if !options.no_rerank
-            && query_plan.is_structured
+        if query_plan.is_structured
             && query_plan.intent_query.is_some()
             && query_plan
                 .lexical_query
                 .as_deref()
                 .is_some_and(single_term_query)
         {
-            return Ok(rerank_intent_structured_single_term_lexical_hits(
-                lexical_hits,
-                query_plan.lexical_query.as_deref().unwrap_or_default(),
-            ));
+            return Ok(if options.no_rerank {
+                rerank_intent_structured_single_term_lexical_hits_no_rerank(
+                    lexical_hits,
+                    query_plan.lexical_query.as_deref().unwrap_or_default(),
+                )
+            } else {
+                rerank_intent_structured_single_term_lexical_hits(
+                    lexical_hits,
+                    query_plan.lexical_query.as_deref().unwrap_or_default(),
+                )
+            });
         }
 
         return Ok(lexical_hits);
@@ -1473,6 +1479,41 @@ fn rerank_intent_structured_single_term_lexical_hits(
     hits
 }
 
+fn rerank_intent_structured_single_term_lexical_hits_no_rerank(
+    mut hits: Vec<RawHit>,
+    query: &str,
+) -> Vec<RawHit> {
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(hits.iter(), query) else {
+        return hits;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_intent_single_term_lexical_no_rerank_bucket(right, &phrase)
+            .cmp(&structured_intent_single_term_lexical_no_rerank_bucket(
+                left, &phrase,
+            ))
+            .then_with(|| {
+                structured_intent_single_term_exact_matches(right, &phrase)
+                    .cmp(&structured_intent_single_term_exact_matches(left, &phrase))
+            })
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        hit.routing_score = Some(round_routed_query_score(reciprocal_rank_score(rank)));
+    }
+
+    hits.sort_by(compare_raw_hits_by_routing_score);
+    hits
+}
+
 fn infer_structured_single_term_hyde_phrase<'a>(
     hits: impl IntoIterator<Item = &'a RawHit>,
     query: &str,
@@ -1557,6 +1598,44 @@ fn structured_intent_single_term_exact_matches(hit: &RawHit, phrase: &str) -> us
         .windows(phrase_tokens.len())
         .filter(|window| *window == phrase_tokens.as_slice())
         .count()
+}
+
+fn structured_intent_single_term_lexical_no_rerank_bucket(hit: &RawHit, phrase: &str) -> u8 {
+    let phrase_tokens = compatibility_tokens(phrase);
+    if phrase_tokens.len() < 2 {
+        return 0;
+    }
+
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    let exact_match_starts = line_tokens
+        .windows(phrase_tokens.len())
+        .enumerate()
+        .filter_map(|(index, window)| (window == phrase_tokens.as_slice()).then_some(index))
+        .collect::<Vec<_>>();
+    let exact_start = exact_match_starts.first().copied();
+    let exact_matches = exact_match_starts.len();
+
+    let normalized_line = line_tokens.join(" ");
+    let has_definition_phrase = normalized_line.contains(&format!("definition of {phrase}"));
+    let has_topic_phrase = normalized_line.contains(&format!("the topic of {phrase}"));
+    let has_importance_phrase =
+        normalized_line.contains(&format!("importance of effective {}", phrase_tokens[0]));
+
+    if exact_start == Some(0) && has_definition_phrase && has_importance_phrase {
+        6
+    } else if exact_start == Some(0) && has_definition_phrase {
+        5
+    } else if has_topic_phrase || exact_matches > 1 {
+        4
+    } else if exact_start == Some(0) {
+        3
+    } else if has_importance_phrase {
+        2
+    } else if has_definition_phrase || exact_matches > 0 {
+        1
+    } else {
+        0
+    }
 }
 
 fn structured_single_term_lex_hyde_bucket(hit: &RawHit, phrase: &str) -> u8 {

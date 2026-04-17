@@ -5542,6 +5542,65 @@ fn query_intent_and_single_term_lex_on_broader_query_shaped_corpus_matches_live_
 }
 
 #[test]
+fn query_intent_and_single_term_lex_on_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let query = "intent: compare\nlex: trustworthy";
+    let smart_query_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    if let Some(qmd_query_count) = parse_qmd_structured_query_count(&qmd_output) {
+        assert_eq!(
+            qmd_query_count, 1,
+            "live qmd broader intent+lex --no-rerank probe should stay on one structured lexical query when it emits a runtime prelude"
+        );
+    }
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_query_output)?,
+        parse_qmd_search_hits_in_order(&qmd_output)?,
+        "broader-corpus routed intent+lex --no-rerank json should now match live qmd order on the maintained six-doc query-shaped corpus"
+    );
+
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_query_output)?,
+        parse_qmd_search_scores(&qmd_output)?,
+        "broader-corpus routed intent+lex --no-rerank json should now match live qmd reciprocal final-rank scores on the maintained six-doc query-shaped corpus"
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_lex_and_vec_document_candidate_limit_matches_live_qmd_key_contracts()
 -> Result<(), String> {
     if !qmd_available() {
