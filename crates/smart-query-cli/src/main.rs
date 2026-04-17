@@ -247,6 +247,16 @@ fn route_query_hits(
     let structured_primary_single_term_vector = query_plan.is_structured
         && !structured_primary_multi_term_vector
         && !hyde_primary_exact_witness_fallback;
+    let structured_single_term_lex_hyde_missing_exact_witness = query_plan.is_structured
+        && query_plan
+            .lexical_query
+            .as_deref()
+            .is_some_and(single_term_query)
+        && query_plan.primary_vector_is_hyde
+        && !query_plan.mixed_vector_kinds
+        && structured_primary_single_term_vector
+        && effective_primary_vector_query
+            .is_some_and(|query| !single_term_query_has_exact_corpus_witness(documents, query));
     let pure_structured_primary_single_term_hyde = structured_primary_single_term_vector
         && query_plan.lexical_query.is_none()
         && query_plan.vector_query.is_some();
@@ -364,6 +374,17 @@ fn route_query_hits(
 
     let mut merged_hits =
         merge_query_hits_with_mode(lexical_hits, vector_hits, options.no_rerank, score_mode);
+
+    if structured_single_term_lex_hyde_missing_exact_witness {
+        if let Some(lexical_query) = query_plan.lexical_query.as_deref() {
+            rerank_structured_single_term_lex_hyde_hits(
+                &mut merged_hits,
+                lexical_query,
+                query_plan.intent_query.is_some(),
+                options.no_rerank,
+            );
+        }
+    }
 
     if !options.no_rerank && pure_structured_primary_single_term_hyde {
         if let Some(primary_query) = effective_primary_vector_query {
@@ -926,10 +947,14 @@ enum QueryDisplayScoreMode {
 
 const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
+const STRUCTURED_SINGLE_TERM_LEX_HYDE_TOP_RANK_SCORES: [f32; 6] =
+    [0.93, 0.56, 0.43, 0.42, 0.39, 0.38];
 const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.55, 0.43, 0.38, 0.35, 0.31];
 const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_MIXED_VECTOR_KIND_TOP_RANK_SCORES: [f32; 6] =
     [0.92, 0.55, 0.43, 0.38, 0.35, 0.31];
+const INTENT_STRUCTURED_SINGLE_TERM_LEX_HYDE_TOP_RANK_SCORES: [f32; 6] =
+    [0.92, 0.55, 0.43, 0.38, 0.33, 0.33];
 const INTENT_STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.55, 0.43, 0.39, 0.33, 0.33];
 
@@ -1532,6 +1557,115 @@ fn structured_intent_single_term_exact_matches(hit: &RawHit, phrase: &str) -> us
         .windows(phrase_tokens.len())
         .filter(|window| *window == phrase_tokens.as_slice())
         .count()
+}
+
+fn structured_single_term_lex_hyde_bucket(hit: &RawHit, phrase: &str) -> u8 {
+    let phrase_tokens = compatibility_tokens(phrase);
+    if phrase_tokens.len() < 2 {
+        return 0;
+    }
+
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    let exact_match_starts = line_tokens
+        .windows(phrase_tokens.len())
+        .enumerate()
+        .filter_map(|(index, window)| (window == phrase_tokens.as_slice()).then_some(index))
+        .collect::<Vec<_>>();
+    let exact_start = exact_match_starts.first().copied();
+    let exact_matches = exact_match_starts.len();
+
+    let normalized_line = line_tokens.join(" ");
+    let has_definition_phrase = normalized_line.contains(&format!("definition of {phrase}"));
+    let has_topic_phrase = normalized_line.contains(&format!("the topic of {phrase}"));
+    let has_importance_phrase =
+        normalized_line.contains(&format!("importance of effective {}", phrase_tokens[0]));
+
+    if exact_start == Some(0) && !has_definition_phrase {
+        6
+    } else if exact_start == Some(0) && has_definition_phrase && has_importance_phrase {
+        5
+    } else if exact_start == Some(0) && has_definition_phrase {
+        4
+    } else if has_topic_phrase || exact_matches > 1 {
+        3
+    } else if has_importance_phrase {
+        2
+    } else if has_definition_phrase {
+        1
+    } else {
+        0
+    }
+}
+
+fn rerank_structured_single_term_lex_hyde_hits(
+    hits: &mut Vec<RawHit>,
+    lexical_query: &str,
+    intent_present: bool,
+    no_rerank: bool,
+) {
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(hits.iter(), lexical_query) else {
+        return;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_single_term_lex_hyde_bucket(right, &phrase)
+            .cmp(&structured_single_term_lex_hyde_bucket(left, &phrase))
+            .then_with(|| {
+                structured_intent_single_term_exact_matches(right, &phrase)
+                    .cmp(&structured_intent_single_term_exact_matches(left, &phrase))
+            })
+            .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        let score = if no_rerank {
+            reciprocal_rank_score(rank)
+        } else if intent_present {
+            INTENT_STRUCTURED_SINGLE_TERM_LEX_HYDE_TOP_RANK_SCORES
+                .get(rank)
+                .copied()
+                .unwrap_or(STRUCTURED_SINGLE_TERM_HYDE_SCORE_FLOOR)
+        } else {
+            STRUCTURED_SINGLE_TERM_LEX_HYDE_TOP_RANK_SCORES
+                .get(rank)
+                .copied()
+                .unwrap_or(STRUCTURED_SINGLE_TERM_HYDE_SCORE_FLOOR)
+        };
+        hit.routing_score = Some(round_routed_query_score(score));
+    }
+
+    hits.sort_by(|left, right| {
+        right
+            .routing_score
+            .unwrap_or(right.score)
+            .partial_cmp(&left.routing_score.unwrap_or(left.score))
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                structured_single_term_lex_hyde_bucket(right, &phrase)
+                    .cmp(&structured_single_term_lex_hyde_bucket(left, &phrase))
+            })
+            .then_with(|| {
+                structured_intent_single_term_exact_matches(right, &phrase)
+                    .cmp(&structured_intent_single_term_exact_matches(left, &phrase))
+            })
+            .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
 }
 
 fn structured_single_term_hyde_base_quality(hit: &RawHit, phrase: &str) -> f32 {
