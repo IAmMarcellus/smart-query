@@ -87,11 +87,18 @@ struct CommandCapture {
     exit_code: i32,
     stdout: String,
     stderr: String,
+    raw_stdout: String,
+    raw_stderr: String,
 }
 
 struct HarnessWorkspace {
     dir: TempDir,
     collection_name: String,
+}
+
+struct SplitHarnessWorkspace {
+    smart_query: HarnessWorkspace,
+    qmd: HarnessWorkspace,
 }
 
 struct QmdTestGuard {
@@ -108,7 +115,6 @@ impl HarnessWorkspace {
     }
 
     fn setup_with_fixture_dir(fixture_dir: &str) -> Result<Self, String> {
-        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
         let collection_name = format!(
             "sq-fixtures-side-by-side-{}",
             SystemTime::now()
@@ -116,6 +122,14 @@ impl HarnessWorkspace {
                 .map_err(|error| error.to_string())?
                 .as_nanos()
         );
+        Self::setup_with_fixture_dir_and_collection_name(fixture_dir, collection_name)
+    }
+
+    fn setup_with_fixture_dir_and_collection_name(
+        fixture_dir: &str,
+        collection_name: String,
+    ) -> Result<Self, String> {
+        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
         copy_fixture_corpus(dir.path(), fixture_dir)?;
         fs::create_dir_all(dir.path().join("state")).map_err(|error| error.to_string())?;
         fs::write(
@@ -134,6 +148,29 @@ impl HarnessWorkspace {
 
     fn path(&self) -> &Path {
         self.dir.path()
+    }
+}
+
+impl SplitHarnessWorkspace {
+    fn setup_with_fixture_dir(fixture_dir: &str) -> Result<Self, String> {
+        let collection_name = format!(
+            "sq-fixtures-side-by-side-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(|error| error.to_string())?
+                .as_nanos()
+        );
+
+        Ok(Self {
+            smart_query: HarnessWorkspace::setup_with_fixture_dir_and_collection_name(
+                fixture_dir,
+                collection_name.clone(),
+            )?,
+            qmd: HarnessWorkspace::setup_with_fixture_dir_and_collection_name(
+                fixture_dir,
+                collection_name,
+            )?,
+        })
     }
 }
 
@@ -4086,7 +4123,7 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing still has no single host-wide oracle: maintained probes and direct side-by-side reruns still disagree on six-hit ordering"]
+#[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4096,41 +4133,43 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
 
     let _guard = qmd_test_guard()?;
 
-    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
-    prepare_qmd_collection_with_embeddings(&harness)?;
+    let harness =
+        SplitHarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_split_query_expand_harnesses(&harness)?;
 
     let query = "expand: retrieval";
-    let smart_query_output = run_smart_query(
-        harness.path(),
+    let smart_query_output = run_smart_query_capture(
+        harness.smart_query.path(),
         &[
             "query",
             query,
             "--collection",
-            &harness.collection_name,
+            &harness.smart_query.collection_name,
             "--json",
         ],
     )?;
-    let qmd_output = run_qmd_harness(
-        &harness,
+    let qmd_output = run_qmd_capture_harness(
+        &harness.qmd,
         &[
             "query",
             query,
             "--collection",
-            &harness.collection_name,
+            &harness.qmd.collection_name,
             "--json",
         ],
     )?;
 
-    assert_eq!(
-        parse_smart_query_search_hits_in_order(&smart_query_output)?,
-        parse_qmd_search_hits_in_order(&qmd_output)?,
-    );
+    assert_search_hits_match_with_capture_context(
+        "broader standalone expand default",
+        &smart_query_output,
+        &qmd_output,
+    )?;
 
     Ok(())
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing still has no single host-wide oracle: maintained probes and direct side-by-side reruns still disagree on six-hit ordering"]
+#[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
 fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4140,45 +4179,47 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
 
     let _guard = qmd_test_guard()?;
 
-    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
-    prepare_qmd_collection_with_embeddings(&harness)?;
+    let harness =
+        SplitHarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_split_query_expand_harnesses(&harness)?;
 
     let query = "expand: retrieval";
-    let smart_query_output = run_smart_query(
-        harness.path(),
+    let smart_query_output = run_smart_query_capture(
+        harness.smart_query.path(),
         &[
             "query",
             query,
             "--collection",
-            &harness.collection_name,
+            &harness.smart_query.collection_name,
             "--candidate-limit",
             "2",
             "--json",
         ],
     )?;
-    let qmd_output = run_qmd_harness(
-        &harness,
+    let qmd_output = run_qmd_capture_harness(
+        &harness.qmd,
         &[
             "query",
             query,
             "--collection",
-            &harness.collection_name,
+            &harness.qmd.collection_name,
             "--candidate-limit",
             "2",
             "--json",
         ],
     )?;
 
-    assert_eq!(
-        parse_smart_query_search_hits_in_order(&smart_query_output)?,
-        parse_qmd_search_hits_in_order(&qmd_output)?,
-    );
+    assert_search_hits_match_with_capture_context(
+        "broader standalone expand candidate-limit",
+        &smart_query_output,
+        &qmd_output,
+    )?;
 
     Ok(())
 }
 
 #[test]
-#[ignore = "live qmd broader expand routing still has no single host-wide oracle: maintained probes and direct side-by-side reruns still disagree on six-hit ordering"]
+#[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
 fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4188,41 +4229,44 @@ fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_
 
     let _guard = qmd_test_guard()?;
 
-    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
-    prepare_qmd_collection_with_embeddings(&harness)?;
+    let harness =
+        SplitHarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_split_query_expand_harnesses(&harness)?;
 
     let query = "expand: retrieval";
-    let smart_query_output = run_smart_query(
-        harness.path(),
+    let smart_query_output = run_smart_query_capture(
+        harness.smart_query.path(),
         &[
             "query",
             query,
             "--collection",
-            &harness.collection_name,
+            &harness.smart_query.collection_name,
             "--no-rerank",
             "--json",
         ],
     )?;
-    let qmd_output = run_qmd_harness(
-        &harness,
+    let qmd_output = run_qmd_capture_harness(
+        &harness.qmd,
         &[
             "query",
             query,
             "--collection",
-            &harness.collection_name,
+            &harness.qmd.collection_name,
             "--no-rerank",
             "--json",
         ],
     )?;
 
-    assert_eq!(
-        parse_smart_query_search_hits_in_order(&smart_query_output)?,
-        parse_qmd_search_hits_in_order(&qmd_output)?,
-    );
-    assert_eq!(
-        parse_smart_query_search_scores(&smart_query_output)?,
-        parse_qmd_search_scores(&qmd_output)?,
-    );
+    assert_search_hits_match_with_capture_context(
+        "broader standalone expand no-rerank",
+        &smart_query_output,
+        &qmd_output,
+    )?;
+    assert_search_scores_match_with_capture_context(
+        "broader standalone expand no-rerank",
+        &smart_query_output,
+        &qmd_output,
+    )?;
 
     Ok(())
 }
@@ -11109,6 +11153,27 @@ fn prepare_qmd_collection_with_embeddings(harness: &HarnessWorkspace) -> Result<
     Ok(())
 }
 
+fn prepare_qmd_collection_with_only_qmd_embeddings(
+    harness: &HarnessWorkspace,
+) -> Result<(), String> {
+    prepare_qmd_collection(harness)?;
+    run_qmd_harness(harness, &["embed", "-c", &harness.collection_name])?;
+    Ok(())
+}
+
+fn prepare_smart_query_collection_with_embeddings(
+    harness: &HarnessWorkspace,
+) -> Result<(), String> {
+    run_smart_query(harness.path(), &["embed", "-c", &harness.collection_name])?;
+    Ok(())
+}
+
+fn prepare_split_query_expand_harnesses(split: &SplitHarnessWorkspace) -> Result<(), String> {
+    prepare_smart_query_collection_with_embeddings(&split.smart_query)?;
+    prepare_qmd_collection_with_only_qmd_embeddings(&split.qmd)?;
+    Ok(())
+}
+
 fn assert_multi_get_outputs_match_live_qmd_on_fixture(fixture_dir: &str) -> Result<(), String> {
     let harness = HarnessWorkspace::setup_with_fixture_dir(fixture_dir)?;
     prepare_qmd_collection(&harness)?;
@@ -11307,11 +11372,16 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
         .output()
         .map_err(|error| error.to_string())?;
 
+    let raw_stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+
     Ok(CommandCapture {
         success: output.status.success(),
         exit_code: output.status.code().unwrap_or_default(),
-        stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
-        stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        stdout: raw_stdout.trim().to_owned(),
+        stderr: raw_stderr.trim().to_owned(),
+        raw_stdout,
+        raw_stderr,
     })
 }
 
@@ -11360,12 +11430,105 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
         .output()
         .map_err(|error| error.to_string())?;
 
+    let raw_stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+
     Ok(CommandCapture {
         success: output.status.success(),
         exit_code: output.status.code().unwrap_or_default(),
-        stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
-        stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        stdout: raw_stdout.trim().to_owned(),
+        stderr: raw_stderr.trim().to_owned(),
+        raw_stdout,
+        raw_stderr,
     })
+}
+
+fn assert_search_hits_match_with_capture_context(
+    label: &str,
+    smart_query: &CommandCapture,
+    qmd: &CommandCapture,
+) -> Result<(), String> {
+    assert!(
+        smart_query.success,
+        "smart-query command failed for {label}\n{}",
+        render_capture_debug_context(label, smart_query, qmd)
+    );
+    assert!(
+        qmd.success,
+        "qmd command failed for {label}\n{}",
+        render_capture_debug_context(label, smart_query, qmd)
+    );
+
+    let smart_hits = parse_smart_query_search_hits_in_order(&smart_query.stdout)?;
+    let qmd_hits = parse_qmd_search_hits_in_order(&qmd.stdout)?;
+
+    assert_eq!(
+        smart_hits,
+        qmd_hits,
+        "raw harness context for {label}\n{}",
+        render_capture_debug_context(label, smart_query, qmd)
+    );
+
+    Ok(())
+}
+
+fn assert_search_scores_match_with_capture_context(
+    label: &str,
+    smart_query: &CommandCapture,
+    qmd: &CommandCapture,
+) -> Result<(), String> {
+    assert!(
+        smart_query.success,
+        "smart-query command failed for {label}\n{}",
+        render_capture_debug_context(label, smart_query, qmd)
+    );
+    assert!(
+        qmd.success,
+        "qmd command failed for {label}\n{}",
+        render_capture_debug_context(label, smart_query, qmd)
+    );
+
+    let smart_scores = parse_smart_query_search_scores(&smart_query.stdout)?;
+    let qmd_scores = parse_qmd_search_scores(&qmd.stdout)?;
+
+    assert_eq!(
+        smart_scores,
+        qmd_scores,
+        "raw harness context for {label}\n{}",
+        render_capture_debug_context(label, smart_query, qmd)
+    );
+
+    Ok(())
+}
+
+fn render_capture_debug_context(
+    label: &str,
+    smart_query: &CommandCapture,
+    qmd: &CommandCapture,
+) -> String {
+    let qmd_structured_query_count = parse_qmd_structured_query_count(&qmd.raw_stderr)
+        .or_else(|| parse_qmd_structured_query_count(&qmd.raw_stdout))
+        .or_else(|| parse_qmd_structured_query_count(&qmd.stderr))
+        .or_else(|| parse_qmd_structured_query_count(&qmd.stdout));
+    let qmd_expansion_prelude = parse_qmd_expansion_prelude(&qmd.raw_stderr);
+
+    format!(
+        "label: {label}\nsmart-query: success={} exit_code={}\nsmart-query trimmed stdout:\n{}\n\nsmart-query trimmed stderr:\n{}\n\nsmart-query raw stdout:\n{}\n\nsmart-query raw stderr:\n{}\n\nqmd: success={} exit_code={} structured_query_count={:?} expansion_prelude={:?}\nqmd trimmed stdout:\n{}\n\nqmd trimmed stderr:\n{}\n\nqmd raw stdout:\n{}\n\nqmd raw stderr:\n{}",
+        smart_query.success,
+        smart_query.exit_code,
+        smart_query.stdout,
+        smart_query.stderr,
+        smart_query.raw_stdout,
+        smart_query.raw_stderr,
+        qmd.success,
+        qmd.exit_code,
+        qmd_structured_query_count,
+        qmd_expansion_prelude,
+        qmd.stdout,
+        qmd.stderr,
+        qmd.raw_stdout,
+        qmd.raw_stderr,
+    )
 }
 
 fn run_qmd_capture_harness(
@@ -11634,7 +11797,25 @@ fn parse_qmd_vsearch_runtime_query_count(output: &str) -> Option<usize> {
 }
 
 fn parse_qmd_structured_query_count(output: &str) -> Option<usize> {
-    let start = output.find("Structured search:")? + "Structured search:".len();
+    parse_digits_after_marker(output, "Structured search:")
+        .or_else(|| parse_digits_after_marker(output, "Searching "))
+}
+
+fn parse_qmd_expansion_prelude(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let trimmed = line.trim_start();
+            trimmed
+                .strip_prefix("├─ ")
+                .or_else(|| trimmed.strip_prefix("└─ "))
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+fn parse_digits_after_marker(output: &str, marker: &str) -> Option<usize> {
+    let start = output.find(marker)? + marker.len();
     let digits = output[start..]
         .trim_start()
         .chars()
