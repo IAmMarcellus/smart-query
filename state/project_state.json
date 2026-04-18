@@ -5,11 +5,11 @@
   "currentFocus": [
     "Keep the active routed-query parity lane on the broader maintained-corpus `expand:` route now that the dedicated small-corpus default-rerank, `-C 1`, and `--no-rerank` `expand:` contracts are green again, but treat the remaining blocker as the original broader qmd oracle split across harnesses, not as the just-fixed explicit replay tail.",
     "The earlier 00:16 UTC runtime narrowing still stands in-tree: broader single-term `expand:` lexical execution uses only `definition of ...`, and the broader single-term vector family stays trimmed relative to the older local-only family while the already-green small-corpus lane keeps its wider lexical family.",
-    "Fresh 02:21 UTC runtime work now also prunes fully token-disconnected fallback primary-vector tails for the explicit structured multi-term replay, which removes the replay-only `gamma.md` tail from `vec: definition of retrieval in data processing` and from `lex: definition of retrieval | vec: definition of retrieval in data processing` once stronger token-overlap witnesses exist.",
-    "The ignored side-by-side bundle at `target/probe-artifacts/query-expand-side-by-side/1776473132324762100-2021531/` still shows qmd widening back out to a six-query family on the original broader `expand:` route, while the maintained bundle at `target/probe-artifacts/query-expand-broader/20260418T004601Z-2022947/` still stays on a different stable four-query beta-first family whose qmd replay only fully agrees at `-C 2`.",
+    "Fresh 02:21 UTC runtime work still holds: structured multi-term fallback primary-vector replay routes prune fully token-disconnected tails once stronger token-overlap witnesses exist, which keeps the replay-only `gamma.md` tail closed for the maintained explicit replay windows.",
+    "The ignored side-by-side bundle at `target/probe-artifacts/query-expand-side-by-side/1776480351293741481-2238515/` now gives one sharper qmd-visible oracle for one six-query family because qmd replay fully matches qmd there, while the maintained bundle at `target/probe-artifacts/query-expand-broader/20260418T024536Z-2238793/` is still materially unstable across a shorter four-query beta-first family and a 32-query epsilon-led outlier.",
     "Keep the broader pure-`hyde:` / dual-`hyde:`, broader pure-`vec:` / vec+hyde, broader pure structured single-term `lex:`, maintained `intent+lex -C 2`, broader single-term vector / hybrid `-C 2`, broader lexical-plus-vector, broader lex+hyde, broader intent+vec / intent+hyde / intent+lex on both default rerank and `--no-rerank`, broader intent+lex+vec / intent+lex+hyde / intent+lex+vec+hyde, hyde-led mixed, parser-tolerance, cleanup-help, shared help shims, and broader `multi-get --md` slices as maintained green coverage while the broader `expand:` oracle story is revalidated."
   ],
-  "nextPriority": "Use the green small-corpus `expand:` guardrails, the helper-family unit guards, the honest broader local `expand:` guards, the fresh ignored side-by-side bundle, and the fresh maintained probe bundle to explain or narrow the remaining original broader-`expand:` oracle split without reopening the newly green explicit replay guard.",
+  "nextPriority": "Use the green small-corpus `expand:` guardrails, the helper-family unit guards, the honest broader local `expand:` guards, the fresh ignored side-by-side bundle, and the fresh maintained probe bundle to explain why the maintained fresh-workdir path is still unstable before attempting another broader `expand:` runtime retarget.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -19,40 +19,40 @@
   "laneState": {
     "builder": {
       "status": "query-small-corpus-expand-green-broader-expand-replay-tail-pruned-hybrid-replay-exact-oracle-split-still-open-candidate-limit-green",
-      "lastRunAt": "2026-04-18T02:21:00Z",
-      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but hold the just-fixed revealed replay tail closed while the next pass explains the remaining original broader qmd oracle split across the ignored side-by-side and maintained probe harnesses."
+      "lastRunAt": "2026-04-18T02:47:00Z",
+      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, hold the just-fixed revealed replay tail closed, and explain why the maintained fresh-workdir probe is still unstable even though the ignored isolated harness now has one stronger replay-aware oracle."
     },
     "memoryManagement": {
       "status": "query-small-corpus-expand-green-broader-expand-replay-tail-pruned-hybrid-replay-exact-oracle-split-still-open-candidate-limit-green",
-      "lastRunAt": "2026-04-18T02:21:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 02:21 UTC replay-tail pruning follow-through: the explicit revealed replay is narrower now, but the original broader `expand:` oracle is still split across at least two qmd-visible families on this host."
+      "lastRunAt": "2026-04-18T02:47:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 02:47 UTC evidence-first follow-through: the explicit revealed replay stays narrower and sharper, but the original broader `expand:` oracle is still split because the maintained fresh-workdir probe remains unstable on this host."
     },
     "testingReview": {
       "status": "query-small-corpus-expand-green-broader-expand-replay-tail-pruned-hybrid-replay-exact-oracle-split-still-open-candidate-limit-green",
-      "lastRunAt": "2026-04-18T02:21:00Z",
-      "currentObjective": "Keep the focused broader local `expand:` guards, the new explicit replay guards, and the green small-corpus live-qmd shard green while the next pass narrows the remaining original broader-`expand:` oracle split."
+      "lastRunAt": "2026-04-18T02:47:00Z",
+      "currentObjective": "Keep the focused broader local `expand:` guards, the explicit replay guards, and the green small-corpus live-qmd shard green while the next pass explains the maintained fresh-workdir instability on the original broader-`expand:` route."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-default-candidate-limit-and-no-rerank-tail-plus-order-variance-still-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-18 02:21 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green, preserved the adjacent maintained-corpus single-term vector / hybrid `-C 2` family as closed, and made one narrow runtime move on the broader six-doc revealed replay seam. Structured multi-term fallback primary-vector replay routes now prune fully token-disconnected tails once stronger token-overlap witnesses exist, which removes the explicit replay-only `gamma.md` tail from both the maintained pure-`vec:` and `lex+vec` replay windows. The new focused local guards passed, and the new live-qmd replay side-by-side confirms that the explicit hybrid replay now matches qmd on exact order and scores while the explicit pure-`vec:` replay now matches qmd on hit set/order. The broader maintained-corpus original `expand:` lane still remains open, however, because the ignored side-by-side bundle still widens back out to a six-query qmd family while the maintained probe still stays on a different four-query beta-first family whose qmd replay only fully agrees at `-C 2`."
+    "notes": "Fresh 2026-04-18 02:47 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green, preserved the adjacent maintained-corpus single-term vector / hybrid `-C 2` family as closed, and made no new runtime move on the broader six-doc `expand:` seam. The focused local broader guards still passed. The ignored side-by-side harness now gives one sharper replay-aware oracle because qmd replay fully matches qmd there on a six-query family, but the broader maintained-corpus original `expand:` lane still remains open because the maintained fresh-workdir probe jumped between a shorter four-query beta-first family and a 32-query epsilon-led outlier on the same two-run sample."
   },
-  "lastUpdated": "2026-04-18T02:21:00Z",
+  "lastUpdated": "2026-04-18T02:47:00Z",
   "openQuestions": [
-    "Why does the ignored split side-by-side harness widen back out to a six-query qmd family with two lexical and two vector branches while the maintained fresh-workdir probe stays on a four-query beta-first family over the same six-doc corpus?",
-    "What hidden qmd state is still separating original broader `expand:` output from qmd replay of the visible typed query, especially when the explicit replay itself is now narrower and `-C 2` can fully match inside the maintained probe?",
+    "Why does the maintained fresh-workdir probe still jump between a shorter four-query beta-first family and a 32-query epsilon-led outlier over the same six-doc corpus while the isolated side-by-side harness now provides one sharper six-query replay-aware oracle?",
+    "What hidden qmd state is still separating original broader `expand:` output from the maintained probe's revealed replay story, especially now that the isolated harness can replay one six-query family exactly?",
     "Once the qmd-visible oracle is stable across both harnesses, what is the narrowest smart-query change, if any, still needed on the original broader `expand:` route without reopening the newly green explicit replay guard?"
   ],
   "nextActions": [
     "Keep re-running `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture` when broader-`expand:` evidence changes so the comparable ignored-harness bundle stays fresh.",
-    "Compare the fresh ignored side-by-side bundle and the fresh maintained probe bundle directly before another broader runtime tweak, paying special attention to query-family width, revealed replay text, qmd-vs-qmd-replay divergence, and why `-C 2` behaves more deterministically than default / `--no-rerank`.",
+    "Compare the fresh ignored side-by-side bundle and the fresh maintained probe bundle directly before another broader runtime tweak, paying special attention to query-family width, query-count blowups, revealed replay text, qmd-vs-qmd-replay divergence, and why `-C 2` behaves more deterministically than default / `--no-rerank`.",
     "Keep using the focused local broader-`expand:` tests, the new explicit replay guards, the helper-family unit guards, and the green small-corpus live-qmd shard as the edited-tree baseline while the broader maintained-corpus qmd oracle story is revalidated."
   ],
   "recentProgress": [
-    "Landed one narrow replay-targeted runtime change in `crates/smart-query-cli/src/main.rs` so structured multi-term fallback primary-vector replay routes now prune fully token-disconnected tails once stronger token-overlap witnesses exist.",
-    "Added the new focused local replay guards in `crates/smart-query-cli/src/tests.rs` and the new live-qmd replay side-by-side in `crates/smart-query-cli/tests/qmd_side_by_side.rs`.",
-    "Re-ran `cargo test -q -p smart-query-cli query_typed_multi_term_ -- --nocapture` and `cargo test -q -p smart-query-cli query_expand_ -- --nocapture`, and both passed.",
-    "Confirmed that the explicit hybrid replay now matches live qmd on exact order and scores while the explicit pure-`vec:` replay now matches qmd on hit set/order.",
-    "Kept the higher-level broader maintained-corpus original `expand:` blocker open because the ignored side-by-side and maintained probe harnesses still disagree on qmd's own broader oracle family."
+    "Kept the earlier narrow replay-targeted runtime change in `crates/smart-query-cli/src/main.rs` in place so structured multi-term fallback primary-vector replay routes still prune fully token-disconnected tails once stronger token-overlap witnesses exist.",
+    "Re-ran the focused local broader `expand:` guards, and they all passed again.",
+    "Re-ran the ignored live-qmd side-by-side broader `expand:` contract and captured a sharper isolated bundle where qmd replay fully matches qmd on one six-query family.",
+    "Re-ran the maintained fresh-workdir broader `expand:` probe and confirmed it is still unstable across materially different qmd families on the same host sample.",
+    "Kept the higher-level broader maintained-corpus original `expand:` blocker open because the isolated side-by-side and maintained fresh-workdir harnesses still do not provide one harness-independent qmd oracle."
   ]
 }
