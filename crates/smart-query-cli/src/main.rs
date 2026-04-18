@@ -2490,7 +2490,7 @@ fn structured_multi_term_query_quality(text: &str, query: &str) -> f32 {
         let mut matched_positions = Vec::new();
         let mut line_search_start = 0usize;
 
-        for token in query_tokens.iter().skip(query_start) {
+        for (query_index, token) in query_tokens.iter().enumerate().skip(query_start) {
             let Some(relative_index) = line_tokens[line_search_start..]
                 .iter()
                 .position(|candidate| candidate == token)
@@ -2499,7 +2499,7 @@ fn structured_multi_term_query_quality(text: &str, query: &str) -> f32 {
             };
 
             let line_index = line_search_start + relative_index;
-            matched_positions.push((query_start + matched_positions.len(), line_index));
+            matched_positions.push((query_index, line_index));
             line_search_start = line_index + 1;
         }
 
@@ -2533,12 +2533,18 @@ fn structured_multi_term_query_quality(text: &str, query: &str) -> f32 {
         } else {
             0.0
         };
+        let late_single_token_penalty = if matched_count == 1 {
+            first_query_index as f32 * 0.05
+        } else {
+            0.0
+        };
 
         let quality = (coverage * 0.60
             + span_compactness * 0.20
             + line_compactness * 0.20
             + query_start_bonus
-            + line_start_bonus)
+            + line_start_bonus
+            - late_single_token_penalty)
             .clamp(0.0, 1.0);
 
         if quality > best_quality {

@@ -47,7 +47,8 @@ use super::{
     render_vsearch_from, rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
     rerank_structured_single_term_lexical_hits,
-    rerank_structured_single_term_lexical_hits_no_rerank, vsearch_query_variants_for_execution,
+    rerank_structured_single_term_lexical_hits_no_rerank, structured_multi_term_query_quality,
+    vsearch_query_variants_for_execution,
 };
 use super::{VsearchArgs, expand_lexical_query_variants_for_execution};
 
@@ -4186,6 +4187,56 @@ fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_p
     assert_eq!(
         broader_query_shaped_hit_scores(&parsed),
         vec![1.0, 0.5, 0.33, 0.25, 0.2]
+    );
+}
+
+#[test]
+fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_importance_replay_tracks_qmd_like_tail_order()
+ {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nvec: definition of retrieval and its importance",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+        ]
+    );
+}
+
+#[test]
+fn structured_multi_term_query_quality_demotes_late_single_token_matches() {
+    let query = "definition of retrieval and its importance";
+    let alpha = structured_multi_term_query_quality(
+        "Trustworthy retrieval keeps primary intent obvious.",
+        query,
+    );
+    let delta = structured_multi_term_query_quality(
+        "Efficient retrieval reduces latency across retrieval-focused pipelines.",
+        query,
+    );
+    let gamma = structured_multi_term_query_quality(
+        "The importance of citation and provenance grows with corpus size.",
+        query,
+    );
+
+    assert!(
+        alpha > delta,
+        "expected alpha-style retrieval witness to outrank delta-style retrieval witness: alpha={alpha}, delta={delta}"
+    );
+    assert!(
+        delta > gamma,
+        "expected retrieval-only witness to outrank late importance-only witness: delta={delta}, gamma={gamma}"
     );
 }
 

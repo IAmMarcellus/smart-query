@@ -95,6 +95,7 @@ struct CommandCapture {
 struct HarnessWorkspace {
     dir: TempDir,
     collection_name: String,
+    qmd_env_root: PathBuf,
 }
 
 struct SplitHarnessWorkspace {
@@ -131,7 +132,11 @@ impl HarnessWorkspace {
         collection_name: String,
     ) -> Result<Self, String> {
         let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let qmd_env_root = dir.path().join("qmd-home");
         copy_fixture_corpus(dir.path(), fixture_dir)?;
+        fs::create_dir_all(qmd_env_root.join(".config")).map_err(|error| error.to_string())?;
+        fs::create_dir_all(qmd_env_root.join(".local/share")).map_err(|error| error.to_string())?;
+        fs::create_dir_all(qmd_env_root.join(".local/state")).map_err(|error| error.to_string())?;
         fs::create_dir_all(dir.path().join("state")).map_err(|error| error.to_string())?;
         fs::write(
             dir.path().join("state/collections.json"),
@@ -144,11 +149,26 @@ impl HarnessWorkspace {
         Ok(Self {
             dir,
             collection_name,
+            qmd_env_root,
         })
     }
 
     fn path(&self) -> &Path {
         self.dir.path()
+    }
+
+    fn configure_qmd_command<'a>(&self, command: &'a mut Command) -> &'a mut Command {
+        let cache_home = std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
+            .unwrap_or_else(|| self.qmd_env_root.join(".cache"));
+
+        command
+            .env("HOME", &self.qmd_env_root)
+            .env("XDG_CONFIG_HOME", self.qmd_env_root.join(".config"))
+            .env("XDG_DATA_HOME", self.qmd_env_root.join(".local/share"))
+            .env("XDG_STATE_HOME", self.qmd_env_root.join(".local/state"))
+            .env("XDG_CACHE_HOME", cache_home)
     }
 }
 
@@ -177,12 +197,14 @@ impl SplitHarnessWorkspace {
 
 impl Drop for HarnessWorkspace {
     fn drop(&mut self) {
-        let _ = Command::new("qmd")
-            .current_dir(self.path())
+        let mut remove = Command::new("qmd");
+        let _ = self
+            .configure_qmd_command(remove.current_dir(self.path()))
             .args(["collection", "remove", &self.collection_name])
             .output();
-        let _ = Command::new("qmd")
-            .current_dir(self.path())
+        let mut cleanup = Command::new("qmd");
+        let _ = self
+            .configure_qmd_command(cleanup.current_dir(self.path()))
             .arg("cleanup")
             .output();
     }
@@ -1826,10 +1848,7 @@ fn multi_get_repeated_positional_targets_follow_live_qmd_first_target_behavior()
         harness.path(),
         &["multi-get", "--md", &first, &second, "-l", "3"],
     )?;
-    let qmd = run_qmd_raw(
-        harness.path(),
-        &["multi-get", &first, &second, "--md", "-l", "3"],
-    )?;
+    let qmd = run_qmd_raw_harness(&harness, &["multi-get", &first, &second, "--md", "-l", "3"])?;
 
     assert_eq!(smart_query, qmd);
 
@@ -4225,6 +4244,54 @@ fn query_typed_multi_term_broader_query_shaped_replay_prunes_zero_overlap_tail_a
     assert_eq!(
         parse_smart_query_search_scores(&smart_hybrid_no_rerank_output)?,
         parse_qmd_search_scores(&qmd_hybrid_no_rerank_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_multi_term_broader_query_shaped_revealed_importance_replay_matches_live_qmd_order()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let hybrid_query =
+        "lex: definition of retrieval\nvec: definition of retrieval and its importance";
+    let smart_hybrid_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_hybrid_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_hybrid_output)?,
+        parse_qmd_search_hits_in_order(&qmd_hybrid_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_hybrid_output)?,
+        parse_qmd_search_scores(&qmd_hybrid_output)?
     );
 
     Ok(())
@@ -11388,10 +11455,8 @@ fn assert_multi_get_markdown_matches_live_qmd(
         harness.path(),
         &["multi-get", "--md", target, "-l", line_limit],
     )?;
-    let qmd_markdown = run_qmd_raw(
-        harness.path(),
-        &["multi-get", target, "--md", "-l", line_limit],
-    )?;
+    let qmd_markdown =
+        run_qmd_raw_harness(harness, &["multi-get", target, "--md", "-l", line_limit])?;
 
     assert_eq!(smart_query_markdown, qmd_markdown);
     assert_eq!(
@@ -11411,10 +11476,8 @@ fn assert_multi_get_raw_markdown_matches_live_qmd(
         harness.path(),
         &["multi-get", "--md", target, "-l", line_limit],
     )?;
-    let qmd_markdown = run_qmd_raw(
-        harness.path(),
-        &["multi-get", target, "--md", "-l", line_limit],
-    )?;
+    let qmd_markdown =
+        run_qmd_raw_harness(harness, &["multi-get", target, "--md", "-l", line_limit])?;
 
     assert_eq!(smart_query_markdown, qmd_markdown);
 
@@ -11536,27 +11599,19 @@ fn run_qmd(cwd: &Path, args: &[&str]) -> Result<String, String> {
     Ok(output.stdout)
 }
 
-fn run_qmd_raw(cwd: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("qmd")
-        .current_dir(cwd)
-        .args(args)
-        .output()
-        .map_err(|error| error.to_string())?;
+fn run_qmd_harness(harness: &HarnessWorkspace, args: &[&str]) -> Result<String, String> {
+    let output = run_qmd_capture_harness(harness, args)?;
 
-    if !output.status.success() {
+    if !output.success {
         return Err(format!(
             "qmd command failed: {}\nstdout:\n{}\nstderr:\n{}",
             args.join(" "),
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+            output.stdout,
+            output.stderr
         ));
     }
 
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-fn run_qmd_harness(harness: &HarnessWorkspace, args: &[&str]) -> Result<String, String> {
-    run_qmd(harness.path(), args)
+    Ok(output.stdout)
 }
 
 fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> {
@@ -11584,9 +11639,32 @@ fn run_smart_query_capture_owned(cwd: &Path, args: &[String]) -> Result<CommandC
     run_smart_query_capture(cwd, &refs)
 }
 
-fn run_qmd_capture_owned(cwd: &Path, args: &[String]) -> Result<CommandCapture, String> {
+fn run_qmd_raw_harness(harness: &HarnessWorkspace, args: &[&str]) -> Result<String, String> {
+    let mut command = Command::new("qmd");
+    let output = harness
+        .configure_qmd_command(command.current_dir(harness.path()))
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "qmd command failed: {}\nstdout:\n{}\nstderr:\n{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn run_qmd_capture_harness_owned(
+    harness: &HarnessWorkspace,
+    args: &[String],
+) -> Result<CommandCapture, String> {
     let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
-    run_qmd_capture(cwd, &refs)
+    run_qmd_capture_harness(harness, &refs)
 }
 
 fn assert_search_hits_match_with_capture_context_and_extra(
@@ -11729,7 +11807,7 @@ fn render_broader_expand_replay_debug_context(
 
     let smart_query_replay =
         run_smart_query_capture_owned(harness.smart_query.path(), &smart_query_replay_args)?;
-    let qmd_replay = run_qmd_capture_owned(harness.qmd.path(), &qmd_replay_args)?;
+    let qmd_replay = run_qmd_capture_harness_owned(&harness.qmd, &qmd_replay_args)?;
 
     let artifact_dir = write_query_expand_side_by_side_artifact_bundle(
         label,
@@ -11945,7 +12023,24 @@ fn run_qmd_capture_harness(
     harness: &HarnessWorkspace,
     args: &[&str],
 ) -> Result<CommandCapture, String> {
-    run_qmd_capture(harness.path(), args)
+    let mut command = Command::new("qmd");
+    let output = harness
+        .configure_qmd_command(command.current_dir(harness.path()))
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+
+    let raw_stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+
+    Ok(CommandCapture {
+        success: output.status.success(),
+        exit_code: output.status.code().unwrap_or_default(),
+        stdout: raw_stdout.trim().to_owned(),
+        stderr: raw_stderr.trim().to_owned(),
+        raw_stdout,
+        raw_stderr,
+    })
 }
 
 fn run_smart_query_expect_failure(cwd: &Path, args: &[&str]) -> Result<String, String> {
