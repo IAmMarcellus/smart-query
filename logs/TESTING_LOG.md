@@ -2,6 +2,15 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+## 2026-04-18
+- Testing/review follow-up (00:46 UTC):
+  - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route and made no new runtime change.
+  - Re-ran the focused local broader guards with `cargo test -q -p smart-query-cli 'tests::query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window' -- --exact && cargo test -q -p smart-query-cli 'tests::query_expand_candidate_limit_on_broader_query_shaped_corpus_captures_current_local_top_pair' -- --exact && cargo test -q -p smart-query-cli 'tests::query_expand_no_rerank_on_broader_query_shaped_corpus_captures_current_local_top_window' -- --exact && cargo test -q -p smart-query-cli 'tests::query_expand_document_prunes_weak_secondary_only_vector_tails_with_current_embeddings' -- --exact`; all passed.
+  - Re-ran the exact ignored live-qmd side-by-side contract with `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`; it still failed, and the fresh bundle `target/probe-artifacts/query-expand-side-by-side/1776473132324762100-2021531/` showed qmd using a six-query family, returning `epsilon.md, beta.md, zeta.md, alpha.md, delta.md`, then shifting to `beta.md, epsilon.md, zeta.md, alpha.md, delta.md` when replaying its own revealed typed query.
+  - Re-ran the maintained paired probe with `bash -n scripts/probe_query_expand_broader_order.sh && ./scripts/probe_query_expand_broader_order.sh 2`; the fresh bundle `target/probe-artifacts/query-expand-broader/20260418T004601Z-2022947/` stayed on a different stable four-query beta-first family across default, `-C 2`, and `--no-rerank`, with qmd replay fully matching qmd only for `-C 2` and merely top-2-matching default / `--no-rerank`.
+  - Focused result: the broader maintained-corpus standalone `expand:` lane is still open, and the 00:16 UTC “smart-query-only merge gap” framing was too narrow. On this host the checked ignored side-by-side and maintained probe paths still expose different qmd-visible families and different qmd-vs-qmd-replay behavior, so this pass stayed evidence-first instead of forcing another runtime retarget.
+  - Benchmark note: no slice-specific benchmark exists for this broader maintained-corpus `expand:` replay recheck, so this pass stayed on focused regression coverage, one ignored live-qmd rerun, one maintained probe rerun, and docs/state/log updates.
+
 ## 2026-04-17
 - Testing/review follow-up (23:45 UTC):
   - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route instead of reopening already matched routed-query, `multi-get`, or help/runtime lanes.
