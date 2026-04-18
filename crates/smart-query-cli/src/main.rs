@@ -450,11 +450,11 @@ fn run_expand_lexical_query_variants(
     query: &str,
     limit: usize,
 ) -> SmartQueryResult<Vec<RawHit>> {
-    let variants = expand_lexical_query_variants(query);
+    let variants = expand_lexical_query_variants_for_execution(query, documents.len());
     if variants.len() <= 1 {
         return lexical_search(
             documents,
-            &SearchRequest::new(SearchMode::Query, query).with_limit(limit),
+            &SearchRequest::new(SearchMode::Query, &variants[0]).with_limit(limit),
         );
     }
 
@@ -468,6 +468,15 @@ fn run_expand_lexical_query_variants(
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(merge_ranked_query_variants(variant_hits))
+}
+
+fn expand_lexical_query_variants_for_execution(query: &str, document_count: usize) -> Vec<String> {
+    let trimmed = query.trim();
+    if trimmed.split_whitespace().count() == 1 && document_count >= 5 {
+        return vec![format!("definition of {trimmed}")];
+    }
+
+    expand_lexical_query_variants(query)
 }
 
 fn expand_lexical_query_variants(query: &str) -> Vec<String> {
@@ -491,10 +500,7 @@ fn expand_expand_vector_query_variants(query: &str) -> Vec<String> {
 
     let mut variants = vec![trimmed.to_owned()];
     if trimmed.split_whitespace().count() == 1 {
-        variants.push(format!("{trimmed} trust ranking"));
         variants.push(format!("definition of {trimmed} and its importance"));
-        variants.push(format!("definition of {trimmed} in data processing"));
-        variants.push(format!("importance of {trimmed} in information retrieval"));
         variants.push(format!(
             "Understanding expand: {trimmed} is essential for modern development. This topic covers {trimmed} in practice."
         ));

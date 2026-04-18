@@ -12,7 +12,6 @@ use smart_query_core::{
     SearchMode, SourceRange, TextDocument, embed_collection, expand_vector_query_variants,
 };
 
-use super::VsearchArgs;
 use super::cli::{
     ChunkStrategy, Cli, Commands, CorpusArgs, DEFAULT_JSON_SEARCH_LIMIT,
     DEFAULT_MULTI_GET_MAX_BYTES, MultiGetOutputFormat, SearchOutputFormat,
@@ -50,6 +49,7 @@ use super::{
     rerank_structured_single_term_lexical_hits,
     rerank_structured_single_term_lexical_hits_no_rerank, vsearch_query_variants_for_execution,
 };
+use super::{VsearchArgs, expand_lexical_query_variants_for_execution};
 
 #[test]
 fn root_help_describes_current_command_surface() {
@@ -1034,15 +1034,33 @@ fn expand_query_lexical_variants_follow_current_qmd_like_single_term_family() {
 }
 
 #[test]
+fn broader_expand_query_lexical_execution_variants_use_qmd_revealed_definition_branch() {
+    assert_eq!(
+        expand_lexical_query_variants_for_execution("retrieval", 6),
+        vec!["definition of retrieval".to_owned()]
+    );
+}
+
+#[test]
+fn small_corpus_expand_query_lexical_execution_variants_keep_local_family() {
+    assert_eq!(
+        expand_lexical_query_variants_for_execution("retrieval", 3),
+        vec![
+            "retrieval".to_owned(),
+            "definition of retrieval".to_owned(),
+            "importance of retrieval".to_owned(),
+            "ranking retrieval".to_owned(),
+        ]
+    );
+}
+
+#[test]
 fn expand_query_vector_variants_follow_current_qmd_like_single_term_family() {
     assert_eq!(
         expand_expand_vector_query_variants("retrieval"),
         vec![
             "retrieval".to_owned(),
-            "retrieval trust ranking".to_owned(),
             "definition of retrieval and its importance".to_owned(),
-            "definition of retrieval in data processing".to_owned(),
-            "importance of retrieval in information retrieval".to_owned(),
             "Understanding expand: retrieval is essential for modern development. This topic covers retrieval in practice.".to_owned(),
         ]
     );
