@@ -1,0 +1,957 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import pathlib
+import re
+import sys
+from typing import Any
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def digest_value(value: Any) -> str:
+    return sha256_text(canonical_json(value))
+
+
+def read_json(path: pathlib.Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def read_text_if_exists(path: pathlib.Path) -> str | None:
+    if not path.exists():
+        return None
+    return path.read_text(encoding="utf-8")
+
+
+def read_json_if_exists(path: pathlib.Path) -> Any:
+    if not path.exists():
+        return None
+    return read_json(path)
+
+
+def normalize_file_label(value: str) -> str:
+    match = re.match(r"^qmd://[^/]+/(.+)$", value)
+    return match.group(1) if match else value
+
+
+def normalize_expansion_step(step: str) -> str:
+    lower = step.lower().strip()
+    prefix, sep, body = lower.partition(":")
+    if not sep:
+        return lower
+
+    tokens = set(re.findall(r"[a-z0-9]+", body))
+    markers: list[str] = []
+    if "definition" in tokens:
+        markers.append("definition")
+    if "importance" in tokens:
+        markers.append("importance")
+    if "retrieval" in tokens:
+        markers.append("retrieval")
+    if "research" in tokens:
+        markers.append("research")
+    if "context" in tokens or "contexts" in tokens:
+        markers.append("contexts")
+    if "data" in tokens or "processing" in tokens:
+        markers.append("data")
+    if "application" in tokens or "applications" in tokens:
+        markers.append("applications")
+    if "significance" in tokens:
+        markers.append("significance")
+    if "effective" in tokens or "efficient" in tokens or "efficiency" in tokens:
+        markers.append("efficiency")
+    if "development" in tokens or "modern" in tokens:
+        markers.append("development")
+    if "future" in tokens or "ethical" in tokens or "debates" in tokens or "topic" in tokens:
+        markers.append("speculative")
+    if "understanding" in tokens:
+        markers.append("understanding")
+    if "retrieving" in tokens:
+        markers.append("retrieving")
+    if "how" in tokens:
+        markers.append("how")
+    if "used" in tokens or "use" in tokens:
+        markers.append("used")
+
+    if not markers:
+        markers.append("other")
+
+    return f"{prefix}:{'+'.join(markers)}"
+
+
+def normalize_expansion_signature(prelude: list[str]) -> list[str]:
+    return [normalize_expansion_step(step) for step in prelude]
+
+
+def parse_qmd_expansion_prelude(output: str | None) -> list[str]:
+    if not output:
+        return []
+    prelude: list[str] = []
+    for line in output.splitlines():
+        trimmed = line.lstrip()
+        step = None
+        for prefix in ("├─ ", "└─ "):
+            if trimmed.startswith(prefix):
+                step = trimmed[len(prefix):]
+                break
+        if step is not None:
+            prelude.append(step)
+    return prelude
+
+
+def typed_plan_row_from_prelude(prelude: list[str]) -> dict[str, Any] | None:
+    query_plan: list[str] = []
+    for step in prelude:
+        lower = step.strip().lower()
+        if lower.startswith("expand:"):
+            continue
+        if lower.startswith(("lex:", "vec:", "intent:", "hyde:")):
+            query_plan.append(step)
+    if not query_plan:
+        return None
+    return {
+        "hash": None,
+        "hash_prefix": None,
+        "query_plan": query_plan,
+        "query_signature": normalize_expansion_signature(query_plan),
+        "result_digest": digest_value(query_plan),
+    }
+
+
+def preview_text(text: str | None, limit: int = 160) -> str | None:
+    if text is None:
+        return None
+    compact = " ".join(text.split())
+    if len(compact) <= limit:
+        return compact
+    return compact[: limit - 3] + "..."
+
+
+def first_divergence(left: list[str], right: list[str]) -> str:
+    for index, (left_item, right_item) in enumerate(zip(left, right), start=1):
+        if left_item != right_item:
+            return f"#{index}: {left_item} != {right_item}"
+    if len(left) != len(right):
+        return f"length: left={len(left)} right={len(right)}"
+    return "none"
+
+
+def digest_result_text(value: Any) -> str | None:
+    if isinstance(value, str):
+        return sha256_text(value)
+    return None
+
+
+NOISY_DB_ROW_KEYS = {"rowid", "created_at", "updated_at", "last_accessed_at"}
+
+
+class Snapshot:
+    def __init__(self, *, source: str, label: str, phase: str, summary_path: pathlib.Path, summary: dict[str, Any], raw_config_text: str | None, parsed_config: Any, normalized_parsed_config: Any, store_config_rows: list[dict[str, Any]], store_collections_rows: list[dict[str, Any]], llm_cache_rows: list[dict[str, Any]], collection_name: str | None, workspace_root: str | None, qmd_home: str | None):
+        self.source = source
+        self.label = label
+        self.phase = phase
+        self.summary_path = summary_path
+        self.summary = summary
+        self.raw_config_text = raw_config_text
+        self.parsed_config = parsed_config
+        self.normalized_parsed_config = normalized_parsed_config
+        self.store_config_rows = store_config_rows
+        self.store_collections_rows = store_collections_rows
+        self.llm_cache_rows = llm_cache_rows
+        self.collection_name = collection_name
+        self.workspace_root = workspace_root
+        self.qmd_home = qmd_home
+
+    def replacement_pairs(self) -> list[tuple[str, str]]:
+        pairs: list[tuple[str, str]] = []
+        if self.collection_name:
+            pairs.append((f"qmd://{self.collection_name}/", "qmd://<collection>/"))
+        for token in ("<workspace-root>", "<workdir>"):
+            pairs.append((token, "<root>"))
+        for token in ("<qmd-home>",):
+            pairs.append((token, "<qmd-home>"))
+        if self.workspace_root:
+            pairs.append((self.workspace_root, "<root>"))
+            pairs.append((f"{self.workspace_root}/fixtures/corpus", "<corpus-root>"))
+        if self.qmd_home:
+            pairs.append((self.qmd_home, "<qmd-home>"))
+        if self.collection_name:
+            pairs.append((self.collection_name, "<collection>"))
+        for token in ("<root>/fixtures/corpus", "<workdir>/fixtures/corpus", "<workspace-root>/fixtures/corpus"):
+            pairs.append((token, "<corpus-root>"))
+        return [pair for pair in pairs if pair[0]]
+
+    def canonicalize_text(self, text: str) -> str:
+        canonical = text
+        for source, target in self.replacement_pairs():
+            canonical = canonical.replace(source, target)
+        return canonical
+
+    def canonicalize_value(self, value: Any) -> Any:
+        if isinstance(value, str):
+            return self.canonicalize_text(value)
+        if isinstance(value, list):
+            return [self.canonicalize_value(item) for item in value]
+        if isinstance(value, dict):
+            return {self.canonicalize_text(str(key)): self.canonicalize_value(item) for key, item in value.items()}
+        return value
+
+    def canonical_parsed_config(self) -> Any:
+        if self.parsed_config is None:
+            return None
+        return self.canonicalize_value(self.parsed_config)
+
+    def sanitize_db_rows(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        sanitized: list[dict[str, Any]] = []
+        for row in rows:
+            sanitized.append({key: value for key, value in row.items() if key not in NOISY_DB_ROW_KEYS})
+        return sanitized
+
+    def canonical_store_config_rows(self) -> list[dict[str, Any]]:
+        return self.canonicalize_value(self.sanitize_db_rows(self.store_config_rows))
+
+    def canonical_store_collections_rows(self) -> list[dict[str, Any]]:
+        return self.canonicalize_value(self.sanitize_db_rows(self.store_collections_rows))
+
+    def qmd_home_manifest(self) -> list[dict[str, Any]]:
+        manifest = self.summary.get("qmd_home_manifest")
+        if isinstance(manifest, list):
+            return [entry for entry in manifest if isinstance(entry, dict)]
+        manifest = self.summary.get("manifest")
+        if isinstance(manifest, list):
+            return [entry for entry in manifest if isinstance(entry, dict)]
+        return []
+
+    def canonical_qmd_home_manifest(self) -> list[dict[str, Any]]:
+        return self.canonical_qmd_home_manifest_structure()
+
+    def canonical_qmd_home_manifest_structure(self) -> list[dict[str, Any]]:
+        canonical_entries: list[dict[str, Any]] = []
+        for entry in self.qmd_home_manifest():
+            path = entry.get("path_normalized") or entry.get("path")
+            target = entry.get("target_normalized") or entry.get("target")
+            kind = entry.get("kind") or entry.get("type")
+            normalized: dict[str, Any] = {}
+            if kind is not None:
+                normalized["kind"] = self.canonicalize_text(str(kind))
+            if path is not None:
+                canonical_path = self.canonicalize_text(str(path))
+                if canonical_path.startswith("<qmd-home>/"):
+                    canonical_path = canonical_path[len("<qmd-home>/"):]
+                normalized["path"] = canonical_path
+            if target is not None:
+                normalized["target"] = self.canonicalize_text(str(target))
+            canonical_entries.append(normalized)
+        return sorted(
+            canonical_entries,
+            key=lambda item: (
+                str(item.get("path") or ""),
+                str(item.get("kind") or ""),
+                str(item.get("target") or ""),
+            ),
+        )
+
+    def canonical_qmd_home_manifest_content(self) -> list[dict[str, Any]]:
+        canonical_entries: list[dict[str, Any]] = []
+        for entry in self.qmd_home_manifest():
+            path = entry.get("path_normalized") or entry.get("path")
+            target = entry.get("target_normalized") or entry.get("target")
+            kind = entry.get("kind") or entry.get("type")
+            content_digest = (
+                entry.get("normalized_sha256")
+                or entry.get("sha256")
+                or entry.get("raw_sha256")
+            )
+            size = entry.get("size_bytes") if entry.get("size_bytes") is not None else entry.get("size")
+            normalized: dict[str, Any] = {}
+            if kind is not None:
+                normalized_kind = self.canonicalize_text(str(kind))
+                normalized["kind"] = normalized_kind
+            else:
+                normalized_kind = None
+            if path is not None:
+                canonical_path = self.canonicalize_text(str(path))
+                if canonical_path.startswith("<qmd-home>/"):
+                    canonical_path = canonical_path[len("<qmd-home>/"):]
+                normalized["path"] = canonical_path
+            if normalized_kind == "symlink" and target is not None:
+                normalized["target"] = self.canonicalize_text(str(target))
+            if normalized_kind == "file":
+                if content_digest is not None:
+                    normalized["content_digest"] = self.canonicalize_text(str(content_digest))
+                if size is not None:
+                    normalized["size_bytes"] = size
+            canonical_entries.append(normalized)
+        return sorted(
+            canonical_entries,
+            key=lambda item: (
+                str(item.get("path") or ""),
+                str(item.get("kind") or ""),
+                str(item.get("target") or ""),
+                str(item.get("content_digest") or ""),
+                str(item.get("size_bytes") or ""),
+            ),
+        )
+
+    def canonical_models_summary(self) -> dict[str, Any]:
+        models = self.summary.get("models")
+        if not isinstance(models, dict):
+            return {}
+
+        normalized: dict[str, Any] = {}
+        kind = models.get("kind") or models.get("mode")
+        if kind is not None:
+            normalized["kind"] = self.canonicalize_text(str(kind))
+        target = models.get("target_normalized") or models.get("target")
+        if target is not None:
+            normalized["target"] = self.canonicalize_text(str(target))
+        return normalized
+
+    def store_config_hash_match(self) -> Any:
+        return self.summary.get("store_config_hash_match") or (self.summary.get("sqlite") or {}).get("store_config_hash_match")
+
+    def typed_plan_rows(self) -> list[dict[str, Any]]:
+        typed_rows: list[dict[str, Any]] = []
+        for row in self.llm_cache_rows:
+            result = row.get("result")
+            query_plan: list[str] | None = None
+            query_signature: list[str] | None = None
+            if isinstance(result, str):
+                try:
+                    parsed = json.loads(result)
+                except json.JSONDecodeError:
+                    parsed = None
+                if isinstance(parsed, list):
+                    candidate: list[str] = []
+                    for item in parsed:
+                        if not isinstance(item, dict):
+                            candidate = []
+                            break
+                        step_type = item.get("type")
+                        query = item.get("query")
+                        if not isinstance(step_type, str) or not isinstance(query, str):
+                            candidate = []
+                            break
+                        candidate.append(f"{step_type}: {query}")
+                    if candidate:
+                        query_plan = candidate
+                        query_signature = normalize_expansion_signature(candidate)
+            if query_plan is None:
+                result_summary = row.get("result_summary")
+                if isinstance(result_summary, dict) and result_summary.get("kind") == "typed-query-plan":
+                    query_plan = [str(item) for item in result_summary.get("query_plan") or []]
+                    query_signature = [str(item) for item in result_summary.get("query_signature") or normalize_expansion_signature(query_plan)]
+            if query_plan is None:
+                continue
+            typed_rows.append(
+                {
+                    "hash": row.get("hash"),
+                    "hash_prefix": (row.get("hash") or "")[:12] or None,
+                    "query_plan": [self.canonicalize_text(step) for step in query_plan],
+                    "query_signature": query_signature or normalize_expansion_signature(query_plan),
+                    "result_digest": row.get("result_digest") or digest_result_text(result),
+                }
+            )
+        return typed_rows
+
+
+def load_maintained_snapshot(summary_path: pathlib.Path, *, label: str, phase: str) -> Snapshot:
+    summary = read_json(summary_path)
+    raw_config_text = read_text_if_exists(summary_path.parent / "index.raw.yml") or summary.get("raw_config_text")
+    parsed_config = read_json_if_exists(summary_path.parent / "index.parsed.json")
+    if parsed_config is None:
+        parsed_config = summary.get("parsed_config")
+    normalized_parsed_config = read_json_if_exists(summary_path.parent / "index.parsed.normalized.json")
+    if normalized_parsed_config is None:
+        normalized_parsed_config = summary.get("normalized_parsed_config")
+    sqlite = summary.get("sqlite") or {}
+    store_tables = sqlite.get("store_tables") or {}
+    store_config_rows = ((store_tables.get("store_config") or {}).get("rows") or [])
+    store_collections_rows = ((store_tables.get("store_collections") or {}).get("rows") or [])
+    llm_cache_rows = sqlite.get("llm_cache_rows") or []
+    return Snapshot(
+        source="maintained",
+        label=label,
+        phase=phase,
+        summary_path=summary_path,
+        summary=summary,
+        raw_config_text=raw_config_text,
+        parsed_config=parsed_config,
+        normalized_parsed_config=normalized_parsed_config,
+        store_config_rows=store_config_rows,
+        store_collections_rows=store_collections_rows,
+        llm_cache_rows=llm_cache_rows,
+        collection_name=summary.get("collection_name"),
+        workspace_root=summary.get("workdir"),
+        qmd_home=summary.get("qmd_home"),
+    )
+
+
+def load_split_snapshot(summary_path: pathlib.Path, *, label: str, phase: str) -> Snapshot:
+    summary = read_json(summary_path)
+    raw_config_text = read_text_if_exists(summary_path.parent / "index.raw.yml")
+    parsed_config = read_json_if_exists(summary_path.parent / "index.parsed.json")
+    normalized_parsed_config = read_json_if_exists(summary_path.parent / "index.parsed.normalized.json")
+    sqlite = summary.get("sqlite") or {}
+    sqlite_summary = sqlite.get("summary") or {}
+    workspace = summary.get("workspace") or {}
+    qmd_env = workspace.get("qmd_env") or {}
+    return Snapshot(
+        source="split",
+        label=label,
+        phase=phase,
+        summary_path=summary_path,
+        summary=summary,
+        raw_config_text=raw_config_text,
+        parsed_config=parsed_config,
+        normalized_parsed_config=normalized_parsed_config,
+        store_config_rows=sqlite_summary.get("store_config") or [],
+        store_collections_rows=sqlite_summary.get("store_collections") or [],
+        llm_cache_rows=sqlite_summary.get("llm_cache") or [],
+        collection_name=workspace.get("collection_name"),
+        workspace_root=workspace.get("workspace_root"),
+        qmd_home=qmd_env.get("home"),
+    )
+
+
+class MaintainedRun:
+    def __init__(self, record: dict[str, Any], pre_snapshot: Snapshot, post_snapshot: Snapshot, reset_record: dict[str, Any] | None = None, reset_pre_snapshot: Snapshot | None = None, reset_post_snapshot: Snapshot | None = None):
+        self.record = record
+        self.run_label = str(record["run_label"])
+        self.pre_snapshot = pre_snapshot
+        self.post_snapshot = post_snapshot
+        self.reset_record = reset_record
+        self.reset_pre_snapshot = reset_pre_snapshot
+        self.reset_post_snapshot = reset_post_snapshot
+
+
+class SplitBundle:
+    def __init__(self, summary_path: pathlib.Path, summary: dict[str, Any], pre_snapshot: Snapshot, post_snapshot: Snapshot, reset_pre_snapshot: Snapshot | None = None, reset_post_snapshot: Snapshot | None = None):
+        self.summary_path = summary_path
+        self.summary = summary
+        self.pre_snapshot = pre_snapshot
+        self.post_snapshot = post_snapshot
+        self.reset_pre_snapshot = reset_pre_snapshot
+        self.reset_post_snapshot = reset_post_snapshot
+
+
+def load_maintained_runs(report_dir: pathlib.Path) -> list[MaintainedRun]:
+    records_by_label: dict[str, dict[str, Any]] = {}
+    reset_records_by_label: dict[str, dict[str, Any]] = {}
+    for line in (report_dir / "probe-results.jsonl").read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        if record.get("tool") == "qmd-default":
+            records_by_label[str(record["run_label"])] = record
+        elif record.get("tool") == "qmd-llm-cache-reset-rerun" and record.get("mode") == "default":
+            reset_records_by_label[str(record["run_label"])] = record
+
+    runs: list[MaintainedRun] = []
+    for run_label, record in sorted(records_by_label.items()):
+        pre_summary = report_dir / "qmd-state" / "after-embed-before-query" / run_label / "summary.json"
+        post_summary = report_dir / "qmd-state" / "after-default-query" / run_label / "summary.json"
+        reset_pre_summary = report_dir / "qmd-state" / "after-llm-cache-reset-before-query" / run_label / "summary.json"
+        reset_post_summary = report_dir / "qmd-state" / "after-llm-cache-reset-default-query" / run_label / "summary.json"
+        runs.append(
+            MaintainedRun(
+                record=record,
+                pre_snapshot=load_maintained_snapshot(pre_summary, label=run_label, phase="after-embed-before-query"),
+                post_snapshot=load_maintained_snapshot(post_summary, label=run_label, phase="after-default-query"),
+                reset_record=reset_records_by_label.get(run_label),
+                reset_pre_snapshot=load_maintained_snapshot(reset_pre_summary, label=run_label, phase="after-llm-cache-reset-before-query") if reset_pre_summary.exists() else None,
+                reset_post_snapshot=load_maintained_snapshot(reset_post_summary, label=run_label, phase="after-llm-cache-reset-default-query") if reset_post_summary.exists() else None,
+            )
+        )
+    return runs
+
+
+def load_split_bundle(bundle_dir: pathlib.Path) -> SplitBundle:
+    summary = read_json(bundle_dir / "summary.json")
+    reset_pre_summary = bundle_dir / "qmd-state-after-llm-cache-reset-before-query" / "summary.json"
+    reset_post_summary = bundle_dir / "qmd-state-after-llm-cache-reset-query" / "summary.json"
+    return SplitBundle(
+        summary_path=bundle_dir / "summary.json",
+        summary=summary,
+        pre_snapshot=load_split_snapshot(bundle_dir / "qmd-state-after-embed-before-query" / "summary.json", label="split", phase="after-embed-before-query"),
+        post_snapshot=load_split_snapshot(bundle_dir / "qmd-state-after-default-query" / "summary.json", label="split", phase="after-default-query"),
+        reset_pre_snapshot=load_split_snapshot(reset_pre_summary, label="split", phase="after-llm-cache-reset-before-query") if reset_pre_summary.exists() else None,
+        reset_post_snapshot=load_split_snapshot(reset_post_summary, label="split", phase="after-llm-cache-reset-query") if reset_post_summary.exists() else None,
+    )
+
+
+def relation(left: Any, right: Any) -> str:
+    return "same" if left == right else "different"
+
+
+def differing_paths(left: list[dict[str, Any]], right: list[dict[str, Any]]) -> list[str]:
+    left_by_path = {str(entry.get("path") or ""): entry for entry in left}
+    right_by_path = {str(entry.get("path") or ""): entry for entry in right}
+    paths = sorted(set(left_by_path) | set(right_by_path))
+    return [path for path in paths if left_by_path.get(path) != right_by_path.get(path)]
+
+
+def digest_text_if_present(text: str | None) -> str | None:
+    if text is None:
+        return None
+    return sha256_text(text)
+
+
+def typed_plan_hyde_text(row: dict[str, Any] | None) -> str | None:
+    if not isinstance(row, dict):
+        return None
+    for step in row.get("query_plan") or []:
+        if not isinstance(step, str):
+            continue
+        prefix, _, body = step.partition(":")
+        if prefix.strip().lower() == "hyde":
+            return body.strip()
+    return None
+
+
+def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any] | None) -> dict[str, Any]:
+    left_plan = [str(step) for step in ((left or {}).get("query_plan") or [])]
+    right_plan = [str(step) for step in ((right or {}).get("query_plan") or [])]
+    left_hyde = typed_plan_hyde_text(left)
+    right_hyde = typed_plan_hyde_text(right)
+    left_hash = (left or {}).get("hash")
+    right_hash = (right or {}).get("hash")
+    left_result_digest = (left or {}).get("result_digest")
+    right_result_digest = (right or {}).get("result_digest")
+
+    return {
+        "hash_relation": relation(left_hash, right_hash),
+        "result_digest_relation": relation(left_result_digest, right_result_digest),
+        "same_hash_different_result_digest": bool(
+            left_hash and right_hash and left_hash == right_hash and left_result_digest != right_result_digest
+        ),
+        "query_plan_first_divergence": first_divergence(left_plan, right_plan),
+        "hyde_query_relation": relation(left_hyde, right_hyde),
+        "hyde_query_digest_relation": relation(
+            digest_text_if_present(left_hyde),
+            digest_text_if_present(right_hyde),
+        ),
+        "hyde_query_digests": {
+            "left": digest_text_if_present(left_hyde),
+            "right": digest_text_if_present(right_hyde),
+        },
+        "hyde_query_previews": {
+            "left": preview_text(left_hyde),
+            "right": preview_text(right_hyde),
+        },
+    }
+
+
+def order_match_score(left: list[str], right: list[str]) -> int:
+    score = 0
+    for left_item, right_item in zip(left, right):
+        if left_item != right_item:
+            break
+        score += 1
+    return score
+
+
+def typed_plan_signature_rows(snapshot: Snapshot) -> list[list[str]]:
+    return [row["query_signature"] for row in snapshot.typed_plan_rows()]
+
+
+def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[str, Any]:
+    split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
+    run_order = [str(value) for value in run.record.get("normalized_files") or []]
+    split_signature = normalize_expansion_signature(split.summary.get("qmd_expansion_prelude") or [])
+    run_signature = [str(value) for value in run.record.get("expansion_signature") or []]
+    run_typed_rows = run.post_snapshot.typed_plan_rows()
+    split_typed_rows = split.post_snapshot.typed_plan_rows()
+    run_pre_manifest_structure = run.pre_snapshot.canonical_qmd_home_manifest_structure()
+    split_pre_manifest_structure = split.pre_snapshot.canonical_qmd_home_manifest_structure()
+    run_post_manifest_structure = run.post_snapshot.canonical_qmd_home_manifest_structure()
+    split_post_manifest_structure = split.post_snapshot.canonical_qmd_home_manifest_structure()
+    run_pre_manifest_content = run.pre_snapshot.canonical_qmd_home_manifest_content()
+    split_pre_manifest_content = split.pre_snapshot.canonical_qmd_home_manifest_content()
+    run_post_manifest_content = run.post_snapshot.canonical_qmd_home_manifest_content()
+    split_post_manifest_content = split.post_snapshot.canonical_qmd_home_manifest_content()
+    return {
+        "run_label": run.run_label,
+        "order": run_order,
+        "order_match_prefix": order_match_score(run_order, split_order),
+        "order_first_divergence": first_divergence(run_order, split_order),
+        "query_count": run.record.get("query_count"),
+        "expansion_signature": run_signature,
+        "expansion_signature_first_divergence": first_divergence(run_signature, split_signature),
+        "canonical_pre_parsed_config_relation": relation(run.pre_snapshot.canonical_parsed_config(), split.pre_snapshot.canonical_parsed_config()),
+        "canonical_post_parsed_config_relation": relation(run.post_snapshot.canonical_parsed_config(), split.post_snapshot.canonical_parsed_config()),
+        "canonical_pre_manifest_structure_relation": relation(run_pre_manifest_structure, split_pre_manifest_structure),
+        "canonical_post_manifest_structure_relation": relation(run_post_manifest_structure, split_post_manifest_structure),
+        "canonical_pre_manifest_content_relation": relation(run_pre_manifest_content, split_pre_manifest_content),
+        "canonical_post_manifest_content_relation": relation(run_post_manifest_content, split_post_manifest_content),
+        "canonical_pre_manifest_content_diff_paths": differing_paths(run_pre_manifest_content, split_pre_manifest_content),
+        "canonical_post_manifest_content_diff_paths": differing_paths(run_post_manifest_content, split_post_manifest_content),
+        "canonical_pre_models_relation": relation(run.pre_snapshot.canonical_models_summary(), split.pre_snapshot.canonical_models_summary()),
+        "canonical_post_models_relation": relation(run.post_snapshot.canonical_models_summary(), split.post_snapshot.canonical_models_summary()),
+        "canonical_pre_store_collections_relation": relation(run.pre_snapshot.canonical_store_collections_rows(), split.pre_snapshot.canonical_store_collections_rows()),
+        "canonical_post_store_collections_relation": relation(run.post_snapshot.canonical_store_collections_rows(), split.post_snapshot.canonical_store_collections_rows()),
+        "canonical_post_store_config_relation": relation(run.post_snapshot.canonical_store_config_rows(), split.post_snapshot.canonical_store_config_rows()),
+        "store_config_hash_match": run.post_snapshot.summary.get("store_config_hash_match"),
+        "typed_plan_rows": run_typed_rows,
+        "typed_plan_hashes": [row.get("hash") for row in run_typed_rows],
+        "typed_plan_comparison": summarize_typed_plan_pair(
+            run_typed_rows[0] if run_typed_rows else None,
+            split_typed_rows[0] if split_typed_rows else None,
+        ),
+        "typed_plan_signature_first_divergence": first_divergence(
+            run_typed_rows[0]["query_signature"] if run_typed_rows else [],
+            split_typed_rows[0]["query_signature"] if split_typed_rows else [],
+        ),
+    }
+
+
+def llm_cache_result_digests(snapshot: Snapshot | None) -> set[str]:
+    if snapshot is None:
+        return set()
+    digests: set[str] = set()
+    for row in snapshot.llm_cache_rows:
+        digest = row.get("result_digest") or digest_result_text(row.get("result"))
+        if isinstance(digest, str) and digest:
+            digests.add(digest)
+    return digests
+
+
+def summarize_cache_reset_transition(*, label: str, default_order: list[str], reset_order: list[str], default_snapshot: Snapshot | None, reset_pre_snapshot: Snapshot | None, reset_post_snapshot: Snapshot | None, reset_typed_row_override: dict[str, Any] | None = None, post_reset_snapshot_includes_qmd_replay_rows: bool = False) -> dict[str, Any]:
+    default_typed_rows = default_snapshot.typed_plan_rows() if default_snapshot else []
+    reset_typed_rows = reset_post_snapshot.typed_plan_rows() if reset_post_snapshot else []
+    effective_reset_typed_rows = [reset_typed_row_override] if reset_typed_row_override else reset_typed_rows
+    default_result_digests = llm_cache_result_digests(default_snapshot)
+    reset_pre_result_digests = llm_cache_result_digests(reset_pre_snapshot)
+    reset_post_result_digests = llm_cache_result_digests(reset_post_snapshot)
+
+    return {
+        "run_label": label,
+        "default_order": default_order,
+        "reset_order": reset_order,
+        "order_first_divergence": first_divergence(default_order, reset_order),
+        "typed_plan_rows": effective_reset_typed_rows,
+        "typed_plan_source": "command-capture" if reset_typed_row_override else "llm-cache-first-row",
+        "typed_plan_comparison": summarize_typed_plan_pair(
+            default_typed_rows[0] if default_typed_rows else None,
+            effective_reset_typed_rows[0] if effective_reset_typed_rows else None,
+        ),
+        "typed_plan_signature_first_divergence": first_divergence(
+            default_typed_rows[0]["query_signature"] if default_typed_rows else [],
+            effective_reset_typed_rows[0]["query_signature"] if effective_reset_typed_rows else [],
+        ),
+        "llm_cache_row_counts": {
+            "after_default_query": len(default_snapshot.llm_cache_rows) if default_snapshot else 0,
+            "after_reset_before_query": len(reset_pre_snapshot.llm_cache_rows) if reset_pre_snapshot else 0,
+            "after_reset_query": len(reset_post_snapshot.llm_cache_rows) if reset_post_snapshot else 0,
+        },
+        "llm_cache_result_delta": {
+            "removed_after_reset": len(default_result_digests - reset_pre_result_digests),
+            "new_after_reset_post_snapshot": len(reset_post_result_digests - reset_pre_result_digests),
+        },
+        "post_reset_snapshot_includes_qmd_replay_rows": post_reset_snapshot_includes_qmd_replay_rows,
+        "canonical_manifest_structure_relation": relation(
+            default_snapshot.canonical_qmd_home_manifest_structure() if default_snapshot else None,
+            reset_post_snapshot.canonical_qmd_home_manifest_structure() if reset_post_snapshot else None,
+        ),
+        "canonical_manifest_content_relation": relation(
+            default_snapshot.canonical_qmd_home_manifest_content() if default_snapshot else None,
+            reset_post_snapshot.canonical_qmd_home_manifest_content() if reset_post_snapshot else None,
+        ),
+        "canonical_manifest_content_diff_paths": differing_paths(
+            default_snapshot.canonical_qmd_home_manifest_content() if default_snapshot else [],
+            reset_post_snapshot.canonical_qmd_home_manifest_content() if reset_post_snapshot else [],
+        ),
+        "canonical_models_relation": relation(
+            default_snapshot.canonical_models_summary() if default_snapshot else None,
+            reset_post_snapshot.canonical_models_summary() if reset_post_snapshot else None,
+        ),
+        "canonical_parsed_config_relation": relation(
+            default_snapshot.canonical_parsed_config() if default_snapshot else None,
+            reset_post_snapshot.canonical_parsed_config() if reset_post_snapshot else None,
+        ),
+        "canonical_store_collections_relation": relation(
+            default_snapshot.canonical_store_collections_rows() if default_snapshot else None,
+            reset_post_snapshot.canonical_store_collections_rows() if reset_post_snapshot else None,
+        ),
+        "canonical_store_config_relation": relation(
+            default_snapshot.canonical_store_config_rows() if default_snapshot else None,
+            reset_post_snapshot.canonical_store_config_rows() if reset_post_snapshot else None,
+        ),
+        "store_config_hash_match": reset_post_snapshot.store_config_hash_match() if reset_post_snapshot else None,
+    }
+
+
+def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[str, Any]:
+    maintained_runs = load_maintained_runs(maintained_dir)
+    split = load_split_bundle(split_dir)
+
+    split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
+    split_replay_order = [normalize_file_label(value) for value in split.summary.get("qmd_replay_order") or []]
+    split_reset_order = [normalize_file_label(value) for value in split.summary.get("qmd_after_llm_cache_reset_order") or []]
+    split_signature = normalize_expansion_signature(split.summary.get("qmd_expansion_prelude") or [])
+    split_typed_rows = split.post_snapshot.typed_plan_rows()
+    split_reset_prelude = parse_qmd_expansion_prelude(
+        read_text_if_exists(split_dir / "qmd-after-llm-cache-reset" / "stderr.txt")
+    )
+    if not split_reset_prelude:
+        split_reset_prelude = parse_qmd_expansion_prelude(
+            read_text_if_exists(split_dir / "qmd-after-llm-cache-reset" / "stdout.txt")
+        )
+    split_reset_typed_row = typed_plan_row_from_prelude(split_reset_prelude)
+    split_cache_reset = summarize_cache_reset_transition(
+        label="split",
+        default_order=split_order,
+        reset_order=split_reset_order,
+        default_snapshot=split.post_snapshot,
+        reset_pre_snapshot=split.reset_pre_snapshot,
+        reset_post_snapshot=split.reset_post_snapshot,
+        reset_typed_row_override=split_reset_typed_row,
+        post_reset_snapshot_includes_qmd_replay_rows=True,
+    )
+    maintained_cache_reset_runs = [
+        summarize_cache_reset_transition(
+            label=run.run_label,
+            default_order=[str(value) for value in run.record.get("normalized_files") or []],
+            reset_order=[str(value) for value in (run.reset_record or {}).get("normalized_files") or []],
+            default_snapshot=run.post_snapshot,
+            reset_pre_snapshot=run.reset_pre_snapshot,
+            reset_post_snapshot=run.reset_post_snapshot,
+        )
+        for run in maintained_runs
+        if run.reset_record is not None and run.reset_post_snapshot is not None
+    ]
+
+    run_reports = [summarize_run_against_split(run, split) for run in maintained_runs]
+    best_order_match = max(run_reports, key=lambda item: item["order_match_prefix"], default=None)
+    best_signature_match = min(
+        run_reports,
+        key=lambda item: (
+            0 if item["expansion_signature_first_divergence"] == "none" else 1,
+            item["expansion_signature_first_divergence"],
+        ),
+        default=None,
+    )
+    best_typed_plan_match = min(
+        run_reports,
+        key=lambda item: (
+            0 if item["typed_plan_signature_first_divergence"] == "none" else 1,
+            item["typed_plan_signature_first_divergence"],
+        ),
+        default=None,
+    )
+
+    exact_order_match = next((item for item in run_reports if item["order_first_divergence"] == "none"), None)
+    exact_signature_match = next((item for item in run_reports if item["expansion_signature_first_divergence"] == "none"), None)
+    exact_typed_plan_match = next((item for item in run_reports if item["typed_plan_signature_first_divergence"] == "none"), None)
+
+    report = {
+        "maintained_report_dir": str(maintained_dir),
+        "split_bundle_dir": str(split_dir),
+        "split": {
+            "summary_path": str(split.summary_path),
+            "order": split_order,
+            "replay_order": split_replay_order,
+            "order_vs_replay_first_divergence": first_divergence(split_order, split_replay_order),
+            "query_count": split.summary.get("qmd_structured_query_count"),
+            "expansion_signature": split_signature,
+            "typed_plan_rows": split_typed_rows,
+            "store_config_hash_match": split.post_snapshot.store_config_hash_match(),
+            "canonical_pre_manifest_structure_digest": digest_value(split.pre_snapshot.canonical_qmd_home_manifest_structure()),
+            "canonical_post_manifest_structure_digest": digest_value(split.post_snapshot.canonical_qmd_home_manifest_structure()),
+            "canonical_pre_manifest_content_digest": digest_value(split.pre_snapshot.canonical_qmd_home_manifest_content()),
+            "canonical_post_manifest_content_digest": digest_value(split.post_snapshot.canonical_qmd_home_manifest_content()),
+            "canonical_pre_models_digest": digest_value(split.pre_snapshot.canonical_models_summary()),
+            "canonical_post_models_digest": digest_value(split.post_snapshot.canonical_models_summary()),
+            "canonical_pre_parsed_config_digest": digest_value(split.pre_snapshot.canonical_parsed_config()),
+            "canonical_post_parsed_config_digest": digest_value(split.post_snapshot.canonical_parsed_config()),
+            "canonical_pre_store_collections_digest": digest_value(split.pre_snapshot.canonical_store_collections_rows()),
+            "canonical_post_store_collections_digest": digest_value(split.post_snapshot.canonical_store_collections_rows()),
+            "canonical_post_store_config_digest": digest_value(split.post_snapshot.canonical_store_config_rows()),
+        },
+        "maintained_runs": run_reports,
+        "best_matches": {
+            "order": best_order_match,
+            "expansion_signature": best_signature_match,
+            "typed_plan_signature": best_typed_plan_match,
+        },
+        "exact_matches": {
+            "order": exact_order_match,
+            "expansion_signature": exact_signature_match,
+            "typed_plan_signature": exact_typed_plan_match,
+        },
+        "cache_reset": {
+            "split": split_cache_reset,
+            "maintained_runs": maintained_cache_reset_runs,
+        },
+        "family_summary": {
+            "split_order_matches_any_maintained_run": exact_order_match is not None,
+            "split_expansion_signature_matches_any_maintained_run": exact_signature_match is not None,
+            "split_typed_plan_signature_matches_any_maintained_run": exact_typed_plan_match is not None,
+        },
+    }
+    return report
+
+
+def render_human_report(report: dict[str, Any]) -> str:
+    split = report["split"]
+    lines = [
+        f"split bundle: {report['split_bundle_dir']}",
+        f"maintained report: {report['maintained_report_dir']}",
+        f"split order: {', '.join(split['order']) or '<none>'}",
+        f"split replay order: {', '.join(split['replay_order']) or '<none>'}",
+        f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
+        f"split query count: {split['query_count'] or '<none>'}",
+        f"split expansion signature: {' | '.join(split['expansion_signature']) or '<none>'}",
+        f"split store_config hash match: {split['store_config_hash_match'] or '<none>'}",
+        f"split canonical pre/post manifest-structure digests: {split['canonical_pre_manifest_structure_digest']} / {split['canonical_post_manifest_structure_digest']}",
+        f"split canonical pre/post manifest-content digests: {split['canonical_pre_manifest_content_digest']} / {split['canonical_post_manifest_content_digest']}",
+        f"split canonical pre/post models digests: {split['canonical_pre_models_digest']} / {split['canonical_post_models_digest']}",
+        f"split canonical pre/post parsed config digests: {split['canonical_pre_parsed_config_digest']} / {split['canonical_post_parsed_config_digest']}",
+        f"split canonical pre/post store_collections digests: {split['canonical_pre_store_collections_digest']} / {split['canonical_post_store_collections_digest']}",
+    ]
+
+    split_typed_rows = split.get("typed_plan_rows") or []
+    if split_typed_rows:
+        row = split_typed_rows[0]
+        lines.append(
+            f"split typed-plan row: hash={row.get('hash_prefix') or '<none>'} signature={' | '.join(row.get('query_signature') or []) or '<none>'}"
+        )
+
+    lines.append("")
+    lines.append("maintained runs vs split:")
+    for run in report["maintained_runs"]:
+        typed_hash = (run.get("typed_plan_hashes") or [None])[0]
+        typed_hash_prefix = (typed_hash or "")[:12] or "<none>"
+        typed_plan = run.get("typed_plan_comparison") or {}
+        lines.append(
+            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
+        )
+
+        pre_manifest_content_diff_paths = run.get("canonical_pre_manifest_content_diff_paths") or []
+        post_manifest_content_diff_paths = run.get("canonical_post_manifest_content_diff_paths") or []
+        if pre_manifest_content_diff_paths or post_manifest_content_diff_paths:
+            lines.append(
+                f"  manifest-content diff paths: pre={', '.join(pre_manifest_content_diff_paths) or '<none>'} | post={', '.join(post_manifest_content_diff_paths) or '<none>'}"
+            )
+
+        hyde_previews = typed_plan.get("hyde_query_previews") or {}
+        if hyde_previews.get("left") or hyde_previews.get("right"):
+            lines.append(
+                f"  hyde previews: maintained={hyde_previews.get('left') or '<none>'} | split={hyde_previews.get('right') or '<none>'}"
+            )
+
+    cache_reset = report.get("cache_reset") or {}
+    split_cache_reset = cache_reset.get("split") or {}
+    lines.append("")
+    lines.append("cache-reset transitions:")
+    split_new_rows_label = "new-after-post-reset-snapshot"
+    if split_cache_reset.get("post_reset_snapshot_includes_qmd_replay_rows"):
+        split_new_rows_label += "(includes-qmd-replay-rows)"
+    lines.append(
+        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
+    )
+    split_cache_reset_typed = split_cache_reset.get("typed_plan_comparison") or {}
+    split_cache_reset_hyde = split_cache_reset_typed.get("hyde_query_previews") or {}
+    if split_cache_reset_hyde.get("left") or split_cache_reset_hyde.get("right"):
+        lines.append(
+            f"  split hyde previews: default={split_cache_reset_hyde.get('left') or '<none>'} | reset={split_cache_reset_hyde.get('right') or '<none>'}"
+        )
+    split_manifest_content_diff_paths = split_cache_reset.get("canonical_manifest_content_diff_paths") or []
+    if split_manifest_content_diff_paths:
+        lines.append(
+            f"  split manifest-content diff paths: {', '.join(split_manifest_content_diff_paths)}"
+        )
+
+    for run in cache_reset.get("maintained_runs") or []:
+        typed_plan = run.get("typed_plan_comparison") or {}
+        lines.append(
+            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
+        )
+        manifest_content_diff_paths = run.get("canonical_manifest_content_diff_paths") or []
+        if manifest_content_diff_paths:
+            lines.append(
+                f"  manifest-content diff paths: {', '.join(manifest_content_diff_paths)}"
+            )
+        hyde_previews = typed_plan.get("hyde_query_previews") or {}
+        if hyde_previews.get("left") or hyde_previews.get("right"):
+            lines.append(
+                f"  hyde previews: default={hyde_previews.get('left') or '<none>'} | reset={hyde_previews.get('right') or '<none>'}"
+            )
+
+    best = report["best_matches"]
+    exact = report.get("exact_matches") or {}
+    family = report.get("family_summary") or {}
+    order = best.get("order") or {}
+    signature = best.get("expansion_signature") or {}
+    typed_plan = best.get("typed_plan_signature") or {}
+    lines.append("")
+    lines.append(
+        f"best order match: {order.get('run_label', '<none>')} ({order.get('order_first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best expansion-signature match: {signature.get('run_label', '<none>')} ({signature.get('expansion_signature_first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best typed-plan-signature match: {typed_plan.get('run_label', '<none>')} ({typed_plan.get('typed_plan_signature_first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"exact order match present: {'yes' if exact.get('order') else 'no'}"
+    )
+    lines.append(
+        f"exact expansion-signature match present: {'yes' if exact.get('expansion_signature') else 'no'}"
+    )
+    lines.append(
+        f"exact typed-plan-signature match present: {'yes' if exact.get('typed_plan_signature') else 'no'}"
+    )
+
+    if not family.get("split_order_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle final qmd order is currently its own family, not an exact match for any maintained run."
+        )
+    if not family.get("split_expansion_signature_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
+        )
+    if not family.get("split_typed_plan_signature_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle cached typed-plan signature is currently its own family, not an exact match for any maintained run."
+        )
+
+    if order and signature and order.get("run_label") != signature.get("run_label"):
+        lines.append(
+            "cross-family note: the split bundle aligns with one maintained family on final order and a different family on expansion signature."
+        )
+    if order and typed_plan and order.get("run_label") != typed_plan.get("run_label"):
+        lines.append(
+            "typed-plan note: the split bundle aligns with one maintained family on final order and a different family on cached typed-plan signature."
+        )
+
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Compare maintained broader-expand probe artifacts against a split-harness bundle.")
+    parser.add_argument("maintained_report_dir", type=pathlib.Path)
+    parser.add_argument("split_bundle_dir", type=pathlib.Path)
+    parser.add_argument("--json", action="store_true", dest="json_output", help="emit JSON instead of the human summary")
+    parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
+    args = parser.parse_args()
+
+    report = build_report(args.maintained_report_dir, args.split_bundle_dir)
+    if args.write_json:
+        args.write_json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    if args.json_output:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    else:
+        print(render_human_report(report))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
