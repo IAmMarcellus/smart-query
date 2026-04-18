@@ -1,7 +1,8 @@
 use std::{
-    collections::BTreeSet,
-    fs,
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
     fs::OpenOptions,
+    io,
     path::{Path, PathBuf},
     process::Command,
     sync::{Mutex, MutexGuard, OnceLock},
@@ -9,7 +10,9 @@ use std::{
 };
 
 use fs2::FileExt;
+use rusqlite::{Connection, OpenFlags, types::ValueRef};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +95,14 @@ struct CommandCapture {
     raw_stderr: String,
 }
 
+#[derive(Debug, Clone)]
+struct QmdHarnessStateSnapshot {
+    summary: Value,
+    raw_config_text: Option<String>,
+    normalized_config_text: Option<String>,
+    sqlite_bytes: Option<Vec<u8>>,
+}
+
 struct HarnessWorkspace {
     dir: TempDir,
     collection_name: String,
@@ -137,6 +148,7 @@ impl HarnessWorkspace {
         fs::create_dir_all(qmd_env_root.join(".config")).map_err(|error| error.to_string())?;
         fs::create_dir_all(qmd_env_root.join(".local/share")).map_err(|error| error.to_string())?;
         fs::create_dir_all(qmd_env_root.join(".local/state")).map_err(|error| error.to_string())?;
+        prepare_isolated_qmd_cache(&qmd_env_root).map_err(|error| error.to_string())?;
         fs::create_dir_all(dir.path().join("state")).map_err(|error| error.to_string())?;
         fs::write(
             dir.path().join("state/collections.json"),
@@ -157,19 +169,93 @@ impl HarnessWorkspace {
         self.dir.path()
     }
 
-    fn configure_qmd_command<'a>(&self, command: &'a mut Command) -> &'a mut Command {
-        let cache_home = std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
-            .unwrap_or_else(|| self.qmd_env_root.join(".cache"));
+    fn qmd_cache_home(&self) -> PathBuf {
+        self.qmd_env_root.join(".cache")
+    }
 
+    fn configure_qmd_command<'a>(&self, command: &'a mut Command) -> &'a mut Command {
         command
             .env("HOME", &self.qmd_env_root)
             .env("XDG_CONFIG_HOME", self.qmd_env_root.join(".config"))
             .env("XDG_DATA_HOME", self.qmd_env_root.join(".local/share"))
             .env("XDG_STATE_HOME", self.qmd_env_root.join(".local/state"))
-            .env("XDG_CACHE_HOME", cache_home)
+            .env("XDG_CACHE_HOME", self.qmd_cache_home())
     }
+}
+
+fn prepare_isolated_qmd_cache(qmd_env_root: &Path) -> io::Result<()> {
+    let cache_root = qmd_env_root.join(".cache");
+    let qmd_cache_root = cache_root.join("qmd");
+    fs::create_dir_all(&qmd_cache_root)?;
+
+    if let Some(shared_models_dir) = shared_qmd_models_dir() {
+        link_or_copy_directory(&shared_models_dir, &qmd_cache_root.join("models"))?;
+    }
+
+    Ok(())
+}
+
+fn shared_qmd_models_dir() -> Option<PathBuf> {
+    env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
+        .map(|cache_root| cache_root.join("qmd/models"))
+        .filter(|path| path.exists())
+}
+
+fn link_or_copy_directory(source: &Path, destination: &Path) -> io::Result<()> {
+    if destination.exists() {
+        return Ok(());
+    }
+
+    match create_directory_symlink(source, destination) {
+        Ok(()) => Ok(()),
+        Err(_) => copy_directory_recursively(source, destination),
+    }
+}
+
+#[cfg(unix)]
+fn create_directory_symlink(source: &Path, destination: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(source, destination)
+}
+
+#[cfg(windows)]
+fn create_directory_symlink(source: &Path, destination: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_dir(source, destination)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn create_directory_symlink(_source: &Path, _destination: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "directory symlinks are unsupported on this platform",
+    ))
+}
+
+fn copy_directory_recursively(source: &Path, destination: &Path) -> io::Result<()> {
+    fs::create_dir_all(destination)?;
+
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let source_path = entry.path();
+        let destination_path = destination.join(entry.file_name());
+        let file_type = entry.file_type()?;
+
+        if file_type.is_dir() {
+            copy_directory_recursively(&source_path, &destination_path)?;
+        } else if file_type.is_file() {
+            fs::copy(&source_path, &destination_path)?;
+        } else if file_type.is_symlink() {
+            let resolved_source = fs::canonicalize(&source_path)?;
+            if resolved_source.is_dir() {
+                copy_directory_recursively(&resolved_source, &destination_path)?;
+            } else {
+                fs::copy(&resolved_source, &destination_path)?;
+            }
+        }
+    }
+
+    Ok(())
 }
 
 impl SplitHarnessWorkspace {
@@ -208,6 +294,18 @@ impl Drop for HarnessWorkspace {
             .arg("cleanup")
             .output();
     }
+}
+
+#[test]
+fn qmd_harness_cache_home_stays_workspace_local() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+    assert_eq!(
+        harness.qmd_cache_home(),
+        harness.path().join("qmd-home/.cache")
+    );
+    assert!(harness.qmd_cache_home().starts_with(harness.path()));
+    assert!(harness.qmd_cache_home().join("qmd").exists());
+    Ok(())
 }
 
 #[test]
@@ -4298,6 +4396,53 @@ fn query_typed_multi_term_broader_query_shaped_revealed_importance_replay_matche
 }
 
 #[test]
+fn query_typed_multi_term_broader_query_shaped_revealed_query_family_matches_live_qmd_order()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let hybrid_query = "lex: definition of retrieval\nlex: importance of retrieval\nvec: definition of retrieval in research contexts\nvec: importance of retrieval for scientific understanding";
+    let smart_hybrid_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_hybrid_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_hybrid_output)?,
+        parse_qmd_search_hits_in_order(&qmd_hybrid_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_hybrid_output)?,
+        parse_qmd_search_scores(&qmd_hybrid_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 #[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {
@@ -4311,6 +4456,8 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
     let harness =
         SplitHarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
     prepare_split_query_expand_harnesses(&harness)?;
+    let qmd_pre_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-embed-before-query")?;
 
     let query = "expand: retrieval";
     let smart_query_output = run_smart_query_capture(
@@ -4336,6 +4483,7 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
     let replay_debug_context = render_broader_expand_replay_debug_context(
         "broader standalone expand default",
         &harness,
+        &qmd_pre_query_state,
         query,
         &["--json"],
         &smart_query_output,
@@ -4366,6 +4514,8 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
     let harness =
         SplitHarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
     prepare_split_query_expand_harnesses(&harness)?;
+    let qmd_pre_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-embed-before-query")?;
 
     let query = "expand: retrieval";
     let smart_query_output = run_smart_query_capture(
@@ -4395,6 +4545,7 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
     let replay_debug_context = render_broader_expand_replay_debug_context(
         "broader standalone expand candidate-limit",
         &harness,
+        &qmd_pre_query_state,
         query,
         &["--candidate-limit", "2", "--json"],
         &smart_query_output,
@@ -4425,6 +4576,8 @@ fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_
     let harness =
         SplitHarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
     prepare_split_query_expand_harnesses(&harness)?;
+    let qmd_pre_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-embed-before-query")?;
 
     let query = "expand: retrieval";
     let smart_query_output = run_smart_query_capture(
@@ -4452,6 +4605,7 @@ fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_
     let replay_debug_context = render_broader_expand_replay_debug_context(
         "broader standalone expand no-rerank",
         &harness,
+        &qmd_pre_query_state,
         query,
         &["--no-rerank", "--json"],
         &smart_query_output,
@@ -11774,9 +11928,494 @@ fn render_capture_debug_context(
     )
 }
 
+fn summarize_harness_workspace(harness: &HarnessWorkspace) -> Value {
+    json!({
+        "workspace_root": harness.path().display().to_string(),
+        "workspace_root_normalized": normalize_harness_path_text(harness.path(), harness),
+        "collection_name": harness.collection_name.clone(),
+        "collection_uri_prefix": format!("qmd://{}", harness.collection_name),
+        "qmd_env": {
+            "home": harness.qmd_env_root.display().to_string(),
+            "home_normalized": normalize_harness_path_text(&harness.qmd_env_root, harness),
+            "xdg_config_home": harness.qmd_env_root.join(".config").display().to_string(),
+            "xdg_cache_home": harness.qmd_cache_home().display().to_string(),
+            "xdg_data_home": harness.qmd_env_root.join(".local/share").display().to_string(),
+            "xdg_state_home": harness.qmd_env_root.join(".local/state").display().to_string(),
+        },
+    })
+}
+
+fn write_qmd_state_snapshot_artifact(
+    artifact_dir: &Path,
+    name: &str,
+    snapshot: &QmdHarnessStateSnapshot,
+) -> Result<(), String> {
+    let snapshot_dir = artifact_dir.join(name);
+    fs::create_dir_all(&snapshot_dir).map_err(|error| error.to_string())?;
+
+    fs::write(
+        snapshot_dir.join("summary.json"),
+        serde_json::to_string_pretty(&snapshot.summary).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+
+    if let Some(raw_config_text) = &snapshot.raw_config_text {
+        fs::write(snapshot_dir.join("index.raw.yml"), raw_config_text)
+            .map_err(|error| error.to_string())?;
+    }
+
+    if let Some(normalized_config_text) = &snapshot.normalized_config_text {
+        fs::write(
+            snapshot_dir.join("index.normalized.yml"),
+            normalized_config_text,
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
+    if let Some(sqlite_bytes) = &snapshot.sqlite_bytes {
+        fs::write(snapshot_dir.join("index.sqlite"), sqlite_bytes)
+            .map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
+
+fn capture_qmd_harness_state_snapshot(
+    harness: &HarnessWorkspace,
+    phase: &str,
+) -> Result<QmdHarnessStateSnapshot, String> {
+    let config_path = harness.qmd_env_root.join(".config/qmd/index.yml");
+    let sqlite_path = harness.qmd_cache_home().join("qmd/index.sqlite");
+    let qmd_home_manifest = collect_qmd_home_manifest(&harness.qmd_env_root, harness)?;
+    let models_summary =
+        summarize_models_path(&harness.qmd_cache_home().join("qmd/models"), harness)?;
+
+    let raw_config_text = fs::read_to_string(&config_path).ok();
+    let normalized_config_text = raw_config_text
+        .as_ref()
+        .map(|text| normalize_harness_text(text, harness));
+    let raw_config_digest = raw_config_text
+        .as_ref()
+        .map(|text| sha256_hex(text.as_bytes()));
+    let normalized_config_digest = normalized_config_text
+        .as_ref()
+        .map(|text| sha256_hex(text.as_bytes()));
+    let sqlite_bytes = fs::read(&sqlite_path).ok();
+    let sqlite_digest = sqlite_bytes.as_ref().map(|bytes| sha256_hex(bytes));
+    let sqlite_size_bytes = sqlite_bytes.as_ref().map(Vec::len);
+    let (sqlite_summary, store_config_hash) = capture_qmd_sqlite_summary(&sqlite_path, harness)?;
+    let store_config_hash_match = match store_config_hash.as_deref() {
+        Some(hash) if raw_config_digest.as_deref() == Some(hash) => Some("raw".to_owned()),
+        Some(hash) if normalized_config_digest.as_deref() == Some(hash) => {
+            Some("normalized".to_owned())
+        }
+        Some(_) => Some("other".to_owned()),
+        None => None,
+    };
+
+    let summary = json!({
+        "phase": phase,
+        "workspace": summarize_harness_workspace(harness),
+        "paths": {
+            "config_path": config_path.display().to_string(),
+            "config_path_normalized": normalize_harness_path_text(&config_path, harness),
+            "sqlite_path": sqlite_path.display().to_string(),
+            "sqlite_path_normalized": normalize_harness_path_text(&sqlite_path, harness),
+        },
+        "config": {
+            "exists": raw_config_text.is_some(),
+            "raw_digest": raw_config_digest,
+            "normalized_digest": normalized_config_digest,
+        },
+        "sqlite": {
+            "exists": sqlite_bytes.is_some(),
+            "size_bytes": sqlite_size_bytes,
+            "digest": sqlite_digest,
+            "store_config_hash": store_config_hash,
+            "store_config_hash_match": store_config_hash_match,
+            "summary": sqlite_summary,
+        },
+        "models": models_summary,
+        "qmd_home_manifest": qmd_home_manifest,
+    });
+
+    Ok(QmdHarnessStateSnapshot {
+        summary,
+        raw_config_text,
+        normalized_config_text,
+        sqlite_bytes,
+    })
+}
+
+fn capture_qmd_sqlite_summary(
+    sqlite_path: &Path,
+    harness: &HarnessWorkspace,
+) -> Result<(Value, Option<String>), String> {
+    if !sqlite_path.exists() {
+        return Ok((
+            json!({"tables": [], "row_counts": {}, "store_config": [], "store_collections": [], "llm_cache": []}),
+            None,
+        ));
+    }
+
+    let connection =
+        match Connection::open_with_flags(sqlite_path, OpenFlags::SQLITE_OPEN_READ_ONLY) {
+            Ok(connection) => connection,
+            Err(error) => {
+                return Ok((
+                    json!({
+                        "open_error": error.to_string(),
+                    }),
+                    None,
+                ));
+            }
+        };
+    let table_names = {
+        let mut statement = match connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        {
+            Ok(statement) => statement,
+            Err(error) => {
+                return Ok((
+                    json!({
+                        "query_error": error.to_string(),
+                    }),
+                    None,
+                ));
+            }
+        };
+        let rows = match statement.query_map([], |row| row.get::<_, String>(0)) {
+            Ok(rows) => rows,
+            Err(error) => {
+                return Ok((
+                    json!({
+                        "query_error": error.to_string(),
+                    }),
+                    None,
+                ));
+            }
+        };
+        let mut names = Vec::new();
+        for row in rows {
+            match row {
+                Ok(name) => names.push(name),
+                Err(error) => {
+                    return Ok((
+                        json!({
+                            "query_error": error.to_string(),
+                        }),
+                        None,
+                    ));
+                }
+            }
+        }
+        names
+    };
+
+    let mut row_counts = BTreeMap::new();
+    for table_name in &table_names {
+        let query = format!(
+            "SELECT COUNT(*) FROM \"{}\"",
+            table_name.replace('"', "\"\"")
+        );
+        let count = match connection.query_row(&query, [], |row| row.get::<_, i64>(0)) {
+            Ok(count) => count,
+            Err(error) => {
+                return Ok((
+                    json!({
+                        "query_error": error.to_string(),
+                        "tables": table_names,
+                        "row_counts": row_counts,
+                    }),
+                    None,
+                ));
+            }
+        };
+        row_counts.insert(table_name.clone(), count);
+    }
+
+    let store_config_rows = match query_sqlite_table_rows(&connection, "store_config", harness) {
+        Ok(rows) => rows,
+        Err(error) => {
+            return Ok((
+                json!({
+                    "query_error": error,
+                    "tables": table_names,
+                    "row_counts": row_counts,
+                }),
+                None,
+            ));
+        }
+    };
+    let store_collections_rows =
+        match query_sqlite_table_rows(&connection, "store_collections", harness) {
+            Ok(rows) => rows,
+            Err(error) => {
+                return Ok((
+                    json!({
+                        "query_error": error,
+                        "tables": table_names,
+                        "row_counts": row_counts,
+                        "store_config": store_config_rows,
+                    }),
+                    None,
+                ));
+            }
+        };
+    let llm_cache_rows = match query_sqlite_table_rows(&connection, "llm_cache", harness) {
+        Ok(rows) => rows,
+        Err(error) => {
+            return Ok((
+                json!({
+                    "query_error": error,
+                    "tables": table_names,
+                    "row_counts": row_counts,
+                    "store_config": store_config_rows,
+                    "store_collections": store_collections_rows,
+                }),
+                None,
+            ));
+        }
+    };
+    let store_config_hash = extract_store_config_hash(&store_config_rows);
+
+    Ok((
+        json!({
+            "tables": table_names,
+            "row_counts": row_counts,
+            "store_config": store_config_rows,
+            "store_collections": store_collections_rows,
+            "llm_cache": llm_cache_rows,
+        }),
+        store_config_hash,
+    ))
+}
+
+fn query_sqlite_table_rows(
+    connection: &Connection,
+    table_name: &str,
+    harness: &HarnessWorkspace,
+) -> Result<Vec<Value>, String> {
+    let table_exists = connection
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [table_name],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|error| error.to_string())?
+        > 0;
+    if !table_exists {
+        return Ok(Vec::new());
+    }
+
+    let query = format!(
+        "SELECT rowid, * FROM \"{}\" ORDER BY rowid",
+        table_name.replace('"', "\"\"")
+    );
+    let mut statement = connection
+        .prepare(&query)
+        .map_err(|error| error.to_string())?;
+    let column_names = statement
+        .column_names()
+        .into_iter()
+        .map(ToOwned::to_owned)
+        .collect::<Vec<_>>();
+    let mut rows = statement.query([]).map_err(|error| error.to_string())?;
+    let mut values = Vec::new();
+    while let Some(row) = rows.next().map_err(|error| error.to_string())? {
+        let mut object = serde_json::Map::new();
+        for (index, column_name) in column_names.iter().enumerate() {
+            let value = row.get_ref(index).map_err(|error| error.to_string())?;
+            object.insert(column_name.clone(), rusqlite_value_to_json(value, harness));
+        }
+        values.push(Value::Object(object));
+    }
+    Ok(values)
+}
+
+fn extract_store_config_hash(rows: &[Value]) -> Option<String> {
+    rows.iter().find_map(|row| {
+        let object = row.as_object()?;
+        match (object.get("key"), object.get("value")) {
+            (Some(Value::String(key)), Some(Value::String(value))) if key == "config_hash" => {
+                Some(value.clone())
+            }
+            _ => None,
+        }
+    })
+}
+
+fn collect_qmd_home_manifest(
+    root: &Path,
+    harness: &HarnessWorkspace,
+) -> Result<Vec<Value>, String> {
+    let mut entries = Vec::new();
+    collect_qmd_home_manifest_entries(root, root, harness, &mut entries)?;
+    Ok(entries)
+}
+
+fn collect_qmd_home_manifest_entries(
+    root: &Path,
+    current: &Path,
+    harness: &HarnessWorkspace,
+    entries: &mut Vec<Value>,
+) -> Result<(), String> {
+    let mut children = fs::read_dir(current)
+        .map_err(|error| error.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    children.sort_by_key(|entry| entry.file_name());
+
+    for child in children {
+        let path = child.path();
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+        let file_type = metadata.file_type();
+
+        let mut entry = serde_json::Map::new();
+        entry.insert("path".to_owned(), json!(relative));
+        entry.insert(
+            "path_normalized".to_owned(),
+            json!(normalize_harness_path_text(&path, harness)),
+        );
+        entry.insert("size_bytes".to_owned(), json!(metadata.len()));
+
+        if file_type.is_symlink() {
+            entry.insert("kind".to_owned(), json!("symlink"));
+            let target = fs::read_link(&path).map_err(|error| error.to_string())?;
+            entry.insert("target".to_owned(), json!(target.display().to_string()));
+            entry.insert(
+                "target_normalized".to_owned(),
+                json!(normalize_harness_path_text(&target, harness)),
+            );
+            entries.push(Value::Object(entry));
+            continue;
+        }
+
+        if file_type.is_dir() {
+            entry.insert("kind".to_owned(), json!("dir"));
+            entries.push(Value::Object(entry));
+            if relative == ".cache/qmd/models" {
+                continue;
+            }
+            collect_qmd_home_manifest_entries(root, &path, harness, entries)?;
+            continue;
+        }
+
+        entry.insert("kind".to_owned(), json!("file"));
+        entry.insert(
+            "sha256".to_owned(),
+            json!(sha256_hex(
+                &fs::read(&path).map_err(|error| error.to_string())?
+            )),
+        );
+        entries.push(Value::Object(entry));
+    }
+
+    Ok(())
+}
+
+fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Value, String> {
+    if !path.exists() {
+        return Ok(json!({"exists": false}));
+    }
+
+    let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+    if metadata.file_type().is_symlink() {
+        let target = fs::read_link(path).map_err(|error| error.to_string())?;
+        return Ok(json!({
+            "exists": true,
+            "kind": "symlink",
+            "path": path.display().to_string(),
+            "path_normalized": normalize_harness_path_text(path, harness),
+            "target": target.display().to_string(),
+            "target_normalized": normalize_harness_path_text(&target, harness),
+        }));
+    }
+
+    if metadata.file_type().is_dir() {
+        let mut entries = fs::read_dir(path)
+            .map_err(|error| error.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| error.to_string())?;
+        entries.sort_by_key(|entry| entry.file_name());
+        return Ok(json!({
+            "exists": true,
+            "kind": "dir",
+            "path": path.display().to_string(),
+            "path_normalized": normalize_harness_path_text(path, harness),
+            "entries": entries.into_iter().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>(),
+        }));
+    }
+
+    Ok(json!({
+        "exists": true,
+        "kind": "file",
+        "path": path.display().to_string(),
+        "path_normalized": normalize_harness_path_text(path, harness),
+        "size_bytes": metadata.len(),
+    }))
+}
+
+fn rusqlite_value_to_json(value: ValueRef<'_>, harness: &HarnessWorkspace) -> Value {
+    match value {
+        ValueRef::Null => Value::Null,
+        ValueRef::Integer(value) => json!(value),
+        ValueRef::Real(value) => json!(value),
+        ValueRef::Text(value) => {
+            json!(normalize_harness_text(
+                &String::from_utf8_lossy(value),
+                harness
+            ))
+        }
+        ValueRef::Blob(value) => json!({
+            "blob_len": value.len(),
+            "sha256": sha256_hex(value),
+        }),
+    }
+}
+
+fn normalize_harness_path_text(path: &Path, harness: &HarnessWorkspace) -> String {
+    normalize_harness_text(&path.display().to_string(), harness)
+}
+
+fn normalize_harness_text(input: &str, harness: &HarnessWorkspace) -> String {
+    let mut normalized = input.to_owned();
+    let replacements = [
+        (
+            harness.qmd_env_root.display().to_string(),
+            "<qmd-home>".to_owned(),
+        ),
+        (
+            harness.path().display().to_string(),
+            "<workspace-root>".to_owned(),
+        ),
+        (harness.collection_name.clone(), "<collection>".to_owned()),
+    ];
+
+    for (from, to) in replacements {
+        if !from.is_empty() {
+            normalized = normalized.replace(&from, &to);
+        }
+    }
+
+    normalized
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    format!("{:x}", hasher.finalize())
+}
+
 fn render_broader_expand_replay_debug_context(
     label: &str,
     harness: &SplitHarnessWorkspace,
+    qmd_pre_query_state: &QmdHarnessStateSnapshot,
     query: &str,
     mode_args: &[&str],
     smart_query: &CommandCapture,
@@ -11805,12 +12444,18 @@ fn render_broader_expand_replay_debug_context(
     ];
     qmd_replay_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
 
+    let qmd_after_default_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-default-query")?;
+
     let smart_query_replay =
         run_smart_query_capture_owned(harness.smart_query.path(), &smart_query_replay_args)?;
     let qmd_replay = run_qmd_capture_harness_owned(&harness.qmd, &qmd_replay_args)?;
 
     let artifact_dir = write_query_expand_side_by_side_artifact_bundle(
         label,
+        harness,
+        qmd_pre_query_state,
+        &qmd_after_default_query_state,
         query,
         &replay_query,
         smart_query,
@@ -11877,6 +12522,9 @@ fn build_revealed_typed_replay_query_from_qmd_capture(qmd: &CommandCapture) -> O
 
 fn write_query_expand_side_by_side_artifact_bundle(
     label: &str,
+    harness: &SplitHarnessWorkspace,
+    qmd_pre_query_state: &QmdHarnessStateSnapshot,
+    qmd_after_default_query_state: &QmdHarnessStateSnapshot,
     query: &str,
     replay_query: &str,
     smart_query: &CommandCapture,
@@ -11901,15 +12549,43 @@ fn write_query_expand_side_by_side_artifact_bundle(
     )
     .map_err(|error| error.to_string())?;
 
+    fs::write(
+        artifact_dir.join("harness.json"),
+        serde_json::to_string_pretty(&json!({
+            "smart_query": summarize_harness_workspace(&harness.smart_query),
+            "qmd": summarize_harness_workspace(&harness.qmd),
+        }))
+        .map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+
     write_command_capture_artifact(&artifact_dir, "smart-query", smart_query)?;
     write_command_capture_artifact(&artifact_dir, "qmd", qmd)?;
     write_command_capture_artifact(&artifact_dir, "smart-query-replay", smart_query_replay)?;
     write_command_capture_artifact(&artifact_dir, "qmd-replay", qmd_replay)?;
+    write_qmd_state_snapshot_artifact(
+        &artifact_dir,
+        "qmd-state-after-embed-before-query",
+        qmd_pre_query_state,
+    )?;
+    write_qmd_state_snapshot_artifact(
+        &artifact_dir,
+        "qmd-state-after-default-query",
+        qmd_after_default_query_state,
+    )?;
 
     let summary = json!({
         "label": label,
         "query": query,
         "revealed_typed_query": replay_query,
+        "harness": {
+            "smart_query": summarize_harness_workspace(&harness.smart_query),
+            "qmd": summarize_harness_workspace(&harness.qmd),
+        },
+        "qmd_state_snapshots": {
+            "after_embed_before_query": qmd_pre_query_state.summary.clone(),
+            "after_default_query": qmd_after_default_query_state.summary.clone(),
+        },
         "qmd_structured_query_count": parse_qmd_structured_query_count(&qmd.raw_stderr)
             .or_else(|| parse_qmd_structured_query_count(&qmd.raw_stdout)),
         "qmd_expansion_prelude": parse_qmd_expansion_prelude(&qmd.raw_stderr),
