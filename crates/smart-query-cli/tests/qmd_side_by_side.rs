@@ -12053,7 +12053,15 @@ fn capture_qmd_sqlite_summary(
 ) -> Result<(Value, Option<String>), String> {
     if !sqlite_path.exists() {
         return Ok((
-            json!({"tables": [], "row_counts": {}, "store_config": [], "store_collections": [], "llm_cache": []}),
+            json!({
+                "tables": [],
+                "row_counts": {},
+                "row_count_errors": {},
+                "store_config": [],
+                "store_collections": [],
+                "llm_cache": [],
+                "table_row_errors": {},
+            }),
             None,
         ));
     }
@@ -12113,82 +12121,76 @@ fn capture_qmd_sqlite_summary(
     };
 
     let mut row_counts = BTreeMap::new();
+    let mut row_count_errors = BTreeMap::new();
     for table_name in &table_names {
-        let query = format!(
-            "SELECT COUNT(*) FROM \"{}\"",
-            table_name.replace('"', "\"\"")
-        );
-        let count = match connection.query_row(&query, [], |row| row.get::<_, i64>(0)) {
-            Ok(count) => count,
-            Err(error) => {
-                return Ok((
-                    json!({
-                        "query_error": error.to_string(),
-                        "tables": table_names,
-                        "row_counts": row_counts,
-                    }),
-                    None,
-                ));
+        match count_sqlite_table_rows(&connection, table_name) {
+            Ok(count) => {
+                row_counts.insert(table_name.clone(), count);
             }
-        };
-        row_counts.insert(table_name.clone(), count);
+            Err(error) => {
+                row_count_errors.insert(table_name.clone(), error);
+            }
+        }
     }
 
-    let store_config_rows = match query_sqlite_table_rows(&connection, "store_config", harness) {
-        Ok(rows) => rows,
-        Err(error) => {
-            return Ok((
-                json!({
-                    "query_error": error,
-                    "tables": table_names,
-                    "row_counts": row_counts,
-                }),
-                None,
-            ));
-        }
-    };
-    let store_collections_rows =
-        match query_sqlite_table_rows(&connection, "store_collections", harness) {
-            Ok(rows) => rows,
-            Err(error) => {
-                return Ok((
-                    json!({
-                        "query_error": error,
-                        "tables": table_names,
-                        "row_counts": row_counts,
-                        "store_config": store_config_rows,
-                    }),
-                    None,
-                ));
-            }
-        };
-    let llm_cache_rows = match query_sqlite_table_rows(&connection, "llm_cache", harness) {
-        Ok(rows) => rows,
-        Err(error) => {
-            return Ok((
-                json!({
-                    "query_error": error,
-                    "tables": table_names,
-                    "row_counts": row_counts,
-                    "store_config": store_config_rows,
-                    "store_collections": store_collections_rows,
-                }),
-                None,
-            ));
-        }
-    };
+    let mut table_row_errors = BTreeMap::new();
+    let store_config_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "store_config",
+        harness,
+        &mut table_row_errors,
+    );
+    let store_collections_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "store_collections",
+        harness,
+        &mut table_row_errors,
+    );
+    let llm_cache_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "llm_cache",
+        harness,
+        &mut table_row_errors,
+    );
     let store_config_hash = extract_store_config_hash(&store_config_rows);
 
     Ok((
         json!({
             "tables": table_names,
             "row_counts": row_counts,
+            "row_count_errors": row_count_errors,
             "store_config": store_config_rows,
             "store_collections": store_collections_rows,
             "llm_cache": llm_cache_rows,
+            "table_row_errors": table_row_errors,
         }),
         store_config_hash,
     ))
+}
+
+fn count_sqlite_table_rows(connection: &Connection, table_name: &str) -> Result<i64, String> {
+    let query = format!(
+        "SELECT COUNT(*) FROM \"{}\"",
+        table_name.replace('"', "\"\"")
+    );
+    connection
+        .query_row(&query, [], |row| row.get::<_, i64>(0))
+        .map_err(|error| error.to_string())
+}
+
+fn query_sqlite_table_rows_with_error_capture(
+    connection: &Connection,
+    table_name: &str,
+    harness: &HarnessWorkspace,
+    table_row_errors: &mut BTreeMap<String, String>,
+) -> Vec<Value> {
+    match query_sqlite_table_rows(connection, table_name, harness) {
+        Ok(rows) => rows,
+        Err(error) => {
+            table_row_errors.insert(table_name.to_owned(), error);
+            Vec::new()
+        }
+    }
 }
 
 fn query_sqlite_table_rows(
