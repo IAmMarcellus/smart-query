@@ -17,6 +17,14 @@ SMART_QUERY_BIN="$ROOT/target/debug/smart-query"
 QUERY="expand: retrieval"
 SMART_QUERY_RUNS_ROOT="$(mktemp -d)"
 QMD_RUNS_ROOT="$(mktemp -d)"
+ORIGINAL_HOME="${HOME:-}"
+ORIGINAL_XDG_CACHE_HOME="${XDG_CACHE_HOME:-}"
+SHARED_QMD_MODELS_DIR=""
+if [ -n "$ORIGINAL_XDG_CACHE_HOME" ] && [ -d "$ORIGINAL_XDG_CACHE_HOME/qmd/models" ]; then
+  SHARED_QMD_MODELS_DIR="$ORIGINAL_XDG_CACHE_HOME/qmd/models"
+elif [ -n "$ORIGINAL_HOME" ] && [ -d "$ORIGINAL_HOME/.cache/qmd/models" ]; then
+  SHARED_QMD_MODELS_DIR="$ORIGINAL_HOME/.cache/qmd/models"
+fi
 REPORT_PARENT="${QUERY_EXPAND_BROADER_REPORT_PARENT:-$ROOT/target/probe-artifacts/query-expand-broader}"
 REPORT_TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REPORT_DIR="${QUERY_EXPAND_BROADER_REPORT_DIR:-$REPORT_PARENT/$REPORT_TIMESTAMP-$$}"
@@ -44,8 +52,8 @@ cleanup() {
       collection_name="$(basename "$run_dir")"
       (
         cd "$run_dir" >/dev/null 2>&1 || exit 0
-        qmd collection remove "$collection_name" >/dev/null 2>&1 || true
-        qmd cleanup >/dev/null 2>&1 || true
+        run_qmd_isolated "$run_dir" qmd collection remove "$collection_name" >/dev/null 2>&1 || true
+        run_qmd_isolated "$run_dir" qmd cleanup >/dev/null 2>&1 || true
       )
     done
   fi
@@ -53,6 +61,520 @@ cleanup() {
   rm -rf "$SMART_QUERY_RUNS_ROOT" "$QMD_RUNS_ROOT"
 }
 trap cleanup EXIT
+
+ensure_qmd_env_dir() {
+  local run_dir="$1"
+  local cache_home="$run_dir/qmd-home/.cache"
+  local qmd_cache_dir="$cache_home/qmd"
+  local local_models_dir="$qmd_cache_dir/models"
+
+  mkdir -p \
+    "$run_dir/qmd-home/.config" \
+    "$run_dir/qmd-home/.local/share" \
+    "$run_dir/qmd-home/.local/state" \
+    "$qmd_cache_dir"
+
+  if [ -n "$SHARED_QMD_MODELS_DIR" ] && [ ! -e "$local_models_dir" ]; then
+    ln -s "$SHARED_QMD_MODELS_DIR" "$local_models_dir" 2>/dev/null || cp -R "$SHARED_QMD_MODELS_DIR" "$local_models_dir"
+  fi
+}
+
+run_qmd_isolated() {
+  local run_dir="$1"
+  local cache_home="$run_dir/qmd-home/.cache"
+  shift
+  ensure_qmd_env_dir "$run_dir"
+  HOME="$run_dir/qmd-home" \
+  XDG_CONFIG_HOME="$run_dir/qmd-home/.config" \
+  XDG_DATA_HOME="$run_dir/qmd-home/.local/share" \
+  XDG_STATE_HOME="$run_dir/qmd-home/.local/state" \
+  XDG_CACHE_HOME="$cache_home" \
+    "$@"
+}
+
+capture_qmd_state_snapshot() {
+  local phase="$1"
+  local run_label="$2"
+  local workdir="$3"
+  local collection_name="$4"
+  local snapshot_dir="$REPORT_DIR/qmd-state/$phase/$run_label"
+
+  mkdir -p "$snapshot_dir"
+
+  python3 - "$phase" "$run_label" "$workdir" "$collection_name" "$snapshot_dir" <<'PY' >> "$REPORT_JSONL"
+import hashlib
+import json
+import os
+import pathlib
+import sqlite3
+import sys
+
+phase, run_label, workdir, collection_name, snapshot_dir = sys.argv[1:6]
+qmd_home = pathlib.Path(workdir) / "qmd-home"
+config_path = qmd_home / ".config/qmd/index.yml"
+cache_root = qmd_home / ".cache/qmd"
+index_path = cache_root / "index.sqlite"
+models_path = cache_root / "models"
+
+
+def normalize_text(text: str) -> str:
+    return text.replace(workdir, "<workdir>").replace(collection_name, "<collection>")
+
+
+def digest_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def digest_bytes(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
+
+
+def normalize_expansion_step(step: str):
+    lower = step.lower().strip()
+    prefix, sep, body = lower.partition(":")
+    if not sep:
+        return lower
+
+    tokens = set(__import__("re").findall(r"[a-z0-9]+", body))
+    markers = []
+    if "definition" in tokens:
+        markers.append("definition")
+    if "importance" in tokens:
+        markers.append("importance")
+    if "retrieval" in tokens:
+        markers.append("retrieval")
+    if "research" in tokens:
+        markers.append("research")
+    if "context" in tokens or "contexts" in tokens:
+        markers.append("contexts")
+    if "data" in tokens or "processing" in tokens:
+        markers.append("data")
+    if "application" in tokens or "applications" in tokens:
+        markers.append("applications")
+    if "significance" in tokens:
+        markers.append("significance")
+    if "effective" in tokens or "efficient" in tokens or "efficiency" in tokens:
+        markers.append("efficiency")
+    if "development" in tokens or "modern" in tokens:
+        markers.append("development")
+    if "future" in tokens or "ethical" in tokens or "debates" in tokens or "topic" in tokens:
+        markers.append("speculative")
+    if "understanding" in tokens:
+        markers.append("understanding")
+    if "retrieving" in tokens:
+        markers.append("retrieving")
+
+    if not markers:
+        markers.append("other")
+
+    return f"{prefix}:{'+'.join(markers)}"
+
+
+def normalize_expansion_signature(prelude):
+    if not prelude:
+        return []
+    return [normalize_expansion_step(step) for step in prelude]
+
+
+def preview_text(text: str, limit: int = 240) -> str:
+    compact = " ".join(text.split())
+    if len(compact) <= limit:
+        return compact
+    return compact[: limit - 3] + "..."
+
+
+def summarize_llm_result(value):
+    if isinstance(value, dict) and "bytes_sha256" in value:
+        return {
+            "kind": "bytes",
+            "bytes_sha256": value["bytes_sha256"],
+            "size": value["size"],
+        }
+
+    if not isinstance(value, str):
+        return {
+            "kind": "other",
+            "value": value,
+        }
+
+    result_text = value
+    result_sha256 = digest_text(result_text)
+
+    try:
+        parsed = json.loads(result_text)
+    except json.JSONDecodeError:
+        parsed = None
+
+    if isinstance(parsed, list):
+        query_plan = []
+        for item in parsed:
+            if not isinstance(item, dict):
+                query_plan = []
+                break
+            kind = item.get("type")
+            query = item.get("query")
+            if not isinstance(kind, str) or not isinstance(query, str):
+                query_plan = []
+                break
+            query_plan.append(f"{kind}: {query}")
+
+        if query_plan:
+            return {
+                "kind": "typed-query-plan",
+                "result_sha256": result_sha256,
+                "query_plan": query_plan,
+                "query_signature": normalize_expansion_signature(query_plan),
+                "preview": preview_text(" | ".join(query_plan)),
+            }
+
+        return {
+            "kind": "json",
+            "result_sha256": result_sha256,
+            "preview": preview_text(result_text),
+        }
+
+    try:
+        numeric_value = float(result_text)
+    except ValueError:
+        numeric_value = None
+
+    if numeric_value is not None:
+        return {
+            "kind": "numeric-text",
+            "result_sha256": result_sha256,
+            "numeric_value": numeric_value,
+            "preview": result_text,
+        }
+
+    return {
+        "kind": "text",
+        "result_sha256": result_sha256,
+        "preview": preview_text(result_text),
+    }
+
+
+def models_summary(path: pathlib.Path):
+    if not path.exists() and not path.is_symlink():
+        return {
+            "mode": "missing",
+            "target": None,
+            "entries": [],
+        }
+
+    if path.is_symlink():
+        target = os.readlink(path)
+        entries = []
+        resolved = path.resolve()
+        if resolved.exists() and resolved.is_dir():
+            entries = sorted(item.name for item in resolved.iterdir())
+        return {
+            "mode": "symlink",
+            "target": normalize_text(target),
+            "entries": entries,
+        }
+
+    if path.is_dir():
+        return {
+            "mode": "directory",
+            "target": None,
+            "entries": sorted(item.name for item in path.iterdir()),
+        }
+
+    return {
+        "mode": "other",
+        "target": None,
+        "entries": [],
+    }
+
+
+def manifest_entries(root: pathlib.Path):
+    manifest = []
+    for current_root, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        dirs.sort()
+        files.sort()
+        root_path = pathlib.Path(current_root)
+
+        pruned_dirs = []
+        for dirname in dirs:
+            full_path = root_path / dirname
+            rel = full_path.relative_to(root).as_posix()
+            if rel == ".cache/qmd/models":
+                if full_path.is_symlink():
+                    manifest.append({
+                        "path": rel,
+                        "type": "symlink",
+                        "target": normalize_text(os.readlink(full_path)),
+                    })
+                else:
+                    manifest.append({
+                        "path": rel,
+                        "type": "dir",
+                    })
+                continue
+
+            if full_path.is_symlink():
+                manifest.append({
+                    "path": rel,
+                    "type": "symlink",
+                    "target": normalize_text(os.readlink(full_path)),
+                })
+                continue
+
+            manifest.append({
+                "path": rel,
+                "type": "dir",
+            })
+            pruned_dirs.append(dirname)
+
+        dirs[:] = pruned_dirs
+
+        for filename in files:
+            full_path = root_path / filename
+            rel = full_path.relative_to(root).as_posix()
+            if full_path.is_symlink():
+                manifest.append({
+                    "path": rel,
+                    "type": "symlink",
+                    "target": normalize_text(os.readlink(full_path)),
+                })
+                continue
+
+            entry = {
+                "path": rel,
+                "type": "file",
+                "size": full_path.stat().st_size,
+            }
+            if full_path.suffix in {".json", ".jsonl", ".txt", ".yml", ".yaml"}:
+                try:
+                    text = normalize_text(full_path.read_text(encoding="utf-8"))
+                    entry["sha256"] = digest_text(text)
+                except UnicodeDecodeError:
+                    entry["sha256"] = digest_bytes(full_path.read_bytes())
+            manifest.append(entry)
+
+    manifest.sort(key=lambda item: (item["path"], item["type"]))
+    return manifest
+
+
+def sqlite_summary(path: pathlib.Path):
+    if not path.exists():
+        return {
+            "exists": False,
+            "size": None,
+            "tables": [],
+            "row_counts": {},
+            "row_count_errors": {},
+            "page_count": None,
+            "page_size": None,
+        }
+
+    summary = {
+        "exists": True,
+        "size": path.stat().st_size,
+        "tables": [],
+        "row_counts": {},
+        "row_count_errors": {},
+        "page_count": None,
+        "page_size": None,
+    }
+
+    connection = sqlite3.connect(path)
+    try:
+        def extract_table_rows(table_name: str):
+            columns = [
+                row[1]
+                for row in connection.execute(
+                    f'PRAGMA table_info("{table_name}")'
+                )
+            ]
+            rows = []
+            quoted = '"' + table_name.replace('"', '""') + '"'
+            for row in connection.execute(f"SELECT * FROM {quoted} ORDER BY rowid"):
+                normalized = {}
+                for column, value in zip(columns, row):
+                    if isinstance(value, str):
+                        normalized[column] = normalize_text(value)
+                    elif isinstance(value, bytes):
+                        normalized[column] = {
+                            "bytes_sha256": digest_bytes(value),
+                            "size": len(value),
+                        }
+                    else:
+                        normalized[column] = value
+                rows.append(normalized)
+            return columns, rows
+
+        def store_table_summary(table_name: str):
+            columns, rows = extract_table_rows(table_name)
+            row_digests = [
+                digest_text(json.dumps(row, sort_keys=True, ensure_ascii=False))
+                for row in rows
+            ]
+            return {
+                "columns": columns,
+                "rows": rows,
+                "row_digests": sorted(row_digests),
+                "signature": digest_text(
+                    json.dumps(sorted(row_digests), sort_keys=True, ensure_ascii=False)
+                ),
+            }
+
+        summary["page_count"] = connection.execute("PRAGMA page_count").fetchone()[0]
+        summary["page_size"] = connection.execute("PRAGMA page_size").fetchone()[0]
+        tables = [
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+            )
+        ]
+        summary["tables"] = tables
+        for table in (
+            "content",
+            "content_vectors",
+            "documents",
+            "documents_fts",
+            "llm_cache",
+            "store_collections",
+            "store_config",
+            "vectors_vec",
+            "vectors_vec_chunks",
+            "vectors_vec_info",
+            "vectors_vec_rowids",
+        ):
+            if table in tables:
+                quoted = '"' + table.replace('"', '""') + '"'
+                try:
+                    summary["row_counts"][table] = connection.execute(
+                        f"SELECT COUNT(*) FROM {quoted}"
+                    ).fetchone()[0]
+                except sqlite3.OperationalError as error:
+                    summary["row_count_errors"][table] = str(error)
+
+        summary["store_tables"] = {}
+        for table_name in ("store_collections", "store_config"):
+            if table_name in tables:
+                summary["store_tables"][table_name] = store_table_summary(table_name)
+
+        if "llm_cache" in tables:
+            llm_columns, llm_rows = extract_table_rows("llm_cache")
+            llm_row_digests = []
+            llm_result_digests = []
+            for normalized in llm_rows:
+                llm_row_digests.append(
+                    digest_text(json.dumps(normalized, sort_keys=True, ensure_ascii=False))
+                )
+                result_summary = summarize_llm_result(normalized.get("result"))
+                llm_result_digests.append(
+                    digest_text(json.dumps(result_summary, sort_keys=True, ensure_ascii=False))
+                )
+            summary["llm_cache_columns"] = llm_columns
+            summary["llm_cache_rows"] = [
+                {
+                    "hash": row.get("hash"),
+                    "hash_prefix": (row.get("hash") or "")[:12] or None,
+                    "created_at": row.get("created_at"),
+                    "result_summary": summarize_llm_result(row.get("result")),
+                    "result_digest": digest_text(
+                        json.dumps(
+                            summarize_llm_result(row.get("result")),
+                            sort_keys=True,
+                            ensure_ascii=False,
+                        )
+                    ),
+                }
+                for row in llm_rows
+            ]
+            summary["llm_cache_row_digests"] = sorted(llm_row_digests)
+            summary["llm_cache_signature"] = digest_text(
+                json.dumps(sorted(llm_row_digests), sort_keys=True)
+            )
+            summary["llm_cache_result_digests"] = sorted(llm_result_digests)
+            summary["llm_cache_result_signature"] = digest_text(
+                json.dumps(sorted(llm_result_digests), sort_keys=True)
+            )
+    finally:
+        connection.close()
+
+    return summary
+
+
+config_text = None
+config_digest = None
+if config_path.exists():
+    config_text = normalize_text(config_path.read_text(encoding="utf-8"))
+    config_digest = digest_text(config_text)
+
+models = models_summary(models_path)
+manifest = manifest_entries(qmd_home)
+sqlite = sqlite_summary(index_path)
+
+summary = {
+    "phase": phase,
+    "run_label": run_label,
+    "workdir": workdir,
+    "collection_name": collection_name,
+    "qmd_home": str(qmd_home),
+    "config_path": str(config_path),
+    "config_digest": config_digest,
+    "config_text": config_text,
+    "models": models,
+    "sqlite": sqlite,
+    "manifest": manifest,
+}
+
+summary_path = pathlib.Path(snapshot_dir) / "summary.json"
+summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+signature_payload = {
+    "config_digest": config_digest,
+    "models": models,
+    "sqlite": sqlite,
+    "manifest": manifest,
+}
+
+print(json.dumps({
+    "tool": "qmd-state",
+    "phase": phase,
+    "run_label": run_label,
+    "workdir": workdir,
+    "collection_name": collection_name,
+    "snapshot_path": str(summary_path),
+    "config_digest": config_digest,
+    "models_mode": models["mode"],
+    "models_target": models["target"],
+    "models_entries": models["entries"],
+    "sqlite_exists": sqlite["exists"],
+    "sqlite_size": sqlite["size"],
+    "sqlite_tables": sqlite["tables"],
+    "sqlite_row_counts": sqlite["row_counts"],
+    "store_table_signatures": {
+        table_name: table_summary["signature"]
+        for table_name, table_summary in (sqlite.get("store_tables") or {}).items()
+    },
+    "store_table_rows": {
+        table_name: table_summary["rows"]
+        for table_name, table_summary in (sqlite.get("store_tables") or {}).items()
+    },
+    "llm_cache_signature": sqlite.get("llm_cache_signature"),
+    "llm_cache_result_signature": sqlite.get("llm_cache_result_signature"),
+    "llm_cache_result_digests": sqlite.get("llm_cache_result_digests"),
+    "llm_cache_rows": sqlite.get("llm_cache_rows"),
+    "llm_cache_query_plans": [
+        row["result_summary"]["query_plan"]
+        for row in sqlite.get("llm_cache_rows", [])
+        if row.get("result_summary", {}).get("kind") == "typed-query-plan"
+    ],
+    "llm_cache_query_signatures": [
+        row["result_summary"]["query_signature"]
+        for row in sqlite.get("llm_cache_rows", [])
+        if row.get("result_summary", {}).get("kind") == "typed-query-plan"
+    ],
+    "snapshot_signature": digest_text(json.dumps(signature_payload, sort_keys=True)),
+}))
+PY
+
+  printf '%s\n' "$snapshot_dir"
+}
 
 capture_query_output() {
   local tool="$1"
@@ -243,6 +765,7 @@ prepare_probe_run_dir() {
 
   mkdir -p "$run_dir/fixtures/corpus"
   cp "$ROOT/fixtures/corpus-vsearch-query-shaped/"*.md "$run_dir/fixtures/corpus/"
+  ensure_qmd_env_dir "$run_dir"
 }
 
 run_fresh_split_probe() {
@@ -278,19 +801,28 @@ run_fresh_split_probe() {
     local replay_query_path
     local replay_query
 
-    qmd collection add fixtures/corpus --name "$collection_name" --glob "**/*.md" >/dev/null
-    qmd update "$collection_name" >/dev/null
-    qmd embed -c "$collection_name" >/dev/null
+    run_qmd_isolated "$qmd_run_dir" qmd collection add fixtures/corpus --name "$collection_name" --glob "**/*.md" >/dev/null
+    run_qmd_isolated "$qmd_run_dir" qmd update "$collection_name" >/dev/null
+    run_qmd_isolated "$qmd_run_dir" qmd embed -c "$collection_name" >/dev/null
+    capture_qmd_state_snapshot after-embed-before-query "$run_label" "$qmd_run_dir" "$collection_name" >/dev/null
 
     qmd_default_capture_dir="$(capture_query_output qmd-default default "$run_label" "$qmd_run_dir" "$collection_name" \
-      qmd query "$QUERY" --collection "$collection_name" --json
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json
     )"
+    capture_qmd_state_snapshot after-default-query "$run_label" "$qmd_run_dir" "$collection_name" >/dev/null
     qmd_candidate_limit_capture_dir="$(capture_query_output qmd-candidate-limit candidate-limit "$run_label" "$qmd_run_dir" "$collection_name" \
-      qmd query "$QUERY" --collection "$collection_name" --json -C 2
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json -C 2
     )"
     qmd_no_rerank_capture_dir="$(capture_query_output qmd-no-rerank no-rerank "$run_label" "$qmd_run_dir" "$collection_name" \
-      qmd query "$QUERY" --collection "$collection_name" --json --no-rerank
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json --no-rerank
     )"
+
+    capture_query_output qmd-same-workspace-rerun default "$run_label" "$qmd_run_dir" "$collection_name" \
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json >/dev/null
+    capture_query_output qmd-same-workspace-rerun candidate-limit "$run_label" "$qmd_run_dir" "$collection_name" \
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json -C 2 >/dev/null
+    capture_query_output qmd-same-workspace-rerun no-rerank "$run_label" "$qmd_run_dir" "$collection_name" \
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json --no-rerank >/dev/null
 
     for mode in default candidate-limit no-rerank; do
       local qmd_capture_dir
@@ -314,7 +846,7 @@ run_fresh_split_probe() {
         (
           cd "$qmd_run_dir"
           CAPTURE_QUERY_PATH="$replay_query_path" capture_query_output qmd-revealed-replay "$mode" "$run_label" "$qmd_run_dir" "$collection_name" \
-            qmd query "$replay_query" --collection "$collection_name" --json "${replay_args[@]}"
+            run_qmd_isolated "$qmd_run_dir" qmd query "$replay_query" --collection "$collection_name" --json "${replay_args[@]}"
         ) >/dev/null
       fi
     done
@@ -336,6 +868,7 @@ python3 - "$REPORT_JSONL" "$RUNS" <<'PY'
 import json
 import sys
 from collections import Counter, defaultdict
+from itertools import combinations
 
 report_path, runs = sys.argv[1], int(sys.argv[2])
 records = [json.loads(line) for line in open(report_path, encoding="utf-8")]
@@ -343,6 +876,8 @@ records = [json.loads(line) for line in open(report_path, encoding="utf-8")]
 smart_query_groups = defaultdict(list)
 revealed_replay_groups = defaultdict(list)
 qmd_revealed_replay_groups = defaultdict(list)
+qmd_same_workspace_rerun_groups = defaultdict(list)
+qmd_state_groups = defaultdict(list)
 qmd_groups = defaultdict(list)
 for record in records:
     if record["tool"] == "smart-query":
@@ -351,7 +886,11 @@ for record in records:
         revealed_replay_groups[record["mode"]].append(record)
     elif record["tool"] == "qmd-revealed-replay":
         qmd_revealed_replay_groups[record["mode"]].append(record)
-    elif record["tool"].startswith("qmd-"):
+    elif record["tool"] == "qmd-same-workspace-rerun":
+        qmd_same_workspace_rerun_groups[record["mode"]].append(record)
+    elif record["tool"] == "qmd-state":
+        qmd_state_groups[record["phase"]].append(record)
+    elif record["tool"] in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         qmd_groups[record["tool"]].append(record)
 
 def classify_overlap(reference_files, observed_files):
@@ -391,10 +930,174 @@ def render_ordered_only(left, right):
     values = ordered_only(left, right)
     return ", ".join(values) if values else "<none>"
 
+def render_row_counts(row_counts):
+    if not row_counts:
+        return "<none>"
+    return ", ".join(
+        f"{key}={value}"
+        for key, value in sorted(row_counts.items())
+    )
+
+def render_llm_query_plan(plan):
+    return " | ".join(plan) if plan else "<none>"
+
+def render_llm_row(row):
+    summary = row.get("result_summary") or {}
+    kind = summary.get("kind") or "<unknown>"
+    hash_prefix = row.get("hash_prefix") or "<hash>"
+    if kind == "typed-query-plan":
+        return (
+            f"{hash_prefix} {kind}: "
+            f"{render_llm_query_plan(summary.get('query_plan') or [])}"
+        )
+    if kind == "numeric-text":
+        return f"{hash_prefix} {kind}: {summary.get('numeric_value')}"
+    return f"{hash_prefix} {kind}: {summary.get('preview') or '<none>'}"
+
+def render_store_row(row):
+    if not row:
+        return "<none>"
+    return ", ".join(
+        f"{key}={json.dumps(value, ensure_ascii=False, sort_keys=True)}"
+        for key, value in sorted(row.items())
+    )
+
+def render_store_signatures(record):
+    signatures = record.get("store_table_signatures") or {}
+    if not signatures:
+        return "<none>"
+    return ", ".join(
+        f"{table}={signature}"
+        for table, signature in sorted(signatures.items())
+    )
+
 print(
-    f"Broader standalone expand-order probe on fixtures/corpus-vsearch-query-shaped ({runs} paired fresh smart-query/qmd reruns)"
+    f"Broader standalone expand-order probe on fixtures/corpus-vsearch-query-shaped ({runs} paired fresh smart-query/qmd reruns plus same-workspace qmd reruns)"
 )
 print(f"raw capture report: {report_path}")
+for phase in ("after-embed-before-query", "after-default-query"):
+    group = qmd_state_groups.get(phase, [])
+    if not group:
+        continue
+    signature_counts = Counter(record["snapshot_signature"] for record in group)
+    print(
+        f"qmd state {phase}: observed {len(signature_counts)} distinct snapshot signature(s) across {len(group)} run(s)"
+    )
+    for signature, count in signature_counts.most_common():
+        sample = next(record for record in group if record["snapshot_signature"] == signature)
+        print(
+            "  - "
+            f"{count}x: config={sample.get('config_digest') or '<none>'} "
+            f"models={sample.get('models_mode')}[{', '.join(sample.get('models_entries') or []) or '<none>'}] "
+            f"sqlite-size={sample.get('sqlite_size')} row-counts={render_row_counts(sample.get('sqlite_row_counts') or {})} "
+            f"store={render_store_signatures(sample)} "
+            f"llm-cache={sample.get('llm_cache_signature') or '<none>'} "
+            f"llm-result={sample.get('llm_cache_result_signature') or '<none>'}"
+        )
+        for table_name, rows in sorted((sample.get("store_table_rows") or {}).items()):
+            print(f"      {table_name} rows:")
+            for row in rows:
+                print(f"        - {render_store_row(row)}")
+        query_plans = sample.get("llm_cache_query_plans") or []
+        for query_plan in query_plans:
+            print(f"      llm typed plan: {render_llm_query_plan(query_plan)}")
+    first = group[0]
+    print(f"  sample snapshot: {first['snapshot_path']}")
+
+before_by_run = {
+    record["run_label"]: record
+    for record in qmd_state_groups.get("after-embed-before-query", [])
+}
+after_by_run = {
+    record["run_label"]: record
+    for record in qmd_state_groups.get("after-default-query", [])
+}
+for run_label in sorted(set(before_by_run) & set(after_by_run)):
+    before = before_by_run[run_label]
+    after = after_by_run[run_label]
+    added_models = [
+        entry for entry in after.get("models_entries", [])
+        if entry not in set(before.get("models_entries", []))
+    ]
+    changed_counts = []
+    for key in sorted(set(before.get("sqlite_row_counts", {})) | set(after.get("sqlite_row_counts", {}))):
+        left = before.get("sqlite_row_counts", {}).get(key)
+        right = after.get("sqlite_row_counts", {}).get(key)
+        if left != right:
+            changed_counts.append(f"{key}:{left}->{right}")
+    signature_change = "changed" if before["snapshot_signature"] != after["snapshot_signature"] else "unchanged"
+    before_result_digests = set(before.get("llm_cache_result_digests") or [])
+    after_result_digests = set(after.get("llm_cache_result_digests") or [])
+    added_llm_rows = [
+        row
+        for row in after.get("llm_cache_rows") or []
+        if row.get("result_digest") not in before_result_digests
+    ]
+    retained_llm_rows = [
+        row
+        for row in after.get("llm_cache_rows") or []
+        if row.get("result_digest") in before_result_digests
+    ]
+    store_table_changes = []
+    for table_name in sorted(set(before.get("store_table_signatures", {})) | set(after.get("store_table_signatures", {}))):
+        left = (before.get("store_table_signatures") or {}).get(table_name)
+        right = (after.get("store_table_signatures") or {}).get(table_name)
+        if left != right:
+            store_table_changes.append(f"{table_name}:{left}->{right}")
+    print(
+        f"qmd state delta {run_label}: manifest {signature_change}; added-models {', '.join(added_models) or '<none>'}; sqlite-delta {', '.join(changed_counts) or '<none>'}; store-delta {', '.join(store_table_changes) or '<none>'}; llm-result-delta added={len(added_llm_rows)} retained={len(retained_llm_rows)}"
+    )
+    for row in added_llm_rows:
+        print(f"    + {render_llm_row(row)}")
+    print(f"  before snapshot: {before['snapshot_path']}")
+    print(f"  after snapshot: {after['snapshot_path']}")
+
+after_default_group = qmd_state_groups.get("after-default-query", [])
+for left, right in combinations(sorted(after_default_group, key=lambda item: item["run_label"]), 2):
+    left_rows = {row["result_digest"]: row for row in left.get("llm_cache_rows") or []}
+    right_rows = {row["result_digest"]: row for row in right.get("llm_cache_rows") or []}
+    shared = sorted(set(left_rows) & set(right_rows))
+    left_only = [left_rows[digest] for digest in sorted(set(left_rows) - set(right_rows))]
+    right_only = [right_rows[digest] for digest in sorted(set(right_rows) - set(left_rows))]
+    left_rows_by_hash = {
+        row.get("hash"): row
+        for row in left.get("llm_cache_rows") or []
+        if row.get("hash")
+    }
+    right_rows_by_hash = {
+        row.get("hash"): row
+        for row in right.get("llm_cache_rows") or []
+        if row.get("hash")
+    }
+    same_hash_different_result = []
+    for row_hash in sorted(set(left_rows_by_hash) & set(right_rows_by_hash)):
+        left_row = left_rows_by_hash[row_hash]
+        right_row = right_rows_by_hash[row_hash]
+        if left_row.get("result_digest") != right_row.get("result_digest"):
+            same_hash_different_result.append((row_hash, left_row, right_row))
+    store_deltas = []
+    left_store_signatures = left.get("store_table_signatures") or {}
+    right_store_signatures = right.get("store_table_signatures") or {}
+    for table_name in sorted(set(left_store_signatures) | set(right_store_signatures)):
+        if left_store_signatures.get(table_name) != right_store_signatures.get(table_name):
+            store_deltas.append(
+                f"{table_name}:{left_store_signatures.get(table_name)}!={right_store_signatures.get(table_name)}"
+            )
+    print(
+        f"qmd llm-cache cross-run {left['run_label']} vs {right['run_label']}: shared={len(shared)} left-only={len(left_only)} right-only={len(right_only)} same-hash-different-result={len(same_hash_different_result)} store-delta={', '.join(store_deltas) or '<none>'}"
+    )
+    for row in left_only:
+        print(f"    {left['run_label']} only: {render_llm_row(row)}")
+    for row in right_only:
+        print(f"    {right['run_label']} only: {render_llm_row(row)}")
+    for row_hash, left_row, right_row in same_hash_different_result:
+        print(
+            f"    same hash {row_hash[:12]}: {left['run_label']} -> {render_llm_row(left_row)}"
+        )
+        print(
+            f"                       {right['run_label']} -> {render_llm_row(right_row)}"
+        )
+
 for mode in ("default", "candidate-limit", "no-rerank"):
     group = smart_query_groups[mode]
     order_counts = Counter(tuple(record["normalized_files"]) for record in group)
@@ -508,15 +1211,51 @@ for mode in ("default", "candidate-limit", "no-rerank"):
     print(f"  sample raw stdout: {first['stdout_path']}")
     print(f"  sample raw stderr: {first['stderr_path']}")
 
+for mode in ("default", "candidate-limit", "no-rerank"):
+    group = qmd_same_workspace_rerun_groups[mode]
+    if not group:
+        continue
+    order_counts = Counter(tuple(record["normalized_files"]) for record in group)
+    hit_counts = Counter(record["hit_count"] for record in group)
+    query_counts = Counter(record["query_count"] for record in group)
+    signature_counts = Counter(tuple(record.get("expansion_signature") or []) for record in group)
+    print(
+        f"qmd same-workspace rerun {mode}: observed {len(order_counts)} distinct order(s) across {len(group)} run(s)"
+    )
+    for order, count in order_counts.most_common():
+        print(f"  - {count}x: {', '.join(order)}")
+    rendered_hit_counts = ", ".join(
+        f"{count}x {value} hit{'s' if value != 1 else ''}"
+        for value, count in sorted(hit_counts.items())
+    )
+    print(f"  hit-counts: {rendered_hit_counts}")
+    rendered_query_counts = ", ".join(
+        f"{count}x {value if value is not None else '?'} queries"
+        for value, count in sorted(query_counts.items(), key=lambda item: (item[0] is None, item[0]))
+    )
+    print(f"  query-counts: {rendered_query_counts}")
+    rendered_signatures = ", ".join(
+        f"{count}x {render_signature(signature)}"
+        for signature, count in signature_counts.most_common()
+    )
+    print(f"  expansion-signatures: {rendered_signatures}")
+    first = group[0]
+    print(f"  sample workdir: {first['workdir']}")
+    print(f"  sample collection: {first['collection_name']}")
+    print(f"  sample raw stdout: {first['stdout_path']}")
+    print(f"  sample raw stderr: {first['stderr_path']}")
+
 for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     group = qmd_groups[label]
     mode = label.removeprefix("qmd-")
     smart_group = smart_query_groups[mode]
     replay_group = revealed_replay_groups.get(mode, [])
     qmd_replay_group = qmd_revealed_replay_groups.get(mode, [])
+    qmd_same_workspace_group = qmd_same_workspace_rerun_groups.get(mode, [])
     smart_by_run = {record["run_label"]: record for record in smart_group}
     replay_by_run = {record["run_label"]: record for record in replay_group}
     qmd_replay_by_run = {record["run_label"]: record for record in qmd_replay_group}
+    qmd_same_workspace_by_run = {record["run_label"]: record for record in qmd_same_workspace_group}
     smart_modal_order, _ = Counter(
         tuple(record["normalized_files"])
         for record in smart_group
@@ -538,6 +1277,8 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     replay_divergence = Counter()
     qmd_replay_overlap = Counter()
     qmd_replay_divergence = Counter()
+    qmd_same_workspace_overlap = Counter()
+    qmd_same_workspace_divergence = Counter()
     replay_query_signature_counts = Counter()
     for record in group:
         smart_record = smart_by_run.get(record["run_label"])
@@ -562,6 +1303,19 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         qmd_replay_overlap[classify_overlap(record["normalized_files"], qmd_replay_files)] += 1
         qmd_replay_divergence[
             first_divergence(record["normalized_files"], qmd_replay_files)
+        ] += 1
+
+        qmd_same_workspace_record = qmd_same_workspace_by_run.get(record["run_label"])
+        qmd_same_workspace_files = (
+            qmd_same_workspace_record["normalized_files"]
+            if qmd_same_workspace_record is not None
+            else []
+        )
+        qmd_same_workspace_overlap[
+            classify_overlap(record["normalized_files"], qmd_same_workspace_files)
+        ] += 1
+        qmd_same_workspace_divergence[
+            first_divergence(record["normalized_files"], qmd_same_workspace_files)
         ] += 1
 
     modal_order, _ = order_counts.most_common(1)[0]
@@ -620,6 +1374,22 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         for value, count in qmd_replay_divergence.most_common()
     )
     print(f"  qmd vs qmd revealed replay first divergence: {rendered_qmd_replay_divergence}")
+    rendered_qmd_same_workspace_overlap = ", ".join(
+        f"{count}x {value}"
+        for value, count in qmd_same_workspace_overlap.most_common()
+    )
+    print(
+        "  overlap versus same-workspace qmd rerun: "
+        f"{rendered_qmd_same_workspace_overlap or '<none>'}"
+    )
+    rendered_qmd_same_workspace_divergence = ", ".join(
+        f"{count}x {value}"
+        for value, count in qmd_same_workspace_divergence.most_common()
+    )
+    print(
+        "  qmd vs same-workspace rerun first divergence: "
+        f"{rendered_qmd_same_workspace_divergence or '<none>'}"
+    )
     rendered_replay_query_signatures = ", ".join(
         f"{count}x {render_signature(signature)}"
         for signature, count in replay_query_signature_counts.most_common()
@@ -658,6 +1428,18 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         qmd_replay_divergence_detail = first_divergence(
             record["normalized_files"], qmd_replay_files
         )
+        qmd_same_workspace_record = qmd_same_workspace_by_run.get(record["run_label"])
+        qmd_same_workspace_files = (
+            qmd_same_workspace_record["normalized_files"]
+            if qmd_same_workspace_record is not None
+            else []
+        )
+        qmd_same_workspace_gap = classify_overlap(
+            record["normalized_files"], qmd_same_workspace_files
+        )
+        qmd_same_workspace_divergence_detail = first_divergence(
+            record["normalized_files"], qmd_same_workspace_files
+        )
         marker_parts = []
         if tuple(record["normalized_files"]) != modal_order:
             marker_parts.append("order-outlier")
@@ -673,6 +1455,10 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
             marker_parts.append("qmd-replay-missing")
         elif qmd_replay_gap != "full-order-match":
             marker_parts.append("qmd-replay-gap")
+        if qmd_same_workspace_record is None:
+            marker_parts.append("same-workspace-rerun-missing")
+        elif qmd_same_workspace_gap != "full-order-match":
+            marker_parts.append("same-workspace-rerun-gap")
         marker = f" [{', '.join(marker_parts)}]" if marker_parts else ""
         print(
             f"    - {record['run_label']}: {query_count} queries, {record['hit_count']} hits, {files}{marker}"
@@ -695,6 +1481,13 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
                 f"qmd-only {render_ordered_only(record['normalized_files'], qmd_replay_files)}; "
                 f"qmd-replay-only {render_ordered_only(qmd_replay_files, record['normalized_files'])}"
             )
+        if qmd_same_workspace_record is not None:
+            print(f"      qmd same-workspace rerun: {', '.join(qmd_same_workspace_files)}")
+            print(
+                f"      qmd vs same-workspace rerun: {qmd_same_workspace_gap}; first difference {qmd_same_workspace_divergence_detail}; "
+                f"first-run-only {render_ordered_only(record['normalized_files'], qmd_same_workspace_files)}; "
+                f"rerun-only {render_ordered_only(qmd_same_workspace_files, record['normalized_files'])}"
+            )
         if marker_parts:
             print(f"      workdir: {record['workdir']}")
             print(f"      collection: {record['collection_name']}")
@@ -710,6 +1503,9 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
                 print(f"      qmd replay stderr: {qmd_replay_record['stderr_path']}")
                 if qmd_replay_record.get('query_document_path'):
                     print(f"      qmd replay query doc: {qmd_replay_record['query_document_path']}")
+            if qmd_same_workspace_record is not None:
+                print(f"      same-workspace rerun stdout: {qmd_same_workspace_record['stdout_path']}")
+                print(f"      same-workspace rerun stderr: {qmd_same_workspace_record['stderr_path']}")
     first = group[0]
     workdirs = Counter(record["workdir"] for record in group)
     print(f"  fresh workdirs: {len(workdirs)} distinct")
