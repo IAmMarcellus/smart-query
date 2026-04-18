@@ -4124,6 +4124,113 @@ fn query_typed_multi_term_vec_all_prunes_weaker_secondary_only_tail_hits_against
 }
 
 #[test]
+fn query_typed_multi_term_broader_query_shaped_replay_prunes_zero_overlap_tail_and_matches_live_qmd_hybrid_scores()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let vec_query = "vec: definition of retrieval in data processing";
+    let smart_vec_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            vec_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_vec_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            vec_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_vec_output)?,
+        parse_qmd_search_hits_in_order(&qmd_vec_output)?
+    );
+
+    let hybrid_query =
+        "lex: definition of retrieval\nvec: definition of retrieval in data processing";
+    let smart_hybrid_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_hybrid_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_hybrid_output)?,
+        parse_qmd_search_hits_in_order(&qmd_hybrid_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_hybrid_output)?,
+        parse_qmd_search_scores(&qmd_hybrid_output)?
+    );
+
+    let smart_hybrid_no_rerank_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+    let qmd_hybrid_no_rerank_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--no-rerank",
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_hybrid_no_rerank_output)?,
+        parse_qmd_search_hits_in_order(&qmd_hybrid_no_rerank_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_hybrid_no_rerank_output)?,
+        parse_qmd_search_scores(&qmd_hybrid_no_rerank_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 #[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {

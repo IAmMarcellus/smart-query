@@ -15,7 +15,8 @@ use smart_query_core::{
     Result as SmartQueryResult, SearchMode, SearchRequest, TextDocument,
     expand_default_vsearch_query_variants, expand_vector_query_variants,
     expand_vector_query_variants_with_intent, expand_vsearch_query_variants, get_slice,
-    lexical_search, load_collection_embedding_state, plan_query_routing, vector_search,
+    is_search_filler_term, lexical_search, load_collection_embedding_state, plan_query_routing,
+    vector_search,
 };
 
 mod cleanup;
@@ -231,6 +232,11 @@ fn route_query_hits(
             .lexical_query
             .as_deref()
             .is_some_and(single_term_query);
+    let structured_multi_term_lexical = query_plan.is_structured
+        && query_plan
+            .lexical_query
+            .as_deref()
+            .is_some_and(multi_term_query);
     let lexical_retrieval_limit = if query_plan.is_expand_query || structured_single_term_lexical {
         options.limit.max(branch_limit)
     } else {
@@ -254,8 +260,12 @@ fn route_query_hits(
     let structured_primary_multi_term_vector = query_plan.is_structured
         && query_plan.lexical_query.is_none()
         && effective_primary_vector_query.is_some_and(|query| multi_term_query(query));
+    let structured_multi_term_hybrid = query_plan.is_structured
+        && query_plan.lexical_query.is_some()
+        && effective_primary_vector_query.is_some_and(|query| multi_term_query(query));
     let structured_primary_single_term_vector = query_plan.is_structured
         && !structured_primary_multi_term_vector
+        && !structured_multi_term_hybrid
         && !hyde_primary_exact_witness_fallback;
     let structured_single_term_lex_hyde_missing_exact_witness = query_plan.is_structured
         && query_plan
@@ -274,6 +284,8 @@ fn route_query_hits(
         QueryDisplayScoreMode::ExpandHybrid
     } else if hyde_primary_then_vec_mixed {
         QueryDisplayScoreMode::HydePrimaryThenVecMixed
+    } else if structured_multi_term_hybrid {
+        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
     } else if structured_primary_multi_term_vector {
         QueryDisplayScoreMode::StructuredVectorPrimaryMultiTerm
     } else if query_plan.intent_query.is_some()
@@ -320,6 +332,13 @@ fn route_query_hits(
             rerank_structured_single_term_lexical_hits_no_rerank(lexical_hits, lexical_query)
         } else {
             rerank_structured_single_term_lexical_hits(lexical_hits, lexical_query)
+        }
+    } else if structured_multi_term_lexical {
+        let lexical_query = query_plan.lexical_query.as_deref().unwrap_or_default();
+        if options.no_rerank {
+            rerank_structured_multi_term_lexical_hits_no_rerank(lexical_hits, lexical_query)
+        } else {
+            rerank_structured_multi_term_lexical_hits(lexical_hits, lexical_query)
         }
     } else {
         lexical_hits
@@ -395,15 +414,15 @@ fn route_query_hits(
         }
     }
 
-    if query_plan.is_structured && query_plan.lexical_query.is_some() {
-        vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
-    }
-
-    if structured_primary_multi_term_vector {
+    if structured_primary_multi_term_vector || structured_multi_term_hybrid {
         if let Some(primary_query) = effective_primary_vector_query {
             vector_hits =
-                annotate_structured_primary_multi_term_vector_quality(vector_hits, primary_query);
+                rerank_structured_primary_multi_term_vector_hits(vector_hits, primary_query);
         }
+    }
+
+    if query_plan.is_structured && query_plan.lexical_query.is_some() {
+        vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
     let mut merged_hits =
@@ -798,33 +817,6 @@ fn normalize_primary_routed_vector_hits_to_document_start(
         .collect()
 }
 
-fn annotate_structured_primary_multi_term_vector_quality(
-    hits: Vec<RoutedVectorHit>,
-    query: &str,
-) -> Vec<RoutedVectorHit> {
-    let mut annotated = hits
-        .into_iter()
-        .map(|mut hit| {
-            if hit.saw_primary {
-                hit.structured_query_quality =
-                    structured_primary_multi_term_vector_quality(&hit.hit, query);
-            }
-            hit
-        })
-        .collect::<Vec<_>>();
-
-    if annotated
-        .iter()
-        .any(|hit| hit.structured_query_quality.is_some())
-    {
-        for hit in annotated.iter_mut().filter(|hit| hit.saw_primary) {
-            hit.structured_query_quality.get_or_insert(0.0);
-        }
-    }
-
-    annotated
-}
-
 fn normalize_vector_hit_to_document_start(
     mut hit: RawHit,
     documents_by_path: &BTreeMap<String, &TextDocument>,
@@ -1029,6 +1021,7 @@ enum QueryDisplayScoreMode {
     Standard,
     ExpandHybrid,
     HydePrimaryThenVecMixed,
+    StructuredHybridPrimaryMultiTerm,
     StructuredVectorPrimaryMultiTerm,
     IntentStructuredSingleTermHybrid,
     IntentStructuredSingleTermHybridMixedVectorKinds,
@@ -1037,8 +1030,11 @@ enum QueryDisplayScoreMode {
 const EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] = [0.88, 0.50, 0.38, 0.35, 0.32, 0.30];
 const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
+const STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES: [f32; 6] = [0.93, 0.54, 0.42, 0.36, 0.33, 0.30];
 const STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.44, 0.42, 0.39, 0.38];
+const STRUCTURED_MULTI_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
+    [0.93, 0.54, 0.42, 0.36, 0.33, 0.30];
 const STRUCTURED_SINGLE_TERM_LEX_HYDE_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.39, 0.38];
 const INTENT_STRUCTURED_HYBRID_SINGLE_TERM_TOP_RANK_SCORES: [f32; 6] =
@@ -1135,6 +1131,11 @@ fn merge_query_hits_with_mode(
         for (rank, candidate) in merged_hits.iter_mut().enumerate() {
             let display_score = if structured_hybrid_all_sources {
                 structured_hybrid_all_sources_display_score(rank, score_mode)
+            } else if matches!(
+                score_mode,
+                QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
+            ) {
+                structured_multi_term_hybrid_display_score(rank)
             } else {
                 let rank_score = rank_fraction(rank, merged_total);
                 routed_query_display_score(
@@ -1304,6 +1305,9 @@ fn structured_hybrid_all_sources_display_score(
 ) -> f32 {
     let score = match score_mode {
         QueryDisplayScoreMode::ExpandHybrid => EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES.get(rank),
+        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm => {
+            STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES.get(rank)
+        }
         QueryDisplayScoreMode::IntentStructuredSingleTermHybridMixedVectorKinds => {
             INTENT_STRUCTURED_HYBRID_SINGLE_TERM_MIXED_VECTOR_KIND_TOP_RANK_SCORES.get(rank)
         }
@@ -1316,6 +1320,15 @@ fn structured_hybrid_all_sources_display_score(
     score.copied().unwrap_or_else(|| {
         round_routed_query_score((0.30 + 0.42 * reciprocal_rank_score(rank)).max(0.31))
     })
+}
+
+fn structured_multi_term_hybrid_display_score(rank: usize) -> f32 {
+    STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES
+        .get(rank)
+        .copied()
+        .unwrap_or_else(|| {
+            round_routed_query_score((0.30 + 0.36 * reciprocal_rank_score(rank)).max(0.30))
+        })
 }
 
 fn prioritize_top_structured_hybrid_quality_hit(hits: &mut [QueryRoutedHit]) {
@@ -1666,6 +1679,136 @@ fn rerank_structured_single_term_lexical_hits_no_rerank(
     }
 
     hits.sort_by(compare_raw_hits_by_routing_score);
+    hits
+}
+
+fn rerank_structured_multi_term_lexical_hits(mut hits: Vec<RawHit>, query: &str) -> Vec<RawHit> {
+    if !multi_term_query(query) {
+        return hits;
+    }
+
+    hits.sort_by(|left, right| {
+        structured_multi_term_query_quality(&right.snippet, query)
+            .partial_cmp(&structured_multi_term_query_quality(&left.snippet, query))
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        let score = STRUCTURED_MULTI_TERM_LEXICAL_TOP_RANK_SCORES
+            .get(rank)
+            .copied()
+            .unwrap_or(STRUCTURED_VECTOR_QUERY_SCORE_FLOOR);
+        hit.routing_score = Some(round_routed_query_score(score));
+    }
+
+    hits
+}
+
+fn rerank_structured_multi_term_lexical_hits_no_rerank(
+    mut hits: Vec<RawHit>,
+    query: &str,
+) -> Vec<RawHit> {
+    if !multi_term_query(query) {
+        return hits;
+    }
+
+    hits.sort_by(|left, right| {
+        structured_multi_term_query_quality(&right.snippet, query)
+            .partial_cmp(&structured_multi_term_query_quality(&left.snippet, query))
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                right
+                    .score
+                    .partial_cmp(&left.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+            .then_with(|| left.source.path.cmp(&right.source.path))
+    });
+
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        hit.routing_score = Some(round_routed_query_score(reciprocal_rank_score(rank)));
+    }
+
+    hits.sort_by(compare_raw_hits_by_routing_score);
+    hits
+}
+
+fn rerank_structured_primary_multi_term_vector_hits(
+    mut hits: Vec<RoutedVectorHit>,
+    query: &str,
+) -> Vec<RoutedVectorHit> {
+    if !multi_term_query(query) {
+        return hits;
+    }
+
+    let use_fallback_quality = !hits
+        .iter()
+        .filter(|hit| hit.saw_primary)
+        .any(|hit| structured_primary_multi_term_vector_quality(&hit.hit, query).is_some());
+
+    let mut saw_quality = false;
+    for hit in hits.iter_mut().filter(|hit| hit.saw_primary) {
+        hit.structured_query_quality = if use_fallback_quality {
+            None
+        } else {
+            structured_primary_multi_term_vector_quality(&hit.hit, query)
+        };
+        saw_quality |= hit.structured_query_quality.is_some();
+    }
+
+    if saw_quality {
+        for hit in hits.iter_mut().filter(|hit| hit.saw_primary) {
+            hit.structured_query_quality.get_or_insert(0.0);
+        }
+    }
+
+    hits.sort_by(|left, right| {
+        let right_quality = if use_fallback_quality {
+            structured_multi_term_query_quality(&right.hit.snippet, query)
+        } else {
+            right.structured_query_quality.unwrap_or(0.0)
+        };
+        let left_quality = if use_fallback_quality {
+            structured_multi_term_query_quality(&left.hit.snippet, query)
+        } else {
+            left.structured_query_quality.unwrap_or(0.0)
+        };
+
+        right_quality
+            .partial_cmp(&left_quality)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| right.saw_primary.cmp(&left.saw_primary))
+            .then_with(|| {
+                right
+                    .hit
+                    .score
+                    .partial_cmp(&left.hit.score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+            .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
+    });
+
+    if use_fallback_quality
+        && hits
+            .iter()
+            .filter(|hit| hit.saw_primary)
+            .any(|hit| structured_multi_term_query_quality(&hit.hit.snippet, query) > 0.0)
+    {
+        hits.retain(|hit| {
+            !hit.saw_primary || structured_multi_term_query_quality(&hit.hit.snippet, query) > 0.0
+        });
+    }
+
     hits
 }
 
@@ -2274,7 +2417,9 @@ fn structured_primary_multi_term_vector_quality(hit: &RawHit, query: &str) -> Op
         .enumerate()
         .filter_map(|(index, window)| (window == query_tokens.as_slice()).then_some(index))
         .collect::<Vec<_>>();
-    let start = *exact_match_starts.first()?;
+    let Some(start) = exact_match_starts.first().copied() else {
+        return None;
+    };
     let repeat_exact_bonus = (exact_match_starts.len().saturating_sub(1) as f32)
         * STRUCTURED_VECTOR_QUERY_REPEAT_EXACT_BONUS;
 
@@ -2288,10 +2433,11 @@ fn structured_primary_multi_term_vector_quality(hit: &RawHit, query: &str) -> Op
     let start_bonus = if start == 0 { 0.02 } else { 0.0 };
     let start_penalty = start as f32 * 0.02;
 
-    Some(
-        (compactness + line_bonus + start_bonus + repeat_exact_bonus - start_penalty)
-            .clamp(0.0, 1.0),
-    )
+    let exact_quality = (compactness + line_bonus + start_bonus + repeat_exact_bonus
+        - start_penalty)
+        .clamp(0.0, 1.0);
+
+    Some(exact_quality)
 }
 
 fn compatibility_tokens(text: &str) -> Vec<String> {
@@ -2302,6 +2448,105 @@ fn compatibility_tokens(text: &str) -> Vec<String> {
         })
         .filter(|term| !term.is_empty())
         .collect()
+}
+
+fn filtered_compatibility_tokens(text: &str) -> Vec<String> {
+    let tokens = compatibility_tokens(text);
+    let filtered = tokens
+        .iter()
+        .filter(|term| !structured_quality_filler_term(term.as_str()))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    if filtered.is_empty() {
+        tokens
+    } else {
+        filtered
+    }
+}
+
+fn structured_quality_filler_term(term: &str) -> bool {
+    is_search_filler_term(term)
+        || matches!(
+            term,
+            "a" | "an" | "of" | "in" | "on" | "to" | "with" | "its"
+        )
+}
+
+fn structured_multi_term_query_quality(text: &str, query: &str) -> f32 {
+    let query_tokens = filtered_compatibility_tokens(query);
+    if query_tokens.len() < 2 {
+        return 0.0;
+    }
+
+    let line_tokens = compatibility_tokens(text);
+    if line_tokens.is_empty() {
+        return 0.0;
+    }
+
+    let mut best_quality = 0.0;
+
+    for query_start in 0..query_tokens.len() {
+        let mut matched_positions = Vec::new();
+        let mut line_search_start = 0usize;
+
+        for token in query_tokens.iter().skip(query_start) {
+            let Some(relative_index) = line_tokens[line_search_start..]
+                .iter()
+                .position(|candidate| candidate == token)
+            else {
+                continue;
+            };
+
+            let line_index = line_search_start + relative_index;
+            matched_positions.push((query_start + matched_positions.len(), line_index));
+            line_search_start = line_index + 1;
+        }
+
+        if matched_positions.is_empty() {
+            continue;
+        }
+
+        let matched_count = matched_positions.len();
+        let first_query_index = matched_positions
+            .first()
+            .map(|(index, _)| *index)
+            .unwrap_or(0);
+        let first_line_index = matched_positions
+            .first()
+            .map(|(_, index)| *index)
+            .unwrap_or(0);
+        let last_line_index = matched_positions
+            .last()
+            .map(|(_, index)| *index)
+            .unwrap_or(0);
+        let span = last_line_index.saturating_sub(first_line_index) + 1;
+
+        let coverage = matched_count as f32 / query_tokens.len() as f32;
+        let span_compactness = matched_count as f32 / span as f32;
+        let line_compactness = matched_count as f32 / line_tokens.len() as f32;
+        let query_start_bonus = if first_query_index == 0 { 0.08 } else { 0.04 };
+        let line_start_bonus = if first_line_index == 0 {
+            0.02
+        } else if first_line_index <= 2 {
+            0.01
+        } else {
+            0.0
+        };
+
+        let quality = (coverage * 0.60
+            + span_compactness * 0.20
+            + line_compactness * 0.20
+            + query_start_bonus
+            + line_start_bonus)
+            .clamp(0.0, 1.0);
+
+        if quality > best_quality {
+            best_quality = quality;
+        }
+    }
+
+    best_quality
 }
 
 fn single_term_query_has_exact_corpus_witness(documents: &[TextDocument], query: &str) -> bool {

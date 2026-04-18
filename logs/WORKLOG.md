@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-04-18
+- Tightened the revealed typed replay inside the broader maintained-corpus `expand:` lane with one narrow runtime change in `crates/smart-query-cli/src/main.rs`: structured multi-term fallback primary-vector routes now prune fully token-disconnected tails once stronger token-overlap witnesses exist, which removes the replay-only `gamma.md` tail from the maintained `vec: definition of retrieval in data processing` and `lex: definition of retrieval | vec: definition of retrieval in data processing` windows.
+- Added focused local guards in `crates/smart-query-cli/src/tests.rs` for the narrowed maintained-corpus replay shape and a live-qmd replay side-by-side in `crates/smart-query-cli/tests/qmd_side_by_side.rs`, so the explicit revealed replay now stays honest on both the edited tree and the checked host.
+- Re-ran `cargo test -q -p smart-query-cli query_typed_multi_term_ -- --nocapture` and `cargo test -q -p smart-query-cli query_expand_ -- --nocapture`; both passed, and the new live-qmd replay guard confirmed that the explicit hybrid replay now matches qmd on exact order/scores while the explicit pure-`vec:` replay now matches qmd on hit set/order.
+- Reconciled `docs/TODO_PRIORITIZED.md`, `docs/STATUS.md`, `docs/PIPELINE_RUN.md`, `logs/WORKLOG.md`, and `state/project_state.json` to the 02:21 UTC replay-tail pruning follow-through while keeping the higher-level broader original-`expand:` oracle split as the active blocker.
+
 ## 2026-04-17
 - Tightened the ignored broader live-qmd side-by-side `expand:` harness without touching runtime ranking: `crates/smart-query-cli/tests/qmd_side_by_side.rs` now derives qmd's revealed typed replay query, reruns both smart-query and qmd on that replay, and persists replay-aware bundles under `target/probe-artifacts/query-expand-side-by-side/`.
 - Re-ran `cargo fmt --all`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture` to verify the new ignored-harness evidence path.

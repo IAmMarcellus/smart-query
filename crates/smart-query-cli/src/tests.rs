@@ -4086,6 +4086,110 @@ fn query_typed_single_term_lex_on_broader_query_shaped_corpus_no_rerank_tracks_q
 }
 
 #[test]
+fn query_typed_multi_term_lex_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![0.93, 0.54, 0.42]
+    );
+}
+
+#[test]
+fn query_typed_multi_term_vec_on_broader_query_shaped_corpus_prunes_zero_overlap_tail_hit() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "vec: definition of retrieval in data processing",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![0.93, 0.76, 0.59, 0.43, 0.26]
+    );
+}
+
+#[test]
+fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_prunes_zero_overlap_tail_hit()
+{
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nvec: definition of retrieval in data processing",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![0.93, 0.54, 0.42, 0.36, 0.33]
+    );
+}
+
+#[test]
+fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_no_rerank_prunes_zero_overlap_tail_hit()
+ {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nvec: definition of retrieval in data processing",
+        None,
+        true,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![1.0, 0.5, 0.33, 0.25, 0.2]
+    );
+}
+
+#[test]
 fn query_candidate_limit_on_broader_query_shaped_corpus_tracks_qmd_like_single_term_and_hybrid_orders()
  {
     let repo = setup_broader_query_shaped_repo();
