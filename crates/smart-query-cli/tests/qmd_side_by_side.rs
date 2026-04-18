@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     fs,
     fs::OpenOptions,
     path::{Path, PathBuf},
@@ -8,7 +9,7 @@ use std::{
 };
 
 use fs2::FileExt;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -4158,11 +4159,20 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
             "--json",
         ],
     )?;
+    let replay_debug_context = render_broader_expand_replay_debug_context(
+        "broader standalone expand default",
+        &harness,
+        query,
+        &["--json"],
+        &smart_query_output,
+        &qmd_output,
+    )?;
 
-    assert_search_hits_match_with_capture_context(
+    assert_search_hits_match_with_capture_context_and_extra(
         "broader standalone expand default",
         &smart_query_output,
         &qmd_output,
+        Some(replay_debug_context.as_str()),
     )?;
 
     Ok(())
@@ -4208,11 +4218,20 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
             "--json",
         ],
     )?;
+    let replay_debug_context = render_broader_expand_replay_debug_context(
+        "broader standalone expand candidate-limit",
+        &harness,
+        query,
+        &["--candidate-limit", "2", "--json"],
+        &smart_query_output,
+        &qmd_output,
+    )?;
 
-    assert_search_hits_match_with_capture_context(
+    assert_search_hits_match_with_capture_context_and_extra(
         "broader standalone expand candidate-limit",
         &smart_query_output,
         &qmd_output,
+        Some(replay_debug_context.as_str()),
     )?;
 
     Ok(())
@@ -4256,16 +4275,26 @@ fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_
             "--json",
         ],
     )?;
-
-    assert_search_hits_match_with_capture_context(
+    let replay_debug_context = render_broader_expand_replay_debug_context(
         "broader standalone expand no-rerank",
+        &harness,
+        query,
+        &["--no-rerank", "--json"],
         &smart_query_output,
         &qmd_output,
     )?;
-    assert_search_scores_match_with_capture_context(
+
+    assert_search_hits_match_with_capture_context_and_extra(
         "broader standalone expand no-rerank",
         &smart_query_output,
         &qmd_output,
+        Some(replay_debug_context.as_str()),
+    )?;
+    assert_search_scores_match_with_capture_context_and_extra(
+        "broader standalone expand no-rerank",
+        &smart_query_output,
+        &qmd_output,
+        Some(replay_debug_context.as_str()),
     )?;
 
     Ok(())
@@ -11443,62 +11472,91 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
     })
 }
 
-fn assert_search_hits_match_with_capture_context(
+fn run_smart_query_capture_owned(cwd: &Path, args: &[String]) -> Result<CommandCapture, String> {
+    let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
+    run_smart_query_capture(cwd, &refs)
+}
+
+fn run_qmd_capture_owned(cwd: &Path, args: &[String]) -> Result<CommandCapture, String> {
+    let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
+    run_qmd_capture(cwd, &refs)
+}
+
+fn assert_search_hits_match_with_capture_context_and_extra(
     label: &str,
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
+    extra_context: Option<&str>,
 ) -> Result<(), String> {
+    let debug_context =
+        render_capture_debug_context_with_extra(label, smart_query, qmd, extra_context);
+
     assert!(
         smart_query.success,
         "smart-query command failed for {label}\n{}",
-        render_capture_debug_context(label, smart_query, qmd)
+        debug_context
     );
     assert!(
         qmd.success,
         "qmd command failed for {label}\n{}",
-        render_capture_debug_context(label, smart_query, qmd)
+        debug_context
     );
 
     let smart_hits = parse_smart_query_search_hits_in_order(&smart_query.stdout)?;
     let qmd_hits = parse_qmd_search_hits_in_order(&qmd.stdout)?;
 
     assert_eq!(
-        smart_hits,
-        qmd_hits,
+        smart_hits, qmd_hits,
         "raw harness context for {label}\n{}",
-        render_capture_debug_context(label, smart_query, qmd)
+        debug_context
     );
 
     Ok(())
 }
 
-fn assert_search_scores_match_with_capture_context(
+fn assert_search_scores_match_with_capture_context_and_extra(
     label: &str,
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
+    extra_context: Option<&str>,
 ) -> Result<(), String> {
+    let debug_context =
+        render_capture_debug_context_with_extra(label, smart_query, qmd, extra_context);
+
     assert!(
         smart_query.success,
         "smart-query command failed for {label}\n{}",
-        render_capture_debug_context(label, smart_query, qmd)
+        debug_context
     );
     assert!(
         qmd.success,
         "qmd command failed for {label}\n{}",
-        render_capture_debug_context(label, smart_query, qmd)
+        debug_context
     );
 
     let smart_scores = parse_smart_query_search_scores(&smart_query.stdout)?;
     let qmd_scores = parse_qmd_search_scores(&qmd.stdout)?;
 
     assert_eq!(
-        smart_scores,
-        qmd_scores,
+        smart_scores, qmd_scores,
         "raw harness context for {label}\n{}",
-        render_capture_debug_context(label, smart_query, qmd)
+        debug_context
     );
 
     Ok(())
+}
+
+fn render_capture_debug_context_with_extra(
+    label: &str,
+    smart_query: &CommandCapture,
+    qmd: &CommandCapture,
+    extra_context: Option<&str>,
+) -> String {
+    let base = render_capture_debug_context(label, smart_query, qmd);
+    match extra_context {
+        Some(extra) if !extra.trim().is_empty() => format!("{base}\n\n{extra}"),
+        _ => base,
+    }
 }
 
 fn render_capture_debug_context(
@@ -11529,6 +11587,251 @@ fn render_capture_debug_context(
         qmd.raw_stdout,
         qmd.raw_stderr,
     )
+}
+
+fn render_broader_expand_replay_debug_context(
+    label: &str,
+    harness: &SplitHarnessWorkspace,
+    query: &str,
+    mode_args: &[&str],
+    smart_query: &CommandCapture,
+    qmd: &CommandCapture,
+) -> Result<String, String> {
+    let Some(replay_query) = build_revealed_typed_replay_query_from_qmd_capture(qmd) else {
+        return Ok(
+            "revealed typed replay: unavailable (qmd did not expose typed lex:/vec:/intent: lines)"
+                .to_owned(),
+        );
+    };
+
+    let mut smart_query_replay_args = vec![
+        "query".to_owned(),
+        replay_query.clone(),
+        "--collection".to_owned(),
+        harness.smart_query.collection_name.clone(),
+    ];
+    smart_query_replay_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
+
+    let mut qmd_replay_args = vec![
+        "query".to_owned(),
+        replay_query.clone(),
+        "--collection".to_owned(),
+        harness.qmd.collection_name.clone(),
+    ];
+    qmd_replay_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
+
+    let smart_query_replay =
+        run_smart_query_capture_owned(harness.smart_query.path(), &smart_query_replay_args)?;
+    let qmd_replay = run_qmd_capture_owned(harness.qmd.path(), &qmd_replay_args)?;
+
+    let artifact_dir = write_query_expand_side_by_side_artifact_bundle(
+        label,
+        query,
+        &replay_query,
+        smart_query,
+        qmd,
+        &smart_query_replay,
+        &qmd_replay,
+    )?;
+
+    let smart_query_order = render_capture_hit_paths(smart_query, false);
+    let qmd_order = render_capture_hit_paths(qmd, true);
+    let smart_query_replay_order = render_capture_hit_paths(&smart_query_replay, false);
+    let qmd_replay_order = render_capture_hit_paths(&qmd_replay, true);
+    let qmd_divergence = render_first_divergence(qmd, &qmd_replay, true, true);
+    let qmd_vs_smart_replay_divergence =
+        render_first_divergence(qmd, &smart_query_replay, true, false);
+
+    Ok(format!(
+        "revealed typed replay query: {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nqmd replay order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nreplay-aware artifact bundle: {}",
+        replay_query
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join(" | "),
+        smart_query_order,
+        qmd_order,
+        smart_query_replay_order,
+        qmd_replay_order,
+        qmd_vs_smart_replay_divergence,
+        qmd_divergence,
+        artifact_dir.display(),
+    ))
+}
+
+fn build_revealed_typed_replay_query_from_qmd_capture(qmd: &CommandCapture) -> Option<String> {
+    let mut prelude = parse_qmd_expansion_prelude(&qmd.raw_stderr);
+    if prelude.is_empty() {
+        prelude = parse_qmd_expansion_prelude(&qmd.raw_stdout);
+    }
+
+    let mut typed_steps = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    for step in prelude {
+        let lower = step.trim().to_ascii_lowercase();
+        if lower.starts_with("expand:") || lower.starts_with("hyde:") {
+            continue;
+        }
+        if !(lower.starts_with("lex:") || lower.starts_with("vec:") || lower.starts_with("intent:"))
+        {
+            continue;
+        }
+        if seen.insert(step.clone()) {
+            typed_steps.push(step);
+        }
+    }
+
+    if typed_steps.is_empty() {
+        None
+    } else {
+        Some(typed_steps.join("\n"))
+    }
+}
+
+fn write_query_expand_side_by_side_artifact_bundle(
+    label: &str,
+    query: &str,
+    replay_query: &str,
+    smart_query: &CommandCapture,
+    qmd: &CommandCapture,
+    smart_query_replay: &CommandCapture,
+    qmd_replay: &CommandCapture,
+) -> Result<PathBuf, String> {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?
+        .as_nanos();
+    let artifact_dir = repo_root()
+        .join("target/probe-artifacts/query-expand-side-by-side")
+        .join(format!("{timestamp}-{}", std::process::id()));
+    fs::create_dir_all(&artifact_dir).map_err(|error| error.to_string())?;
+
+    fs::write(artifact_dir.join("query.txt"), format!("{query}\n"))
+        .map_err(|error| error.to_string())?;
+    fs::write(
+        artifact_dir.join("revealed-typed-query.txt"),
+        format!("{replay_query}\n"),
+    )
+    .map_err(|error| error.to_string())?;
+
+    write_command_capture_artifact(&artifact_dir, "smart-query", smart_query)?;
+    write_command_capture_artifact(&artifact_dir, "qmd", qmd)?;
+    write_command_capture_artifact(&artifact_dir, "smart-query-replay", smart_query_replay)?;
+    write_command_capture_artifact(&artifact_dir, "qmd-replay", qmd_replay)?;
+
+    let summary = json!({
+        "label": label,
+        "query": query,
+        "revealed_typed_query": replay_query,
+        "qmd_structured_query_count": parse_qmd_structured_query_count(&qmd.raw_stderr)
+            .or_else(|| parse_qmd_structured_query_count(&qmd.raw_stdout)),
+        "qmd_expansion_prelude": parse_qmd_expansion_prelude(&qmd.raw_stderr),
+        "smart_query_order": capture_hit_paths_json(smart_query, false),
+        "qmd_order": capture_hit_paths_json(qmd, true),
+        "smart_query_replay_order": capture_hit_paths_json(smart_query_replay, false),
+        "qmd_replay_order": capture_hit_paths_json(qmd_replay, true),
+        "qmd_vs_smart_query_replay_first_divergence":
+            render_first_divergence(qmd, smart_query_replay, true, false),
+        "qmd_vs_qmd_replay_first_divergence": render_first_divergence(qmd, qmd_replay, true, true),
+    });
+    fs::write(
+        artifact_dir.join("summary.json"),
+        serde_json::to_string_pretty(&summary).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+
+    Ok(artifact_dir)
+}
+
+fn write_command_capture_artifact(
+    artifact_dir: &Path,
+    name: &str,
+    capture: &CommandCapture,
+) -> Result<(), String> {
+    let capture_dir = artifact_dir.join(name);
+    fs::create_dir_all(&capture_dir).map_err(|error| error.to_string())?;
+    fs::write(capture_dir.join("stdout.txt"), &capture.raw_stdout)
+        .map_err(|error| error.to_string())?;
+    fs::write(capture_dir.join("stderr.txt"), &capture.raw_stderr)
+        .map_err(|error| error.to_string())?;
+    fs::write(
+        capture_dir.join("summary.json"),
+        serde_json::to_string_pretty(&json!({
+            "success": capture.success,
+            "exit_code": capture.exit_code,
+            "trimmed_stdout": capture.stdout,
+            "trimmed_stderr": capture.stderr,
+        }))
+        .map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn capture_hit_paths_json(capture: &CommandCapture, qmd_style: bool) -> Value {
+    match capture_hit_paths(capture, qmd_style) {
+        Ok(paths) => json!(paths),
+        Err(error) => json!({"parse_error": error}),
+    }
+}
+
+fn render_capture_hit_paths(capture: &CommandCapture, qmd_style: bool) -> String {
+    match capture_hit_paths(capture, qmd_style) {
+        Ok(paths) if paths.is_empty() => "<none>".to_owned(),
+        Ok(paths) => paths.join(", "),
+        Err(error) => format!("<parse error: {error}>"),
+    }
+}
+
+fn render_first_divergence(
+    reference: &CommandCapture,
+    observed: &CommandCapture,
+    reference_is_qmd: bool,
+    observed_is_qmd: bool,
+) -> String {
+    match (
+        capture_hit_paths(reference, reference_is_qmd),
+        capture_hit_paths(observed, observed_is_qmd),
+    ) {
+        (Ok(reference_paths), Ok(observed_paths)) => {
+            first_path_divergence(&reference_paths, &observed_paths)
+        }
+        (Err(reference_error), Err(observed_error)) => {
+            format!("parse errors: reference={reference_error}; observed={observed_error}")
+        }
+        (Err(reference_error), Ok(_)) => format!("reference parse error: {reference_error}"),
+        (Ok(_), Err(observed_error)) => format!("observed parse error: {observed_error}"),
+    }
+}
+
+fn capture_hit_paths(capture: &CommandCapture, qmd_style: bool) -> Result<Vec<String>, String> {
+    if qmd_style {
+        parse_qmd_search_hits_in_order(&capture.stdout)
+            .map(|hits| hits.into_iter().map(|hit| hit.path).collect::<Vec<_>>())
+    } else {
+        parse_smart_query_search_hits_in_order(&capture.stdout)
+            .map(|hits| hits.into_iter().map(|hit| hit.path).collect::<Vec<_>>())
+    }
+}
+
+fn first_path_divergence(reference: &[String], observed: &[String]) -> String {
+    for (index, (left, right)) in reference.iter().zip(observed.iter()).enumerate() {
+        if left != right {
+            return format!("#{}: {} != {}", index + 1, left, right);
+        }
+    }
+
+    if reference.len() != observed.len() {
+        return format!(
+            "length: reference={} observed={}",
+            reference.len(),
+            observed.len()
+        );
+    }
+
+    "none".to_owned()
 }
 
 fn run_qmd_capture_harness(
@@ -11812,6 +12115,28 @@ fn parse_qmd_expansion_prelude(output: &str) -> Vec<String> {
                 .map(str::to_owned)
         })
         .collect()
+}
+
+#[test]
+fn revealed_typed_replay_query_filters_qmd_expand_steps() {
+    let qmd = CommandCapture {
+        success: true,
+        exit_code: 0,
+        stdout: "[]".to_owned(),
+        stderr: "Structured search: 6 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n├─ vec: definition of retrieval and its importance\n├─ hyde: understanding retrieval\n├─ vec: definition of retrieval and its importance\n└─ intent: compare retrieval systems\n"
+            .to_owned(),
+        raw_stdout: "[]\n".to_owned(),
+        raw_stderr: "Structured search: 6 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n├─ vec: definition of retrieval and its importance\n├─ hyde: understanding retrieval\n├─ vec: definition of retrieval and its importance\n└─ intent: compare retrieval systems\n"
+            .to_owned(),
+    };
+
+    assert_eq!(
+        build_revealed_typed_replay_query_from_qmd_capture(&qmd),
+        Some(
+            "lex: definition of retrieval\nvec: definition of retrieval and its importance\nintent: compare retrieval systems"
+                .to_owned()
+        )
+    );
 }
 
 fn parse_digits_after_marker(output: &str, marker: &str) -> Option<usize> {
