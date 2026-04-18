@@ -100,6 +100,8 @@ struct QmdHarnessStateSnapshot {
     summary: Value,
     raw_config_text: Option<String>,
     normalized_config_text: Option<String>,
+    parsed_config: Option<Value>,
+    normalized_parsed_config: Option<Value>,
     sqlite_bytes: Option<Vec<u8>>,
 }
 
@@ -305,6 +307,52 @@ fn qmd_harness_cache_home_stays_workspace_local() -> Result<(), String> {
     );
     assert!(harness.qmd_cache_home().starts_with(harness.path()));
     assert!(harness.qmd_cache_home().join("qmd").exists());
+    Ok(())
+}
+
+#[test]
+fn qmd_harness_state_snapshot_reports_parsed_config_hash_relation() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let snapshot = capture_qmd_harness_state_snapshot(&harness, "after-update")?;
+    let config = snapshot
+        .summary
+        .get("config")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing config summary".to_owned())?;
+    let sqlite = snapshot
+        .summary
+        .get("sqlite")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing sqlite summary".to_owned())?;
+
+    assert!(
+        config
+            .get("parsed_digest")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+    assert!(
+        config
+            .get("normalized_parsed_digest")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+    assert!(matches!(
+        sqlite
+            .get("store_config_hash_match")
+            .and_then(Value::as_str),
+        Some("parsed-config-digest") | Some("normalized-parsed-config-digest")
+    ));
+
     Ok(())
 }
 
@@ -11972,6 +12020,23 @@ fn write_qmd_state_snapshot_artifact(
         .map_err(|error| error.to_string())?;
     }
 
+    if let Some(parsed_config) = &snapshot.parsed_config {
+        fs::write(
+            snapshot_dir.join("index.parsed.json"),
+            serde_json::to_string_pretty(parsed_config).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
+    if let Some(normalized_parsed_config) = &snapshot.normalized_parsed_config {
+        fs::write(
+            snapshot_dir.join("index.parsed.normalized.json"),
+            serde_json::to_string_pretty(normalized_parsed_config)
+                .map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
     if let Some(sqlite_bytes) = &snapshot.sqlite_bytes {
         fs::write(snapshot_dir.join("index.sqlite"), sqlite_bytes)
             .map_err(|error| error.to_string())?;
@@ -12000,14 +12065,34 @@ fn capture_qmd_harness_state_snapshot(
     let normalized_config_digest = normalized_config_text
         .as_ref()
         .map(|text| sha256_hex(text.as_bytes()));
+    let parsed_config = raw_config_text
+        .as_ref()
+        .map(|text| load_simple_yaml_mapping(text));
+    let parsed_config_digest = parsed_config
+        .as_ref()
+        .map(|value| sha256_hex(canonical_json_string(value).as_bytes()));
+    let normalized_parsed_config = parsed_config
+        .as_ref()
+        .map(|value| normalize_harness_json_value(value, harness));
+    let normalized_parsed_config_digest = normalized_parsed_config
+        .as_ref()
+        .map(|value| sha256_hex(canonical_json_string(value).as_bytes()));
     let sqlite_bytes = fs::read(&sqlite_path).ok();
     let sqlite_digest = sqlite_bytes.as_ref().map(|bytes| sha256_hex(bytes));
     let sqlite_size_bytes = sqlite_bytes.as_ref().map(Vec::len);
     let (sqlite_summary, store_config_hash) = capture_qmd_sqlite_summary(&sqlite_path, harness)?;
     let store_config_hash_match = match store_config_hash.as_deref() {
-        Some(hash) if raw_config_digest.as_deref() == Some(hash) => Some("raw".to_owned()),
+        Some(hash) if raw_config_digest.as_deref() == Some(hash) => {
+            Some("raw-config-digest".to_owned())
+        }
         Some(hash) if normalized_config_digest.as_deref() == Some(hash) => {
-            Some("normalized".to_owned())
+            Some("normalized-config-digest".to_owned())
+        }
+        Some(hash) if parsed_config_digest.as_deref() == Some(hash) => {
+            Some("parsed-config-digest".to_owned())
+        }
+        Some(hash) if normalized_parsed_config_digest.as_deref() == Some(hash) => {
+            Some("normalized-parsed-config-digest".to_owned())
         }
         Some(_) => Some("other".to_owned()),
         None => None,
@@ -12026,6 +12111,8 @@ fn capture_qmd_harness_state_snapshot(
             "exists": raw_config_text.is_some(),
             "raw_digest": raw_config_digest,
             "normalized_digest": normalized_config_digest,
+            "parsed_digest": parsed_config_digest,
+            "normalized_parsed_digest": normalized_parsed_config_digest,
         },
         "sqlite": {
             "exists": sqlite_bytes.is_some(),
@@ -12043,6 +12130,8 @@ fn capture_qmd_harness_state_snapshot(
         summary,
         raw_config_text,
         normalized_config_text,
+        parsed_config,
+        normalized_parsed_config,
         sqlite_bytes,
     })
 }
@@ -12412,6 +12501,145 @@ fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     format!("{:x}", hasher.finalize())
+}
+
+fn canonical_json_string(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_owned(),
+        Value::Bool(value) => value.to_string(),
+        Value::Number(value) => value.to_string(),
+        Value::String(value) => {
+            serde_json::to_string(value).expect("serializing JSON string should succeed")
+        }
+        Value::Array(values) => format!(
+            "[{}]",
+            values
+                .iter()
+                .map(canonical_json_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        Value::Object(values) => {
+            let mut keys = values.keys().cloned().collect::<Vec<_>>();
+            keys.sort();
+            format!(
+                "{{{}}}",
+                keys.into_iter()
+                    .map(|key| {
+                        let key_json = serde_json::to_string(&key)
+                            .expect("serializing JSON object key should succeed");
+                        let value_json = values
+                            .get(&key)
+                            .map(canonical_json_string)
+                            .unwrap_or_else(|| "null".to_owned());
+                        format!("{key_json}:{value_json}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+        }
+    }
+}
+
+fn normalize_harness_json_value(value: &Value, harness: &HarnessWorkspace) -> Value {
+    match value {
+        Value::Null => Value::Null,
+        Value::Bool(value) => Value::Bool(*value),
+        Value::Number(value) => Value::Number(value.clone()),
+        Value::String(value) => Value::String(normalize_harness_text(value, harness)),
+        Value::Array(values) => Value::Array(
+            values
+                .iter()
+                .map(|value| normalize_harness_json_value(value, harness))
+                .collect(),
+        ),
+        Value::Object(values) => Value::Object(
+            values
+                .iter()
+                .map(|(key, value)| {
+                    (
+                        normalize_harness_text(key, harness),
+                        normalize_harness_json_value(value, harness),
+                    )
+                })
+                .collect(),
+        ),
+    }
+}
+
+fn parse_simple_yaml_scalar(raw: &str) -> Value {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Value::String(String::new());
+    }
+    match value {
+        "null" | "Null" | "NULL" | "~" => Value::Null,
+        "true" | "True" | "TRUE" => Value::Bool(true),
+        "false" | "False" | "FALSE" => Value::Bool(false),
+        _ if value.len() >= 2
+            && value.starts_with(['"', '\''])
+            && value.ends_with(['"', '\''])
+            && value.chars().next() == value.chars().last() =>
+        {
+            Value::String(value[1..value.len() - 1].to_owned())
+        }
+        _ => Value::String(value.to_owned()),
+    }
+}
+
+fn object_mut_at_path<'a>(
+    value: &'a mut Value,
+    path: &[String],
+) -> Option<&'a mut serde_json::Map<String, Value>> {
+    let mut current = value;
+    for segment in path {
+        current = current.as_object_mut()?.get_mut(segment)?;
+    }
+    current.as_object_mut()
+}
+
+fn load_simple_yaml_mapping(text: &str) -> Value {
+    let mut root = Value::Object(serde_json::Map::new());
+    let mut stack: Vec<(usize, Vec<String>)> = vec![(usize::MAX, Vec::new())];
+
+    for raw_line in text.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+
+        let indent = raw_line.len() - raw_line.trim_start_matches(' ').len();
+        let Some((raw_key, raw_remainder)) = trimmed.split_once(':') else {
+            continue;
+        };
+
+        let key = raw_key.trim();
+        let remainder = raw_remainder.trim();
+
+        while stack.len() > 1 && indent <= stack.last().map(|(level, _)| *level).unwrap_or(0) {
+            stack.pop();
+        }
+
+        let parent_path = stack
+            .last()
+            .map(|(_, path)| path.clone())
+            .unwrap_or_default();
+        let Some(parent) = object_mut_at_path(&mut root, &parent_path) else {
+            continue;
+        };
+
+        if remainder.is_empty() {
+            parent.insert(key.to_owned(), Value::Object(serde_json::Map::new()));
+            let mut child_path = parent_path;
+            child_path.push(key.to_owned());
+            stack.push((indent, child_path));
+            continue;
+        }
+
+        parent.insert(key.to_owned(), parse_simple_yaml_scalar(remainder));
+    }
+
+    root
 }
 
 fn render_broader_expand_replay_debug_context(
