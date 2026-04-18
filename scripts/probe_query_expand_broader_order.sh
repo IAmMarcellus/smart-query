@@ -498,15 +498,40 @@ def sqlite_summary(path: pathlib.Path):
     return summary
 
 
-config_text = None
-config_digest = None
+raw_config_text = None
+raw_config_digest = None
+normalized_config_text = None
+normalized_config_digest = None
+raw_config_snapshot_path = None
+normalized_config_snapshot_path = None
 if config_path.exists():
-    config_text = normalize_text(config_path.read_text(encoding="utf-8"))
-    config_digest = digest_text(config_text)
+    raw_config_text = config_path.read_text(encoding="utf-8")
+    raw_config_digest = digest_text(raw_config_text)
+    normalized_config_text = normalize_text(raw_config_text)
+    normalized_config_digest = digest_text(normalized_config_text)
+
+    raw_config_snapshot_path = pathlib.Path(snapshot_dir) / "index.raw.yml"
+    raw_config_snapshot_path.write_text(raw_config_text, encoding="utf-8")
+    normalized_config_snapshot_path = pathlib.Path(snapshot_dir) / "index.normalized.yml"
+    normalized_config_snapshot_path.write_text(normalized_config_text, encoding="utf-8")
 
 models = models_summary(models_path)
 manifest = manifest_entries(qmd_home)
 sqlite = sqlite_summary(index_path)
+store_config_hash = None
+for row in ((sqlite.get("store_tables") or {}).get("store_config") or {}).get("rows", []):
+    if row.get("key") == "config_hash":
+        store_config_hash = row.get("value")
+        break
+
+store_config_hash_match = None
+if store_config_hash:
+    if store_config_hash == raw_config_digest:
+        store_config_hash_match = "raw-config-digest"
+    elif store_config_hash == normalized_config_digest:
+        store_config_hash_match = "normalized-config-digest"
+    else:
+        store_config_hash_match = "other"
 
 summary = {
     "phase": phase,
@@ -515,8 +540,14 @@ summary = {
     "collection_name": collection_name,
     "qmd_home": str(qmd_home),
     "config_path": str(config_path),
-    "config_digest": config_digest,
-    "config_text": config_text,
+    "raw_config_digest": raw_config_digest,
+    "raw_config_text": raw_config_text,
+    "raw_config_snapshot_path": str(raw_config_snapshot_path) if raw_config_snapshot_path else None,
+    "config_digest": normalized_config_digest,
+    "config_text": normalized_config_text,
+    "normalized_config_snapshot_path": str(normalized_config_snapshot_path) if normalized_config_snapshot_path else None,
+    "store_config_hash": store_config_hash,
+    "store_config_hash_match": store_config_hash_match,
     "models": models,
     "sqlite": sqlite,
     "manifest": manifest,
@@ -526,7 +557,9 @@ summary_path = pathlib.Path(snapshot_dir) / "summary.json"
 summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 signature_payload = {
-    "config_digest": config_digest,
+    "raw_config_digest": raw_config_digest,
+    "config_digest": normalized_config_digest,
+    "store_config_hash": store_config_hash,
     "models": models,
     "sqlite": sqlite,
     "manifest": manifest,
@@ -539,7 +572,12 @@ print(json.dumps({
     "workdir": workdir,
     "collection_name": collection_name,
     "snapshot_path": str(summary_path),
-    "config_digest": config_digest,
+    "raw_config_digest": raw_config_digest,
+    "config_digest": normalized_config_digest,
+    "store_config_hash": store_config_hash,
+    "store_config_hash_match": store_config_hash_match,
+    "raw_config_snapshot_path": str(raw_config_snapshot_path) if raw_config_snapshot_path else None,
+    "normalized_config_snapshot_path": str(normalized_config_snapshot_path) if normalized_config_snapshot_path else None,
     "models_mode": models["mode"],
     "models_target": models["target"],
     "models_entries": models["entries"],
@@ -988,6 +1026,9 @@ for phase in ("after-embed-before-query", "after-default-query"):
         print(
             "  - "
             f"{count}x: config={sample.get('config_digest') or '<none>'} "
+            f"raw-config={sample.get('raw_config_digest') or '<none>'} "
+            f"store-config-hash={sample.get('store_config_hash') or '<none>'} "
+            f"store-config-match={sample.get('store_config_hash_match') or '<none>'} "
             f"models={sample.get('models_mode')}[{', '.join(sample.get('models_entries') or []) or '<none>'}] "
             f"sqlite-size={sample.get('sqlite_size')} row-counts={render_row_counts(sample.get('sqlite_row_counts') or {})} "
             f"store={render_store_signatures(sample)} "
@@ -1003,6 +1044,10 @@ for phase in ("after-embed-before-query", "after-default-query"):
             print(f"      llm typed plan: {render_llm_query_plan(query_plan)}")
     first = group[0]
     print(f"  sample snapshot: {first['snapshot_path']}")
+    if first.get('raw_config_snapshot_path'):
+        print(f"  sample raw config: {first['raw_config_snapshot_path']}")
+    if first.get('normalized_config_snapshot_path'):
+        print(f"  sample normalized config: {first['normalized_config_snapshot_path']}")
 
 before_by_run = {
     record["run_label"]: record
@@ -1045,7 +1090,7 @@ for run_label in sorted(set(before_by_run) & set(after_by_run)):
         if left != right:
             store_table_changes.append(f"{table_name}:{left}->{right}")
     print(
-        f"qmd state delta {run_label}: manifest {signature_change}; added-models {', '.join(added_models) or '<none>'}; sqlite-delta {', '.join(changed_counts) or '<none>'}; store-delta {', '.join(store_table_changes) or '<none>'}; llm-result-delta added={len(added_llm_rows)} retained={len(retained_llm_rows)}"
+        f"qmd state delta {run_label}: manifest {signature_change}; added-models {', '.join(added_models) or '<none>'}; sqlite-delta {', '.join(changed_counts) or '<none>'}; store-delta {', '.join(store_table_changes) or '<none>'}; config-hash-match={after.get('store_config_hash_match') or '<none>'}; llm-result-delta added={len(added_llm_rows)} retained={len(retained_llm_rows)}"
     )
     for row in added_llm_rows:
         print(f"    + {render_llm_row(row)}")
@@ -1083,8 +1128,10 @@ for left, right in combinations(sorted(after_default_group, key=lambda item: ite
             store_deltas.append(
                 f"{table_name}:{left_store_signatures.get(table_name)}!={right_store_signatures.get(table_name)}"
             )
+    raw_config_relation = "same" if left.get("raw_config_digest") == right.get("raw_config_digest") else "different"
+    normalized_config_relation = "same" if left.get("config_digest") == right.get("config_digest") else "different"
     print(
-        f"qmd llm-cache cross-run {left['run_label']} vs {right['run_label']}: shared={len(shared)} left-only={len(left_only)} right-only={len(right_only)} same-hash-different-result={len(same_hash_different_result)} store-delta={', '.join(store_deltas) or '<none>'}"
+        f"qmd llm-cache cross-run {left['run_label']} vs {right['run_label']}: shared={len(shared)} left-only={len(left_only)} right-only={len(right_only)} same-hash-different-result={len(same_hash_different_result)} store-delta={', '.join(store_deltas) or '<none>'} raw-config={raw_config_relation} normalized-config={normalized_config_relation} config-hash-match={left.get('store_config_hash_match') or '<none>'}/{right.get('store_config_hash_match') or '<none>'}"
     )
     for row in left_only:
         print(f"    {left['run_label']} only: {render_llm_row(row)}")
