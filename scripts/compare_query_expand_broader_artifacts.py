@@ -167,7 +167,7 @@ VECTOR_INDEX_TABLE_NAMES = (
 
 
 class Snapshot:
-    def __init__(self, *, source: str, label: str, phase: str, summary_path: pathlib.Path, summary: dict[str, Any], raw_config_text: str | None, parsed_config: Any, normalized_parsed_config: Any, store_config_rows: list[dict[str, Any]], store_collections_rows: list[dict[str, Any]], llm_cache_rows: list[dict[str, Any]], table_rows: dict[str, list[dict[str, Any]]], collection_name: str | None, workspace_root: str | None, qmd_home: str | None, config_path: str | None = None, sqlite_path: str | None = None):
+    def __init__(self, *, source: str, label: str, phase: str, summary_path: pathlib.Path, summary: dict[str, Any], raw_config_text: str | None, parsed_config: Any, normalized_parsed_config: Any, store_config_rows: list[dict[str, Any]], store_collections_rows: list[dict[str, Any]], llm_cache_rows: list[dict[str, Any]], table_rows: dict[str, list[dict[str, Any]]], vector_index_semantics: Any, collection_name: str | None, workspace_root: str | None, qmd_home: str | None, config_path: str | None = None, sqlite_path: str | None = None):
         self.source = source
         self.label = label
         self.phase = phase
@@ -180,6 +180,7 @@ class Snapshot:
         self.store_collections_rows = store_collections_rows
         self.llm_cache_rows = llm_cache_rows
         self.table_rows = table_rows
+        self.vector_index_semantics = vector_index_semantics
         self.collection_name = collection_name
         self.workspace_root = workspace_root
         self.qmd_home = qmd_home
@@ -218,6 +219,70 @@ class Snapshot:
             return [self.canonicalize_value(item) for item in value]
         if isinstance(value, dict):
             return {self.canonicalize_text(str(key)): self.canonicalize_value(item) for key, item in value.items()}
+        return value
+
+    def canonicalize_db_value(self, value: Any) -> Any:
+        if isinstance(value, str):
+            return self.canonicalize_text(value)
+        if isinstance(value, list):
+            return [self.canonicalize_db_value(item) for item in value]
+        if isinstance(value, dict):
+            blob = self.normalize_blob_summary(value)
+            if blob is not None:
+                return blob
+            return {
+                self.canonicalize_text(str(key)): self.canonicalize_db_value(item)
+                for key, item in value.items()
+            }
+        return value
+
+    def normalize_blob_summary(self, value: dict[str, Any]) -> dict[str, Any] | None:
+        if not isinstance(value, dict):
+            return None
+
+        if not any(key in value for key in ("size_bytes", "bytes_sha256", "sha256", "blob_len")):
+            return None
+
+        size = value.get("size_bytes")
+        if size is None:
+            size = value.get("size")
+        if size is None:
+            size = value.get("blob_len")
+
+        digest = value.get("bytes_sha256")
+        if digest is None:
+            digest = value.get("sha256")
+
+        if size is None and digest is None:
+            return None
+
+        normalized: dict[str, Any] = {}
+        if size is not None:
+            normalized["size_bytes"] = size
+        if digest is not None:
+            normalized["bytes_sha256"] = digest
+
+        for key, item in value.items():
+            if key in {"size_bytes", "size", "blob_len", "bytes_sha256", "sha256"}:
+                continue
+            normalized[self.canonicalize_text(str(key))] = self.canonicalize_db_value(item)
+
+        return normalized
+
+    def strip_blob_digests(self, value: Any) -> Any:
+        if isinstance(value, list):
+            return [self.strip_blob_digests(item) for item in value]
+        if isinstance(value, dict):
+            if "size_bytes" in value or "bytes_sha256" in value:
+                normalized: dict[str, Any] = {}
+                if "size_bytes" in value:
+                    normalized["size_bytes"] = value["size_bytes"]
+                for key, item in value.items():
+                    if key in {"bytes_sha256", "size_bytes"}:
+                        continue
+                    normalized[key] = self.strip_blob_digests(item)
+                return normalized
+            return {key: self.strip_blob_digests(item) for key, item in value.items()}
         return value
 
     def canonical_parsed_config(self) -> Any:
@@ -259,10 +324,20 @@ class Snapshot:
     def canonical_store_collections_rows(self) -> list[dict[str, Any]]:
         return self.canonicalize_value(self.sanitize_db_rows(self.store_collections_rows))
 
-    def canonical_table_rows(self, table_name: str) -> list[dict[str, Any]]:
+    def raw_table_rows(self, table_name: str) -> list[dict[str, Any]]:
         rows = self.table_rows.get(table_name) or []
         dict_rows = [row for row in rows if isinstance(row, dict)]
-        return self.canonicalize_value(self.sanitize_db_rows(dict_rows))
+        return self.sanitize_db_rows(dict_rows)
+
+    def canonical_table_rows(self, table_name: str) -> list[dict[str, Any]]:
+        return self.canonicalize_db_value(self.raw_table_rows(table_name))
+
+    def raw_vector_index_tables(self) -> dict[str, list[dict[str, Any]]]:
+        return {
+            table_name: self.raw_table_rows(table_name)
+            for table_name in VECTOR_INDEX_TABLE_NAMES
+            if self.table_rows.get(table_name)
+        }
 
     def canonical_vector_index_tables(self) -> dict[str, list[dict[str, Any]]]:
         return {
@@ -270,6 +345,16 @@ class Snapshot:
             for table_name in VECTOR_INDEX_TABLE_NAMES
             if self.table_rows.get(table_name)
         }
+
+    def canonical_vector_index_shape_tables(self) -> dict[str, list[dict[str, Any]]]:
+        return self.strip_blob_digests(self.canonical_vector_index_tables())
+
+    def canonical_vector_index_semantics(self) -> Any:
+        if not isinstance(self.vector_index_semantics, dict):
+            return None
+        if not self.vector_index_semantics.get("exists"):
+            return None
+        return self.canonicalize_db_value(self.vector_index_semantics)
 
     def qmd_home_manifest(self) -> list[dict[str, Any]]:
         manifest = self.summary.get("qmd_home_manifest")
@@ -541,6 +626,7 @@ def load_maintained_snapshot(summary_path: pathlib.Path, *, label: str, phase: s
         store_collections_rows=store_collections_rows,
         llm_cache_rows=llm_cache_rows,
         table_rows=table_rows,
+        vector_index_semantics=sqlite.get("vector_index_semantics"),
         collection_name=summary.get("collection_name"),
         workspace_root=summary.get("workdir"),
         qmd_home=summary.get("qmd_home"),
@@ -584,6 +670,7 @@ def load_split_snapshot(summary_path: pathlib.Path, *, label: str, phase: str) -
         store_collections_rows=sqlite_summary.get("store_collections") or [],
         llm_cache_rows=sqlite_summary.get("llm_cache") or [],
         table_rows=table_rows,
+        vector_index_semantics=sqlite_summary.get("vector_index_semantics"),
         collection_name=workspace.get("collection_name"),
         workspace_root=workspace.get("workspace_root"),
         qmd_home=qmd_env.get("home"),
@@ -677,9 +764,29 @@ def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None)
     if argv:
         normalized["command_argv"] = argv
 
+    command_binary = record.get("command_binary")
+    if isinstance(command_binary, dict):
+        normalized_command_binary = {
+            key: snapshot.canonicalize_text(str(value)) if isinstance(value, str) else value
+            for key, value in sorted(command_binary.items())
+            if value is not None
+        }
+        if normalized_command_binary:
+            normalized["command_binary"] = normalized_command_binary
+
     cwd = record.get("invocation_cwd")
     if isinstance(cwd, str) and cwd:
         normalized["invocation_cwd"] = snapshot.canonicalize_text(cwd)
+
+    runtime_env = record.get("runtime_env")
+    if isinstance(runtime_env, dict):
+        normalized_runtime_env = {
+            key: snapshot.canonicalize_text(str(value)) if isinstance(value, str) else value
+            for key, value in sorted(runtime_env.items())
+            if value is not None
+        }
+        if normalized_runtime_env:
+            normalized["runtime_env"] = normalized_runtime_env
 
     qmd_env = record.get("qmd_env")
     if isinstance(qmd_env, dict):
@@ -789,6 +896,280 @@ def typed_plan_signature_rows(snapshot: Snapshot) -> list[list[str]]:
     return [row["query_signature"] for row in snapshot.typed_plan_rows()]
 
 
+def summarize_table_relation(*, left_raw: Any, right_raw: Any, left_canonical: Any, right_canonical: Any, left_shape: Any = None, right_shape: Any = None) -> dict[str, Any]:
+    summary = {
+        "raw_relation": relation(left_raw, right_raw),
+        "raw_diff_paths": differing_value_paths(left_raw, right_raw),
+        "canonical_relation": relation(left_canonical, right_canonical),
+        "canonical_diff_paths": differing_value_paths(left_canonical, right_canonical),
+    }
+    summary["canonicalizes_raw_diff"] = bool(
+        summary["raw_relation"] == "different"
+        and summary["canonical_relation"] == "same"
+    )
+
+    if left_shape is not None or right_shape is not None:
+        summary["shape_relation"] = relation(left_shape, right_shape)
+        summary["shape_diff_paths"] = differing_value_paths(left_shape, right_shape)
+        summary["shape_normalizes_canonical_diff"] = bool(
+            summary["canonical_relation"] == "different"
+            and summary["shape_relation"] == "same"
+        )
+
+    return summary
+
+
+def summarize_named_table_relations(left: Snapshot, right: Snapshot, *, table_names: tuple[str, ...], shape_table_names: tuple[str, ...] = ()) -> dict[str, dict[str, Any]]:
+    shape_table_name_set = set(shape_table_names)
+    summaries: dict[str, dict[str, Any]] = {}
+    for table_name in table_names:
+        left_raw = left.raw_table_rows(table_name)
+        right_raw = right.raw_table_rows(table_name)
+        left_canonical = left.canonical_table_rows(table_name)
+        right_canonical = right.canonical_table_rows(table_name)
+        left_shape = None
+        right_shape = None
+        if table_name in shape_table_name_set:
+            left_shape = left.strip_blob_digests(left_canonical)
+            right_shape = right.strip_blob_digests(right_canonical)
+        summaries[table_name] = summarize_table_relation(
+            left_raw=left_raw,
+            right_raw=right_raw,
+            left_canonical=left_canonical,
+            right_canonical=right_canonical,
+            left_shape=left_shape,
+            right_shape=right_shape,
+        )
+    return summaries
+
+
+def summarize_relation_family(run_reports: list[dict[str, Any]], *, relation_key: str, diff_paths_key: str) -> dict[str, Any]:
+    relation_groups: dict[str, list[str]] = {}
+    diff_path_groups: dict[tuple[str, ...], list[str]] = {}
+
+    for run in run_reports:
+        relation_value = str(run.get(relation_key) or "<none>")
+        relation_groups.setdefault(relation_value, []).append(run["run_label"])
+
+        diff_paths = tuple(str(value) for value in (run.get(diff_paths_key) or []))
+        diff_path_groups.setdefault(diff_paths, []).append(run["run_label"])
+
+    exact_match_labels = [
+        run["run_label"]
+        for run in run_reports
+        if run.get(relation_key) == "same"
+    ]
+
+    best_match = min(
+        run_reports,
+        key=lambda run: (
+            0 if run.get(relation_key) == "same" else 1,
+            len(run.get(diff_paths_key) or []),
+            tuple(str(value) for value in (run.get(diff_paths_key) or [])),
+            run["run_label"],
+        ),
+        default=None,
+    )
+
+    diff_path_families = [
+        {
+            "run_labels": labels,
+            "diff_paths": list(diff_paths),
+            "relation_values": sorted({
+                str(run.get(relation_key) or "<none>")
+                for run in run_reports
+                if run["run_label"] in labels
+            }),
+        }
+        for diff_paths, labels in sorted(
+            diff_path_groups.items(),
+            key=lambda item: (-len(item[1]), item[0], item[1]),
+        )
+    ]
+
+    return {
+        "exact_match_labels": exact_match_labels,
+        "exact_match_present": bool(exact_match_labels),
+        "best_match": {
+            "run_label": best_match["run_label"],
+            "relation": best_match.get(relation_key),
+            "diff_paths": list(best_match.get(diff_paths_key) or []),
+            "diff_path_count": len(best_match.get(diff_paths_key) or []),
+        } if best_match else None,
+        "relation_groups": relation_groups,
+        "diff_path_families": diff_path_families,
+        "all_runs_share_same_relation": len(relation_groups) <= 1,
+        "all_runs_share_same_diff_paths": len(diff_path_groups) <= 1,
+    }
+
+
+def summarize_value_families(
+    run_reports: list[dict[str, Any]],
+    *,
+    family_prefix: str,
+    value_getter,
+    preview_getter,
+) -> dict[str, Any]:
+    grouped_values: dict[str, dict[str, Any]] = {}
+
+    for run in run_reports:
+        value = value_getter(run)
+        value_digest = digest_value(value)
+        entry = grouped_values.setdefault(
+            value_digest,
+            {
+                "value": value,
+                "value_digest": value_digest,
+                "run_labels": [],
+            },
+        )
+        entry["run_labels"].append(run["run_label"])
+
+    families: list[dict[str, Any]] = []
+    run_to_family_id: dict[str, str] = {}
+    families_by_id: dict[str, dict[str, Any]] = {}
+    sorted_groups = sorted(
+        grouped_values.values(),
+        key=lambda item: (
+            -len(item["run_labels"]),
+            tuple(sorted(item["run_labels"])),
+            canonical_json(item["value"]),
+        ),
+    )
+
+    for index, group in enumerate(sorted_groups, start=1):
+        family_id = f"{family_prefix}-{index}"
+        run_labels = sorted(group["run_labels"])
+        family = {
+            "family_id": family_id,
+            "run_labels": run_labels,
+            "value": group["value"],
+            "value_digest": group["value_digest"],
+            "value_preview": preview_getter(group["value"]),
+        }
+        families.append(family)
+        families_by_id[family_id] = family
+        for run_label in run_labels:
+            run_to_family_id[run_label] = family_id
+
+    return {
+        "families": families,
+        "families_by_id": families_by_id,
+        "run_to_family_id": run_to_family_id,
+    }
+
+
+def summarize_family_alignment(
+    diff_path_families: list[dict[str, Any]],
+    *,
+    target_family_ids_key: str,
+    target_families: list[dict[str, Any]],
+) -> dict[str, Any]:
+    source_families_are_pure = True
+    target_to_source_families: dict[str, set[str]] = {}
+
+    for family in diff_path_families:
+        target_family_ids = [str(value) for value in (family.get(target_family_ids_key) or [])]
+        if len(target_family_ids) != 1:
+            source_families_are_pure = False
+        for target_family_id in target_family_ids:
+            target_to_source_families.setdefault(target_family_id, set()).add(str(family.get("family_id") or "<none>"))
+
+    target_family_ids = [str(entry.get("family_id") or "<none>") for entry in target_families]
+    target_families_stay_distinct = all(len(source_ids) <= 1 for source_ids in target_to_source_families.values())
+    mixed_source_family_ids = [
+        str(family.get("family_id") or "<none>")
+        for family in diff_path_families
+        if len(family.get(target_family_ids_key) or []) != 1
+    ]
+    split_target_family_ids = sorted(
+        target_family_id
+        for target_family_id, source_ids in target_to_source_families.items()
+        if len(source_ids) > 1
+    )
+    uncovered_target_family_ids = [
+        target_family_id
+        for target_family_id in target_family_ids
+        if target_family_id not in target_to_source_families
+    ]
+
+    return {
+        "vector_families_are_pure": source_families_are_pure,
+        "target_families_stay_distinct": target_families_stay_distinct,
+        "exact_one_to_one": (
+            source_families_are_pure
+            and target_families_stay_distinct
+            and len(target_to_source_families) == len(target_family_ids)
+            and len(diff_path_families) == len(target_family_ids)
+        ),
+        "mixed_vector_family_ids": mixed_source_family_ids,
+        "split_target_family_ids": split_target_family_ids,
+        "uncovered_target_family_ids": uncovered_target_family_ids,
+    }
+
+
+def annotate_relation_family_with_maintained_families(
+    relation_family: dict[str, Any],
+    *,
+    maintained_families: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    diff_path_families = []
+
+    for index, family in enumerate(relation_family.get("diff_path_families") or [], start=1):
+        annotated_family = dict(family)
+        annotated_family["family_id"] = f"diff-path-family-{index}"
+        for family_name, summary in maintained_families.items():
+            family_ids = sorted({
+                str(summary.get("run_to_family_id", {}).get(run_label))
+                for run_label in (family.get("run_labels") or [])
+                if summary.get("run_to_family_id", {}).get(run_label) is not None
+            })
+            annotated_family[f"{family_name}_family_ids"] = family_ids
+            annotated_family[f"{family_name}_family_previews"] = [
+                summary.get("families_by_id", {}).get(family_id, {}).get("value_preview", "<none>")
+                for family_id in family_ids
+            ]
+        diff_path_families.append(annotated_family)
+
+    annotated = dict(relation_family)
+    annotated["diff_path_families"] = diff_path_families
+    annotated["maintained_family_alignment"] = {
+        family_name: summarize_family_alignment(
+            diff_path_families,
+            target_family_ids_key=f"{family_name}_family_ids",
+            target_families=summary.get("families") or [],
+        )
+        for family_name, summary in maintained_families.items()
+    }
+
+    best_match = annotated.get("best_match")
+    if best_match:
+        best_match = dict(best_match)
+        run_label = str(best_match.get("run_label") or "")
+        for family_name, summary in maintained_families.items():
+            family_id = summary.get("run_to_family_id", {}).get(run_label)
+            best_match[f"{family_name}_family_id"] = family_id
+            best_match[f"{family_name}_family_preview"] = summary.get("families_by_id", {}).get(family_id, {}).get("value_preview")
+        annotated["best_match"] = best_match
+
+    annotated["exact_match_family_ids"] = {
+        family_name: sorted({
+            str(summary.get("run_to_family_id", {}).get(run_label))
+            for run_label in (annotated.get("exact_match_labels") or [])
+            if summary.get("run_to_family_id", {}).get(run_label) is not None
+        }) or None
+        for family_name, summary in maintained_families.items()
+    }
+    return annotated
+
+
+def typed_plan_signature_from_run(run_report: dict[str, Any]) -> list[str]:
+    typed_plan_rows = run_report.get("typed_plan_rows") or []
+    if not typed_plan_rows:
+        return []
+    return [str(value) for value in (typed_plan_rows[0].get("query_signature") or [])]
+
+
 def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[str, Any]:
     split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
     run_order = [str(value) for value in run.record.get("normalized_files") or []]
@@ -804,12 +1185,48 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
     split_pre_manifest_content = split.pre_snapshot.canonical_qmd_home_manifest_content()
     run_post_manifest_content = run.post_snapshot.canonical_qmd_home_manifest_content()
     split_post_manifest_content = split.post_snapshot.canonical_qmd_home_manifest_content()
+    run_pre_raw_vector_index = run.pre_snapshot.raw_vector_index_tables()
+    split_pre_raw_vector_index = split.pre_snapshot.raw_vector_index_tables()
+    run_post_raw_vector_index = run.post_snapshot.raw_vector_index_tables()
+    split_post_raw_vector_index = split.post_snapshot.raw_vector_index_tables()
     run_pre_vector_index = run.pre_snapshot.canonical_vector_index_tables()
     split_pre_vector_index = split.pre_snapshot.canonical_vector_index_tables()
     run_post_vector_index = run.post_snapshot.canonical_vector_index_tables()
     split_post_vector_index = split.post_snapshot.canonical_vector_index_tables()
+    run_pre_vector_index_shape = run.pre_snapshot.canonical_vector_index_shape_tables()
+    split_pre_vector_index_shape = split.pre_snapshot.canonical_vector_index_shape_tables()
+    run_post_vector_index_shape = run.post_snapshot.canonical_vector_index_shape_tables()
+    split_post_vector_index_shape = split.post_snapshot.canonical_vector_index_shape_tables()
+    run_pre_vector_index_semantics = run.pre_snapshot.canonical_vector_index_semantics()
+    split_pre_vector_index_semantics = split.pre_snapshot.canonical_vector_index_semantics()
+    run_post_vector_index_semantics = run.post_snapshot.canonical_vector_index_semantics()
+    split_post_vector_index_semantics = split.post_snapshot.canonical_vector_index_semantics()
+    pre_vector_semantics_available = run_pre_vector_index_semantics is not None and split_pre_vector_index_semantics is not None
+    post_vector_semantics_available = run_post_vector_index_semantics is not None and split_post_vector_index_semantics is not None
     run_command_context = canonical_command_context(run.post_snapshot, run.record)
     split_command_context = canonical_command_context(split.post_snapshot, split.qmd_command)
+    pre_vector_index_table_relations = summarize_named_table_relations(
+        run.pre_snapshot,
+        split.pre_snapshot,
+        table_names=VECTOR_INDEX_TABLE_NAMES,
+        shape_table_names=VECTOR_INDEX_TABLE_NAMES,
+    )
+    post_vector_index_table_relations = summarize_named_table_relations(
+        run.post_snapshot,
+        split.post_snapshot,
+        table_names=VECTOR_INDEX_TABLE_NAMES,
+        shape_table_names=VECTOR_INDEX_TABLE_NAMES,
+    )
+    pre_content_vectors_relation = summarize_named_table_relations(
+        run.pre_snapshot,
+        split.pre_snapshot,
+        table_names=("content_vectors",),
+    )["content_vectors"]
+    post_content_vectors_relation = summarize_named_table_relations(
+        run.post_snapshot,
+        split.post_snapshot,
+        table_names=("content_vectors",),
+    )["content_vectors"]
     return {
         "run_label": run.run_label,
         "order": run_order,
@@ -832,10 +1249,26 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "canonical_post_manifest_content_relation": relation(run_post_manifest_content, split_post_manifest_content),
         "canonical_pre_manifest_content_diff_paths": differing_paths(run_pre_manifest_content, split_pre_manifest_content),
         "canonical_post_manifest_content_diff_paths": differing_paths(run_post_manifest_content, split_post_manifest_content),
+        "raw_pre_vector_index_relation": relation(run_pre_raw_vector_index, split_pre_raw_vector_index),
+        "raw_post_vector_index_relation": relation(run_post_raw_vector_index, split_post_raw_vector_index),
+        "raw_pre_vector_index_diff_paths": differing_value_paths(run_pre_raw_vector_index, split_pre_raw_vector_index),
+        "raw_post_vector_index_diff_paths": differing_value_paths(run_post_raw_vector_index, split_post_raw_vector_index),
         "canonical_pre_vector_index_relation": relation(run_pre_vector_index, split_pre_vector_index),
         "canonical_post_vector_index_relation": relation(run_post_vector_index, split_post_vector_index),
         "canonical_pre_vector_index_diff_paths": differing_value_paths(run_pre_vector_index, split_pre_vector_index),
         "canonical_post_vector_index_diff_paths": differing_value_paths(run_post_vector_index, split_post_vector_index),
+        "canonical_pre_vector_index_shape_relation": relation(run_pre_vector_index_shape, split_pre_vector_index_shape),
+        "canonical_post_vector_index_shape_relation": relation(run_post_vector_index_shape, split_post_vector_index_shape),
+        "canonical_pre_vector_index_shape_diff_paths": differing_value_paths(run_pre_vector_index_shape, split_pre_vector_index_shape),
+        "canonical_post_vector_index_shape_diff_paths": differing_value_paths(run_post_vector_index_shape, split_post_vector_index_shape),
+        "canonical_pre_vector_index_semantics_relation": relation(run_pre_vector_index_semantics, split_pre_vector_index_semantics) if pre_vector_semantics_available else "unavailable",
+        "canonical_post_vector_index_semantics_relation": relation(run_post_vector_index_semantics, split_post_vector_index_semantics) if post_vector_semantics_available else "unavailable",
+        "canonical_pre_vector_index_semantics_diff_paths": differing_value_paths(run_pre_vector_index_semantics, split_pre_vector_index_semantics) if pre_vector_semantics_available else [],
+        "canonical_post_vector_index_semantics_diff_paths": differing_value_paths(run_post_vector_index_semantics, split_post_vector_index_semantics) if post_vector_semantics_available else [],
+        "pre_vector_index_table_relations": pre_vector_index_table_relations,
+        "post_vector_index_table_relations": post_vector_index_table_relations,
+        "pre_content_vectors_table_relation": pre_content_vectors_relation,
+        "post_content_vectors_table_relation": post_content_vectors_relation,
         "canonical_pre_workspace_relation": relation(run.pre_snapshot.canonical_workspace_summary(), split.pre_snapshot.canonical_workspace_summary()),
         "canonical_post_workspace_relation": relation(run.post_snapshot.canonical_workspace_summary(), split.post_snapshot.canonical_workspace_summary()),
         "canonical_pre_paths_relation": relation(run.pre_snapshot.canonical_paths_summary(), split.pre_snapshot.canonical_paths_summary()),
@@ -1017,6 +1450,42 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     exact_order_match = next((item for item in run_reports if item["order_first_divergence"] == "none"), None)
     exact_signature_match = next((item for item in run_reports if item["expansion_signature_first_divergence"] == "none"), None)
     exact_typed_plan_match = next((item for item in run_reports if item["typed_plan_signature_first_divergence"] == "none"), None)
+    maintained_families = {
+        "order": summarize_value_families(
+            run_reports,
+            family_prefix="order-family",
+            value_getter=lambda run: run.get("order") or [],
+            preview_getter=lambda value: ", ".join(str(item) for item in value) or "<none>",
+        ),
+        "expansion_signature": summarize_value_families(
+            run_reports,
+            family_prefix="expansion-signature-family",
+            value_getter=lambda run: run.get("expansion_signature") or [],
+            preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+        ),
+        "typed_plan_signature": summarize_value_families(
+            run_reports,
+            family_prefix="typed-plan-signature-family",
+            value_getter=typed_plan_signature_from_run,
+            preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+        ),
+    }
+    pre_vector_index_semantics_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+        run_reports,
+        relation_key="canonical_pre_vector_index_semantics_relation",
+        diff_paths_key="canonical_pre_vector_index_semantics_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
+    post_vector_index_semantics_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+        run_reports,
+        relation_key="canonical_post_vector_index_semantics_relation",
+        diff_paths_key="canonical_post_vector_index_semantics_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
 
     report = {
         "maintained_report_dir": str(maintained_dir),
@@ -1048,15 +1517,26 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "canonical_post_store_config_digest": digest_value(split.post_snapshot.canonical_store_config_rows()),
         },
         "maintained_runs": run_reports,
+        "maintained_family_summary": {
+            family_name: {
+                "families": summary.get("families") or [],
+                "run_to_family_id": summary.get("run_to_family_id") or {},
+            }
+            for family_name, summary in maintained_families.items()
+        },
         "best_matches": {
             "order": best_order_match,
             "expansion_signature": best_signature_match,
             "typed_plan_signature": best_typed_plan_match,
+            "pre_vector_index_semantics": pre_vector_index_semantics_family.get("best_match"),
+            "post_vector_index_semantics": post_vector_index_semantics_family.get("best_match"),
         },
         "exact_matches": {
             "order": exact_order_match,
             "expansion_signature": exact_signature_match,
             "typed_plan_signature": exact_typed_plan_match,
+            "pre_vector_index_semantics": pre_vector_index_semantics_family.get("exact_match_labels") or None,
+            "post_vector_index_semantics": post_vector_index_semantics_family.get("exact_match_labels") or None,
         },
         "cache_reset": {
             "split": split_cache_reset,
@@ -1066,6 +1546,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split_order_matches_any_maintained_run": exact_order_match is not None,
             "split_expansion_signature_matches_any_maintained_run": exact_signature_match is not None,
             "split_typed_plan_signature_matches_any_maintained_run": exact_typed_plan_match is not None,
+            "pre_vector_index_semantics": pre_vector_index_semantics_family,
+            "post_vector_index_semantics": post_vector_index_semantics_family,
         },
     }
     return report
@@ -1114,6 +1596,56 @@ def render_human_report(report: dict[str, Any]) -> str:
         if pre_manifest_content_diff_paths or post_manifest_content_diff_paths:
             lines.append(
                 f"  manifest-content diff paths: pre={', '.join(pre_manifest_content_diff_paths) or '<none>'} | post={', '.join(post_manifest_content_diff_paths) or '<none>'}"
+            )
+
+        pre_vector_tables = run.get("pre_vector_index_table_relations") or {}
+        post_vector_tables = run.get("post_vector_index_table_relations") or {}
+        pre_raw_only_tables = [
+            table_name
+            for table_name, summary in pre_vector_tables.items()
+            if summary.get("canonicalizes_raw_diff")
+        ]
+        post_raw_only_tables = [
+            table_name
+            for table_name, summary in post_vector_tables.items()
+            if summary.get("canonicalizes_raw_diff")
+        ]
+        if (
+            run.get("raw_pre_vector_index_relation") == "different"
+            or run.get("raw_post_vector_index_relation") == "different"
+            or pre_raw_only_tables
+            or post_raw_only_tables
+        ):
+            lines.append(
+                f"  vector-index raw/canonical: pre={run.get('raw_pre_vector_index_relation', '<none>')}->{run.get('canonical_pre_vector_index_relation', '<none>')}->{run.get('canonical_pre_vector_index_shape_relation', '<none>')} | post={run.get('raw_post_vector_index_relation', '<none>')}->{run.get('canonical_post_vector_index_relation', '<none>')}->{run.get('canonical_post_vector_index_shape_relation', '<none>')}"
+            )
+        if pre_raw_only_tables or post_raw_only_tables:
+            lines.append(
+                f"  vector-index tables that differ only in raw wrapper noise: pre={', '.join(pre_raw_only_tables) or '<none>'} | post={', '.join(post_raw_only_tables) or '<none>'}"
+            )
+
+        pre_vector_semantics_relation = run.get("canonical_pre_vector_index_semantics_relation")
+        post_vector_semantics_relation = run.get("canonical_post_vector_index_semantics_relation")
+        if pre_vector_semantics_relation == "same" or post_vector_semantics_relation == "same":
+            lines.append(
+                f"  vector-index semantics: pre={pre_vector_semantics_relation or '<none>'} | post={post_vector_semantics_relation or '<none>'}"
+            )
+        if (
+            post_vector_semantics_relation == "same"
+            and run.get("canonical_post_vector_index_relation") == "different"
+        ):
+            lines.append(
+                "  vector-index active rowid→vector signatures still match post-query, so the remaining vec-index blob diffs look like storage-layout noise rather than a semantic producer-input split."
+            )
+        elif post_vector_semantics_relation == "different":
+            lines.append(
+                f"  vector-index semantic diff paths: pre={', '.join(run.get('canonical_pre_vector_index_semantics_diff_paths') or []) or '<none>'} | post={', '.join(run.get('canonical_post_vector_index_semantics_diff_paths') or []) or '<none>'}"
+            )
+
+        post_content_vectors = run.get("post_content_vectors_table_relation") or {}
+        if post_content_vectors.get("canonicalizes_raw_diff"):
+            lines.append(
+                "  content_vectors raw diff canonicalizes away, so persisted embedding rows still match semantically post-query."
             )
 
         hyde_previews = typed_plan.get("hyde_query_previews") or {}
@@ -1174,10 +1706,27 @@ def render_human_report(report: dict[str, Any]) -> str:
     best = report["best_matches"]
     exact = report.get("exact_matches") or {}
     family = report.get("family_summary") or {}
+    maintained_family_summary = report.get("maintained_family_summary") or {}
     order = best.get("order") or {}
     signature = best.get("expansion_signature") or {}
     typed_plan = best.get("typed_plan_signature") or {}
+    pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
+    post_vector_semantics = family.get("post_vector_index_semantics") or {}
     lines.append("")
+    for family_name, label in (
+        ("order", "maintained final-order families"),
+        ("expansion_signature", "maintained expansion-signature families"),
+        ("typed_plan_signature", "maintained typed-plan-signature families"),
+    ):
+        entries = (maintained_family_summary.get(family_name) or {}).get("families") or []
+        if entries:
+            lines.append(
+                f"{label}: "
+                + "; ".join(
+                    f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {entry.get('value_preview') or '<none>'}"
+                    for entry in entries
+                )
+            )
     lines.append(
         f"best order match: {order.get('run_label', '<none>')} ({order.get('order_first_divergence', '<none>')})"
     )
@@ -1188,6 +1737,12 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best typed-plan-signature match: {typed_plan.get('run_label', '<none>')} ({typed_plan.get('typed_plan_signature_first_divergence', '<none>')})"
     )
     lines.append(
+        f"best pre-query vector-index-semantics match: {(best.get('pre_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('pre_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('pre_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('pre_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('pre_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('pre_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
+    )
+    lines.append(
+        f"best post-query vector-index-semantics match: {(best.get('post_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('post_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('post_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('post_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('post_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('post_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
+    )
+    lines.append(
         f"exact order match present: {'yes' if exact.get('order') else 'no'}"
     )
     lines.append(
@@ -1195,6 +1750,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"exact typed-plan-signature match present: {'yes' if exact.get('typed_plan_signature') else 'no'}"
+    )
+    lines.append(
+        f"exact pre-query vector-index-semantics match present: {'yes' if exact.get('pre_vector_index_semantics') else 'no'}"
+    )
+    lines.append(
+        f"exact post-query vector-index-semantics match present: {'yes' if exact.get('post_vector_index_semantics') else 'no'}"
     )
 
     if not family.get("split_order_matches_any_maintained_run"):
@@ -1208,6 +1769,61 @@ def render_human_report(report: dict[str, Any]) -> str:
     if not family.get("split_typed_plan_signature_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle cached typed-plan signature is currently its own family, not an exact match for any maintained run."
+        )
+    if pre_vector_semantics.get("all_runs_share_same_relation") and pre_vector_semantics.get("all_runs_share_same_diff_paths"):
+        relation_label = next(iter(pre_vector_semantics.get("relation_groups") or {}), "<none>")
+        lines.append(
+            f"vector-index family note: every maintained run has the same pre-query vector-index semantics relation to split ({relation_label}), so this evidence does not currently distinguish maintained families."
+        )
+    if post_vector_semantics.get("all_runs_share_same_relation") and post_vector_semantics.get("all_runs_share_same_diff_paths"):
+        relation_label = next(iter(post_vector_semantics.get("relation_groups") or {}), "<none>")
+        lines.append(
+            f"vector-index family note: every maintained run has the same post-query vector-index semantics relation to split ({relation_label}), so this evidence does not currently distinguish maintained families."
+        )
+
+    pre_vector_families = pre_vector_semantics.get("diff_path_families") or []
+    post_vector_families = post_vector_semantics.get("diff_path_families") or []
+    pre_vector_alignment = pre_vector_semantics.get("maintained_family_alignment") or {}
+    post_vector_alignment = post_vector_semantics.get("maintained_family_alignment") or {}
+    if pre_vector_alignment:
+        lines.append(
+            "pre-query vector-index semantic family alignment: "
+            + "; ".join(
+                f"{label}={'yes' if (pre_vector_alignment.get(key) or {}).get('exact_one_to_one') else 'no'}"
+                for key, label in (
+                    ("order", "final-order"),
+                    ("expansion_signature", "expansion-signature"),
+                    ("typed_plan_signature", "typed-plan-signature"),
+                )
+            )
+        )
+    if post_vector_alignment:
+        lines.append(
+            "post-query vector-index semantic family alignment: "
+            + "; ".join(
+                f"{label}={'yes' if (post_vector_alignment.get(key) or {}).get('exact_one_to_one') else 'no'}"
+                for key, label in (
+                    ("order", "final-order"),
+                    ("expansion_signature", "expansion-signature"),
+                    ("typed_plan_signature", "typed-plan-signature"),
+                )
+            )
+        )
+    if pre_vector_families:
+        lines.append(
+            "pre-query vector-index semantic diff-path families: "
+            + "; ".join(
+                f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {', '.join(entry.get('diff_paths') or []) or '<none>'} [order={', '.join(entry.get('order_family_ids') or []) or '<none>'}; expansion={', '.join(entry.get('expansion_signature_family_ids') or []) or '<none>'}; typed-plan={', '.join(entry.get('typed_plan_signature_family_ids') or []) or '<none>'}]"
+                for entry in pre_vector_families
+            )
+        )
+    if post_vector_families:
+        lines.append(
+            "post-query vector-index semantic diff-path families: "
+            + "; ".join(
+                f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {', '.join(entry.get('diff_paths') or []) or '<none>'} [order={', '.join(entry.get('order_family_ids') or []) or '<none>'}; expansion={', '.join(entry.get('expansion_signature_family_ids') or []) or '<none>'}; typed-plan={', '.join(entry.get('typed_plan_signature_family_ids') or []) or '<none>'}]"
+                for entry in post_vector_families
+            )
         )
 
     if order and signature and order.get("run_label") != signature.get("run_label"):

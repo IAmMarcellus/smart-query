@@ -128,7 +128,9 @@ import hashlib
 import json
 import os
 import pathlib
+import shutil
 import sqlite3
+import struct
 import sys
 
 phase, run_label, workdir, collection_name, snapshot_dir = sys.argv[1:6]
@@ -502,6 +504,48 @@ def sqlite_summary(path: pathlib.Path):
 
     connection = sqlite3.connect(path)
     try:
+        def decode_u64_le_values(blob: bytes):
+            if len(blob) % 8 != 0:
+                return []
+            return [
+                value[0]
+                for value in struct.iter_unpack("<Q", blob)
+            ]
+
+        def decode_set_bit_positions(blob: bytes):
+            positions = []
+            for byte_index, byte in enumerate(blob):
+                for bit_index in range(8):
+                    if (byte >> bit_index) & 1:
+                        positions.append(byte_index * 8 + bit_index)
+            return positions
+
+        def digest_json(value):
+            return digest_text(json.dumps(value, sort_keys=True, ensure_ascii=False))
+
+        def summarize_blob(table_name: str, column: str, value: bytes):
+            summary = {
+                "bytes_sha256": digest_bytes(value),
+                "size": len(value),
+            }
+            if table_name == "vectors_vec_chunks" and column == "validity":
+                set_bits = decode_set_bit_positions(value)
+                summary.update({
+                    "encoding": "bitset-lsb",
+                    "set_bit_count": len(set_bits),
+                    "set_bit_positions_prefix": set_bits[:16],
+                })
+            elif table_name == "vectors_vec_chunks" and column == "rowids":
+                values = decode_u64_le_values(value)
+                nonzero_values = [item for item in values if item != 0]
+                summary.update({
+                    "encoding": "u64le-array",
+                    "u64_count": len(values),
+                    "nonzero_count": len(nonzero_values),
+                    "nonzero_values_prefix": nonzero_values[:16],
+                })
+            return summary
+
         def extract_table_rows(table_name: str):
             columns = [
                 row[1]
@@ -517,14 +561,107 @@ def sqlite_summary(path: pathlib.Path):
                     if isinstance(value, str):
                         normalized[column] = normalize_text(value)
                     elif isinstance(value, bytes):
-                        normalized[column] = {
-                            "bytes_sha256": digest_bytes(value),
-                            "size": len(value),
-                        }
+                        normalized[column] = summarize_blob(table_name, column, value)
                     else:
                         normalized[column] = value
                 rows.append(normalized)
             return columns, rows
+
+        def capture_vector_index_semantics():
+            tables = set(summary["tables"])
+            if "vectors_vec_chunks" not in tables or "vectors_vec_vector_chunks00" not in tables:
+                return {
+                    "exists": False,
+                    "chunks": [],
+                }
+
+            vector_bytes_by_rowid = {
+                rowid: vectors
+                for rowid, vectors in connection.execute(
+                    'SELECT rowid, vectors FROM "vectors_vec_vector_chunks00" ORDER BY rowid'
+                )
+            }
+            chunks = []
+            aggregate_rowids = []
+            aggregate_rowid_vectors = []
+            for rowid, chunk_id, chunk_size, validity_blob, rowids_blob in connection.execute(
+                'SELECT rowid, chunk_id, size, validity, rowids FROM "vectors_vec_chunks" ORDER BY rowid'
+            ):
+                rowid_values = decode_u64_le_values(rowids_blob)
+                nonzero_pairs = [
+                    {"slot": slot, "rowid": rowid_value}
+                    for slot, rowid_value in enumerate(rowid_values)
+                    if rowid_value != 0
+                ]
+                validity_positions = decode_set_bit_positions(validity_blob)
+                vector_blob = vector_bytes_by_rowid.get(rowid)
+                slot_width = None
+                ordered_rowid_vectors = []
+                if vector_blob and rowid_values and len(vector_blob) % len(rowid_values) == 0:
+                    slot_width = len(vector_blob) // len(rowid_values)
+                    for pair in nonzero_pairs:
+                        start = pair["slot"] * slot_width
+                        end = start + slot_width
+                        ordered_rowid_vectors.append({
+                            **pair,
+                            "vector_bytes_sha256": digest_bytes(vector_blob[start:end]),
+                        })
+                sorted_rowid_vectors = sorted(
+                    ordered_rowid_vectors,
+                    key=lambda item: (item["rowid"], item["vector_bytes_sha256"]),
+                )
+                aggregate_rowids.extend(pair["rowid"] for pair in nonzero_pairs)
+                aggregate_rowid_vectors.extend(sorted_rowid_vectors)
+                chunks.append({
+                    "rowid": rowid,
+                    "chunk_id": chunk_id,
+                    "chunk_size": chunk_size,
+                    "slot_count": len(rowid_values),
+                    "validity": {
+                        "size_bytes": len(validity_blob),
+                        "bytes_sha256": digest_bytes(validity_blob),
+                        "set_bit_count": len(validity_positions),
+                        "set_bit_positions_prefix": validity_positions[:16],
+                        "set_bit_positions_digest": digest_json(validity_positions),
+                    },
+                    "rowids": {
+                        "size_bytes": len(rowids_blob),
+                        "bytes_sha256": digest_bytes(rowids_blob),
+                        "u64_count": len(rowid_values),
+                        "nonzero_count": len(nonzero_pairs),
+                        "nonzero_slot_indices_prefix": [pair["slot"] for pair in nonzero_pairs[:16]],
+                        "nonzero_values_prefix": [pair["rowid"] for pair in nonzero_pairs[:16]],
+                        "nonzero_slot_indices_digest": digest_json([pair["slot"] for pair in nonzero_pairs]),
+                        "nonzero_values_digest": digest_json([pair["rowid"] for pair in nonzero_pairs]),
+                    },
+                    "validity_matches_nonzero_slots": validity_positions == [pair["slot"] for pair in nonzero_pairs],
+                    "vectors": {
+                        "size_bytes": len(vector_blob) if vector_blob else None,
+                        "bytes_sha256": digest_bytes(vector_blob) if vector_blob else None,
+                        "slot_width_bytes": slot_width,
+                        "slot_count_matches_rowids": bool(vector_blob and rowid_values and len(vector_blob) % len(rowid_values) == 0),
+                        "ordered_nonzero_rowid_vector_signature": digest_json(ordered_rowid_vectors),
+                        "sorted_nonzero_rowid_vector_signature": digest_json(sorted_rowid_vectors),
+                        "ordered_nonzero_rowid_vector_pairs_prefix": ordered_rowid_vectors[:8],
+                        "sorted_nonzero_rowid_vector_pairs_prefix": sorted_rowid_vectors[:8],
+                    },
+                })
+
+            aggregate_rowids = sorted(aggregate_rowids)
+            aggregate_rowid_vectors = sorted(
+                aggregate_rowid_vectors,
+                key=lambda item: (item["rowid"], item["vector_bytes_sha256"]),
+            )
+            return {
+                "exists": True,
+                "chunk_count": len(chunks),
+                "active_rowid_count": len(aggregate_rowids),
+                "active_rowid_signature": digest_json(aggregate_rowids),
+                "active_rowid_vector_signature": digest_json(aggregate_rowid_vectors),
+                "active_rowids_prefix": aggregate_rowids[:16],
+                "active_rowid_vectors_prefix": aggregate_rowid_vectors[:8],
+                "chunks": chunks,
+            }
 
         def store_table_summary(table_name: str):
             columns, rows = extract_table_rows(table_name)
@@ -589,6 +726,8 @@ def sqlite_summary(path: pathlib.Path):
             if table_name in tables:
                 _, rows = extract_table_rows(table_name)
                 summary["table_rows"][table_name] = rows
+
+        summary["vector_index_semantics"] = capture_vector_index_semantics()
 
         if "llm_cache" in tables:
             llm_columns, llm_rows = extract_table_rows("llm_cache")
@@ -853,11 +992,17 @@ capture_query_output() {
   "$@" >"$stdout_path" 2>"$stderr_path"
 
   python3 - "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "$stdout_path" "$stderr_path" -- "$@" <<'PY' >> "$REPORT_JSONL"
+import hashlib
 import json
 import os
 import pathlib
 import re
+import shutil
 import sys
+
+
+def digest_bytes(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
 
 def parse_query_count(text: str):
     for pattern in (
@@ -970,6 +1115,56 @@ def qmd_invocation_env(tool_name: str, root: str):
     }
 
 
+def command_binary_summary(argv):
+    if not argv:
+        return None
+    program = argv[0]
+    resolved = shutil.which(program) if os.path.sep not in program else program
+    if not resolved:
+        resolved = program
+    resolved_path = pathlib.Path(resolved)
+    if not resolved_path.exists() or not resolved_path.is_file():
+        return {
+            "program": program,
+            "resolved_path": str(resolved_path),
+        }
+    raw_bytes = resolved_path.read_bytes()
+    try:
+        canonical_path = str(resolved_path.resolve())
+    except OSError:
+        canonical_path = None
+    return {
+        "program": program,
+        "requested_path": program,
+        "resolved_path": str(resolved_path),
+        "canonical_path": canonical_path,
+        "size_bytes": resolved_path.stat().st_size,
+        "sha256": digest_bytes(raw_bytes),
+    }
+
+
+def runtime_env_summary():
+    env_keys = [
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "LC_COLLATE",
+        "LC_MESSAGES",
+        "TZ",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "TERM",
+        "COLORTERM",
+        "CLICOLOR",
+        "CLICOLOR_FORCE",
+        "NO_COLOR",
+    ]
+    summary = {key: os.environ[key] for key in env_keys if os.environ.get(key)}
+    return summary or None
+
+
 command_argv_effective = effective_command_argv(raw_command_argv)
 stdout_text = pathlib.Path(stdout_path).read_text(encoding="utf-8")
 stderr_text = pathlib.Path(stderr_path).read_text(encoding="utf-8")
@@ -1012,7 +1207,9 @@ print(json.dumps({
     "stderr_path": stderr_path,
     "command_argv_raw": raw_command_argv,
     "command_argv_effective": command_argv_effective,
+    "command_binary": command_binary_summary(command_argv_effective),
     "invocation_cwd": workdir,
+    "runtime_env": runtime_env_summary(),
     "qmd_env": qmd_invocation_env(tool, workdir),
     "query_document_path": query_document_path,
     "query_document_text": query_document_text,

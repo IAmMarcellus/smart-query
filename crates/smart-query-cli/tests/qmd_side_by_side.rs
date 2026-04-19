@@ -94,7 +94,9 @@ struct CommandCapture {
     raw_stdout: String,
     raw_stderr: String,
     command_argv: Vec<String>,
+    command_binary: Option<Value>,
     invocation_cwd: String,
+    runtime_env: Option<Value>,
     qmd_env: Option<Value>,
 }
 
@@ -476,8 +478,8 @@ fn qmd_harness_state_snapshot_reports_vector_index_table_rows() -> Result<(), St
             value
                 .as_object()
                 .map(|object| {
-                    object.get("blob_len").and_then(Value::as_u64).is_some()
-                        && object.get("sha256").and_then(Value::as_str).is_some()
+                    object.get("size").and_then(Value::as_u64).is_some()
+                        && object.get("bytes_sha256").and_then(Value::as_str).is_some()
                 })
                 .unwrap_or(false)
         }));
@@ -495,7 +497,63 @@ fn qmd_harness_state_snapshot_reports_vector_index_table_rows() -> Result<(), St
             .unwrap_or_default() as usize
     );
 
+    let vector_index_semantics = sqlite_summary
+        .get("vector_index_semantics")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing vector_index_semantics summary".to_owned())?;
+    assert!(
+        vector_index_semantics
+            .get("exists")
+            .and_then(Value::as_bool)
+            .is_some()
+    );
+    if let Some(first_chunk) = vectors_vec_chunks.first().and_then(Value::as_object) {
+        let validity = first_chunk
+            .get("validity")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "missing vectors_vec_chunks.validity summary".to_owned())?;
+        assert_eq!(
+            validity.get("encoding").and_then(Value::as_str),
+            Some("bitset-lsb")
+        );
+        assert!(
+            validity
+                .get("set_bit_count")
+                .and_then(Value::as_u64)
+                .is_some()
+        );
+
+        let rowids = first_chunk
+            .get("rowids")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "missing vectors_vec_chunks.rowids summary".to_owned())?;
+        assert_eq!(
+            rowids.get("encoding").and_then(Value::as_str),
+            Some("u64le-array")
+        );
+        assert!(
+            rowids
+                .get("nonzero_count")
+                .and_then(Value::as_u64)
+                .is_some()
+        );
+    }
+
     Ok(())
+}
+
+#[test]
+fn select_replay_query_lines_filters_requested_routed_prefixes() {
+    let query = "intent: compare\nlex: trustworthy retrieval\nvec: retrieval methods\nHYDE: cargo\nexpand: retrieval\nplain tail";
+
+    assert_eq!(
+        select_replay_query_lines(query, &["intent:", "lex:"]),
+        "intent: compare\nlex: trustworthy retrieval"
+    );
+    assert_eq!(
+        select_replay_query_lines(query, &["intent:", "vec:", "hyde:"]),
+        "intent: compare\nvec: retrieval methods\nHYDE: cargo"
+    );
 }
 
 #[test]
@@ -11928,7 +11986,9 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
         command_argv: std::iter::once(env!("CARGO_BIN_EXE_smart-query").to_owned())
             .chain(args.iter().map(|arg| (*arg).to_owned()))
             .collect(),
+        command_binary: capture_command_binary_summary(env!("CARGO_BIN_EXE_smart-query")),
         invocation_cwd: cwd.display().to_string(),
+        runtime_env: summarize_runtime_env(),
         qmd_env: None,
     })
 }
@@ -11983,7 +12043,9 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
         command_argv: std::iter::once("qmd".to_owned())
             .chain(args.iter().map(|arg| (*arg).to_owned()))
             .collect(),
+        command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: cwd.display().to_string(),
+        runtime_env: summarize_runtime_env(),
         qmd_env: None,
     })
 }
@@ -12155,6 +12217,71 @@ fn summarize_qmd_harness_env(harness: &HarnessWorkspace) -> Value {
         "xdg_state_home": harness.qmd_env_root.join(".local/state").display().to_string(),
         "shared_models_source": shared_qmd_models_dir().map(|path| path.display().to_string()),
     })
+}
+
+fn capture_command_binary_summary(program: &str) -> Option<Value> {
+    let requested_path = PathBuf::from(program);
+    let resolved_path = resolve_command_path(program)?;
+    let metadata = fs::metadata(&resolved_path).ok()?;
+    let raw_bytes = fs::read(&resolved_path).ok()?;
+    let canonical_path = resolved_path.canonicalize().ok();
+
+    Some(json!({
+        "program": program,
+        "requested_path": requested_path.display().to_string(),
+        "resolved_path": resolved_path.display().to_string(),
+        "canonical_path": canonical_path.map(|path| path.display().to_string()),
+        "size_bytes": metadata.len(),
+        "sha256": sha256_hex(&raw_bytes),
+    }))
+}
+
+fn resolve_command_path(program: &str) -> Option<PathBuf> {
+    let candidate = PathBuf::from(program);
+    if candidate.is_absolute() || candidate.components().count() > 1 {
+        return candidate.exists().then_some(candidate);
+    }
+
+    let path = env::var_os("PATH")?;
+    env::split_paths(&path)
+        .map(|prefix| prefix.join(program))
+        .find(|candidate| candidate.is_file())
+}
+
+fn summarize_runtime_env() -> Option<Value> {
+    const ENV_KEYS: &[&str] = &[
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "LC_COLLATE",
+        "LC_MESSAGES",
+        "TZ",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "TERM",
+        "COLORTERM",
+        "CLICOLOR",
+        "CLICOLOR_FORCE",
+        "NO_COLOR",
+    ];
+
+    let mut env_summary = serde_json::Map::new();
+    for key in ENV_KEYS {
+        if let Some(value) = env::var_os(key) {
+            env_summary.insert(
+                (*key).to_owned(),
+                json!(PathBuf::from(value).display().to_string()),
+            );
+        }
+    }
+
+    if env_summary.is_empty() {
+        None
+    } else {
+        Some(Value::Object(env_summary))
+    }
 }
 
 fn write_qmd_state_snapshot_artifact(
@@ -12454,6 +12581,7 @@ fn capture_qmd_sqlite_summary(
         harness,
         &mut table_row_errors,
     );
+    let vector_index_semantics = capture_vector_index_semantics(&connection)?;
     let content_rows = query_sqlite_table_rows_with_error_capture(
         &connection,
         "content",
@@ -12489,10 +12617,209 @@ fn capture_qmd_sqlite_summary(
             "vectors_vec_chunks": vectors_vec_chunks_rows,
             "vectors_vec_rowids": vectors_vec_rowids_rows,
             "vectors_vec_vector_chunks00": vectors_vec_vector_chunks_rows,
+            "vector_index_semantics": vector_index_semantics,
             "table_row_errors": table_row_errors,
         }),
         store_config_hash,
     ))
+}
+
+fn capture_vector_index_semantics(connection: &Connection) -> Result<Value, String> {
+    let mut vector_bytes_by_rowid = BTreeMap::new();
+    {
+        let mut statement = match connection
+            .prepare("SELECT rowid, vectors FROM \"vectors_vec_vector_chunks00\" ORDER BY rowid")
+        {
+            Ok(statement) => statement,
+            Err(_) => {
+                return Ok(json!({
+                    "exists": false,
+                    "chunks": [],
+                }));
+            }
+        };
+        let mut rows = statement.query([]).map_err(|error| error.to_string())?;
+        while let Some(row) = rows.next().map_err(|error| error.to_string())? {
+            let rowid = row.get::<_, i64>(0).map_err(|error| error.to_string())?;
+            let vectors = row
+                .get_ref(1)
+                .map_err(|error| error.to_string())?
+                .as_blob()
+                .map_err(|error| error.to_string())?
+                .to_vec();
+            vector_bytes_by_rowid.insert(rowid, vectors);
+        }
+    }
+
+    let mut chunks = Vec::new();
+    let mut aggregate_rowids = Vec::new();
+    let mut aggregate_rowid_vectors = Vec::new();
+    let mut statement = match connection.prepare(
+        "SELECT rowid, chunk_id, size, validity, rowids FROM \"vectors_vec_chunks\" ORDER BY rowid",
+    ) {
+        Ok(statement) => statement,
+        Err(_) => {
+            return Ok(json!({
+                "exists": false,
+                "chunks": [],
+            }));
+        }
+    };
+    let mut rows = statement.query([]).map_err(|error| error.to_string())?;
+    while let Some(row) = rows.next().map_err(|error| error.to_string())? {
+        let rowid = row.get::<_, i64>(0).map_err(|error| error.to_string())?;
+        let chunk_id = row.get::<_, i64>(1).map_err(|error| error.to_string())?;
+        let chunk_size = row.get::<_, i64>(2).map_err(|error| error.to_string())?;
+        let validity_bytes = row
+            .get_ref(3)
+            .map_err(|error| error.to_string())?
+            .as_blob()
+            .map_err(|error| error.to_string())?;
+        let rowids_bytes = row
+            .get_ref(4)
+            .map_err(|error| error.to_string())?
+            .as_blob()
+            .map_err(|error| error.to_string())?;
+        let rowids = decode_u64_le_values(rowids_bytes);
+        let nonzero_rowids = rowids
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, value)| (*value != 0).then_some((slot, *value)))
+            .collect::<Vec<_>>();
+        let validity_bits = decode_set_bit_positions(validity_bytes);
+        let vector_bytes = vector_bytes_by_rowid.get(&rowid);
+
+        let vector_slot_width_bytes = vector_bytes.and_then(|bytes| {
+            (!rowids.is_empty() && bytes.len() % rowids.len() == 0)
+                .then_some(bytes.len() / rowids.len())
+        });
+
+        let mut ordered_rowid_vectors = Vec::new();
+        if let (Some(bytes), Some(slot_width)) = (vector_bytes, vector_slot_width_bytes) {
+            for (slot, rowid_value) in &nonzero_rowids {
+                let start = slot * slot_width;
+                let end = start + slot_width;
+                if end > bytes.len() {
+                    continue;
+                }
+                ordered_rowid_vectors.push(json!({
+                    "slot": *slot,
+                    "rowid": *rowid_value,
+                    "vector_bytes_sha256": sha256_hex(&bytes[start..end]),
+                }));
+            }
+        }
+
+        let mut sorted_rowid_vectors = ordered_rowid_vectors.clone();
+        sorted_rowid_vectors.sort_by_key(|value| {
+            value
+                .get("rowid")
+                .and_then(Value::as_u64)
+                .unwrap_or_default()
+        });
+
+        aggregate_rowids.extend(
+            nonzero_rowids
+                .iter()
+                .map(|(_, rowid_value)| json!(rowid_value)),
+        );
+        aggregate_rowid_vectors.extend(sorted_rowid_vectors.iter().cloned());
+
+        let nonzero_slot_indices = nonzero_rowids
+            .iter()
+            .map(|(slot, _)| json!(slot))
+            .collect::<Vec<_>>();
+        let nonzero_rowid_values = nonzero_rowids
+            .iter()
+            .map(|(_, rowid_value)| json!(rowid_value))
+            .collect::<Vec<_>>();
+        chunks.push(json!({
+            "rowid": rowid,
+            "chunk_id": chunk_id,
+            "chunk_size": chunk_size,
+            "slot_count": rowids.len(),
+            "validity": {
+                "size_bytes": validity_bytes.len(),
+                "bytes_sha256": sha256_hex(validity_bytes),
+                "set_bit_count": validity_bits.len(),
+                "set_bit_positions_prefix": validity_bits.iter().take(16).copied().collect::<Vec<_>>(),
+                "set_bit_positions_digest": sha256_json_array(&validity_bits.iter().copied().map(|value| json!(value)).collect::<Vec<_>>()),
+            },
+            "rowids": {
+                "size_bytes": rowids_bytes.len(),
+                "bytes_sha256": sha256_hex(rowids_bytes),
+                "u64_count": rowids.len(),
+                "nonzero_count": nonzero_rowids.len(),
+                "nonzero_slot_indices_prefix": nonzero_rowids.iter().take(16).map(|(slot, _)| *slot).collect::<Vec<_>>(),
+                "nonzero_values_prefix": nonzero_rowids.iter().take(16).map(|(_, value)| *value).collect::<Vec<_>>(),
+                "nonzero_slot_indices_digest": sha256_json_array(&nonzero_slot_indices),
+                "nonzero_values_digest": sha256_json_array(&nonzero_rowid_values),
+            },
+            "validity_matches_nonzero_slots": validity_bits == nonzero_rowids.iter().map(|(slot, _)| *slot).collect::<Vec<_>>(),
+            "vectors": {
+                "size_bytes": vector_bytes.map(Vec::len),
+                "bytes_sha256": vector_bytes.map(|bytes| sha256_hex(bytes)),
+                "slot_width_bytes": vector_slot_width_bytes,
+                "slot_count_matches_rowids": vector_bytes.and_then(|bytes| vector_slot_width_bytes.map(|_| bytes.len() % rowids.len() == 0)).unwrap_or(false),
+                "ordered_nonzero_rowid_vector_signature": sha256_json_array(&ordered_rowid_vectors),
+                "sorted_nonzero_rowid_vector_signature": sha256_json_array(&sorted_rowid_vectors),
+                "ordered_nonzero_rowid_vector_pairs_prefix": ordered_rowid_vectors.into_iter().take(8).collect::<Vec<_>>(),
+                "sorted_nonzero_rowid_vector_pairs_prefix": sorted_rowid_vectors.into_iter().take(8).collect::<Vec<_>>(),
+            },
+        }));
+    }
+
+    aggregate_rowid_vectors.sort_by_key(|value| {
+        (
+            value
+                .get("rowid")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            value
+                .get("vector_bytes_sha256")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        )
+    });
+    aggregate_rowids.sort_by_key(|value| value.as_u64().unwrap_or_default());
+
+    Ok(json!({
+        "exists": true,
+        "chunk_count": chunks.len(),
+        "active_rowid_count": aggregate_rowids.len(),
+        "active_rowid_signature": sha256_json_array(&aggregate_rowids),
+        "active_rowid_vector_signature": sha256_json_array(&aggregate_rowid_vectors),
+        "active_rowids_prefix": aggregate_rowids.into_iter().take(16).collect::<Vec<_>>(),
+        "active_rowid_vectors_prefix": aggregate_rowid_vectors.into_iter().take(8).collect::<Vec<_>>(),
+        "chunks": chunks,
+    }))
+}
+
+fn decode_u64_le_values(bytes: &[u8]) -> Vec<u64> {
+    let mut values = Vec::new();
+    for chunk in bytes.chunks_exact(8) {
+        let mut array = [0_u8; 8];
+        array.copy_from_slice(chunk);
+        values.push(u64::from_le_bytes(array));
+    }
+    values
+}
+
+fn decode_set_bit_positions(bytes: &[u8]) -> Vec<usize> {
+    let mut positions = Vec::new();
+    for (byte_index, byte) in bytes.iter().enumerate() {
+        for bit_index in 0..8 {
+            if (byte >> bit_index) & 1 == 1 {
+                positions.push(byte_index * 8 + bit_index);
+            }
+        }
+    }
+    positions
+}
+
+fn sha256_json_array(values: &[Value]) -> String {
+    sha256_hex(canonical_json_string(&Value::Array(values.to_vec())).as_bytes())
 }
 
 fn count_sqlite_table_rows(connection: &Connection, table_name: &str) -> Result<i64, String> {
@@ -12555,7 +12882,10 @@ fn query_sqlite_table_rows(
         let mut object = serde_json::Map::new();
         for (index, column_name) in column_names.iter().enumerate() {
             let value = row.get_ref(index).map_err(|error| error.to_string())?;
-            object.insert(column_name.clone(), rusqlite_value_to_json(value, harness));
+            object.insert(
+                column_name.clone(),
+                rusqlite_value_to_json(value, harness, table_name, column_name),
+            );
         }
         values.push(Value::Object(object));
     }
@@ -12713,7 +13043,12 @@ fn read_sorted_directory_entry_names(path: &Path) -> Result<Vec<String>, String>
         .collect())
 }
 
-fn rusqlite_value_to_json(value: ValueRef<'_>, harness: &HarnessWorkspace) -> Value {
+fn rusqlite_value_to_json(
+    value: ValueRef<'_>,
+    harness: &HarnessWorkspace,
+    table_name: &str,
+    column_name: &str,
+) -> Value {
     match value {
         ValueRef::Null => Value::Null,
         ValueRef::Integer(value) => json!(value),
@@ -12724,11 +13059,37 @@ fn rusqlite_value_to_json(value: ValueRef<'_>, harness: &HarnessWorkspace) -> Va
                 harness
             ))
         }
-        ValueRef::Blob(value) => json!({
-            "blob_len": value.len(),
-            "sha256": sha256_hex(value),
-        }),
+        ValueRef::Blob(value) => summarize_sqlite_blob(value, table_name, column_name),
     }
+}
+
+fn summarize_sqlite_blob(value: &[u8], table_name: &str, column_name: &str) -> Value {
+    let mut summary = json!({
+        "size": value.len(),
+        "bytes_sha256": sha256_hex(value),
+    });
+
+    if table_name == "vectors_vec_chunks" && column_name == "validity" {
+        let set_bits = decode_set_bit_positions(value);
+        summary["encoding"] = json!("bitset-lsb");
+        summary["set_bit_count"] = json!(set_bits.len());
+        summary["set_bit_positions_prefix"] =
+            json!(set_bits.into_iter().take(16).collect::<Vec<_>>());
+    } else if table_name == "vectors_vec_chunks" && column_name == "rowids" {
+        let values = decode_u64_le_values(value);
+        let nonzero_values = values
+            .iter()
+            .copied()
+            .filter(|entry| *entry != 0)
+            .collect::<Vec<_>>();
+        summary["encoding"] = json!("u64le-array");
+        summary["u64_count"] = json!(values.len());
+        summary["nonzero_count"] = json!(nonzero_values.len());
+        summary["nonzero_values_prefix"] =
+            json!(nonzero_values.into_iter().take(16).collect::<Vec<_>>());
+    }
+
+    summary
 }
 
 fn normalize_harness_path_text(path: &Path, harness: &HarnessWorkspace) -> String {
@@ -12926,6 +13287,10 @@ fn render_broader_expand_replay_debug_context(
         );
     };
 
+    let replay_lex_only_query = select_replay_query_lines(&replay_query, &["intent:", "lex:"]);
+    let replay_vec_only_query =
+        select_replay_query_lines(&replay_query, &["intent:", "vec:", "hyde:"]);
+
     let mut smart_query_replay_args = vec![
         "query".to_owned(),
         replay_query.clone(),
@@ -12933,6 +13298,22 @@ fn render_broader_expand_replay_debug_context(
         harness.smart_query.collection_name.clone(),
     ];
     smart_query_replay_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
+
+    let mut smart_query_replay_lex_only_args = vec![
+        "query".to_owned(),
+        replay_lex_only_query.clone(),
+        "--collection".to_owned(),
+        harness.smart_query.collection_name.clone(),
+    ];
+    smart_query_replay_lex_only_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
+
+    let mut smart_query_replay_vec_only_args = vec![
+        "query".to_owned(),
+        replay_vec_only_query.clone(),
+        "--collection".to_owned(),
+        harness.smart_query.collection_name.clone(),
+    ];
+    smart_query_replay_vec_only_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
 
     let mut qmd_replay_args = vec![
         "query".to_owned(),
@@ -12959,6 +13340,14 @@ fn render_broader_expand_replay_debug_context(
 
     let smart_query_replay =
         run_smart_query_capture_owned(harness.smart_query.path(), &smart_query_replay_args)?;
+    let smart_query_replay_lex_only = run_smart_query_capture_owned(
+        harness.smart_query.path(),
+        &smart_query_replay_lex_only_args,
+    )?;
+    let smart_query_replay_vec_only = run_smart_query_capture_owned(
+        harness.smart_query.path(),
+        &smart_query_replay_vec_only_args,
+    )?;
     let qmd_replay = run_qmd_capture_harness_owned(&harness.qmd, &qmd_replay_args)?;
     let qmd_after_llm_cache_reset =
         run_qmd_capture_harness_owned(&harness.qmd, &qmd_llm_cache_reset_args)?;
@@ -12977,6 +13366,8 @@ fn render_broader_expand_replay_debug_context(
         smart_query,
         qmd,
         &smart_query_replay,
+        &smart_query_replay_lex_only,
+        &smart_query_replay_vec_only,
         &qmd_replay,
         &qmd_after_llm_cache_reset,
     )?;
@@ -12984,6 +13375,10 @@ fn render_broader_expand_replay_debug_context(
     let smart_query_order = render_capture_hit_paths(smart_query, false);
     let qmd_order = render_capture_hit_paths(qmd, true);
     let smart_query_replay_order = render_capture_hit_paths(&smart_query_replay, false);
+    let smart_query_replay_lex_only_order =
+        render_capture_hit_paths(&smart_query_replay_lex_only, false);
+    let smart_query_replay_vec_only_order =
+        render_capture_hit_paths(&smart_query_replay_vec_only, false);
     let qmd_replay_order = render_capture_hit_paths(&qmd_replay, true);
     let qmd_after_llm_cache_reset_order =
         render_capture_hit_paths(&qmd_after_llm_cache_reset, true);
@@ -12994,7 +13389,7 @@ fn render_broader_expand_replay_debug_context(
         render_first_divergence(qmd, &smart_query_replay, true, false);
 
     Ok(format!(
-        "revealed typed replay query: {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nqmd replay order: {}\nqmd after llm_cache reset order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nqmd vs qmd-after-llm-cache-reset first divergence: {}\nreplay-aware artifact bundle: {}",
+        "revealed typed replay query: {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nsmart-query replay lexical-only order: {}\nsmart-query replay vector-only order: {}\nqmd replay order: {}\nqmd after llm_cache reset order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nqmd vs qmd-after-llm-cache-reset first divergence: {}\nreplay-aware artifact bundle: {}",
         replay_query
             .lines()
             .map(str::trim)
@@ -13004,6 +13399,8 @@ fn render_broader_expand_replay_debug_context(
         smart_query_order,
         qmd_order,
         smart_query_replay_order,
+        smart_query_replay_lex_only_order,
+        smart_query_replay_vec_only_order,
         qmd_replay_order,
         qmd_after_llm_cache_reset_order,
         qmd_vs_smart_replay_divergence,
@@ -13043,6 +13440,20 @@ fn build_revealed_typed_replay_query_from_qmd_capture(qmd: &CommandCapture) -> O
     }
 }
 
+fn select_replay_query_lines(query: &str, prefixes: &[&str]) -> String {
+    query
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            let lower = line.to_ascii_lowercase();
+            prefixes
+                .iter()
+                .any(|prefix| lower.starts_with(&prefix.to_ascii_lowercase()))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn write_query_expand_side_by_side_artifact_bundle(
     label: &str,
     harness: &SplitHarnessWorkspace,
@@ -13055,6 +13466,8 @@ fn write_query_expand_side_by_side_artifact_bundle(
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
     smart_query_replay: &CommandCapture,
+    smart_query_replay_lex_only: &CommandCapture,
+    smart_query_replay_vec_only: &CommandCapture,
     qmd_replay: &CommandCapture,
     qmd_after_llm_cache_reset: &CommandCapture,
 ) -> Result<PathBuf, String> {
@@ -13088,6 +13501,16 @@ fn write_query_expand_side_by_side_artifact_bundle(
     write_command_capture_artifact(&artifact_dir, "smart-query", smart_query)?;
     write_command_capture_artifact(&artifact_dir, "qmd", qmd)?;
     write_command_capture_artifact(&artifact_dir, "smart-query-replay", smart_query_replay)?;
+    write_command_capture_artifact(
+        &artifact_dir,
+        "smart-query-replay-lex-only",
+        smart_query_replay_lex_only,
+    )?;
+    write_command_capture_artifact(
+        &artifact_dir,
+        "smart-query-replay-vec-only",
+        smart_query_replay_vec_only,
+    )?;
     write_command_capture_artifact(&artifact_dir, "qmd-replay", qmd_replay)?;
     write_command_capture_artifact(
         &artifact_dir,
@@ -13135,6 +13558,8 @@ fn write_query_expand_side_by_side_artifact_bundle(
         "smart_query_order": capture_hit_paths_json(smart_query, false),
         "qmd_order": capture_hit_paths_json(qmd, true),
         "smart_query_replay_order": capture_hit_paths_json(smart_query_replay, false),
+        "smart_query_replay_lex_only_order": capture_hit_paths_json(smart_query_replay_lex_only, false),
+        "smart_query_replay_vec_only_order": capture_hit_paths_json(smart_query_replay_vec_only, false),
         "qmd_replay_order": capture_hit_paths_json(qmd_replay, true),
         "qmd_after_llm_cache_reset_order": capture_hit_paths_json(qmd_after_llm_cache_reset, true),
         "qmd_vs_smart_query_replay_first_divergence":
@@ -13169,7 +13594,9 @@ fn write_command_capture_artifact(
             "success": capture.success,
             "exit_code": capture.exit_code,
             "command_argv": capture.command_argv,
+            "command_binary": capture.command_binary,
             "invocation_cwd": capture.invocation_cwd,
+            "runtime_env": capture.runtime_env,
             "qmd_env": capture.qmd_env,
             "trimmed_stdout": capture.stdout,
             "trimmed_stderr": capture.stderr,
@@ -13268,7 +13695,9 @@ fn run_qmd_capture_harness(
         command_argv: std::iter::once("qmd".to_owned())
             .chain(args.iter().map(|arg| (*arg).to_owned()))
             .collect(),
+        command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: harness.path().display().to_string(),
+        runtime_env: summarize_runtime_env(),
         qmd_env: Some(summarize_qmd_harness_env(harness)),
     })
 }
@@ -13561,7 +13990,9 @@ fn revealed_typed_replay_query_filters_qmd_expand_steps() {
         raw_stderr: "Structured search: 6 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n├─ vec: definition of retrieval and its importance\n├─ hyde: understanding retrieval\n├─ vec: definition of retrieval and its importance\n└─ intent: compare retrieval systems\n"
             .to_owned(),
         command_argv: vec!["qmd".to_owned(), "query".to_owned()],
+        command_binary: None,
         invocation_cwd: "/tmp/test".to_owned(),
+        runtime_env: None,
         qmd_env: None,
     };
 
@@ -13585,7 +14016,16 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         raw_stdout: "[]\n".to_owned(),
         raw_stderr: "Structured search: 1 queries\n".to_owned(),
         command_argv: vec!["qmd".to_owned(), "query".to_owned(), "retrieval".to_owned()],
+        command_binary: Some(json!({
+            "program": "qmd",
+            "resolved_path": "/usr/local/bin/qmd",
+            "sha256": "deadbeef",
+        })),
         invocation_cwd: "/tmp/qmd-run".to_owned(),
+        runtime_env: Some(json!({
+            "PATH": "/usr/local/bin:/usr/bin",
+            "LANG": "C.UTF-8",
+        })),
         qmd_env: Some(json!({
             "home": "/tmp/qmd-run/qmd-home",
             "shared_models_source": "/home/test/.cache/qmd/models",
@@ -13607,6 +14047,22 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
     assert_eq!(
         summary.get("invocation_cwd").and_then(Value::as_str),
         Some("/tmp/qmd-run")
+    );
+    assert_eq!(
+        summary
+            .get("command_binary")
+            .and_then(Value::as_object)
+            .and_then(|binary| binary.get("resolved_path"))
+            .and_then(Value::as_str),
+        Some("/usr/local/bin/qmd")
+    );
+    assert_eq!(
+        summary
+            .get("runtime_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("LANG"))
+            .and_then(Value::as_str),
+        Some("C.UTF-8")
     );
     assert_eq!(
         summary
