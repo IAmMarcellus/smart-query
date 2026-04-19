@@ -89,6 +89,7 @@ run_qmd_isolated() {
   XDG_DATA_HOME="$run_dir/qmd-home/.local/share" \
   XDG_STATE_HOME="$run_dir/qmd-home/.local/state" \
   XDG_CACHE_HOME="$cache_home" \
+  SHARED_QMD_MODELS_DIR="$SHARED_QMD_MODELS_DIR" \
     "$@"
 }
 
@@ -161,6 +162,22 @@ def digest_text(text: str) -> str:
 
 def digest_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
+
+
+def shared_qmd_models_source() -> str | None:
+    cache_home = os.environ.get("XDG_CACHE_HOME")
+    if cache_home:
+        candidate = pathlib.Path(cache_home) / "qmd/models"
+        if candidate.exists():
+            return str(candidate)
+
+    home = os.environ.get("HOME")
+    if home:
+        candidate = pathlib.Path(home) / ".cache/qmd/models"
+        if candidate.exists():
+            return str(candidate)
+
+    return None
 
 
 def parse_simple_scalar(raw: str):
@@ -346,6 +363,12 @@ def summarize_llm_result(value):
     }
 
 
+def digest_llm_result(value):
+    if isinstance(value, str):
+        return digest_text(value)
+    return digest_text(json.dumps(value, sort_keys=True, ensure_ascii=False))
+
+
 def models_summary(path: pathlib.Path):
     if not path.exists() and not path.is_symlink():
         return {
@@ -470,6 +493,7 @@ def sqlite_summary(path: pathlib.Path):
         "exists": True,
         "size": path.stat().st_size,
         "tables": [],
+        "table_rows": {},
         "row_counts": {},
         "row_count_errors": {},
         "page_count": None,
@@ -553,35 +577,42 @@ def sqlite_summary(path: pathlib.Path):
             if table_name in tables:
                 summary["store_tables"][table_name] = store_table_summary(table_name)
 
+        for table_name in ("content", "content_vectors", "documents"):
+            if table_name in tables:
+                _, rows = extract_table_rows(table_name)
+                summary["table_rows"][table_name] = rows
+
         if "llm_cache" in tables:
             llm_columns, llm_rows = extract_table_rows("llm_cache")
             llm_row_digests = []
             llm_result_digests = []
+            llm_result_summary_digests = []
+            llm_cache_rows = []
             for normalized in llm_rows:
                 llm_row_digests.append(
                     digest_text(json.dumps(normalized, sort_keys=True, ensure_ascii=False))
                 )
-                result_summary = summarize_llm_result(normalized.get("result"))
-                llm_result_digests.append(
-                    digest_text(json.dumps(result_summary, sort_keys=True, ensure_ascii=False))
+                result = normalized.get("result")
+                result_summary = summarize_llm_result(result)
+                result_digest = digest_llm_result(result)
+                result_summary_digest = digest_text(
+                    json.dumps(result_summary, sort_keys=True, ensure_ascii=False)
+                )
+                llm_result_digests.append(result_digest)
+                llm_result_summary_digests.append(result_summary_digest)
+                llm_cache_rows.append(
+                    {
+                        "hash": normalized.get("hash"),
+                        "hash_prefix": (normalized.get("hash") or "")[:12] or None,
+                        "created_at": normalized.get("created_at"),
+                        "result": result,
+                        "result_summary": result_summary,
+                        "result_digest": result_digest,
+                        "result_summary_digest": result_summary_digest,
+                    }
                 )
             summary["llm_cache_columns"] = llm_columns
-            summary["llm_cache_rows"] = [
-                {
-                    "hash": row.get("hash"),
-                    "hash_prefix": (row.get("hash") or "")[:12] or None,
-                    "created_at": row.get("created_at"),
-                    "result_summary": summarize_llm_result(row.get("result")),
-                    "result_digest": digest_text(
-                        json.dumps(
-                            summarize_llm_result(row.get("result")),
-                            sort_keys=True,
-                            ensure_ascii=False,
-                        )
-                    ),
-                }
-                for row in llm_rows
-            ]
+            summary["llm_cache_rows"] = llm_cache_rows
             summary["llm_cache_row_digests"] = sorted(llm_row_digests)
             summary["llm_cache_signature"] = digest_text(
                 json.dumps(sorted(llm_row_digests), sort_keys=True)
@@ -589,6 +620,10 @@ def sqlite_summary(path: pathlib.Path):
             summary["llm_cache_result_digests"] = sorted(llm_result_digests)
             summary["llm_cache_result_signature"] = digest_text(
                 json.dumps(sorted(llm_result_digests), sort_keys=True)
+            )
+            summary["llm_cache_result_summary_digests"] = sorted(llm_result_summary_digests)
+            summary["llm_cache_result_summary_signature"] = digest_text(
+                json.dumps(sorted(llm_result_summary_digests), sort_keys=True)
             )
     finally:
         connection.close()
@@ -669,13 +704,41 @@ if store_config_hash:
     else:
         store_config_hash_match = "other"
 
+workspace_summary = {
+    "workspace_root": workdir,
+    "workspace_root_normalized": normalize_text(workdir),
+    "collection_name": collection_name,
+    "collection_uri_prefix": f"qmd://{collection_name}",
+    "qmd_env": {
+        "home": str(qmd_home),
+        "home_normalized": normalize_text(str(qmd_home)),
+        "xdg_config_home": str(qmd_home / ".config"),
+        "xdg_cache_home": str(qmd_home / ".cache"),
+        "xdg_data_home": str(qmd_home / ".local/share"),
+        "xdg_state_home": str(qmd_home / ".local/state"),
+        "shared_models_source": (
+            normalize_text(shared_qmd_models_source()) if shared_qmd_models_source() else None
+        ),
+    },
+}
+
+paths_summary = {
+    "config_path": str(config_path),
+    "config_path_normalized": normalize_text(str(config_path)),
+    "sqlite_path": str(index_path),
+    "sqlite_path_normalized": normalize_text(str(index_path)),
+}
+
 summary = {
     "phase": phase,
     "run_label": run_label,
+    "workspace": workspace_summary,
+    "paths": paths_summary,
     "workdir": workdir,
     "collection_name": collection_name,
     "qmd_home": str(qmd_home),
     "config_path": str(config_path),
+    "sqlite_path": str(index_path),
     "raw_config_digest": raw_config_digest,
     "raw_config_text": raw_config_text,
     "raw_config_snapshot_path": str(raw_config_snapshot_path) if raw_config_snapshot_path else None,
@@ -781,7 +844,7 @@ capture_query_output() {
   mkdir -p "$capture_dir"
   "$@" >"$stdout_path" 2>"$stderr_path"
 
-  python3 - "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "$stdout_path" "$stderr_path" <<'PY' >> "$REPORT_JSONL"
+  python3 - "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "$stdout_path" "$stderr_path" -- "$@" <<'PY' >> "$REPORT_JSONL"
 import json
 import os
 import pathlib
@@ -860,6 +923,46 @@ def normalize_expansion_signature(prelude):
     return [normalize_expansion_step(step) for step in prelude]
 
 tool, mode, run_label, workdir, collection_name, stdout_path, stderr_path = sys.argv[1:8]
+raw_command_argv = sys.argv[9:] if len(sys.argv) > 8 else []
+
+
+def effective_command_argv(raw_argv):
+    if raw_argv[:1] == ["run_qmd_isolated"] and len(raw_argv) >= 3:
+        return raw_argv[2:]
+    return raw_argv
+
+
+def shared_qmd_models_source():
+    cache_home = os.environ.get("XDG_CACHE_HOME")
+    if cache_home:
+        candidate = pathlib.Path(cache_home) / "qmd/models"
+        if candidate.exists():
+            return str(candidate)
+
+    home = os.environ.get("HOME")
+    if home:
+        candidate = pathlib.Path(home) / ".cache/qmd/models"
+        if candidate.exists():
+            return str(candidate)
+
+    return None
+
+
+def qmd_invocation_env(tool_name: str, root: str):
+    if not tool_name.startswith("qmd"):
+        return None
+    qmd_home = pathlib.Path(root) / "qmd-home"
+    return {
+        "home": str(qmd_home),
+        "xdg_config_home": str(qmd_home / ".config"),
+        "xdg_cache_home": str(qmd_home / ".cache"),
+        "xdg_data_home": str(qmd_home / ".local/share"),
+        "xdg_state_home": str(qmd_home / ".local/state"),
+        "shared_models_source": shared_qmd_models_source(),
+    }
+
+
+command_argv_effective = effective_command_argv(raw_command_argv)
 stdout_text = pathlib.Path(stdout_path).read_text(encoding="utf-8")
 stderr_text = pathlib.Path(stderr_path).read_text(encoding="utf-8")
 combined = f"{stderr_text}\n{stdout_text}" if stderr_text else stdout_text
@@ -899,6 +1002,10 @@ print(json.dumps({
     "scores": [item.get("score") for item in items],
     "stdout_path": stdout_path,
     "stderr_path": stderr_path,
+    "command_argv_raw": raw_command_argv,
+    "command_argv_effective": command_argv_effective,
+    "invocation_cwd": workdir,
+    "qmd_env": qmd_invocation_env(tool, workdir),
     "query_document_path": query_document_path,
     "query_document_text": query_document_text,
     "query_document_signature": query_document_signature,

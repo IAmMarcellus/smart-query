@@ -93,6 +93,9 @@ struct CommandCapture {
     stderr: String,
     raw_stdout: String,
     raw_stderr: String,
+    command_argv: Vec<String>,
+    invocation_cwd: String,
+    qmd_env: Option<Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -11835,6 +11838,11 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
         stderr: raw_stderr.trim().to_owned(),
         raw_stdout,
         raw_stderr,
+        command_argv: std::iter::once(env!("CARGO_BIN_EXE_smart-query").to_owned())
+            .chain(args.iter().map(|arg| (*arg).to_owned()))
+            .collect(),
+        invocation_cwd: cwd.display().to_string(),
+        qmd_env: None,
     })
 }
 
@@ -11885,6 +11893,11 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
         stderr: raw_stderr.trim().to_owned(),
         raw_stdout,
         raw_stderr,
+        command_argv: std::iter::once("qmd".to_owned())
+            .chain(args.iter().map(|arg| (*arg).to_owned()))
+            .collect(),
+        invocation_cwd: cwd.display().to_string(),
+        qmd_env: None,
     })
 }
 
@@ -12041,7 +12054,19 @@ fn summarize_harness_workspace(harness: &HarnessWorkspace) -> Value {
             "xdg_cache_home": harness.qmd_cache_home().display().to_string(),
             "xdg_data_home": harness.qmd_env_root.join(".local/share").display().to_string(),
             "xdg_state_home": harness.qmd_env_root.join(".local/state").display().to_string(),
+            "shared_models_source": shared_qmd_models_dir().map(|path| path.display().to_string()),
         },
+    })
+}
+
+fn summarize_qmd_harness_env(harness: &HarnessWorkspace) -> Value {
+    json!({
+        "home": harness.qmd_env_root.display().to_string(),
+        "xdg_config_home": harness.qmd_env_root.join(".config").display().to_string(),
+        "xdg_cache_home": harness.qmd_cache_home().display().to_string(),
+        "xdg_data_home": harness.qmd_env_root.join(".local/share").display().to_string(),
+        "xdg_state_home": harness.qmd_env_root.join(".local/state").display().to_string(),
+        "shared_models_source": shared_qmd_models_dir().map(|path| path.display().to_string()),
     })
 }
 
@@ -12218,6 +12243,9 @@ fn capture_qmd_sqlite_summary(
         return Ok((
             json!({
                 "tables": [],
+                "content": [],
+                "content_vectors": [],
+                "documents": [],
                 "row_counts": {},
                 "row_count_errors": {},
                 "store_config": [],
@@ -12315,11 +12343,32 @@ fn capture_qmd_sqlite_summary(
         harness,
         &mut table_row_errors,
     );
+    let content_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "content",
+        harness,
+        &mut table_row_errors,
+    );
+    let content_vectors_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "content_vectors",
+        harness,
+        &mut table_row_errors,
+    );
+    let documents_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "documents",
+        harness,
+        &mut table_row_errors,
+    );
     let store_config_hash = extract_store_config_hash(&store_config_rows);
 
     Ok((
         json!({
             "tables": table_names,
+            "content": content_rows,
+            "content_vectors": content_vectors_rows,
+            "documents": documents_rows,
             "row_counts": row_counts,
             "row_count_errors": row_count_errors,
             "store_config": store_config_rows,
@@ -12499,6 +12548,13 @@ fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Valu
     let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
     if metadata.file_type().is_symlink() {
         let target = fs::read_link(path).map_err(|error| error.to_string())?;
+        let resolved = path.canonicalize().ok();
+        let entries = match resolved.as_ref() {
+            Some(resolved_path) if resolved_path.is_dir() => {
+                read_sorted_directory_entry_names(resolved_path)?
+            }
+            _ => Vec::new(),
+        };
         return Ok(json!({
             "exists": true,
             "kind": "symlink",
@@ -12506,21 +12562,18 @@ fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Valu
             "path_normalized": normalize_harness_path_text(path, harness),
             "target": target.display().to_string(),
             "target_normalized": normalize_harness_path_text(&target, harness),
+            "entries": entries,
         }));
     }
 
     if metadata.file_type().is_dir() {
-        let mut entries = fs::read_dir(path)
-            .map_err(|error| error.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?;
-        entries.sort_by_key(|entry| entry.file_name());
+        let entries = read_sorted_directory_entry_names(path)?;
         return Ok(json!({
             "exists": true,
             "kind": "dir",
             "path": path.display().to_string(),
             "path_normalized": normalize_harness_path_text(path, harness),
-            "entries": entries.into_iter().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>(),
+            "entries": entries,
         }));
     }
 
@@ -12531,6 +12584,18 @@ fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Valu
         "path_normalized": normalize_harness_path_text(path, harness),
         "size_bytes": metadata.len(),
     }))
+}
+
+fn read_sorted_directory_entry_names(path: &Path) -> Result<Vec<String>, String> {
+    let mut entries = fs::read_dir(path)
+        .map_err(|error| error.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    entries.sort_by_key(|entry| entry.file_name());
+    Ok(entries
+        .into_iter()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect())
 }
 
 fn rusqlite_value_to_json(value: ValueRef<'_>, harness: &HarnessWorkspace) -> Value {
@@ -12988,6 +13053,9 @@ fn write_command_capture_artifact(
         serde_json::to_string_pretty(&json!({
             "success": capture.success,
             "exit_code": capture.exit_code,
+            "command_argv": capture.command_argv,
+            "invocation_cwd": capture.invocation_cwd,
+            "qmd_env": capture.qmd_env,
             "trimmed_stdout": capture.stdout,
             "trimmed_stderr": capture.stderr,
         }))
@@ -13082,6 +13150,11 @@ fn run_qmd_capture_harness(
         stderr: raw_stderr.trim().to_owned(),
         raw_stdout,
         raw_stderr,
+        command_argv: std::iter::once("qmd".to_owned())
+            .chain(args.iter().map(|arg| (*arg).to_owned()))
+            .collect(),
+        invocation_cwd: harness.path().display().to_string(),
+        qmd_env: Some(summarize_qmd_harness_env(harness)),
     })
 }
 
@@ -13372,6 +13445,9 @@ fn revealed_typed_replay_query_filters_qmd_expand_steps() {
         raw_stdout: "[]\n".to_owned(),
         raw_stderr: "Structured search: 6 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n├─ vec: definition of retrieval and its importance\n├─ hyde: understanding retrieval\n├─ vec: definition of retrieval and its importance\n└─ intent: compare retrieval systems\n"
             .to_owned(),
+        command_argv: vec!["qmd".to_owned(), "query".to_owned()],
+        invocation_cwd: "/tmp/test".to_owned(),
+        qmd_env: None,
     };
 
     assert_eq!(
@@ -13381,6 +13457,84 @@ fn revealed_typed_replay_query_filters_qmd_expand_steps() {
                 .to_owned()
         )
     );
+}
+
+#[test]
+fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
+    let artifact_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let capture = CommandCapture {
+        success: true,
+        exit_code: 0,
+        stdout: "[]".to_owned(),
+        stderr: "Structured search: 1 queries".to_owned(),
+        raw_stdout: "[]\n".to_owned(),
+        raw_stderr: "Structured search: 1 queries\n".to_owned(),
+        command_argv: vec!["qmd".to_owned(), "query".to_owned(), "retrieval".to_owned()],
+        invocation_cwd: "/tmp/qmd-run".to_owned(),
+        qmd_env: Some(json!({
+            "home": "/tmp/qmd-run/qmd-home",
+            "shared_models_source": "/home/test/.cache/qmd/models",
+        })),
+    };
+
+    write_command_capture_artifact(artifact_dir.path(), "qmd", &capture)?;
+
+    let summary: Value = serde_json::from_str(
+        &fs::read_to_string(artifact_dir.path().join("qmd/summary.json"))
+            .map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+
+    assert_eq!(
+        summary.get("command_argv").and_then(Value::as_array),
+        Some(&vec![json!("qmd"), json!("query"), json!("retrieval")])
+    );
+    assert_eq!(
+        summary.get("invocation_cwd").and_then(Value::as_str),
+        Some("/tmp/qmd-run")
+    );
+    assert_eq!(
+        summary
+            .get("qmd_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("shared_models_source"))
+            .and_then(Value::as_str),
+        Some("/home/test/.cache/qmd/models")
+    );
+
+    Ok(())
+}
+
+#[test]
+fn summarize_models_path_records_symlink_target_entries() -> Result<(), String> {
+    let workspace_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let qmd_home = workspace_dir.path().join("qmd-home");
+    fs::create_dir_all(qmd_home.join(".cache/qmd")).map_err(|error| error.to_string())?;
+    let harness = HarnessWorkspace {
+        dir: workspace_dir,
+        collection_name: "sq-fixtures-side-by-side-test".to_owned(),
+        qmd_env_root: qmd_home,
+    };
+
+    let shared_models_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+    fs::write(shared_models_dir.path().join("alpha.gguf"), "alpha")
+        .map_err(|error| error.to_string())?;
+    fs::write(shared_models_dir.path().join("beta.gguf"), "beta")
+        .map_err(|error| error.to_string())?;
+
+    let models_path = harness.qmd_cache_home().join("qmd/models");
+    create_directory_symlink(shared_models_dir.path(), &models_path)
+        .map_err(|error| error.to_string())?;
+
+    let summary = summarize_models_path(&models_path, &harness)?;
+
+    assert_eq!(summary.get("kind").and_then(Value::as_str), Some("symlink"));
+    assert_eq!(
+        summary.get("entries").and_then(Value::as_array),
+        Some(&vec![json!("alpha.gguf"), json!("beta.gguf")])
+    );
+
+    Ok(())
 }
 
 fn parse_digits_after_marker(output: &str, marker: &str) -> Option<usize> {
