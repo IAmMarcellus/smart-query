@@ -577,7 +577,15 @@ def sqlite_summary(path: pathlib.Path):
             if table_name in tables:
                 summary["store_tables"][table_name] = store_table_summary(table_name)
 
-        for table_name in ("content", "content_vectors", "documents"):
+        for table_name in (
+            "content",
+            "content_vectors",
+            "documents",
+            "vectors_vec_info",
+            "vectors_vec_chunks",
+            "vectors_vec_rowids",
+            "vectors_vec_vector_chunks00",
+        ):
             if table_name in tables:
                 _, rows = extract_table_rows(table_name)
                 summary["table_rows"][table_name] = rows

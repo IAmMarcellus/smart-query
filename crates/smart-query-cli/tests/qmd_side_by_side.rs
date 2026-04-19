@@ -412,6 +412,93 @@ fn qmd_harness_state_snapshot_reports_manifest_file_digests() -> Result<(), Stri
 }
 
 #[test]
+fn qmd_harness_state_snapshot_reports_vector_index_table_rows() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let snapshot = capture_qmd_harness_state_snapshot(&harness, "after-update")?;
+    let sqlite_summary = snapshot
+        .summary
+        .get("sqlite")
+        .and_then(Value::as_object)
+        .and_then(|sqlite| sqlite.get("summary"))
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing sqlite summary".to_owned())?;
+    let row_counts = sqlite_summary
+        .get("row_counts")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing sqlite row_counts".to_owned())?;
+
+    let vectors_vec_info = sqlite_summary
+        .get("vectors_vec_info")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing vectors_vec_info rows".to_owned())?;
+    assert_eq!(
+        vectors_vec_info.len(),
+        row_counts
+            .get("vectors_vec_info")
+            .and_then(Value::as_u64)
+            .unwrap_or_default() as usize
+    );
+
+    let vectors_vec_rowids = sqlite_summary
+        .get("vectors_vec_rowids")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing vectors_vec_rowids rows".to_owned())?;
+    assert_eq!(
+        vectors_vec_rowids.len(),
+        row_counts
+            .get("vectors_vec_rowids")
+            .and_then(Value::as_u64)
+            .unwrap_or_default() as usize
+    );
+
+    let vectors_vec_chunks = sqlite_summary
+        .get("vectors_vec_chunks")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing vectors_vec_chunks rows".to_owned())?;
+    assert_eq!(
+        vectors_vec_chunks.len(),
+        row_counts
+            .get("vectors_vec_chunks")
+            .and_then(Value::as_u64)
+            .unwrap_or_default() as usize
+    );
+    if let Some(first_chunk) = vectors_vec_chunks.first().and_then(Value::as_object) {
+        assert!(first_chunk.values().any(|value| {
+            value
+                .as_object()
+                .map(|object| {
+                    object.get("blob_len").and_then(Value::as_u64).is_some()
+                        && object.get("sha256").and_then(Value::as_str).is_some()
+                })
+                .unwrap_or(false)
+        }));
+    }
+
+    let vectors_vec_vector_chunks = sqlite_summary
+        .get("vectors_vec_vector_chunks00")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing vectors_vec_vector_chunks00 rows".to_owned())?;
+    assert_eq!(
+        vectors_vec_vector_chunks.len(),
+        row_counts
+            .get("vectors_vec_vector_chunks00")
+            .and_then(Value::as_u64)
+            .unwrap_or_default() as usize
+    );
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -12343,6 +12430,30 @@ fn capture_qmd_sqlite_summary(
         harness,
         &mut table_row_errors,
     );
+    let vectors_vec_info_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "vectors_vec_info",
+        harness,
+        &mut table_row_errors,
+    );
+    let vectors_vec_chunks_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "vectors_vec_chunks",
+        harness,
+        &mut table_row_errors,
+    );
+    let vectors_vec_rowids_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "vectors_vec_rowids",
+        harness,
+        &mut table_row_errors,
+    );
+    let vectors_vec_vector_chunks_rows = query_sqlite_table_rows_with_error_capture(
+        &connection,
+        "vectors_vec_vector_chunks00",
+        harness,
+        &mut table_row_errors,
+    );
     let content_rows = query_sqlite_table_rows_with_error_capture(
         &connection,
         "content",
@@ -12374,6 +12485,10 @@ fn capture_qmd_sqlite_summary(
             "store_config": store_config_rows,
             "store_collections": store_collections_rows,
             "llm_cache": llm_cache_rows,
+            "vectors_vec_info": vectors_vec_info_rows,
+            "vectors_vec_chunks": vectors_vec_chunks_rows,
+            "vectors_vec_rowids": vectors_vec_rowids_rows,
+            "vectors_vec_vector_chunks00": vectors_vec_vector_chunks_rows,
             "table_row_errors": table_row_errors,
         }),
         store_config_hash,

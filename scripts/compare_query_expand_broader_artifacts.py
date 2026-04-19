@@ -158,6 +158,13 @@ NOISY_DB_ROW_KEYS = {
     "last_accessed_at",
 }
 
+VECTOR_INDEX_TABLE_NAMES = (
+    "vectors_vec_info",
+    "vectors_vec_chunks",
+    "vectors_vec_rowids",
+    "vectors_vec_vector_chunks00",
+)
+
 
 class Snapshot:
     def __init__(self, *, source: str, label: str, phase: str, summary_path: pathlib.Path, summary: dict[str, Any], raw_config_text: str | None, parsed_config: Any, normalized_parsed_config: Any, store_config_rows: list[dict[str, Any]], store_collections_rows: list[dict[str, Any]], llm_cache_rows: list[dict[str, Any]], table_rows: dict[str, list[dict[str, Any]]], collection_name: str | None, workspace_root: str | None, qmd_home: str | None, config_path: str | None = None, sqlite_path: str | None = None):
@@ -256,6 +263,13 @@ class Snapshot:
         rows = self.table_rows.get(table_name) or []
         dict_rows = [row for row in rows if isinstance(row, dict)]
         return self.canonicalize_value(self.sanitize_db_rows(dict_rows))
+
+    def canonical_vector_index_tables(self) -> dict[str, list[dict[str, Any]]]:
+        return {
+            table_name: self.canonical_table_rows(table_name)
+            for table_name in VECTOR_INDEX_TABLE_NAMES
+            if self.table_rows.get(table_name)
+        }
 
     def qmd_home_manifest(self) -> list[dict[str, Any]]:
         manifest = self.summary.get("qmd_home_manifest")
@@ -503,7 +517,12 @@ def load_maintained_snapshot(summary_path: pathlib.Path, *, label: str, phase: s
     llm_cache_rows = sqlite.get("llm_cache_rows") or []
     raw_table_rows = sqlite.get("table_rows") or sqlite.get("table_summaries") or {}
     table_rows = {}
-    for table_name in ("content", "content_vectors", "documents"):
+    for table_name in (
+        "content",
+        "content_vectors",
+        "documents",
+        *VECTOR_INDEX_TABLE_NAMES,
+    ):
         entry = raw_table_rows.get(table_name)
         if isinstance(entry, dict):
             table_rows[table_name] = entry.get("rows") or []
@@ -541,7 +560,12 @@ def load_split_snapshot(summary_path: pathlib.Path, *, label: str, phase: str) -
     qmd_env = workspace.get("qmd_env") or {}
     raw_table_rows = sqlite_summary.get("table_rows") or {}
     table_rows = {}
-    for table_name in ("content", "content_vectors", "documents"):
+    for table_name in (
+        "content",
+        "content_vectors",
+        "documents",
+        *VECTOR_INDEX_TABLE_NAMES,
+    ):
         entry = raw_table_rows.get(table_name, sqlite_summary.get(table_name))
         if isinstance(entry, dict):
             table_rows[table_name] = entry.get("rows") or []
@@ -780,6 +804,10 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
     split_pre_manifest_content = split.pre_snapshot.canonical_qmd_home_manifest_content()
     run_post_manifest_content = run.post_snapshot.canonical_qmd_home_manifest_content()
     split_post_manifest_content = split.post_snapshot.canonical_qmd_home_manifest_content()
+    run_pre_vector_index = run.pre_snapshot.canonical_vector_index_tables()
+    split_pre_vector_index = split.pre_snapshot.canonical_vector_index_tables()
+    run_post_vector_index = run.post_snapshot.canonical_vector_index_tables()
+    split_post_vector_index = split.post_snapshot.canonical_vector_index_tables()
     run_command_context = canonical_command_context(run.post_snapshot, run.record)
     split_command_context = canonical_command_context(split.post_snapshot, split.qmd_command)
     return {
@@ -804,6 +832,10 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "canonical_post_manifest_content_relation": relation(run_post_manifest_content, split_post_manifest_content),
         "canonical_pre_manifest_content_diff_paths": differing_paths(run_pre_manifest_content, split_pre_manifest_content),
         "canonical_post_manifest_content_diff_paths": differing_paths(run_post_manifest_content, split_post_manifest_content),
+        "canonical_pre_vector_index_relation": relation(run_pre_vector_index, split_pre_vector_index),
+        "canonical_post_vector_index_relation": relation(run_post_vector_index, split_post_vector_index),
+        "canonical_pre_vector_index_diff_paths": differing_value_paths(run_pre_vector_index, split_pre_vector_index),
+        "canonical_post_vector_index_diff_paths": differing_value_paths(run_post_vector_index, split_post_vector_index),
         "canonical_pre_workspace_relation": relation(run.pre_snapshot.canonical_workspace_summary(), split.pre_snapshot.canonical_workspace_summary()),
         "canonical_post_workspace_relation": relation(run.post_snapshot.canonical_workspace_summary(), split.post_snapshot.canonical_workspace_summary()),
         "canonical_pre_paths_relation": relation(run.pre_snapshot.canonical_paths_summary(), split.pre_snapshot.canonical_paths_summary()),
