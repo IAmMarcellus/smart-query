@@ -225,7 +225,29 @@ class Snapshot:
         return sanitized
 
     def canonical_store_config_rows(self) -> list[dict[str, Any]]:
-        return self.canonicalize_value(self.sanitize_db_rows(self.store_config_rows))
+        canonical_rows = self.canonicalize_value(self.sanitize_db_rows(self.store_config_rows))
+        canonical_parsed_config = self.canonical_parsed_config()
+        canonical_parsed_config_digest = (
+            digest_value(canonical_parsed_config)
+            if canonical_parsed_config is not None
+            else None
+        )
+
+        normalized_rows: list[dict[str, Any]] = []
+        for row in canonical_rows:
+            if not isinstance(row, dict):
+                normalized_rows.append(row)
+                continue
+
+            normalized_row = dict(row)
+            if (
+                canonical_parsed_config_digest is not None
+                and normalized_row.get("key") == "config_hash"
+            ):
+                normalized_row["value"] = canonical_parsed_config_digest
+            normalized_rows.append(normalized_row)
+
+        return normalized_rows
 
     def canonical_store_collections_rows(self) -> list[dict[str, Any]]:
         return self.canonicalize_value(self.sanitize_db_rows(self.store_collections_rows))
