@@ -92,6 +92,27 @@ run_qmd_isolated() {
     "$@"
 }
 
+clear_qmd_llm_cache() {
+  local run_dir="$1"
+  local sqlite_path="$run_dir/qmd-home/.cache/qmd/index.sqlite"
+  if [ ! -f "$sqlite_path" ]; then
+    return 0
+  fi
+
+  python3 - "$sqlite_path" <<'PY'
+import sqlite3
+import sys
+
+sqlite_path = sys.argv[1]
+connection = sqlite3.connect(sqlite_path)
+try:
+    connection.execute("DELETE FROM llm_cache")
+    connection.commit()
+finally:
+    connection.close()
+PY
+}
+
 capture_qmd_state_snapshot() {
   local phase="$1"
   local run_label="$2"
@@ -121,12 +142,84 @@ def normalize_text(text: str) -> str:
     return text.replace(workdir, "<workdir>").replace(collection_name, "<collection>")
 
 
+def normalize_value(value):
+    if isinstance(value, str):
+        return normalize_text(value)
+    if isinstance(value, list):
+        return [normalize_value(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            normalize_text(str(key)) if isinstance(key, str) else key: normalize_value(item)
+            for key, item in value.items()
+        }
+    return value
+
+
 def digest_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def digest_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
+
+
+def parse_simple_scalar(raw: str):
+    value = raw.strip()
+    if not value:
+        return ""
+    if value in {"null", "Null", "NULL", "~"}:
+        return None
+    if value in {"true", "True", "TRUE"}:
+        return True
+    if value in {"false", "False", "FALSE"}:
+        return False
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        return value[1:-1]
+    return value
+
+
+def simple_yaml_load(text: str):
+    root = {}
+    stack = [(-1, root)]
+
+    for raw_line in text.splitlines():
+        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        line = raw_line.strip()
+        if ":" not in line:
+            continue
+
+        key, remainder = line.split(":", 1)
+        key = key.strip()
+        remainder = remainder.strip()
+
+        while stack and indent <= stack[-1][0]:
+            stack.pop()
+
+        parent = stack[-1][1]
+        if remainder == "":
+            node = {}
+            parent[key] = node
+            stack.append((indent, node))
+        else:
+            parent[key] = parse_simple_scalar(remainder)
+
+    return root
+
+
+def load_yaml_mapping(text: str):
+    try:
+        import yaml  # type: ignore
+    except ModuleNotFoundError:
+        yaml = None
+
+    if yaml is not None:
+        loaded = yaml.safe_load(text)
+        return loaded if loaded is not None else {}
+
+    return simple_yaml_load(text)
 
 
 def normalize_expansion_step(step: str):
@@ -339,17 +432,22 @@ def manifest_entries(root: pathlib.Path):
                 })
                 continue
 
+            raw_bytes = full_path.read_bytes()
             entry = {
                 "path": rel,
                 "type": "file",
                 "size": full_path.stat().st_size,
+                "sha256": digest_bytes(raw_bytes),
+                "raw_sha256": digest_bytes(raw_bytes),
             }
             if full_path.suffix in {".json", ".jsonl", ".txt", ".yml", ".yaml"}:
                 try:
-                    text = normalize_text(full_path.read_text(encoding="utf-8"))
-                    entry["sha256"] = digest_text(text)
+                    raw_text = raw_bytes.decode("utf-8")
                 except UnicodeDecodeError:
-                    entry["sha256"] = digest_bytes(full_path.read_bytes())
+                    pass
+                else:
+                    normalized_text = normalize_text(raw_text)
+                    entry["normalized_sha256"] = digest_text(normalized_text)
             manifest.append(entry)
 
     manifest.sort(key=lambda item: (item["path"], item["type"]))
@@ -504,16 +602,50 @@ normalized_config_text = None
 normalized_config_digest = None
 raw_config_snapshot_path = None
 normalized_config_snapshot_path = None
+parsed_config = None
+parsed_config_digest = None
+normalized_parsed_config = None
+normalized_parsed_config_digest = None
+parsed_config_snapshot_path = None
+normalized_parsed_config_snapshot_path = None
 if config_path.exists():
     raw_config_text = config_path.read_text(encoding="utf-8")
     raw_config_digest = digest_text(raw_config_text)
     normalized_config_text = normalize_text(raw_config_text)
     normalized_config_digest = digest_text(normalized_config_text)
+    parsed_config = load_yaml_mapping(raw_config_text)
+    parsed_config_digest = digest_text(
+        json.dumps(parsed_config, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    )
+    normalized_parsed_config = normalize_value(parsed_config)
+    normalized_parsed_config_digest = digest_text(
+        json.dumps(
+            normalized_parsed_config,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+    )
 
     raw_config_snapshot_path = pathlib.Path(snapshot_dir) / "index.raw.yml"
     raw_config_snapshot_path.write_text(raw_config_text, encoding="utf-8")
     normalized_config_snapshot_path = pathlib.Path(snapshot_dir) / "index.normalized.yml"
     normalized_config_snapshot_path.write_text(normalized_config_text, encoding="utf-8")
+    parsed_config_snapshot_path = pathlib.Path(snapshot_dir) / "index.parsed.json"
+    parsed_config_snapshot_path.write_text(
+        json.dumps(parsed_config, indent=2, sort_keys=True, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    normalized_parsed_config_snapshot_path = pathlib.Path(snapshot_dir) / "index.parsed.normalized.json"
+    normalized_parsed_config_snapshot_path.write_text(
+        json.dumps(
+            normalized_parsed_config,
+            indent=2,
+            sort_keys=True,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
 
 models = models_summary(models_path)
 manifest = manifest_entries(qmd_home)
@@ -530,6 +662,10 @@ if store_config_hash:
         store_config_hash_match = "raw-config-digest"
     elif store_config_hash == normalized_config_digest:
         store_config_hash_match = "normalized-config-digest"
+    elif store_config_hash == parsed_config_digest:
+        store_config_hash_match = "parsed-config-digest"
+    elif store_config_hash == normalized_parsed_config_digest:
+        store_config_hash_match = "normalized-parsed-config-digest"
     else:
         store_config_hash_match = "other"
 
@@ -546,6 +682,14 @@ summary = {
     "config_digest": normalized_config_digest,
     "config_text": normalized_config_text,
     "normalized_config_snapshot_path": str(normalized_config_snapshot_path) if normalized_config_snapshot_path else None,
+    "parsed_config_digest": parsed_config_digest,
+    "parsed_config": parsed_config,
+    "parsed_config_snapshot_path": str(parsed_config_snapshot_path) if parsed_config_snapshot_path else None,
+    "normalized_parsed_config_digest": normalized_parsed_config_digest,
+    "normalized_parsed_config": normalized_parsed_config,
+    "normalized_parsed_config_snapshot_path": str(normalized_parsed_config_snapshot_path)
+    if normalized_parsed_config_snapshot_path
+    else None,
     "store_config_hash": store_config_hash,
     "store_config_hash_match": store_config_hash_match,
     "models": models,
@@ -559,6 +703,8 @@ summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 signature_payload = {
     "raw_config_digest": raw_config_digest,
     "config_digest": normalized_config_digest,
+    "parsed_config_digest": parsed_config_digest,
+    "normalized_parsed_config_digest": normalized_parsed_config_digest,
     "store_config_hash": store_config_hash,
     "models": models,
     "sqlite": sqlite,
@@ -574,10 +720,16 @@ print(json.dumps({
     "snapshot_path": str(summary_path),
     "raw_config_digest": raw_config_digest,
     "config_digest": normalized_config_digest,
+    "parsed_config_digest": parsed_config_digest,
+    "normalized_parsed_config_digest": normalized_parsed_config_digest,
     "store_config_hash": store_config_hash,
     "store_config_hash_match": store_config_hash_match,
     "raw_config_snapshot_path": str(raw_config_snapshot_path) if raw_config_snapshot_path else None,
     "normalized_config_snapshot_path": str(normalized_config_snapshot_path) if normalized_config_snapshot_path else None,
+    "parsed_config_snapshot_path": str(parsed_config_snapshot_path) if parsed_config_snapshot_path else None,
+    "normalized_parsed_config_snapshot_path": str(normalized_parsed_config_snapshot_path)
+    if normalized_parsed_config_snapshot_path
+    else None,
     "models_mode": models["mode"],
     "models_target": models["target"],
     "models_entries": models["entries"],
@@ -862,6 +1014,12 @@ run_fresh_split_probe() {
     capture_query_output qmd-same-workspace-rerun no-rerank "$run_label" "$qmd_run_dir" "$collection_name" \
       run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json --no-rerank >/dev/null
 
+    clear_qmd_llm_cache "$qmd_run_dir"
+    capture_qmd_state_snapshot after-llm-cache-reset-before-query "$run_label" "$qmd_run_dir" "$collection_name" >/dev/null
+    capture_query_output qmd-llm-cache-reset-rerun default "$run_label" "$qmd_run_dir" "$collection_name" \
+      run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json >/dev/null
+    capture_qmd_state_snapshot after-llm-cache-reset-default-query "$run_label" "$qmd_run_dir" "$collection_name" >/dev/null
+
     for mode in default candidate-limit no-rerank; do
       local qmd_capture_dir
       local replay_args=()
@@ -915,6 +1073,7 @@ smart_query_groups = defaultdict(list)
 revealed_replay_groups = defaultdict(list)
 qmd_revealed_replay_groups = defaultdict(list)
 qmd_same_workspace_rerun_groups = defaultdict(list)
+qmd_llm_cache_reset_rerun_groups = defaultdict(list)
 qmd_state_groups = defaultdict(list)
 qmd_groups = defaultdict(list)
 for record in records:
@@ -926,6 +1085,8 @@ for record in records:
         qmd_revealed_replay_groups[record["mode"]].append(record)
     elif record["tool"] == "qmd-same-workspace-rerun":
         qmd_same_workspace_rerun_groups[record["mode"]].append(record)
+    elif record["tool"] == "qmd-llm-cache-reset-rerun":
+        qmd_llm_cache_reset_rerun_groups[record["mode"]].append(record)
     elif record["tool"] == "qmd-state":
         qmd_state_groups[record["phase"]].append(record)
     elif record["tool"] in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
@@ -1013,7 +1174,12 @@ print(
     f"Broader standalone expand-order probe on fixtures/corpus-vsearch-query-shaped ({runs} paired fresh smart-query/qmd reruns plus same-workspace qmd reruns)"
 )
 print(f"raw capture report: {report_path}")
-for phase in ("after-embed-before-query", "after-default-query"):
+for phase in (
+    "after-embed-before-query",
+    "after-default-query",
+    "after-llm-cache-reset-before-query",
+    "after-llm-cache-reset-default-query",
+):
     group = qmd_state_groups.get(phase, [])
     if not group:
         continue
@@ -1027,6 +1193,8 @@ for phase in ("after-embed-before-query", "after-default-query"):
             "  - "
             f"{count}x: config={sample.get('config_digest') or '<none>'} "
             f"raw-config={sample.get('raw_config_digest') or '<none>'} "
+            f"parsed-config={sample.get('parsed_config_digest') or '<none>'} "
+            f"normalized-parsed-config={sample.get('normalized_parsed_config_digest') or '<none>'} "
             f"store-config-hash={sample.get('store_config_hash') or '<none>'} "
             f"store-config-match={sample.get('store_config_hash_match') or '<none>'} "
             f"models={sample.get('models_mode')}[{', '.join(sample.get('models_entries') or []) or '<none>'}] "
@@ -1048,6 +1216,10 @@ for phase in ("after-embed-before-query", "after-default-query"):
         print(f"  sample raw config: {first['raw_config_snapshot_path']}")
     if first.get('normalized_config_snapshot_path'):
         print(f"  sample normalized config: {first['normalized_config_snapshot_path']}")
+    if first.get('parsed_config_snapshot_path'):
+        print(f"  sample parsed config: {first['parsed_config_snapshot_path']}")
+    if first.get('normalized_parsed_config_snapshot_path'):
+        print(f"  sample normalized parsed config: {first['normalized_parsed_config_snapshot_path']}")
 
 before_by_run = {
     record["run_label"]: record
@@ -1056,6 +1228,14 @@ before_by_run = {
 after_by_run = {
     record["run_label"]: record
     for record in qmd_state_groups.get("after-default-query", [])
+}
+after_reset_before_by_run = {
+    record["run_label"]: record
+    for record in qmd_state_groups.get("after-llm-cache-reset-before-query", [])
+}
+after_reset_query_by_run = {
+    record["run_label"]: record
+    for record in qmd_state_groups.get("after-llm-cache-reset-default-query", [])
 }
 for run_label in sorted(set(before_by_run) & set(after_by_run)):
     before = before_by_run[run_label]
@@ -1097,6 +1277,25 @@ for run_label in sorted(set(before_by_run) & set(after_by_run)):
     print(f"  before snapshot: {before['snapshot_path']}")
     print(f"  after snapshot: {after['snapshot_path']}")
 
+for run_label in sorted(set(after_by_run) & set(after_reset_before_by_run) & set(after_reset_query_by_run)):
+    after = after_by_run[run_label]
+    after_reset_before = after_reset_before_by_run[run_label]
+    after_reset_query = after_reset_query_by_run[run_label]
+    removed_result_digests = sorted(
+        set(after.get("llm_cache_result_digests") or [])
+        - set(after_reset_before.get("llm_cache_result_digests") or [])
+    )
+    regenerated_result_digests = sorted(
+        set(after_reset_query.get("llm_cache_result_digests") or [])
+        - set(after_reset_before.get("llm_cache_result_digests") or [])
+    )
+    print(
+        f"qmd llm-cache reset delta {run_label}: before-query llm-results={len(after_reset_before.get('llm_cache_rows') or [])}; regenerated-after-query={len(regenerated_result_digests)}; removed-after-reset={len(removed_result_digests)}"
+    )
+    print(f"  after default snapshot: {after['snapshot_path']}")
+    print(f"  after reset before query snapshot: {after_reset_before['snapshot_path']}")
+    print(f"  after reset query snapshot: {after_reset_query['snapshot_path']}")
+
 after_default_group = qmd_state_groups.get("after-default-query", [])
 for left, right in combinations(sorted(after_default_group, key=lambda item: item["run_label"]), 2):
     left_rows = {row["result_digest"]: row for row in left.get("llm_cache_rows") or []}
@@ -1130,8 +1329,14 @@ for left, right in combinations(sorted(after_default_group, key=lambda item: ite
             )
     raw_config_relation = "same" if left.get("raw_config_digest") == right.get("raw_config_digest") else "different"
     normalized_config_relation = "same" if left.get("config_digest") == right.get("config_digest") else "different"
+    parsed_config_relation = "same" if left.get("parsed_config_digest") == right.get("parsed_config_digest") else "different"
+    normalized_parsed_config_relation = (
+        "same"
+        if left.get("normalized_parsed_config_digest") == right.get("normalized_parsed_config_digest")
+        else "different"
+    )
     print(
-        f"qmd llm-cache cross-run {left['run_label']} vs {right['run_label']}: shared={len(shared)} left-only={len(left_only)} right-only={len(right_only)} same-hash-different-result={len(same_hash_different_result)} store-delta={', '.join(store_deltas) or '<none>'} raw-config={raw_config_relation} normalized-config={normalized_config_relation} config-hash-match={left.get('store_config_hash_match') or '<none>'}/{right.get('store_config_hash_match') or '<none>'}"
+        f"qmd llm-cache cross-run {left['run_label']} vs {right['run_label']}: shared={len(shared)} left-only={len(left_only)} right-only={len(right_only)} same-hash-different-result={len(same_hash_different_result)} store-delta={', '.join(store_deltas) or '<none>'} raw-config={raw_config_relation} normalized-config={normalized_config_relation} parsed-config={parsed_config_relation} normalized-parsed-config={normalized_parsed_config_relation} config-hash-match={left.get('store_config_hash_match') or '<none>'}/{right.get('store_config_hash_match') or '<none>'}"
     )
     for row in left_only:
         print(f"    {left['run_label']} only: {render_llm_row(row)}")
@@ -1292,6 +1497,40 @@ for mode in ("default", "candidate-limit", "no-rerank"):
     print(f"  sample raw stdout: {first['stdout_path']}")
     print(f"  sample raw stderr: {first['stderr_path']}")
 
+for mode in ("default",):
+    group = qmd_llm_cache_reset_rerun_groups[mode]
+    if not group:
+        continue
+    order_counts = Counter(tuple(record["normalized_files"]) for record in group)
+    hit_counts = Counter(record["hit_count"] for record in group)
+    query_counts = Counter(record["query_count"] for record in group)
+    signature_counts = Counter(tuple(record.get("expansion_signature") or []) for record in group)
+    print(
+        f"qmd llm-cache-reset rerun {mode}: observed {len(order_counts)} distinct order(s) across {len(group)} run(s)"
+    )
+    for order, count in order_counts.most_common():
+        print(f"  - {count}x: {', '.join(order)}")
+    rendered_hit_counts = ", ".join(
+        f"{count}x {value} hit{'s' if value != 1 else ''}"
+        for value, count in sorted(hit_counts.items())
+    )
+    print(f"  hit-counts: {rendered_hit_counts}")
+    rendered_query_counts = ", ".join(
+        f"{count}x {value if value is not None else '?'} queries"
+        for value, count in sorted(query_counts.items(), key=lambda item: (item[0] is None, item[0]))
+    )
+    print(f"  query-counts: {rendered_query_counts}")
+    rendered_signatures = ", ".join(
+        f"{count}x {render_signature(signature)}"
+        for signature, count in signature_counts.most_common()
+    )
+    print(f"  expansion-signatures: {rendered_signatures}")
+    first = group[0]
+    print(f"  sample workdir: {first['workdir']}")
+    print(f"  sample collection: {first['collection_name']}")
+    print(f"  sample raw stdout: {first['stdout_path']}")
+    print(f"  sample raw stderr: {first['stderr_path']}")
+
 for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     group = qmd_groups[label]
     mode = label.removeprefix("qmd-")
@@ -1299,10 +1538,12 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     replay_group = revealed_replay_groups.get(mode, [])
     qmd_replay_group = qmd_revealed_replay_groups.get(mode, [])
     qmd_same_workspace_group = qmd_same_workspace_rerun_groups.get(mode, [])
+    qmd_llm_cache_reset_group = qmd_llm_cache_reset_rerun_groups.get(mode, [])
     smart_by_run = {record["run_label"]: record for record in smart_group}
     replay_by_run = {record["run_label"]: record for record in replay_group}
     qmd_replay_by_run = {record["run_label"]: record for record in qmd_replay_group}
     qmd_same_workspace_by_run = {record["run_label"]: record for record in qmd_same_workspace_group}
+    qmd_llm_cache_reset_by_run = {record["run_label"]: record for record in qmd_llm_cache_reset_group}
     smart_modal_order, _ = Counter(
         tuple(record["normalized_files"])
         for record in smart_group
@@ -1326,6 +1567,8 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
     qmd_replay_divergence = Counter()
     qmd_same_workspace_overlap = Counter()
     qmd_same_workspace_divergence = Counter()
+    qmd_llm_cache_reset_overlap = Counter()
+    qmd_llm_cache_reset_divergence = Counter()
     replay_query_signature_counts = Counter()
     for record in group:
         smart_record = smart_by_run.get(record["run_label"])
@@ -1363,6 +1606,19 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         ] += 1
         qmd_same_workspace_divergence[
             first_divergence(record["normalized_files"], qmd_same_workspace_files)
+        ] += 1
+
+        qmd_llm_cache_reset_record = qmd_llm_cache_reset_by_run.get(record["run_label"])
+        qmd_llm_cache_reset_files = (
+            qmd_llm_cache_reset_record["normalized_files"]
+            if qmd_llm_cache_reset_record is not None
+            else []
+        )
+        qmd_llm_cache_reset_overlap[
+            classify_overlap(record["normalized_files"], qmd_llm_cache_reset_files)
+        ] += 1
+        qmd_llm_cache_reset_divergence[
+            first_divergence(record["normalized_files"], qmd_llm_cache_reset_files)
         ] += 1
 
     modal_order, _ = order_counts.most_common(1)[0]
@@ -1437,6 +1693,23 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         "  qmd vs same-workspace rerun first divergence: "
         f"{rendered_qmd_same_workspace_divergence or '<none>'}"
     )
+    if mode == "default":
+        rendered_qmd_llm_cache_reset_overlap = ", ".join(
+            f"{count}x {value}"
+            for value, count in qmd_llm_cache_reset_overlap.most_common()
+        )
+        print(
+            "  overlap versus llm-cache-reset qmd rerun: "
+            f"{rendered_qmd_llm_cache_reset_overlap or '<none>'}"
+        )
+        rendered_qmd_llm_cache_reset_divergence = ", ".join(
+            f"{count}x {value}"
+            for value, count in qmd_llm_cache_reset_divergence.most_common()
+        )
+        print(
+            "  qmd vs llm-cache-reset rerun first divergence: "
+            f"{rendered_qmd_llm_cache_reset_divergence or '<none>'}"
+        )
     rendered_replay_query_signatures = ", ".join(
         f"{count}x {render_signature(signature)}"
         for signature, count in replay_query_signature_counts.most_common()
@@ -1487,6 +1760,18 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
         qmd_same_workspace_divergence_detail = first_divergence(
             record["normalized_files"], qmd_same_workspace_files
         )
+        qmd_llm_cache_reset_record = qmd_llm_cache_reset_by_run.get(record["run_label"])
+        qmd_llm_cache_reset_files = (
+            qmd_llm_cache_reset_record["normalized_files"]
+            if qmd_llm_cache_reset_record is not None
+            else []
+        )
+        qmd_llm_cache_reset_gap = classify_overlap(
+            record["normalized_files"], qmd_llm_cache_reset_files
+        )
+        qmd_llm_cache_reset_divergence_detail = first_divergence(
+            record["normalized_files"], qmd_llm_cache_reset_files
+        )
         marker_parts = []
         if tuple(record["normalized_files"]) != modal_order:
             marker_parts.append("order-outlier")
@@ -1506,6 +1791,11 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
             marker_parts.append("same-workspace-rerun-missing")
         elif qmd_same_workspace_gap != "full-order-match":
             marker_parts.append("same-workspace-rerun-gap")
+        if mode == "default":
+            if qmd_llm_cache_reset_record is None:
+                marker_parts.append("llm-cache-reset-rerun-missing")
+            elif qmd_llm_cache_reset_gap != "full-order-match":
+                marker_parts.append("llm-cache-reset-rerun-gap")
         marker = f" [{', '.join(marker_parts)}]" if marker_parts else ""
         print(
             f"    - {record['run_label']}: {query_count} queries, {record['hit_count']} hits, {files}{marker}"
@@ -1535,6 +1825,13 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
                 f"first-run-only {render_ordered_only(record['normalized_files'], qmd_same_workspace_files)}; "
                 f"rerun-only {render_ordered_only(qmd_same_workspace_files, record['normalized_files'])}"
             )
+        if qmd_llm_cache_reset_record is not None:
+            print(f"      qmd llm-cache-reset rerun: {', '.join(qmd_llm_cache_reset_files)}")
+            print(
+                f"      qmd vs llm-cache-reset rerun: {qmd_llm_cache_reset_gap}; first difference {qmd_llm_cache_reset_divergence_detail}; "
+                f"first-run-only {render_ordered_only(record['normalized_files'], qmd_llm_cache_reset_files)}; "
+                f"reset-rerun-only {render_ordered_only(qmd_llm_cache_reset_files, record['normalized_files'])}"
+            )
         if marker_parts:
             print(f"      workdir: {record['workdir']}")
             print(f"      collection: {record['collection_name']}")
@@ -1553,6 +1850,9 @@ for label in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
             if qmd_same_workspace_record is not None:
                 print(f"      same-workspace rerun stdout: {qmd_same_workspace_record['stdout_path']}")
                 print(f"      same-workspace rerun stderr: {qmd_same_workspace_record['stderr_path']}")
+            if qmd_llm_cache_reset_record is not None:
+                print(f"      llm-cache-reset rerun stdout: {qmd_llm_cache_reset_record['stdout_path']}")
+                print(f"      llm-cache-reset rerun stderr: {qmd_llm_cache_reset_record['stderr_path']}")
     first = group[0]
     workdirs = Counter(record["workdir"] for record in group)
     print(f"  fresh workdirs: {len(workdirs)} distinct")

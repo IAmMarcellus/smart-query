@@ -4215,6 +4215,34 @@ fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_im
 }
 
 #[test]
+fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_query_family_prefers_retrieval_topic_tail()
+ {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nlex: importance of retrieval\nvec: definition of retrieval in research contexts\nvec: importance of retrieval for scientific understanding",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_scores(&parsed),
+        vec![0.92, 0.55, 0.42, 0.36, 0.33, 0.30]
+    );
+}
+
+#[test]
 fn structured_multi_term_query_quality_demotes_late_single_token_matches() {
     let query = "definition of retrieval and its importance";
     let alpha = structured_multi_term_query_quality(

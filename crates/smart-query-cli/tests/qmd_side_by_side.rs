@@ -357,6 +357,58 @@ fn qmd_harness_state_snapshot_reports_parsed_config_hash_relation() -> Result<()
 }
 
 #[test]
+fn qmd_harness_state_snapshot_reports_manifest_file_digests() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let snapshot = capture_qmd_harness_state_snapshot(&harness, "after-update")?;
+    let manifest = snapshot
+        .summary
+        .get("qmd_home_manifest")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing qmd_home_manifest".to_owned())?;
+
+    let config_entry = manifest
+        .iter()
+        .filter_map(Value::as_object)
+        .find(|entry| entry.get("path").and_then(Value::as_str) == Some(".config/qmd/index.yml"))
+        .ok_or_else(|| "missing .config/qmd/index.yml manifest entry".to_owned())?;
+    assert!(
+        config_entry
+            .get("raw_sha256")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+    assert!(
+        config_entry
+            .get("normalized_sha256")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+
+    let sqlite_entry = manifest
+        .iter()
+        .filter_map(Value::as_object)
+        .find(|entry| entry.get("path").and_then(Value::as_str) == Some(".cache/qmd/index.sqlite"))
+        .ok_or_else(|| "missing .cache/qmd/index.sqlite manifest entry".to_owned())?;
+    assert!(
+        sqlite_entry
+            .get("raw_sha256")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+
+    Ok(())
+}
+
+#[test]
 fn multi_get_markdown_matches_live_qmd_key_contracts() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -12136,6 +12188,28 @@ fn capture_qmd_harness_state_snapshot(
     })
 }
 
+fn clear_qmd_harness_llm_cache(harness: &HarnessWorkspace) -> Result<(), String> {
+    let sqlite_path = harness.qmd_cache_home().join("qmd/index.sqlite");
+    if !sqlite_path.exists() {
+        return Ok(());
+    }
+
+    let connection = Connection::open_with_flags(
+        &sqlite_path,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_URI,
+    )
+    .map_err(|error| format!("failed to open {}: {error}", sqlite_path.display()))?;
+    connection
+        .execute("DELETE FROM llm_cache", [])
+        .map_err(|error| {
+            format!(
+                "failed to clear llm_cache in {}: {error}",
+                sqlite_path.display()
+            )
+        })?;
+    Ok(())
+}
+
 fn capture_qmd_sqlite_summary(
     sqlite_path: &Path,
     harness: &HarnessWorkspace,
@@ -12398,12 +12472,19 @@ fn collect_qmd_home_manifest_entries(
         }
 
         entry.insert("kind".to_owned(), json!("file"));
-        entry.insert(
-            "sha256".to_owned(),
-            json!(sha256_hex(
-                &fs::read(&path).map_err(|error| error.to_string())?
-            )),
-        );
+        let raw_bytes = fs::read(&path).map_err(|error| error.to_string())?;
+        let raw_sha256 = sha256_hex(&raw_bytes);
+        entry.insert("sha256".to_owned(), json!(raw_sha256.clone()));
+        entry.insert("raw_sha256".to_owned(), json!(raw_sha256));
+        if qmd_home_manifest_text_like(&path) {
+            if let Ok(raw_text) = std::str::from_utf8(&raw_bytes) {
+                let normalized_text = normalize_harness_text(raw_text, harness);
+                entry.insert(
+                    "normalized_sha256".to_owned(),
+                    json!(sha256_hex(normalized_text.as_bytes())),
+                );
+            }
+        }
         entries.push(Value::Object(entry));
     }
 
@@ -12495,6 +12576,13 @@ fn normalize_harness_text(input: &str, harness: &HarnessWorkspace) -> String {
     }
 
     normalized
+}
+
+fn qmd_home_manifest_text_like(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|value| value.to_str()),
+        Some("json" | "jsonl" | "txt" | "yml" | "yaml")
+    )
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -12674,36 +12762,59 @@ fn render_broader_expand_replay_debug_context(
     ];
     qmd_replay_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
 
+    let mut qmd_llm_cache_reset_args = vec![
+        "query".to_owned(),
+        query.to_owned(),
+        "--collection".to_owned(),
+        harness.qmd.collection_name.clone(),
+    ];
+    qmd_llm_cache_reset_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
+
     let qmd_after_default_query_state =
         capture_qmd_harness_state_snapshot(&harness.qmd, "after-default-query")?;
+
+    clear_qmd_harness_llm_cache(&harness.qmd)?;
+    let qmd_after_llm_cache_reset_before_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-llm-cache-reset-before-query")?;
 
     let smart_query_replay =
         run_smart_query_capture_owned(harness.smart_query.path(), &smart_query_replay_args)?;
     let qmd_replay = run_qmd_capture_harness_owned(&harness.qmd, &qmd_replay_args)?;
+    let qmd_after_llm_cache_reset =
+        run_qmd_capture_harness_owned(&harness.qmd, &qmd_llm_cache_reset_args)?;
+    let qmd_after_llm_cache_reset_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-llm-cache-reset-query")?;
 
     let artifact_dir = write_query_expand_side_by_side_artifact_bundle(
         label,
         harness,
         qmd_pre_query_state,
         &qmd_after_default_query_state,
+        &qmd_after_llm_cache_reset_before_query_state,
+        &qmd_after_llm_cache_reset_query_state,
         query,
         &replay_query,
         smart_query,
         qmd,
         &smart_query_replay,
         &qmd_replay,
+        &qmd_after_llm_cache_reset,
     )?;
 
     let smart_query_order = render_capture_hit_paths(smart_query, false);
     let qmd_order = render_capture_hit_paths(qmd, true);
     let smart_query_replay_order = render_capture_hit_paths(&smart_query_replay, false);
     let qmd_replay_order = render_capture_hit_paths(&qmd_replay, true);
+    let qmd_after_llm_cache_reset_order =
+        render_capture_hit_paths(&qmd_after_llm_cache_reset, true);
     let qmd_divergence = render_first_divergence(qmd, &qmd_replay, true, true);
+    let qmd_llm_cache_reset_divergence =
+        render_first_divergence(qmd, &qmd_after_llm_cache_reset, true, true);
     let qmd_vs_smart_replay_divergence =
         render_first_divergence(qmd, &smart_query_replay, true, false);
 
     Ok(format!(
-        "revealed typed replay query: {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nqmd replay order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nreplay-aware artifact bundle: {}",
+        "revealed typed replay query: {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nqmd replay order: {}\nqmd after llm_cache reset order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nqmd vs qmd-after-llm-cache-reset first divergence: {}\nreplay-aware artifact bundle: {}",
         replay_query
             .lines()
             .map(str::trim)
@@ -12714,8 +12825,10 @@ fn render_broader_expand_replay_debug_context(
         qmd_order,
         smart_query_replay_order,
         qmd_replay_order,
+        qmd_after_llm_cache_reset_order,
         qmd_vs_smart_replay_divergence,
         qmd_divergence,
+        qmd_llm_cache_reset_divergence,
         artifact_dir.display(),
     ))
 }
@@ -12755,12 +12868,15 @@ fn write_query_expand_side_by_side_artifact_bundle(
     harness: &SplitHarnessWorkspace,
     qmd_pre_query_state: &QmdHarnessStateSnapshot,
     qmd_after_default_query_state: &QmdHarnessStateSnapshot,
+    qmd_after_llm_cache_reset_before_query_state: &QmdHarnessStateSnapshot,
+    qmd_after_llm_cache_reset_query_state: &QmdHarnessStateSnapshot,
     query: &str,
     replay_query: &str,
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
     smart_query_replay: &CommandCapture,
     qmd_replay: &CommandCapture,
+    qmd_after_llm_cache_reset: &CommandCapture,
 ) -> Result<PathBuf, String> {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -12793,6 +12909,11 @@ fn write_query_expand_side_by_side_artifact_bundle(
     write_command_capture_artifact(&artifact_dir, "qmd", qmd)?;
     write_command_capture_artifact(&artifact_dir, "smart-query-replay", smart_query_replay)?;
     write_command_capture_artifact(&artifact_dir, "qmd-replay", qmd_replay)?;
+    write_command_capture_artifact(
+        &artifact_dir,
+        "qmd-after-llm-cache-reset",
+        qmd_after_llm_cache_reset,
+    )?;
     write_qmd_state_snapshot_artifact(
         &artifact_dir,
         "qmd-state-after-embed-before-query",
@@ -12802,6 +12923,16 @@ fn write_query_expand_side_by_side_artifact_bundle(
         &artifact_dir,
         "qmd-state-after-default-query",
         qmd_after_default_query_state,
+    )?;
+    write_qmd_state_snapshot_artifact(
+        &artifact_dir,
+        "qmd-state-after-llm-cache-reset-before-query",
+        qmd_after_llm_cache_reset_before_query_state,
+    )?;
+    write_qmd_state_snapshot_artifact(
+        &artifact_dir,
+        "qmd-state-after-llm-cache-reset-query",
+        qmd_after_llm_cache_reset_query_state,
     )?;
 
     let summary = json!({
@@ -12815,6 +12946,8 @@ fn write_query_expand_side_by_side_artifact_bundle(
         "qmd_state_snapshots": {
             "after_embed_before_query": qmd_pre_query_state.summary.clone(),
             "after_default_query": qmd_after_default_query_state.summary.clone(),
+            "after_llm_cache_reset_before_query": qmd_after_llm_cache_reset_before_query_state.summary.clone(),
+            "after_llm_cache_reset_query": qmd_after_llm_cache_reset_query_state.summary.clone(),
         },
         "qmd_structured_query_count": parse_qmd_structured_query_count(&qmd.raw_stderr)
             .or_else(|| parse_qmd_structured_query_count(&qmd.raw_stdout)),
@@ -12823,9 +12956,12 @@ fn write_query_expand_side_by_side_artifact_bundle(
         "qmd_order": capture_hit_paths_json(qmd, true),
         "smart_query_replay_order": capture_hit_paths_json(smart_query_replay, false),
         "qmd_replay_order": capture_hit_paths_json(qmd_replay, true),
+        "qmd_after_llm_cache_reset_order": capture_hit_paths_json(qmd_after_llm_cache_reset, true),
         "qmd_vs_smart_query_replay_first_divergence":
             render_first_divergence(qmd, smart_query_replay, true, false),
         "qmd_vs_qmd_replay_first_divergence": render_first_divergence(qmd, qmd_replay, true, true),
+        "qmd_vs_qmd_after_llm_cache_reset_first_divergence":
+            render_first_divergence(qmd, qmd_after_llm_cache_reset, true, true),
     });
     fs::write(
         artifact_dir.join("summary.json"),

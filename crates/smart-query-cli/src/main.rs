@@ -263,6 +263,11 @@ fn route_query_hits(
     let structured_multi_term_hybrid = query_plan.is_structured
         && query_plan.lexical_query.is_some()
         && effective_primary_vector_query.is_some_and(|query| multi_term_query(query));
+    let structured_multi_term_hybrid_multi_lexical = structured_multi_term_hybrid
+        && query_plan
+            .lexical_query
+            .as_deref()
+            .is_some_and(multi_line_query);
     let structured_primary_single_term_vector = query_plan.is_structured
         && !structured_primary_multi_term_vector
         && !structured_multi_term_hybrid
@@ -284,6 +289,8 @@ fn route_query_hits(
         QueryDisplayScoreMode::ExpandHybrid
     } else if hyde_primary_then_vec_mixed {
         QueryDisplayScoreMode::HydePrimaryThenVecMixed
+    } else if structured_multi_term_hybrid_multi_lexical {
+        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical
     } else if structured_multi_term_hybrid {
         QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
     } else if structured_primary_multi_term_vector {
@@ -1022,6 +1029,7 @@ enum QueryDisplayScoreMode {
     ExpandHybrid,
     HydePrimaryThenVecMixed,
     StructuredHybridPrimaryMultiTerm,
+    StructuredHybridPrimaryMultiTermMultiLexical,
     StructuredVectorPrimaryMultiTerm,
     IntentStructuredSingleTermHybrid,
     IntentStructuredSingleTermHybridMixedVectorKinds,
@@ -1031,6 +1039,8 @@ const EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] = [0.88, 0.50, 0.38, 0
 const STRUCTURED_HYBRID_ALL_SOURCES_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.43, 0.42, 0.40, 0.37];
 const STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES: [f32; 6] = [0.93, 0.54, 0.42, 0.36, 0.33, 0.30];
+const STRUCTURED_MULTI_TERM_MULTI_LEX_HYBRID_TOP_RANK_SCORES: [f32; 6] =
+    [0.92, 0.55, 0.42, 0.36, 0.33, 0.30];
 const STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
     [0.93, 0.56, 0.44, 0.42, 0.39, 0.38];
 const STRUCTURED_MULTI_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
@@ -1134,8 +1144,9 @@ fn merge_query_hits_with_mode(
             } else if matches!(
                 score_mode,
                 QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
+                    | QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical
             ) {
-                structured_multi_term_hybrid_display_score(rank)
+                structured_multi_term_hybrid_display_score(rank, score_mode)
             } else {
                 let rank_score = rank_fraction(rank, merged_total);
                 routed_query_display_score(
@@ -1308,6 +1319,9 @@ fn structured_hybrid_all_sources_display_score(
         QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm => {
             STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES.get(rank)
         }
+        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical => {
+            STRUCTURED_MULTI_TERM_MULTI_LEX_HYBRID_TOP_RANK_SCORES.get(rank)
+        }
         QueryDisplayScoreMode::IntentStructuredSingleTermHybridMixedVectorKinds => {
             INTENT_STRUCTURED_HYBRID_SINGLE_TERM_MIXED_VECTOR_KIND_TOP_RANK_SCORES.get(rank)
         }
@@ -1322,13 +1336,20 @@ fn structured_hybrid_all_sources_display_score(
     })
 }
 
-fn structured_multi_term_hybrid_display_score(rank: usize) -> f32 {
-    STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES
-        .get(rank)
-        .copied()
-        .unwrap_or_else(|| {
-            round_routed_query_score((0.30 + 0.36 * reciprocal_rank_score(rank)).max(0.30))
-        })
+fn structured_multi_term_hybrid_display_score(
+    rank: usize,
+    score_mode: QueryDisplayScoreMode,
+) -> f32 {
+    let score = match score_mode {
+        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical => {
+            STRUCTURED_MULTI_TERM_MULTI_LEX_HYBRID_TOP_RANK_SCORES.get(rank)
+        }
+        _ => STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES.get(rank),
+    };
+
+    score.copied().unwrap_or_else(|| {
+        round_routed_query_score((0.30 + 0.36 * reciprocal_rank_score(rank)).max(0.30))
+    })
 }
 
 fn prioritize_top_structured_hybrid_quality_hit(hits: &mut [QueryRoutedHit]) {
@@ -2677,6 +2698,15 @@ fn multi_term_query(query: &str) -> bool {
         .split_whitespace()
         .map(|term| term.trim_matches(|character: char| !character.is_alphanumeric()))
         .filter(|term| !term.is_empty())
+        .nth(1)
+        .is_some()
+}
+
+fn multi_line_query(query: &str) -> bool {
+    query
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
         .nth(1)
         .is_some()
 }
