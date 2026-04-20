@@ -432,6 +432,46 @@ class TypedPlanSequenceSummaryTests(unittest.TestCase):
         )
 
 
+class TypedPlanTextSummaryTests(unittest.TestCase):
+    def test_best_match_prefers_highest_token_similarity_for_hyde_text(self) -> None:
+        summary = MODULE.summarize_split_text_against_maintained_runs(
+            "Understanding retrieval systems helps users find relevant information quickly.",
+            [
+                {
+                    "run_label": "run-1",
+                    "typed_plan_rows": [
+                        {
+                            "query_plan": [
+                                "hyde: Retrieval systems can improve search quality for people.",
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "run_label": "run-2",
+                    "typed_plan_rows": [
+                        {
+                            "query_plan": [
+                                "hyde: Understanding retrieval systems helps users find relevant information.",
+                            ],
+                        }
+                    ],
+                },
+            ],
+            value_getter=MODULE.typed_plan_hyde_text_from_run,
+        )
+
+        self.assertEqual(
+            summary["best_match"],
+            {
+                "run_label": "run-2",
+                "first_divergence": "length: left=8 right=9",
+                "shared_prefix_length": 8,
+                "similarity_ratio": 0.941,
+            },
+        )
+
+
 class RenderHumanReportTests(unittest.TestCase):
     def test_render_human_report_surfaces_semantic_command_context_family_summary(self) -> None:
         report = {
@@ -467,6 +507,12 @@ class RenderHumanReportTests(unittest.TestCase):
                 "order": {"run_label": "run-1", "order_first_divergence": "none"},
                 "expansion_signature": {"run_label": "run-1", "expansion_signature_first_divergence": "none"},
                 "typed_plan_signature": {"run_label": "run-1", "typed_plan_signature_first_divergence": "none"},
+                "typed_plan_hyde_text": {
+                    "run_label": "run-2",
+                    "first_divergence": "#3: search != users",
+                    "shared_prefix_length": 2,
+                    "similarity_ratio": 0.625,
+                },
                 "pre_vector_index_semantics": {},
                 "post_vector_index_semantics": {},
                 "semantic_command_context": {
@@ -675,6 +721,12 @@ class RenderHumanReportTests(unittest.TestCase):
                     "run_label": "run-1",
                     "first_divergence": "#2: vec: definition of retrieval and its importance != vec: definition of retrieval in data processing",
                 },
+                "typed_plan_hyde_text": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: retrieval != ranking",
+                    "shared_prefix_length": 1,
+                    "similarity_ratio": 0.167,
+                },
                 "pre_vector_index_semantics": {},
                 "post_vector_index_semantics": {},
                 "semantic_command_context": {},
@@ -687,12 +739,17 @@ class RenderHumanReportTests(unittest.TestCase):
                     "reset_typed_plan_non_hyde_query": {
                         "run_label": "run-2",
                         "first_divergence": "#2: vec: definition of retrieval in data processing != lex: importance of retrieval",
-                    }
-                    ,
+                    },
                     "reset_typed_plan_second_non_hyde_query": {
                         "run_label": "run-2",
                         "first_divergence": "#1: vec: definition of retrieval in data processing != lex: importance of retrieval",
-                    }
+                    },
+                    "reset_typed_plan_hyde_text": {
+                        "run_label": "run-1",
+                        "first_divergence": "#2: retrieval != ranking",
+                        "shared_prefix_length": 1,
+                        "similarity_ratio": 0.471,
+                    },
                 },
                 "maintained_family_summary": {
                     "reset_order": {"families": []},
@@ -738,8 +795,10 @@ class RenderHumanReportTests(unittest.TestCase):
 
         self.assertIn("best cache-reset typed-plan non-hyde-query match: run-2 (#2: vec: definition of retrieval in data processing != lex: importance of retrieval)", rendered)
         self.assertIn("best cache-reset typed-plan second non-hyde-query match: run-2 (#1: vec: definition of retrieval in data processing != lex: importance of retrieval)", rendered)
+        self.assertIn("best cache-reset typed-plan hyde-text match: run-1 (ratio=0.471; prefix=1; divergence=#2: retrieval != ranking)", rendered)
         self.assertIn("best typed-plan non-hyde-query match: run-1 (#2: vec: definition of retrieval and its importance != vec: definition of retrieval in data processing)", rendered)
         self.assertIn("best typed-plan second non-hyde-query match: <none> (<none>)", rendered)
+        self.assertIn("best typed-plan hyde-text match: run-2 (ratio=0.167; prefix=1; divergence=#2: retrieval != ranking)", rendered)
         self.assertIn("exact typed-plan first non-hyde-query match present: yes", rendered)
         self.assertIn("exact typed-plan second non-hyde-query match present: no", rendered)
         self.assertIn(

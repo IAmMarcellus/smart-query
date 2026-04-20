@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -1283,6 +1284,52 @@ def summarize_split_sequence_against_maintained_runs(
     }
 
 
+def tokenize_text_for_similarity(value: Any) -> list[str]:
+    return re.findall(r"[a-z0-9]+", str(value or "").lower())
+
+
+def summarize_split_text_against_maintained_runs(
+    split_value: Any,
+    maintained_runs: list[dict[str, Any]],
+    *,
+    value_getter,
+) -> dict[str, Any]:
+    split_tokens = tokenize_text_for_similarity(split_value)
+    comparisons = []
+    for run in maintained_runs:
+        run_label = str(run.get("run_label") or "<none>")
+        maintained_tokens = tokenize_text_for_similarity(value_getter(run))
+        divergence = first_divergence(maintained_tokens, split_tokens)
+        comparisons.append(
+            {
+                "run_label": run_label,
+                "first_divergence": divergence,
+                "shared_prefix_length": shared_prefix_length(maintained_tokens, split_tokens),
+                "similarity_ratio": round(
+                    difflib.SequenceMatcher(a=maintained_tokens, b=split_tokens).ratio(),
+                    3,
+                ),
+            }
+        )
+
+    best_match = min(
+        comparisons,
+        key=lambda item: (
+            0 if item["first_divergence"] == "none" else 1,
+            -item["similarity_ratio"],
+            -item["shared_prefix_length"],
+            item["first_divergence"],
+            item["run_label"],
+        ),
+        default=None,
+    )
+
+    return {
+        "comparisons": comparisons,
+        "best_match": best_match,
+    }
+
+
 def summarize_family_alignment(
     diff_path_families: list[dict[str, Any]],
     *,
@@ -1759,6 +1806,11 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         maintained_cache_reset_runs,
         value_getter=lambda run: [value for value in [typed_plan_third_non_hyde_query_from_run(run)] if value is not None],
     )
+    cache_reset_typed_plan_hyde_text_best_match = summarize_split_text_against_maintained_runs(
+        typed_plan_hyde_text_from_run(split_cache_reset),
+        maintained_cache_reset_runs,
+        value_getter=typed_plan_hyde_text_from_run,
+    )
     for run, summary in zip(
         [run for run in maintained_runs if run.reset_record is not None and run.reset_post_snapshot is not None],
         maintained_cache_reset_runs,
@@ -1860,6 +1912,11 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         [value for value in [typed_plan_third_non_hyde_query_from_run({"typed_plan_rows": split_typed_rows})] if value is not None],
         run_reports,
         value_getter=lambda run: [value for value in [typed_plan_third_non_hyde_query_from_run(run)] if value is not None],
+    )
+    split_typed_plan_hyde_text_best_match = summarize_split_text_against_maintained_runs(
+        typed_plan_hyde_text_from_run({"typed_plan_rows": split_typed_rows}),
+        run_reports,
+        value_getter=typed_plan_hyde_text_from_run,
     )
     maintained_families = {
         "order": summarize_value_families(
@@ -1981,6 +2038,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "typed_plan_non_hyde_query": split_typed_plan_non_hyde_query_best_match.get("best_match"),
             "typed_plan_second_non_hyde_query": split_typed_plan_second_non_hyde_query_best_match.get("best_match"),
             "typed_plan_third_non_hyde_query": split_typed_plan_third_non_hyde_query_best_match.get("best_match"),
+            "typed_plan_hyde_text": split_typed_plan_hyde_text_best_match.get("best_match"),
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("best_match"),
             "post_vector_index_semantics": post_vector_index_semantics_family.get("best_match"),
             "semantic_command_context": semantic_command_context_family.get("best_match"),
@@ -2000,6 +2058,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
                 "reset_typed_plan_non_hyde_query": cache_reset_typed_plan_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_second_non_hyde_query": cache_reset_typed_plan_second_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_third_non_hyde_query": cache_reset_typed_plan_third_non_hyde_query_best_match.get("best_match"),
+                "reset_typed_plan_hyde_text": cache_reset_typed_plan_hyde_text_best_match.get("best_match"),
             },
             "maintained_family_summary": {
                 "reset_order": {
@@ -2083,6 +2142,20 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
 
 
 def render_human_report(report: dict[str, Any]) -> str:
+    def format_text_best_match(best_match: dict[str, Any]) -> str:
+        if not best_match:
+            return "<none> (<none>)"
+        similarity_ratio = best_match.get("similarity_ratio")
+        similarity_label = (
+            f"{similarity_ratio:.3f}"
+            if isinstance(similarity_ratio, (int, float))
+            else "<none>"
+        )
+        return (
+            f"{best_match.get('run_label', '<none>')} "
+            f"(ratio={similarity_label}; prefix={best_match.get('shared_prefix_length', '<none>')}; divergence={best_match.get('first_divergence', '<none>')})"
+        )
+
     split = report["split"]
     lines = [
         f"split bundle: {report['split_bundle_dir']}",
@@ -2350,10 +2423,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     non_hyde_typed_plan = best.get("typed_plan_non_hyde_query") or {}
     second_non_hyde_typed_plan = best.get("typed_plan_second_non_hyde_query") or {}
     third_non_hyde_typed_plan = best.get("typed_plan_third_non_hyde_query") or {}
+    hyde_typed_plan = best.get("typed_plan_hyde_text") or {}
     reset_best = (report.get("cache_reset") or {}).get("best_matches") or {}
     reset_typed_plan_non_hyde_best = reset_best.get("reset_typed_plan_non_hyde_query") or {}
     reset_typed_plan_second_non_hyde_best = reset_best.get("reset_typed_plan_second_non_hyde_query") or {}
     reset_typed_plan_third_non_hyde_best = reset_best.get("reset_typed_plan_third_non_hyde_query") or {}
+    reset_typed_plan_hyde_best = reset_best.get("reset_typed_plan_hyde_text") or {}
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
     semantic_command_context = family.get("semantic_command_context") or {}
@@ -2396,6 +2471,9 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best cache-reset typed-plan third non-hyde-query match: {reset_typed_plan_third_non_hyde_best.get('run_label', '<none>')} ({reset_typed_plan_third_non_hyde_best.get('first_divergence', '<none>')})"
     )
     lines.append(
+        f"best cache-reset typed-plan hyde-text match: {format_text_best_match(reset_typed_plan_hyde_best)}"
+    )
+    lines.append(
         f"best typed-plan non-hyde-query match: {non_hyde_typed_plan.get('run_label', '<none>')} ({non_hyde_typed_plan.get('first_divergence', '<none>')})"
     )
     lines.append(
@@ -2403,6 +2481,9 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"best typed-plan third non-hyde-query match: {third_non_hyde_typed_plan.get('run_label', '<none>')} ({third_non_hyde_typed_plan.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best typed-plan hyde-text match: {format_text_best_match(hyde_typed_plan)}"
     )
     lines.append(
         f"best pre-query vector-index-semantics match: {(best.get('pre_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('pre_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('pre_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('pre_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('pre_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('pre_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
