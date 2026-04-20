@@ -1548,6 +1548,30 @@ def revealed_typed_query_from_run(run_report: dict[str, Any]) -> list[str]:
     return [str(value) for value in (run_report.get("revealed_typed_query") or [])]
 
 
+def revealed_nth_typed_query_from_run(run_report: dict[str, Any], position: int) -> str | None:
+    if position <= 0:
+        return None
+    revealed_steps = revealed_typed_query_from_run(run_report)
+    index = position - 1
+    return revealed_steps[index] if len(revealed_steps) > index else None
+
+
+def revealed_first_typed_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return revealed_nth_typed_query_from_run(run_report, 1)
+
+
+def revealed_second_typed_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return revealed_nth_typed_query_from_run(run_report, 2)
+
+
+def revealed_third_typed_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return revealed_nth_typed_query_from_run(run_report, 3)
+
+
+def revealed_fourth_typed_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return revealed_nth_typed_query_from_run(run_report, 4)
+
+
 def revealed_hyde_text_from_run(run_report: dict[str, Any]) -> str | None:
     value = run_report.get("revealed_hyde_text")
     if isinstance(value, str) and value.strip():
@@ -2042,10 +2066,58 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         value_getter=revealed_typed_query_from_run,
         preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
     )
+    cache_reset_revealed_first_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_first_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []}),
+        maintained_cache_reset_runs,
+        family_prefix="reset-revealed-first-typed-query-family",
+        value_getter=revealed_first_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    cache_reset_revealed_second_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_second_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []}),
+        maintained_cache_reset_runs,
+        family_prefix="reset-revealed-second-typed-query-family",
+        value_getter=revealed_second_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    cache_reset_revealed_third_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_third_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []}),
+        maintained_cache_reset_runs,
+        family_prefix="reset-revealed-third-typed-query-family",
+        value_getter=revealed_third_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    cache_reset_revealed_fourth_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_fourth_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []}),
+        maintained_cache_reset_runs,
+        family_prefix="reset-revealed-fourth-typed-query-family",
+        value_getter=revealed_fourth_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
     cache_reset_revealed_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
         split_cache_reset.get("reset_revealed_typed_query") or [],
         maintained_cache_reset_runs,
         value_getter=revealed_typed_query_from_run,
+    )
+    cache_reset_revealed_first_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_first_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []})] if value is not None],
+        maintained_cache_reset_runs,
+        value_getter=lambda run: [value for value in [revealed_first_typed_query_from_run(run)] if value is not None],
+    )
+    cache_reset_revealed_second_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_second_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []})] if value is not None],
+        maintained_cache_reset_runs,
+        value_getter=lambda run: [value for value in [revealed_second_typed_query_from_run(run)] if value is not None],
+    )
+    cache_reset_revealed_third_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_third_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []})] if value is not None],
+        maintained_cache_reset_runs,
+        value_getter=lambda run: [value for value in [revealed_third_typed_query_from_run(run)] if value is not None],
+    )
+    cache_reset_revealed_fourth_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_fourth_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []})] if value is not None],
+        maintained_cache_reset_runs,
+        value_getter=lambda run: [value for value in [revealed_fourth_typed_query_from_run(run)] if value is not None],
     )
     cache_reset_revealed_hyde_text_family = summarize_split_value_against_maintained_families(
         split_cache_reset.get("reset_revealed_hyde_text"),
@@ -2190,10 +2262,58 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         value_getter=revealed_typed_query_from_run,
         preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
     )
+    split_revealed_first_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_first_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query}),
+        run_reports,
+        family_prefix="revealed-first-typed-query-family",
+        value_getter=revealed_first_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_revealed_second_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_second_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query}),
+        run_reports,
+        family_prefix="revealed-second-typed-query-family",
+        value_getter=revealed_second_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_revealed_third_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_third_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query}),
+        run_reports,
+        family_prefix="revealed-third-typed-query-family",
+        value_getter=revealed_third_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_revealed_fourth_typed_query_family = summarize_split_value_against_maintained_families(
+        revealed_fourth_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query}),
+        run_reports,
+        family_prefix="revealed-fourth-typed-query-family",
+        value_getter=revealed_fourth_typed_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
     split_revealed_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
         split_revealed_typed_query,
         run_reports,
         value_getter=revealed_typed_query_from_run,
+    )
+    split_revealed_first_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_first_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query})] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [revealed_first_typed_query_from_run(run)] if value is not None],
+    )
+    split_revealed_second_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_second_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query})] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [revealed_second_typed_query_from_run(run)] if value is not None],
+    )
+    split_revealed_third_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_third_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query})] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [revealed_third_typed_query_from_run(run)] if value is not None],
+    )
+    split_revealed_fourth_typed_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [revealed_fourth_typed_query_from_run({"revealed_typed_query": split_revealed_typed_query})] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [revealed_fourth_typed_query_from_run(run)] if value is not None],
     )
     split_revealed_hyde_text_family = summarize_split_value_against_maintained_families(
         split_revealed_hyde_text,
@@ -2267,6 +2387,30 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             family_prefix="revealed-typed-query-family",
             value_getter=revealed_typed_query_from_run,
             preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+        ),
+        "revealed_first_typed_query": summarize_value_families(
+            run_reports,
+            family_prefix="revealed-first-typed-query-family",
+            value_getter=revealed_first_typed_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "revealed_second_typed_query": summarize_value_families(
+            run_reports,
+            family_prefix="revealed-second-typed-query-family",
+            value_getter=revealed_second_typed_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "revealed_third_typed_query": summarize_value_families(
+            run_reports,
+            family_prefix="revealed-third-typed-query-family",
+            value_getter=revealed_third_typed_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "revealed_fourth_typed_query": summarize_value_families(
+            run_reports,
+            family_prefix="revealed-fourth-typed-query-family",
+            value_getter=revealed_fourth_typed_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
         ),
         "revealed_hyde_text": summarize_value_families(
             run_reports,
@@ -2345,6 +2489,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order": best_order_match,
             "expansion_signature": best_signature_match,
             "typed_plan_signature": best_typed_plan_match,
+            "revealed_first_typed_query": split_revealed_first_typed_query_best_match.get("best_match"),
+            "revealed_second_typed_query": split_revealed_second_typed_query_best_match.get("best_match"),
+            "revealed_third_typed_query": split_revealed_third_typed_query_best_match.get("best_match"),
+            "revealed_fourth_typed_query": split_revealed_fourth_typed_query_best_match.get("best_match"),
             "revealed_typed_query": split_revealed_typed_query_best_match.get("best_match"),
             "revealed_hyde_text": split_revealed_hyde_text_best_match.get("best_match"),
             "typed_plan_non_hyde_query": split_typed_plan_non_hyde_query_best_match.get("best_match"),
@@ -2360,6 +2508,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order": exact_order_match,
             "expansion_signature": exact_signature_match,
             "typed_plan_signature": exact_typed_plan_match,
+            "revealed_first_typed_query": split_revealed_first_typed_query_family.get("exact_match_labels") or None,
+            "revealed_second_typed_query": split_revealed_second_typed_query_family.get("exact_match_labels") or None,
+            "revealed_third_typed_query": split_revealed_third_typed_query_family.get("exact_match_labels") or None,
+            "revealed_fourth_typed_query": split_revealed_fourth_typed_query_family.get("exact_match_labels") or None,
             "revealed_typed_query": split_revealed_typed_query_family.get("exact_match_labels") or None,
             "revealed_hyde_text": split_revealed_hyde_text_family.get("exact_match_labels") or None,
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("exact_match_labels") or None,
@@ -2375,6 +2527,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
                 "reset_typed_plan_third_non_hyde_query": cache_reset_typed_plan_third_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_fourth_non_hyde_query": cache_reset_typed_plan_fourth_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_hyde_text": cache_reset_typed_plan_hyde_text_best_match.get("best_match"),
+                "reset_revealed_first_typed_query": cache_reset_revealed_first_typed_query_best_match.get("best_match"),
+                "reset_revealed_second_typed_query": cache_reset_revealed_second_typed_query_best_match.get("best_match"),
+                "reset_revealed_third_typed_query": cache_reset_revealed_third_typed_query_best_match.get("best_match"),
+                "reset_revealed_fourth_typed_query": cache_reset_revealed_fourth_typed_query_best_match.get("best_match"),
                 "reset_revealed_typed_query": cache_reset_revealed_typed_query_best_match.get("best_match"),
                 "reset_revealed_hyde_text": cache_reset_revealed_hyde_text_best_match.get("best_match"),
             },
@@ -2415,6 +2571,22 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
                     "families": (cache_reset_revealed_typed_query_family.get("maintained_families") or {}).get("families") or [],
                     "run_to_family_id": (cache_reset_revealed_typed_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
                 },
+                "reset_revealed_first_typed_query": {
+                    "families": (cache_reset_revealed_first_typed_query_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_revealed_first_typed_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+                "reset_revealed_second_typed_query": {
+                    "families": (cache_reset_revealed_second_typed_query_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_revealed_second_typed_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+                "reset_revealed_third_typed_query": {
+                    "families": (cache_reset_revealed_third_typed_query_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_revealed_third_typed_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+                "reset_revealed_fourth_typed_query": {
+                    "families": (cache_reset_revealed_fourth_typed_query_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_revealed_fourth_typed_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
                 "reset_revealed_hyde_text": {
                     "families": (cache_reset_revealed_hyde_text_family.get("maintained_families") or {}).get("families") or [],
                     "run_to_family_id": (cache_reset_revealed_hyde_text_family.get("maintained_families") or {}).get("run_to_family_id") or {},
@@ -2448,6 +2620,18 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
                 "split_reset_revealed_typed_query_matches_any_maintained_run": cache_reset_revealed_typed_query_family.get("split_matches_any_maintained_run", False),
                 "split_reset_revealed_typed_query_exact_match_labels": cache_reset_revealed_typed_query_family.get("exact_match_labels"),
                 "split_reset_revealed_typed_query_exact_family_id": cache_reset_revealed_typed_query_family.get("exact_family_id"),
+                "split_reset_revealed_first_typed_query_matches_any_maintained_run": cache_reset_revealed_first_typed_query_family.get("split_matches_any_maintained_run", False),
+                "split_reset_revealed_first_typed_query_exact_match_labels": cache_reset_revealed_first_typed_query_family.get("exact_match_labels"),
+                "split_reset_revealed_first_typed_query_exact_family_id": cache_reset_revealed_first_typed_query_family.get("exact_family_id"),
+                "split_reset_revealed_second_typed_query_matches_any_maintained_run": cache_reset_revealed_second_typed_query_family.get("split_matches_any_maintained_run", False),
+                "split_reset_revealed_second_typed_query_exact_match_labels": cache_reset_revealed_second_typed_query_family.get("exact_match_labels"),
+                "split_reset_revealed_second_typed_query_exact_family_id": cache_reset_revealed_second_typed_query_family.get("exact_family_id"),
+                "split_reset_revealed_third_typed_query_matches_any_maintained_run": cache_reset_revealed_third_typed_query_family.get("split_matches_any_maintained_run", False),
+                "split_reset_revealed_third_typed_query_exact_match_labels": cache_reset_revealed_third_typed_query_family.get("exact_match_labels"),
+                "split_reset_revealed_third_typed_query_exact_family_id": cache_reset_revealed_third_typed_query_family.get("exact_family_id"),
+                "split_reset_revealed_fourth_typed_query_matches_any_maintained_run": cache_reset_revealed_fourth_typed_query_family.get("split_matches_any_maintained_run", False),
+                "split_reset_revealed_fourth_typed_query_exact_match_labels": cache_reset_revealed_fourth_typed_query_family.get("exact_match_labels"),
+                "split_reset_revealed_fourth_typed_query_exact_family_id": cache_reset_revealed_fourth_typed_query_family.get("exact_family_id"),
                 "split_reset_revealed_hyde_text_matches_any_maintained_run": cache_reset_revealed_hyde_text_family.get("split_matches_any_maintained_run", False),
                 "split_reset_revealed_hyde_text_exact_match_labels": cache_reset_revealed_hyde_text_family.get("exact_match_labels"),
                 "split_reset_revealed_hyde_text_exact_family_id": cache_reset_revealed_hyde_text_family.get("exact_family_id"),
@@ -2460,6 +2644,18 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split_revealed_typed_query_matches_any_maintained_run": split_revealed_typed_query_family.get("split_matches_any_maintained_run", False),
             "split_revealed_typed_query_exact_match_labels": split_revealed_typed_query_family.get("exact_match_labels"),
             "split_revealed_typed_query_exact_family_id": split_revealed_typed_query_family.get("exact_family_id"),
+            "split_revealed_first_typed_query_matches_any_maintained_run": split_revealed_first_typed_query_family.get("split_matches_any_maintained_run", False),
+            "split_revealed_first_typed_query_exact_match_labels": split_revealed_first_typed_query_family.get("exact_match_labels"),
+            "split_revealed_first_typed_query_exact_family_id": split_revealed_first_typed_query_family.get("exact_family_id"),
+            "split_revealed_second_typed_query_matches_any_maintained_run": split_revealed_second_typed_query_family.get("split_matches_any_maintained_run", False),
+            "split_revealed_second_typed_query_exact_match_labels": split_revealed_second_typed_query_family.get("exact_match_labels"),
+            "split_revealed_second_typed_query_exact_family_id": split_revealed_second_typed_query_family.get("exact_family_id"),
+            "split_revealed_third_typed_query_matches_any_maintained_run": split_revealed_third_typed_query_family.get("split_matches_any_maintained_run", False),
+            "split_revealed_third_typed_query_exact_match_labels": split_revealed_third_typed_query_family.get("exact_match_labels"),
+            "split_revealed_third_typed_query_exact_family_id": split_revealed_third_typed_query_family.get("exact_family_id"),
+            "split_revealed_fourth_typed_query_matches_any_maintained_run": split_revealed_fourth_typed_query_family.get("split_matches_any_maintained_run", False),
+            "split_revealed_fourth_typed_query_exact_match_labels": split_revealed_fourth_typed_query_family.get("exact_match_labels"),
+            "split_revealed_fourth_typed_query_exact_family_id": split_revealed_fourth_typed_query_family.get("exact_family_id"),
             "split_revealed_hyde_text_matches_any_maintained_run": split_revealed_hyde_text_family.get("split_matches_any_maintained_run", False),
             "split_revealed_hyde_text_exact_match_labels": split_revealed_hyde_text_family.get("exact_match_labels"),
             "split_revealed_hyde_text_exact_family_id": split_revealed_hyde_text_family.get("exact_family_id"),
@@ -2706,6 +2902,10 @@ def render_human_report(report: dict[str, Any]) -> str:
         ("reset_typed_plan_fourth_non_hyde_query", "maintained cache-reset typed-plan fourth non-hyde-query families"),
         ("reset_typed_plan_hyde_text", "maintained cache-reset typed-plan hyde-text families"),
         ("reset_revealed_typed_query", "maintained cache-reset revealed typed-query families"),
+        ("reset_revealed_first_typed_query", "maintained cache-reset revealed first typed-query families"),
+        ("reset_revealed_second_typed_query", "maintained cache-reset revealed second typed-query families"),
+        ("reset_revealed_third_typed_query", "maintained cache-reset revealed third typed-query families"),
+        ("reset_revealed_fourth_typed_query", "maintained cache-reset revealed fourth typed-query families"),
         ("reset_revealed_hyde_text", "maintained cache-reset revealed hyde-text families"),
     ):
         entries = (cache_reset_maintained_family_summary.get(family_name) or {}).get("families") or []
@@ -2807,10 +3007,27 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "cache-reset family note: the split reset typed-plan hyde text is currently its own family, not an exact match for any maintained reset run."
         )
-    if not cache_reset_family_summary.get("split_reset_revealed_typed_query_matches_any_maintained_run"):
+    if not cache_reset_family_summary.get("split_reset_revealed_first_typed_query_matches_any_maintained_run"):
         lines.append(
-            "cache-reset family note: the split reset revealed request-side typed query is currently its own family, so the post-reset residual is already visible before HYDE text and before the cached typed-plan result is consumed."
+            "cache-reset family note: the split reset revealed request-side first typed query is currently its own family, so the post-reset residual is already visible at typed query #1 before HYDE text and before the cached typed-plan result is consumed."
         )
+    elif not cache_reset_family_summary.get("split_reset_revealed_typed_query_matches_any_maintained_run"):
+        if not cache_reset_family_summary.get("split_reset_revealed_second_typed_query_matches_any_maintained_run"):
+            lines.append(
+                "cache-reset family note: the split reset revealed request-side first typed query now matches a maintained reset family, but the second typed query is still its own family, so the post-reset residual is isolated to typed query #2 before HYDE text and before the cached typed-plan result is consumed."
+            )
+        elif not cache_reset_family_summary.get("split_reset_revealed_third_typed_query_matches_any_maintained_run"):
+            lines.append(
+                "cache-reset family note: the split reset revealed request-side second typed query now matches a maintained reset family, but the third typed query is still its own family, so the post-reset residual is isolated to typed query #3 before HYDE text and before the cached typed-plan result is consumed."
+            )
+        elif not cache_reset_family_summary.get("split_reset_revealed_fourth_typed_query_matches_any_maintained_run"):
+            lines.append(
+                "cache-reset family note: the split reset revealed request-side third typed query now matches a maintained reset family, but the fourth typed query is still its own family, so the post-reset residual is isolated to typed query #4 before HYDE text and before the cached typed-plan result is consumed."
+            )
+        else:
+            lines.append(
+                "cache-reset family note: the split reset revealed request-side fourth typed query now matches a maintained reset family, so the remaining post-reset residual starts later than typed query #4 in the request-side typed-query sequence and still lands before HYDE text or typed-plan consumption."
+            )
     elif not cache_reset_family_summary.get("split_reset_revealed_hyde_text_matches_any_maintained_run"):
         lines.append(
             "cache-reset family note: the split reset revealed request-side typed query now matches a maintained reset family, but the revealed HYDE text is still its own family, so the remaining post-reset residual is isolated to request-side HYDE prose."
@@ -2823,6 +3040,10 @@ def render_human_report(report: dict[str, Any]) -> str:
     order = best.get("order") or {}
     signature = best.get("expansion_signature") or {}
     typed_plan = best.get("typed_plan_signature") or {}
+    revealed_first_typed_query = best.get("revealed_first_typed_query") or {}
+    revealed_second_typed_query = best.get("revealed_second_typed_query") or {}
+    revealed_third_typed_query = best.get("revealed_third_typed_query") or {}
+    revealed_fourth_typed_query = best.get("revealed_fourth_typed_query") or {}
     revealed_typed_query = best.get("revealed_typed_query") or {}
     non_hyde_typed_plan = best.get("typed_plan_non_hyde_query") or {}
     second_non_hyde_typed_plan = best.get("typed_plan_second_non_hyde_query") or {}
@@ -2835,6 +3056,10 @@ def render_human_report(report: dict[str, Any]) -> str:
     reset_typed_plan_third_non_hyde_best = reset_best.get("reset_typed_plan_third_non_hyde_query") or {}
     reset_typed_plan_fourth_non_hyde_best = reset_best.get("reset_typed_plan_fourth_non_hyde_query") or {}
     reset_typed_plan_hyde_best = reset_best.get("reset_typed_plan_hyde_text") or {}
+    reset_revealed_first_typed_query_best = reset_best.get("reset_revealed_first_typed_query") or {}
+    reset_revealed_second_typed_query_best = reset_best.get("reset_revealed_second_typed_query") or {}
+    reset_revealed_third_typed_query_best = reset_best.get("reset_revealed_third_typed_query") or {}
+    reset_revealed_fourth_typed_query_best = reset_best.get("reset_revealed_fourth_typed_query") or {}
     reset_revealed_typed_query_best = reset_best.get("reset_revealed_typed_query") or {}
     reset_revealed_hyde_best = reset_best.get("reset_revealed_hyde_text") or {}
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
@@ -2852,6 +3077,10 @@ def render_human_report(report: dict[str, Any]) -> str:
         ("typed_plan_fourth_non_hyde_query", "maintained typed-plan fourth non-hyde-query families"),
         ("typed_plan_hyde_text", "maintained typed-plan hyde-text families"),
         ("revealed_typed_query", "maintained revealed typed-query families"),
+        ("revealed_first_typed_query", "maintained revealed first typed-query families"),
+        ("revealed_second_typed_query", "maintained revealed second typed-query families"),
+        ("revealed_third_typed_query", "maintained revealed third typed-query families"),
+        ("revealed_fourth_typed_query", "maintained revealed fourth typed-query families"),
         ("revealed_hyde_text", "maintained revealed hyde-text families"),
     ):
         entries = (maintained_family_summary.get(family_name) or {}).get("families") or []
@@ -2876,6 +3105,18 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best cache-reset revealed typed-query match: {reset_revealed_typed_query_best.get('run_label', '<none>')} ({reset_revealed_typed_query_best.get('first_divergence', '<none>')})"
     )
     lines.append(
+        f"best cache-reset revealed first typed-query match: {reset_revealed_first_typed_query_best.get('run_label', '<none>')} ({reset_revealed_first_typed_query_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best cache-reset revealed second typed-query match: {reset_revealed_second_typed_query_best.get('run_label', '<none>')} ({reset_revealed_second_typed_query_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best cache-reset revealed third typed-query match: {reset_revealed_third_typed_query_best.get('run_label', '<none>')} ({reset_revealed_third_typed_query_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best cache-reset revealed fourth typed-query match: {reset_revealed_fourth_typed_query_best.get('run_label', '<none>')} ({reset_revealed_fourth_typed_query_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
         f"best cache-reset revealed hyde-text match: {format_text_best_match(reset_revealed_hyde_best)}"
     )
     lines.append(
@@ -2895,6 +3136,18 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"best revealed typed-query match: {revealed_typed_query.get('run_label', '<none>')} ({revealed_typed_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best revealed first typed-query match: {revealed_first_typed_query.get('run_label', '<none>')} ({revealed_first_typed_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best revealed second typed-query match: {revealed_second_typed_query.get('run_label', '<none>')} ({revealed_second_typed_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best revealed third typed-query match: {revealed_third_typed_query.get('run_label', '<none>')} ({revealed_third_typed_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best revealed fourth typed-query match: {revealed_fourth_typed_query.get('run_label', '<none>')} ({revealed_fourth_typed_query.get('first_divergence', '<none>')})"
     )
     lines.append(
         f"best revealed hyde-text match: {format_text_best_match(best.get('revealed_hyde_text') or {})}"
@@ -2936,6 +3189,18 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"exact revealed typed-query match present: {'yes' if exact.get('revealed_typed_query') else 'no'}"
     )
     lines.append(
+        f"exact revealed first typed-query match present: {'yes' if family.get('split_revealed_first_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact revealed second typed-query match present: {'yes' if family.get('split_revealed_second_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact revealed third typed-query match present: {'yes' if family.get('split_revealed_third_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact revealed fourth typed-query match present: {'yes' if family.get('split_revealed_fourth_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
         f"exact revealed hyde-text match present: {'yes' if exact.get('revealed_hyde_text') else 'no'}"
     )
     lines.append(
@@ -2969,6 +3234,18 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"cache-reset exact maintained revealed typed-query match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_typed_query_matches_any_maintained_run') else 'no'}"
     )
     lines.append(
+        f"cache-reset exact maintained revealed first typed-query match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_first_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"cache-reset exact maintained revealed second typed-query match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_second_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"cache-reset exact maintained revealed third typed-query match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_third_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"cache-reset exact maintained revealed fourth typed-query match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_fourth_typed_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
         f"cache-reset exact maintained revealed hyde-text match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_hyde_text_matches_any_maintained_run') else 'no'}"
     )
 
@@ -2984,10 +3261,27 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "family note: the split bundle cached typed-plan signature is currently its own family, not an exact match for any maintained run."
         )
-    if not family.get("split_revealed_typed_query_matches_any_maintained_run"):
+    if not family.get("split_revealed_first_typed_query_matches_any_maintained_run"):
         lines.append(
-            "family note: the split bundle revealed request-side typed query is currently its own family, so the maintained-versus-split residual is already visible before HYDE text and before the cached typed-plan result is consumed."
+            "family note: the split bundle revealed request-side first typed query is currently its own family, so the maintained-versus-split residual is already visible at typed query #1 before HYDE text and before the cached typed-plan result is consumed."
         )
+    elif not family.get("split_revealed_typed_query_matches_any_maintained_run"):
+        if not family.get("split_revealed_second_typed_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: the split bundle revealed request-side first typed query now matches a maintained family, but the second typed query is still its own family, so the maintained-versus-split residual is isolated to typed query #2 before HYDE text and before the cached typed-plan result is consumed."
+            )
+        elif not family.get("split_revealed_third_typed_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: the split bundle revealed request-side second typed query now matches a maintained family, but the third typed query is still its own family, so the maintained-versus-split residual is isolated to typed query #3 before HYDE text and before the cached typed-plan result is consumed."
+            )
+        elif not family.get("split_revealed_fourth_typed_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: the split bundle revealed request-side third typed query now matches a maintained family, but the fourth typed query is still its own family, so the maintained-versus-split residual is isolated to typed query #4 before HYDE text and before the cached typed-plan result is consumed."
+            )
+        else:
+            lines.append(
+                "family note: the split bundle revealed request-side fourth typed query now matches a maintained family, so the remaining maintained-versus-split residual starts later than typed query #4 in the request-side typed-query sequence and still lands before HYDE text or typed-plan consumption."
+            )
     elif not family.get("split_revealed_hyde_text_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle revealed request-side typed query now matches a maintained family, but the revealed HYDE text is still its own family, so the remaining maintained-versus-split residual is isolated to request-side HYDE prose."
