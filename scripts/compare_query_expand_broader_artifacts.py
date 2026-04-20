@@ -913,11 +913,13 @@ def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None)
 
     command_binary = record.get("command_binary")
     if isinstance(command_binary, dict):
-        normalized_command_binary = {
-            key: snapshot.canonicalize_text(str(value)) if isinstance(value, str) else value
-            for key, value in sorted(command_binary.items())
-            if value is not None
-        }
+        normalized_command_binary = snapshot.canonicalize_value(
+            {
+                key: value
+                for key, value in sorted(command_binary.items())
+                if value is not None
+            }
+        )
         if normalized_command_binary:
             normalized["command_binary"] = normalized_command_binary
 
@@ -1712,6 +1714,110 @@ def llm_cache_result_digests(snapshot: Snapshot | None) -> set[str]:
     return digests
 
 
+def llm_cache_result_digest(row: dict[str, Any]) -> str | None:
+    digest = row.get("result_digest") or digest_result_text(row.get("result"))
+    if isinstance(digest, str) and digest:
+        return digest
+    return None
+
+
+def summarize_llm_cache_row_brief(row: dict[str, Any]) -> dict[str, Any]:
+    brief: dict[str, Any] = {}
+
+    hash_prefix = row.get("hash_prefix")
+    if not isinstance(hash_prefix, str) or not hash_prefix:
+        hash_value = row.get("hash")
+        if isinstance(hash_value, str) and hash_value:
+            hash_prefix = hash_value[:12]
+    if isinstance(hash_prefix, str) and hash_prefix:
+        brief["hash_prefix"] = hash_prefix
+
+    result_digest = llm_cache_result_digest(row)
+    if result_digest is not None:
+        brief["result_digest_prefix"] = result_digest[:12]
+
+    result_summary = row.get("result_summary")
+    if isinstance(result_summary, dict):
+        kind = result_summary.get("kind")
+        if isinstance(kind, str) and kind:
+            brief["kind"] = kind
+        if kind == "typed-query-plan":
+            query_signature = [
+                str(item)
+                for item in (
+                    result_summary.get("query_signature")
+                    or normalize_expansion_signature(result_summary.get("query_plan") or [])
+                )
+            ]
+            if query_signature:
+                brief["query_signature"] = query_signature
+        preview = result_summary.get("preview")
+        if isinstance(preview, str) and preview:
+            brief["preview"] = preview_text(preview)
+
+    return brief
+
+
+def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post_snapshot: Snapshot | None) -> dict[str, Any]:
+    if default_snapshot is None or reset_post_snapshot is None:
+        return {}
+
+    default_rows_by_hash: dict[str, list[dict[str, Any]]] = {}
+    reset_rows_by_hash: dict[str, list[dict[str, Any]]] = {}
+    for row in default_snapshot.llm_cache_rows:
+        hash_value = row.get("hash")
+        if isinstance(hash_value, str) and hash_value:
+            default_rows_by_hash.setdefault(hash_value, []).append(row)
+    for row in reset_post_snapshot.llm_cache_rows:
+        hash_value = row.get("hash")
+        if isinstance(hash_value, str) and hash_value:
+            reset_rows_by_hash.setdefault(hash_value, []).append(row)
+
+    shared_hashes = sorted(set(default_rows_by_hash) & set(reset_rows_by_hash))
+    same_hash_different_result_rows: list[dict[str, Any]] = []
+    same_hash_same_result_count = 0
+    ambiguous_shared_hash_prefixes: list[str] = []
+
+    for hash_value in shared_hashes:
+        default_rows = default_rows_by_hash[hash_value]
+        reset_rows = reset_rows_by_hash[hash_value]
+        if len(default_rows) != 1 or len(reset_rows) != 1:
+            ambiguous_shared_hash_prefixes.append(hash_value[:12])
+            continue
+
+        default_row = default_rows[0]
+        reset_row = reset_rows[0]
+        default_digest = llm_cache_result_digest(default_row)
+        reset_digest = llm_cache_result_digest(reset_row)
+        if default_digest == reset_digest:
+            same_hash_same_result_count += 1
+            continue
+
+        same_hash_different_result_rows.append(
+            {
+                "hash_prefix": hash_value[:12],
+                "default": summarize_llm_cache_row_brief(default_row),
+                "reset": summarize_llm_cache_row_brief(reset_row),
+                "kind_relation": relation(
+                    (default_row.get("result_summary") or {}).get("kind"),
+                    (reset_row.get("result_summary") or {}).get("kind"),
+                ),
+                "result_digest_relation": relation(default_digest, reset_digest),
+            }
+        )
+
+    return {
+        "shared_hash_count": len(shared_hashes),
+        "same_hash_same_result_count": same_hash_same_result_count,
+        "same_hash_different_result_count": len(same_hash_different_result_rows),
+        "same_hash_different_result_rows": same_hash_different_result_rows,
+        "new_hash_count": len(set(reset_rows_by_hash) - set(default_rows_by_hash)),
+        "removed_hash_count": len(set(default_rows_by_hash) - set(reset_rows_by_hash)),
+        "ambiguous_shared_hash_count": len(ambiguous_shared_hash_prefixes),
+        "ambiguous_shared_hash_prefixes": ambiguous_shared_hash_prefixes,
+    }
+
+
 def summarize_cache_reset_transition(*, label: str, default_order: list[str], reset_order: list[str], default_snapshot: Snapshot | None, reset_pre_snapshot: Snapshot | None, reset_post_snapshot: Snapshot | None, default_revealed_typed_query: list[str] | None = None, reset_revealed_typed_query: list[str] | None = None, reset_typed_row_override: dict[str, Any] | None = None, post_reset_snapshot_includes_qmd_replay_rows: bool = False) -> dict[str, Any]:
     default_typed_rows = default_snapshot.typed_plan_rows() if default_snapshot else []
     reset_typed_rows = reset_post_snapshot.typed_plan_rows() if reset_post_snapshot else []
@@ -1751,6 +1857,10 @@ def summarize_cache_reset_transition(*, label: str, default_order: list[str], re
             "removed_after_reset": len(default_result_digests - reset_pre_result_digests),
             "new_after_reset_post_snapshot": len(reset_post_result_digests - reset_pre_result_digests),
         },
+        "llm_cache_hash_reuse": summarize_llm_cache_hash_reuse(
+            default_snapshot,
+            reset_post_snapshot,
+        ),
         "post_reset_snapshot_includes_qmd_replay_rows": post_reset_snapshot_includes_qmd_replay_rows,
         "canonical_manifest_structure_relation": relation(
             default_snapshot.canonical_qmd_home_manifest_structure() if default_snapshot else None,
@@ -2379,6 +2489,30 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     return report
 
 
+def render_llm_cache_row_brief(brief: dict[str, Any]) -> str:
+    if not isinstance(brief, dict):
+        return "<none>"
+
+    parts = [str(brief.get("kind") or "<none>")]
+    query_signature = [str(item) for item in (brief.get("query_signature") or [])]
+    if query_signature:
+        parts.append("signature=" + " | ".join(query_signature))
+    elif brief.get("preview"):
+        parts.append(f"preview={brief.get('preview')}")
+    if brief.get("result_digest_prefix"):
+        parts.append(f"digest={brief.get('result_digest_prefix')}")
+    return "; ".join(parts)
+
+
+def render_llm_cache_hash_reuse_rows(hash_reuse: dict[str, Any]) -> str:
+    entries = []
+    for row in hash_reuse.get("same_hash_different_result_rows") or []:
+        entries.append(
+            f"{row.get('hash_prefix', '<none>')}: default={render_llm_cache_row_brief(row.get('default') or {})} -> reset={render_llm_cache_row_brief(row.get('reset') or {})}"
+        )
+    return " || ".join(entries) or "<none>"
+
+
 def render_human_report(report: dict[str, Any]) -> str:
     def format_text_best_match(best_match: dict[str, Any]) -> str:
         if not best_match:
@@ -2514,14 +2648,19 @@ def render_human_report(report: dict[str, Any]) -> str:
     split_new_rows_label = "new-after-post-reset-snapshot"
     if split_cache_reset.get("post_reset_snapshot_includes_qmd_replay_rows"):
         split_new_rows_label += "(includes-qmd-replay-rows)"
+    split_hash_reuse = split_cache_reset.get("llm_cache_hash_reuse") or {}
     lines.append(
-        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; revealed-query-divergence={split_cache_reset.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={preview_text(split_cache_reset.get('reset_revealed_hyde_text')) or '<none>'}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; command-context-digest={split_cache_reset.get('canonical_command_context_digest', '<none>')}; semantic-command-context-digest={split_cache_reset.get('semantic_command_context_digest', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
+        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; revealed-query-divergence={split_cache_reset.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={preview_text(split_cache_reset.get('reset_revealed_hyde_text')) or '<none>'}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={split_hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={split_hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; command-context-digest={split_cache_reset.get('canonical_command_context_digest', '<none>')}; semantic-command-context-digest={split_cache_reset.get('semantic_command_context_digest', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
     )
     split_cache_reset_typed = split_cache_reset.get("typed_plan_comparison") or {}
     split_cache_reset_hyde = split_cache_reset_typed.get("hyde_query_previews") or {}
     if split_cache_reset_hyde.get("left") or split_cache_reset_hyde.get("right"):
         lines.append(
             f"  split hyde previews: default={split_cache_reset_hyde.get('left') or '<none>'} | reset={split_cache_reset_hyde.get('right') or '<none>'}"
+        )
+    if split_hash_reuse.get("same_hash_different_result_rows"):
+        lines.append(
+            f"  split same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(split_hash_reuse)}"
         )
     split_manifest_content_diff_paths = split_cache_reset.get("canonical_manifest_content_diff_paths") or []
     if split_manifest_content_diff_paths:
@@ -2531,8 +2670,9 @@ def render_human_report(report: dict[str, Any]) -> str:
 
     for run in cache_reset.get("maintained_runs") or []:
         typed_plan = run.get("typed_plan_comparison") or {}
+        hash_reuse = run.get("llm_cache_hash_reuse") or {}
         lines.append(
-            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('reset_revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
+            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('reset_revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
         )
         manifest_content_diff_paths = run.get("canonical_manifest_content_diff_paths") or []
         if manifest_content_diff_paths:
@@ -2543,6 +2683,10 @@ def render_human_report(report: dict[str, Any]) -> str:
         if hyde_previews.get("left") or hyde_previews.get("right"):
             lines.append(
                 f"  hyde previews: default={hyde_previews.get('left') or '<none>'} | reset={hyde_previews.get('right') or '<none>'}"
+            )
+        if hash_reuse.get("same_hash_different_result_rows"):
+            lines.append(
+                f"  same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(hash_reuse)}"
             )
         command_context_diff_paths = run.get("canonical_command_context_diff_paths") or []
         if command_context_diff_paths:

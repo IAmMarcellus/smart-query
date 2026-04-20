@@ -87,6 +87,18 @@ class SemanticCommandContextTests(unittest.TestCase):
         def canonicalize_text(self, text: str) -> str:
             return text
 
+        def canonicalize_value(self, value):
+            if isinstance(value, str):
+                return self.canonicalize_text(value)
+            if isinstance(value, list):
+                return [self.canonicalize_value(item) for item in value]
+            if isinstance(value, dict):
+                return {
+                    self.canonicalize_text(str(key)): self.canonicalize_value(item)
+                    for key, item in value.items()
+                }
+            return value
+
         def canonical_models_summary(self) -> dict[str, str]:
             if self._models_target is None:
                 return {}
@@ -127,6 +139,29 @@ class SemanticCommandContextTests(unittest.TestCase):
         )
 
         self.assertEqual(normalized["qmd_env"]["shared_models_source"], "/home/test/.cache/qmd/models")
+
+    def test_canonical_command_context_canonicalizes_nested_command_binary_fields(self) -> None:
+        snapshot = self._DummySnapshot()
+        normalized = MODULE.canonical_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query"],
+                "command_binary": {
+                    "resolved_path": "/tmp/qmd",
+                    "launcher_targets": [
+                        {
+                            "path": "/tmp/qmd.js",
+                            "source": "exec:2:1",
+                        }
+                    ],
+                },
+            },
+        )
+
+        self.assertEqual(
+            normalized["command_binary"]["launcher_targets"],
+            [{"path": "/tmp/qmd.js", "source": "exec:2:1"}],
+        )
 
     def test_maintained_and_split_command_contexts_match_once_models_target_is_applied(self) -> None:
         snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
@@ -208,6 +243,139 @@ class CacheResetFamilySummaryTests(unittest.TestCase):
         self.assertFalse(summary["split_matches_any_maintained_run"])
         self.assertIsNone(summary["exact_match_labels"])
         self.assertIsNone(summary["exact_family_id"])
+
+
+class CacheResetHashReuseTests(unittest.TestCase):
+    def _snapshot(self, rows: list[dict]) -> object:
+        return MODULE.Snapshot(
+            source="split",
+            label="split",
+            phase="after-default-query",
+            summary_path=pathlib.Path("summary.json"),
+            summary={},
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=rows,
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name=None,
+            workspace_root=None,
+            qmd_home=None,
+        )
+
+    def test_summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result(self) -> None:
+        default_snapshot = self._snapshot(
+            [
+                {
+                    "hash": "typed-plan-hash",
+                    "hash_prefix": "typed-plan-h",
+                    "result": "[]",
+                    "result_digest": "digest-default",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                        "preview": "lex: definition of retrieval | vec: definition of retrieval and its importance",
+                    },
+                },
+                {
+                    "hash": "numeric-hash",
+                    "hash_prefix": "numeric-hash",
+                    "result": "0.5",
+                    "result_digest": "digest-same",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.5",
+                    },
+                },
+            ]
+        )
+        reset_snapshot = self._snapshot(
+            [
+                {
+                    "hash": "typed-plan-hash",
+                    "hash_prefix": "typed-plan-h",
+                    "result": "[]",
+                    "result_digest": "digest-reset",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "lex:importance+retrieval",
+                            "vec:definition+retrieval+data",
+                        ],
+                        "preview": "lex: definition of retrieval | lex: importance of retrieval | vec: definition of retrieval in data processing",
+                    },
+                },
+                {
+                    "hash": "numeric-hash",
+                    "hash_prefix": "numeric-hash",
+                    "result": "0.5",
+                    "result_digest": "digest-same",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.5",
+                    },
+                },
+                {
+                    "hash": "new-hash",
+                    "hash_prefix": "new-hash",
+                    "result": "0.7",
+                    "result_digest": "digest-new",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.7",
+                    },
+                },
+            ]
+        )
+
+        summary = MODULE.summarize_llm_cache_hash_reuse(
+            default_snapshot,
+            reset_snapshot,
+        )
+
+        self.assertEqual(summary["shared_hash_count"], 2)
+        self.assertEqual(summary["same_hash_same_result_count"], 1)
+        self.assertEqual(summary["same_hash_different_result_count"], 1)
+        self.assertEqual(summary["new_hash_count"], 1)
+        self.assertEqual(summary["removed_hash_count"], 0)
+        self.assertEqual(
+            summary["same_hash_different_result_rows"],
+            [
+                {
+                    "hash_prefix": "typed-plan-h",
+                    "default": {
+                        "hash_prefix": "typed-plan-h",
+                        "result_digest_prefix": "digest-defau",
+                        "kind": "typed-query-plan",
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                        "preview": "lex: definition of retrieval | vec: definition of retrieval and its importance",
+                    },
+                    "reset": {
+                        "hash_prefix": "typed-plan-h",
+                        "result_digest_prefix": "digest-reset",
+                        "kind": "typed-query-plan",
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "lex:importance+retrieval",
+                            "vec:definition+retrieval+data",
+                        ],
+                        "preview": "lex: definition of retrieval | lex: importance of retrieval | vec: definition of retrieval in data processing",
+                    },
+                    "kind_relation": "same",
+                    "result_digest_relation": "different",
+                }
+            ],
+        )
 
 
 class TypedPlanComponentExtractionTests(unittest.TestCase):
@@ -776,6 +944,136 @@ class RenderHumanReportTests(unittest.TestCase):
         )
         self.assertIn("cache-reset exact maintained order match present: no", rendered)
         self.assertIn("cache-reset exact maintained typed-plan-signature match present: no", rendered)
+
+    def test_render_human_report_surfaces_same_hash_new_result_cache_rows(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "order_first_divergence": "#2: beta.md != gamma.md",
+                    "revealed_typed_query_first_divergence": "#2: vec:a != vec:b",
+                    "reset_revealed_hyde_text": None,
+                    "typed_plan_signature_first_divergence": "#2: vec:a != vec:b",
+                    "typed_plan_source": "llm-cache-first-row",
+                    "typed_plan_comparison": {
+                        "same_hash_different_result_digest": True,
+                        "hyde_query_previews": {},
+                    },
+                    "llm_cache_row_counts": {
+                        "after_default_query": 7,
+                        "after_reset_before_query": 0,
+                        "after_reset_query": 13,
+                    },
+                    "llm_cache_result_delta": {
+                        "removed_after_reset": 7,
+                        "new_after_reset_post_snapshot": 13,
+                    },
+                    "llm_cache_hash_reuse": {
+                        "shared_hash_count": 7,
+                        "same_hash_different_result_count": 1,
+                        "same_hash_different_result_rows": [
+                            {
+                                "hash_prefix": "55e6a4cc06cf",
+                                "default": {
+                                    "kind": "typed-query-plan",
+                                    "query_signature": [
+                                        "lex:definition+retrieval",
+                                        "vec:definition+importance+retrieval",
+                                    ],
+                                    "result_digest_prefix": "e853d1b86b40",
+                                },
+                                "reset": {
+                                    "kind": "typed-query-plan",
+                                    "query_signature": [
+                                        "lex:definition+retrieval",
+                                        "lex:importance+retrieval",
+                                        "vec:definition+retrieval+data",
+                                    ],
+                                    "result_digest_prefix": "90e2400a00cf",
+                                },
+                            }
+                        ],
+                    },
+                    "canonical_manifest_structure_relation": "same",
+                    "canonical_models_relation": "same",
+                    "canonical_command_context_digest": "cmd",
+                    "semantic_command_context_digest": "sem",
+                    "canonical_parsed_config_relation": "same",
+                    "canonical_store_config_relation": "same",
+                    "store_config_hash_match": "same",
+                },
+                "maintained_runs": [],
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                    "split_reset_revealed_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": True,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("shared-hashes=7; shared-hash-different-result=1", rendered)
+        self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
 
     def test_render_human_report_surfaces_cache_reset_family_note_for_order_only_match(self) -> None:
         report = {
@@ -1438,6 +1736,114 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("cache-reset exact maintained typed-plan fourth non-hyde-query match present: no", rendered)
         self.assertIn(
             "cache-reset family note: the split reset third non-hyde typed query now matches a maintained reset family, but the fourth non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #4.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_cache_reset_post_fourth_query_residual_when_request_side_still_differs(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "best_matches": {
+                    "reset_typed_plan_fourth_non_hyde_query": {
+                        "run_label": "run-2",
+                        "first_divergence": "none",
+                    },
+                    "reset_revealed_typed_query": {
+                        "run_label": "run-1",
+                        "first_divergence": "#2: lex: importance of retrieval != vec: definition of retrieval in data processing",
+                    },
+                },
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_fourth_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                    "reset_revealed_typed_query": {"families": []},
+                    "reset_revealed_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                    "split_reset_revealed_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": True,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "best cache-reset revealed typed-query match: run-1 (#2: lex: importance of retrieval != vec: definition of retrieval in data processing)",
+            rendered,
+        )
+        self.assertIn("cache-reset exact maintained typed-plan fourth non-hyde-query match present: yes", rendered)
+        self.assertIn(
+            "cache-reset family note: the split reset fourth non-hyde typed query now matches a maintained reset family, so the remaining residual starts later than typed query #4 in the non-hyde typed-plan sequence.",
+            rendered,
+        )
+        self.assertIn(
+            "cache-reset family note: the split reset revealed request-side typed query is currently its own family, so the post-reset residual is already visible before HYDE text and before the cached typed-plan result is consumed.",
             rendered,
         )
 
