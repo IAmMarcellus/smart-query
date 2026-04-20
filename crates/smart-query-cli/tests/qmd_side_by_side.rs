@@ -12225,15 +12225,115 @@ fn capture_command_binary_summary(program: &str) -> Option<Value> {
     let metadata = fs::metadata(&resolved_path).ok()?;
     let raw_bytes = fs::read(&resolved_path).ok()?;
     let canonical_path = resolved_path.canonicalize().ok();
+    let launcher_targets = summarize_launcher_target_summaries(&raw_bytes);
 
-    Some(json!({
+    let mut summary = json!({
         "program": program,
         "requested_path": requested_path.display().to_string(),
         "resolved_path": resolved_path.display().to_string(),
         "canonical_path": canonical_path.map(|path| path.display().to_string()),
         "size_bytes": metadata.len(),
         "sha256": sha256_hex(&raw_bytes),
-    }))
+    });
+
+    if let Some(object) = summary.as_object_mut() {
+        if !launcher_targets.is_empty() {
+            object.insert(
+                "launcher_targets".to_owned(),
+                Value::Array(launcher_targets),
+            );
+        }
+    }
+
+    Some(summary)
+}
+
+fn summarize_launcher_target_summaries(raw_bytes: &[u8]) -> Vec<Value> {
+    let Ok(text) = std::str::from_utf8(raw_bytes) else {
+        return Vec::new();
+    };
+
+    let mut candidates = Vec::new();
+    if let Some(first_line) = text.lines().next() {
+        if let Some(shebang) = first_line.strip_prefix("#!") {
+            if let Some(interpreter) = shebang.split_whitespace().next() {
+                candidates.push(("shebang".to_owned(), interpreter.to_owned()));
+            }
+        }
+    }
+
+    for (line_index, line) in text.lines().take(8).enumerate() {
+        let trimmed = line.trim_start();
+        let Some(rest) = trimmed.strip_prefix("exec ") else {
+            continue;
+        };
+        for (token_index, token) in rest.split_whitespace().enumerate() {
+            candidates.push((
+                format!("exec:{}:{}", line_index + 1, token_index),
+                token.to_owned(),
+            ));
+        }
+    }
+
+    let mut seen_paths = BTreeSet::new();
+    let mut summaries = Vec::new();
+    for (source, token) in candidates {
+        let Some(path) = launcher_token_path(&token) else {
+            continue;
+        };
+        if !seen_paths.insert(path.clone()) {
+            continue;
+        }
+        let Some(mut summary) = capture_launcher_target_summary(&path) else {
+            continue;
+        };
+        if let Some(object) = summary.as_object_mut() {
+            object.insert("source".to_owned(), json!(source));
+        }
+        summaries.push(summary);
+    }
+
+    summaries
+}
+
+fn launcher_token_path(token: &str) -> Option<PathBuf> {
+    let trimmed = token.trim_matches(|character| matches!(character, '"' | '\''));
+    if !trimmed.starts_with('/') {
+        return None;
+    }
+
+    let path = PathBuf::from(trimmed);
+    path.is_file().then_some(path)
+}
+
+fn capture_launcher_target_summary(path: &Path) -> Option<Value> {
+    let metadata = fs::metadata(path).ok()?;
+    let canonical_path = path.canonicalize().ok();
+    let mut summary = json!({
+        "path": path.display().to_string(),
+        "canonical_path": canonical_path.map(|value| value.display().to_string()),
+        "size_bytes": metadata.len(),
+    });
+
+    if should_hash_launcher_target(path, metadata.len()) {
+        let raw_bytes = fs::read(path).ok()?;
+        if let Some(object) = summary.as_object_mut() {
+            object.insert("sha256".to_owned(), json!(sha256_hex(&raw_bytes)));
+        }
+    }
+
+    Some(summary)
+}
+
+fn should_hash_launcher_target(path: &Path, size_bytes: u64) -> bool {
+    if size_bytes <= 1_048_576 {
+        return true;
+    }
+
+    matches!(
+        path.extension().and_then(|extension| extension.to_str()),
+        Some("js" | "mjs" | "cjs" | "py" | "sh" | "bash" | "zsh" | "ts" | "mts" | "cts")
+    )
 }
 
 fn resolve_command_path(program: &str) -> Option<PathBuf> {
@@ -13267,7 +13367,13 @@ fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Valu
         let resolved = path.canonicalize().ok();
         let entries = match resolved.as_ref() {
             Some(resolved_path) if resolved_path.is_dir() => {
-                read_sorted_directory_entry_names(resolved_path)?
+                collect_models_manifest_entries(resolved_path, resolved_path)?
+            }
+            Some(resolved_path) if resolved_path.is_file() => {
+                vec![summarize_models_manifest_file_entry(
+                    resolved_path,
+                    resolved_path,
+                )?]
             }
             _ => Vec::new(),
         };
@@ -13283,7 +13389,7 @@ fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Valu
     }
 
     if metadata.file_type().is_dir() {
-        let entries = read_sorted_directory_entry_names(path)?;
+        let entries = collect_models_manifest_entries(path, path)?;
         return Ok(json!({
             "exists": true,
             "kind": "dir",
@@ -13302,16 +13408,102 @@ fn summarize_models_path(path: &Path, harness: &HarnessWorkspace) -> Result<Valu
     }))
 }
 
-fn read_sorted_directory_entry_names(path: &Path) -> Result<Vec<String>, String> {
-    let mut entries = fs::read_dir(path)
+fn collect_models_manifest_entries(root: &Path, current: &Path) -> Result<Vec<Value>, String> {
+    let mut entries = fs::read_dir(current)
         .map_err(|error| error.to_string())?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.to_string())?;
     entries.sort_by_key(|entry| entry.file_name());
-    Ok(entries
-        .into_iter()
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect())
+
+    let mut manifest = Vec::new();
+    for entry in entries {
+        let path = entry.path();
+        let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        if metadata.file_type().is_symlink() {
+            manifest.push(json!({
+                "path": relative,
+                "kind": "symlink",
+                "target": fs::read_link(&path)
+                    .map_err(|error| error.to_string())?
+                    .display()
+                    .to_string(),
+            }));
+            continue;
+        }
+
+        if metadata.file_type().is_dir() {
+            manifest.push(json!({
+                "path": relative,
+                "kind": "dir",
+            }));
+            manifest.extend(collect_models_manifest_entries(root, &path)?);
+            continue;
+        }
+
+        manifest.push(summarize_models_manifest_file_entry(root, &path)?);
+    }
+
+    Ok(manifest)
+}
+
+fn summarize_models_manifest_file_entry(root: &Path, path: &Path) -> Result<Value, String> {
+    let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
+    let relative = path
+        .strip_prefix(root)
+        .map_err(|error| error.to_string())?
+        .to_string_lossy()
+        .replace('\\', "/");
+
+    let mut entry = json!({
+        "path": relative,
+        "kind": "file",
+        "size": metadata.len(),
+    });
+
+    if should_hash_models_manifest_file(path, metadata.len()) {
+        let raw_bytes = fs::read(path).map_err(|error| error.to_string())?;
+        entry["sha256"] = json!(sha256_hex(&raw_bytes));
+    }
+
+    Ok(entry)
+}
+
+fn should_hash_models_manifest_file(path: &Path, size_bytes: u64) -> bool {
+    if size_bytes <= 1_048_576 {
+        return true;
+    }
+
+    matches!(
+        path.extension().and_then(|extension| extension.to_str()),
+        Some(
+            "json"
+                | "jsonl"
+                | "txt"
+                | "md"
+                | "yaml"
+                | "yml"
+                | "toml"
+                | "ini"
+                | "cfg"
+                | "tmpl"
+                | "prompt"
+                | "jinja"
+                | "j2"
+                | "py"
+                | "js"
+                | "mjs"
+                | "cjs"
+                | "ts"
+                | "mts"
+                | "cts"
+        )
+    )
 }
 
 fn rusqlite_value_to_json(
@@ -14348,6 +14540,45 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
 }
 
 #[test]
+fn capture_command_binary_summary_records_launcher_targets() -> Result<(), String> {
+    let sandbox = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let node_path = sandbox.path().join("node");
+    let cli_path = sandbox.path().join("qmd.js");
+    let wrapper_path = sandbox.path().join("qmd-wrapper.sh");
+
+    fs::write(&node_path, b"node-binary").map_err(|error| error.to_string())?;
+    fs::write(&cli_path, b"console.log('qmd');\n").map_err(|error| error.to_string())?;
+    fs::write(
+        &wrapper_path,
+        format!(
+            "#!/bin/sh\nexec {} {} \"$@\"\n",
+            node_path.display(),
+            cli_path.display()
+        ),
+    )
+    .map_err(|error| error.to_string())?;
+
+    let summary = capture_command_binary_summary(&wrapper_path.display().to_string())
+        .ok_or_else(|| "expected wrapper summary".to_owned())?;
+    let launcher_targets = summary
+        .get("launcher_targets")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing launcher_targets".to_owned())?;
+    let node_path_text = node_path.display().to_string();
+    let cli_path_text = cli_path.display().to_string();
+
+    assert!(launcher_targets.iter().any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some(node_path_text.as_str())
+    }));
+    assert!(launcher_targets.iter().any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some(cli_path_text.as_str())
+            && entry.get("sha256").and_then(Value::as_str).is_some()
+    }));
+
+    Ok(())
+}
+
+#[test]
 fn summarize_models_path_records_symlink_target_entries() -> Result<(), String> {
     let workspace_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
     let qmd_home = workspace_dir.path().join("qmd-home");
@@ -14361,6 +14592,13 @@ fn summarize_models_path_records_symlink_target_entries() -> Result<(), String> 
     let shared_models_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
     fs::write(shared_models_dir.path().join("alpha.gguf"), "alpha")
         .map_err(|error| error.to_string())?;
+    fs::create_dir_all(shared_models_dir.path().join("prompts"))
+        .map_err(|error| error.to_string())?;
+    fs::write(
+        shared_models_dir.path().join("prompts/bootstrap.txt"),
+        "bootstrap prompt",
+    )
+    .map_err(|error| error.to_string())?;
     fs::write(shared_models_dir.path().join("beta.gguf"), "beta")
         .map_err(|error| error.to_string())?;
 
@@ -14373,7 +14611,30 @@ fn summarize_models_path_records_symlink_target_entries() -> Result<(), String> 
     assert_eq!(summary.get("kind").and_then(Value::as_str), Some("symlink"));
     assert_eq!(
         summary.get("entries").and_then(Value::as_array),
-        Some(&vec![json!("alpha.gguf"), json!("beta.gguf")])
+        Some(&vec![
+            json!({
+                "path": "alpha.gguf",
+                "kind": "file",
+                "size": 5,
+                "sha256": sha256_hex(b"alpha"),
+            }),
+            json!({
+                "path": "beta.gguf",
+                "kind": "file",
+                "size": 4,
+                "sha256": sha256_hex(b"beta"),
+            }),
+            json!({
+                "path": "prompts",
+                "kind": "dir",
+            }),
+            json!({
+                "path": "prompts/bootstrap.txt",
+                "kind": "file",
+                "size": 16,
+                "sha256": sha256_hex(b"bootstrap prompt"),
+            }),
+        ])
     );
 
     Ok(())

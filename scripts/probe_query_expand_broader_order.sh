@@ -997,6 +997,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import sys
 
@@ -1133,7 +1134,7 @@ def command_binary_summary(argv):
         canonical_path = str(resolved_path.resolve())
     except OSError:
         canonical_path = None
-    return {
+    summary = {
         "program": program,
         "requested_path": program,
         "resolved_path": str(resolved_path),
@@ -1141,6 +1142,67 @@ def command_binary_summary(argv):
         "size_bytes": resolved_path.stat().st_size,
         "sha256": digest_bytes(raw_bytes),
     }
+    launcher_targets = launcher_target_summaries(raw_bytes)
+    if launcher_targets:
+        summary["launcher_targets"] = launcher_targets
+    return summary
+
+
+def launcher_target_summaries(raw_bytes):
+    try:
+        text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return []
+
+    candidates = []
+    lines = text.splitlines()
+    if lines and lines[0].startswith("#!"):
+        shebang = lines[0][2:].strip()
+        if shebang:
+            interpreter = shlex.split(shebang)[0]
+            candidates.append(("shebang", interpreter))
+
+    for line_index, line in enumerate(lines[:8], start=1):
+        stripped = line.lstrip()
+        if not stripped.startswith("exec "):
+            continue
+        for token_index, token in enumerate(shlex.split(stripped[5:])):
+            candidates.append((f"exec:{line_index}:{token_index}", token))
+
+    seen = set()
+    summaries = []
+    for source, token in candidates:
+        if not token.startswith(os.path.sep):
+            continue
+        candidate = pathlib.Path(token)
+        if not candidate.is_file():
+            continue
+        candidate_text = str(candidate)
+        if candidate_text in seen:
+            continue
+        seen.add(candidate_text)
+        metadata = candidate.stat()
+        try:
+            canonical_path = str(candidate.resolve())
+        except OSError:
+            canonical_path = None
+        entry = {
+            "source": source,
+            "path": candidate_text,
+            "canonical_path": canonical_path,
+            "size_bytes": metadata.st_size,
+        }
+        if should_hash_launcher_target(candidate, metadata.st_size):
+            entry["sha256"] = digest_bytes(candidate.read_bytes())
+        summaries.append(entry)
+
+    return summaries
+
+
+def should_hash_launcher_target(path, size_bytes):
+    if size_bytes <= 1024 * 1024:
+        return True
+    return path.suffix in {".js", ".mjs", ".cjs", ".py", ".sh", ".bash", ".zsh", ".ts", ".mts", ".cts"}
 
 
 def runtime_env_summary():

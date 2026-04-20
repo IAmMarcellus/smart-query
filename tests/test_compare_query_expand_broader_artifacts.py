@@ -205,6 +205,61 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertIn("capture noise", note)
 
 
+class CanonicalModelsSummaryTests(unittest.TestCase):
+    def test_canonical_models_summary_preserves_rich_entry_metadata(self) -> None:
+        snapshot = MODULE.Snapshot(
+            source="split",
+            label="run-1",
+            phase="after-default-query",
+            summary_path=pathlib.Path("summary.json"),
+            summary={
+                "models": {
+                    "kind": "symlink",
+                    "target": "/tmp/shared-models",
+                    "entries": [
+                        {"path": "alpha.gguf", "kind": "file", "size": 5, "sha256": "aaa"},
+                        {"path": "prompts", "kind": "dir"},
+                        {
+                            "path": "prompts/bootstrap.txt",
+                            "kind": "file",
+                            "size": 16,
+                            "sha256": "bbb",
+                        },
+                    ],
+                }
+            },
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=[],
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name="sq-fixtures",
+            workspace_root="/tmp/workdir",
+            qmd_home="/tmp/workdir/qmd-home",
+        )
+
+        self.assertEqual(
+            snapshot.canonical_models_summary(),
+            {
+                "kind": "symlink",
+                "target": "/tmp/shared-models",
+                "entries": [
+                    {"path": "alpha.gguf", "kind": "file", "size": 5, "sha256": "aaa"},
+                    {"path": "prompts", "kind": "dir"},
+                    {
+                        "path": "prompts/bootstrap.txt",
+                        "kind": "file",
+                        "size": 16,
+                        "sha256": "bbb",
+                    },
+                ],
+            },
+        )
+
+
 class CacheResetFamilySummaryTests(unittest.TestCase):
     def test_split_reset_can_match_maintained_order_without_matching_typed_plan(self) -> None:
         summary = MODULE.summarize_split_value_against_maintained_families(
