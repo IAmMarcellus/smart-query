@@ -144,6 +144,15 @@ def first_divergence(left: list[str], right: list[str]) -> str:
     return "none"
 
 
+def shared_prefix_length(left: list[str], right: list[str]) -> int:
+    prefix = 0
+    for left_item, right_item in zip(left, right):
+        if left_item != right_item:
+            break
+        prefix += 1
+    return prefix
+
+
 def digest_result_text(value: Any) -> str | None:
     if isinstance(value, str):
         return sha256_text(value)
@@ -669,7 +678,7 @@ def load_split_snapshot(summary_path: pathlib.Path, *, label: str, phase: str) -
         normalized_parsed_config=normalized_parsed_config,
         store_config_rows=sqlite_summary.get("store_config") or [],
         store_collections_rows=sqlite_summary.get("store_collections") or [],
-        llm_cache_rows=sqlite_summary.get("llm_cache") or [],
+        llm_cache_rows=sqlite_summary.get("llm_cache_rows") or sqlite_summary.get("llm_cache") or [],
         table_rows=table_rows,
         vector_index_semantics=sqlite_summary.get("vector_index_semantics"),
         collection_name=workspace.get("collection_name"),
@@ -1238,6 +1247,42 @@ def summarize_split_value_against_maintained_families(
     }
 
 
+def summarize_split_sequence_against_maintained_runs(
+    split_value: list[str],
+    maintained_runs: list[dict[str, Any]],
+    *,
+    value_getter,
+) -> dict[str, Any]:
+    comparisons = []
+    for run in maintained_runs:
+        run_label = str(run.get("run_label") or "<none>")
+        maintained_value = [str(value) for value in (value_getter(run) or [])]
+        divergence = first_divergence(maintained_value, split_value)
+        comparisons.append(
+            {
+                "run_label": run_label,
+                "first_divergence": divergence,
+                "shared_prefix_length": shared_prefix_length(maintained_value, split_value),
+            }
+        )
+
+    best_match = min(
+        comparisons,
+        key=lambda item: (
+            0 if item["first_divergence"] == "none" else 1,
+            -item["shared_prefix_length"],
+            item["first_divergence"],
+            item["run_label"],
+        ),
+        default=None,
+    )
+
+    return {
+        "comparisons": comparisons,
+        "best_match": best_match,
+    }
+
+
 def summarize_family_alignment(
     diff_path_families: list[dict[str, Any]],
     *,
@@ -1343,10 +1388,44 @@ def annotate_relation_family_with_maintained_families(
 
 
 def typed_plan_signature_from_run(run_report: dict[str, Any]) -> list[str]:
+    row = typed_plan_row_from_run(run_report)
+    if row is None:
+        return []
+    return [str(value) for value in (row.get("query_signature") or [])]
+
+
+def typed_plan_row_from_run(run_report: dict[str, Any]) -> dict[str, Any] | None:
     typed_plan_rows = run_report.get("typed_plan_rows") or []
     if not typed_plan_rows:
+        return None
+    row = typed_plan_rows[0]
+    return row if isinstance(row, dict) else None
+
+
+def typed_plan_query_plan_from_run(run_report: dict[str, Any]) -> list[str]:
+    row = typed_plan_row_from_run(run_report)
+    if row is None:
         return []
-    return [str(value) for value in (typed_plan_rows[0].get("query_signature") or [])]
+    return [str(value) for value in (row.get("query_plan") or [])]
+
+
+def typed_plan_non_hyde_query_from_run(run_report: dict[str, Any]) -> list[str]:
+    query_plan = typed_plan_query_plan_from_run(run_report)
+    return [
+        step
+        for step in query_plan
+        if step.partition(":")[0].strip().lower() != "hyde"
+    ]
+
+
+def typed_plan_first_non_hyde_query_from_run(run_report: dict[str, Any]) -> str | None:
+    for step in typed_plan_non_hyde_query_from_run(run_report):
+        return step
+    return None
+
+
+def typed_plan_hyde_text_from_run(run_report: dict[str, Any]) -> str | None:
+    return typed_plan_hyde_text(typed_plan_row_from_run(run_report))
 
 
 def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[str, Any]:
@@ -1616,6 +1695,32 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         value_getter=typed_plan_signature_from_run,
         preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
     )
+    cache_reset_typed_plan_non_hyde_query_family = summarize_split_value_against_maintained_families(
+        typed_plan_non_hyde_query_from_run(split_cache_reset),
+        maintained_cache_reset_runs,
+        family_prefix="reset-typed-plan-non-hyde-query-family",
+        value_getter=typed_plan_non_hyde_query_from_run,
+        preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+    )
+    cache_reset_typed_plan_non_hyde_query_best_match = summarize_split_sequence_against_maintained_runs(
+        typed_plan_non_hyde_query_from_run(split_cache_reset),
+        maintained_cache_reset_runs,
+        value_getter=typed_plan_non_hyde_query_from_run,
+    )
+    cache_reset_typed_plan_first_non_hyde_query_family = summarize_split_value_against_maintained_families(
+        typed_plan_first_non_hyde_query_from_run(split_cache_reset),
+        maintained_cache_reset_runs,
+        family_prefix="reset-typed-plan-first-non-hyde-query-family",
+        value_getter=typed_plan_first_non_hyde_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    cache_reset_typed_plan_hyde_text_family = summarize_split_value_against_maintained_families(
+        typed_plan_hyde_text_from_run(split_cache_reset),
+        maintained_cache_reset_runs,
+        family_prefix="reset-typed-plan-hyde-text-family",
+        value_getter=typed_plan_hyde_text_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
     for run, summary in zip(
         [run for run in maintained_runs if run.reset_record is not None and run.reset_post_snapshot is not None],
         maintained_cache_reset_runs,
@@ -1668,6 +1773,32 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     exact_order_match = next((item for item in run_reports if item["order_first_divergence"] == "none"), None)
     exact_signature_match = next((item for item in run_reports if item["expansion_signature_first_divergence"] == "none"), None)
     exact_typed_plan_match = next((item for item in run_reports if item["typed_plan_signature_first_divergence"] == "none"), None)
+    split_typed_plan_non_hyde_query_family = summarize_split_value_against_maintained_families(
+        typed_plan_non_hyde_query_from_run({"typed_plan_rows": split_typed_rows}),
+        run_reports,
+        family_prefix="typed-plan-non-hyde-query-family",
+        value_getter=typed_plan_non_hyde_query_from_run,
+        preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+    )
+    split_typed_plan_non_hyde_query_best_match = summarize_split_sequence_against_maintained_runs(
+        typed_plan_non_hyde_query_from_run({"typed_plan_rows": split_typed_rows}),
+        run_reports,
+        value_getter=typed_plan_non_hyde_query_from_run,
+    )
+    split_typed_plan_first_non_hyde_query_family = summarize_split_value_against_maintained_families(
+        typed_plan_first_non_hyde_query_from_run({"typed_plan_rows": split_typed_rows}),
+        run_reports,
+        family_prefix="typed-plan-first-non-hyde-query-family",
+        value_getter=typed_plan_first_non_hyde_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_typed_plan_hyde_text_family = summarize_split_value_against_maintained_families(
+        typed_plan_hyde_text_from_run({"typed_plan_rows": split_typed_rows}),
+        run_reports,
+        family_prefix="typed-plan-hyde-text-family",
+        value_getter=typed_plan_hyde_text_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
     maintained_families = {
         "order": summarize_value_families(
             run_reports,
@@ -1686,6 +1817,24 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             family_prefix="typed-plan-signature-family",
             value_getter=typed_plan_signature_from_run,
             preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+        ),
+        "typed_plan_non_hyde_query": summarize_value_families(
+            run_reports,
+            family_prefix="typed-plan-non-hyde-query-family",
+            value_getter=typed_plan_non_hyde_query_from_run,
+            preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+        ),
+        "typed_plan_first_non_hyde_query": summarize_value_families(
+            run_reports,
+            family_prefix="typed-plan-first-non-hyde-query-family",
+            value_getter=typed_plan_first_non_hyde_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "typed_plan_hyde_text": summarize_value_families(
+            run_reports,
+            family_prefix="typed-plan-hyde-text-family",
+            value_getter=typed_plan_hyde_text_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
         ),
     }
     pre_vector_index_semantics_family = annotate_relation_family_with_maintained_families(
@@ -1755,6 +1904,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order": best_order_match,
             "expansion_signature": best_signature_match,
             "typed_plan_signature": best_typed_plan_match,
+            "typed_plan_non_hyde_query": split_typed_plan_non_hyde_query_best_match.get("best_match"),
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("best_match"),
             "post_vector_index_semantics": post_vector_index_semantics_family.get("best_match"),
             "semantic_command_context": semantic_command_context_family.get("best_match"),
@@ -1770,6 +1920,9 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         "cache_reset": {
             "split": split_cache_reset,
             "maintained_runs": maintained_cache_reset_runs,
+            "best_matches": {
+                "reset_typed_plan_non_hyde_query": cache_reset_typed_plan_non_hyde_query_best_match.get("best_match"),
+            },
             "maintained_family_summary": {
                 "reset_order": {
                     "families": (cache_reset_order_family.get("maintained_families") or {}).get("families") or [],
@@ -1779,6 +1932,18 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
                     "families": (cache_reset_typed_plan_family.get("maintained_families") or {}).get("families") or [],
                     "run_to_family_id": (cache_reset_typed_plan_family.get("maintained_families") or {}).get("run_to_family_id") or {},
                 },
+                "reset_typed_plan_non_hyde_query": {
+                    "families": (cache_reset_typed_plan_non_hyde_query_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_typed_plan_non_hyde_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+                "reset_typed_plan_first_non_hyde_query": {
+                    "families": (cache_reset_typed_plan_first_non_hyde_query_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_typed_plan_first_non_hyde_query_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+                "reset_typed_plan_hyde_text": {
+                    "families": (cache_reset_typed_plan_hyde_text_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_typed_plan_hyde_text_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
             },
             "family_summary": {
                 "split_reset_order_matches_any_maintained_run": cache_reset_order_family.get("split_matches_any_maintained_run", False),
@@ -1787,12 +1952,30 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
                 "split_reset_typed_plan_signature_matches_any_maintained_run": cache_reset_typed_plan_family.get("split_matches_any_maintained_run", False),
                 "split_reset_typed_plan_signature_exact_match_labels": cache_reset_typed_plan_family.get("exact_match_labels"),
                 "split_reset_typed_plan_signature_exact_family_id": cache_reset_typed_plan_family.get("exact_family_id"),
+                "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": cache_reset_typed_plan_non_hyde_query_family.get("split_matches_any_maintained_run", False),
+                "split_reset_typed_plan_non_hyde_query_exact_match_labels": cache_reset_typed_plan_non_hyde_query_family.get("exact_match_labels"),
+                "split_reset_typed_plan_non_hyde_query_exact_family_id": cache_reset_typed_plan_non_hyde_query_family.get("exact_family_id"),
+                "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": cache_reset_typed_plan_first_non_hyde_query_family.get("split_matches_any_maintained_run", False),
+                "split_reset_typed_plan_first_non_hyde_query_exact_match_labels": cache_reset_typed_plan_first_non_hyde_query_family.get("exact_match_labels"),
+                "split_reset_typed_plan_first_non_hyde_query_exact_family_id": cache_reset_typed_plan_first_non_hyde_query_family.get("exact_family_id"),
+                "split_reset_typed_plan_hyde_text_matches_any_maintained_run": cache_reset_typed_plan_hyde_text_family.get("split_matches_any_maintained_run", False),
+                "split_reset_typed_plan_hyde_text_exact_match_labels": cache_reset_typed_plan_hyde_text_family.get("exact_match_labels"),
+                "split_reset_typed_plan_hyde_text_exact_family_id": cache_reset_typed_plan_hyde_text_family.get("exact_family_id"),
             },
         },
         "family_summary": {
             "split_order_matches_any_maintained_run": exact_order_match is not None,
             "split_expansion_signature_matches_any_maintained_run": exact_signature_match is not None,
             "split_typed_plan_signature_matches_any_maintained_run": exact_typed_plan_match is not None,
+            "split_typed_plan_non_hyde_query_matches_any_maintained_run": split_typed_plan_non_hyde_query_family.get("split_matches_any_maintained_run", False),
+            "split_typed_plan_non_hyde_query_exact_match_labels": split_typed_plan_non_hyde_query_family.get("exact_match_labels"),
+            "split_typed_plan_non_hyde_query_exact_family_id": split_typed_plan_non_hyde_query_family.get("exact_family_id"),
+            "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": split_typed_plan_first_non_hyde_query_family.get("split_matches_any_maintained_run", False),
+            "split_typed_plan_first_non_hyde_query_exact_match_labels": split_typed_plan_first_non_hyde_query_family.get("exact_match_labels"),
+            "split_typed_plan_first_non_hyde_query_exact_family_id": split_typed_plan_first_non_hyde_query_family.get("exact_family_id"),
+            "split_typed_plan_hyde_text_matches_any_maintained_run": split_typed_plan_hyde_text_family.get("split_matches_any_maintained_run", False),
+            "split_typed_plan_hyde_text_exact_match_labels": split_typed_plan_hyde_text_family.get("exact_match_labels"),
+            "split_typed_plan_hyde_text_exact_family_id": split_typed_plan_hyde_text_family.get("exact_family_id"),
             "pre_vector_index_semantics": pre_vector_index_semantics_family,
             "post_vector_index_semantics": post_vector_index_semantics_family,
             "semantic_command_context": semantic_command_context_family,
@@ -1961,6 +2144,9 @@ def render_human_report(report: dict[str, Any]) -> str:
     for family_name, label in (
         ("reset_order", "maintained cache-reset order families"),
         ("reset_typed_plan_signature", "maintained cache-reset typed-plan-signature families"),
+        ("reset_typed_plan_non_hyde_query", "maintained cache-reset typed-plan non-hyde-query families"),
+        ("reset_typed_plan_first_non_hyde_query", "maintained cache-reset typed-plan first non-hyde-query families"),
+        ("reset_typed_plan_hyde_text", "maintained cache-reset typed-plan hyde-text families"),
     ):
         entries = (cache_reset_maintained_family_summary.get(family_name) or {}).get("families") or []
         if entries:
@@ -1977,6 +2163,15 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"cache-reset exact maintained typed-plan-signature match present: {'yes' if cache_reset_family_summary.get('split_reset_typed_plan_signature_matches_any_maintained_run') else 'no'}"
     )
+    lines.append(
+        f"cache-reset exact maintained typed-plan non-hyde-query match present: {'yes' if cache_reset_family_summary.get('split_reset_typed_plan_non_hyde_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"cache-reset exact maintained typed-plan first non-hyde-query match present: {'yes' if cache_reset_family_summary.get('split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"cache-reset exact maintained typed-plan hyde-text match present: {'yes' if cache_reset_family_summary.get('split_reset_typed_plan_hyde_text_matches_any_maintained_run') else 'no'}"
+    )
     if (
         cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
         and not cache_reset_family_summary.get("split_reset_typed_plan_signature_matches_any_maintained_run")
@@ -1992,6 +2187,38 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "cache-reset family note: the split reset typed-plan signature is currently its own family, not an exact match for any maintained reset run."
         )
+    if (
+        cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
+        and not cache_reset_family_summary.get("split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run")
+    ):
+        lines.append(
+            "cache-reset family note: even when the split reset order overlaps a maintained reset family, the split reset first non-hyde typed query is still its own family, so the surviving residual already starts at the very first typed query."
+        )
+    elif (
+        cache_reset_family_summary.get("split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run")
+        and not cache_reset_family_summary.get("split_reset_typed_plan_non_hyde_query_matches_any_maintained_run")
+    ):
+        lines.append(
+            "cache-reset family note: the split reset first non-hyde typed query now matches a maintained reset family, so the remaining residual starts later in the non-hyde typed-plan sequence."
+        )
+    if (
+        cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
+        and not cache_reset_family_summary.get("split_reset_typed_plan_non_hyde_query_matches_any_maintained_run")
+    ):
+        lines.append(
+            "cache-reset family note: even when the split reset order overlaps a maintained reset family, the split reset non-hyde typed-query text is still its own family, so the remaining residual starts before hyde prose."
+        )
+    elif (
+        cache_reset_family_summary.get("split_reset_typed_plan_non_hyde_query_matches_any_maintained_run")
+        and not cache_reset_family_summary.get("split_reset_typed_plan_hyde_text_matches_any_maintained_run")
+    ):
+        lines.append(
+            "cache-reset family note: the split reset non-hyde typed-query text now matches a maintained reset family, so the remaining residual is isolated to hyde text."
+        )
+    if not cache_reset_family_summary.get("split_reset_typed_plan_hyde_text_matches_any_maintained_run"):
+        lines.append(
+            "cache-reset family note: the split reset typed-plan hyde text is currently its own family, not an exact match for any maintained reset run."
+        )
 
     best = report["best_matches"]
     exact = report.get("exact_matches") or {}
@@ -2000,6 +2227,9 @@ def render_human_report(report: dict[str, Any]) -> str:
     order = best.get("order") or {}
     signature = best.get("expansion_signature") or {}
     typed_plan = best.get("typed_plan_signature") or {}
+    non_hyde_typed_plan = best.get("typed_plan_non_hyde_query") or {}
+    reset_best = (report.get("cache_reset") or {}).get("best_matches") or {}
+    reset_typed_plan_non_hyde_best = reset_best.get("reset_typed_plan_non_hyde_query") or {}
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
     semantic_command_context = family.get("semantic_command_context") or {}
@@ -2008,6 +2238,9 @@ def render_human_report(report: dict[str, Any]) -> str:
         ("order", "maintained final-order families"),
         ("expansion_signature", "maintained expansion-signature families"),
         ("typed_plan_signature", "maintained typed-plan-signature families"),
+        ("typed_plan_non_hyde_query", "maintained typed-plan non-hyde-query families"),
+        ("typed_plan_first_non_hyde_query", "maintained typed-plan first non-hyde-query families"),
+        ("typed_plan_hyde_text", "maintained typed-plan hyde-text families"),
     ):
         entries = (maintained_family_summary.get(family_name) or {}).get("families") or []
         if entries:
@@ -2028,6 +2261,12 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best typed-plan-signature match: {typed_plan.get('run_label', '<none>')} ({typed_plan.get('typed_plan_signature_first_divergence', '<none>')})"
     )
     lines.append(
+        f"best cache-reset typed-plan non-hyde-query match: {reset_typed_plan_non_hyde_best.get('run_label', '<none>')} ({reset_typed_plan_non_hyde_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best typed-plan non-hyde-query match: {non_hyde_typed_plan.get('run_label', '<none>')} ({non_hyde_typed_plan.get('first_divergence', '<none>')})"
+    )
+    lines.append(
         f"best pre-query vector-index-semantics match: {(best.get('pre_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('pre_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('pre_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('pre_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('pre_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('pre_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
     )
     lines.append(
@@ -2044,6 +2283,15 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"exact typed-plan-signature match present: {'yes' if exact.get('typed_plan_signature') else 'no'}"
+    )
+    lines.append(
+        f"exact typed-plan non-hyde-query match present: {'yes' if family.get('split_typed_plan_non_hyde_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact typed-plan first non-hyde-query match present: {'yes' if family.get('split_typed_plan_first_non_hyde_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact typed-plan hyde-text match present: {'yes' if family.get('split_typed_plan_hyde_text_matches_any_maintained_run') else 'no'}"
     )
     lines.append(
         f"exact pre-query vector-index-semantics match present: {'yes' if exact.get('pre_vector_index_semantics') else 'no'}"
@@ -2066,6 +2314,26 @@ def render_human_report(report: dict[str, Any]) -> str:
     if not family.get("split_typed_plan_signature_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle cached typed-plan signature is currently its own family, not an exact match for any maintained run."
+        )
+    if not family.get("split_typed_plan_first_non_hyde_query_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle first non-hyde typed query is currently its own family, so the maintained-versus-split residual already starts at the very first typed query."
+        )
+    elif not family.get("split_typed_plan_non_hyde_query_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle first non-hyde typed query now matches a maintained family, so the remaining residual starts later in the non-hyde typed-plan sequence."
+        )
+    if not family.get("split_typed_plan_non_hyde_query_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle non-hyde typed-query text is currently its own family, so the maintained-versus-split residual starts before hyde prose."
+        )
+    elif not family.get("split_typed_plan_hyde_text_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle non-hyde typed-query text now matches a maintained family, so the remaining residual is isolated to hyde text."
+        )
+    if not family.get("split_typed_plan_hyde_text_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle typed-plan hyde text is currently its own family, not an exact match for any maintained run."
         )
     if pre_vector_semantics.get("all_runs_share_same_relation") and pre_vector_semantics.get("all_runs_share_same_diff_paths"):
         relation_label = next(iter(pre_vector_semantics.get("relation_groups") or {}), "<none>")

@@ -12551,12 +12551,46 @@ fn capture_qmd_sqlite_summary(
         harness,
         &mut table_row_errors,
     );
-    let llm_cache_rows = query_sqlite_table_rows_with_error_capture(
-        &connection,
-        "llm_cache",
-        harness,
-        &mut table_row_errors,
-    );
+    let (llm_cache_columns, llm_cache_rows) =
+        match query_sqlite_table(&connection, "llm_cache", harness) {
+            Ok((columns, rows)) => (columns, rows),
+            Err(error) => {
+                table_row_errors.insert("llm_cache".to_owned(), error);
+                (Vec::new(), Vec::new())
+            }
+        };
+    let mut llm_cache_row_digests = Vec::new();
+    let mut llm_cache_result_digests = Vec::new();
+    let mut llm_cache_result_summary_digests = Vec::new();
+    let mut llm_cache_summary_rows = Vec::new();
+    for row in &llm_cache_rows {
+        llm_cache_row_digests.push(sha256_hex(canonical_json_string(row).as_bytes()));
+        let Some(object) = row.as_object() else {
+            continue;
+        };
+
+        let result = object.get("result").cloned().unwrap_or(Value::Null);
+        let result_summary = summarize_llm_cache_result(&result);
+        let result_digest = digest_llm_cache_result(&result);
+        let result_summary_digest = sha256_hex(canonical_json_string(&result_summary).as_bytes());
+        llm_cache_result_digests.push(result_digest.clone());
+        llm_cache_result_summary_digests.push(result_summary_digest.clone());
+        llm_cache_summary_rows.push(json!({
+            "hash": object.get("hash").cloned().unwrap_or(Value::Null),
+            "hash_prefix": object
+                .get("hash")
+                .and_then(Value::as_str)
+                .map(|hash| hash.chars().take(12).collect::<String>()),
+            "created_at": object.get("created_at").cloned().unwrap_or(Value::Null),
+            "result": result,
+            "result_summary": result_summary,
+            "result_digest": result_digest,
+            "result_summary_digest": result_summary_digest,
+        }));
+    }
+    llm_cache_row_digests.sort();
+    llm_cache_result_digests.sort();
+    llm_cache_result_summary_digests.sort();
     let vectors_vec_info_rows = query_sqlite_table_rows_with_error_capture(
         &connection,
         "vectors_vec_info",
@@ -12613,6 +12647,32 @@ fn capture_qmd_sqlite_summary(
             "store_config": store_config_rows,
             "store_collections": store_collections_rows,
             "llm_cache": llm_cache_rows,
+            "llm_cache_columns": llm_cache_columns,
+            "llm_cache_rows": llm_cache_summary_rows,
+            "llm_cache_row_digests": llm_cache_row_digests,
+            "llm_cache_signature": sha256_json_array(
+                &llm_cache_row_digests
+                    .iter()
+                    .cloned()
+                    .map(Value::String)
+                    .collect::<Vec<_>>(),
+            ),
+            "llm_cache_result_digests": llm_cache_result_digests,
+            "llm_cache_result_signature": sha256_json_array(
+                &llm_cache_result_digests
+                    .iter()
+                    .cloned()
+                    .map(Value::String)
+                    .collect::<Vec<_>>(),
+            ),
+            "llm_cache_result_summary_digests": llm_cache_result_summary_digests,
+            "llm_cache_result_summary_signature": sha256_json_array(
+                &llm_cache_result_summary_digests
+                    .iter()
+                    .cloned()
+                    .map(Value::String)
+                    .collect::<Vec<_>>(),
+            ),
             "vectors_vec_info": vectors_vec_info_rows,
             "vectors_vec_chunks": vectors_vec_chunks_rows,
             "vectors_vec_rowids": vectors_vec_rowids_rows,
@@ -12822,6 +12882,209 @@ fn sha256_json_array(values: &[Value]) -> String {
     sha256_hex(canonical_json_string(&Value::Array(values.to_vec())).as_bytes())
 }
 
+fn preview_compact_text(text: &str, limit: usize) -> String {
+    let compact = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let compact_chars = compact.chars().collect::<Vec<_>>();
+    if compact_chars.len() <= limit {
+        compact
+    } else {
+        compact_chars[..limit.saturating_sub(3)]
+            .iter()
+            .collect::<String>()
+            + "..."
+    }
+}
+
+fn normalize_expansion_step(step: &str) -> String {
+    let lower = step.trim().to_ascii_lowercase();
+    let Some((prefix, body)) = lower.split_once(':') else {
+        return lower;
+    };
+
+    let tokens = body
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .map(ToOwned::to_owned)
+        .collect::<BTreeSet<_>>();
+
+    let mut markers = Vec::new();
+    if tokens.contains("definition") {
+        markers.push("definition");
+    }
+    if tokens.contains("importance") {
+        markers.push("importance");
+    }
+    if tokens.contains("retrieval") {
+        markers.push("retrieval");
+    }
+    if tokens.contains("research") {
+        markers.push("research");
+    }
+    if tokens.contains("context") || tokens.contains("contexts") {
+        markers.push("contexts");
+    }
+    if tokens.contains("data") || tokens.contains("processing") {
+        markers.push("data");
+    }
+    if tokens.contains("application") || tokens.contains("applications") {
+        markers.push("applications");
+    }
+    if tokens.contains("significance") {
+        markers.push("significance");
+    }
+    if tokens.contains("effective") || tokens.contains("efficient") || tokens.contains("efficiency")
+    {
+        markers.push("efficiency");
+    }
+    if tokens.contains("development") || tokens.contains("modern") {
+        markers.push("development");
+    }
+    if tokens.contains("future")
+        || tokens.contains("ethical")
+        || tokens.contains("debates")
+        || tokens.contains("topic")
+    {
+        markers.push("speculative");
+    }
+    if tokens.contains("understanding") {
+        markers.push("understanding");
+    }
+    if tokens.contains("retrieving") {
+        markers.push("retrieving");
+    }
+    if tokens.contains("how") {
+        markers.push("how");
+    }
+    if tokens.contains("used") || tokens.contains("use") {
+        markers.push("used");
+    }
+
+    if markers.is_empty() {
+        markers.push("other");
+    }
+
+    format!("{prefix}:{}", markers.join("+"))
+}
+
+fn normalize_expansion_signature(query_plan: &[String]) -> Vec<String> {
+    query_plan
+        .iter()
+        .map(|step| normalize_expansion_step(step))
+        .collect()
+}
+
+fn summarize_llm_cache_result(value: &Value) -> Value {
+    if let Some(object) = value.as_object() {
+        if object.contains_key("bytes_sha256") || object.contains_key("size") {
+            return json!({
+                "kind": "bytes",
+                "bytes_sha256": object.get("bytes_sha256").cloned().unwrap_or(Value::Null),
+                "size": object.get("size").cloned().unwrap_or(Value::Null),
+            });
+        }
+    }
+
+    let Some(result_text) = value.as_str() else {
+        return json!({
+            "kind": "other",
+            "value": value,
+        });
+    };
+
+    let result_sha256 = sha256_hex(result_text.as_bytes());
+
+    if let Ok(parsed) = serde_json::from_str::<Value>(result_text) {
+        if let Some(items) = parsed.as_array() {
+            let mut query_plan = Vec::new();
+            for item in items {
+                let Some(item_object) = item.as_object() else {
+                    query_plan.clear();
+                    break;
+                };
+                let Some(step_type) = item_object.get("type").and_then(Value::as_str) else {
+                    query_plan.clear();
+                    break;
+                };
+                let Some(query) = item_object.get("query").and_then(Value::as_str) else {
+                    query_plan.clear();
+                    break;
+                };
+                query_plan.push(format!("{step_type}: {query}"));
+            }
+
+            if !query_plan.is_empty() {
+                return json!({
+                    "kind": "typed-query-plan",
+                    "result_sha256": result_sha256,
+                    "query_plan": query_plan,
+                    "query_signature": normalize_expansion_signature(&query_plan),
+                    "preview": preview_compact_text(&query_plan.join(" | "), 160),
+                });
+            }
+
+            return json!({
+                "kind": "json",
+                "result_sha256": result_sha256,
+                "preview": preview_compact_text(result_text, 160),
+            });
+        }
+    }
+
+    if let Ok(numeric_value) = result_text.parse::<f64>() {
+        if numeric_value.is_finite() {
+            return json!({
+                "kind": "numeric-text",
+                "result_sha256": result_sha256,
+                "numeric_value": numeric_value,
+                "preview": result_text,
+            });
+        }
+    }
+
+    json!({
+        "kind": "text",
+        "result_sha256": result_sha256,
+        "preview": preview_compact_text(result_text, 160),
+    })
+}
+
+fn digest_llm_cache_result(value: &Value) -> String {
+    if let Some(result_text) = value.as_str() {
+        sha256_hex(result_text.as_bytes())
+    } else {
+        sha256_hex(canonical_json_string(value).as_bytes())
+    }
+}
+
+#[test]
+fn summarize_llm_cache_result_detects_typed_query_plan() {
+    let result = summarize_llm_cache_result(&json!(
+        "[{\"type\":\"lex\",\"query\":\"definition of retrieval\"},{\"type\":\"vec\",\"query\":\"definition of retrieval in data processing\"}]"
+    ));
+
+    assert_eq!(result["kind"], json!("typed-query-plan"));
+    assert_eq!(
+        result["query_plan"],
+        json!([
+            "lex: definition of retrieval",
+            "vec: definition of retrieval in data processing"
+        ])
+    );
+    assert_eq!(
+        result["query_signature"],
+        json!(["lex:definition+retrieval", "vec:definition+retrieval+data"])
+    );
+}
+
+#[test]
+fn summarize_llm_cache_result_detects_numeric_text() {
+    let result = summarize_llm_cache_result(&json!("0.5352383848428399"));
+
+    assert_eq!(result["kind"], json!("numeric-text"));
+    assert_eq!(result["numeric_value"], json!(0.5352383848428399_f64));
+    assert_eq!(result["preview"], json!("0.5352383848428399"));
+}
+
 fn count_sqlite_table_rows(connection: &Connection, table_name: &str) -> Result<i64, String> {
     let query = format!(
         "SELECT COUNT(*) FROM \"{}\"",
@@ -12847,11 +13110,11 @@ fn query_sqlite_table_rows_with_error_capture(
     }
 }
 
-fn query_sqlite_table_rows(
+fn query_sqlite_table(
     connection: &Connection,
     table_name: &str,
     harness: &HarnessWorkspace,
-) -> Result<Vec<Value>, String> {
+) -> Result<(Vec<String>, Vec<Value>), String> {
     let table_exists = connection
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
@@ -12861,7 +13124,7 @@ fn query_sqlite_table_rows(
         .map_err(|error| error.to_string())?
         > 0;
     if !table_exists {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
 
     let query = format!(
@@ -12889,7 +13152,15 @@ fn query_sqlite_table_rows(
         }
         values.push(Value::Object(object));
     }
-    Ok(values)
+    Ok((column_names, values))
+}
+
+fn query_sqlite_table_rows(
+    connection: &Connection,
+    table_name: &str,
+    harness: &HarnessWorkspace,
+) -> Result<Vec<Value>, String> {
+    query_sqlite_table(connection, table_name, harness).map(|(_, rows)| rows)
 }
 
 fn extract_store_config_hash(rows: &[Value]) -> Option<String> {
