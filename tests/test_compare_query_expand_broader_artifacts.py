@@ -289,6 +289,19 @@ class TypedPlanComponentExtractionTests(unittest.TestCase):
             ],
         )
 
+    def test_revealed_hyde_text_from_prelude_returns_only_hyde_step(self) -> None:
+        self.assertEqual(
+            MODULE.revealed_hyde_text_from_prelude(
+                [
+                    "expand: retrieval",
+                    "lex: definition of retrieval",
+                    "hyde: Retrieval work benefits from durable implementation notes.",
+                    "vec: definition of retrieval in data processing",
+                ]
+            ),
+            "Retrieval work benefits from durable implementation notes.",
+        )
+
     def test_third_non_hyde_query_pulls_the_third_non_hyde_step(self) -> None:
         run_report = {
             "typed_plan_rows": [
@@ -306,6 +319,26 @@ class TypedPlanComponentExtractionTests(unittest.TestCase):
         self.assertEqual(
             MODULE.typed_plan_third_non_hyde_query_from_run(run_report),
             "lex: importance of retrieval",
+        )
+
+    def test_fourth_non_hyde_query_pulls_the_fourth_non_hyde_step(self) -> None:
+        run_report = {
+            "typed_plan_rows": [
+                {
+                    "query_plan": [
+                        "hyde: Retrieval work benefits from durable implementation notes.",
+                        "lex: definition of retrieval",
+                        "vec: definition of retrieval in data processing",
+                        "lex: importance of retrieval",
+                        "vec: importance of retrieval and research",
+                    ]
+                }
+            ]
+        }
+
+        self.assertEqual(
+            MODULE.typed_plan_fourth_non_hyde_query_from_run(run_report),
+            "vec: importance of retrieval and research",
         )
 
 
@@ -1084,6 +1117,327 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("exact typed-plan third non-hyde-query match present: no", rendered)
         self.assertIn(
             "family note: the split bundle second non-hyde typed query now matches a maintained family, but the third non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #3.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_fourth_query_residual_when_first_three_queries_match(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "typed_plan_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#4: vec: importance of retrieval and research != lex: use cases for retrieval",
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "none",
+                },
+                "typed_plan_third_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "none",
+                },
+                "typed_plan_fourth_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: importance of retrieval and research != lex: use cases for retrieval",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_fourth_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_third_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_hyde_text_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "typed_plan_non_hyde_query": {"families": []},
+                "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
+                "typed_plan_third_non_hyde_query": {"families": []},
+                "typed_plan_fourth_non_hyde_query": {"families": []},
+                "typed_plan_hyde_text": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "best typed-plan fourth non-hyde-query match: run-2 (#1: vec: importance of retrieval and research != lex: use cases for retrieval)",
+            rendered,
+        )
+        self.assertIn("exact typed-plan fourth non-hyde-query match present: no", rendered)
+        self.assertIn(
+            "family note: the split bundle third non-hyde typed query now matches a maintained family, but the fourth non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #4.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_request_side_hyde_residual_when_revealed_query_matches(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "revealed_typed_query": ["lex: definition of retrieval"],
+                "revealed_hyde_text": "split hyde residual",
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "revealed_typed_query": {"run_label": "run-2", "first_divergence": "none"},
+                "revealed_hyde_text": {"run_label": "run-2", "first_divergence": "#1: maintained != split", "shared_prefix_length": 0, "similarity_ratio": 0.0},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {
+                "revealed_typed_query": ["run-2"],
+            },
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_fourth_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                    "reset_revealed_typed_query": {"families": []},
+                    "reset_revealed_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                    "split_reset_revealed_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": True,
+                "split_revealed_typed_query_matches_any_maintained_run": True,
+                "split_revealed_hyde_text_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_hyde_text": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("best revealed hyde-text match: run-2 (ratio=0.000; prefix=0; divergence=#1: maintained != split)", rendered)
+        self.assertIn("exact revealed hyde-text match present: no", rendered)
+        self.assertIn(
+            "family note: the split bundle revealed request-side typed query now matches a maintained family, but the revealed HYDE text is still its own family, so the remaining maintained-versus-split residual is isolated to request-side HYDE prose.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_cache_reset_fourth_query_residual_when_first_three_queries_match(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "best_matches": {
+                    "reset_typed_plan_third_non_hyde_query": {
+                        "run_label": "run-2",
+                        "first_divergence": "none",
+                    },
+                    "reset_typed_plan_fourth_non_hyde_query": {
+                        "run_label": "run-2",
+                        "first_divergence": "#1: vec: importance of retrieval and research != lex: use cases for retrieval",
+                    },
+                },
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_fourth_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": True,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "best cache-reset typed-plan fourth non-hyde-query match: run-2 (#1: vec: importance of retrieval and research != lex: use cases for retrieval)",
+            rendered,
+        )
+        self.assertIn("cache-reset exact maintained typed-plan fourth non-hyde-query match present: no", rendered)
+        self.assertIn(
+            "cache-reset family note: the split reset third non-hyde typed query now matches a maintained reset family, but the fourth non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #4.",
             rendered,
         )
 
