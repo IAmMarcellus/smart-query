@@ -891,6 +891,17 @@ def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None)
 
 def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) -> dict[str, Any]:
     normalized = canonical_command_context(snapshot, record)
+    qmd_env = normalized.get("qmd_env")
+    if isinstance(qmd_env, dict):
+        models_summary = snapshot.canonical_models_summary()
+        semantic_models_target = models_summary.get("target") if isinstance(models_summary, dict) else None
+        if isinstance(semantic_models_target, str) and semantic_models_target:
+            qmd_env["shared_models_source"] = semantic_models_target
+        elif qmd_env.get("shared_models_source") is None:
+            qmd_env.pop("shared_models_source", None)
+        if not qmd_env:
+            normalized.pop("qmd_env", None)
+
     runtime_env = normalized.get("runtime_env")
     command_binary = normalized.get("command_binary")
     if not isinstance(runtime_env, dict):
@@ -1112,6 +1123,27 @@ def summarize_relation_family(run_reports: list[dict[str, Any]], *, relation_key
     }
 
 
+def semantic_command_context_note(diff_paths: list[str], *, reset: bool = False) -> str:
+    timing = "reset-time " if reset else ""
+    if diff_paths == ["runtime_env.PATH"]:
+        return (
+            f"semantic command-context matches once {timing}PATH is reduced to command-resolution shape, "
+            f"so the remaining raw {timing}PATH delta looks host-environment noise rather than a qmd behavior split."
+        )
+
+    if diff_paths:
+        joined = ", ".join(diff_paths)
+        return (
+            f"semantic command-context also normalizes the canonical diff at {joined}, "
+            f"so that {timing}command-context drift now looks like capture noise rather than a live qmd behavior split."
+        )
+
+    return (
+        f"semantic command-context still matches after canonical {timing}command-context differences are normalized, "
+        f"so the remaining {timing}drift looks like capture noise rather than a live qmd behavior split."
+    )
+
+
 def summarize_value_families(
     run_reports: list[dict[str, Any]],
     *,
@@ -1165,6 +1197,44 @@ def summarize_value_families(
         "families": families,
         "families_by_id": families_by_id,
         "run_to_family_id": run_to_family_id,
+    }
+
+
+def summarize_split_value_against_maintained_families(
+    split_value: Any,
+    maintained_runs: list[dict[str, Any]],
+    *,
+    family_prefix: str,
+    value_getter,
+    preview_getter,
+) -> dict[str, Any]:
+    maintained_families = summarize_value_families(
+        maintained_runs,
+        family_prefix=family_prefix,
+        value_getter=value_getter,
+        preview_getter=preview_getter,
+    )
+    split_value_digest = digest_value(split_value)
+    exact_match_labels = sorted(
+        str(run.get("run_label") or "<none>")
+        for run in maintained_runs
+        if digest_value(value_getter(run)) == split_value_digest
+    )
+    exact_family = next(
+        (
+            family
+            for family in (maintained_families.get("families") or [])
+            if family.get("value_digest") == split_value_digest
+        ),
+        None,
+    )
+    return {
+        "maintained_families": maintained_families,
+        "split_value_digest": split_value_digest,
+        "split_value_preview": preview_getter(split_value),
+        "split_matches_any_maintained_run": exact_family is not None,
+        "exact_match_labels": exact_match_labels or None,
+        "exact_family_id": exact_family.get("family_id") if exact_family else None,
     }
 
 
@@ -1532,6 +1602,20 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         for run in maintained_runs
         if run.reset_record is not None and run.reset_post_snapshot is not None
     ]
+    cache_reset_order_family = summarize_split_value_against_maintained_families(
+        split_cache_reset.get("reset_order") or [],
+        maintained_cache_reset_runs,
+        family_prefix="reset-order-family",
+        value_getter=lambda run: run.get("reset_order") or [],
+        preview_getter=lambda value: ", ".join(str(item) for item in value) or "<none>",
+    )
+    cache_reset_typed_plan_family = summarize_split_value_against_maintained_families(
+        typed_plan_signature_from_run(split_cache_reset),
+        maintained_cache_reset_runs,
+        family_prefix="reset-typed-plan-signature-family",
+        value_getter=typed_plan_signature_from_run,
+        preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+    )
     for run, summary in zip(
         [run for run in maintained_runs if run.reset_record is not None and run.reset_post_snapshot is not None],
         maintained_cache_reset_runs,
@@ -1620,6 +1704,14 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         ),
         maintained_families=maintained_families,
     )
+    semantic_command_context_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="semantic_command_context_relation",
+            diff_paths_key="semantic_command_context_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
 
     report = {
         "maintained_report_dir": str(maintained_dir),
@@ -1665,6 +1757,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "typed_plan_signature": best_typed_plan_match,
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("best_match"),
             "post_vector_index_semantics": post_vector_index_semantics_family.get("best_match"),
+            "semantic_command_context": semantic_command_context_family.get("best_match"),
         },
         "exact_matches": {
             "order": exact_order_match,
@@ -1672,10 +1765,29 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "typed_plan_signature": exact_typed_plan_match,
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("exact_match_labels") or None,
             "post_vector_index_semantics": post_vector_index_semantics_family.get("exact_match_labels") or None,
+            "semantic_command_context": semantic_command_context_family.get("exact_match_labels") or None,
         },
         "cache_reset": {
             "split": split_cache_reset,
             "maintained_runs": maintained_cache_reset_runs,
+            "maintained_family_summary": {
+                "reset_order": {
+                    "families": (cache_reset_order_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_order_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+                "reset_typed_plan_signature": {
+                    "families": (cache_reset_typed_plan_family.get("maintained_families") or {}).get("families") or [],
+                    "run_to_family_id": (cache_reset_typed_plan_family.get("maintained_families") or {}).get("run_to_family_id") or {},
+                },
+            },
+            "family_summary": {
+                "split_reset_order_matches_any_maintained_run": cache_reset_order_family.get("split_matches_any_maintained_run", False),
+                "split_reset_order_exact_match_labels": cache_reset_order_family.get("exact_match_labels"),
+                "split_reset_order_exact_family_id": cache_reset_order_family.get("exact_family_id"),
+                "split_reset_typed_plan_signature_matches_any_maintained_run": cache_reset_typed_plan_family.get("split_matches_any_maintained_run", False),
+                "split_reset_typed_plan_signature_exact_match_labels": cache_reset_typed_plan_family.get("exact_match_labels"),
+                "split_reset_typed_plan_signature_exact_family_id": cache_reset_typed_plan_family.get("exact_family_id"),
+            },
         },
         "family_summary": {
             "split_order_matches_any_maintained_run": exact_order_match is not None,
@@ -1683,6 +1795,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split_typed_plan_signature_matches_any_maintained_run": exact_typed_plan_match is not None,
             "pre_vector_index_semantics": pre_vector_index_semantics_family,
             "post_vector_index_semantics": post_vector_index_semantics_family,
+            "semantic_command_context": semantic_command_context_family,
         },
     }
     return report
@@ -1796,12 +1909,12 @@ def render_human_report(report: dict[str, Any]) -> str:
                 f"  command-context diff paths: {', '.join(command_context_diff_paths)}"
             )
         if run.get("semantic_command_context_normalizes_canonical_diff"):
-            lines.append(
-                "  semantic command-context matches once PATH is reduced to command-resolution shape, so the remaining raw PATH delta looks host-environment noise rather than a qmd behavior split."
-            )
+            lines.append(f"  {semantic_command_context_note(command_context_diff_paths)}")
 
     cache_reset = report.get("cache_reset") or {}
     split_cache_reset = cache_reset.get("split") or {}
+    cache_reset_family_summary = cache_reset.get("family_summary") or {}
+    cache_reset_maintained_family_summary = cache_reset.get("maintained_family_summary") or {}
     lines.append("")
     lines.append("cache-reset transitions:")
     split_new_rows_label = "new-after-post-reset-snapshot"
@@ -1843,9 +1956,42 @@ def render_human_report(report: dict[str, Any]) -> str:
                 f"  command-context diff paths: {', '.join(command_context_diff_paths)}"
             )
         if run.get("semantic_command_context_normalizes_canonical_diff"):
+            lines.append(f"  {semantic_command_context_note(command_context_diff_paths, reset=True)}")
+
+    for family_name, label in (
+        ("reset_order", "maintained cache-reset order families"),
+        ("reset_typed_plan_signature", "maintained cache-reset typed-plan-signature families"),
+    ):
+        entries = (cache_reset_maintained_family_summary.get(family_name) or {}).get("families") or []
+        if entries:
             lines.append(
-                "  semantic command-context matches once PATH is reduced to command-resolution shape, so the reset-time PATH delta still looks like host-environment noise."
+                f"{label}: "
+                + "; ".join(
+                    f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {entry.get('value_preview') or '<none>'}"
+                    for entry in entries
+                )
             )
+    lines.append(
+        f"cache-reset exact maintained order match present: {'yes' if cache_reset_family_summary.get('split_reset_order_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"cache-reset exact maintained typed-plan-signature match present: {'yes' if cache_reset_family_summary.get('split_reset_typed_plan_signature_matches_any_maintained_run') else 'no'}"
+    )
+    if (
+        cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
+        and not cache_reset_family_summary.get("split_reset_typed_plan_signature_matches_any_maintained_run")
+    ):
+        lines.append(
+            "cache-reset family note: the split reset order now matches a maintained reset family, but the split reset typed-plan signature is still its own family."
+        )
+    elif not cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run"):
+        lines.append(
+            "cache-reset family note: the split reset order is currently its own family, not an exact match for any maintained reset run."
+        )
+    if not cache_reset_family_summary.get("split_reset_typed_plan_signature_matches_any_maintained_run"):
+        lines.append(
+            "cache-reset family note: the split reset typed-plan signature is currently its own family, not an exact match for any maintained reset run."
+        )
 
     best = report["best_matches"]
     exact = report.get("exact_matches") or {}
@@ -1856,6 +2002,7 @@ def render_human_report(report: dict[str, Any]) -> str:
     typed_plan = best.get("typed_plan_signature") or {}
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
+    semantic_command_context = family.get("semantic_command_context") or {}
     lines.append("")
     for family_name, label in (
         ("order", "maintained final-order families"),
@@ -1887,6 +2034,9 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best post-query vector-index-semantics match: {(best.get('post_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('post_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('post_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('post_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('post_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('post_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
     )
     lines.append(
+        f"best semantic qmd command-context match: {(best.get('semantic_command_context') or {}).get('run_label', '<none>')} ({(best.get('semantic_command_context') or {}).get('relation', '<none>')}; diff-paths={(best.get('semantic_command_context') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('semantic_command_context') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('semantic_command_context') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('semantic_command_context') or {}).get('typed_plan_signature_family_id', '<none>')})"
+    )
+    lines.append(
         f"exact order match present: {'yes' if exact.get('order') else 'no'}"
     )
     lines.append(
@@ -1900,6 +2050,9 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"exact post-query vector-index-semantics match present: {'yes' if exact.get('post_vector_index_semantics') else 'no'}"
+    )
+    lines.append(
+        f"exact semantic qmd command-context match present: {'yes' if exact.get('semantic_command_context') else 'no'}"
     )
 
     if not family.get("split_order_matches_any_maintained_run"):
@@ -1923,6 +2076,11 @@ def render_human_report(report: dict[str, Any]) -> str:
         relation_label = next(iter(post_vector_semantics.get("relation_groups") or {}), "<none>")
         lines.append(
             f"vector-index family note: every maintained run has the same post-query vector-index semantics relation to split ({relation_label}), so this evidence does not currently distinguish maintained families."
+        )
+    if semantic_command_context.get("all_runs_share_same_relation") and semantic_command_context.get("all_runs_share_same_diff_paths"):
+        relation_label = next(iter(semantic_command_context.get("relation_groups") or {}), "<none>")
+        lines.append(
+            f"semantic command-context family note: every maintained run has the same semantic qmd command-context relation to split ({relation_label}), so command-context evidence is no longer partitioning maintained families on this comparison."
         )
 
     pre_vector_families = pre_vector_semantics.get("diff_path_families") or []
