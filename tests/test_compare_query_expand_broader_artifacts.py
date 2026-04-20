@@ -272,6 +272,25 @@ class TypedPlanComponentExtractionTests(unittest.TestCase):
             "vec: definition of retrieval in data processing",
         )
 
+    def test_third_non_hyde_query_pulls_the_third_non_hyde_step(self) -> None:
+        run_report = {
+            "typed_plan_rows": [
+                {
+                    "query_plan": [
+                        "hyde: Retrieval work benefits from durable implementation notes.",
+                        "lex: definition of retrieval",
+                        "vec: definition of retrieval in data processing",
+                        "lex: importance of retrieval",
+                    ]
+                }
+            ]
+        }
+
+        self.assertEqual(
+            MODULE.typed_plan_third_non_hyde_query_from_run(run_report),
+            "lex: importance of retrieval",
+        )
+
 
 class SnapshotTypedPlanRowsTests(unittest.TestCase):
     def test_uses_result_summary_when_split_row_is_already_enriched(self) -> None:
@@ -725,6 +744,118 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("exact typed-plan second non-hyde-query match present: no", rendered)
         self.assertIn(
             "family note: the split bundle first non-hyde typed query now matches a maintained family, but the second non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #2.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_third_query_residual_when_first_two_queries_match(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "typed_plan_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#3: vec: importance of retrieval and research != lex: importance of retrieval",
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "none",
+                },
+                "typed_plan_third_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: importance of retrieval and research != lex: importance of retrieval",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_hyde_text_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "typed_plan_non_hyde_query": {"families": []},
+                "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
+                "typed_plan_third_non_hyde_query": {"families": []},
+                "typed_plan_hyde_text": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("best typed-plan second non-hyde-query match: run-2 (none)", rendered)
+        self.assertIn(
+            "best typed-plan third non-hyde-query match: run-2 (#1: vec: importance of retrieval and research != lex: importance of retrieval)",
+            rendered,
+        )
+        self.assertIn("exact typed-plan third non-hyde-query match present: no", rendered)
+        self.assertIn(
+            "family note: the split bundle second non-hyde typed query now matches a maintained family, but the third non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #3.",
             rendered,
         )
 
