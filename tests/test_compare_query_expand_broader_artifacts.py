@@ -254,6 +254,24 @@ class TypedPlanComponentExtractionTests(unittest.TestCase):
             "lex: definition of retrieval",
         )
 
+    def test_second_non_hyde_query_pulls_the_second_non_hyde_step(self) -> None:
+        run_report = {
+            "typed_plan_rows": [
+                {
+                    "query_plan": [
+                        "hyde: Retrieval work benefits from durable implementation notes.",
+                        "lex: definition of retrieval",
+                        "vec: definition of retrieval in data processing",
+                    ]
+                }
+            ]
+        }
+
+        self.assertEqual(
+            MODULE.typed_plan_second_non_hyde_query_from_run(run_report),
+            "vec: definition of retrieval in data processing",
+        )
+
 
 class SnapshotTypedPlanRowsTests(unittest.TestCase):
     def test_uses_result_summary_when_split_row_is_already_enriched(self) -> None:
@@ -547,6 +565,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "reset_typed_plan_signature": {"families": []},
                     "reset_typed_plan_non_hyde_query": {"families": []},
                     "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
                     "reset_typed_plan_hyde_text": {"families": []},
                 },
                 "family_summary": {
@@ -554,6 +573,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "split_reset_typed_plan_signature_matches_any_maintained_run": False,
                     "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
                     "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
                     "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
                 },
             },
@@ -562,6 +582,7 @@ class RenderHumanReportTests(unittest.TestCase):
                 "split_expansion_signature_matches_any_maintained_run": True,
                 "split_typed_plan_signature_matches_any_maintained_run": True,
                 "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
                 "pre_vector_index_semantics": {},
                 "post_vector_index_semantics": {},
                 "semantic_command_context": {},
@@ -571,6 +592,7 @@ class RenderHumanReportTests(unittest.TestCase):
                 "expansion_signature": {"families": []},
                 "typed_plan_signature": {"families": []},
                 "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
             },
         }
 
@@ -581,6 +603,7 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("cache-reset exact maintained typed-plan-signature match present: no", rendered)
         self.assertIn("cache-reset exact maintained typed-plan non-hyde-query match present: no", rendered)
         self.assertIn("cache-reset exact maintained typed-plan first non-hyde-query match present: no", rendered)
+        self.assertIn("cache-reset exact maintained typed-plan second non-hyde-query match present: no", rendered)
         self.assertIn("cache-reset exact maintained typed-plan hyde-text match present: no", rendered)
         self.assertIn(
             "cache-reset family note: the split reset order now matches a maintained reset family, but the split reset typed-plan signature is still its own family.",
@@ -646,12 +669,18 @@ class RenderHumanReportTests(unittest.TestCase):
                         "run_label": "run-2",
                         "first_divergence": "#2: vec: definition of retrieval in data processing != lex: importance of retrieval",
                     }
+                    ,
+                    "reset_typed_plan_second_non_hyde_query": {
+                        "run_label": "run-2",
+                        "first_divergence": "#1: vec: definition of retrieval in data processing != lex: importance of retrieval",
+                    }
                 },
                 "maintained_family_summary": {
                     "reset_order": {"families": []},
                     "reset_typed_plan_signature": {"families": []},
                     "reset_typed_plan_non_hyde_query": {"families": []},
                     "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
                     "reset_typed_plan_hyde_text": {"families": []},
                 },
                 "family_summary": {
@@ -659,6 +688,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "split_reset_typed_plan_signature_matches_any_maintained_run": False,
                     "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
                     "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
                     "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
                 },
             },
@@ -668,6 +698,7 @@ class RenderHumanReportTests(unittest.TestCase):
                 "split_typed_plan_signature_matches_any_maintained_run": False,
                 "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
                 "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
                 "split_typed_plan_hyde_text_matches_any_maintained_run": False,
                 "pre_vector_index_semantics": {},
                 "post_vector_index_semantics": {},
@@ -679,6 +710,7 @@ class RenderHumanReportTests(unittest.TestCase):
                 "typed_plan_signature": {"families": []},
                 "typed_plan_non_hyde_query": {"families": []},
                 "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
                 "typed_plan_hyde_text": {"families": []},
             },
         }
@@ -686,10 +718,13 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn("best cache-reset typed-plan non-hyde-query match: run-2 (#2: vec: definition of retrieval in data processing != lex: importance of retrieval)", rendered)
+        self.assertIn("best cache-reset typed-plan second non-hyde-query match: run-2 (#1: vec: definition of retrieval in data processing != lex: importance of retrieval)", rendered)
         self.assertIn("best typed-plan non-hyde-query match: run-1 (#2: vec: definition of retrieval and its importance != vec: definition of retrieval in data processing)", rendered)
+        self.assertIn("best typed-plan second non-hyde-query match: <none> (<none>)", rendered)
         self.assertIn("exact typed-plan first non-hyde-query match present: yes", rendered)
+        self.assertIn("exact typed-plan second non-hyde-query match present: no", rendered)
         self.assertIn(
-            "family note: the split bundle first non-hyde typed query now matches a maintained family, so the remaining residual starts later in the non-hyde typed-plan sequence.",
+            "family note: the split bundle first non-hyde typed query now matches a maintained family, but the second non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #2.",
             rendered,
         )
 
