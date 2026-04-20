@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import re
 import sys
@@ -751,6 +752,93 @@ def relation(left: Any, right: Any) -> str:
     return "same" if left == right else "different"
 
 
+def canonicalize_filesystem_path(path_text: str) -> str:
+    path = pathlib.Path(path_text)
+    try:
+        if path.exists():
+            return str(path.resolve())
+    except OSError:
+        pass
+    return str(path)
+
+
+def summarize_runtime_path_resolution(
+    snapshot: Snapshot,
+    path_value: str,
+    command_binary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    raw_path_entries = [entry for entry in path_value.split(os.pathsep) if entry]
+
+    program = None
+    resolved_path = None
+    if isinstance(command_binary, dict):
+        raw_program = command_binary.get("program")
+        if isinstance(raw_program, str) and raw_program:
+            program = pathlib.Path(raw_program).name
+        for key in ("canonical_path", "resolved_path", "requested_path"):
+            candidate = command_binary.get(key)
+            if isinstance(candidate, str) and candidate:
+                resolved_path = snapshot.canonicalize_text(canonicalize_filesystem_path(candidate))
+                break
+
+    resolved_command_dir = None
+    if resolved_path is not None:
+        resolved_command_dir = snapshot.canonicalize_text(str(pathlib.Path(resolved_path).parent))
+
+    candidate_entries: list[dict[str, Any]] = []
+    if program:
+        for raw_index, raw_entry in enumerate(raw_path_entries):
+            entry_path = pathlib.Path(raw_entry)
+            candidate_path = entry_path / program
+            if not candidate_path.exists() or not candidate_path.is_file():
+                continue
+
+            candidate_entries.append(
+                {
+                    "raw_index": raw_index,
+                    "canonical_dir": snapshot.canonicalize_text(
+                        canonicalize_filesystem_path(raw_entry)
+                    ),
+                    "canonical_path": snapshot.canonicalize_text(
+                        canonicalize_filesystem_path(str(candidate_path))
+                    ),
+                }
+            )
+
+    resolved_candidate_rank = None
+    if resolved_path is not None:
+        for rank, entry in enumerate(candidate_entries):
+            if entry.get("canonical_path") == resolved_path:
+                resolved_candidate_rank = rank
+                break
+
+    shadow_candidate_dirs_before_resolved = []
+    if resolved_candidate_rank is None:
+        shadow_candidate_dirs_before_resolved = [
+            str(entry.get("canonical_dir"))
+            for entry in candidate_entries
+            if entry.get("canonical_dir")
+        ]
+    else:
+        shadow_candidate_dirs_before_resolved = [
+            str(entry.get("canonical_dir"))
+            for entry in candidate_entries[:resolved_candidate_rank]
+            if entry.get("canonical_dir")
+        ]
+
+    return {
+        "program": program,
+        "resolved_path": resolved_path,
+        "resolved_command_dir": resolved_command_dir,
+        "candidate_count": len(candidate_entries),
+        "resolved_candidate_present": resolved_candidate_rank is not None,
+        "resolved_candidate_rank": resolved_candidate_rank,
+        "first_candidate_matches_resolved_path": resolved_candidate_rank == 0,
+        "shadow_candidate_count_before_resolved": len(shadow_candidate_dirs_before_resolved),
+        "shadow_candidate_dirs_before_resolved": shadow_candidate_dirs_before_resolved,
+    }
+
+
 def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None) -> dict[str, Any]:
     if not isinstance(record, dict):
         return {}
@@ -797,6 +885,27 @@ def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None)
         }
         if normalized_qmd_env:
             normalized["qmd_env"] = normalized_qmd_env
+
+    return normalized
+
+
+def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) -> dict[str, Any]:
+    normalized = canonical_command_context(snapshot, record)
+    runtime_env = normalized.get("runtime_env")
+    command_binary = normalized.get("command_binary")
+    if not isinstance(runtime_env, dict):
+        return normalized
+
+    path_value = runtime_env.pop("PATH", None)
+    if isinstance(path_value, str) and path_value:
+        runtime_env["PATH_resolution"] = summarize_runtime_path_resolution(
+            snapshot,
+            path_value,
+            command_binary if isinstance(command_binary, dict) else None,
+        )
+
+    if not runtime_env:
+        normalized.pop("runtime_env", None)
 
     return normalized
 
@@ -1205,6 +1314,8 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
     post_vector_semantics_available = run_post_vector_index_semantics is not None and split_post_vector_index_semantics is not None
     run_command_context = canonical_command_context(run.post_snapshot, run.record)
     split_command_context = canonical_command_context(split.post_snapshot, split.qmd_command)
+    run_semantic_command_context = semantic_command_context(run.post_snapshot, run.record)
+    split_semantic_command_context = semantic_command_context(split.post_snapshot, split.qmd_command)
     pre_vector_index_table_relations = summarize_named_table_relations(
         run.pre_snapshot,
         split.pre_snapshot,
@@ -1277,6 +1388,12 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "canonical_post_models_relation": relation(run.post_snapshot.canonical_models_summary(), split.post_snapshot.canonical_models_summary()),
         "canonical_command_context_relation": relation(run_command_context, split_command_context),
         "canonical_command_context_diff_paths": differing_value_paths(run_command_context, split_command_context),
+        "semantic_command_context_relation": relation(run_semantic_command_context, split_semantic_command_context),
+        "semantic_command_context_diff_paths": differing_value_paths(run_semantic_command_context, split_semantic_command_context),
+        "semantic_command_context_normalizes_canonical_diff": bool(
+            relation(run_command_context, split_command_context) == "different"
+            and relation(run_semantic_command_context, split_semantic_command_context) == "same"
+        ),
         "canonical_pre_store_collections_relation": relation(run.pre_snapshot.canonical_store_collections_rows(), split.pre_snapshot.canonical_store_collections_rows()),
         "canonical_post_store_collections_relation": relation(run.post_snapshot.canonical_store_collections_rows(), split.post_snapshot.canonical_store_collections_rows()),
         "canonical_post_store_config_relation": relation(run.post_snapshot.canonical_store_config_rows(), split.post_snapshot.canonical_store_config_rows()),
@@ -1400,6 +1517,9 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     split_cache_reset["canonical_command_context_digest"] = digest_value(
         canonical_command_context(split.reset_post_snapshot or split.post_snapshot, split.reset_qmd_command)
     )
+    split_cache_reset["semantic_command_context_digest"] = digest_value(
+        semantic_command_context(split.reset_post_snapshot or split.post_snapshot, split.reset_qmd_command)
+    )
     maintained_cache_reset_runs = [
         summarize_cache_reset_transition(
             label=run.run_label,
@@ -1419,6 +1539,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     ):
         run_reset_command_context = canonical_command_context(run.reset_post_snapshot, run.reset_record)
         split_reset_command_context = canonical_command_context(split.reset_post_snapshot or split.post_snapshot, split.reset_qmd_command)
+        run_reset_semantic_command_context = semantic_command_context(run.reset_post_snapshot, run.reset_record)
+        split_reset_semantic_command_context = semantic_command_context(split.reset_post_snapshot or split.post_snapshot, split.reset_qmd_command)
         summary["canonical_command_context_relation"] = relation(
             run_reset_command_context,
             split_reset_command_context,
@@ -1426,6 +1548,18 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         summary["canonical_command_context_diff_paths"] = differing_value_paths(
             run_reset_command_context,
             split_reset_command_context,
+        )
+        summary["semantic_command_context_relation"] = relation(
+            run_reset_semantic_command_context,
+            split_reset_semantic_command_context,
+        )
+        summary["semantic_command_context_diff_paths"] = differing_value_paths(
+            run_reset_semantic_command_context,
+            split_reset_semantic_command_context,
+        )
+        summary["semantic_command_context_normalizes_canonical_diff"] = bool(
+            summary["canonical_command_context_relation"] == "different"
+            and summary["semantic_command_context_relation"] == "same"
         )
 
     run_reports = [summarize_run_against_split(run, split) for run in maintained_runs]
@@ -1510,6 +1644,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "canonical_pre_models_digest": digest_value(split.pre_snapshot.canonical_models_summary()),
             "canonical_post_models_digest": digest_value(split.post_snapshot.canonical_models_summary()),
             "canonical_command_context_digest": digest_value(canonical_command_context(split.post_snapshot, split.qmd_command)),
+            "semantic_command_context_digest": digest_value(semantic_command_context(split.post_snapshot, split.qmd_command)),
             "canonical_pre_parsed_config_digest": digest_value(split.pre_snapshot.canonical_parsed_config()),
             "canonical_post_parsed_config_digest": digest_value(split.post_snapshot.canonical_parsed_config()),
             "canonical_pre_store_collections_digest": digest_value(split.pre_snapshot.canonical_store_collections_rows()),
@@ -1570,6 +1705,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split canonical pre/post manifest-content digests: {split['canonical_pre_manifest_content_digest']} / {split['canonical_post_manifest_content_digest']}",
         f"split canonical pre/post models digests: {split['canonical_pre_models_digest']} / {split['canonical_post_models_digest']}",
         f"split canonical qmd command-context digest: {split['canonical_command_context_digest']}",
+        f"split semantic qmd command-context digest: {split['semantic_command_context_digest']}",
         f"split canonical pre/post parsed config digests: {split['canonical_pre_parsed_config_digest']} / {split['canonical_post_parsed_config_digest']}",
         f"split canonical pre/post store_collections digests: {split['canonical_pre_store_collections_digest']} / {split['canonical_post_store_collections_digest']}",
     ]
@@ -1588,7 +1724,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         typed_hash_prefix = (typed_hash or "")[:12] or "<none>"
         typed_plan = run.get("typed_plan_comparison") or {}
         lines.append(
-            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-workspace={run['canonical_pre_workspace_relation']}; post-workspace={run['canonical_post_workspace_relation']}; pre-paths={run['canonical_pre_paths_relation']}; post-paths={run['canonical_post_paths_relation']}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; command-context={run['canonical_command_context_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
+            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-workspace={run['canonical_pre_workspace_relation']}; post-workspace={run['canonical_post_workspace_relation']}; pre-paths={run['canonical_pre_paths_relation']}; post-paths={run['canonical_post_paths_relation']}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; command-context={run['canonical_command_context_relation']}; semantic-command-context={run['semantic_command_context_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
         )
 
         pre_manifest_content_diff_paths = run.get("canonical_pre_manifest_content_diff_paths") or []
@@ -1659,6 +1795,10 @@ def render_human_report(report: dict[str, Any]) -> str:
             lines.append(
                 f"  command-context diff paths: {', '.join(command_context_diff_paths)}"
             )
+        if run.get("semantic_command_context_normalizes_canonical_diff"):
+            lines.append(
+                "  semantic command-context matches once PATH is reduced to command-resolution shape, so the remaining raw PATH delta looks host-environment noise rather than a qmd behavior split."
+            )
 
     cache_reset = report.get("cache_reset") or {}
     split_cache_reset = cache_reset.get("split") or {}
@@ -1668,7 +1808,7 @@ def render_human_report(report: dict[str, Any]) -> str:
     if split_cache_reset.get("post_reset_snapshot_includes_qmd_replay_rows"):
         split_new_rows_label += "(includes-qmd-replay-rows)"
     lines.append(
-        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; command-context-digest={split_cache_reset.get('canonical_command_context_digest', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
+        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; command-context-digest={split_cache_reset.get('canonical_command_context_digest', '<none>')}; semantic-command-context-digest={split_cache_reset.get('semantic_command_context_digest', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
     )
     split_cache_reset_typed = split_cache_reset.get("typed_plan_comparison") or {}
     split_cache_reset_hyde = split_cache_reset_typed.get("hyde_query_previews") or {}
@@ -1685,7 +1825,7 @@ def render_human_report(report: dict[str, Any]) -> str:
     for run in cache_reset.get("maintained_runs") or []:
         typed_plan = run.get("typed_plan_comparison") or {}
         lines.append(
-            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
+            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
         )
         manifest_content_diff_paths = run.get("canonical_manifest_content_diff_paths") or []
         if manifest_content_diff_paths:
@@ -1701,6 +1841,10 @@ def render_human_report(report: dict[str, Any]) -> str:
         if command_context_diff_paths:
             lines.append(
                 f"  command-context diff paths: {', '.join(command_context_diff_paths)}"
+            )
+        if run.get("semantic_command_context_normalizes_canonical_diff"):
+            lines.append(
+                "  semantic command-context matches once PATH is reduced to command-resolution shape, so the reset-time PATH delta still looks like host-environment noise."
             )
 
     best = report["best_matches"]
