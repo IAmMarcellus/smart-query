@@ -2,6 +2,14 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-04-21 10:05 UTC):
+  - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route and made no runtime change.
+  - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; all passed, with the Python suite still at `39` tests.
+  - Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260421T072700Z-1983919 target/probe-artifacts/query-expand-side-by-side/1776752084413339852-1847086 --json --write-json target/probe-artifacts/query-expand-broader/20260421T1005Z-maintained-vs-split-report.json`; it passed.
+  - Fresh compare result: replay-source alignment is now checked and no longer hand-wavy. The aligned pair exactly matches `query_document_source = qmd-state-typed-plan`, but broader maintained-family parity is still open, default still first reopens at query `#1`, and cache-reset still first reopens at same-step query `#2` after overlap at reset queries `#1`, `#3`, and `#4`.
+  - Focused result: the broader maintained-corpus standalone `expand:` lane is still open, and the surviving lead is now the uncaptured request/bootstrap or `llm_cache` input behind post-selection typed-query generation rather than replay-source choice.
+  - Benchmark note: no slice-specific benchmark exists for this follow-through, so this pass stayed on focused compare/report verification and state/log documentation only.
+
 - Testing/review follow-up (2026-04-21 06:11 UTC):
   - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, fixed one contained compare-reporting blocker, and made no runtime change.
   - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, `cargo test -q -p smart-query-cli --test qmd_side_by_side command_capture_artifact_records_invocation_context -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side capture_command_binary_summary_records_launcher_targets -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_models_path_records_symlink_target_entries -- --exact`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; all passed, with the Python suite now at `39` tests after fixing `render_human_report()` to read `cache_reset["maintained_runs"]` instead of raising `NameError: cache_reset_runs is not defined`.
