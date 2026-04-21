@@ -168,6 +168,16 @@ def read_revealed_hyde_text_from_capture_dir(capture_dir: pathlib.Path) -> str |
     return revealed_hyde_text_from_prelude(prelude)
 
 
+def replay_query_source_from_record(record: dict[str, Any] | None) -> str | None:
+    if not isinstance(record, dict):
+        return None
+    for key in ("query_document_source", "replay_query_source"):
+        value = record.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
 def preview_text(text: str | None, limit: int = 160) -> str | None:
     if text is None:
         return None
@@ -732,7 +742,7 @@ def load_split_snapshot(summary_path: pathlib.Path, *, label: str, phase: str) -
 
 
 class MaintainedRun:
-    def __init__(self, record: dict[str, Any], pre_snapshot: Snapshot, post_snapshot: Snapshot, reset_record: dict[str, Any] | None = None, reset_pre_snapshot: Snapshot | None = None, reset_post_snapshot: Snapshot | None = None, revealed_typed_query_steps: list[str] | None = None, reset_revealed_typed_query_steps: list[str] | None = None, revealed_hyde_text: str | None = None, reset_revealed_hyde_text: str | None = None):
+    def __init__(self, record: dict[str, Any], pre_snapshot: Snapshot, post_snapshot: Snapshot, reset_record: dict[str, Any] | None = None, reset_pre_snapshot: Snapshot | None = None, reset_post_snapshot: Snapshot | None = None, revealed_typed_query_steps: list[str] | None = None, reset_revealed_typed_query_steps: list[str] | None = None, revealed_hyde_text: str | None = None, reset_revealed_hyde_text: str | None = None, query_document_source: str | None = None, replay_record: dict[str, Any] | None = None):
         self.record = record
         self.run_label = str(record["run_label"])
         self.pre_snapshot = pre_snapshot
@@ -744,6 +754,8 @@ class MaintainedRun:
         self.reset_revealed_typed_query_steps = reset_revealed_typed_query_steps or []
         self.revealed_hyde_text = revealed_hyde_text
         self.reset_revealed_hyde_text = reset_revealed_hyde_text
+        self.query_document_source = query_document_source
+        self.replay_record = replay_record
 
 
 class SplitBundle:
@@ -761,12 +773,15 @@ class SplitBundle:
 def load_maintained_runs(report_dir: pathlib.Path) -> list[MaintainedRun]:
     records_by_label: dict[str, dict[str, Any]] = {}
     reset_records_by_label: dict[str, dict[str, Any]] = {}
+    replay_records_by_label: dict[str, dict[str, Any]] = {}
     for line in (report_dir / "probe-results.jsonl").read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
         if record.get("tool") == "qmd-default":
             records_by_label[str(record["run_label"])] = record
         elif record.get("tool") == "qmd-llm-cache-reset-rerun" and record.get("mode") == "default":
             reset_records_by_label[str(record["run_label"])] = record
+        elif record.get("tool") == "qmd-revealed-replay" and record.get("mode") == "default":
+            replay_records_by_label[str(record["run_label"])] = record
 
     runs: list[MaintainedRun] = []
     for run_label, record in sorted(records_by_label.items()):
@@ -786,6 +801,8 @@ def load_maintained_runs(report_dir: pathlib.Path) -> list[MaintainedRun]:
                 reset_revealed_typed_query_steps=read_revealed_typed_query_steps_from_capture_dir(report_dir / "qmd-llm-cache-reset-rerun" / "default" / run_label),
                 revealed_hyde_text=read_revealed_hyde_text_from_capture_dir(report_dir / "qmd-default" / "default" / run_label),
                 reset_revealed_hyde_text=read_revealed_hyde_text_from_capture_dir(report_dir / "qmd-llm-cache-reset-rerun" / "default" / run_label),
+                query_document_source=replay_query_source_from_record(replay_records_by_label.get(run_label)),
+                replay_record=replay_records_by_label.get(run_label),
             )
         )
     return runs
@@ -1012,11 +1029,28 @@ def differing_value_paths(left: Any, right: Any, prefix: str = "") -> list[str]:
     return [prefix or "<root>"]
 
 
-def differing_paths(left: list[dict[str, Any]], right: list[dict[str, Any]]) -> list[str]:
-    left_by_path = {str(entry.get("path") or ""): entry for entry in left}
-    right_by_path = {str(entry.get("path") or ""): entry for entry in right}
+def entry_path_key(entry: Any) -> str:
+    if isinstance(entry, dict):
+        return str(entry.get("path") or "")
+    if isinstance(entry, str):
+        return entry
+    return canonical_json(entry)
+
+
+def differing_paths(left: list[Any], right: list[Any]) -> list[str]:
+    left_by_path = {entry_path_key(entry): entry for entry in left}
+    right_by_path = {entry_path_key(entry): entry for entry in right}
     paths = sorted(set(left_by_path) | set(right_by_path))
     return [path for path in paths if left_by_path.get(path) != right_by_path.get(path)]
+
+
+def models_entry_diff_paths(left: dict[str, Any] | None, right: dict[str, Any] | None) -> list[str]:
+    left_entries = left.get("entries") if isinstance(left, dict) else []
+    right_entries = right.get("entries") if isinstance(right, dict) else []
+    return differing_paths(
+        left_entries if isinstance(left_entries, list) else [],
+        right_entries if isinstance(right_entries, list) else [],
+    )
 
 
 def digest_text_if_present(text: str | None) -> str | None:
@@ -1596,8 +1630,60 @@ def revealed_hyde_text_from_run(run_report: dict[str, Any]) -> str | None:
     return None
 
 
+def query_document_text_from_run(run_report: dict[str, Any]) -> str | None:
+    value = run_report.get("query_document_text")
+    if isinstance(value, str) and value.strip():
+        return value
+    replay_query = run_report.get("replay_query")
+    if isinstance(replay_query, str) and replay_query.strip():
+        return replay_query
+    return None
+
+
+def query_document_signature_from_run(run_report: dict[str, Any]) -> list[str]:
+    signature = run_report.get("query_document_signature")
+    if isinstance(signature, list):
+        normalized = [str(value).strip() for value in signature if str(value).strip()]
+        if normalized:
+            return normalized
+    text = query_document_text_from_run(run_report)
+    if not text:
+        return []
+    return normalize_expansion_signature(text.splitlines())
+
+
+def query_document_nth_query_from_run(run_report: dict[str, Any], position: int) -> str | None:
+    if position <= 0:
+        return None
+    query_document_signature = query_document_signature_from_run(run_report)
+    index = position - 1
+    return query_document_signature[index] if len(query_document_signature) > index else None
+
+
+def query_document_first_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return query_document_nth_query_from_run(run_report, 1)
+
+
+def query_document_second_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return query_document_nth_query_from_run(run_report, 2)
+
+
+def query_document_third_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return query_document_nth_query_from_run(run_report, 3)
+
+
+def query_document_fourth_query_from_run(run_report: dict[str, Any]) -> str | None:
+    return query_document_nth_query_from_run(run_report, 4)
+
+
+def query_document_run_report(run: MaintainedRun) -> dict[str, Any]:
+    return run.replay_record or run.record
+
+
 def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[str, Any]:
     split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
+    split_query_document_source = replay_query_source_from_record(split.summary) or replay_query_source_from_record(split.qmd_command)
+    split_query_document_signature = query_document_signature_from_run(split.summary)
     split_revealed_typed_query = [
         line.strip()
         for line in str(split.summary.get("revealed_typed_query") or "").splitlines()
@@ -1663,6 +1749,8 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         split.post_snapshot,
         table_names=("content_vectors",),
     )["content_vectors"]
+    run_query_document_report = query_document_run_report(run)
+
     return {
         "run_label": run.run_label,
         "order": run_order,
@@ -1711,6 +1799,8 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "canonical_post_paths_relation": relation(run.post_snapshot.canonical_paths_summary(), split.post_snapshot.canonical_paths_summary()),
         "canonical_pre_models_relation": relation(run.pre_snapshot.canonical_models_summary(), split.pre_snapshot.canonical_models_summary()),
         "canonical_post_models_relation": relation(run.post_snapshot.canonical_models_summary(), split.post_snapshot.canonical_models_summary()),
+        "canonical_pre_models_diff_paths": models_entry_diff_paths(run.pre_snapshot.canonical_models_summary(), split.pre_snapshot.canonical_models_summary()),
+        "canonical_post_models_diff_paths": models_entry_diff_paths(run.post_snapshot.canonical_models_summary(), split.post_snapshot.canonical_models_summary()),
         "canonical_command_context_relation": relation(run_command_context, split_command_context),
         "canonical_command_context_diff_paths": differing_value_paths(run_command_context, split_command_context),
         "semantic_command_context_relation": relation(run_semantic_command_context, split_semantic_command_context),
@@ -1725,6 +1815,13 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "store_config_hash_match": run.post_snapshot.summary.get("store_config_hash_match"),
         "typed_plan_rows": run_typed_rows,
         "typed_plan_hashes": [row.get("hash") for row in run_typed_rows],
+        "query_document_source": run.query_document_source,
+        "query_document_source_relation": relation(run.query_document_source, split_query_document_source),
+        "query_document_signature": query_document_signature_from_run(run_query_document_report),
+        "query_document_signature_first_divergence": first_divergence(
+            query_document_signature_from_run(run_query_document_report),
+            split_query_document_signature,
+        ),
         "revealed_typed_query": run.revealed_typed_query_steps,
         "revealed_hyde_text": run.revealed_hyde_text,
         "revealed_typed_query_signature": normalize_expansion_signature(run.revealed_typed_query_steps),
@@ -1916,6 +2013,10 @@ def summarize_cache_reset_transition(*, label: str, default_order: list[str], re
             reset_post_snapshot.canonical_qmd_home_manifest_content() if reset_post_snapshot else [],
         ),
         "canonical_models_relation": relation(
+            default_snapshot.canonical_models_summary() if default_snapshot else None,
+            reset_post_snapshot.canonical_models_summary() if reset_post_snapshot else None,
+        ),
+        "canonical_models_diff_paths": models_entry_diff_paths(
             default_snapshot.canonical_models_summary() if default_snapshot else None,
             reset_post_snapshot.canonical_models_summary() if reset_post_snapshot else None,
         ),
@@ -2349,6 +2450,75 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         value_getter=revealed_hyde_text_from_run,
         preview_getter=lambda value: preview_text(value) or "<none>",
     )
+    split_query_document_source = replay_query_source_from_record(split.summary) or replay_query_source_from_record(split.qmd_command)
+    split_query_document_signature = query_document_signature_from_run(split.summary)
+    split_query_document_source_family = summarize_split_value_against_maintained_families(
+        split_query_document_source,
+        run_reports,
+        family_prefix="query-document-source-family",
+        value_getter=lambda run: run.get("query_document_source"),
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_query_document_signature_family = summarize_split_value_against_maintained_families(
+        split_query_document_signature,
+        run_reports,
+        family_prefix="query-document-signature-family",
+        value_getter=query_document_signature_from_run,
+        preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+    )
+    split_query_document_first_query_family = summarize_split_value_against_maintained_families(
+        query_document_first_query_from_run(split.summary),
+        run_reports,
+        family_prefix="query-document-first-query-family",
+        value_getter=query_document_first_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_query_document_second_query_family = summarize_split_value_against_maintained_families(
+        query_document_second_query_from_run(split.summary),
+        run_reports,
+        family_prefix="query-document-second-query-family",
+        value_getter=query_document_second_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_query_document_third_query_family = summarize_split_value_against_maintained_families(
+        query_document_third_query_from_run(split.summary),
+        run_reports,
+        family_prefix="query-document-third-query-family",
+        value_getter=query_document_third_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_query_document_fourth_query_family = summarize_split_value_against_maintained_families(
+        query_document_fourth_query_from_run(split.summary),
+        run_reports,
+        family_prefix="query-document-fourth-query-family",
+        value_getter=query_document_fourth_query_from_run,
+        preview_getter=lambda value: preview_text(value) or "<none>",
+    )
+    split_query_document_signature_best_match = summarize_split_sequence_against_maintained_runs(
+        split_query_document_signature,
+        run_reports,
+        value_getter=query_document_signature_from_run,
+    )
+    split_query_document_first_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [query_document_first_query_from_run(split.summary)] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [query_document_first_query_from_run(run)] if value is not None],
+    )
+    split_query_document_second_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [query_document_second_query_from_run(split.summary)] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [query_document_second_query_from_run(run)] if value is not None],
+    )
+    split_query_document_third_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [query_document_third_query_from_run(split.summary)] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [query_document_third_query_from_run(run)] if value is not None],
+    )
+    split_query_document_fourth_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [query_document_fourth_query_from_run(split.summary)] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [query_document_fourth_query_from_run(run)] if value is not None],
+    )
     split_revealed_hyde_text_best_match = summarize_split_text_against_maintained_runs(
         split_revealed_hyde_text,
         run_reports,
@@ -2445,6 +2615,42 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             value_getter=revealed_hyde_text_from_run,
             preview_getter=lambda value: preview_text(value) or "<none>",
         ),
+        "query_document_source": summarize_value_families(
+            run_reports,
+            family_prefix="query-document-source-family",
+            value_getter=lambda run: run.get("query_document_source"),
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "query_document_signature": summarize_value_families(
+            run_reports,
+            family_prefix="query-document-signature-family",
+            value_getter=query_document_signature_from_run,
+            preview_getter=lambda value: " | ".join(str(item) for item in value) or "<none>",
+        ),
+        "query_document_first_query": summarize_value_families(
+            run_reports,
+            family_prefix="query-document-first-query-family",
+            value_getter=query_document_first_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "query_document_second_query": summarize_value_families(
+            run_reports,
+            family_prefix="query-document-second-query-family",
+            value_getter=query_document_second_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "query_document_third_query": summarize_value_families(
+            run_reports,
+            family_prefix="query-document-third-query-family",
+            value_getter=query_document_third_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
+        "query_document_fourth_query": summarize_value_families(
+            run_reports,
+            family_prefix="query-document-fourth-query-family",
+            value_getter=query_document_fourth_query_from_run,
+            preview_getter=lambda value: preview_text(value) or "<none>",
+        ),
     }
     pre_vector_index_semantics_family = annotate_relation_family_with_maintained_families(
         summarize_relation_family(
@@ -2481,6 +2687,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order_vs_replay_first_divergence": first_divergence(split_order, split_replay_order),
             "query_count": split.summary.get("qmd_structured_query_count"),
             "expansion_signature": split_signature,
+            "query_document_source": split_query_document_source,
+            "query_document_signature": split_query_document_signature,
             "revealed_typed_query": split_revealed_typed_query,
             "revealed_hyde_text": split_revealed_hyde_text,
             "revealed_typed_query_signature": normalize_expansion_signature(split_revealed_typed_query),
@@ -2516,6 +2724,11 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order": best_order_match,
             "expansion_signature": best_signature_match,
             "typed_plan_signature": best_typed_plan_match,
+            "query_document_signature": split_query_document_signature_best_match.get("best_match"),
+            "query_document_first_query": split_query_document_first_query_best_match.get("best_match"),
+            "query_document_second_query": split_query_document_second_query_best_match.get("best_match"),
+            "query_document_third_query": split_query_document_third_query_best_match.get("best_match"),
+            "query_document_fourth_query": split_query_document_fourth_query_best_match.get("best_match"),
             "revealed_first_typed_query": split_revealed_first_typed_query_best_match.get("best_match"),
             "revealed_second_typed_query": split_revealed_second_typed_query_best_match.get("best_match"),
             "revealed_third_typed_query": split_revealed_third_typed_query_best_match.get("best_match"),
@@ -2536,6 +2749,12 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order": exact_order_match,
             "expansion_signature": exact_signature_match,
             "typed_plan_signature": exact_typed_plan_match,
+            "query_document_source": split_query_document_source_family.get("exact_match_labels") or None,
+            "query_document_signature": split_query_document_signature_family.get("exact_match_labels") or None,
+            "query_document_first_query": split_query_document_first_query_family.get("exact_match_labels") or None,
+            "query_document_second_query": split_query_document_second_query_family.get("exact_match_labels") or None,
+            "query_document_third_query": split_query_document_third_query_family.get("exact_match_labels") or None,
+            "query_document_fourth_query": split_query_document_fourth_query_family.get("exact_match_labels") or None,
             "revealed_first_typed_query": split_revealed_first_typed_query_family.get("exact_match_labels") or None,
             "revealed_second_typed_query": split_revealed_second_typed_query_family.get("exact_match_labels") or None,
             "revealed_third_typed_query": split_revealed_third_typed_query_family.get("exact_match_labels") or None,
@@ -2670,6 +2889,24 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split_order_matches_any_maintained_run": exact_order_match is not None,
             "split_expansion_signature_matches_any_maintained_run": exact_signature_match is not None,
             "split_typed_plan_signature_matches_any_maintained_run": exact_typed_plan_match is not None,
+            "split_query_document_source_matches_any_maintained_run": split_query_document_source_family.get("split_matches_any_maintained_run", False),
+            "split_query_document_source_exact_match_labels": split_query_document_source_family.get("exact_match_labels"),
+            "split_query_document_source_exact_family_id": split_query_document_source_family.get("exact_family_id"),
+            "split_query_document_signature_matches_any_maintained_run": split_query_document_signature_family.get("split_matches_any_maintained_run", False),
+            "split_query_document_signature_exact_match_labels": split_query_document_signature_family.get("exact_match_labels"),
+            "split_query_document_signature_exact_family_id": split_query_document_signature_family.get("exact_family_id"),
+            "split_query_document_first_query_matches_any_maintained_run": split_query_document_first_query_family.get("split_matches_any_maintained_run", False),
+            "split_query_document_first_query_exact_match_labels": split_query_document_first_query_family.get("exact_match_labels"),
+            "split_query_document_first_query_exact_family_id": split_query_document_first_query_family.get("exact_family_id"),
+            "split_query_document_second_query_matches_any_maintained_run": split_query_document_second_query_family.get("split_matches_any_maintained_run", False),
+            "split_query_document_second_query_exact_match_labels": split_query_document_second_query_family.get("exact_match_labels"),
+            "split_query_document_second_query_exact_family_id": split_query_document_second_query_family.get("exact_family_id"),
+            "split_query_document_third_query_matches_any_maintained_run": split_query_document_third_query_family.get("split_matches_any_maintained_run", False),
+            "split_query_document_third_query_exact_match_labels": split_query_document_third_query_family.get("exact_match_labels"),
+            "split_query_document_third_query_exact_family_id": split_query_document_third_query_family.get("exact_family_id"),
+            "split_query_document_fourth_query_matches_any_maintained_run": split_query_document_fourth_query_family.get("split_matches_any_maintained_run", False),
+            "split_query_document_fourth_query_exact_match_labels": split_query_document_fourth_query_family.get("exact_match_labels"),
+            "split_query_document_fourth_query_exact_family_id": split_query_document_fourth_query_family.get("exact_family_id"),
             "split_revealed_typed_query_matches_any_maintained_run": split_revealed_typed_query_family.get("split_matches_any_maintained_run", False),
             "split_revealed_typed_query_exact_match_labels": split_revealed_typed_query_family.get("exact_match_labels"),
             "split_revealed_typed_query_exact_family_id": split_revealed_typed_query_family.get("exact_family_id"),
@@ -2986,6 +3223,8 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
         f"split query count: {split['query_count'] or '<none>'}",
         f"split expansion signature: {' | '.join(split['expansion_signature']) or '<none>'}",
+        f"split replay query source: {split.get('query_document_source') or '<none>'}",
+        f"split replay query: {' | '.join(split.get('query_document_signature') or []) or '<none>'}",
         f"split revealed typed query: {' | '.join(split.get('revealed_typed_query') or []) or '<none>'}",
         f"split revealed hyde text: {preview_text(split.get('revealed_hyde_text')) or '<none>'}",
         f"split store_config hash match: {split['store_config_hash_match'] or '<none>'}",
@@ -3014,7 +3253,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         typed_hash_prefix = (typed_hash or "")[:12] or "<none>"
         typed_plan = run.get("typed_plan_comparison") or {}
         lines.append(
-            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-workspace={run['canonical_pre_workspace_relation']}; post-workspace={run['canonical_post_workspace_relation']}; pre-paths={run['canonical_pre_paths_relation']}; post-paths={run['canonical_post_paths_relation']}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; command-context={run['canonical_command_context_relation']}; semantic-command-context={run['semantic_command_context_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
+            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; replay-query-source={run.get('query_document_source_relation', '<none>')}[{run.get('query_document_source') or '<none>'}]; replay-query-divergence={run.get('query_document_signature_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-workspace={run['canonical_pre_workspace_relation']}; post-workspace={run['canonical_post_workspace_relation']}; pre-paths={run['canonical_pre_paths_relation']}; post-paths={run['canonical_post_paths_relation']}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; command-context={run['canonical_command_context_relation']}; semantic-command-context={run['semantic_command_context_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
         )
 
         pre_manifest_content_diff_paths = run.get("canonical_pre_manifest_content_diff_paths") or []
@@ -3022,6 +3261,13 @@ def render_human_report(report: dict[str, Any]) -> str:
         if pre_manifest_content_diff_paths or post_manifest_content_diff_paths:
             lines.append(
                 f"  manifest-content diff paths: pre={', '.join(pre_manifest_content_diff_paths) or '<none>'} | post={', '.join(post_manifest_content_diff_paths) or '<none>'}"
+            )
+
+        pre_models_diff_paths = run.get("canonical_pre_models_diff_paths") or []
+        post_models_diff_paths = run.get("canonical_post_models_diff_paths") or []
+        if pre_models_diff_paths or post_models_diff_paths:
+            lines.append(
+                f"  models diff paths: pre={', '.join(pre_models_diff_paths) or '<none>'} | post={', '.join(post_models_diff_paths) or '<none>'}"
             )
 
         pre_vector_tables = run.get("pre_vector_index_table_relations") or {}
@@ -3117,6 +3363,12 @@ def render_human_report(report: dict[str, Any]) -> str:
             f"  split manifest-content diff paths: {', '.join(split_manifest_content_diff_paths)}"
         )
 
+    split_models_diff_paths = split_cache_reset.get("canonical_models_diff_paths") or []
+    if split_models_diff_paths:
+        lines.append(
+            f"  split models diff paths: {', '.join(split_models_diff_paths)}"
+        )
+
     for run in cache_reset.get("maintained_runs") or []:
         typed_plan = run.get("typed_plan_comparison") or {}
         hash_reuse = run.get("llm_cache_hash_reuse") or {}
@@ -3127,6 +3379,12 @@ def render_human_report(report: dict[str, Any]) -> str:
         if manifest_content_diff_paths:
             lines.append(
                 f"  manifest-content diff paths: {', '.join(manifest_content_diff_paths)}"
+            )
+
+        models_diff_paths = run.get("canonical_models_diff_paths") or []
+        if models_diff_paths:
+            lines.append(
+                f"  models diff paths: {', '.join(models_diff_paths)}"
             )
         hyde_previews = typed_plan.get("hyde_query_previews") or {}
         if hyde_previews.get("left") or hyde_previews.get("right"):
@@ -3304,6 +3562,11 @@ def render_human_report(report: dict[str, Any]) -> str:
     order = best.get("order") or {}
     signature = best.get("expansion_signature") or {}
     typed_plan = best.get("typed_plan_signature") or {}
+    query_document_signature = best.get("query_document_signature") or {}
+    query_document_first_query = best.get("query_document_first_query") or {}
+    query_document_second_query = best.get("query_document_second_query") or {}
+    query_document_third_query = best.get("query_document_third_query") or {}
+    query_document_fourth_query = best.get("query_document_fourth_query") or {}
     revealed_first_typed_query = best.get("revealed_first_typed_query") or {}
     revealed_second_typed_query = best.get("revealed_second_typed_query") or {}
     revealed_third_typed_query = best.get("revealed_third_typed_query") or {}
@@ -3336,6 +3599,12 @@ def render_human_report(report: dict[str, Any]) -> str:
         ("order", "maintained final-order families"),
         ("expansion_signature", "maintained expansion-signature families"),
         ("typed_plan_signature", "maintained typed-plan-signature families"),
+        ("query_document_source", "maintained replay-query-source families"),
+        ("query_document_signature", "maintained replay-query families"),
+        ("query_document_first_query", "maintained replay-query first-query families"),
+        ("query_document_second_query", "maintained replay-query second-query families"),
+        ("query_document_third_query", "maintained replay-query third-query families"),
+        ("query_document_fourth_query", "maintained replay-query fourth-query families"),
         ("typed_plan_non_hyde_query", "maintained typed-plan non-hyde-query families"),
         ("typed_plan_first_non_hyde_query", "maintained typed-plan first non-hyde-query families"),
         ("typed_plan_second_non_hyde_query", "maintained typed-plan second non-hyde-query families"),
@@ -3358,6 +3627,37 @@ def render_human_report(report: dict[str, Any]) -> str:
                     for entry in entries
                 )
             )
+    if not family.get("split_query_document_source_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle replay query source is currently its own maintained family, so maintained-versus-split conclusions should treat replay provenance as an open seam rather than assuming both bundles are already being judged from the same qmd-state or request-side path."
+        )
+    else:
+        replay_source_labels = ", ".join(family.get("split_query_document_source_exact_match_labels") or []) or "<none>"
+        replay_source_family_id = family.get("split_query_document_source_exact_family_id") or "<none>"
+        lines.append(
+            f"family note: the split bundle replay query source already matches maintained replay-source family {replay_source_family_id} [{replay_source_labels}], so replay provenance is no longer the active maintained-versus-split seam on this comparison."
+        )
+    if family.get("split_query_document_source_matches_any_maintained_run") and not family.get("split_query_document_signature_matches_any_maintained_run"):
+        if not family.get("split_query_document_first_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: replay provenance now matches maintained, but the replay query document itself is still its own family starting at query #1, so the active residual has narrowed to request/bootstrap-produced replay query text rather than source selection."
+            )
+        elif not family.get("split_query_document_second_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: replay provenance and replay query #1 now match maintained, but replay query #2 is still its own family, so the active residual has narrowed to the second request/bootstrap-produced replay query line."
+            )
+        elif not family.get("split_query_document_third_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: replay provenance and replay queries #1-#2 now match maintained, but replay query #3 is still its own family, so the active residual has narrowed to the third request/bootstrap-produced replay query line."
+            )
+        elif not family.get("split_query_document_fourth_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: replay provenance and replay queries #1-#3 now match maintained, but replay query #4 is still its own family, so the active residual has narrowed to the fourth request/bootstrap-produced replay query line."
+            )
+        else:
+            lines.append(
+                "family note: replay provenance already matches maintained, and replay query lines #1-#4 do too, so the remaining replay-query residual starts later than query #4 inside the request/bootstrap-produced replay document."
+            )
     lines.append(
         f"best order match: {order.get('run_label', '<none>')} ({order.get('order_first_divergence', '<none>')})"
     )
@@ -3366,6 +3666,21 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"best typed-plan-signature match: {typed_plan.get('run_label', '<none>')} ({typed_plan.get('typed_plan_signature_first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best replay-query match: {query_document_signature.get('run_label', '<none>')} ({query_document_signature.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best replay-query first-query match: {query_document_first_query.get('run_label', '<none>')} ({query_document_first_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best replay-query second-query match: {query_document_second_query.get('run_label', '<none>')} ({query_document_second_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best replay-query third-query match: {query_document_third_query.get('run_label', '<none>')} ({query_document_third_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best replay-query fourth-query match: {query_document_fourth_query.get('run_label', '<none>')} ({query_document_fourth_query.get('first_divergence', '<none>')})"
     )
     lines.append(
         f"best cache-reset revealed typed-query match: {reset_revealed_typed_query_best.get('run_label', '<none>')} ({reset_revealed_typed_query_best.get('first_divergence', '<none>')})"
@@ -3486,6 +3801,24 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"exact typed-plan-signature match present: {'yes' if exact.get('typed_plan_signature') else 'no'}"
+    )
+    lines.append(
+        f"exact replay query source match present: {'yes' if exact.get('query_document_source') else 'no'}"
+    )
+    lines.append(
+        f"exact replay-query match present: {'yes' if exact.get('query_document_signature') else 'no'}"
+    )
+    lines.append(
+        f"exact replay-query first-query match present: {'yes' if family.get('split_query_document_first_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact replay-query second-query match present: {'yes' if family.get('split_query_document_second_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact replay-query third-query match present: {'yes' if family.get('split_query_document_third_query_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact replay-query fourth-query match present: {'yes' if family.get('split_query_document_fourth_query_matches_any_maintained_run') else 'no'}"
     )
     lines.append(
         f"exact revealed typed-query match present: {'yes' if exact.get('revealed_typed_query') else 'no'}"

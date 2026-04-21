@@ -3,6 +3,7 @@ import json
 import pathlib
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 
 MODULE_PATH = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "compare_query_expand_broader_artifacts.py"
@@ -241,6 +242,15 @@ class SemanticCommandContextTests(unittest.TestCase):
 
 
 class CanonicalModelsSummaryTests(unittest.TestCase):
+    def test_models_entry_diff_paths_handles_legacy_string_entries(self) -> None:
+        self.assertEqual(
+            MODULE.models_entry_diff_paths(
+                {"entries": ["prompts/bootstrap.txt", {"path": "prompts/system.txt", "sha256": "aaa"}]},
+                {"entries": ["prompts/bootstrap.txt", {"path": "prompts/system.txt", "sha256": "bbb"}]},
+            ),
+            ["prompts/system.txt"],
+        )
+
     def test_canonical_models_summary_preserves_rich_entry_metadata(self) -> None:
         snapshot = MODULE.Snapshot(
             source="split",
@@ -292,6 +302,39 @@ class CanonicalModelsSummaryTests(unittest.TestCase):
                     },
                 ],
             },
+        )
+
+    def test_models_entry_diff_paths_highlights_recursive_bootstrap_prompt_files(self) -> None:
+        left = {
+            "kind": "symlink",
+            "target": "/tmp/shared-models",
+            "entries": [
+                {"path": "alpha.gguf", "kind": "file", "size": 5, "sha256": "aaa"},
+                {
+                    "path": "prompts/bootstrap.txt",
+                    "kind": "file",
+                    "size": 16,
+                    "sha256": "bbb",
+                },
+            ],
+        }
+        right = {
+            "kind": "symlink",
+            "target": "/tmp/shared-models",
+            "entries": [
+                {"path": "alpha.gguf", "kind": "file", "size": 5, "sha256": "aaa"},
+                {
+                    "path": "prompts/bootstrap.txt",
+                    "kind": "file",
+                    "size": 16,
+                    "sha256": "ccc",
+                },
+            ],
+        }
+
+        self.assertEqual(
+            MODULE.models_entry_diff_paths(left, right),
+            ["prompts/bootstrap.txt"],
         )
 
 
@@ -850,6 +893,229 @@ class TypedPlanTextSummaryTests(unittest.TestCase):
 
 
 class RenderHumanReportTests(unittest.TestCase):
+    def test_query_document_helpers_fall_back_to_split_replay_query_text(self) -> None:
+        run = {
+            "replay_query": "intent: retrieval\nlex: definition of retrieval\nvec: retrieval meaning",
+        }
+
+        self.assertEqual(
+            MODULE.query_document_signature_from_run(run),
+            [
+                "intent:retrieval",
+                "lex:definition+retrieval",
+                "vec:retrieval",
+            ],
+        )
+        self.assertEqual(MODULE.query_document_first_query_from_run(run), "intent:retrieval")
+        self.assertEqual(MODULE.query_document_second_query_from_run(run), "lex:definition+retrieval")
+        self.assertEqual(MODULE.query_document_third_query_from_run(run), "vec:retrieval")
+
+    def test_query_document_run_report_prefers_maintained_replay_record(self) -> None:
+        maintained_run = SimpleNamespace(
+            record={"query_document_text": None},
+            replay_record={"query_document_text": "lex: definition of retrieval\nvec: retrieval meaning"},
+        )
+
+        self.assertEqual(
+            MODULE.query_document_signature_from_run(MODULE.query_document_run_report(maintained_run)),
+            [
+                "lex:definition+retrieval",
+                "vec:retrieval",
+            ],
+        )
+
+    def test_render_human_report_surfaces_when_replay_source_seam_is_closed(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "intent: retrieval",
+                    "lex: definition of retrieval",
+                    "vec: retrieval meaning",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "query_document_signature": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: lex: definition of retrieval != lex: retrieval definition",
+                },
+                "query_document_first_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "none",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: lex: definition of retrieval != lex: retrieval definition",
+                },
+                "query_document_third_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: retrieval meaning != vec: retrieval semantics",
+                },
+                "query_document_fourth_query": {},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {
+                "query_document_source": ["run-1"],
+                "query_document_signature": None,
+            },
+            "cache_reset": {
+                "split": {"typed_plan_rows": []},
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {},
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": False,
+                "split_expansion_signature_matches_any_maintained_run": False,
+                "split_typed_plan_signature_matches_any_maintained_run": False,
+                "split_query_document_source_matches_any_maintained_run": True,
+                "split_query_document_source_exact_match_labels": ["run-1"],
+                "split_query_document_source_exact_family_id": "query-document-source-family-1",
+                "split_query_document_signature_matches_any_maintained_run": False,
+                "split_query_document_signature_exact_match_labels": None,
+                "split_query_document_signature_exact_family_id": None,
+                "split_query_document_first_query_matches_any_maintained_run": True,
+                "split_query_document_first_query_exact_match_labels": ["run-1"],
+                "split_query_document_first_query_exact_family_id": "query-document-first-query-family-1",
+                "split_query_document_second_query_matches_any_maintained_run": False,
+                "split_query_document_second_query_exact_match_labels": None,
+                "split_query_document_second_query_exact_family_id": None,
+                "split_query_document_third_query_matches_any_maintained_run": False,
+                "split_query_document_third_query_exact_match_labels": None,
+                "split_query_document_third_query_exact_family_id": None,
+                "split_query_document_fourth_query_matches_any_maintained_run": False,
+                "split_query_document_fourth_query_exact_match_labels": None,
+                "split_query_document_fourth_query_exact_family_id": None,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_revealed_second_typed_query_matches_any_maintained_run": False,
+                "split_revealed_third_typed_query_matches_any_maintained_run": False,
+                "split_revealed_fourth_typed_query_matches_any_maintained_run": False,
+                "split_revealed_hyde_text_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_hyde_text_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "typed_plan_non_hyde_query": {"families": []},
+                "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
+                "typed_plan_third_non_hyde_query": {"families": []},
+                "typed_plan_fourth_non_hyde_query": {"families": []},
+                "typed_plan_hyde_text": {"families": []},
+                "query_document_signature": {
+                    "families": [
+                        {
+                            "family_id": "query-document-signature-family-1",
+                            "run_labels": ["run-2"],
+                            "value_preview": "intent: retrieval | lex: retrieval definition | vec: retrieval semantics",
+                        }
+                    ]
+                },
+                "query_document_first_query": {
+                    "families": [
+                        {
+                            "family_id": "query-document-first-query-family-1",
+                            "run_labels": ["run-1"],
+                            "value_preview": "intent: retrieval",
+                        }
+                    ]
+                },
+                "query_document_second_query": {
+                    "families": [
+                        {
+                            "family_id": "query-document-second-query-family-1",
+                            "run_labels": ["run-2"],
+                            "value_preview": "lex: retrieval definition",
+                        }
+                    ]
+                },
+                "query_document_third_query": {
+                    "families": [
+                        {
+                            "family_id": "query-document-third-query-family-1",
+                            "run_labels": ["run-2"],
+                            "value_preview": "vec: retrieval semantics",
+                        }
+                    ]
+                },
+                "query_document_fourth_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+                "revealed_second_typed_query": {"families": []},
+                "revealed_third_typed_query": {"families": []},
+                "revealed_fourth_typed_query": {"families": []},
+                "revealed_hyde_text": {"families": []},
+                "query_document_source": {
+                    "families": [
+                        {
+                            "family_id": "query-document-source-family-1",
+                            "run_labels": ["run-1"],
+                            "value_preview": "qmd-state-typed-plan",
+                        }
+                    ]
+                },
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("split replay query source: qmd-state-typed-plan", rendered)
+        self.assertIn("split replay query: intent: retrieval | lex: definition of retrieval | vec: retrieval meaning", rendered)
+        self.assertIn("best replay-query match: run-2 (#2: lex: definition of retrieval != lex: retrieval definition)", rendered)
+        self.assertIn("exact replay query source match present: yes", rendered)
+        self.assertIn("exact replay-query match present: no", rendered)
+        self.assertIn(
+            "family note: the split bundle replay query source already matches maintained replay-source family query-document-source-family-1 [run-1], so replay provenance is no longer the active maintained-versus-split seam on this comparison.",
+            rendered,
+        )
+        self.assertIn(
+            "family note: replay provenance and replay query #1 now match maintained, but replay query #2 is still its own family, so the active residual has narrowed to the second request/bootstrap-produced replay query line.",
+            rendered,
+        )
+
     def test_render_human_report_surfaces_revealed_typed_query_matches(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",

@@ -2,6 +2,14 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-04-21 14:12 UTC):
+  - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, fixed one contained compare-layer evidence bug, and made no runtime change.
+  - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py` and `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; both passed, with the Python suite now at `44` tests.
+  - Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260421T072700Z-1983919 target/probe-artifacts/query-expand-side-by-side/1776752084413339852-1847086 --json --write-json target/probe-artifacts/query-expand-broader/20260421T1412Z-maintained-vs-split-report.json`; it passed.
+  - Fresh compare result: replay-source alignment remains real, and the corrected report now also shows a real replay-query mismatch instead of a maintained-side `<none>` hole. On the aligned pair, replay-query text and default typed-query text both first reopen at query `#1`, while cache-reset still first reopens at same-step query `#2` after overlap at reset queries `#1`, `#3`, and `#4`.
+  - Focused result: the broader maintained-corpus standalone `expand:` lane is still open, and this pass narrowed the honest lead further from “replay-source choice” to the uncaptured request/bootstrap or `llm_cache` input behind replay/default query `#1` and reset query `#2`.
+  - Benchmark note: no slice-specific benchmark exists for this follow-through, so this pass stayed on focused compare/report verification and state/log documentation only.
+
 - Testing/review follow-up (2026-04-21 10:05 UTC):
   - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route and made no runtime change.
   - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; all passed, with the Python suite still at `39` tests.
