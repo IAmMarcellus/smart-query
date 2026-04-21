@@ -12662,12 +12662,29 @@ fn capture_qmd_sqlite_summary(
     let mut llm_cache_row_digests = Vec::new();
     let mut llm_cache_result_digests = Vec::new();
     let mut llm_cache_result_summary_digests = Vec::new();
+    let mut llm_cache_preserved_input_digests = Vec::new();
+    let mut llm_cache_preserved_input_columns = BTreeSet::new();
     let mut llm_cache_summary_rows = Vec::new();
     for row in &llm_cache_rows {
         llm_cache_row_digests.push(sha256_hex(canonical_json_string(row).as_bytes()));
         let Some(object) = row.as_object() else {
             continue;
         };
+
+        let preserved_input_fields = llm_cache_preserved_input_fields(object);
+        let preserved_input_digest = if preserved_input_fields.is_empty() {
+            None
+        } else {
+            Some(sha256_hex(
+                canonical_json_string(&Value::Object(preserved_input_fields.clone())).as_bytes(),
+            ))
+        };
+        let preserved_input_summary =
+            summarize_llm_cache_preserved_input_fields(&preserved_input_fields);
+        if let Some(digest) = &preserved_input_digest {
+            llm_cache_preserved_input_digests.push(digest.clone());
+        }
+        llm_cache_preserved_input_columns.extend(preserved_input_fields.keys().cloned());
 
         let result = object.get("result").cloned().unwrap_or(Value::Null);
         let result_summary = summarize_llm_cache_result(&result);
@@ -12682,6 +12699,9 @@ fn capture_qmd_sqlite_summary(
                 .and_then(Value::as_str)
                 .map(|hash| hash.chars().take(12).collect::<String>()),
             "created_at": object.get("created_at").cloned().unwrap_or(Value::Null),
+            "preserved_input_columns": preserved_input_fields.keys().cloned().collect::<Vec<_>>(),
+            "preserved_input_summary": preserved_input_summary,
+            "preserved_input_digest": preserved_input_digest,
             "result": result,
             "result_summary": result_summary,
             "result_digest": result_digest,
@@ -12691,6 +12711,7 @@ fn capture_qmd_sqlite_summary(
     llm_cache_row_digests.sort();
     llm_cache_result_digests.sort();
     llm_cache_result_summary_digests.sort();
+    llm_cache_preserved_input_digests.sort();
     let vectors_vec_info_rows = query_sqlite_table_rows_with_error_capture(
         &connection,
         "vectors_vec_info",
@@ -12735,6 +12756,16 @@ fn capture_qmd_sqlite_summary(
         &mut table_row_errors,
     );
     let store_config_hash = extract_store_config_hash(&store_config_rows);
+    let llm_cache_preserved_input_columns = llm_cache_preserved_input_columns
+        .into_iter()
+        .collect::<Vec<_>>();
+    let llm_cache_preserved_input_signature = sha256_json_array(
+        &llm_cache_preserved_input_digests
+            .iter()
+            .cloned()
+            .map(Value::String)
+            .collect::<Vec<_>>(),
+    );
 
     Ok((
         json!({
@@ -12757,6 +12788,9 @@ fn capture_qmd_sqlite_summary(
                     .map(Value::String)
                     .collect::<Vec<_>>(),
             ),
+            "llm_cache_preserved_input_columns": llm_cache_preserved_input_columns,
+            "llm_cache_preserved_input_digests": llm_cache_preserved_input_digests,
+            "llm_cache_preserved_input_signature": llm_cache_preserved_input_signature,
             "llm_cache_result_digests": llm_cache_result_digests,
             "llm_cache_result_signature": sha256_json_array(
                 &llm_cache_result_digests
@@ -13156,6 +13190,78 @@ fn digest_llm_cache_result(value: &Value) -> String {
     }
 }
 
+fn llm_cache_preserved_input_fields(
+    object: &serde_json::Map<String, Value>,
+) -> serde_json::Map<String, Value> {
+    object
+        .iter()
+        .filter(|(key, _)| !matches!(key.as_str(), "rowid" | "hash" | "created_at" | "result"))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
+fn summarize_llm_cache_preserved_input_value(value: &Value) -> Value {
+    if let Some(object) = value.as_object() {
+        if let Some(bytes_sha256) = object.get("bytes_sha256").and_then(Value::as_str) {
+            return json!({
+                "kind": "bytes",
+                "bytes_sha256": bytes_sha256,
+                "size": object.get("size").cloned().unwrap_or(Value::Null),
+            });
+        }
+    }
+
+    if let Some(text) = value.as_str() {
+        let mut summary = json!({
+            "kind": "text",
+            "digest": sha256_hex(text.as_bytes()),
+            "preview": preview_compact_text(text, 240),
+        });
+        if let Ok(parsed) = serde_json::from_str::<Value>(text) {
+            let normalized = canonical_json_string(&parsed);
+            summary["kind"] = json!("json-text");
+            summary["normalized_digest"] = json!(sha256_hex(normalized.as_bytes()));
+            summary["preview"] = json!(preview_compact_text(&normalized, 240));
+        }
+        return summary;
+    }
+
+    if value.is_array() || value.is_object() {
+        let normalized = canonical_json_string(value);
+        return json!({
+            "kind": "json",
+            "digest": sha256_hex(normalized.as_bytes()),
+            "preview": preview_compact_text(&normalized, 240),
+        });
+    }
+
+    if value.is_null() {
+        return json!({"kind": "null"});
+    }
+
+    json!({
+        "kind": match value {
+            Value::Bool(_) => "bool",
+            Value::Number(_) => "number",
+            _ => "other",
+        },
+        "value": value,
+    })
+}
+
+fn summarize_llm_cache_preserved_input_fields(fields: &serde_json::Map<String, Value>) -> Value {
+    let summarized = fields
+        .iter()
+        .map(|(key, value)| {
+            (
+                key.clone(),
+                summarize_llm_cache_preserved_input_value(value),
+            )
+        })
+        .collect::<serde_json::Map<String, Value>>();
+    Value::Object(summarized)
+}
+
 #[test]
 fn summarize_llm_cache_result_detects_typed_query_plan() {
     let result = summarize_llm_cache_result(&json!(
@@ -13183,6 +13289,26 @@ fn summarize_llm_cache_result_detects_numeric_text() {
     assert_eq!(result["kind"], json!("numeric-text"));
     assert_eq!(result["numeric_value"], json!(0.5352383848428399_f64));
     assert_eq!(result["preview"], json!("0.5352383848428399"));
+}
+
+#[test]
+fn summarize_llm_cache_preserved_input_fields_summarizes_text_and_json() {
+    let fields = serde_json::Map::from_iter([
+        (
+            "prompt".to_owned(),
+            json!("system: expand retrieval using the current bootstrap prompt"),
+        ),
+        (
+            "request".to_owned(),
+            json!("{\"query\":\"expand: retrieval\",\"limit\":4}"),
+        ),
+    ]);
+
+    let summary = summarize_llm_cache_preserved_input_fields(&fields);
+
+    assert_eq!(summary["prompt"]["kind"], json!("text"));
+    assert_eq!(summary["request"]["kind"], json!("json-text"));
+    assert!(summary["request"].get("normalized_digest").is_some());
 }
 
 fn count_sqlite_table_rows(connection: &Connection, table_name: &str) -> Result<i64, String> {
@@ -13743,9 +13869,14 @@ fn render_broader_expand_replay_debug_context(
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
 ) -> Result<String, String> {
-    let Some(replay_query) = build_revealed_typed_replay_query_from_qmd_capture(qmd) else {
+    let qmd_after_default_query_state =
+        capture_qmd_harness_state_snapshot(&harness.qmd, "after-default-query")?;
+    let revealed_typed_query = build_revealed_typed_replay_query_from_qmd_capture(qmd);
+    let Some((replay_query, replay_query_source)) =
+        build_replay_query_from_qmd_capture_and_state(qmd, &qmd_after_default_query_state)
+    else {
         return Ok(
-            "revealed typed replay: unavailable (qmd did not expose typed lex:/vec:/intent: lines)"
+            "replay query: unavailable (qmd did not expose typed lex:/vec:/intent: lines and no full typed plan was captured from llm_cache)"
                 .to_owned(),
         );
     };
@@ -13794,9 +13925,6 @@ fn render_broader_expand_replay_debug_context(
     ];
     qmd_llm_cache_reset_args.extend(mode_args.iter().map(|value| (*value).to_owned()));
 
-    let qmd_after_default_query_state =
-        capture_qmd_harness_state_snapshot(&harness.qmd, "after-default-query")?;
-
     clear_qmd_harness_llm_cache(&harness.qmd)?;
     let qmd_after_llm_cache_reset_before_query_state =
         capture_qmd_harness_state_snapshot(&harness.qmd, "after-llm-cache-reset-before-query")?;
@@ -13825,7 +13953,9 @@ fn render_broader_expand_replay_debug_context(
         &qmd_after_llm_cache_reset_before_query_state,
         &qmd_after_llm_cache_reset_query_state,
         query,
+        revealed_typed_query.as_deref(),
         &replay_query,
+        &replay_query_source,
         smart_query,
         qmd,
         &smart_query_replay,
@@ -13850,9 +13980,19 @@ fn render_broader_expand_replay_debug_context(
         render_first_divergence(qmd, &qmd_after_llm_cache_reset, true, true);
     let qmd_vs_smart_replay_divergence =
         render_first_divergence(qmd, &smart_query_replay, true, false);
+    let revealed_typed_query_display = revealed_typed_query
+        .as_deref()
+        .unwrap_or("<unavailable>")
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" | ");
 
     Ok(format!(
-        "revealed typed replay query: {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nsmart-query replay lexical-only order: {}\nsmart-query replay vector-only order: {}\nqmd replay order: {}\nqmd after llm_cache reset order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nqmd vs qmd-after-llm-cache-reset first divergence: {}\nreplay-aware artifact bundle: {}",
+        "revealed request-side typed query: {}\nreplay query ({}): {}\noriginal smart-query order: {}\noriginal qmd order: {}\nsmart-query replay order: {}\nsmart-query replay lexical-only order: {}\nsmart-query replay vector-only order: {}\nqmd replay order: {}\nqmd after llm_cache reset order: {}\nqmd vs smart-query replay first divergence: {}\nqmd vs qmd replay first divergence: {}\nqmd vs qmd-after-llm-cache-reset first divergence: {}\nreplay-aware artifact bundle: {}",
+        revealed_typed_query_display,
+        replay_query_source,
         replay_query
             .lines()
             .map(str::trim)
@@ -13903,6 +14043,52 @@ fn build_revealed_typed_replay_query_from_qmd_capture(qmd: &CommandCapture) -> O
     }
 }
 
+fn build_full_typed_replay_query_from_qmd_state_snapshot(
+    snapshot: &QmdHarnessStateSnapshot,
+) -> Option<String> {
+    snapshot
+        .summary
+        .get("sqlite")
+        .and_then(Value::as_object)
+        .and_then(|sqlite| sqlite.get("summary"))
+        .and_then(Value::as_object)
+        .and_then(|summary| summary.get("llm_cache_rows"))
+        .and_then(Value::as_array)
+        .and_then(|rows| {
+            rows.iter().find_map(|row| {
+                let result_summary = row.get("result_summary")?.as_object()?;
+                if result_summary.get("kind") != Some(&json!("typed-query-plan")) {
+                    return None;
+                }
+                let query_plan = result_summary.get("query_plan")?.as_array()?;
+                let lines = query_plan
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>();
+                if lines.is_empty() {
+                    None
+                } else {
+                    Some(lines.join("\n"))
+                }
+            })
+        })
+}
+
+fn build_replay_query_from_qmd_capture_and_state(
+    qmd: &CommandCapture,
+    snapshot: &QmdHarnessStateSnapshot,
+) -> Option<(String, String)> {
+    if let Some(query) = build_full_typed_replay_query_from_qmd_state_snapshot(snapshot) {
+        return Some((query, "qmd-state-typed-plan".to_owned()));
+    }
+
+    build_revealed_typed_replay_query_from_qmd_capture(qmd)
+        .map(|query| (query, "qmd-output-revealed-typed-query".to_owned()))
+}
+
 fn select_replay_query_lines(query: &str, prefixes: &[&str]) -> String {
     query
         .lines()
@@ -13925,7 +14111,9 @@ fn write_query_expand_side_by_side_artifact_bundle(
     qmd_after_llm_cache_reset_before_query_state: &QmdHarnessStateSnapshot,
     qmd_after_llm_cache_reset_query_state: &QmdHarnessStateSnapshot,
     query: &str,
+    revealed_typed_query: Option<&str>,
     replay_query: &str,
+    replay_query_source: &str,
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
     smart_query_replay: &CommandCapture,
@@ -13945,8 +14133,15 @@ fn write_query_expand_side_by_side_artifact_bundle(
 
     fs::write(artifact_dir.join("query.txt"), format!("{query}\n"))
         .map_err(|error| error.to_string())?;
+    if let Some(revealed_typed_query) = revealed_typed_query {
+        fs::write(
+            artifact_dir.join("revealed-typed-query.txt"),
+            format!("{revealed_typed_query}\n"),
+        )
+        .map_err(|error| error.to_string())?;
+    }
     fs::write(
-        artifact_dir.join("revealed-typed-query.txt"),
+        artifact_dir.join("replay-query.txt"),
         format!("{replay_query}\n"),
     )
     .map_err(|error| error.to_string())?;
@@ -14004,7 +14199,9 @@ fn write_query_expand_side_by_side_artifact_bundle(
     let summary = json!({
         "label": label,
         "query": query,
-        "revealed_typed_query": replay_query,
+        "revealed_typed_query": revealed_typed_query,
+        "replay_query": replay_query,
+        "replay_query_source": replay_query_source,
         "harness": {
             "smart_query": summarize_harness_workspace(&harness.smart_query),
             "qmd": summarize_harness_workspace(&harness.qmd),
@@ -14465,6 +14662,95 @@ fn revealed_typed_replay_query_filters_qmd_expand_steps() {
             "lex: definition of retrieval\nvec: definition of retrieval and its importance\nintent: compare retrieval systems"
                 .to_owned()
         )
+    );
+}
+
+#[test]
+fn full_typed_replay_query_prefers_llm_cache_typed_plan_when_available() {
+    let qmd = CommandCapture {
+        success: true,
+        exit_code: 0,
+        stdout: "[]".to_owned(),
+        stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
+            .to_owned(),
+        raw_stdout: "[]\n".to_owned(),
+        raw_stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
+            .to_owned(),
+        command_argv: vec!["qmd".to_owned(), "query".to_owned()],
+        command_binary: None,
+        invocation_cwd: "/tmp/test".to_owned(),
+        runtime_env: None,
+        qmd_env: None,
+    };
+    let snapshot = QmdHarnessStateSnapshot {
+        summary: json!({
+            "sqlite": {
+                "summary": {
+                    "llm_cache_rows": [
+                        {
+                            "result_summary": {
+                                "kind": "typed-query-plan",
+                                "query_plan": [
+                                    "lex: definition of retrieval",
+                                    "vec: definition of retrieval and its importance",
+                                    "hyde: understanding retrieval is essential for modern development"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        }),
+        raw_config_text: None,
+        normalized_config_text: None,
+        parsed_config: None,
+        normalized_parsed_config: None,
+        sqlite_bytes: None,
+    };
+
+    assert_eq!(
+        build_replay_query_from_qmd_capture_and_state(&qmd, &snapshot),
+        Some((
+            "lex: definition of retrieval\nvec: definition of retrieval and its importance\nhyde: understanding retrieval is essential for modern development"
+                .to_owned(),
+            "qmd-state-typed-plan".to_owned(),
+        ))
+    );
+}
+
+#[test]
+fn replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missing() {
+    let qmd = CommandCapture {
+        success: true,
+        exit_code: 0,
+        stdout: "[]".to_owned(),
+        stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
+            .to_owned(),
+        raw_stdout: "[]\n".to_owned(),
+        raw_stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
+            .to_owned(),
+        command_argv: vec!["qmd".to_owned(), "query".to_owned()],
+        command_binary: None,
+        invocation_cwd: "/tmp/test".to_owned(),
+        runtime_env: None,
+        qmd_env: None,
+    };
+    let snapshot = QmdHarnessStateSnapshot {
+        summary: json!({"sqlite": {"summary": {"llm_cache_rows": []}}}),
+        raw_config_text: None,
+        normalized_config_text: None,
+        parsed_config: None,
+        normalized_parsed_config: None,
+        sqlite_bytes: None,
+    };
+
+    assert_eq!(
+        build_replay_query_from_qmd_capture_and_state(&qmd, &snapshot),
+        Some((
+            "lex: definition of retrieval\nvec: definition of retrieval and its importance"
+                .to_owned(),
+            "qmd-output-revealed-typed-query".to_owned(),
+        ))
     );
 }
 
