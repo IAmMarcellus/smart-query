@@ -963,8 +963,14 @@ def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) 
         if not qmd_env:
             normalized.pop("qmd_env", None)
 
-    runtime_env = normalized.get("runtime_env")
     command_binary = normalized.get("command_binary")
+    if isinstance(command_binary, dict):
+        command_binary.pop("launcher_targets", None)
+        if not command_binary:
+            normalized.pop("command_binary", None)
+            command_binary = None
+
+    runtime_env = normalized.get("runtime_env")
     if not isinstance(runtime_env, dict):
         return normalized
 
@@ -2070,6 +2076,11 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         maintained_cache_reset_runs,
         value_getter=typed_plan_hyde_text_from_run,
     )
+    cache_reset_typed_plan_first_non_hyde_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [typed_plan_first_non_hyde_query_from_run(split_cache_reset)] if value is not None],
+        maintained_cache_reset_runs,
+        value_getter=lambda run: [value for value in [typed_plan_first_non_hyde_query_from_run(run)] if value is not None],
+    )
     cache_reset_revealed_typed_query_family = summarize_split_value_against_maintained_families(
         split_cache_reset.get("reset_revealed_typed_query") or [],
         maintained_cache_reset_runs,
@@ -2265,6 +2276,11 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         typed_plan_hyde_text_from_run({"typed_plan_rows": split_typed_rows}),
         run_reports,
         value_getter=typed_plan_hyde_text_from_run,
+    )
+    split_typed_plan_first_non_hyde_query_best_match = summarize_split_sequence_against_maintained_runs(
+        [value for value in [typed_plan_first_non_hyde_query_from_run({"typed_plan_rows": split_typed_rows})] if value is not None],
+        run_reports,
+        value_getter=lambda run: [value for value in [typed_plan_first_non_hyde_query_from_run(run)] if value is not None],
     )
     split_revealed_typed_query_family = summarize_split_value_against_maintained_families(
         split_revealed_typed_query,
@@ -2507,6 +2523,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "revealed_typed_query": split_revealed_typed_query_best_match.get("best_match"),
             "revealed_hyde_text": split_revealed_hyde_text_best_match.get("best_match"),
             "typed_plan_non_hyde_query": split_typed_plan_non_hyde_query_best_match.get("best_match"),
+            "typed_plan_first_non_hyde_query": split_typed_plan_first_non_hyde_query_best_match.get("best_match"),
             "typed_plan_second_non_hyde_query": split_typed_plan_second_non_hyde_query_best_match.get("best_match"),
             "typed_plan_third_non_hyde_query": split_typed_plan_third_non_hyde_query_best_match.get("best_match"),
             "typed_plan_fourth_non_hyde_query": split_typed_plan_fourth_non_hyde_query_best_match.get("best_match"),
@@ -2534,6 +2551,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "maintained_runs": maintained_cache_reset_runs,
             "best_matches": {
                 "reset_typed_plan_non_hyde_query": cache_reset_typed_plan_non_hyde_query_best_match.get("best_match"),
+                "reset_typed_plan_first_non_hyde_query": cache_reset_typed_plan_first_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_second_non_hyde_query": cache_reset_typed_plan_second_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_third_non_hyde_query": cache_reset_typed_plan_third_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_fourth_non_hyde_query": cache_reset_typed_plan_fourth_non_hyde_query_best_match.get("best_match"),
@@ -2758,40 +2776,8 @@ def residual_position_rank(position: int | str | None) -> int | None:
     return int(position)
 
 
-def typed_plan_vs_request_residual_note(
-    family_summary: dict[str, Any],
-    *,
-    reset: bool = False,
-) -> str | None:
-    typed_position = first_family_residual_position(
-        family_summary,
-        first_key=(
-            "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run"
-            if reset
-            else "split_typed_plan_first_non_hyde_query_matches_any_maintained_run"
-        ),
-        second_key=(
-            "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run"
-            if reset
-            else "split_typed_plan_second_non_hyde_query_matches_any_maintained_run"
-        ),
-        third_key=(
-            "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run"
-            if reset
-            else "split_typed_plan_third_non_hyde_query_matches_any_maintained_run"
-        ),
-        fourth_key=(
-            "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run"
-            if reset
-            else "split_typed_plan_fourth_non_hyde_query_matches_any_maintained_run"
-        ),
-        full_key=(
-            "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run"
-            if reset
-            else "split_typed_plan_non_hyde_query_matches_any_maintained_run"
-        ),
-    )
-    request_position = first_family_residual_position(
+def request_family_residual_position(family_summary: dict[str, Any], *, reset: bool = False) -> int | str | None:
+    return first_family_residual_position(
         family_summary,
         first_key=(
             "split_reset_revealed_first_typed_query_matches_any_maintained_run"
@@ -2819,6 +2805,48 @@ def typed_plan_vs_request_residual_note(
             else "split_revealed_typed_query_matches_any_maintained_run"
         ),
     )
+
+
+
+def typed_plan_family_residual_position(family_summary: dict[str, Any], *, reset: bool = False) -> int | str | None:
+    return first_family_residual_position(
+        family_summary,
+        first_key=(
+            "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run"
+            if reset
+            else "split_typed_plan_first_non_hyde_query_matches_any_maintained_run"
+        ),
+        second_key=(
+            "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run"
+            if reset
+            else "split_typed_plan_second_non_hyde_query_matches_any_maintained_run"
+        ),
+        third_key=(
+            "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run"
+            if reset
+            else "split_typed_plan_third_non_hyde_query_matches_any_maintained_run"
+        ),
+        fourth_key=(
+            "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run"
+            if reset
+            else "split_typed_plan_fourth_non_hyde_query_matches_any_maintained_run"
+        ),
+        full_key=(
+            "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run"
+            if reset
+            else "split_typed_plan_non_hyde_query_matches_any_maintained_run"
+        ),
+    )
+
+
+
+def typed_plan_vs_request_residual_note(
+    family_summary: dict[str, Any],
+    *,
+    reset: bool = False,
+) -> str | None:
+    typed_position = typed_plan_family_residual_position(family_summary, reset=reset)
+    request_position = request_family_residual_position(family_summary, reset=reset)
 
     if typed_position is None and request_position is None:
         return None
@@ -2855,6 +2883,14 @@ def typed_plan_vs_request_residual_note(
     )
 
 
+def run_labels_with_same_typed_plan_hash_but_different_result(run_reports: list[dict[str, Any]]) -> list[str]:
+    return [
+        str(run.get("run_label") or "<none>")
+        for run in run_reports
+        if (run.get("typed_plan_comparison") or {}).get("same_hash_different_result_digest")
+    ]
+
+
 def render_human_report(report: dict[str, Any]) -> str:
     def format_text_best_match(best_match: dict[str, Any]) -> str:
         if not best_match:
@@ -2877,6 +2913,69 @@ def render_human_report(report: dict[str, Any]) -> str:
         if split_preview == "<none>" and maintained_preview == "<none>":
             return None
         return f"split={split_preview}; best-maintained[{run_label}]={maintained_preview}"
+
+    def query_best_match_for_position(*, best_matches: dict[str, Any], position: int, request_side: bool, reset: bool = False) -> dict[str, Any]:
+        request_keys = {
+            1: "revealed_first_typed_query",
+            2: "revealed_second_typed_query",
+            3: "revealed_third_typed_query",
+            4: "revealed_fourth_typed_query",
+        }
+        typed_keys = {
+            1: "typed_plan_first_non_hyde_query",
+            2: "typed_plan_second_non_hyde_query",
+            3: "typed_plan_third_non_hyde_query",
+            4: "typed_plan_fourth_non_hyde_query",
+        }
+        key = (request_keys if request_side else typed_keys).get(position)
+        if key is None:
+            return {}
+        if reset:
+            key = f"reset_{key}"
+        return best_matches.get(key) or {}
+
+    def split_query_value_for_position(*, split_run: dict[str, Any], position: int, request_side: bool) -> list[str]:
+        value = (
+            revealed_nth_typed_query_from_run(split_run, position)
+            if request_side
+            else typed_plan_nth_non_hyde_query_from_run(split_run, position)
+        )
+        return [value] if value is not None else []
+
+    def append_residual_query_evidence(
+        lines: list[str],
+        *,
+        family_summary: dict[str, Any],
+        best_matches: dict[str, Any],
+        split_run: dict[str, Any],
+        request_side: bool,
+        reset: bool = False,
+    ) -> None:
+        position = (
+            request_family_residual_position(family_summary, reset=reset)
+            if request_side
+            else typed_plan_family_residual_position(family_summary, reset=reset)
+        )
+        if not isinstance(position, int) or position < 1 or position > 4:
+            return
+        evidence = format_sequence_value_evidence(
+            split_value=split_query_value_for_position(
+                split_run=split_run,
+                position=position,
+                request_side=request_side,
+            ),
+            best_match=query_best_match_for_position(
+                best_matches=best_matches,
+                position=position,
+                request_side=request_side,
+                reset=reset,
+            ),
+        )
+        if evidence is None:
+            return
+        prefix = "cache-reset " if reset else ""
+        subject = "request" if request_side else "typed-plan"
+        lines.append(f"{prefix}raw {subject} query-#{position} evidence: {evidence}")
 
     split = report["split"]
     lines = [
@@ -3098,6 +3197,14 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"cache-reset exact maintained revealed hyde-text match present: {'yes' if cache_reset_family_summary.get('split_reset_revealed_hyde_text_matches_any_maintained_run') else 'no'}"
     )
+    cache_reset_same_hash_result_drift_labels = run_labels_with_same_typed_plan_hash_but_different_result(
+        cache_reset.get("maintained_runs") or []
+    )
+    if cache_reset_same_hash_result_drift_labels:
+        lines.append(
+            "cache-reset family note: the split reset bundle already shares an llm_cache typed-plan hash with maintained reset runs "
+            f"{', '.join(cache_reset_same_hash_result_drift_labels)}, but the cached typed-plan result digest still differs, so request/bootstrap hashing already overlaps and the surviving seam sits downstream of cache-key construction, inside typed-plan generation or result materialization."
+        )
     if (
         cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
         and not cache_reset_family_summary.get("split_reset_typed_plan_signature_matches_any_maintained_run")
@@ -3203,12 +3310,14 @@ def render_human_report(report: dict[str, Any]) -> str:
     revealed_fourth_typed_query = best.get("revealed_fourth_typed_query") or {}
     revealed_typed_query = best.get("revealed_typed_query") or {}
     non_hyde_typed_plan = best.get("typed_plan_non_hyde_query") or {}
+    first_non_hyde_typed_plan = best.get("typed_plan_first_non_hyde_query") or {}
     second_non_hyde_typed_plan = best.get("typed_plan_second_non_hyde_query") or {}
     third_non_hyde_typed_plan = best.get("typed_plan_third_non_hyde_query") or {}
     fourth_non_hyde_typed_plan = best.get("typed_plan_fourth_non_hyde_query") or {}
     hyde_typed_plan = best.get("typed_plan_hyde_text") or {}
     reset_best = (report.get("cache_reset") or {}).get("best_matches") or {}
     reset_typed_plan_non_hyde_best = reset_best.get("reset_typed_plan_non_hyde_query") or {}
+    reset_typed_plan_first_non_hyde_best = reset_best.get("reset_typed_plan_first_non_hyde_query") or {}
     reset_typed_plan_second_non_hyde_best = reset_best.get("reset_typed_plan_second_non_hyde_query") or {}
     reset_typed_plan_third_non_hyde_best = reset_best.get("reset_typed_plan_third_non_hyde_query") or {}
     reset_typed_plan_fourth_non_hyde_best = reset_best.get("reset_typed_plan_fourth_non_hyde_query") or {}
@@ -3267,12 +3376,14 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"best cache-reset revealed second typed-query match: {reset_revealed_second_typed_query_best.get('run_label', '<none>')} ({reset_revealed_second_typed_query_best.get('first_divergence', '<none>')})"
     )
-    cache_reset_request_second_evidence = format_sequence_value_evidence(
-        split_value=[value for value in [revealed_second_typed_query_from_run({"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []})] if value is not None],
-        best_match=reset_revealed_second_typed_query_best,
+    append_residual_query_evidence(
+        lines,
+        family_summary=cache_reset_family_summary,
+        best_matches=reset_best,
+        split_run={"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []},
+        request_side=True,
+        reset=True,
     )
-    if cache_reset_request_second_evidence:
-        lines.append(f"cache-reset raw request query-#2 evidence: {cache_reset_request_second_evidence}")
     lines.append(
         f"best cache-reset revealed third typed-query match: {reset_revealed_third_typed_query_best.get('run_label', '<none>')} ({reset_revealed_third_typed_query_best.get('first_divergence', '<none>')})"
     )
@@ -3286,14 +3397,19 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best cache-reset typed-plan non-hyde-query match: {reset_typed_plan_non_hyde_best.get('run_label', '<none>')} ({reset_typed_plan_non_hyde_best.get('first_divergence', '<none>')})"
     )
     lines.append(
+        f"best cache-reset typed-plan first non-hyde-query match: {reset_typed_plan_first_non_hyde_best.get('run_label', '<none>')} ({reset_typed_plan_first_non_hyde_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
         f"best cache-reset typed-plan second non-hyde-query match: {reset_typed_plan_second_non_hyde_best.get('run_label', '<none>')} ({reset_typed_plan_second_non_hyde_best.get('first_divergence', '<none>')})"
     )
-    cache_reset_typed_second_evidence = format_sequence_value_evidence(
-        split_value=[value for value in [typed_plan_second_non_hyde_query_from_run(split_cache_reset)] if value is not None],
-        best_match=reset_typed_plan_second_non_hyde_best,
+    append_residual_query_evidence(
+        lines,
+        family_summary=cache_reset_family_summary,
+        best_matches=reset_best,
+        split_run=split_cache_reset,
+        request_side=False,
+        reset=True,
     )
-    if cache_reset_typed_second_evidence:
-        lines.append(f"cache-reset raw typed-plan query-#2 evidence: {cache_reset_typed_second_evidence}")
     lines.append(
         f"best cache-reset typed-plan third non-hyde-query match: {reset_typed_plan_third_non_hyde_best.get('run_label', '<none>')} ({reset_typed_plan_third_non_hyde_best.get('first_divergence', '<none>')})"
     )
@@ -3312,12 +3428,13 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"best revealed second typed-query match: {revealed_second_typed_query.get('run_label', '<none>')} ({revealed_second_typed_query.get('first_divergence', '<none>')})"
     )
-    request_second_evidence = format_sequence_value_evidence(
-        split_value=[value for value in [revealed_second_typed_query_from_run({"revealed_typed_query": split.get("revealed_typed_query") or []})] if value is not None],
-        best_match=revealed_second_typed_query,
+    append_residual_query_evidence(
+        lines,
+        family_summary=family,
+        best_matches=best,
+        split_run={"revealed_typed_query": split.get("revealed_typed_query") or []},
+        request_side=True,
     )
-    if request_second_evidence:
-        lines.append(f"raw request query-#2 evidence: {request_second_evidence}")
     lines.append(
         f"best revealed third typed-query match: {revealed_third_typed_query.get('run_label', '<none>')} ({revealed_third_typed_query.get('first_divergence', '<none>')})"
     )
@@ -3331,14 +3448,18 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best typed-plan non-hyde-query match: {non_hyde_typed_plan.get('run_label', '<none>')} ({non_hyde_typed_plan.get('first_divergence', '<none>')})"
     )
     lines.append(
+        f"best typed-plan first non-hyde-query match: {first_non_hyde_typed_plan.get('run_label', '<none>')} ({first_non_hyde_typed_plan.get('first_divergence', '<none>')})"
+    )
+    lines.append(
         f"best typed-plan second non-hyde-query match: {second_non_hyde_typed_plan.get('run_label', '<none>')} ({second_non_hyde_typed_plan.get('first_divergence', '<none>')})"
     )
-    typed_second_evidence = format_sequence_value_evidence(
-        split_value=[value for value in [typed_plan_second_non_hyde_query_from_run({"typed_plan_rows": split.get("typed_plan_rows") or []})] if value is not None],
-        best_match=second_non_hyde_typed_plan,
+    append_residual_query_evidence(
+        lines,
+        family_summary=family,
+        best_matches=best,
+        split_run={"typed_plan_rows": split.get("typed_plan_rows") or []},
+        request_side=False,
     )
-    if typed_second_evidence:
-        lines.append(f"raw typed-plan query-#2 evidence: {typed_second_evidence}")
     lines.append(
         f"best typed-plan third non-hyde-query match: {third_non_hyde_typed_plan.get('run_label', '<none>')} ({third_non_hyde_typed_plan.get('first_divergence', '<none>')})"
     )
@@ -3441,6 +3562,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     if not family.get("split_typed_plan_signature_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle cached typed-plan signature is currently its own family, not an exact match for any maintained run."
+        )
+    same_hash_result_drift_labels = run_labels_with_same_typed_plan_hash_but_different_result(report.get("maintained_runs") or [])
+    if same_hash_result_drift_labels:
+        lines.append(
+            "family note: the split bundle already shares an llm_cache typed-plan hash with maintained runs "
+            f"{', '.join(same_hash_result_drift_labels)}, but the cached typed-plan result digest still differs, so request/bootstrap hashing already overlaps and the surviving seam sits downstream of cache-key construction, inside typed-plan generation or result materialization."
         )
     if not family.get("split_revealed_first_typed_query_matches_any_maintained_run"):
         lines.append(

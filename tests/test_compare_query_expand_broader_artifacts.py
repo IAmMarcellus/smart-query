@@ -199,6 +199,41 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertEqual(MODULE.relation(maintained, split), "same")
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
 
+    def test_semantic_command_context_ignores_launcher_targets_capture_asymmetry(self) -> None:
+        snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
+        maintained = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "program": "qmd",
+                    "resolved_path": "/home/test/.local/bin/qmd",
+                    "sha256": "wrapper-sha",
+                },
+            },
+        )
+        split = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "program": "qmd",
+                    "resolved_path": "/home/test/.local/bin/qmd",
+                    "sha256": "wrapper-sha",
+                    "launcher_targets": [
+                        {
+                            "path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd/dist/cli/qmd.js",
+                            "sha256": "launcher-sha",
+                            "source": "exec:2:1",
+                        }
+                    ],
+                },
+            },
+        )
+
+        self.assertEqual(MODULE.relation(maintained, split), "same")
+        self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
+
     def test_semantic_command_context_note_mentions_normalized_non_path_diff(self) -> None:
         note = MODULE.semantic_command_context_note(["qmd_env.shared_models_source"])
         self.assertIn("qmd_env.shared_models_source", note)
@@ -320,6 +355,28 @@ class TypedPlanVsRequestResidualNoteTests(unittest.TestCase):
         self.assertEqual(
             note,
             "causal note: the split bundle first reopens at the same step in both the cached non-hyde typed-plan and the revealed request-side typed query (query #4), so this comparison still cannot separate llm_cache typed-plan drift from request/bootstrap drift at that step.",
+        )
+
+    def test_cache_reset_note_calls_out_same_step_query_two_when_both_paths_reopen_together(self) -> None:
+        note = MODULE.typed_plan_vs_request_residual_note(
+            {
+                "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_reset_revealed_first_typed_query_matches_any_maintained_run": True,
+                "split_reset_revealed_second_typed_query_matches_any_maintained_run": False,
+                "split_reset_revealed_third_typed_query_matches_any_maintained_run": True,
+                "split_reset_revealed_fourth_typed_query_matches_any_maintained_run": True,
+                "split_reset_revealed_typed_query_matches_any_maintained_run": False,
+            },
+            reset=True,
+        )
+
+        self.assertEqual(
+            note,
+            "causal note: the split reset bundle first reopens at the same step in both the cached non-hyde typed-plan and the revealed request-side typed query (query #2), so this comparison still cannot separate llm_cache typed-plan drift from request/bootstrap drift at that step.",
         )
 
     def test_cache_reset_note_calls_out_request_side_as_earlier_lead_when_it_reopens_before_typed_plan(self) -> None:
@@ -1517,7 +1574,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "split_reset_order_matches_any_maintained_run": False,
                     "split_reset_typed_plan_signature_matches_any_maintained_run": False,
                     "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
-                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
                     "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
                     "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
                 },
@@ -1728,6 +1785,242 @@ class RenderHumanReportTests(unittest.TestCase):
         )
         self.assertIn(
             "cache-reset raw typed-plan query-#2 evidence: split=lex: importance of retrieval; best-maintained[run-4]=vec: importance of retrieval and research",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_first_typed_plan_best_matches_and_same_hash_notes(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [
+                    {
+                        "hash": "shared-hash",
+                        "hash_prefix": "shared-hash",
+                        "query_plan": [
+                            "lex: definition of retrieval",
+                            "vec: importance of retrieval",
+                            "hyde: Understanding retrieval",
+                        ],
+                        "query_signature": ["lex:def", "vec:importance", "hyde:understanding"],
+                        "result_digest": "split-result",
+                    }
+                ],
+            },
+            "maintained_runs": [
+                {
+                    "run_label": "run-1",
+                    "order_first_divergence": "none",
+                    "query_count": None,
+                    "expansion_signature_first_divergence": "none",
+                    "revealed_typed_query_first_divergence": "none",
+                    "revealed_hyde_text_relation": "same",
+                    "typed_plan_signature_first_divergence": "#1: lex != vec",
+                    "typed_plan_hashes": ["shared-hash"],
+                    "typed_plan_comparison": {
+                        "same_hash_different_result_digest": True,
+                        "query_plan_first_divergence": "#1: lex != vec",
+                        "hyde_query_relation": "same",
+                    },
+                    "canonical_pre_workspace_relation": "same",
+                    "canonical_post_workspace_relation": "same",
+                    "canonical_pre_paths_relation": "same",
+                    "canonical_post_paths_relation": "same",
+                    "canonical_pre_manifest_structure_relation": "same",
+                    "canonical_post_manifest_structure_relation": "same",
+                    "canonical_pre_manifest_content_relation": "same",
+                    "canonical_post_manifest_content_relation": "same",
+                    "canonical_post_models_relation": "same",
+                    "canonical_command_context_relation": "same",
+                    "semantic_command_context_relation": "same",
+                    "store_config_hash_match": None,
+                    "canonical_pre_parsed_config_relation": "same",
+                    "canonical_post_parsed_config_relation": "same",
+                    "canonical_post_store_collections_relation": "same",
+                }
+            ],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "typed_plan_first_non_hyde_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "none",
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "#1: lex: use cases for retrieval != vec: importance of retrieval",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "reset_revealed_typed_query": [],
+                    "typed_plan_rows": [
+                        {
+                            "hash": "shared-reset-hash",
+                            "hash_prefix": "shared-reset",
+                            "query_plan": [
+                                "lex: reset retrieval",
+                                "vec: reset importance",
+                                "hyde: Reset retrieval understanding",
+                            ],
+                            "query_signature": ["lex:reset", "vec:reset", "hyde:reset"],
+                            "result_digest": "split-reset-result",
+                        }
+                    ],
+                },
+                "maintained_runs": [
+                    {
+                        "run_label": "run-2",
+                        "order_first_divergence": "none",
+                        "revealed_typed_query_first_divergence": "none",
+                        "reset_revealed_hyde_text_relation": "same",
+                        "typed_plan_signature_first_divergence": "#1: lex != vec",
+                        "typed_plan_source": "llm-cache-first-row",
+                        "typed_plan_comparison": {
+                            "same_hash_different_result_digest": True,
+                        },
+                        "llm_cache_row_counts": {
+                            "after_default_query": 1,
+                            "after_reset_before_query": 0,
+                            "after_reset_query": 1,
+                        },
+                        "llm_cache_result_delta": {
+                            "removed_after_reset": 1,
+                            "new_after_reset_post_snapshot": 1,
+                        },
+                        "llm_cache_hash_reuse": {
+                            "shared_hash_count": 1,
+                            "same_hash_different_result_count": 1,
+                        },
+                        "canonical_manifest_structure_relation": "same",
+                        "canonical_models_relation": "same",
+                        "canonical_command_context_relation": "same",
+                        "semantic_command_context_relation": "same",
+                        "canonical_parsed_config_relation": "same",
+                        "canonical_store_config_relation": "same",
+                        "store_config_hash_match": None,
+                    }
+                ],
+                "best_matches": {
+                    "reset_typed_plan_first_non_hyde_query": {
+                        "run_label": "run-2",
+                        "first_divergence": "none",
+                    },
+                    "reset_typed_plan_second_non_hyde_query": {
+                        "run_label": "run-2",
+                        "first_divergence": "#1: lex: reset use cases != vec: reset importance",
+                    },
+                },
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_fourth_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                    "reset_revealed_typed_query": {"families": []},
+                    "reset_revealed_first_typed_query": {"families": []},
+                    "reset_revealed_second_typed_query": {"families": []},
+                    "reset_revealed_third_typed_query": {"families": []},
+                    "reset_revealed_fourth_typed_query": {"families": []},
+                    "reset_revealed_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                    "split_reset_revealed_first_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_second_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_third_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_fourth_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": False,
+                "split_expansion_signature_matches_any_maintained_run": False,
+                "split_typed_plan_signature_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_hyde_text_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_revealed_second_typed_query_matches_any_maintained_run": False,
+                "split_revealed_third_typed_query_matches_any_maintained_run": False,
+                "split_revealed_fourth_typed_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_hyde_text_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "typed_plan_non_hyde_query": {"families": []},
+                "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
+                "typed_plan_third_non_hyde_query": {"families": []},
+                "typed_plan_fourth_non_hyde_query": {"families": []},
+                "typed_plan_hyde_text": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+                "revealed_second_typed_query": {"families": []},
+                "revealed_third_typed_query": {"families": []},
+                "revealed_fourth_typed_query": {"families": []},
+                "revealed_hyde_text": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("best typed-plan first non-hyde-query match: run-1 (none)", rendered)
+        self.assertIn("best cache-reset typed-plan first non-hyde-query match: run-2 (none)", rendered)
+        self.assertIn(
+            "family note: the split bundle already shares an llm_cache typed-plan hash with maintained runs run-1, but the cached typed-plan result digest still differs",
+            rendered,
+        )
+        self.assertIn(
+            "cache-reset family note: the split reset bundle already shares an llm_cache typed-plan hash with maintained reset runs run-2, but the cached typed-plan result digest still differs",
             rendered,
         )
 
