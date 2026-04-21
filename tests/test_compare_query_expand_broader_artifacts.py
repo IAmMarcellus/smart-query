@@ -300,6 +300,51 @@ class CacheResetFamilySummaryTests(unittest.TestCase):
         self.assertIsNone(summary["exact_family_id"])
 
 
+class TypedPlanVsRequestResidualNoteTests(unittest.TestCase):
+    def test_default_note_calls_out_when_typed_plan_and_request_side_reopen_together_at_query_four(self) -> None:
+        note = MODULE.typed_plan_vs_request_residual_note(
+            {
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_third_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": True,
+                "split_revealed_second_typed_query_matches_any_maintained_run": True,
+                "split_revealed_third_typed_query_matches_any_maintained_run": True,
+                "split_revealed_fourth_typed_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+            }
+        )
+
+        self.assertEqual(
+            note,
+            "causal note: the split bundle first reopens at the same step in both the cached non-hyde typed-plan and the revealed request-side typed query (query #4), so this comparison still cannot separate llm_cache typed-plan drift from request/bootstrap drift at that step.",
+        )
+
+    def test_cache_reset_note_calls_out_request_side_as_earlier_lead_when_it_reopens_before_typed_plan(self) -> None:
+        note = MODULE.typed_plan_vs_request_residual_note(
+            {
+                "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": True,
+                "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_reset_revealed_first_typed_query_matches_any_maintained_run": True,
+                "split_reset_revealed_second_typed_query_matches_any_maintained_run": False,
+                "split_reset_revealed_third_typed_query_matches_any_maintained_run": False,
+                "split_reset_revealed_fourth_typed_query_matches_any_maintained_run": False,
+                "split_reset_revealed_typed_query_matches_any_maintained_run": False,
+            },
+            reset=True,
+        )
+
+        self.assertEqual(
+            note,
+            "causal note: the split reset bundle first reopens in the revealed request-side typed query at query #2, while the cached non-hyde typed-plan does not reopen until later than query #4, so the surviving seam now points downstream of llm_cache typed-plan generation and toward request/bootstrap consumption.",
+        )
+
+
 class CacheResetHashReuseTests(unittest.TestCase):
     def _snapshot(self, rows: list[dict]) -> object:
         return MODULE.Snapshot(
@@ -701,6 +746,8 @@ class TypedPlanSequenceSummaryTests(unittest.TestCase):
                 "run_label": "run-1",
                 "first_divergence": "#2: vec: definition of retrieval and its importance != vec: definition of retrieval in data processing",
                 "shared_prefix_length": 1,
+                "maintained_value_preview": "lex: definition of retrieval | vec: definition of retrieval and its importance",
+                "split_value_preview": "lex: definition of retrieval | vec: definition of retrieval in data processing",
             },
         )
 
@@ -832,7 +879,17 @@ class RenderHumanReportTests(unittest.TestCase):
                 "revealed_typed_query": None,
             },
             "cache_reset": {
-                "split": {},
+                "split": {
+                    "typed_plan_rows": [
+                        {
+                            "query_plan": [
+                                "lex: definition of retrieval",
+                                "lex: importance of retrieval",
+                                "hyde: Understanding retrieval",
+                            ]
+                        }
+                    ]
+                },
                 "maintained_runs": [],
                 "best_matches": {
                     "reset_revealed_typed_query": {
@@ -1419,7 +1476,17 @@ class RenderHumanReportTests(unittest.TestCase):
             },
             "exact_matches": {},
             "cache_reset": {
-                "split": {},
+                "split": {
+                    "typed_plan_rows": [
+                        {
+                            "query_plan": [
+                                "lex: definition of retrieval",
+                                "lex: importance of retrieval",
+                                "hyde: Understanding retrieval",
+                            ]
+                        }
+                    ]
+                },
                 "maintained_runs": [],
                 "best_matches": {
                     "reset_typed_plan_non_hyde_query": {
@@ -1429,6 +1496,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "reset_typed_plan_second_non_hyde_query": {
                         "run_label": "run-2",
                         "first_divergence": "#1: vec: definition of retrieval in data processing != lex: importance of retrieval",
+                        "maintained_value_preview": "vec: definition of retrieval in data processing",
                     },
                     "reset_typed_plan_hyde_text": {
                         "run_label": "run-1",
@@ -1481,6 +1549,10 @@ class RenderHumanReportTests(unittest.TestCase):
 
         self.assertIn("best cache-reset typed-plan non-hyde-query match: run-2 (#2: vec: definition of retrieval in data processing != lex: importance of retrieval)", rendered)
         self.assertIn("best cache-reset typed-plan second non-hyde-query match: run-2 (#1: vec: definition of retrieval in data processing != lex: importance of retrieval)", rendered)
+        self.assertIn(
+            "cache-reset raw typed-plan query-#2 evidence: split=lex: importance of retrieval; best-maintained[run-2]=vec: definition of retrieval in data processing",
+            rendered,
+        )
         self.assertIn("best cache-reset typed-plan hyde-text match: run-1 (ratio=0.471; prefix=1; divergence=#2: retrieval != ranking)", rendered)
         self.assertIn("best typed-plan non-hyde-query match: run-1 (#2: vec: definition of retrieval and its importance != vec: definition of retrieval in data processing)", rendered)
         self.assertIn("best typed-plan second non-hyde-query match: <none> (<none>)", rendered)
@@ -1489,6 +1561,173 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("exact typed-plan second non-hyde-query match present: no", rendered)
         self.assertIn(
             "family note: the split bundle first non-hyde typed query now matches a maintained family, but the second non-hyde typed query is still its own family, so the surviving residual is isolated to typed query #2.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_raw_query_two_evidence_for_request_and_typed_plan(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "revealed_typed_query": [
+                    "lex: definition of retrieval",
+                    "lex: importance of retrieval",
+                ],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [
+                    {
+                        "query_plan": [
+                            "lex: definition of retrieval",
+                            "vec: definition of retrieval in data processing",
+                            "hyde: Understanding retrieval",
+                        ]
+                    }
+                ],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {},
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "revealed_second_typed_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "#1: vec: definition of retrieval in data processing != lex: importance of retrieval",
+                    "maintained_value_preview": "vec: definition of retrieval in data processing",
+                    "split_value_preview": "lex: importance of retrieval",
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: lex: importance of retrieval and research != vec: definition of retrieval in data processing",
+                    "maintained_value_preview": "lex: importance of retrieval and research",
+                    "split_value_preview": "vec: definition of retrieval in data processing",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "reset_revealed_typed_query": [
+                        "lex: definition of retrieval",
+                        "vec: importance of retrieval",
+                    ],
+                    "typed_plan_rows": [
+                        {
+                            "query_plan": [
+                                "lex: definition of retrieval",
+                                "lex: importance of retrieval",
+                                "hyde: Understanding retrieval",
+                            ]
+                        }
+                    ],
+                },
+                "maintained_runs": [],
+                "best_matches": {
+                    "reset_revealed_second_typed_query": {
+                        "run_label": "run-3",
+                        "first_divergence": "#1: vec: definition of retrieval in data processing != vec: importance of retrieval",
+                        "maintained_value_preview": "vec: definition of retrieval in data processing",
+                        "split_value_preview": "vec: importance of retrieval",
+                    },
+                    "reset_typed_plan_second_non_hyde_query": {
+                        "run_label": "run-4",
+                        "first_divergence": "#1: vec: importance of retrieval and research != lex: importance of retrieval",
+                        "maintained_value_preview": "vec: importance of retrieval and research",
+                        "split_value_preview": "lex: importance of retrieval",
+                    },
+                },
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                    "reset_typed_plan_non_hyde_query": {"families": []},
+                    "reset_typed_plan_first_non_hyde_query": {"families": []},
+                    "reset_typed_plan_second_non_hyde_query": {"families": []},
+                    "reset_typed_plan_third_non_hyde_query": {"families": []},
+                    "reset_typed_plan_fourth_non_hyde_query": {"families": []},
+                    "reset_typed_plan_hyde_text": {"families": []},
+                    "reset_revealed_typed_query": {"families": []},
+                    "reset_revealed_hyde_text": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                    "split_reset_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_third_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_fourth_non_hyde_query_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_hyde_text_matches_any_maintained_run": False,
+                    "split_reset_revealed_first_typed_query_matches_any_maintained_run": True,
+                    "split_reset_revealed_second_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_typed_query_matches_any_maintained_run": False,
+                    "split_reset_revealed_hyde_text_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": True,
+                "split_typed_plan_second_non_hyde_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": True,
+                "split_revealed_second_typed_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "typed_plan_non_hyde_query": {"families": []},
+                "typed_plan_first_non_hyde_query": {"families": []},
+                "typed_plan_second_non_hyde_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+                "revealed_second_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "raw request query-#2 evidence: split=lex: importance of retrieval; best-maintained[run-1]=vec: definition of retrieval in data processing",
+            rendered,
+        )
+        self.assertIn(
+            "raw typed-plan query-#2 evidence: split=vec: definition of retrieval in data processing; best-maintained[run-2]=lex: importance of retrieval and research",
+            rendered,
+        )
+        self.assertIn(
+            "cache-reset raw request query-#2 evidence: split=vec: importance of retrieval; best-maintained[run-3]=vec: definition of retrieval in data processing",
+            rendered,
+        )
+        self.assertIn(
+            "cache-reset raw typed-plan query-#2 evidence: split=lex: importance of retrieval; best-maintained[run-4]=vec: importance of retrieval and research",
             rendered,
         )
 
