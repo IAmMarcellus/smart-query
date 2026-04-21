@@ -220,6 +220,13 @@ NOISY_DB_ROW_KEYS = {
     "last_accessed_at",
 }
 
+BASE_LLM_CACHE_ROW_COLUMNS = {
+    "rowid",
+    "hash",
+    "result",
+    "created_at",
+}
+
 VECTOR_INDEX_TABLE_NAMES = (
     "vectors_vec_info",
     "vectors_vec_chunks",
@@ -385,6 +392,18 @@ class Snapshot:
 
     def canonical_store_collections_rows(self) -> list[dict[str, Any]]:
         return self.canonicalize_value(self.sanitize_db_rows(self.store_collections_rows))
+
+    def sqlite_summary(self) -> dict[str, Any]:
+        sqlite_summary = self.summary.get("sqlite")
+        if not isinstance(sqlite_summary, dict):
+            return {}
+        nested_summary = sqlite_summary.get("summary")
+        if isinstance(nested_summary, dict):
+            return nested_summary
+        return sqlite_summary
+
+    def sqlite_summary_value(self, key: str) -> Any:
+        return self.sqlite_summary().get(key)
 
     def raw_table_rows(self, table_name: str) -> list[dict[str, Any]]:
         rows = self.table_rows.get(table_name) or []
@@ -605,6 +624,8 @@ class Snapshot:
 
     def typed_plan_rows(self) -> list[dict[str, Any]]:
         typed_rows: list[dict[str, Any]] = []
+        llm_cache_row_columns = snapshot_llm_cache_row_columns(self)
+        llm_cache_extra_columns = llm_cache_extra_capture_columns(llm_cache_row_columns)
         for row in self.llm_cache_rows:
             result = row.get("result")
             query_plan: list[str] | None = None
@@ -643,6 +664,10 @@ class Snapshot:
                 "query_signature": query_signature or normalize_expansion_signature(query_plan),
                 "result_digest": row.get("result_digest") or digest_result_text(result),
             }
+
+            if llm_cache_row_columns:
+                typed_row["llm_cache_row_columns"] = llm_cache_row_columns
+                typed_row["llm_cache_extra_columns"] = llm_cache_extra_columns
 
             preserved_input_digest = row.get("preserved_input_digest")
             if isinstance(preserved_input_digest, str) and preserved_input_digest:
@@ -1102,6 +1127,10 @@ def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any]
     right_input_columns = llm_cache_preserved_input_columns(right)
     left_input_summary = llm_cache_preserved_input_summary(left)
     right_input_summary = llm_cache_preserved_input_summary(right)
+    left_row_columns = llm_cache_row_columns(left)
+    right_row_columns = llm_cache_row_columns(right)
+    left_extra_columns = llm_cache_extra_columns(left)
+    right_extra_columns = llm_cache_extra_columns(right)
 
     return {
         "hash_relation": relation(left_hash, right_hash),
@@ -1125,6 +1154,16 @@ def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any]
         "preserved_input_briefs": {
             "left": llm_cache_preserved_input_summary_brief(left),
             "right": llm_cache_preserved_input_summary_brief(right),
+        },
+        "llm_cache_row_columns_relation": relation(left_row_columns, right_row_columns),
+        "llm_cache_row_columns": {
+            "left": left_row_columns,
+            "right": right_row_columns,
+        },
+        "llm_cache_extra_columns_relation": relation(left_extra_columns, right_extra_columns),
+        "llm_cache_extra_columns": {
+            "left": left_extra_columns,
+            "right": right_extra_columns,
         },
         "hyde_query_digest_relation": relation(
             digest_text_if_present(left_hyde),
@@ -1871,6 +1910,14 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
             run_typed_rows[0] if run_typed_rows else None,
             split_typed_rows[0] if split_typed_rows else None,
         ),
+        "llm_cache_preserved_input_comparison": summarize_llm_cache_preserved_input_snapshot_pair(
+            run.post_snapshot,
+            split.post_snapshot,
+        ),
+        "llm_cache_column_inventory_comparison": summarize_llm_cache_column_inventory_snapshot_pair(
+            run.post_snapshot,
+            split.post_snapshot,
+        ),
         "typed_plan_signature_first_divergence": first_divergence(
             run_typed_rows[0]["query_signature"] if run_typed_rows else [],
             split_typed_rows[0]["query_signature"] if split_typed_rows else [],
@@ -1894,6 +1941,43 @@ def llm_cache_result_digest(row: dict[str, Any]) -> str | None:
     if isinstance(digest, str) and digest:
         return digest
     return None
+
+
+def normalize_column_names(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return sorted({str(item) for item in value if item is not None and str(item)})
+
+
+def llm_cache_extra_capture_columns(columns: list[str]) -> list[str]:
+    return [column for column in columns if column not in BASE_LLM_CACHE_ROW_COLUMNS]
+
+
+def snapshot_llm_cache_row_columns(snapshot: Snapshot | None) -> list[str]:
+    if snapshot is None:
+        return []
+
+    columns = normalize_column_names(snapshot.sqlite_summary_value("llm_cache_columns"))
+    if columns:
+        return columns
+
+    raw_rows = snapshot.sqlite_summary_value("llm_cache")
+    if isinstance(raw_rows, list):
+        return sorted(
+            {
+                str(key)
+                for row in raw_rows
+                if isinstance(row, dict)
+                for key in row.keys()
+                if str(key)
+            }
+        )
+
+    return []
+
+
+def snapshot_llm_cache_extra_columns(snapshot: Snapshot | None) -> list[str]:
+    return llm_cache_extra_capture_columns(snapshot_llm_cache_row_columns(snapshot))
 
 
 def llm_cache_preserved_input_digest(row: dict[str, Any]) -> str | None:
@@ -1936,12 +2020,155 @@ def llm_cache_preserved_input_summary_brief(row: dict[str, Any] | None) -> dict[
     return brief
 
 
+def llm_cache_row_columns(row: dict[str, Any] | None) -> list[str]:
+    if not isinstance(row, dict):
+        return []
+    return normalize_column_names(row.get("llm_cache_row_columns"))
+
+
+def llm_cache_extra_columns(row: dict[str, Any] | None) -> list[str]:
+    if not isinstance(row, dict):
+        return []
+
+    columns = normalize_column_names(row.get("llm_cache_extra_columns"))
+    if columns:
+        return columns
+
+    return llm_cache_extra_capture_columns(llm_cache_row_columns(row))
+
+
 def llm_cache_row_has_preserved_input(row: dict[str, Any] | None) -> bool:
     return bool(
         llm_cache_preserved_input_digest(row or {}) is not None
         or llm_cache_preserved_input_columns(row)
         or llm_cache_preserved_input_summary(row) is not None
     )
+
+
+def snapshot_llm_cache_preserved_input_columns(snapshot: Snapshot | None) -> list[str]:
+    if snapshot is None:
+        return []
+
+    columns = snapshot.sqlite_summary_value("llm_cache_preserved_input_columns")
+    if isinstance(columns, list):
+        normalized_columns = sorted({str(item) for item in columns if item is not None})
+        if normalized_columns:
+            return normalized_columns
+
+    return sorted(
+        {
+            column
+            for row in snapshot.llm_cache_rows
+            for column in llm_cache_preserved_input_columns(row)
+        }
+    )
+
+
+def snapshot_llm_cache_preserved_input_digests(snapshot: Snapshot | None) -> list[str]:
+    if snapshot is None:
+        return []
+
+    digests = snapshot.sqlite_summary_value("llm_cache_preserved_input_digests")
+    if isinstance(digests, list):
+        normalized_digests = sorted({str(item) for item in digests if isinstance(item, str) and item})
+        if normalized_digests:
+            return normalized_digests
+
+    return sorted(
+        {
+            digest
+            for row in snapshot.llm_cache_rows
+            if (digest := llm_cache_preserved_input_digest(row)) is not None
+        }
+    )
+
+
+def snapshot_llm_cache_preserved_input_signature(snapshot: Snapshot | None) -> str | None:
+    if snapshot is None:
+        return None
+
+    signature = snapshot.sqlite_summary_value("llm_cache_preserved_input_signature")
+    if isinstance(signature, str) and signature:
+        return signature
+
+    digests = snapshot_llm_cache_preserved_input_digests(snapshot)
+    if not digests:
+        return None
+    return digest_value(digests)
+
+
+def summarize_llm_cache_preserved_input_snapshot(snapshot: Snapshot | None) -> dict[str, Any]:
+    columns = snapshot_llm_cache_preserved_input_columns(snapshot)
+    digests = snapshot_llm_cache_preserved_input_digests(snapshot)
+    signature = snapshot_llm_cache_preserved_input_signature(snapshot)
+    row_count = sum(1 for row in ((snapshot.llm_cache_rows if snapshot else []) or []) if llm_cache_row_has_preserved_input(row))
+    capture_present = bool(columns or digests or signature or row_count)
+
+    brief = {
+        "row_count": row_count,
+        "digest_count": len(digests),
+    }
+    if columns:
+        brief["columns"] = columns
+    if signature:
+        brief["signature_prefix"] = signature[:12]
+
+    return {
+        "capture_present": capture_present,
+        "row_count": row_count,
+        "digest_count": len(digests),
+        "columns": columns,
+        "digests": digests,
+        "signature": signature,
+        "brief": brief,
+    }
+
+
+def summarize_llm_cache_preserved_input_snapshot_pair(
+    left_snapshot: Snapshot | None,
+    right_snapshot: Snapshot | None,
+) -> dict[str, Any]:
+    left = summarize_llm_cache_preserved_input_snapshot(left_snapshot)
+    right = summarize_llm_cache_preserved_input_snapshot(right_snapshot)
+
+    return {
+        "capture": {
+            "left": left.get("capture_present", False),
+            "right": right.get("capture_present", False),
+        },
+        "capture_relation": relation(left.get("capture_present"), right.get("capture_present")),
+        "row_count_relation": relation(left.get("row_count"), right.get("row_count")),
+        "digest_count_relation": relation(left.get("digest_count"), right.get("digest_count")),
+        "columns_relation": relation(left.get("columns"), right.get("columns")),
+        "signature_relation": relation(left.get("signature"), right.get("signature")),
+        "briefs": {
+            "left": left.get("brief") or {},
+            "right": right.get("brief") or {},
+        },
+    }
+
+
+def summarize_llm_cache_column_inventory_snapshot_pair(
+    left_snapshot: Snapshot | None,
+    right_snapshot: Snapshot | None,
+) -> dict[str, Any]:
+    left_row_columns = snapshot_llm_cache_row_columns(left_snapshot)
+    right_row_columns = snapshot_llm_cache_row_columns(right_snapshot)
+    left_extra_columns = snapshot_llm_cache_extra_columns(left_snapshot)
+    right_extra_columns = snapshot_llm_cache_extra_columns(right_snapshot)
+
+    return {
+        "llm_cache_row_columns_relation": relation(left_row_columns, right_row_columns),
+        "llm_cache_row_columns": {
+            "left": left_row_columns,
+            "right": right_row_columns,
+        },
+        "llm_cache_extra_columns_relation": relation(left_extra_columns, right_extra_columns),
+        "llm_cache_extra_columns": {
+            "left": left_extra_columns,
+            "right": right_extra_columns,
+        },
+    }
 
 
 def render_preserved_input_capture_state(
@@ -1962,6 +2189,61 @@ def render_preserved_input_capture_state(
     if right_present:
         return f"{right_label}-only"
     return "missing-both"
+
+
+def render_llm_cache_preserved_input_inventory_line(
+    comparison: dict[str, Any] | None,
+    *,
+    label: str,
+    left_key: str,
+    right_key: str,
+    left_label: str,
+    right_label: str,
+) -> str:
+    comparison = comparison or {}
+    capture_state = render_preserved_input_capture_state(
+        comparison.get("capture"),
+        left_key=left_key,
+        right_key=right_key,
+        left_label=left_label,
+        right_label=right_label,
+    )
+    parts = [f"{label}: capture={capture_state}"]
+    if capture_state != "missing-both":
+        parts.append(f"rows={comparison.get('row_count_relation', '<none>')}")
+        parts.append(f"digests={comparison.get('digest_count_relation', '<none>')}")
+        parts.append(f"columns={comparison.get('columns_relation', '<none>')}")
+        parts.append(f"signature={comparison.get('signature_relation', '<none>')}")
+        briefs = comparison.get("briefs") or {}
+        left_brief = briefs.get(left_key) or {}
+        right_brief = briefs.get(right_key) or {}
+        if left_brief or right_brief:
+            parts.append(
+                "briefs="
+                + f"{left_label}={left_brief or '<none>'} | {right_label}={right_brief or '<none>'}"
+            )
+    return "; ".join(parts)
+
+
+def render_llm_cache_column_inventory_line(
+    comparison: dict[str, Any] | None,
+    *,
+    label: str,
+    relation_key: str,
+    columns_key: str,
+    left_key: str,
+    right_key: str,
+    left_label: str,
+    right_label: str,
+) -> str:
+    comparison = comparison or {}
+    columns = comparison.get(columns_key) or {}
+    left_columns = columns.get(left_key) or []
+    right_columns = columns.get(right_key) or []
+    return (
+        f"{label}: {comparison.get(relation_key, '<none>')}; "
+        + f"{left_label}={left_columns or '<none>'} | {right_label}={right_columns or '<none>'}"
+    )
 
 
 def summarize_llm_cache_row_brief(row: dict[str, Any]) -> dict[str, Any]:
@@ -2120,6 +2402,14 @@ def summarize_cache_reset_transition(*, label: str, default_order: list[str], re
         "typed_plan_comparison": summarize_typed_plan_pair(
             default_typed_rows[0] if default_typed_rows else None,
             effective_reset_typed_rows[0] if effective_reset_typed_rows else None,
+        ),
+        "llm_cache_preserved_input_comparison": summarize_llm_cache_preserved_input_snapshot_pair(
+            default_snapshot,
+            reset_post_snapshot,
+        ),
+        "llm_cache_column_inventory_comparison": summarize_llm_cache_column_inventory_snapshot_pair(
+            default_snapshot,
+            reset_post_snapshot,
         ),
         "typed_plan_signature_first_divergence": first_divergence(
             default_typed_rows[0]["query_signature"] if default_typed_rows else [],
@@ -2832,6 +3122,9 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "revealed_hyde_text": split_revealed_hyde_text,
             "revealed_typed_query_signature": normalize_expansion_signature(split_revealed_typed_query),
             "typed_plan_rows": split_typed_rows,
+            "llm_cache_preserved_input_inventory": summarize_llm_cache_preserved_input_snapshot(
+                split.post_snapshot,
+            ),
             "store_config_hash_match": split.post_snapshot.store_config_hash_match(),
             "canonical_pre_workspace_digest": digest_value(split.pre_snapshot.canonical_workspace_summary()),
             "canonical_post_workspace_digest": digest_value(split.post_snapshot.canonical_workspace_summary()),
@@ -3559,6 +3852,78 @@ def render_human_report(report: dict[str, Any]) -> str:
                         + f"maintained={left_brief or '<none>'} | split={right_brief or '<none>'}"
                     )
             lines.append("  " + "; ".join(input_parts))
+        lines.append(
+            "  "
+            + render_llm_cache_preserved_input_inventory_line(
+                run.get("llm_cache_preserved_input_comparison"),
+                label="llm-cache preserved input inventory",
+                left_key="left",
+                right_key="right",
+                left_label="maintained",
+                right_label="split",
+            )
+        )
+        snapshot_column_inventory = run.get("llm_cache_column_inventory_comparison") or {}
+        snapshot_row_columns = (snapshot_column_inventory.get("llm_cache_row_columns") or {})
+        if snapshot_row_columns.get("left") or snapshot_row_columns.get("right"):
+            lines.append(
+                "  "
+                + render_llm_cache_column_inventory_line(
+                    snapshot_column_inventory,
+                    label="llm-cache row columns inventory",
+                    relation_key="llm_cache_row_columns_relation",
+                    columns_key="llm_cache_row_columns",
+                    left_key="left",
+                    right_key="right",
+                    left_label="maintained",
+                    right_label="split",
+                )
+            )
+        snapshot_extra_columns = (snapshot_column_inventory.get("llm_cache_extra_columns") or {})
+        if "left" in snapshot_extra_columns or "right" in snapshot_extra_columns:
+            lines.append(
+                "  "
+                + render_llm_cache_column_inventory_line(
+                    snapshot_column_inventory,
+                    label="llm-cache extra columns inventory",
+                    relation_key="llm_cache_extra_columns_relation",
+                    columns_key="llm_cache_extra_columns",
+                    left_key="left",
+                    right_key="right",
+                    left_label="maintained",
+                    right_label="split",
+                )
+            )
+        typed_row_columns = (typed_plan.get("llm_cache_row_columns") or {})
+        if typed_row_columns.get("left") or typed_row_columns.get("right"):
+            lines.append(
+                "  "
+                + render_llm_cache_column_inventory_line(
+                    typed_plan,
+                    label="typed-plan llm-cache row columns",
+                    relation_key="llm_cache_row_columns_relation",
+                    columns_key="llm_cache_row_columns",
+                    left_key="left",
+                    right_key="right",
+                    left_label="maintained",
+                    right_label="split",
+                )
+            )
+        typed_extra_columns = (typed_plan.get("llm_cache_extra_columns") or {})
+        if "left" in typed_extra_columns or "right" in typed_extra_columns:
+            lines.append(
+                "  "
+                + render_llm_cache_column_inventory_line(
+                    typed_plan,
+                    label="typed-plan llm-cache extra columns",
+                    relation_key="llm_cache_extra_columns_relation",
+                    columns_key="llm_cache_extra_columns",
+                    left_key="left",
+                    right_key="right",
+                    left_label="maintained",
+                    right_label="split",
+                )
+            )
 
         command_context_diff_paths = run.get("canonical_command_context_diff_paths") or []
         if command_context_diff_paths:
@@ -3609,6 +3974,78 @@ def render_human_report(report: dict[str, Any]) -> str:
                     + f"default={left_brief or '<none>'} | reset={right_brief or '<none>'}"
                 )
         lines.append("  " + "; ".join(input_parts))
+    lines.append(
+        "  "
+        + render_llm_cache_preserved_input_inventory_line(
+            split_cache_reset.get("llm_cache_preserved_input_comparison"),
+            label="split llm-cache preserved input inventory",
+            left_key="left",
+            right_key="right",
+            left_label="default",
+            right_label="reset",
+        )
+    )
+    split_snapshot_column_inventory = split_cache_reset.get("llm_cache_column_inventory_comparison") or {}
+    split_snapshot_row_columns = (split_snapshot_column_inventory.get("llm_cache_row_columns") or {})
+    if split_snapshot_row_columns.get("left") or split_snapshot_row_columns.get("right"):
+        lines.append(
+            "  "
+            + render_llm_cache_column_inventory_line(
+                split_snapshot_column_inventory,
+                label="split llm-cache row columns inventory",
+                relation_key="llm_cache_row_columns_relation",
+                columns_key="llm_cache_row_columns",
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+        )
+    split_snapshot_extra_columns = (split_snapshot_column_inventory.get("llm_cache_extra_columns") or {})
+    if "left" in split_snapshot_extra_columns or "right" in split_snapshot_extra_columns:
+        lines.append(
+            "  "
+            + render_llm_cache_column_inventory_line(
+                split_snapshot_column_inventory,
+                label="split llm-cache extra columns inventory",
+                relation_key="llm_cache_extra_columns_relation",
+                columns_key="llm_cache_extra_columns",
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+        )
+    split_typed_row_columns = (split_cache_reset_typed.get("llm_cache_row_columns") or {})
+    if split_typed_row_columns.get("left") or split_typed_row_columns.get("right"):
+        lines.append(
+            "  "
+            + render_llm_cache_column_inventory_line(
+                split_cache_reset_typed,
+                label="split typed-plan llm-cache row columns",
+                relation_key="llm_cache_row_columns_relation",
+                columns_key="llm_cache_row_columns",
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+        )
+    split_typed_extra_columns = (split_cache_reset_typed.get("llm_cache_extra_columns") or {})
+    if "left" in split_typed_extra_columns or "right" in split_typed_extra_columns:
+        lines.append(
+            "  "
+            + render_llm_cache_column_inventory_line(
+                split_cache_reset_typed,
+                label="split typed-plan llm-cache extra columns",
+                relation_key="llm_cache_extra_columns_relation",
+                columns_key="llm_cache_extra_columns",
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+        )
     if split_hash_reuse.get("same_hash_different_result_rows"):
         lines.append(
             f"  split same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(split_hash_reuse)}"
@@ -3669,6 +4106,47 @@ def render_human_report(report: dict[str, Any]) -> str:
                         + f"default={left_brief or '<none>'} | reset={right_brief or '<none>'}"
                     )
             lines.append("  " + "; ".join(input_parts))
+        lines.append(
+            "  "
+            + render_llm_cache_preserved_input_inventory_line(
+                run.get("llm_cache_preserved_input_comparison"),
+                label="llm-cache preserved input inventory",
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+        )
+        typed_row_columns = (typed_plan.get("llm_cache_row_columns") or {})
+        if typed_row_columns.get("left") or typed_row_columns.get("right"):
+            lines.append(
+                "  "
+                + render_llm_cache_column_inventory_line(
+                    typed_plan,
+                    label="typed-plan llm-cache row columns",
+                    relation_key="llm_cache_row_columns_relation",
+                    columns_key="llm_cache_row_columns",
+                    left_key="left",
+                    right_key="right",
+                    left_label="default",
+                    right_label="reset",
+                )
+            )
+        typed_extra_columns = (typed_plan.get("llm_cache_extra_columns") or {})
+        if "left" in typed_extra_columns or "right" in typed_extra_columns:
+            lines.append(
+                "  "
+                + render_llm_cache_column_inventory_line(
+                    typed_plan,
+                    label="typed-plan llm-cache extra columns",
+                    relation_key="llm_cache_extra_columns_relation",
+                    columns_key="llm_cache_extra_columns",
+                    left_key="left",
+                    right_key="right",
+                    left_label="default",
+                    right_label="reset",
+                )
+            )
         if hash_reuse.get("same_hash_different_result_rows"):
             lines.append(
                 f"  same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(hash_reuse)}"

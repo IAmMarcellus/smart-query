@@ -892,6 +892,70 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             ],
         )
 
+    def test_typed_plan_rows_surface_llm_cache_row_and_extra_columns(self) -> None:
+        snapshot = MODULE.Snapshot(
+            source="split",
+            label="split",
+            phase="after-default-query",
+            summary_path=pathlib.Path("summary.json"),
+            summary={
+                "sqlite": {
+                    "summary": {
+                        "llm_cache_columns": [
+                            "rowid",
+                            "hash",
+                            "result",
+                            "created_at",
+                            "request_json",
+                        ]
+                    }
+                }
+            },
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=[
+                {
+                    "hash": "abc123def4567890",
+                    "result": "not-json-anymore",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_plan": ["lex: definition of retrieval"],
+                        "query_signature": ["lex:definition+retrieval"],
+                    },
+                    "result_digest": "digest-1",
+                }
+            ],
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name=None,
+            workspace_root=None,
+            qmd_home=None,
+        )
+
+        self.assertEqual(
+            snapshot.typed_plan_rows(),
+            [
+                {
+                    "hash": "abc123def4567890",
+                    "hash_prefix": "abc123def456",
+                    "query_plan": ["lex: definition of retrieval"],
+                    "query_signature": ["lex:definition+retrieval"],
+                    "result_digest": "digest-1",
+                    "llm_cache_row_columns": [
+                        "created_at",
+                        "hash",
+                        "request_json",
+                        "result",
+                        "rowid",
+                    ],
+                    "llm_cache_extra_columns": ["request_json"],
+                }
+            ],
+        )
+
 
 class TypedPlanComparisonTests(unittest.TestCase):
     def test_summarize_typed_plan_pair_surfaces_preserved_input_relations(self) -> None:
@@ -900,6 +964,8 @@ class TypedPlanComparisonTests(unittest.TestCase):
                 "hash": "shared-hash",
                 "query_plan": ["lex: definition of retrieval", "hyde: Understanding retrieval"],
                 "result_digest": "digest-left",
+                "llm_cache_row_columns": ["created_at", "hash", "result", "rowid"],
+                "llm_cache_extra_columns": [],
                 "preserved_input_digest": "input-digest-shared",
                 "preserved_input_columns": ["prompt", "request"],
                 "preserved_input_summary": {
@@ -911,6 +977,8 @@ class TypedPlanComparisonTests(unittest.TestCase):
                 "hash": "shared-hash",
                 "query_plan": ["lex: importance of retrieval", "hyde: Understanding retrieval"],
                 "result_digest": "digest-right",
+                "llm_cache_row_columns": ["created_at", "hash", "result", "rowid"],
+                "llm_cache_extra_columns": [],
                 "preserved_input_digest": "input-digest-shared",
                 "preserved_input_columns": ["prompt", "request"],
                 "preserved_input_summary": {
@@ -926,11 +994,93 @@ class TypedPlanComparisonTests(unittest.TestCase):
         self.assertEqual(summary["preserved_input_digest_relation"], "same")
         self.assertEqual(summary["preserved_input_columns_relation"], "same")
         self.assertEqual(summary["preserved_input_summary_relation"], "same")
+        self.assertEqual(summary["llm_cache_row_columns_relation"], "same")
+        self.assertEqual(summary["llm_cache_extra_columns_relation"], "same")
         self.assertEqual(
             summary["preserved_input_briefs"],
             {
                 "left": {"prompt": "text", "request": "json-text"},
                 "right": {"prompt": "text", "request": "json-text"},
+            },
+        )
+
+
+class SnapshotColumnInventoryComparisonTests(unittest.TestCase):
+    def _snapshot(self, *, summary: dict, rows: list[dict]) -> object:
+        return MODULE.Snapshot(
+            source="split",
+            label="split",
+            phase="after-default-query",
+            summary_path=pathlib.Path("summary.json"),
+            summary=summary,
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=rows,
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name=None,
+            workspace_root=None,
+            qmd_home=None,
+        )
+
+    def test_snapshot_pair_surfaces_llm_cache_row_and_extra_column_relations(self) -> None:
+        default_snapshot = self._snapshot(
+            summary={
+                "sqlite": {
+                    "summary": {
+                        "llm_cache_columns": ["rowid", "hash", "result", "created_at", "request_json"]
+                    }
+                }
+            },
+            rows=[{"hash": "hash-1", "result": "[]"}],
+        )
+        reset_snapshot = self._snapshot(
+            summary={
+                "sqlite": {
+                    "summary": {
+                        "llm_cache_columns": [
+                            "rowid",
+                            "hash",
+                            "result",
+                            "created_at",
+                            "request_json",
+                            "response_headers_json",
+                        ]
+                    }
+                }
+            },
+            rows=[{"hash": "hash-2", "result": "[]"}],
+        )
+
+        summary = MODULE.summarize_llm_cache_column_inventory_snapshot_pair(
+            default_snapshot,
+            reset_snapshot,
+        )
+
+        self.assertEqual(summary["llm_cache_row_columns_relation"], "different")
+        self.assertEqual(
+            summary["llm_cache_row_columns"],
+            {
+                "left": ["created_at", "hash", "request_json", "result", "rowid"],
+                "right": [
+                    "created_at",
+                    "hash",
+                    "request_json",
+                    "response_headers_json",
+                    "result",
+                    "rowid",
+                ],
+            },
+        )
+        self.assertEqual(summary["llm_cache_extra_columns_relation"], "different")
+        self.assertEqual(
+            summary["llm_cache_extra_columns"],
+            {
+                "left": ["request_json"],
+                "right": ["request_json", "response_headers_json"],
             },
         )
 
@@ -1731,8 +1881,27 @@ class RenderHumanReportTests(unittest.TestCase):
                     "reset_revealed_hyde_text": None,
                     "typed_plan_signature_first_divergence": "#2: vec:a != vec:b",
                     "typed_plan_source": "llm-cache-first-row",
+                    "llm_cache_column_inventory_comparison": {
+                        "llm_cache_row_columns_relation": "different",
+                        "llm_cache_row_columns": {
+                            "left": ["created_at", "hash", "result"],
+                            "right": ["created_at", "hash", "request_json", "result", "rowid"],
+                        },
+                        "llm_cache_extra_columns_relation": "different",
+                        "llm_cache_extra_columns": {
+                            "left": [],
+                            "right": ["request_json"],
+                        },
+                    },
                     "typed_plan_comparison": {
                         "same_hash_different_result_digest": True,
+                        "llm_cache_row_columns_relation": "different",
+                        "llm_cache_row_columns": {
+                            "left": ["created_at", "hash", "result"],
+                            "right": ["created_at", "hash", "result", "rowid"],
+                        },
+                        "llm_cache_extra_columns_relation": "same",
+                        "llm_cache_extra_columns": {"left": [], "right": []},
                         "hyde_query_previews": {},
                     },
                     "llm_cache_row_counts": {
@@ -1813,6 +1982,10 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn("shared-hashes=7; shared-hash-different-result=1", rendered)
+        self.assertIn("split llm-cache row columns inventory: different; default=['created_at', 'hash', 'result'] | reset=['created_at', 'hash', 'request_json', 'result', 'rowid']", rendered)
+        self.assertIn("split llm-cache extra columns inventory: different; default=<none> | reset=['request_json']", rendered)
+        self.assertIn("split typed-plan llm-cache row columns: different; default=['created_at', 'hash', 'result'] | reset=['created_at', 'hash', 'result', 'rowid']", rendered)
+        self.assertIn("split typed-plan llm-cache extra columns: same; default=<none> | reset=<none>", rendered)
         self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
 
     def test_render_human_report_surfaces_cache_reset_family_note_for_order_only_match(self) -> None:
