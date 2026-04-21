@@ -472,6 +472,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                 {
                     "hash": "typed-plan-hash",
                     "hash_prefix": "typed-plan-h",
+                    "preserved_input_columns": ["prompt", "request"],
+                    "preserved_input_digest": "input-digest-shared",
                     "result": "[]",
                     "result_digest": "digest-default",
                     "result_summary": {
@@ -486,6 +488,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                 {
                     "hash": "numeric-hash",
                     "hash_prefix": "numeric-hash",
+                    "preserved_input_columns": [],
+                    "preserved_input_digest": None,
                     "result": "0.5",
                     "result_digest": "digest-same",
                     "result_summary": {
@@ -500,6 +504,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                 {
                     "hash": "typed-plan-hash",
                     "hash_prefix": "typed-plan-h",
+                    "preserved_input_columns": ["prompt", "request"],
+                    "preserved_input_digest": "input-digest-shared",
                     "result": "[]",
                     "result_digest": "digest-reset",
                     "result_summary": {
@@ -515,6 +521,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                 {
                     "hash": "numeric-hash",
                     "hash_prefix": "numeric-hash",
+                    "preserved_input_columns": [],
+                    "preserved_input_digest": None,
                     "result": "0.5",
                     "result_digest": "digest-same",
                     "result_summary": {
@@ -525,6 +533,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                 {
                     "hash": "new-hash",
                     "hash_prefix": "new-hash",
+                    "preserved_input_columns": ["prompt"],
+                    "preserved_input_digest": "input-digest-new",
                     "result": "0.7",
                     "result_digest": "digest-new",
                     "result_summary": {
@@ -553,6 +563,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                     "default": {
                         "hash_prefix": "typed-plan-h",
                         "result_digest_prefix": "digest-defau",
+                        "preserved_input_digest_prefix": "input-digest",
+                        "preserved_input_columns": ["prompt", "request"],
                         "kind": "typed-query-plan",
                         "query_signature": [
                             "lex:definition+retrieval",
@@ -563,6 +575,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                     "reset": {
                         "hash_prefix": "typed-plan-h",
                         "result_digest_prefix": "digest-reset",
+                        "preserved_input_digest_prefix": "input-digest",
+                        "preserved_input_columns": ["prompt", "request"],
                         "kind": "typed-query-plan",
                         "query_signature": [
                             "lex:definition+retrieval",
@@ -572,10 +586,53 @@ class CacheResetHashReuseTests(unittest.TestCase):
                         "preview": "lex: definition of retrieval | lex: importance of retrieval | vec: definition of retrieval in data processing",
                     },
                     "kind_relation": "same",
+                    "preserved_input_capture": {
+                        "default": True,
+                        "reset": True,
+                    },
+                    "preserved_input_digest_relation": "same",
+                    "preserved_input_columns_relation": "same",
+                    "preserved_input_summary_relation": "same",
                     "result_digest_relation": "different",
                 }
             ],
         )
+
+    def test_render_llm_cache_hash_reuse_rows_includes_preserved_input_relations(self) -> None:
+        rendered = MODULE.render_llm_cache_hash_reuse_rows(
+            {
+                "same_hash_different_result_rows": [
+                    {
+                        "hash_prefix": "typed-plan-h",
+                        "preserved_input_capture": {
+                            "default": True,
+                            "reset": True,
+                        },
+                        "preserved_input_digest_relation": "same",
+                        "preserved_input_columns_relation": "same",
+                        "default": {
+                            "kind": "typed-query-plan",
+                            "query_signature": ["lex:definition+retrieval"],
+                            "preserved_input_columns": ["prompt"],
+                            "preserved_input_digest_prefix": "input-digest",
+                            "result_digest_prefix": "result-digest",
+                        },
+                        "reset": {
+                            "kind": "typed-query-plan",
+                            "query_signature": ["lex:importance+retrieval"],
+                            "preserved_input_columns": ["prompt"],
+                            "preserved_input_digest_prefix": "input-digest",
+                            "result_digest_prefix": "reset-digest-",
+                        },
+                    }
+                ]
+            }
+        )
+
+        self.assertIn("input-capture=present-both", rendered)
+        self.assertIn("input=same", rendered)
+        self.assertIn("input-columns=same", rendered)
+        self.assertIn("input-columns=prompt", rendered)
 
 
 class TypedPlanComponentExtractionTests(unittest.TestCase):
@@ -765,6 +822,116 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
                     "result_digest": "digest-1",
                 }
             ],
+        )
+
+    def test_preserves_preserved_input_fields_on_typed_plan_rows(self) -> None:
+        snapshot = MODULE.Snapshot(
+            source="split",
+            label="split",
+            phase="after-default-query",
+            summary_path=pathlib.Path("summary.json"),
+            summary={},
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=[
+                {
+                    "hash": "abc123def4567890",
+                    "result": "not-json-anymore",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_plan": [
+                            "lex: definition of retrieval",
+                            "vec: definition of retrieval in data processing",
+                        ],
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                        ],
+                    },
+                    "result_digest": "digest-1",
+                    "preserved_input_digest": "input-digest-1",
+                    "preserved_input_columns": ["prompt", "request"],
+                    "preserved_input_summary": {
+                        "prompt": {"kind": "text"},
+                        "request": {"kind": "json-text"},
+                    },
+                }
+            ],
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name=None,
+            workspace_root=None,
+            qmd_home=None,
+        )
+
+        self.assertEqual(
+            snapshot.typed_plan_rows(),
+            [
+                {
+                    "hash": "abc123def4567890",
+                    "hash_prefix": "abc123def456",
+                    "query_plan": [
+                        "lex: definition of retrieval",
+                        "vec: definition of retrieval in data processing",
+                    ],
+                    "query_signature": [
+                        "lex:definition+retrieval",
+                        "vec:definition+retrieval+data",
+                    ],
+                    "result_digest": "digest-1",
+                    "preserved_input_digest": "input-digest-1",
+                    "preserved_input_columns": ["prompt", "request"],
+                    "preserved_input_summary": {
+                        "prompt": {"kind": "text"},
+                        "request": {"kind": "json-text"},
+                    },
+                }
+            ],
+        )
+
+
+class TypedPlanComparisonTests(unittest.TestCase):
+    def test_summarize_typed_plan_pair_surfaces_preserved_input_relations(self) -> None:
+        summary = MODULE.summarize_typed_plan_pair(
+            {
+                "hash": "shared-hash",
+                "query_plan": ["lex: definition of retrieval", "hyde: Understanding retrieval"],
+                "result_digest": "digest-left",
+                "preserved_input_digest": "input-digest-shared",
+                "preserved_input_columns": ["prompt", "request"],
+                "preserved_input_summary": {
+                    "prompt": {"kind": "text"},
+                    "request": {"kind": "json-text"},
+                },
+            },
+            {
+                "hash": "shared-hash",
+                "query_plan": ["lex: importance of retrieval", "hyde: Understanding retrieval"],
+                "result_digest": "digest-right",
+                "preserved_input_digest": "input-digest-shared",
+                "preserved_input_columns": ["prompt", "request"],
+                "preserved_input_summary": {
+                    "prompt": {"kind": "text"},
+                    "request": {"kind": "json-text"},
+                },
+            },
+        )
+
+        self.assertEqual(summary["hash_relation"], "same")
+        self.assertEqual(summary["preserved_input_capture"], {"left": True, "right": True})
+        self.assertEqual(summary["preserved_input_capture_relation"], "same")
+        self.assertEqual(summary["preserved_input_digest_relation"], "same")
+        self.assertEqual(summary["preserved_input_columns_relation"], "same")
+        self.assertEqual(summary["preserved_input_summary_relation"], "same")
+        self.assertEqual(
+            summary["preserved_input_briefs"],
+            {
+                "left": {"prompt": "text", "request": "json-text"},
+                "right": {"prompt": "text", "request": "json-text"},
+            },
         )
 
 
@@ -972,14 +1139,17 @@ class RenderHumanReportTests(unittest.TestCase):
                 "query_document_first_query": {
                     "run_label": "run-1",
                     "first_divergence": "none",
+                    "maintained_value_preview": "intent: retrieval",
                 },
                 "query_document_second_query": {
                     "run_label": "run-2",
                     "first_divergence": "#1: lex: definition of retrieval != lex: retrieval definition",
+                    "maintained_value_preview": "lex: retrieval definition",
                 },
                 "query_document_third_query": {
                     "run_label": "run-2",
                     "first_divergence": "#1: vec: retrieval meaning != vec: retrieval semantics",
+                    "maintained_value_preview": "vec: retrieval semantics",
                 },
                 "query_document_fourth_query": {},
                 "pre_vector_index_semantics": {},
@@ -1105,6 +1275,10 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("split replay query source: qmd-state-typed-plan", rendered)
         self.assertIn("split replay query: intent: retrieval | lex: definition of retrieval | vec: retrieval meaning", rendered)
         self.assertIn("best replay-query match: run-2 (#2: lex: definition of retrieval != lex: retrieval definition)", rendered)
+        self.assertIn(
+            "raw replay-query query-#2 evidence: split=lex: definition of retrieval; best-maintained[run-2]=lex: retrieval definition",
+            rendered,
+        )
         self.assertIn("exact replay query source match present: yes", rendered)
         self.assertIn("exact replay-query match present: no", rendered)
         self.assertIn(
@@ -1639,7 +1813,7 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn("shared-hashes=7; shared-hash-different-result=1", rendered)
-        self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
+        self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
 
     def test_render_human_report_surfaces_cache_reset_family_note_for_order_only_match(self) -> None:
         report = {

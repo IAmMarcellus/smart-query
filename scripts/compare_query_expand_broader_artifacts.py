@@ -636,15 +636,31 @@ class Snapshot:
                     query_signature = [str(item) for item in result_summary.get("query_signature") or normalize_expansion_signature(query_plan)]
             if query_plan is None:
                 continue
-            typed_rows.append(
-                {
-                    "hash": row.get("hash"),
-                    "hash_prefix": (row.get("hash") or "")[:12] or None,
-                    "query_plan": [self.canonicalize_text(step) for step in query_plan],
-                    "query_signature": query_signature or normalize_expansion_signature(query_plan),
-                    "result_digest": row.get("result_digest") or digest_result_text(result),
-                }
-            )
+            typed_row = {
+                "hash": row.get("hash"),
+                "hash_prefix": (row.get("hash") or "")[:12] or None,
+                "query_plan": [self.canonicalize_text(step) for step in query_plan],
+                "query_signature": query_signature or normalize_expansion_signature(query_plan),
+                "result_digest": row.get("result_digest") or digest_result_text(result),
+            }
+
+            preserved_input_digest = row.get("preserved_input_digest")
+            if isinstance(preserved_input_digest, str) and preserved_input_digest:
+                typed_row["preserved_input_digest"] = preserved_input_digest
+
+            preserved_input_columns = [
+                str(item)
+                for item in (row.get("preserved_input_columns") or [])
+                if item is not None
+            ]
+            if preserved_input_columns:
+                typed_row["preserved_input_columns"] = preserved_input_columns
+
+            preserved_input_summary = row.get("preserved_input_summary")
+            if isinstance(preserved_input_summary, dict) and preserved_input_summary:
+                typed_row["preserved_input_summary"] = preserved_input_summary
+
+            typed_rows.append(typed_row)
         return typed_rows
 
 
@@ -1080,6 +1096,12 @@ def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any]
     right_hash = (right or {}).get("hash")
     left_result_digest = (left or {}).get("result_digest")
     right_result_digest = (right or {}).get("result_digest")
+    left_input_digest = llm_cache_preserved_input_digest(left or {})
+    right_input_digest = llm_cache_preserved_input_digest(right or {})
+    left_input_columns = llm_cache_preserved_input_columns(left)
+    right_input_columns = llm_cache_preserved_input_columns(right)
+    left_input_summary = llm_cache_preserved_input_summary(left)
+    right_input_summary = llm_cache_preserved_input_summary(right)
 
     return {
         "hash_relation": relation(left_hash, right_hash),
@@ -1089,6 +1111,21 @@ def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any]
         ),
         "query_plan_first_divergence": first_divergence(left_plan, right_plan),
         "hyde_query_relation": relation(left_hyde, right_hyde),
+        "preserved_input_capture": {
+            "left": llm_cache_row_has_preserved_input(left),
+            "right": llm_cache_row_has_preserved_input(right),
+        },
+        "preserved_input_capture_relation": relation(
+            llm_cache_row_has_preserved_input(left),
+            llm_cache_row_has_preserved_input(right),
+        ),
+        "preserved_input_digest_relation": relation(left_input_digest, right_input_digest),
+        "preserved_input_columns_relation": relation(left_input_columns, right_input_columns),
+        "preserved_input_summary_relation": relation(left_input_summary, right_input_summary),
+        "preserved_input_briefs": {
+            "left": llm_cache_preserved_input_summary_brief(left),
+            "right": llm_cache_preserved_input_summary_brief(right),
+        },
         "hyde_query_digest_relation": relation(
             digest_text_if_present(left_hyde),
             digest_text_if_present(right_hyde),
@@ -1859,6 +1896,74 @@ def llm_cache_result_digest(row: dict[str, Any]) -> str | None:
     return None
 
 
+def llm_cache_preserved_input_digest(row: dict[str, Any]) -> str | None:
+    digest = row.get("preserved_input_digest")
+    if isinstance(digest, str) and digest:
+        return digest
+    return None
+
+
+def llm_cache_preserved_input_columns(row: dict[str, Any] | None) -> list[str]:
+    if not isinstance(row, dict):
+        return []
+    return [str(item) for item in (row.get("preserved_input_columns") or []) if item is not None]
+
+
+def llm_cache_preserved_input_summary(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(row, dict):
+        return None
+    summary = row.get("preserved_input_summary")
+    if isinstance(summary, dict) and summary:
+        return summary
+    return None
+
+
+def llm_cache_preserved_input_summary_brief(row: dict[str, Any] | None) -> dict[str, str]:
+    summary = llm_cache_preserved_input_summary(row)
+    if not isinstance(summary, dict):
+        return {}
+
+    brief: dict[str, str] = {}
+    for key in sorted(summary):
+        value = summary[key]
+        key_text = str(key)
+        if isinstance(value, dict):
+            kind = value.get("kind")
+            if isinstance(kind, str) and kind:
+                brief[key_text] = kind
+                continue
+        brief[key_text] = type(value).__name__
+    return brief
+
+
+def llm_cache_row_has_preserved_input(row: dict[str, Any] | None) -> bool:
+    return bool(
+        llm_cache_preserved_input_digest(row or {}) is not None
+        or llm_cache_preserved_input_columns(row)
+        or llm_cache_preserved_input_summary(row) is not None
+    )
+
+
+def render_preserved_input_capture_state(
+    capture: dict[str, Any] | None,
+    *,
+    left_key: str,
+    right_key: str,
+    left_label: str,
+    right_label: str,
+) -> str:
+    capture = capture or {}
+    left_present = bool(capture.get(left_key))
+    right_present = bool(capture.get(right_key))
+    if left_present and right_present:
+        return "present-both"
+    if left_present:
+        return f"{left_label}-only"
+    if right_present:
+        return f"{right_label}-only"
+    return "missing-both"
+
+
 def summarize_llm_cache_row_brief(row: dict[str, Any]) -> dict[str, Any]:
     brief: dict[str, Any] = {}
 
@@ -1873,6 +1978,18 @@ def summarize_llm_cache_row_brief(row: dict[str, Any]) -> dict[str, Any]:
     result_digest = llm_cache_result_digest(row)
     if result_digest is not None:
         brief["result_digest_prefix"] = result_digest[:12]
+
+    preserved_input_digest = llm_cache_preserved_input_digest(row)
+    if preserved_input_digest is not None:
+        brief["preserved_input_digest_prefix"] = preserved_input_digest[:12]
+
+    preserved_input_columns = llm_cache_preserved_input_columns(row)
+    if preserved_input_columns:
+        brief["preserved_input_columns"] = preserved_input_columns
+
+    preserved_input_summary_brief = llm_cache_preserved_input_summary_brief(row)
+    if preserved_input_summary_brief:
+        brief["preserved_input_kinds"] = preserved_input_summary_brief
 
     result_summary = row.get("result_summary")
     if isinstance(result_summary, dict):
@@ -1927,6 +2044,12 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
         reset_row = reset_rows[0]
         default_digest = llm_cache_result_digest(default_row)
         reset_digest = llm_cache_result_digest(reset_row)
+        default_input_digest = llm_cache_preserved_input_digest(default_row)
+        reset_input_digest = llm_cache_preserved_input_digest(reset_row)
+        default_input_columns = llm_cache_preserved_input_columns(default_row)
+        reset_input_columns = llm_cache_preserved_input_columns(reset_row)
+        default_input_summary = llm_cache_preserved_input_summary(default_row)
+        reset_input_summary = llm_cache_preserved_input_summary(reset_row)
         if default_digest == reset_digest:
             same_hash_same_result_count += 1
             continue
@@ -1939,6 +2062,22 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
                 "kind_relation": relation(
                     (default_row.get("result_summary") or {}).get("kind"),
                     (reset_row.get("result_summary") or {}).get("kind"),
+                ),
+                "preserved_input_capture": {
+                    "default": llm_cache_row_has_preserved_input(default_row),
+                    "reset": llm_cache_row_has_preserved_input(reset_row),
+                },
+                "preserved_input_digest_relation": relation(
+                    default_input_digest,
+                    reset_input_digest,
+                ),
+                "preserved_input_columns_relation": relation(
+                    default_input_columns,
+                    reset_input_columns,
+                ),
+                "preserved_input_summary_relation": relation(
+                    default_input_summary,
+                    reset_input_summary,
                 ),
                 "result_digest_relation": relation(default_digest, reset_digest),
             }
@@ -2961,6 +3100,17 @@ def render_llm_cache_row_brief(brief: dict[str, Any]) -> str:
         parts.append("signature=" + " | ".join(query_signature))
     elif brief.get("preview"):
         parts.append(f"preview={brief.get('preview')}")
+    preserved_input_columns = [str(item) for item in (brief.get("preserved_input_columns") or [])]
+    if preserved_input_columns:
+        parts.append("input-columns=" + ",".join(preserved_input_columns))
+    preserved_input_kinds = brief.get("preserved_input_kinds") or {}
+    if isinstance(preserved_input_kinds, dict) and preserved_input_kinds:
+        parts.append(
+            "input-kinds="
+            + ",".join(f"{key}:{value}" for key, value in sorted((str(key), str(value)) for key, value in preserved_input_kinds.items()))
+        )
+    if brief.get("preserved_input_digest_prefix"):
+        parts.append(f"input={brief.get('preserved_input_digest_prefix')}")
     if brief.get("result_digest_prefix"):
         parts.append(f"digest={brief.get('result_digest_prefix')}")
     return "; ".join(parts)
@@ -2969,8 +3119,26 @@ def render_llm_cache_row_brief(brief: dict[str, Any]) -> str:
 def render_llm_cache_hash_reuse_rows(hash_reuse: dict[str, Any]) -> str:
     entries = []
     for row in hash_reuse.get("same_hash_different_result_rows") or []:
+        relation_parts = []
+        default_brief = row.get("default") or {}
+        reset_brief = row.get("reset") or {}
+        input_capture_state = render_preserved_input_capture_state(
+            row.get("preserved_input_capture"),
+            left_key="default",
+            right_key="reset",
+            left_label="default",
+            right_label="reset",
+        )
+        relation_parts.append(f"input-capture={input_capture_state}")
+        if input_capture_state != "missing-both" and row.get("preserved_input_digest_relation"):
+            relation_parts.append(f"input={row.get('preserved_input_digest_relation')}")
+        if input_capture_state != "missing-both" and row.get("preserved_input_columns_relation"):
+            relation_parts.append(f"input-columns={row.get('preserved_input_columns_relation')}")
+        if input_capture_state != "missing-both" and (default_brief.get("preserved_input_kinds") or reset_brief.get("preserved_input_kinds")) and row.get("preserved_input_summary_relation"):
+            relation_parts.append(f"input-summary={row.get('preserved_input_summary_relation')}")
+        relation_label = f" [{'; '.join(relation_parts)}]" if relation_parts else ""
         entries.append(
-            f"{row.get('hash_prefix', '<none>')}: default={render_llm_cache_row_brief(row.get('default') or {})} -> reset={render_llm_cache_row_brief(row.get('reset') or {})}"
+            f"{row.get('hash_prefix', '<none>')}{relation_label}: default={render_llm_cache_row_brief(default_brief)} -> reset={render_llm_cache_row_brief(reset_brief)}"
         )
     return " || ".join(entries) or "<none>"
 
@@ -3076,6 +3244,17 @@ def typed_plan_family_residual_position(family_summary: dict[str, Any], *, reset
     )
 
 
+def replay_query_family_residual_position(family_summary: dict[str, Any]) -> int | str | None:
+    return first_family_residual_position(
+        family_summary,
+        first_key="split_query_document_first_query_matches_any_maintained_run",
+        second_key="split_query_document_second_query_matches_any_maintained_run",
+        third_key="split_query_document_third_query_matches_any_maintained_run",
+        fourth_key="split_query_document_fourth_query_matches_any_maintained_run",
+        full_key="split_query_document_signature_matches_any_maintained_run",
+    )
+
+
 
 def typed_plan_vs_request_residual_note(
     family_summary: dict[str, Any],
@@ -3151,7 +3330,23 @@ def render_human_report(report: dict[str, Any]) -> str:
             return None
         return f"split={split_preview}; best-maintained[{run_label}]={maintained_preview}"
 
-    def query_best_match_for_position(*, best_matches: dict[str, Any], position: int, request_side: bool, reset: bool = False) -> dict[str, Any]:
+    def query_best_match_for_position(
+        *,
+        best_matches: dict[str, Any],
+        position: int,
+        request_side: bool | None = None,
+        replay_query: bool = False,
+        reset: bool = False,
+    ) -> dict[str, Any]:
+        if replay_query:
+            query_document_keys = {
+                1: "query_document_first_query",
+                2: "query_document_second_query",
+                3: "query_document_third_query",
+                4: "query_document_fourth_query",
+            }
+            key = query_document_keys.get(position)
+            return best_matches.get(key) or {}
         request_keys = {
             1: "revealed_first_typed_query",
             2: "revealed_second_typed_query",
@@ -3171,11 +3366,21 @@ def render_human_report(report: dict[str, Any]) -> str:
             key = f"reset_{key}"
         return best_matches.get(key) or {}
 
-    def split_query_value_for_position(*, split_run: dict[str, Any], position: int, request_side: bool) -> list[str]:
+    def split_query_value_for_position(
+        *,
+        split_run: dict[str, Any],
+        position: int,
+        request_side: bool | None = None,
+        replay_query: bool = False,
+    ) -> list[str]:
         value = (
-            revealed_nth_typed_query_from_run(split_run, position)
-            if request_side
-            else typed_plan_nth_non_hyde_query_from_run(split_run, position)
+            query_document_nth_query_from_run(split_run, position)
+            if replay_query
+            else (
+                revealed_nth_typed_query_from_run(split_run, position)
+                if request_side
+                else typed_plan_nth_non_hyde_query_from_run(split_run, position)
+            )
         )
         return [value] if value is not None else []
 
@@ -3185,13 +3390,18 @@ def render_human_report(report: dict[str, Any]) -> str:
         family_summary: dict[str, Any],
         best_matches: dict[str, Any],
         split_run: dict[str, Any],
-        request_side: bool,
+        request_side: bool | None = None,
+        replay_query: bool = False,
         reset: bool = False,
     ) -> None:
         position = (
-            request_family_residual_position(family_summary, reset=reset)
-            if request_side
-            else typed_plan_family_residual_position(family_summary, reset=reset)
+            replay_query_family_residual_position(family_summary)
+            if replay_query
+            else (
+                request_family_residual_position(family_summary, reset=reset)
+                if request_side
+                else typed_plan_family_residual_position(family_summary, reset=reset)
+            )
         )
         if not isinstance(position, int) or position < 1 or position > 4:
             return
@@ -3200,18 +3410,20 @@ def render_human_report(report: dict[str, Any]) -> str:
                 split_run=split_run,
                 position=position,
                 request_side=request_side,
+                replay_query=replay_query,
             ),
             best_match=query_best_match_for_position(
                 best_matches=best_matches,
                 position=position,
                 request_side=request_side,
+                replay_query=replay_query,
                 reset=reset,
             ),
         )
         if evidence is None:
             return
         prefix = "cache-reset " if reset else ""
-        subject = "request" if request_side else "typed-plan"
+        subject = "replay-query" if replay_query else ("request" if request_side else "typed-plan")
         lines.append(f"{prefix}raw {subject} query-#{position} evidence: {evidence}")
 
     split = report["split"]
@@ -3325,6 +3537,28 @@ def render_human_report(report: dict[str, Any]) -> str:
             lines.append(
                 f"  hyde previews: maintained={hyde_previews.get('left') or '<none>'} | split={hyde_previews.get('right') or '<none>'}"
             )
+        if typed_plan.get("hash_relation") == "same":
+            input_capture_state = render_preserved_input_capture_state(
+                typed_plan.get("preserved_input_capture"),
+                left_key="left",
+                right_key="right",
+                left_label="maintained",
+                right_label="split",
+            )
+            input_parts = [f"typed-plan preserved input: capture={input_capture_state}"]
+            if input_capture_state != "missing-both":
+                input_parts.append(f"columns={typed_plan.get('preserved_input_columns_relation', '<none>')}")
+                input_briefs = typed_plan.get("preserved_input_briefs") or {}
+                left_brief = input_briefs.get("left") or {}
+                right_brief = input_briefs.get("right") or {}
+                if left_brief or right_brief:
+                    input_parts.append(f"summary={typed_plan.get('preserved_input_summary_relation', '<none>')}")
+                if left_brief or right_brief:
+                    input_parts.append(
+                        "briefs="
+                        + f"maintained={left_brief or '<none>'} | split={right_brief or '<none>'}"
+                    )
+            lines.append("  " + "; ".join(input_parts))
 
         command_context_diff_paths = run.get("canonical_command_context_diff_paths") or []
         if command_context_diff_paths:
@@ -3353,6 +3587,28 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             f"  split hyde previews: default={split_cache_reset_hyde.get('left') or '<none>'} | reset={split_cache_reset_hyde.get('right') or '<none>'}"
         )
+    if split_cache_reset_typed.get("hash_relation") == "same":
+        input_capture_state = render_preserved_input_capture_state(
+            split_cache_reset_typed.get("preserved_input_capture"),
+            left_key="left",
+            right_key="right",
+            left_label="default",
+            right_label="reset",
+        )
+        input_parts = [f"split typed-plan preserved input: capture={input_capture_state}"]
+        if input_capture_state != "missing-both":
+            input_parts.append(f"columns={split_cache_reset_typed.get('preserved_input_columns_relation', '<none>')}")
+            input_briefs = split_cache_reset_typed.get("preserved_input_briefs") or {}
+            left_brief = input_briefs.get("left") or {}
+            right_brief = input_briefs.get("right") or {}
+            if left_brief or right_brief:
+                input_parts.append(f"summary={split_cache_reset_typed.get('preserved_input_summary_relation', '<none>')}")
+            if left_brief or right_brief:
+                input_parts.append(
+                    "briefs="
+                    + f"default={left_brief or '<none>'} | reset={right_brief or '<none>'}"
+                )
+        lines.append("  " + "; ".join(input_parts))
     if split_hash_reuse.get("same_hash_different_result_rows"):
         lines.append(
             f"  split same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(split_hash_reuse)}"
@@ -3391,6 +3647,28 @@ def render_human_report(report: dict[str, Any]) -> str:
             lines.append(
                 f"  hyde previews: default={hyde_previews.get('left') or '<none>'} | reset={hyde_previews.get('right') or '<none>'}"
             )
+        if typed_plan.get("hash_relation") == "same":
+            input_capture_state = render_preserved_input_capture_state(
+                typed_plan.get("preserved_input_capture"),
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+            input_parts = [f"typed-plan preserved input: capture={input_capture_state}"]
+            if input_capture_state != "missing-both":
+                input_parts.append(f"columns={typed_plan.get('preserved_input_columns_relation', '<none>')}")
+                input_briefs = typed_plan.get("preserved_input_briefs") or {}
+                left_brief = input_briefs.get("left") or {}
+                right_brief = input_briefs.get("right") or {}
+                if left_brief or right_brief:
+                    input_parts.append(f"summary={typed_plan.get('preserved_input_summary_relation', '<none>')}")
+                if left_brief or right_brief:
+                    input_parts.append(
+                        "briefs="
+                        + f"default={left_brief or '<none>'} | reset={right_brief or '<none>'}"
+                    )
+            lines.append("  " + "; ".join(input_parts))
         if hash_reuse.get("same_hash_different_result_rows"):
             lines.append(
                 f"  same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(hash_reuse)}"
@@ -3675,6 +3953,13 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"best replay-query second-query match: {query_document_second_query.get('run_label', '<none>')} ({query_document_second_query.get('first_divergence', '<none>')})"
+    )
+    append_residual_query_evidence(
+        lines,
+        family_summary=family,
+        best_matches=best,
+        split_run={"query_document_signature": split.get("query_document_signature") or []},
+        replay_query=True,
     )
     lines.append(
         f"best replay-query third-query match: {query_document_third_query.get('run_label', '<none>')} ({query_document_third_query.get('first_divergence', '<none>')})"
