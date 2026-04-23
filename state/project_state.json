@@ -1,14 +1,14 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
   "currentFocus": [
-    "Fresh 10:26 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one narrow compare/reporting improvement around `workspace_manifest`, not another runtime retarget.",
-    "`scripts/compare_query_expand_broader_artifacts.py` and `tests/test_compare_query_expand_broader_artifacts.py` now surface best-match, exact-match, and maintained-family-summary reporting for pre/post `workspace_manifest` content alongside the earlier `qmd_home_manifest` evidence.",
-    "Refreshed compare `compare-vs-split-20260423T1026Z-workspace-manifest-family-report.json` passed against maintained bundle `20260423T092356Z-2827831` and split bundle `1776939490176291593-2917083`.",
-    "The active blocker stays parity-first and narrower in the right place: workspace-level content is now explicitly reported as non-partitioning on a real maintained-versus-split pair, so maintained default-family generation and the reset same-hash seam under `55e6a4cc06cf...` are still the honest open seams."
+    "Fresh 11:31 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one narrow producer-capture improvement instead of another runtime retarget.",
+    "`crates/smart-query-cli/tests/qmd_side_by_side.rs` and `scripts/probe_query_expand_broader_order.sh` now preserve selective runtime-env keys plus qmd stdio context (`STDIN_CONTEXT`, `STDOUT_CONTEXT`, `STDERR_CONTEXT`) so maintained-versus-split artifacts can expose null-vs-inherited stdin and pipe-vs-file stdout/stderr directly.",
+    "Focused verification stayed green on that capture slice: cargo fmt, two exact Rust tests, the focused Python compare suite (`56` tests), and `bash -n scripts/probe_query_expand_broader_order.sh` all passed.",
+    "The active blocker stays parity-first and narrower in the right place: workspace-level content is already checked as non-partitioning, so the next honest question is whether stdio/selective-env drift partitions maintained default-family generation before widening again toward launcher/bootstrap inputs."
   ],
-  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest capture and reporting as checked non-partitioning evidence too: trace the uncaptured producer/default-run input behind the maintained six-query family versus the split epsilon/beta-family branches, then revisit the remaining reset typed-query / same-hash branch under `55e6a4cc06cf...` only after default-family generation is explained.",
+  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat both workspace-manifest and runtime-env/stdio capture as checked producer surfaces: rerun a fresh maintained probe and maintained-versus-split compare on this stronger capture path, see whether maintained default-family generation partitions on stdio/selective-env evidence, and only then widen again toward launcher/bootstrap inputs before revisiting the remaining reset typed-query / same-hash branch under `55e6a4cc06cf...`.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -17,40 +17,44 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
-      "lastRunAt": "2026-04-23T10:26:00Z",
-      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest capture/reporting as checked non-partitioning evidence too: maintained default-family generation is still open, cache-reset still mutates family under shared typed-plan hash, and the next pass should trace the uncaptured producer/default-run input rather than reopen hidden-workdir speculation."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
+      "lastRunAt": "2026-04-23T11:31:00Z",
+      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest plus runtime-env/stdio capture as checked producer surfaces: rerun maintained-versus-split on the stronger capture path, see whether stdio/selective-env evidence partitions maintained default-family generation, and only then widen again toward launcher/bootstrap inputs."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
-      "lastRunAt": "2026-04-23T10:26:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 10:26 UTC follow-through: workspace-manifest capture/reporting is now checked as non-partitioning evidence on a real maintained-versus-split pair, and the broader seam is still maintained default-family generation plus the separate reset same-hash branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
+      "lastRunAt": "2026-04-23T11:31:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 11:31 UTC follow-through: workspace-manifest plus runtime-env/stdio capture are now checked producer surfaces, and the broader seam is still maintained default-family generation plus the separate reset same-hash branch."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
-      "lastRunAt": "2026-04-23T10:26:00Z",
-      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest capture/reporting is now checked as non-partitioning on a real maintained-versus-split pair, maintained probe still shows zeta-first default plus beta-first reset drift, and the next pass should trace the uncaptured producer/default-run input before revisiting the reset typed-query branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
+      "lastRunAt": "2026-04-23T11:31:00Z",
+      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest is already checked as non-partitioning, runtime-env/stdio capture is now live too, and the next pass should rerun maintained-versus-split on that stronger capture path before revisiting the reset typed-query branch."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-host-sensitive-fresh-maintained-finished-rowid-reporting-and-empty-preserved-input-symmetry-closed-default-and-reset-order-open-default-and-reset-typed-query-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-23 10:26 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one compare/reporting improvement that makes workspace-manifest family evidence explicit instead of another runtime retarget. `scripts/compare_query_expand_broader_artifacts.py` now renders best/exact/family-summary lines for pre/post workspace-manifest content, and the focused Python suite passed at 55 tests. Refreshed compare `compare-vs-split-20260423T1026Z-workspace-manifest-family-report.json` passed against maintained bundle `20260423T092356Z-2827831` and split bundle `1776939490176291593-2917083`. On that pair pre/post workspace-manifest content families both keep the same relation and diff-path sets across maintained runs and align one-to-one with maintained order, expansion-signature, and typed-plan-signature families, so hidden workspace contents are no longer an honest blocker. Best maintained pre/post qmd-home manifest-content matches also remain `different` only at `.cache/qmd/index.sqlite` and `.config/qmd/index.yml`. The live broader seam is still maintained default-family generation plus the separate reset same-hash reuse under `55e6a4cc06cf...`."
+    "notes": "Fresh 2026-04-23 11:31 UTC builder/testing follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one producer-capture improvement instead of another runtime retarget. `crates/smart-query-cli/tests/qmd_side_by_side.rs` and `scripts/probe_query_expand_broader_order.sh` now preserve selective runtime-env keys plus qmd stdio context (`STDIN_CONTEXT`, `STDOUT_CONTEXT`, `STDERR_CONTEXT`), while the focused Rust/Python/bash verification path stayed green (`cargo fmt --all`, two exact Rust tests, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q` now at 56 tests, and `bash -n scripts/probe_query_expand_broader_order.sh`). Workspace-manifest evidence is still checked as non-partitioning on the freshest real maintained-versus-split pair, so the live broader seam is now even narrower and more honest: maintained default-family generation plus the separate reset same-hash reuse under `55e6a4cc06cf...` remain open, and the next rerun should test whether explicit stdio/selective-env drift partitions that default-family split before widening again toward launcher/bootstrap inputs."
   },
-  "lastUpdated": "2026-04-23T10:26:00Z",
+  "lastUpdated": "2026-04-23T11:31:00Z",
   "openQuestions": [
-    "What producer/default-run input still makes split qmd default land off the maintained six-query `importance` family even after workspace-level content capture is held constant and shown non-partitioning?",
-    "Why does maintained default still generate the six-query `importance` branch while fresh split default and reset now first diverge at typed query `#1`, even with semantic command context and replay-source alignment both held at `same`?",
-    "What uncaptured input still makes the maintained/split reset branch under shared typed-plan hash `55e6a4cc06cf...` switch result digests and reopen at typed query `#1` while preserved-input capture on that row stays `missing-both`?",
-    "Will the next fresh maintained/split pair keep this default `epsilon/beta/alpha/zeta` branch and reset `epsilon/beta/zeta` branch, or does host rerun timing still move both families again?"
+    "Does fresh maintained-versus-split compare now partition on `runtime_env.STDIN_CONTEXT` / `STDOUT_CONTEXT` / `STDERR_CONTEXT`, or does maintained default-family generation still stay open even after explicit stdio capture?",
+    "Which selective inherited env keys, if any, now co-vary with the maintained six-query `importance` family once stdio context is held alongside workspace-level content?",
+    "If stdio/selective-env evidence still stays non-partitioning, what launcher/bootstrap-chain input remains uncaptured behind the maintained/split default-family split?",
+    "What uncaptured input still makes the maintained/split reset branch under shared typed-plan hash `55e6a4cc06cf...` switch result digests while preserved-input capture on that row stays `missing-both`?"
   ],
   "nextActions": [
-    "Trace the producer/default-run input behind maintained default-family generation now that refreshed compare `compare-vs-split-20260423T1026Z-workspace-manifest-family-report.json` shows workspace-level content capture/reporting is non-partitioning on a real pair.",
-    "Keep treating live local side-by-side reruns, maintained-family compare, replay-source alignment, cwd/PWD isolation, semantic command-context normalization, and same-hash reuse as separate host-sensitive facts for broader `expand:` parity.",
-    "Isolate the producer/request/bootstrap/qmd-home input behind maintained default-family generation before blaming downstream HYDE text or pure rerank noise.",
+    "Rerun a fresh maintained probe on the stronger runtime-env/stdio capture path and compare it against a fresh split bundle.",
+    "Check whether maintained default-family generation now partitions on explicit stdio/selective-env evidence before reopening launcher/bootstrap speculation.",
+    "Keep treating live local side-by-side reruns, maintained-family compare, replay-source alignment, cwd/PWD isolation, workspace-manifest capture, semantic command-context normalization, and same-hash reuse as separate host-sensitive facts for broader `expand:` parity.",
     "Trace the remaining reset-side typed-query / request/bootstrap or llm-cache inputs under typed-plan hash `55e6a4cc06cf...` only after the fresh default-family branch is explained.",
     "Keep the focused compare/report guards green while the broader maintained-corpus qmd oracle story is still open."
   ],
   "recentProgress": [
+    "Updated `crates/smart-query-cli/tests/qmd_side_by_side.rs` so split-harness command capture now records selective runtime-env keys plus `STDIN_CONTEXT`, `STDOUT_CONTEXT`, and `STDERR_CONTEXT` for output-based qmd invocations.",
+    "Updated `scripts/probe_query_expand_broader_order.sh` so maintained probe command capture mirrors the same selective runtime-env shape and records inherited stdin plus redirected stdout/stderr context for real qmd runs.",
+    "Extended `tests/test_compare_query_expand_broader_artifacts.py` so semantic command-context comparison now surfaces stdio-context drift explicitly instead of normalizing it away, and re-ran `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; it passed at 11:31 UTC with `56` focused tests.",
+    "Re-ran `cargo fmt --all`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_records_stdio_context -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side command_capture_artifact_records_invocation_context -- --exact`, and `bash -n scripts/probe_query_expand_broader_order.sh`; all passed at 11:31 UTC.",
     "Updated `scripts/compare_query_expand_broader_artifacts.py` so broader maintained-versus-split human reports now emit best/exact/family-summary lines for pre/post `workspace_manifest` content beside the earlier qmd-home manifest reporting.",
     "Extended `tests/test_compare_query_expand_broader_artifacts.py`, re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, and re-ran `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; all passed at 10:26 UTC, with the focused Python suite now at `55` tests.",
     "Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T092356Z-2827831 target/probe-artifacts/query-expand-side-by-side/1776939490176291593-2917083 --json --write-json target/probe-artifacts/query-expand-broader/20260423T092356Z-2827831/compare-vs-split-20260423T1026Z-workspace-manifest-family-report.json`; it passed at 10:26 UTC and refreshed the broader maintained-versus-split report on a pair with the new workspace-manifest family readout.",

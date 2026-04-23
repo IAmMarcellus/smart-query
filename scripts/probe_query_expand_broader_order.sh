@@ -1151,6 +1151,43 @@ PY
   printf '%s\n' "$snapshot_dir"
 }
 
+describe_stdio_fd_context() {
+  python3 - "$1" <<'PY'
+import os
+import pathlib
+import stat
+import sys
+
+fd = int(sys.argv[1])
+fd_path = pathlib.Path(f"/proc/self/fd/{fd}")
+try:
+    target = os.readlink(fd_path)
+except OSError:
+    target = None
+
+try:
+    metadata = os.fstat(fd)
+except OSError:
+    print("closed")
+    raise SystemExit(0)
+
+if target == "/dev/null":
+    print("null")
+elif os.isatty(fd):
+    print("tty")
+elif stat.S_ISFIFO(metadata.st_mode):
+    print("pipe")
+elif stat.S_ISREG(metadata.st_mode):
+    print("file")
+elif stat.S_ISSOCK(metadata.st_mode):
+    print("socket")
+elif stat.S_ISCHR(metadata.st_mode):
+    print("char-device")
+else:
+    print("other")
+PY
+}
+
 capture_query_output() {
   local tool="$1"
   local mode="$2"
@@ -1162,10 +1199,15 @@ capture_query_output() {
   local capture_dir="$REPORT_DIR/$tool/$mode/$run_label"
   local stdout_path="$capture_dir/stdout.txt"
   local stderr_path="$capture_dir/stderr.txt"
+  local stdin_context
 
   mkdir -p "$capture_dir"
+  stdin_context="$(describe_stdio_fd_context 0)"
   "$@" >"$stdout_path" 2>"$stderr_path"
 
+  CAPTURE_STDIN_CONTEXT="$stdin_context" \
+  CAPTURE_STDOUT_CONTEXT="file" \
+  CAPTURE_STDERR_CONTEXT="file" \
   python3 - "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "$stdout_path" "$stderr_path" -- "$@" <<'PY' >> "$REPORT_JSONL"
 import hashlib
 import json
@@ -1646,8 +1688,21 @@ def runtime_env_summary():
         "CLICOLOR",
         "CLICOLOR_FORCE",
         "NO_COLOR",
+        "SHELL",
+        "INIT_CWD",
+        "CI",
+        "npm_config_user_agent",
+        "QMD_EDITOR_URI",
     ]
     summary = {key: os.environ[key] for key in env_keys if os.environ.get(key)}
+    for env_key, summary_key in (
+        ("CAPTURE_STDIN_CONTEXT", "STDIN_CONTEXT"),
+        ("CAPTURE_STDOUT_CONTEXT", "STDOUT_CONTEXT"),
+        ("CAPTURE_STDERR_CONTEXT", "STDERR_CONTEXT"),
+    ):
+        value = os.environ.get(env_key)
+        if value:
+            summary[summary_key] = value
     return summary or None
 
 

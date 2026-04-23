@@ -12045,7 +12045,7 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
             .collect(),
         command_binary: capture_command_binary_summary(env!("CARGO_BIN_EXE_smart-query")),
         invocation_cwd: cwd.display().to_string(),
-        runtime_env: summarize_runtime_env(),
+        runtime_env: summarize_output_capture_runtime_env(),
         qmd_env: None,
     })
 }
@@ -12102,7 +12102,7 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
             .collect(),
         command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: cwd.display().to_string(),
-        runtime_env: summarize_runtime_env(),
+        runtime_env: summarize_output_capture_runtime_env(),
         qmd_env: None,
     })
 }
@@ -12714,7 +12714,17 @@ fn resolve_command_path(program: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-fn summarize_runtime_env() -> Option<Value> {
+fn summarize_output_capture_runtime_env() -> Option<Value> {
+    summarize_runtime_env_with_stdio_context([
+        ("STDIN_CONTEXT", "null"),
+        ("STDOUT_CONTEXT", "pipe"),
+        ("STDERR_CONTEXT", "pipe"),
+    ])
+}
+
+fn summarize_runtime_env_with_stdio_context<const N: usize>(
+    stdio_context: [(&str, &str); N],
+) -> Option<Value> {
     const ENV_KEYS: &[&str] = &[
         "PATH",
         "LANG",
@@ -12731,6 +12741,11 @@ fn summarize_runtime_env() -> Option<Value> {
         "CLICOLOR",
         "CLICOLOR_FORCE",
         "NO_COLOR",
+        "SHELL",
+        "INIT_CWD",
+        "CI",
+        "npm_config_user_agent",
+        "QMD_EDITOR_URI",
     ];
 
     let mut env_summary = serde_json::Map::new();
@@ -12741,6 +12756,10 @@ fn summarize_runtime_env() -> Option<Value> {
                 json!(PathBuf::from(value).display().to_string()),
             );
         }
+    }
+
+    for (key, value) in stdio_context {
+        env_summary.insert(key.to_owned(), json!(value));
     }
 
     if env_summary.is_empty() {
@@ -14816,7 +14835,7 @@ fn run_qmd_capture_harness(
             .collect(),
         command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: harness.path().display().to_string(),
-        runtime_env: summarize_runtime_env(),
+        runtime_env: summarize_output_capture_runtime_env(),
         qmd_env: Some(summarize_qmd_harness_env(harness)),
     })
 }
@@ -15233,6 +15252,9 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         runtime_env: Some(json!({
             "PATH": "/usr/local/bin:/usr/bin",
             "LANG": "C.UTF-8",
+            "STDIN_CONTEXT": "null",
+            "STDOUT_CONTEXT": "pipe",
+            "STDERR_CONTEXT": "pipe",
         })),
         qmd_env: Some(json!({
             "home": "/tmp/qmd-run/qmd-home",
@@ -15274,6 +15296,14 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
     );
     assert_eq!(
         summary
+            .get("runtime_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("STDOUT_CONTEXT"))
+            .and_then(Value::as_str),
+        Some("pipe")
+    );
+    assert_eq!(
+        summary
             .get("qmd_env")
             .and_then(Value::as_object)
             .and_then(|env| env.get("shared_models_source"))
@@ -15282,6 +15312,24 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
     );
 
     Ok(())
+}
+
+#[test]
+fn summarize_output_capture_runtime_env_records_stdio_context() {
+    let summary = summarize_output_capture_runtime_env().expect("runtime env summary");
+
+    assert_eq!(
+        summary.get("STDIN_CONTEXT").and_then(Value::as_str),
+        Some("null")
+    );
+    assert_eq!(
+        summary.get("STDOUT_CONTEXT").and_then(Value::as_str),
+        Some("pipe")
+    );
+    assert_eq!(
+        summary.get("STDERR_CONTEXT").and_then(Value::as_str),
+        Some("pipe")
+    );
 }
 
 #[test]

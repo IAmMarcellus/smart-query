@@ -477,6 +477,41 @@ class CanonicalWorkspaceSummaryTests(unittest.TestCase):
             ["command_binary.package_roots[0].behavior_entries[1].sha256"],
         )
 
+    def test_semantic_command_context_surfaces_runtime_stdio_context_drift(self) -> None:
+        snapshot = self._DummySnapshot()
+        maintained = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "runtime_env": {
+                    "STDIN_CONTEXT": "char-device",
+                    "STDOUT_CONTEXT": "file",
+                    "STDERR_CONTEXT": "file",
+                },
+            },
+        )
+        split = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "runtime_env": {
+                    "STDIN_CONTEXT": "null",
+                    "STDOUT_CONTEXT": "pipe",
+                    "STDERR_CONTEXT": "pipe",
+                },
+            },
+        )
+
+        self.assertEqual(MODULE.relation(maintained, split), "different")
+        self.assertEqual(
+            MODULE.differing_value_paths(maintained, split),
+            [
+                "runtime_env.STDERR_CONTEXT",
+                "runtime_env.STDIN_CONTEXT",
+                "runtime_env.STDOUT_CONTEXT",
+            ],
+        )
+
     def test_semantic_command_context_note_mentions_normalized_non_path_diff(self) -> None:
         note = MODULE.semantic_command_context_note(["qmd_env.shared_models_source"])
         self.assertIn("qmd_env.shared_models_source", note)
