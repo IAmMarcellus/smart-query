@@ -3756,6 +3756,145 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_semantic_command_context_focus_paths_summarize_absent_and_partitioning_keys(self) -> None:
+        summaries = MODULE.summarize_semantic_command_context_focus_paths(
+            {"runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"}},
+            [
+                {
+                    "run_label": "run-1",
+                    "semantic_command_context": {
+                        "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"}
+                    },
+                },
+                {
+                    "run_label": "run-2",
+                    "semantic_command_context": {
+                        "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"}
+                    },
+                },
+            ],
+        )
+
+        summary_by_path = {entry["path"]: entry for entry in summaries}
+        self.assertEqual(summary_by_path["runtime_env.WSL_DISTRO_NAME"]["disposition"], "absent")
+        self.assertEqual(summary_by_path["runtime_env.WSL_DISTRO_NAME"]["status"], "absent-both")
+        self.assertEqual(summary_by_path["runtime_env.STDIN_CONTEXT"]["disposition"], "partitioning")
+        self.assertEqual(
+            summary_by_path["runtime_env.STDIN_CONTEXT"]["status"],
+            "maintained-family-partitioning",
+        )
+
+    def test_render_human_report_surfaces_semantic_command_context_focus_paths(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "expansion_signature": {"run_label": "run-1", "expansion_signature_first_divergence": "none"},
+                "typed_plan_signature": {"run_label": "run-1", "typed_plan_signature_first_divergence": "none"},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {
+                    "run_label": "run-1",
+                    "relation": "same",
+                    "diff_path_count": 0,
+                    "order_family_id": "order-family-1",
+                    "expansion_signature_family_id": "expansion-signature-family-1",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-1",
+                },
+            },
+            "exact_matches": {
+                "order": ["run-1"],
+                "expansion_signature": ["run-1"],
+                "typed_plan_signature": ["run-1"],
+                "pre_vector_index_semantics": None,
+                "post_vector_index_semantics": None,
+                "semantic_command_context": ["run-1"],
+            },
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": True,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {
+                    "all_runs_share_same_relation": True,
+                    "all_runs_share_same_diff_paths": True,
+                    "relation_groups": {"same": ["run-1"]},
+                    "diff_path_families": [],
+                },
+                "semantic_command_context_focus_paths": [
+                    {
+                        "path": "runtime_env.WSL_DISTRO_NAME",
+                        "disposition": "absent",
+                        "status": "absent-both",
+                        "split_value_preview": "<missing>",
+                        "split_matches_any_maintained_run": True,
+                        "exact_match_labels": ["run-1"],
+                        "maintained_families": {
+                            "families": [
+                                {
+                                    "family_id": "semantic-command-context-focus-runtime-env-wsl-distro-name-1",
+                                    "run_labels": ["run-1"],
+                                    "value_preview": "<missing>",
+                                }
+                            ]
+                        },
+                    }
+                ],
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "semantic qmd command-context focus paths: runtime_env.WSL_DISTRO_NAME=absent (absent-both); split=<missing>; exact-match=yes [run-1]; maintained-families=semantic-command-context-focus-runtime-env-wsl-distro-name-1 [run-1]: <missing>",
+            rendered,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

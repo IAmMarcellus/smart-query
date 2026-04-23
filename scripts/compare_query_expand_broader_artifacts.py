@@ -1619,6 +1619,98 @@ def summarize_split_value_against_maintained_families(
     }
 
 
+SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS = (
+    "runtime_env.WSL_DISTRO_NAME",
+    "runtime_env.WSL_INTEROP",
+    "runtime_env.STDIN_CONTEXT",
+    "runtime_env.STDOUT_CONTEXT",
+    "runtime_env.STDERR_CONTEXT",
+)
+
+SEMANTIC_COMMAND_CONTEXT_MISSING_VALUE = {"__semantic_command_context_missing__": True}
+
+
+def semantic_command_context_focus_value(context: Any, path: str) -> Any:
+    current = context
+    for segment in path.split("."):
+        if not isinstance(current, dict) or segment not in current:
+            return SEMANTIC_COMMAND_CONTEXT_MISSING_VALUE
+        current = current.get(segment)
+    return current
+
+
+def preview_semantic_command_context_focus_value(value: Any) -> str:
+    if value == SEMANTIC_COMMAND_CONTEXT_MISSING_VALUE:
+        return "<missing>"
+    if value is None:
+        return "<null>"
+    if isinstance(value, str):
+        return preview_text(value) or "<empty>"
+    return preview_text(canonical_json(value)) or "<none>"
+
+
+def semantic_command_context_focus_status(
+    *,
+    split_value: Any,
+    maintained_families: list[dict[str, Any]],
+    split_matches_any_maintained_run: bool,
+) -> tuple[str, str]:
+    split_missing = split_value == SEMANTIC_COMMAND_CONTEXT_MISSING_VALUE
+    all_maintained_missing = bool(maintained_families) and all(
+        family.get("value") == SEMANTIC_COMMAND_CONTEXT_MISSING_VALUE
+        for family in maintained_families
+    )
+    all_maintained_share_same_value = len(maintained_families) == 1
+
+    if split_missing and all_maintained_missing:
+        return ("absent", "absent-both")
+    if split_matches_any_maintained_run and all_maintained_share_same_value:
+        return ("equal", "same-value")
+    if split_missing:
+        return ("partitioning", "split-missing-maintained-present")
+    if all_maintained_missing:
+        return ("partitioning", "split-present-maintained-missing")
+    if split_matches_any_maintained_run:
+        return ("partitioning", "maintained-family-partitioning")
+    return ("partitioning", "split-own-value")
+
+
+def summarize_semantic_command_context_focus_paths(
+    split_context: dict[str, Any],
+    maintained_runs: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    focus_summaries: list[dict[str, Any]] = []
+    for path in SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS:
+        split_value = semantic_command_context_focus_value(split_context, path)
+        summary = summarize_split_value_against_maintained_families(
+            split_value,
+            maintained_runs,
+            family_prefix="semantic-command-context-focus-" + re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-"),
+            value_getter=lambda run, key_path=path: semantic_command_context_focus_value(
+                run.get("semantic_command_context"),
+                key_path,
+            ),
+            preview_getter=preview_semantic_command_context_focus_value,
+        )
+        maintained_families = (summary.get("maintained_families") or {}).get("families") or []
+        disposition, status = semantic_command_context_focus_status(
+            split_value=split_value,
+            maintained_families=maintained_families,
+            split_matches_any_maintained_run=bool(summary.get("split_matches_any_maintained_run")),
+        )
+        focus_summaries.append(
+            {
+                **summary,
+                "path": path,
+                "disposition": disposition,
+                "status": status,
+                "all_maintained_share_same_value": len(maintained_families) == 1,
+                "maintained_family_count": len(maintained_families),
+            }
+        )
+    return focus_summaries
+
+
 def preview_sequence_value(value: Any) -> str:
     if value is None:
         return "<none>"
@@ -2107,6 +2199,7 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "canonical_post_models_diff_paths": models_entry_diff_paths(run.post_snapshot.canonical_models_summary(), split.post_snapshot.canonical_models_summary()),
         "canonical_command_context_relation": relation(run_command_context, split_command_context),
         "canonical_command_context_diff_paths": differing_value_paths(run_command_context, split_command_context),
+        "semantic_command_context": run_semantic_command_context,
         "semantic_command_context_relation": relation(run_semantic_command_context, split_semantic_command_context),
         "semantic_command_context_diff_paths": differing_value_paths(run_semantic_command_context, split_semantic_command_context),
         "semantic_command_context_normalizes_canonical_diff": bool(
@@ -3435,6 +3528,11 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         ),
         maintained_families=maintained_families,
     )
+    split_semantic_command_context = semantic_command_context(split.post_snapshot, split.qmd_command)
+    semantic_command_context_focus_paths = summarize_semantic_command_context_focus_paths(
+        split_semantic_command_context,
+        run_reports,
+    )
 
     report = {
         "maintained_report_dir": str(maintained_dir),
@@ -3730,6 +3828,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "pre_vector_index_semantics": pre_vector_index_semantics_family,
             "post_vector_index_semantics": post_vector_index_semantics_family,
             "semantic_command_context": semantic_command_context_family,
+            "semantic_command_context_focus_paths": semantic_command_context_focus_paths,
         },
     }
     return report
@@ -3814,6 +3913,24 @@ def append_relation_family_summary(
                 for entry in diff_families
             )
         )
+
+
+def render_semantic_command_context_focus_paths(focus_paths: list[dict[str, Any]]) -> str:
+    entries = []
+    for entry in focus_paths:
+        maintained_families = ((entry.get("maintained_families") or {}).get("families") or [])
+        maintained_summary = "; ".join(
+            f"{family.get('family_id', '<none>')} [{', '.join(family.get('run_labels') or []) or '<none>'}]: {family.get('value_preview') or '<none>'}"
+            for family in maintained_families
+        ) or "<none>"
+        entries.append(
+            f"{entry.get('path', '<none>')}={entry.get('disposition', '<none>')} ({entry.get('status', '<none>')}); "
+            f"split={entry.get('split_value_preview', '<none>')}; "
+            f"exact-match={'yes' if entry.get('split_matches_any_maintained_run') else 'no'}"
+            f" [{', '.join(entry.get('exact_match_labels') or []) or '<none>'}]; "
+            f"maintained-families={maintained_summary}"
+        )
+    return " || ".join(entries) or "<none>"
 
 
 def render_llm_cache_hash_reuse_rows(hash_reuse: dict[str, Any]) -> str:
@@ -4825,6 +4942,7 @@ def render_human_report(report: dict[str, Any]) -> str:
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
     semantic_command_context = family.get("semantic_command_context") or {}
+    semantic_command_context_focus_paths = family.get("semantic_command_context_focus_paths") or []
     pre_workspace_manifest_content = family.get("pre_workspace_manifest_content") or {}
     post_workspace_manifest_content = family.get("post_workspace_manifest_content") or {}
     pre_manifest_content = family.get("pre_manifest_content") or {}
@@ -5315,6 +5433,11 @@ def render_human_report(report: dict[str, Any]) -> str:
         alignment_label="semantic qmd command-context family alignment",
         diff_path_label="semantic qmd command-context diff-path families",
     )
+    if semantic_command_context_focus_paths:
+        lines.append(
+            "semantic qmd command-context focus paths: "
+            + render_semantic_command_context_focus_paths(semantic_command_context_focus_paths)
+        )
 
     if order and signature and order.get("run_label") != signature.get("run_label"):
         lines.append(
