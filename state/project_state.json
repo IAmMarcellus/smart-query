@@ -1,14 +1,14 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-split-default-and-reset-order-open-maintained-default-family-open-default-and-reset-typed-query-open",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
   "currentFocus": [
-    "Fresh 08:17 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one fresh maintained probe, one fresh ignored live rerun, and one refreshed maintained-versus-split compare.",
-    "Focused verification stayed narrow on the active slice: `cargo test -q -p smart-query-cli --test qmd_side_by_side pwd`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `./scripts/probe_query_expand_broader_order.sh 1` all passed.",
-    "The ignored live guard still failed on split bundle `1776932419087735880-2724249`, where qmd default is now `epsilon/beta/alpha/zeta`, qmd replay stays `beta/epsilon/zeta`, qmd-after-reset is `epsilon/beta/zeta`, and smart-query stays `zeta/epsilon/beta`.",
-    "Fresh maintained bundle `20260423T081730Z-2719687` plus compare `compare-vs-split-20260423T0817Z-rerun.json` still keep `semantic_command_context_relation = same` and exact `query_document_source = qmd-state-typed-plan`; maintained default stays on the six-query `importance` family with best order `beta/epsilon/zeta`, while default and reset typed-query drift reopen earlier again and same-hash reuse under `55e6a4cc06cf...` remains open."
+    "Fresh 09:25 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one narrow producer/reporting move: maintained and split artifacts now preserve a separate `workspace_manifest` beside `qmd_home_manifest`.",
+    "Focused verification stayed narrow on the active slice: `cargo fmt --all`, focused Rust manifest tests, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, `bash -n scripts/probe_query_expand_broader_order.sh`, and `./scripts/probe_query_expand_broader_order.sh 1` all passed.",
+    "Fresh maintained bundle `20260423T092356Z-2827831` proves the new capture path is live on the broader lane: qmd default and same-workspace rerun stay `zeta/epsilon/beta`, cache-reset still moves to `beta/epsilon/alpha/zeta`, and `workspace_manifest` currently contains only the isolated `fixtures/` corpus tree while explicitly excluding `qmd-home`.",
+    "The active blocker stays parity-first and narrower in the right place: missing non-`qmd-home` workdir capture is no longer open, but maintained-versus-split default-family generation and the reset same-hash seam under `55e6a4cc06cf...` are still unexplained."
   ],
-  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat cwd/PWD isolation, semantic command context, and replay-source alignment as checked non-partitioning clues on the fresh pair: explain why maintained default still stays on the six-query `importance` family while split default now lands `epsilon/beta/alpha/zeta` and split reset lands `epsilon/beta/zeta`, then revisit the remaining reset typed-query / same-hash branch under `55e6a4cc06cf...`.",
+  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest capture as checked too: refresh compare output on a pair with `workspace_manifest`, test whether any non-`qmd-home` workdir contents actually partition the maintained six-query family from the split epsilon/beta-family branches, then revisit the remaining reset typed-query / same-hash branch under `55e6a4cc06cf...` only if workspace-level evidence stays non-partitioning.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -17,26 +17,26 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-split-default-and-reset-order-open-maintained-default-family-open-default-and-reset-typed-query-open",
-      "lastRunAt": "2026-04-23T08:17:00Z",
-      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat cwd/PWD isolation and replay-source alignment as checked: split default has moved to epsilon/beta/alpha/zeta, split reset has reopened at epsilon/beta/zeta, and maintained default still stays on the six-query `importance` family that split does not reproduce."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
+      "lastRunAt": "2026-04-23T09:25:00Z",
+      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest capture as checked too: maintained default-family generation is still open, cache-reset still mutates family under shared typed-plan hash, and the next pass should ask whether any non-`qmd-home` workdir content actually partitions maintained versus split families."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-split-default-and-reset-order-open-maintained-default-family-open-default-and-reset-typed-query-open",
-      "lastRunAt": "2026-04-23T08:17:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 08:17 UTC follow-through: the ignored live guard still failed on split bundle `1776932419087735880-2724249`, maintained probe `20260423T081730Z-2719687` plus compare `compare-vs-split-20260423T0817Z-rerun.json` still kept semantic command context at `same` and replay source at `qmd-state-typed-plan`, and the broader seam is still maintained default-family generation plus the separate reset typed-query/same-hash branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
+      "lastRunAt": "2026-04-23T09:25:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 09:25 UTC follow-through: workspace-manifest capture is now live on maintained artifacts, missing non-`qmd-home` workdir visibility is checked off, and the broader seam is still maintained default-family generation plus the separate reset same-hash branch."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-split-default-and-reset-order-open-maintained-default-family-open-default-and-reset-typed-query-open",
-      "lastRunAt": "2026-04-23T08:17:00Z",
-      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: local split qmd default is now on epsilon/beta/alpha/zeta, reset reopens at epsilon/beta/zeta, maintained compare still says semantic command context is `same` and query-document source is `qmd-state-typed-plan`, so isolate maintained-versus-split default-family generation before tracing the remaining reset typed-query branch again."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-captured-maintained-default-family-open-reset-same-hash-open",
+      "lastRunAt": "2026-04-23T09:25:00Z",
+      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest capture is now present, maintained probe still shows zeta-first default plus beta-first reset drift, and the next compare pass should test whether non-`qmd-home` workdir contents partition maintained versus split family generation before tracing the reset typed-query branch again."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-host-sensitive-fresh-maintained-finished-rowid-reporting-and-empty-preserved-input-symmetry-closed-default-and-reset-order-open-default-and-reset-typed-query-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
     "notes": "Fresh 2026-04-23 08:17 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one fresh maintained probe, one ignored live rerun, and one refreshed maintained-versus-split compare instead of another smart-query runtime retarget. Focused verification stayed green on `cargo test -q -p smart-query-cli --test qmd_side_by_side pwd`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `./scripts/probe_query_expand_broader_order.sh 1`. The ignored live guard still failed with cargo `status=101` after `29.17s` and produced split bundle `1776932419087735880-2724249`, where qmd default is `epsilon.md, beta.md, alpha.md, zeta.md, delta.md, gamma.md`, qmd replay is `beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md`, qmd-after-reset is `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, and smart-query stays `zeta.md, epsilon.md, beta.md, alpha.md, delta.md, gamma.md`. Fresh maintained bundle `20260423T081730Z-2719687` plus compare `compare-vs-split-20260423T0817Z-rerun.json` still report `semantic_command_context_relation = same` and exact `query_document_source = qmd-state-typed-plan`; the live broader seam is still maintained default-family generation, while reset is open again because order reopens at `#3`, typed-query drift reopens at query `#1`, and same-hash reuse under `55e6a4cc06cf...` remains unexplained."
   },
-  "lastUpdated": "2026-04-23T08:17:00Z",
+  "lastUpdated": "2026-04-23T09:25:00Z",
   "openQuestions": [
     "What producer/default-run input still makes fresh split qmd default land `epsilon/beta/alpha/zeta` while the same bundle's qmd replay lands `beta/epsilon/zeta`, smart-query lands `zeta/epsilon/beta`, and maintained default still stays on the six-query `importance` family?",
     "Why does maintained default still generate the six-query `importance` branch while fresh split default and reset now first diverge at typed query `#1`, even with semantic command context and replay-source alignment both held at `same`?",

@@ -420,6 +420,57 @@ fn qmd_harness_state_snapshot_reports_manifest_file_digests() -> Result<(), Stri
 }
 
 #[test]
+fn qmd_harness_state_snapshot_reports_workspace_manifest_without_qmd_home() -> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup()?;
+    prepare_qmd_collection(&harness)?;
+
+    let snapshot = capture_qmd_harness_state_snapshot(&harness, "after-update")?;
+    let manifest = snapshot
+        .summary
+        .get("workspace_manifest")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing workspace_manifest".to_owned())?;
+
+    assert!(manifest.iter().filter_map(Value::as_object).any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some("state")
+            && entry.get("kind").and_then(Value::as_str) == Some("dir")
+    }));
+    let collections_entry = manifest
+        .iter()
+        .filter_map(Value::as_object)
+        .find(|entry| entry.get("path").and_then(Value::as_str) == Some("state/collections.json"))
+        .ok_or_else(|| "missing state/collections.json workspace manifest entry".to_owned())?;
+    assert!(
+        collections_entry
+            .get("raw_sha256")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+    assert!(
+        collections_entry
+            .get("normalized_sha256")
+            .and_then(Value::as_str)
+            .is_some()
+    );
+    assert!(!manifest.iter().filter_map(Value::as_object).any(|entry| {
+        entry
+            .get("path")
+            .and_then(Value::as_str)
+            .map(|path| path == "qmd-home" || path.starts_with("qmd-home/"))
+            .unwrap_or(false)
+    }));
+
+    Ok(())
+}
+
+#[test]
 fn qmd_harness_state_snapshot_reports_vector_index_table_rows() -> Result<(), String> {
     if !qmd_available() {
         eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
@@ -12758,6 +12809,7 @@ fn capture_qmd_harness_state_snapshot(
     let config_path = harness.qmd_env_root.join(".config/qmd/index.yml");
     let sqlite_path = harness.qmd_cache_home().join("qmd/index.sqlite");
     let qmd_home_manifest = collect_qmd_home_manifest(&harness.qmd_env_root, harness)?;
+    let workspace_manifest = collect_workspace_manifest(harness.path(), harness)?;
     let models_summary =
         summarize_models_path(&harness.qmd_cache_home().join("qmd/models"), harness)?;
 
@@ -12830,6 +12882,7 @@ fn capture_qmd_harness_state_snapshot(
         },
         "models": models_summary,
         "qmd_home_manifest": qmd_home_manifest,
+        "workspace_manifest": workspace_manifest,
     });
 
     Ok(QmdHarnessStateSnapshot {
@@ -13770,16 +13823,44 @@ fn collect_qmd_home_manifest(
     harness: &HarnessWorkspace,
 ) -> Result<Vec<Value>, String> {
     let mut entries = Vec::new();
-    collect_qmd_home_manifest_entries(root, root, harness, &mut entries)?;
+    collect_manifest_entries(
+        root,
+        root,
+        harness,
+        &mut entries,
+        &[],
+        &mut |relative, _| relative == ".cache/qmd/models",
+    )?;
     Ok(entries)
 }
 
-fn collect_qmd_home_manifest_entries(
+fn collect_workspace_manifest(
+    root: &Path,
+    harness: &HarnessWorkspace,
+) -> Result<Vec<Value>, String> {
+    let mut entries = Vec::new();
+    collect_manifest_entries(
+        root,
+        root,
+        harness,
+        &mut entries,
+        &[harness.qmd_env_root.as_path()],
+        &mut |_, _| false,
+    )?;
+    Ok(entries)
+}
+
+fn collect_manifest_entries<F>(
     root: &Path,
     current: &Path,
     harness: &HarnessWorkspace,
     entries: &mut Vec<Value>,
-) -> Result<(), String> {
+    skip_subtrees: &[&Path],
+    should_prune_dir: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(&str, &Path) -> bool,
+{
     let mut children = fs::read_dir(current)
         .map_err(|error| error.to_string())?
         .collect::<Result<Vec<_>, _>>()
@@ -13788,6 +13869,13 @@ fn collect_qmd_home_manifest_entries(
 
     for child in children {
         let path = child.path();
+        if skip_subtrees
+            .iter()
+            .any(|skip_root| path.starts_with(skip_root))
+        {
+            continue;
+        }
+
         let relative = path
             .strip_prefix(root)
             .map_err(|error| error.to_string())?
@@ -13819,10 +13907,17 @@ fn collect_qmd_home_manifest_entries(
         if file_type.is_dir() {
             entry.insert("kind".to_owned(), json!("dir"));
             entries.push(Value::Object(entry));
-            if relative == ".cache/qmd/models" {
+            if should_prune_dir(&relative, &path) {
                 continue;
             }
-            collect_qmd_home_manifest_entries(root, &path, harness, entries)?;
+            collect_manifest_entries(
+                root,
+                &path,
+                harness,
+                entries,
+                skip_subtrees,
+                should_prune_dir,
+            )?;
             continue;
         }
 
@@ -13831,7 +13926,7 @@ fn collect_qmd_home_manifest_entries(
         let raw_sha256 = sha256_hex(&raw_bytes);
         entry.insert("sha256".to_owned(), json!(raw_sha256.clone()));
         entry.insert("raw_sha256".to_owned(), json!(raw_sha256));
-        if qmd_home_manifest_text_like(&path) {
+        if manifest_text_like(&path) {
             if let Ok(raw_text) = std::str::from_utf8(&raw_bytes) {
                 let normalized_text = normalize_harness_text(raw_text, harness);
                 entry.insert(
@@ -14072,7 +14167,7 @@ fn normalize_harness_text(input: &str, harness: &HarnessWorkspace) -> String {
     normalized
 }
 
-fn qmd_home_manifest_text_like(path: &Path) -> bool {
+fn manifest_text_like(path: &Path) -> bool {
     matches!(
         path.extension().and_then(|value| value.to_str()),
         Some("json" | "jsonl" | "txt" | "yml" | "yaml")

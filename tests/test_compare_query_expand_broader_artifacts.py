@@ -140,7 +140,6 @@ class SemanticCommandContextTests(unittest.TestCase):
         )
 
         self.assertEqual(normalized["qmd_env"]["shared_models_source"], "/home/test/.cache/qmd/models")
-
     def test_canonical_command_context_canonicalizes_nested_command_binary_fields(self) -> None:
         snapshot = self._DummySnapshot()
         normalized = MODULE.canonical_command_context(
@@ -236,6 +235,59 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
 
 
+class WorkspaceManifestSnapshotTests(unittest.TestCase):
+    def test_canonical_workspace_manifest_content_prefers_normalized_hashes(self) -> None:
+        snapshot = MODULE.Snapshot(
+            source="split",
+            label="split",
+            phase="after-embed-before-query",
+            summary_path=pathlib.Path("/tmp/summary.json"),
+            summary={
+                "workspace_manifest": [
+                    {"path": "state", "type": "dir"},
+                    {
+                        "path": "state/collections.json",
+                        "type": "file",
+                        "size": 123,
+                        "raw_sha256": "raw-digest",
+                        "normalized_sha256": "normalized-digest",
+                    },
+                ]
+            },
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=[],
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name="sq-fixtures-side-by-side-1",
+            workspace_root="/tmp/workdir",
+            qmd_home="/tmp/workdir/qmd-home",
+        )
+
+        self.assertEqual(
+            snapshot.canonical_workspace_manifest_structure(),
+            [
+                {"kind": "dir", "path": "state"},
+                {"kind": "file", "path": "state/collections.json"},
+            ],
+        )
+        self.assertEqual(
+            snapshot.canonical_workspace_manifest_content(),
+            [
+                {"kind": "dir", "path": "state"},
+                {
+                    "kind": "file",
+                    "path": "state/collections.json",
+                    "content_digest": "normalized-digest",
+                    "size_bytes": 123,
+                },
+            ],
+        )
+
+
 class CanonicalWorkspaceSummaryTests(unittest.TestCase):
     _DummySnapshot = SemanticCommandContextTests._DummySnapshot
 
@@ -295,6 +347,11 @@ class CanonicalWorkspaceSummaryTests(unittest.TestCase):
                             "package_version": "2.1.0",
                             "package_json_sha256": "qmd-package-json",
                             "manifest_signature": "maintained-root-manifest",
+                            "manifest": [
+                                {"path": "README.md", "kind": "file", "sha256": "readme-a"},
+                                {"path": "bin/qmd", "kind": "file", "sha256": "bin-shared"},
+                                {"path": "dist/cli/qmd.js", "kind": "file", "sha256": "cli-shared"},
+                            ],
                             "dependency_packages": [
                                 {
                                     "dependency_name": "node-llama-cpp",
@@ -331,6 +388,11 @@ class CanonicalWorkspaceSummaryTests(unittest.TestCase):
                             "package_version": "2.1.0",
                             "package_json_sha256": "qmd-package-json",
                             "manifest_signature": "split-root-manifest",
+                            "manifest": [
+                                {"path": "README.md", "kind": "file", "sha256": "readme-b"},
+                                {"path": "bin/qmd", "kind": "file", "sha256": "bin-shared"},
+                                {"path": "dist/cli/qmd.js", "kind": "file", "sha256": "cli-shared"},
+                            ],
                             "dependency_packages": [
                                 {
                                     "dependency_name": "node-llama-cpp",
@@ -354,11 +416,78 @@ class CanonicalWorkspaceSummaryTests(unittest.TestCase):
 
         self.assertEqual(MODULE.relation(maintained, split), "same")
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
+        self.assertEqual(
+            maintained["command_binary"]["package_roots"][0]["behavior_entries"],
+            [
+                {"path": "bin/qmd", "kind": "file", "sha256": "bin-shared"},
+                {"path": "dist/cli/qmd.js", "kind": "file", "sha256": "cli-shared"},
+            ],
+        )
+
+    def test_semantic_command_context_surfaces_behavior_entry_drift(self) -> None:
+        snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
+        maintained = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "program": "qmd",
+                    "resolved_path": "/home/test/.local/bin/qmd",
+                    "package_roots": [
+                        {
+                            "root_path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd",
+                            "package_name": "@tobilu/qmd",
+                            "package_version": "2.1.0",
+                            "package_json_sha256": "qmd-package-json",
+                            "manifest": [
+                                {"path": "bin/qmd", "kind": "file", "sha256": "bin-shared"},
+                                {"path": "dist/cli/qmd.js", "kind": "file", "sha256": "cli-a"},
+                            ],
+                        }
+                    ],
+                },
+            },
+        )
+        split = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "program": "qmd",
+                    "resolved_path": "/home/test/.local/bin/qmd",
+                    "package_roots": [
+                        {
+                            "root_path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd",
+                            "package_name": "@tobilu/qmd",
+                            "package_version": "2.1.0",
+                            "package_json_sha256": "qmd-package-json",
+                            "manifest": [
+                                {"path": "bin/qmd", "kind": "file", "sha256": "bin-shared"},
+                                {"path": "dist/cli/qmd.js", "kind": "file", "sha256": "cli-b"},
+                            ],
+                        }
+                    ],
+                },
+            },
+        )
+
+        self.assertEqual(MODULE.relation(maintained, split), "different")
+        self.assertEqual(
+            MODULE.differing_value_paths(maintained, split),
+            ["command_binary.package_roots[0].behavior_entries[1].sha256"],
+        )
 
     def test_semantic_command_context_note_mentions_normalized_non_path_diff(self) -> None:
         note = MODULE.semantic_command_context_note(["qmd_env.shared_models_source"])
         self.assertIn("qmd_env.shared_models_source", note)
         self.assertIn("capture noise", note)
+
+    def test_semantic_command_context_note_mentions_behavior_entry_drift(self) -> None:
+        note = MODULE.semantic_command_context_note(
+            ["command_binary.package_roots[0].behavior_entries[1].sha256"]
+        )
+        self.assertIn("qmd package behavior files", note)
+        self.assertIn("producer-input lead", note)
 
 
 class CanonicalModelsSummaryTests(unittest.TestCase):

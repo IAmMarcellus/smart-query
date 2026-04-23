@@ -523,12 +523,25 @@ def models_summary(path: pathlib.Path):
     }
 
 
-def manifest_entries(root: pathlib.Path):
+def manifest_entries(root: pathlib.Path, *, skip_roots: list[pathlib.Path] | None = None):
+    skip_roots = [path.resolve() for path in (skip_roots or [])]
     manifest = []
     for current_root, dirs, files in os.walk(root, topdown=True, followlinks=False):
         dirs.sort()
         files.sort()
         root_path = pathlib.Path(current_root)
+
+        filtered_dirs = []
+        for dirname in dirs:
+            full_path = root_path / dirname
+            try:
+                resolved_path = full_path.resolve()
+            except OSError:
+                resolved_path = full_path
+            if any(resolved_path == skip_root or skip_root in resolved_path.parents for skip_root in skip_roots):
+                continue
+            filtered_dirs.append(dirname)
+        dirs[:] = filtered_dirs
 
         pruned_dirs = []
         for dirname in dirs:
@@ -566,6 +579,12 @@ def manifest_entries(root: pathlib.Path):
 
         for filename in files:
             full_path = root_path / filename
+            try:
+                resolved_path = full_path.resolve()
+            except OSError:
+                resolved_path = full_path
+            if any(resolved_path == skip_root or skip_root in resolved_path.parents for skip_root in skip_roots):
+                continue
             rel = full_path.relative_to(root).as_posix()
             if full_path.is_symlink():
                 manifest.append({
@@ -983,6 +1002,7 @@ if config_path.exists():
 
 models = models_summary(models_path)
 manifest = manifest_entries(qmd_home)
+workspace_manifest = manifest_entries(pathlib.Path(workdir), skip_roots=[qmd_home])
 sqlite = sqlite_summary(index_path)
 store_config_hash = None
 for row in ((sqlite.get("store_tables") or {}).get("store_config") or {}).get("rows", []):
@@ -1058,6 +1078,7 @@ summary = {
     "models": models,
     "sqlite": sqlite,
     "manifest": manifest,
+    "workspace_manifest": workspace_manifest,
 }
 
 summary_path = pathlib.Path(snapshot_dir) / "summary.json"
@@ -1072,6 +1093,7 @@ signature_payload = {
     "models": models,
     "sqlite": sqlite,
     "manifest": manifest,
+    "workspace_manifest": workspace_manifest,
 }
 
 print(json.dumps({

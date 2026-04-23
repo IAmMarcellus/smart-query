@@ -517,6 +517,80 @@ class Snapshot:
             ),
         )
 
+    def workspace_manifest(self) -> list[dict[str, Any]]:
+        manifest = self.summary.get("workspace_manifest")
+        if isinstance(manifest, list):
+            return [entry for entry in manifest if isinstance(entry, dict)]
+        return []
+
+    def canonical_workspace_manifest_structure(self) -> list[dict[str, Any]]:
+        canonical_entries: list[dict[str, Any]] = []
+        for entry in self.workspace_manifest():
+            path = entry.get("path_normalized") or entry.get("path")
+            target = entry.get("target_normalized") or entry.get("target")
+            kind = entry.get("kind") or entry.get("type")
+            normalized: dict[str, Any] = {}
+            if kind is not None:
+                normalized["kind"] = self.canonicalize_text(str(kind))
+            if path is not None:
+                canonical_path = self.canonicalize_text(str(path))
+                if canonical_path.startswith("<root>/"):
+                    canonical_path = canonical_path[len("<root>/"):]
+                normalized["path"] = canonical_path
+            if target is not None:
+                normalized["target"] = self.canonicalize_text(str(target))
+            canonical_entries.append(normalized)
+        return sorted(
+            canonical_entries,
+            key=lambda item: (
+                str(item.get("path") or ""),
+                str(item.get("kind") or ""),
+                str(item.get("target") or ""),
+            ),
+        )
+
+    def canonical_workspace_manifest_content(self) -> list[dict[str, Any]]:
+        canonical_entries: list[dict[str, Any]] = []
+        for entry in self.workspace_manifest():
+            path = entry.get("path_normalized") or entry.get("path")
+            target = entry.get("target_normalized") or entry.get("target")
+            kind = entry.get("kind") or entry.get("type")
+            content_digest = (
+                entry.get("normalized_sha256")
+                or entry.get("sha256")
+                or entry.get("raw_sha256")
+            )
+            size = entry.get("size_bytes") if entry.get("size_bytes") is not None else entry.get("size")
+            normalized: dict[str, Any] = {}
+            if kind is not None:
+                normalized_kind = self.canonicalize_text(str(kind))
+                normalized["kind"] = normalized_kind
+            else:
+                normalized_kind = None
+            if path is not None:
+                canonical_path = self.canonicalize_text(str(path))
+                if canonical_path.startswith("<root>/"):
+                    canonical_path = canonical_path[len("<root>/"):]
+                normalized["path"] = canonical_path
+            if normalized_kind == "symlink" and target is not None:
+                normalized["target"] = self.canonicalize_text(str(target))
+            if normalized_kind == "file":
+                if content_digest is not None:
+                    normalized["content_digest"] = self.canonicalize_text(str(content_digest))
+                if size is not None:
+                    normalized["size_bytes"] = size
+            canonical_entries.append(normalized)
+        return sorted(
+            canonical_entries,
+            key=lambda item: (
+                str(item.get("path") or ""),
+                str(item.get("kind") or ""),
+                str(item.get("target") or ""),
+                str(item.get("content_digest") or ""),
+                str(item.get("size_bytes") or ""),
+            ),
+        )
+
     def canonical_models_summary(self) -> dict[str, Any]:
         models = self.summary.get("models")
         if not isinstance(models, dict):
@@ -1013,6 +1087,50 @@ def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None)
     return normalized
 
 
+def package_manifest_entry_is_behavior_input(path: str) -> bool:
+    normalized_path = path.strip().lower()
+    if not normalized_path:
+        return False
+    if normalized_path == "bin/qmd" or normalized_path.endswith("/qmd.js"):
+        return True
+    return any(
+        marker in normalized_path
+        for marker in (
+            "prompt",
+            "bootstrap",
+            "template",
+            "system",
+            "hyde",
+            "expand",
+            "query",
+        )
+    )
+
+
+def semantic_command_package_behavior_entries(package_root: dict[str, Any]) -> list[dict[str, Any]]:
+    manifest = package_root.get("manifest")
+    if not isinstance(manifest, list):
+        return []
+
+    behavior_entries = []
+    for entry in manifest:
+        if not isinstance(entry, dict):
+            continue
+        path = entry.get("path")
+        if not isinstance(path, str) or not package_manifest_entry_is_behavior_input(path):
+            continue
+        semantic_entry = {
+            key: entry[key]
+            for key in ("path", "kind", "size_bytes", "sha256")
+            if key in entry and entry.get(key) is not None
+        }
+        if semantic_entry:
+            behavior_entries.append(semantic_entry)
+
+    behavior_entries.sort(key=lambda item: str(item.get("path") or ""))
+    return behavior_entries
+
+
 def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) -> dict[str, Any]:
     normalized = canonical_command_context(snapshot, record)
     qmd_env = normalized.get("qmd_env")
@@ -1046,6 +1164,9 @@ def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) 
                     )
                     if entry.get(key) is not None
                 }
+                behavior_entries = semantic_command_package_behavior_entries(entry)
+                if behavior_entries:
+                    semantic_entry["behavior_entries"] = behavior_entries
                 dependency_packages = entry.get("dependency_packages")
                 if isinstance(dependency_packages, list):
                     semantic_dependencies = []
@@ -1379,6 +1500,16 @@ def semantic_command_context_note(diff_paths: list[str], *, reset: bool = False)
         return (
             f"semantic command-context matches once {timing}PATH is reduced to command-resolution shape, "
             f"so the remaining raw {timing}PATH delta looks host-environment noise rather than a qmd behavior split."
+        )
+
+    if diff_paths and all(
+        path.startswith("command_binary.package_roots[") and ".behavior_entries" in path
+        for path in diff_paths
+    ):
+        joined = ", ".join(diff_paths)
+        return (
+            f"semantic command-context now narrows the remaining diff to captured qmd package behavior files at {joined}, "
+            f"so installed command-package code or prompt assets remain a live {timing}producer-input lead rather than generic capture noise."
         )
 
     if diff_paths:
@@ -1922,6 +2053,30 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "canonical_post_manifest_content_relation": relation(run_post_manifest_content, split_post_manifest_content),
         "canonical_pre_manifest_content_diff_paths": differing_paths(run_pre_manifest_content, split_pre_manifest_content),
         "canonical_post_manifest_content_diff_paths": differing_paths(run_post_manifest_content, split_post_manifest_content),
+        "canonical_pre_workspace_manifest_structure_relation": relation(
+            run.pre_snapshot.canonical_workspace_manifest_structure(),
+            split.pre_snapshot.canonical_workspace_manifest_structure(),
+        ),
+        "canonical_post_workspace_manifest_structure_relation": relation(
+            run.post_snapshot.canonical_workspace_manifest_structure(),
+            split.post_snapshot.canonical_workspace_manifest_structure(),
+        ),
+        "canonical_pre_workspace_manifest_content_relation": relation(
+            run.pre_snapshot.canonical_workspace_manifest_content(),
+            split.pre_snapshot.canonical_workspace_manifest_content(),
+        ),
+        "canonical_post_workspace_manifest_content_relation": relation(
+            run.post_snapshot.canonical_workspace_manifest_content(),
+            split.post_snapshot.canonical_workspace_manifest_content(),
+        ),
+        "canonical_pre_workspace_manifest_content_diff_paths": differing_paths(
+            run.pre_snapshot.canonical_workspace_manifest_content(),
+            split.pre_snapshot.canonical_workspace_manifest_content(),
+        ),
+        "canonical_post_workspace_manifest_content_diff_paths": differing_paths(
+            run.post_snapshot.canonical_workspace_manifest_content(),
+            split.post_snapshot.canonical_workspace_manifest_content(),
+        ),
         "raw_pre_vector_index_relation": relation(run_pre_raw_vector_index, split_pre_raw_vector_index),
         "raw_post_vector_index_relation": relation(run_post_raw_vector_index, split_post_raw_vector_index),
         "raw_pre_vector_index_diff_paths": differing_value_paths(run_pre_raw_vector_index, split_pre_raw_vector_index),
@@ -2555,6 +2710,18 @@ def summarize_cache_reset_transition(*, label: str, default_order: list[str], re
         "canonical_manifest_content_diff_paths": differing_paths(
             default_snapshot.canonical_qmd_home_manifest_content() if default_snapshot else [],
             reset_post_snapshot.canonical_qmd_home_manifest_content() if reset_post_snapshot else [],
+        ),
+        "canonical_workspace_manifest_structure_relation": relation(
+            default_snapshot.canonical_workspace_manifest_structure() if default_snapshot else None,
+            reset_post_snapshot.canonical_workspace_manifest_structure() if reset_post_snapshot else None,
+        ),
+        "canonical_workspace_manifest_content_relation": relation(
+            default_snapshot.canonical_workspace_manifest_content() if default_snapshot else None,
+            reset_post_snapshot.canonical_workspace_manifest_content() if reset_post_snapshot else None,
+        ),
+        "canonical_workspace_manifest_content_diff_paths": differing_paths(
+            default_snapshot.canonical_workspace_manifest_content() if default_snapshot else [],
+            reset_post_snapshot.canonical_workspace_manifest_content() if reset_post_snapshot else [],
         ),
         "canonical_models_relation": relation(
             default_snapshot.canonical_models_summary() if default_snapshot else None,
@@ -3275,6 +3442,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "store_config_hash_match": split.post_snapshot.store_config_hash_match(),
             "canonical_pre_workspace_digest": digest_value(split.pre_snapshot.canonical_workspace_summary()),
             "canonical_post_workspace_digest": digest_value(split.post_snapshot.canonical_workspace_summary()),
+            "canonical_pre_workspace_manifest_structure_digest": digest_value(split.pre_snapshot.canonical_workspace_manifest_structure()),
+            "canonical_post_workspace_manifest_structure_digest": digest_value(split.post_snapshot.canonical_workspace_manifest_structure()),
+            "canonical_pre_workspace_manifest_content_digest": digest_value(split.pre_snapshot.canonical_workspace_manifest_content()),
+            "canonical_post_workspace_manifest_content_digest": digest_value(split.post_snapshot.canonical_workspace_manifest_content()),
             "canonical_pre_paths_digest": digest_value(split.pre_snapshot.canonical_paths_summary()),
             "canonical_post_paths_digest": digest_value(split.post_snapshot.canonical_paths_summary()),
             "canonical_pre_manifest_structure_digest": digest_value(split.pre_snapshot.canonical_qmd_home_manifest_structure()),
@@ -3950,6 +4121,8 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split revealed hyde text: {preview_text(split.get('revealed_hyde_text')) or '<none>'}",
         f"split store_config hash match: {split['store_config_hash_match'] or '<none>'}",
         f"split canonical pre/post workspace digests: {split['canonical_pre_workspace_digest']} / {split['canonical_post_workspace_digest']}",
+        f"split canonical pre/post workspace-manifest-structure digests: {split.get('canonical_pre_workspace_manifest_structure_digest', '<none>')} / {split.get('canonical_post_workspace_manifest_structure_digest', '<none>')}",
+        f"split canonical pre/post workspace-manifest-content digests: {split.get('canonical_pre_workspace_manifest_content_digest', '<none>')} / {split.get('canonical_post_workspace_manifest_content_digest', '<none>')}",
         f"split canonical pre/post path digests: {split['canonical_pre_paths_digest']} / {split['canonical_post_paths_digest']}",
         f"split canonical pre/post manifest-structure digests: {split['canonical_pre_manifest_structure_digest']} / {split['canonical_post_manifest_structure_digest']}",
         f"split canonical pre/post manifest-content digests: {split['canonical_pre_manifest_content_digest']} / {split['canonical_post_manifest_content_digest']}",
@@ -3974,7 +4147,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         typed_hash_prefix = (typed_hash or "")[:12] or "<none>"
         typed_plan = run.get("typed_plan_comparison") or {}
         lines.append(
-            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; replay-query-source={run.get('query_document_source_relation', '<none>')}[{run.get('query_document_source') or '<none>'}]; replay-query-divergence={run.get('query_document_signature_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-workspace={run['canonical_pre_workspace_relation']}; post-workspace={run['canonical_post_workspace_relation']}; pre-paths={run['canonical_pre_paths_relation']}; post-paths={run['canonical_post_paths_relation']}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; command-context={run['canonical_command_context_relation']}; semantic-command-context={run['semantic_command_context_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
+            f"- {run['run_label']}: order-divergence={run['order_first_divergence']}; query-count={run['query_count'] or '<none>'}; signature-divergence={run['expansion_signature_first_divergence']}; replay-query-source={run.get('query_document_source_relation', '<none>')}[{run.get('query_document_source') or '<none>'}]; replay-query-divergence={run.get('query_document_signature_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run['typed_plan_signature_first_divergence']}; typed-plan-hash={typed_hash_prefix}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; typed-plan-query={typed_plan.get('query_plan_first_divergence', '<none>')}; hyde={typed_plan.get('hyde_query_relation', '<none>')}; pre-workspace={run['canonical_pre_workspace_relation']}; post-workspace={run['canonical_post_workspace_relation']}; pre-workspace-manifest-structure={run.get('canonical_pre_workspace_manifest_structure_relation', '<none>')}; post-workspace-manifest-structure={run.get('canonical_post_workspace_manifest_structure_relation', '<none>')}; pre-workspace-manifest-content={run.get('canonical_pre_workspace_manifest_content_relation', '<none>')}; post-workspace-manifest-content={run.get('canonical_post_workspace_manifest_content_relation', '<none>')}; pre-paths={run['canonical_pre_paths_relation']}; post-paths={run['canonical_post_paths_relation']}; pre-manifest-structure={run['canonical_pre_manifest_structure_relation']}; post-manifest-structure={run['canonical_post_manifest_structure_relation']}; pre-manifest-content={run['canonical_pre_manifest_content_relation']}; post-manifest-content={run['canonical_post_manifest_content_relation']}; post-models={run['canonical_post_models_relation']}; command-context={run['canonical_command_context_relation']}; semantic-command-context={run['semantic_command_context_relation']}; post-store-config={run['store_config_hash_match'] or '<none>'}; pre-config={run['canonical_pre_parsed_config_relation']}; post-config={run['canonical_post_parsed_config_relation']}; post-store-collections={run['canonical_post_store_collections_relation']}"
         )
 
         pre_manifest_content_diff_paths = run.get("canonical_pre_manifest_content_diff_paths") or []
@@ -3982,6 +4155,13 @@ def render_human_report(report: dict[str, Any]) -> str:
         if pre_manifest_content_diff_paths or post_manifest_content_diff_paths:
             lines.append(
                 f"  manifest-content diff paths: pre={', '.join(pre_manifest_content_diff_paths) or '<none>'} | post={', '.join(post_manifest_content_diff_paths) or '<none>'}"
+            )
+
+        pre_workspace_manifest_content_diff_paths = run.get("canonical_pre_workspace_manifest_content_diff_paths") or []
+        post_workspace_manifest_content_diff_paths = run.get("canonical_post_workspace_manifest_content_diff_paths") or []
+        if pre_workspace_manifest_content_diff_paths or post_workspace_manifest_content_diff_paths:
+            lines.append(
+                f"  workspace-manifest diff paths: pre={', '.join(pre_workspace_manifest_content_diff_paths) or '<none>'} | post={', '.join(post_workspace_manifest_content_diff_paths) or '<none>'}"
             )
 
         pre_models_diff_paths = run.get("canonical_pre_models_diff_paths") or []
@@ -4175,7 +4355,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         split_new_rows_label += "(includes-qmd-replay-rows)"
     split_hash_reuse = split_cache_reset.get("llm_cache_hash_reuse") or {}
     lines.append(
-        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; revealed-query-divergence={split_cache_reset.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={preview_text(split_cache_reset.get('reset_revealed_hyde_text')) or '<none>'}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={split_hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={split_hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; command-context-digest={split_cache_reset.get('canonical_command_context_digest', '<none>')}; semantic-command-context-digest={split_cache_reset.get('semantic_command_context_digest', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
+        f"- split: order-divergence={split_cache_reset.get('order_first_divergence', '<none>')}; revealed-query-divergence={split_cache_reset.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={preview_text(split_cache_reset.get('reset_revealed_hyde_text')) or '<none>'}; typed-plan-divergence={split_cache_reset.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={split_cache_reset.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if (split_cache_reset.get('typed_plan_comparison') or {}).get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={split_cache_reset.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{split_cache_reset.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={split_cache_reset.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; {split_new_rows_label}={split_cache_reset.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={split_hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={split_hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={split_cache_reset.get('canonical_manifest_structure_relation', '<none>')}; workspace-manifest-structure={split_cache_reset.get('canonical_workspace_manifest_structure_relation', '<none>')}; workspace-manifest-content={split_cache_reset.get('canonical_workspace_manifest_content_relation', '<none>')}; post-models={split_cache_reset.get('canonical_models_relation', '<none>')}; command-context-digest={split_cache_reset.get('canonical_command_context_digest', '<none>')}; semantic-command-context-digest={split_cache_reset.get('semantic_command_context_digest', '<none>')}; post-config={split_cache_reset.get('canonical_parsed_config_relation', '<none>')}; post-store-config={split_cache_reset.get('canonical_store_config_relation', '<none>')}; store-config-hash={split_cache_reset.get('store_config_hash_match') or '<none>'}"
     )
     split_cache_reset_typed = split_cache_reset.get("typed_plan_comparison") or {}
     split_cache_reset_hyde = split_cache_reset_typed.get("hyde_query_previews") or {}
@@ -4302,6 +4482,12 @@ def render_human_report(report: dict[str, Any]) -> str:
             f"  split manifest-content diff paths: {', '.join(split_manifest_content_diff_paths)}"
         )
 
+    split_workspace_manifest_diff_paths = split_cache_reset.get("canonical_workspace_manifest_content_diff_paths") or []
+    if split_workspace_manifest_diff_paths:
+        lines.append(
+            f"  split workspace-manifest diff paths: {', '.join(split_workspace_manifest_diff_paths)}"
+        )
+
     split_models_diff_paths = split_cache_reset.get("canonical_models_diff_paths") or []
     if split_models_diff_paths:
         lines.append(
@@ -4312,12 +4498,18 @@ def render_human_report(report: dict[str, Any]) -> str:
         typed_plan = run.get("typed_plan_comparison") or {}
         hash_reuse = run.get("llm_cache_hash_reuse") or {}
         lines.append(
-            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('reset_revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
+            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('reset_revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; workspace-manifest-structure={run.get('canonical_workspace_manifest_structure_relation', '<none>')}; workspace-manifest-content={run.get('canonical_workspace_manifest_content_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
         )
         manifest_content_diff_paths = run.get("canonical_manifest_content_diff_paths") or []
         if manifest_content_diff_paths:
             lines.append(
                 f"  manifest-content diff paths: {', '.join(manifest_content_diff_paths)}"
+            )
+
+        workspace_manifest_diff_paths = run.get("canonical_workspace_manifest_content_diff_paths") or []
+        if workspace_manifest_diff_paths:
+            lines.append(
+                f"  workspace-manifest diff paths: {', '.join(workspace_manifest_diff_paths)}"
             )
 
         models_diff_paths = run.get("canonical_models_diff_paths") or []
