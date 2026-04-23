@@ -1691,8 +1691,17 @@ def runtime_env_summary():
         "SHELL",
         "INIT_CWD",
         "CI",
+        "INDEX_PATH",
         "npm_config_user_agent",
+        "QMD_CONFIG_DIR",
         "QMD_EDITOR_URI",
+        "QMD_EMBED_CONTEXT_SIZE",
+        "QMD_EMBED_MODEL",
+        "QMD_EXPAND_CONTEXT_SIZE",
+        "QMD_GENERATE_MODEL",
+        "QMD_LLAMA_GPU",
+        "QMD_RERANK_CONTEXT_SIZE",
+        "QMD_RERANK_MODEL",
     ]
     summary = {key: os.environ[key] for key in env_keys if os.environ.get(key)}
     for env_key, summary_key in (

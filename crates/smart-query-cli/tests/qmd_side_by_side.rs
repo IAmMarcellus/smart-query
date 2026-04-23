@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     env,
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     fs,
     fs::OpenOptions,
     io,
@@ -12714,6 +12714,38 @@ fn resolve_command_path(program: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
+const OUTPUT_CAPTURE_RUNTIME_ENV_KEYS: &[&str] = &[
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "LC_COLLATE",
+    "LC_MESSAGES",
+    "TZ",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "TERM",
+    "COLORTERM",
+    "CLICOLOR",
+    "CLICOLOR_FORCE",
+    "NO_COLOR",
+    "SHELL",
+    "INIT_CWD",
+    "CI",
+    "INDEX_PATH",
+    "npm_config_user_agent",
+    "QMD_CONFIG_DIR",
+    "QMD_EDITOR_URI",
+    "QMD_EMBED_CONTEXT_SIZE",
+    "QMD_EMBED_MODEL",
+    "QMD_EXPAND_CONTEXT_SIZE",
+    "QMD_GENERATE_MODEL",
+    "QMD_LLAMA_GPU",
+    "QMD_RERANK_CONTEXT_SIZE",
+    "QMD_RERANK_MODEL",
+];
+
 fn summarize_output_capture_runtime_env() -> Option<Value> {
     summarize_runtime_env_with_stdio_context([
         ("STDIN_CONTEXT", "null"),
@@ -12725,32 +12757,19 @@ fn summarize_output_capture_runtime_env() -> Option<Value> {
 fn summarize_runtime_env_with_stdio_context<const N: usize>(
     stdio_context: [(&str, &str); N],
 ) -> Option<Value> {
-    const ENV_KEYS: &[&str] = &[
-        "PATH",
-        "LANG",
-        "LC_ALL",
-        "LC_CTYPE",
-        "LC_COLLATE",
-        "LC_MESSAGES",
-        "TZ",
-        "TMPDIR",
-        "TEMP",
-        "TMP",
-        "TERM",
-        "COLORTERM",
-        "CLICOLOR",
-        "CLICOLOR_FORCE",
-        "NO_COLOR",
-        "SHELL",
-        "INIT_CWD",
-        "CI",
-        "npm_config_user_agent",
-        "QMD_EDITOR_URI",
-    ];
+    summarize_runtime_env_with_stdio_context_from_lookup(stdio_context, |key| env::var_os(key))
+}
 
+fn summarize_runtime_env_with_stdio_context_from_lookup<const N: usize, F>(
+    stdio_context: [(&str, &str); N],
+    mut lookup: F,
+) -> Option<Value>
+where
+    F: FnMut(&str) -> Option<OsString>,
+{
     let mut env_summary = serde_json::Map::new();
-    for key in ENV_KEYS {
-        if let Some(value) = env::var_os(key) {
+    for key in OUTPUT_CAPTURE_RUNTIME_ENV_KEYS {
+        if let Some(value) = lookup(key) {
             env_summary.insert(
                 (*key).to_owned(),
                 json!(PathBuf::from(value).display().to_string()),
@@ -15252,6 +15271,7 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         runtime_env: Some(json!({
             "PATH": "/usr/local/bin:/usr/bin",
             "LANG": "C.UTF-8",
+            "QMD_GENERATE_MODEL": "hf:test/qmd-query-expansion.gguf",
             "STDIN_CONTEXT": "null",
             "STDOUT_CONTEXT": "pipe",
             "STDERR_CONTEXT": "pipe",
@@ -15304,6 +15324,14 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
     );
     assert_eq!(
         summary
+            .get("runtime_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("QMD_GENERATE_MODEL"))
+            .and_then(Value::as_str),
+        Some("hf:test/qmd-query-expansion.gguf")
+    );
+    assert_eq!(
+        summary
             .get("qmd_env")
             .and_then(Value::as_object)
             .and_then(|env| env.get("shared_models_source"))
@@ -15329,6 +15357,51 @@ fn summarize_output_capture_runtime_env_records_stdio_context() {
     assert_eq!(
         summary.get("STDERR_CONTEXT").and_then(Value::as_str),
         Some("pipe")
+    );
+}
+
+#[test]
+fn summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides() {
+    let runtime_env = BTreeMap::from([
+        ("INDEX_PATH", OsString::from("/tmp/qmd/index.sqlite")),
+        (
+            "QMD_CONFIG_DIR",
+            OsString::from("/tmp/qmd-home/.config/qmd"),
+        ),
+        ("QMD_EXPAND_CONTEXT_SIZE", OsString::from("16384")),
+        (
+            "QMD_GENERATE_MODEL",
+            OsString::from("hf:test/qmd-query-expansion.gguf"),
+        ),
+        ("QMD_LLAMA_GPU", OsString::from("off")),
+    ]);
+    let summary =
+        summarize_runtime_env_with_stdio_context_from_lookup([("STDIN_CONTEXT", "null")], |key| {
+            runtime_env.get(key).cloned()
+        })
+        .expect("runtime env summary");
+
+    assert_eq!(
+        summary.get("INDEX_PATH").and_then(Value::as_str),
+        Some("/tmp/qmd/index.sqlite")
+    );
+    assert_eq!(
+        summary.get("QMD_CONFIG_DIR").and_then(Value::as_str),
+        Some("/tmp/qmd-home/.config/qmd")
+    );
+    assert_eq!(
+        summary
+            .get("QMD_EXPAND_CONTEXT_SIZE")
+            .and_then(Value::as_str),
+        Some("16384")
+    );
+    assert_eq!(
+        summary.get("QMD_GENERATE_MODEL").and_then(Value::as_str),
+        Some("hf:test/qmd-query-expansion.gguf")
+    );
+    assert_eq!(
+        summary.get("QMD_LLAMA_GPU").and_then(Value::as_str),
+        Some("off")
     );
 }
 
