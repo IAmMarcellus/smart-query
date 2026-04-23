@@ -1,14 +1,14 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-visible-default-three-family-open-reset-hyde-same-hash-open",
   "currentFocus": [
-    "Fresh 11:31 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one narrow producer-capture improvement instead of another runtime retarget.",
-    "`crates/smart-query-cli/tests/qmd_side_by_side.rs` and `scripts/probe_query_expand_broader_order.sh` now preserve selective runtime-env keys plus qmd stdio context (`STDIN_CONTEXT`, `STDOUT_CONTEXT`, `STDERR_CONTEXT`) so maintained-versus-split artifacts can expose null-vs-inherited stdin and pipe-vs-file stdout/stderr directly.",
-    "Focused verification stayed green on that capture slice: cargo fmt, two exact Rust tests, the focused Python compare suite (`56` tests), and `bash -n scripts/probe_query_expand_broader_order.sh` all passed.",
-    "The active blocker stays parity-first and narrower in the right place: workspace-level content is already checked as non-partitioning, so the next honest question is whether stdio/selective-env drift partitions maintained default-family generation before widening again toward launcher/bootstrap inputs."
+    "Fresh 12:56 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one fresh maintained probe, one exact ignored live rerun, and one refreshed maintained-versus-split compare on the stronger runtime-env/stdio capture path.",
+    "The new compare makes explicit stdio drift visible without making it causal: maintained-versus-split semantic command context now differs only at `STDIN_CONTEXT`, `STDOUT_CONTEXT`, and `STDERR_CONTEXT`, while `query_document_source` still matches maintained `qmd-state-typed-plan`.",
+    "Fresh live evidence now splits default behavior three ways on the same six-doc corpus: qmd default/reset are epsilon-first, maintained default plus split qmd replay are beta-first, and smart-query default is still zeta-first.",
+    "The remaining reset seam is narrower on this pair: order and revealed typed query now overlap maintained, but shared typed-plan hash `55e6a4cc06cf...` still lands on a different HYDE result digest with preserved-input capture `missing-both`."
   ],
-  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat both workspace-manifest and runtime-env/stdio capture as checked producer surfaces: rerun a fresh maintained probe and maintained-versus-split compare on this stronger capture path, see whether maintained default-family generation partitions on stdio/selective-env evidence, and only then widen again toward launcher/bootstrap inputs before revisiting the remaining reset typed-query / same-hash branch under `55e6a4cc06cf...`.",
+  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest plus runtime-env/stdio drift as checked surfaces rather than open instrumentation gaps: trace the uncaptured producer/default-run input behind the fresh three-family default split first, and only then revisit the narrower reset HYDE-only same-hash branch under `55e6a4cc06cf...`.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -17,40 +17,43 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
-      "lastRunAt": "2026-04-23T11:31:00Z",
-      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest plus runtime-env/stdio capture as checked producer surfaces: rerun maintained-versus-split on the stronger capture path, see whether stdio/selective-env evidence partitions maintained default-family generation, and only then widen again toward launcher/bootstrap inputs."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-visible-default-three-family-open-reset-hyde-same-hash-open",
+      "lastRunAt": "2026-04-23T12:56:00Z",
+      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest plus runtime-env/stdio drift as checked evidence: explain the fresh qmd-default/reset vs maintained-default/qmd-replay vs smart-query-default split before widening again toward launcher/bootstrap inputs."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
-      "lastRunAt": "2026-04-23T11:31:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 11:31 UTC follow-through: workspace-manifest plus runtime-env/stdio capture are now checked producer surfaces, and the broader seam is still maintained default-family generation plus the separate reset same-hash branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-visible-default-three-family-open-reset-hyde-same-hash-open",
+      "lastRunAt": "2026-04-23T12:56:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 12:56 UTC follow-through: stdio drift is now explicitly visible but non-causal on the fresh pair, the broader seam is the three-family default split, and the remaining reset seam is now HYDE-only under the shared hash."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-captured-maintained-default-family-open-reset-same-hash-open",
-      "lastRunAt": "2026-04-23T11:31:00Z",
-      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest is already checked as non-partitioning, runtime-env/stdio capture is now live too, and the next pass should rerun maintained-versus-split on that stronger capture path before revisiting the reset typed-query branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-visible-default-three-family-open-reset-hyde-same-hash-open",
+      "lastRunAt": "2026-04-23T12:56:00Z",
+      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest is already checked as non-partitioning, stdio drift is now explicitly visible, and the next pass should explain the three-family default split before revisiting the remaining HYDE-only reset same-hash branch."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-host-sensitive-fresh-maintained-finished-rowid-reporting-and-empty-preserved-input-symmetry-closed-default-and-reset-order-open-default-and-reset-typed-query-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-23 11:31 UTC builder/testing follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one producer-capture improvement instead of another runtime retarget. `crates/smart-query-cli/tests/qmd_side_by_side.rs` and `scripts/probe_query_expand_broader_order.sh` now preserve selective runtime-env keys plus qmd stdio context (`STDIN_CONTEXT`, `STDOUT_CONTEXT`, `STDERR_CONTEXT`), while the focused Rust/Python/bash verification path stayed green (`cargo fmt --all`, two exact Rust tests, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q` now at 56 tests, and `bash -n scripts/probe_query_expand_broader_order.sh`). Workspace-manifest evidence is still checked as non-partitioning on the freshest real maintained-versus-split pair, so the live broader seam is now even narrower and more honest: maintained default-family generation plus the separate reset same-hash reuse under `55e6a4cc06cf...` remain open, and the next rerun should test whether explicit stdio/selective-env drift partitions that default-family split before widening again toward launcher/bootstrap inputs."
+    "notes": "Fresh 2026-04-23 12:56 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one fresh maintained probe, one exact ignored live rerun, and one refreshed maintained-versus-split compare on the new runtime-env/stdio capture path. The focused Rust/Python/bash verification path stayed green (`cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_records_stdio_context -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side command_capture_artifact_records_invocation_context -- --exact`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q` still at 56 tests, and `./scripts/probe_query_expand_broader_order.sh 1`), while the ignored live broader guard failed again and produced split bundle `1776948745228120601-3169218`. The refreshed compare `compare-vs-split-20260423T1256Z-live-failing-bundle.json` now makes stdio drift explicit without making it causal: semantic command context differs only at `STDIN_CONTEXT` / `STDOUT_CONTEXT` / `STDERR_CONTEXT`, `query_document_source` still matches maintained `qmd-state-typed-plan`, default revealed/non-hyde typed queries now overlap maintained exactly, but the default seam still splits three ways (live qmd default/reset epsilon-first, maintained default/qmd replay beta-first, smart-query default zeta-first). The reset seam is narrower on this pair because order and revealed typed query now overlap maintained, but the shared typed-plan hash `55e6a4cc06cf...` still lands on a different HYDE result digest with preserved-input capture `missing-both`."
   },
-  "lastUpdated": "2026-04-23T11:31:00Z",
+  "lastUpdated": "2026-04-23T12:56:00Z",
   "openQuestions": [
-    "Does fresh maintained-versus-split compare now partition on `runtime_env.STDIN_CONTEXT` / `STDOUT_CONTEXT` / `STDERR_CONTEXT`, or does maintained default-family generation still stay open even after explicit stdio capture?",
-    "Which selective inherited env keys, if any, now co-vary with the maintained six-query `importance` family once stdio context is held alongside workspace-level content?",
-    "If stdio/selective-env evidence still stays non-partitioning, what launcher/bootstrap-chain input remains uncaptured behind the maintained/split default-family split?",
-    "What uncaptured input still makes the maintained/split reset branch under shared typed-plan hash `55e6a4cc06cf...` switch result digests while preserved-input capture on that row stays `missing-both`?"
+    "Why do live qmd default and qmd-after-reset stay on the epsilon-first family while fresh maintained default and split qmd replay stay on the beta-first family and smart-query default stays zeta-first on the same six-doc corpus?",
+    "Does any still-uncaptured producer/default-run input beyond explicit stdio context select among those three default families?",
+    "Which launcher/bootstrap-chain or inherited env input, if any, still co-varies with the default-family split once workspace-manifest and stdio drift are both held explicit?",
+    "What uncaptured input still makes the maintained/split reset branch under shared typed-plan hash `55e6a4cc06cf...` switch HYDE result digests while order, revealed typed query, and preserved-input capture all already overlap?"
   ],
   "nextActions": [
-    "Rerun a fresh maintained probe on the stronger runtime-env/stdio capture path and compare it against a fresh split bundle.",
-    "Check whether maintained default-family generation now partitions on explicit stdio/selective-env evidence before reopening launcher/bootstrap speculation.",
-    "Keep treating live local side-by-side reruns, maintained-family compare, replay-source alignment, cwd/PWD isolation, workspace-manifest capture, semantic command-context normalization, and same-hash reuse as separate host-sensitive facts for broader `expand:` parity.",
-    "Trace the remaining reset-side typed-query / request/bootstrap or llm-cache inputs under typed-plan hash `55e6a4cc06cf...` only after the fresh default-family branch is explained.",
+    "Use the fresh maintained/split pair (`20260423T124439Z-3157070` vs `1776948745228120601-3169218`) as the active evidence baseline for the broader default-family split.",
+    "Trace the uncaptured producer/default-run input behind the three default families before reopening more compare-layer or manifest speculation.",
+    "Keep treating live local side-by-side reruns, maintained-family compare, replay-source alignment, cwd/PWD isolation, workspace-manifest capture, explicit stdio drift, and same-hash reuse as separate host-sensitive facts for broader `expand:` parity.",
+    "Trace the remaining reset-side HYDE-only request/bootstrap or llm-cache inputs under typed-plan hash `55e6a4cc06cf...` only after the fresh default-family branch is explained.",
     "Keep the focused compare/report guards green while the broader maintained-corpus qmd oracle story is still open."
   ],
   "recentProgress": [
+    "Re-ran `./scripts/probe_query_expand_broader_order.sh 1`; it passed at 12:44 UTC and produced fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T124439Z-3157070/` on the stronger runtime-env/stdio capture path.",
+    "Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --exact --ignored`; it failed again and produced fresh split bundle `target/probe-artifacts/query-expand-side-by-side/1776948745228120601-3169218/` with qmd default/reset epsilon-first and smart-query default still zeta-first.",
+    "Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T124439Z-3157070 target/probe-artifacts/query-expand-side-by-side/1776948745228120601-3169218 --json --write-json target/probe-artifacts/query-expand-broader/20260423T124439Z-3157070/compare-vs-split-20260423T1256Z-live-failing-bundle.json`; it passed and showed semantic command-context drift now isolates to `STDIN_CONTEXT` / `STDOUT_CONTEXT` / `STDERR_CONTEXT` while default non-hyde typed queries already match maintained exactly.",
     "Updated `crates/smart-query-cli/tests/qmd_side_by_side.rs` so split-harness command capture now records selective runtime-env keys plus `STDIN_CONTEXT`, `STDOUT_CONTEXT`, and `STDERR_CONTEXT` for output-based qmd invocations.",
     "Updated `scripts/probe_query_expand_broader_order.sh` so maintained probe command capture mirrors the same selective runtime-env shape and records inherited stdin plus redirected stdout/stderr context for real qmd runs.",
     "Extended `tests/test_compare_query_expand_broader_artifacts.py` so semantic command-context comparison now surfaces stdio-context drift explicitly instead of normalizing it away, and re-ran `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; it passed at 11:31 UTC with `56` focused tests.",
