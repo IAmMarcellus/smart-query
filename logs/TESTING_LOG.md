@@ -2,6 +2,14 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-04-23 04:22 UTC):
+  - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, made no runtime change, and re-ran the ignored live guard once with explicit cargo status capture before refreshing maintained-versus-split compare evidence.
+  - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`; it failed again with explicit cargo `status=101` after `42.79s` and produced fresh split bundle `target/probe-artifacts/query-expand-side-by-side/1776918332270154205-2333169/`.
+  - Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T035801Z-2287373 target/probe-artifacts/query-expand-side-by-side/1776918332270154205-2333169 --json --write-json target/probe-artifacts/query-expand-broader/20260423T035801Z-2287373/compare-vs-split-20260423T0422Z-rerun2.json`; it passed.
+  - Fresh live result: qmd default `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, qmd replay `beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md`, qmd-after-reset `zeta.md, beta.md, epsilon.md, alpha.md, delta.md, gamma.md`, and smart-query `zeta.md, epsilon.md, beta.md, alpha.md, delta.md, gamma.md`.
+  - Fresh compare result: `semantic_command_context_relation` remains `same`; the best maintained default order stays `beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md`; default revealed/cached typed query still first diverges at query `#2` (`vec: definition of retrieval and its importance` versus `vec: definition of retrieval in data processing`); cache-reset still reopens at order `#1` / query `#2` with same-hash-different-result reuse under `55e6a4cc06cf...` and preserved-input capture still `missing-both`.
+  - Benchmark note: no slice-specific benchmark exists for this follow-through, so this pass stayed on one fresh failed ignored live rerun, one compare rerun, and docs/state/log updates only.
+
 - Testing/review follow-up (2026-04-23 02:30 UTC):
   - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, made no runtime change, and used the freshest artifact pair instead of the briefly greener older split bundle.
   - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_llm_cache_row_preserves_rowid_in_summary -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_llm_cache_preserved_input_fields_summarizes_text_and_json -- --exact`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `bash -n scripts/probe_query_expand_broader_order.sh`; all passed, with the focused Python suite still at `49` tests.
