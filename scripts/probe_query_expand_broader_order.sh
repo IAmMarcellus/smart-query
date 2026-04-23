@@ -371,6 +371,10 @@ def digest_llm_result(value):
     return digest_text(json.dumps(value, sort_keys=True, ensure_ascii=False))
 
 
+def digest_json(value):
+    return digest_text(json.dumps(value, sort_keys=True, ensure_ascii=False))
+
+
 def llm_cache_preserved_input_fields(row):
     return {
         key: row[key]
@@ -1149,6 +1153,12 @@ import sys
 def digest_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
+
+def digest_json(value):
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
 def parse_query_count(text: str):
     for pattern in (
         r"Structured search:\s+(\d+)\s+queries",
@@ -1289,7 +1299,122 @@ def command_binary_summary(argv):
     launcher_targets = launcher_target_summaries(raw_bytes)
     if launcher_targets:
         summary["launcher_targets"] = launcher_targets
+    package_roots = command_package_root_summaries(
+        [resolved_path]
+        + [
+            pathlib.Path(entry["path"])
+            for entry in launcher_targets
+            if isinstance(entry, dict) and entry.get("path")
+        ]
+    )
+    if package_roots:
+        summary["package_roots"] = package_roots
     return summary
+
+
+def command_package_root_summaries(paths):
+    seen = set()
+    summaries = []
+    for path in paths:
+        root = nearest_package_root(path)
+        if root is None:
+            continue
+        root_key = str(root)
+        if root_key in seen:
+            continue
+        seen.add(root_key)
+        summary = summarize_command_package_root(root)
+        if summary is not None:
+            summaries.append(summary)
+    return summaries
+
+
+def nearest_package_root(path):
+    current = path if path.is_dir() else path.parent
+    if current is None:
+        return None
+    while True:
+        if (current / "package.json").is_file():
+            try:
+                return current.resolve()
+            except OSError:
+                return current
+        if current.parent == current:
+            return None
+        current = current.parent
+
+
+def summarize_command_package_root(root):
+    package_json_path = root / "package.json"
+    if not package_json_path.is_file():
+        return None
+
+    package_json_bytes = package_json_path.read_bytes()
+    try:
+        package_metadata = json.loads(package_json_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        package_metadata = {}
+
+    manifest, truncated = collect_command_package_manifest_entries(root)
+
+    try:
+        canonical_root_path = str(root.resolve())
+    except OSError:
+        canonical_root_path = None
+
+    return {
+        "root_path": str(root),
+        "canonical_root_path": canonical_root_path,
+        "package_name": package_metadata.get("name"),
+        "package_version": package_metadata.get("version"),
+        "package_json_sha256": digest_bytes(package_json_bytes),
+        "manifest_entry_count": len(manifest),
+        "manifest_truncated": truncated,
+        "manifest_signature": digest_json(manifest),
+        "manifest": manifest,
+    }
+
+
+def collect_command_package_manifest_entries(root):
+    limit = 256
+    entries = []
+    truncated = False
+
+    def visit(current):
+        nonlocal truncated
+        if truncated or len(entries) >= limit:
+            truncated = True
+            return
+        for child in sorted(current.iterdir(), key=lambda entry: entry.name):
+            if truncated or len(entries) >= limit:
+                truncated = True
+                return
+            relative = child.relative_to(root).as_posix()
+            metadata = child.lstat()
+            if child.is_symlink():
+                entries.append(
+                    {
+                        "path": relative,
+                        "kind": "symlink",
+                        "target": os.readlink(child),
+                    }
+                )
+                continue
+            if child.is_dir():
+                entries.append({"path": relative, "kind": "dir"})
+                visit(child)
+                continue
+            entry = {
+                "path": relative,
+                "kind": "file",
+                "size_bytes": metadata.st_size,
+            }
+            if should_hash_launcher_target(child, metadata.st_size):
+                entry["sha256"] = digest_bytes(child.read_bytes())
+            entries.append(entry)
+
+    visit(root)
+    return entries, truncated
 
 
 def launcher_target_summaries(raw_bytes):

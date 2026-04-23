@@ -12226,6 +12226,14 @@ fn capture_command_binary_summary(program: &str) -> Option<Value> {
     let raw_bytes = fs::read(&resolved_path).ok()?;
     let canonical_path = resolved_path.canonicalize().ok();
     let launcher_targets = summarize_launcher_target_summaries(&raw_bytes);
+    let package_roots = summarize_command_package_roots(
+        std::iter::once(resolved_path.as_path()).chain(
+            launcher_targets
+                .iter()
+                .filter_map(|entry| entry.get("path").and_then(Value::as_str))
+                .map(Path::new),
+        ),
+    );
 
     let mut summary = json!({
         "program": program,
@@ -12243,9 +12251,156 @@ fn capture_command_binary_summary(program: &str) -> Option<Value> {
                 Value::Array(launcher_targets),
             );
         }
+        if !package_roots.is_empty() {
+            object.insert("package_roots".to_owned(), Value::Array(package_roots));
+        }
     }
 
     Some(summary)
+}
+
+fn summarize_command_package_roots<'a>(paths: impl Iterator<Item = &'a Path>) -> Vec<Value> {
+    let mut seen_roots = BTreeSet::new();
+    let mut summaries = Vec::new();
+    for path in paths {
+        let Some(root) = nearest_package_root(path) else {
+            continue;
+        };
+        let root_key = root.display().to_string();
+        if !seen_roots.insert(root_key) {
+            continue;
+        }
+        let Some(summary) = summarize_command_package_root(&root) else {
+            continue;
+        };
+        summaries.push(summary);
+    }
+    summaries
+}
+
+fn nearest_package_root(path: &Path) -> Option<PathBuf> {
+    let mut current = if path.is_dir() {
+        path.to_path_buf()
+    } else {
+        path.parent()?.to_path_buf()
+    };
+
+    loop {
+        if current.join("package.json").is_file() {
+            return current.canonicalize().ok().or(Some(current));
+        }
+        let Some(parent) = current.parent() else {
+            return None;
+        };
+        current = parent.to_path_buf();
+    }
+}
+
+fn summarize_command_package_root(root: &Path) -> Option<Value> {
+    const PACKAGE_MANIFEST_ENTRY_LIMIT: usize = 256;
+
+    let package_json_path = root.join("package.json");
+    let package_json_bytes = fs::read(&package_json_path).ok()?;
+    let package_metadata = serde_json::from_slice::<Value>(&package_json_bytes).ok();
+    let package_name = package_metadata
+        .as_ref()
+        .and_then(|value| value.get("name"))
+        .and_then(Value::as_str);
+    let package_version = package_metadata
+        .as_ref()
+        .and_then(|value| value.get("version"))
+        .and_then(Value::as_str);
+
+    let mut manifest = Vec::new();
+    let mut truncated = false;
+    collect_command_package_manifest_entries(
+        root,
+        root,
+        &mut manifest,
+        &mut truncated,
+        PACKAGE_MANIFEST_ENTRY_LIMIT,
+    )
+    .ok()?;
+
+    Some(json!({
+        "root_path": root.display().to_string(),
+        "canonical_root_path": root.canonicalize().ok().map(|value| value.display().to_string()),
+        "package_name": package_name,
+        "package_version": package_version,
+        "package_json_sha256": sha256_hex(&package_json_bytes),
+        "manifest_entry_count": manifest.len(),
+        "manifest_truncated": truncated,
+        "manifest_signature": sha256_json_array(&manifest),
+        "manifest": manifest,
+    }))
+}
+
+fn collect_command_package_manifest_entries(
+    root: &Path,
+    current: &Path,
+    entries: &mut Vec<Value>,
+    truncated: &mut bool,
+    limit: usize,
+) -> Result<(), String> {
+    if *truncated || entries.len() >= limit {
+        *truncated = true;
+        return Ok(());
+    }
+
+    let mut children = fs::read_dir(current)
+        .map_err(|error| error.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    children.sort_by_key(|entry| entry.file_name());
+
+    for child in children {
+        if *truncated || entries.len() >= limit {
+            *truncated = true;
+            break;
+        }
+
+        let path = child.path();
+        let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        if metadata.file_type().is_symlink() {
+            entries.push(json!({
+                "path": relative,
+                "kind": "symlink",
+                "target": fs::read_link(&path)
+                    .map_err(|error| error.to_string())?
+                    .display()
+                    .to_string(),
+            }));
+            continue;
+        }
+
+        if metadata.file_type().is_dir() {
+            entries.push(json!({
+                "path": relative,
+                "kind": "dir",
+            }));
+            collect_command_package_manifest_entries(root, &path, entries, truncated, limit)?;
+            continue;
+        }
+
+        let mut entry = json!({
+            "path": relative,
+            "kind": "file",
+            "size_bytes": metadata.len(),
+        });
+        if should_hash_models_manifest_file(&path, metadata.len()) {
+            let raw_bytes = fs::read(&path).map_err(|error| error.to_string())?;
+            entry["sha256"] = json!(sha256_hex(&raw_bytes));
+        }
+        entries.push(entry);
+    }
+
+    Ok(())
 }
 
 fn summarize_launcher_target_summaries(raw_bytes: &[u8]) -> Vec<Value> {
@@ -14907,6 +15062,89 @@ fn capture_command_binary_summary_records_launcher_targets() -> Result<(), Strin
     }));
     assert!(launcher_targets.iter().any(|entry| {
         entry.get("path").and_then(Value::as_str) == Some(cli_path_text.as_str())
+            && entry.get("sha256").and_then(Value::as_str).is_some()
+    }));
+
+    Ok(())
+}
+
+#[test]
+fn capture_command_binary_summary_records_launcher_target_package_roots() -> Result<(), String> {
+    let sandbox = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let node_path = sandbox.path().join("node");
+    let package_root = sandbox.path().join("node_modules/@tobilu/qmd");
+    let cli_path = package_root.join("dist/cli/qmd.js");
+    let prompt_path = package_root.join("dist/prompts/default.txt");
+    let wrapper_path = sandbox.path().join("qmd-wrapper.sh");
+
+    fs::create_dir_all(
+        cli_path
+            .parent()
+            .ok_or_else(|| "missing cli parent".to_owned())?,
+    )
+    .map_err(|error| error.to_string())?;
+    fs::create_dir_all(
+        prompt_path
+            .parent()
+            .ok_or_else(|| "missing prompt parent".to_owned())?,
+    )
+    .map_err(|error| error.to_string())?;
+    fs::write(&node_path, b"node-binary").map_err(|error| error.to_string())?;
+    fs::write(
+        package_root.join("package.json"),
+        r#"{"name":"@tobilu/qmd","version":"1.2.3"}"#,
+    )
+    .map_err(|error| error.to_string())?;
+    fs::write(&cli_path, b"console.log('qmd');\n").map_err(|error| error.to_string())?;
+    fs::write(&prompt_path, b"expand prompt").map_err(|error| error.to_string())?;
+    fs::write(
+        &wrapper_path,
+        format!(
+            "#!/bin/sh\nexec {} {} \"$@\"\n",
+            node_path.display(),
+            cli_path.display()
+        ),
+    )
+    .map_err(|error| error.to_string())?;
+
+    let summary = capture_command_binary_summary(&wrapper_path.display().to_string())
+        .ok_or_else(|| "expected wrapper summary".to_owned())?;
+    let package_roots = summary
+        .get("package_roots")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing package_roots".to_owned())?;
+    let package_summary = package_roots
+        .iter()
+        .find(|entry| {
+            entry.get("root_path").and_then(Value::as_str)
+                == Some(package_root.display().to_string().as_str())
+        })
+        .ok_or_else(|| "missing qmd package root".to_owned())?;
+
+    assert_eq!(
+        package_summary.get("package_name").and_then(Value::as_str),
+        Some("@tobilu/qmd")
+    );
+    assert_eq!(
+        package_summary
+            .get("package_version")
+            .and_then(Value::as_str),
+        Some("1.2.3")
+    );
+    let manifest = package_summary
+        .get("manifest")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing package manifest".to_owned())?;
+    assert!(manifest.iter().any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some("package.json")
+            && entry.get("sha256").and_then(Value::as_str).is_some()
+    }));
+    assert!(manifest.iter().any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some("dist/cli/qmd.js")
+            && entry.get("sha256").and_then(Value::as_str).is_some()
+    }));
+    assert!(manifest.iter().any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some("dist/prompts/default.txt")
             && entry.get("sha256").and_then(Value::as_str).is_some()
     }));
 
