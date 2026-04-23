@@ -2,6 +2,14 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-04-23 10:26 UTC):
+  - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, made no runtime change, and refreshed one maintained-versus-split compare specifically to test whether the new `workspace_manifest` evidence actually partitions maintained versus split behavior.
+  - Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T092356Z-2827831 target/probe-artifacts/query-expand-side-by-side/1776939490176291593-2917083 --json --write-json target/probe-artifacts/query-expand-broader/20260423T092356Z-2827831/compare-vs-split-20260423T1026Z-workspace-manifest.json`; it passed.
+  - Fresh compare result: split `canonical_pre_workspace_digest` and `canonical_post_workspace_digest` are identical (`21c9a38ff272...`), `semantic_command_context_relation` remains `same`, and the refreshed report still exposes no workspace-level content family that partitions maintained versus split behavior.
+  - Fresh compare result: best maintained pre/post qmd-home manifest-content matches remain `different` only at `.cache/qmd/index.sqlite` and `.config/qmd/index.yml`, so hidden workspace contents are no longer an honest blocker; the surviving seam is still maintained default-family generation plus the separate reset same-hash branch under `55e6a4cc06cf...`.
+  - Benchmark note: no slice-specific benchmark exists for this follow-through, so this pass stayed on one compare rerun and docs/state/log updates only.
+
+
 - Testing/review follow-up (2026-04-23 08:17 UTC):
   - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, made no runtime change, and re-ran one fresh maintained probe plus one fresh ignored live rerun plus one refreshed maintained-versus-split compare.
   - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side pwd`, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `./scripts/probe_query_expand_broader_order.sh 1`; all passed. The maintained probe produced fresh bundle `target/probe-artifacts/query-expand-broader/20260423T081730Z-2719687/`.
