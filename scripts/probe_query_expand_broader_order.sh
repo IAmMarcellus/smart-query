@@ -665,9 +665,14 @@ def sqlite_summary(path: pathlib.Path):
             ]
             rows = []
             quoted = '"' + table_name.replace('"', '""') + '"'
-            for row in connection.execute(f"SELECT * FROM {quoted} ORDER BY rowid"):
+            select_columns = columns
+            query = f"SELECT * FROM {quoted} ORDER BY rowid"
+            if not any(column.lower() == "rowid" for column in columns):
+                select_columns = ["rowid", *columns]
+                query = f"SELECT rowid, * FROM {quoted} ORDER BY rowid"
+            for row in connection.execute(query):
                 normalized = {}
-                for column, value in zip(columns, row):
+                for column, value in zip(select_columns, row):
                     if isinstance(value, str):
                         normalized[column] = normalize_text(value)
                     elif isinstance(value, bytes):
@@ -675,7 +680,7 @@ def sqlite_summary(path: pathlib.Path):
                     else:
                         normalized[column] = value
                 rows.append(normalized)
-            return columns, rows
+            return select_columns, rows
 
         def capture_vector_index_semantics():
             tables = set(summary["tables"])

@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-04-23
+- Tightened the broader maintained-corpus `expand:` maintained probe without touching runtime ranking: `scripts/probe_query_expand_broader_order.sh` now captures sqlite rows as `SELECT rowid, *` whenever `rowid` is implicit, matching the split harness instead of dropping maintained raw row ids from snapshot capture.
+- Re-ran `bash -n scripts/probe_query_expand_broader_order.sh` and `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; both passed, with the focused Python suite still at `49` tests.
+- Re-ran `./scripts/probe_query_expand_broader_order.sh 1`; it produced fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T011959Z-2020891/`, whose `qmd-state/after-default-query/run-1/summary.json` now reports `llm_cache_columns = ['rowid', 'hash', 'result', 'created_at']`.
+- Re-ran `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T011959Z-2020891 target/probe-artifacts/query-expand-side-by-side/1776804794436404927-3378503 --json --write-json target/probe-artifacts/query-expand-broader/20260423T0126Z-maintained-vs-split-rowid-aligned.json`; it passed and confirmed the maintained-versus-split `llm_cache` row-shape gap is closed (`created_at/hash/result/rowid` on both sides) while the default order/HYDE branch and cache-reset query-`#1` seam remain open.
+- Reconciled `docs/TODO_PRIORITIZED.md`, `docs/STATUS.md`, `docs/PIPELINE_RUN.md`, `logs/WORKLOG.md`, and `state/project_state.json` to the 01:24 UTC rowid-capture follow-through so the next parity pass starts from the closed producer-side row-shape gap instead of re-investigating it.
+
 ## 2026-04-21
 - Tightened the broader maintained-corpus `expand:` compare tooling again without touching runtime ranking: `scripts/compare_query_expand_broader_artifacts.py` now summarizes snapshot-level `llm_cache` row/extra column inventory beside preserved-input inventory, so maintained-versus-split renders can distinguish empty preserved-input capture from a narrower maintained sqlite row shape.
 - Added focused regression coverage in `tests/test_compare_query_expand_broader_artifacts.py` for snapshot-level `llm_cache` row/extra column inventory comparison plus the new split cache-reset human-report lines, then re-ran `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; all `49` focused Python checks passed.
