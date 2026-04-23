@@ -235,6 +235,84 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertEqual(MODULE.relation(maintained, split), "same")
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
 
+    def test_semantic_command_context_normalizes_package_dependency_manifest_noise(self) -> None:
+        snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
+        maintained = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "program": "qmd",
+                    "resolved_path": "/home/test/.local/bin/qmd",
+                    "sha256": "wrapper-sha",
+                    "package_roots": [
+                        {
+                            "root_path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd",
+                            "canonical_root_path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd",
+                            "package_name": "@tobilu/qmd",
+                            "package_version": "2.1.0",
+                            "package_json_sha256": "qmd-package-json",
+                            "manifest_signature": "maintained-root-manifest",
+                            "dependency_packages": [
+                                {
+                                    "dependency_name": "node-llama-cpp",
+                                    "dependency_group": "dependencies",
+                                    "requested_version": "3.18.1",
+                                    "resolved": True,
+                                    "root_path": "/home/test/.bun/install/global/node_modules/node-llama-cpp",
+                                    "canonical_root_path": "/home/test/.bun/install/global/node_modules/node-llama-cpp",
+                                    "package_name": "node-llama-cpp",
+                                    "package_version": "3.18.1",
+                                    "package_json_sha256": "node-llama-package-json",
+                                    "manifest_signature": "maintained-dependency-manifest",
+                                    "manifest_preview_paths": ["dist/index.js"],
+                                }
+                            ],
+                        }
+                    ],
+                },
+            },
+        )
+        split = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "program": "qmd",
+                    "resolved_path": "/home/test/.local/bin/qmd",
+                    "sha256": "wrapper-sha",
+                    "package_roots": [
+                        {
+                            "root_path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd",
+                            "canonical_root_path": "/home/test/.bun/install/global/node_modules/@tobilu/qmd",
+                            "package_name": "@tobilu/qmd",
+                            "package_version": "2.1.0",
+                            "package_json_sha256": "qmd-package-json",
+                            "manifest_signature": "split-root-manifest",
+                            "dependency_packages": [
+                                {
+                                    "dependency_name": "node-llama-cpp",
+                                    "dependency_group": "dependencies",
+                                    "requested_version": "3.18.1",
+                                    "resolved": True,
+                                    "root_path": "/home/test/.bun/install/global/node_modules/node-llama-cpp",
+                                    "canonical_root_path": "/home/test/.bun/install/global/node_modules/node-llama-cpp",
+                                    "package_name": "node-llama-cpp",
+                                    "package_version": "3.18.1",
+                                    "package_json_sha256": "node-llama-package-json",
+                                    "manifest_signature": "split-dependency-manifest",
+                                    "manifest_preview_paths": ["dist/ChatWrapper.js"],
+                                }
+                            ],
+                        }
+                    ],
+                },
+            },
+        )
+
+        self.assertEqual(MODULE.relation(maintained, split), "same")
+        self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
+
     def test_semantic_command_context_note_mentions_normalized_non_path_diff(self) -> None:
         note = MODULE.semantic_command_context_note(["qmd_env.shared_models_source"])
         self.assertIn("qmd_env.shared_models_source", note)
@@ -1858,6 +1936,208 @@ class RenderHumanReportTests(unittest.TestCase):
         )
         self.assertIn("cache-reset exact maintained order match present: no", rendered)
         self.assertIn("cache-reset exact maintained typed-plan-signature match present: no", rendered)
+
+    def test_render_human_report_surfaces_manifest_and_models_family_summary(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": [],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "expansion_signature": {"run_label": "run-1", "expansion_signature_first_divergence": "none"},
+                "typed_plan_signature": {"run_label": "run-1", "typed_plan_signature_first_divergence": "none"},
+                "typed_plan_hyde_text": {
+                    "run_label": "run-2",
+                    "first_divergence": "#3: search != users",
+                    "shared_prefix_length": 2,
+                    "similarity_ratio": 0.625,
+                },
+                "pre_manifest_content": {
+                    "run_label": "run-2",
+                    "relation": "same",
+                    "diff_path_count": 0,
+                    "order_family_id": "order-family-1",
+                    "expansion_signature_family_id": "expansion-signature-family-1",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-1",
+                },
+                "post_manifest_content": {
+                    "run_label": "run-3",
+                    "relation": "different",
+                    "diff_path_count": 1,
+                    "order_family_id": "order-family-2",
+                    "expansion_signature_family_id": "expansion-signature-family-2",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-2",
+                },
+                "pre_models": {
+                    "run_label": "run-2",
+                    "relation": "same",
+                    "diff_path_count": 0,
+                    "order_family_id": "order-family-1",
+                    "expansion_signature_family_id": "expansion-signature-family-1",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-1",
+                },
+                "post_models": {
+                    "run_label": "run-3",
+                    "relation": "different",
+                    "diff_path_count": 1,
+                    "order_family_id": "order-family-2",
+                    "expansion_signature_family_id": "expansion-signature-family-2",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-2",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {
+                "order": ["run-1"],
+                "expansion_signature": ["run-1"],
+                "typed_plan_signature": ["run-1"],
+                "pre_manifest_content": ["run-2"],
+                "post_manifest_content": None,
+                "pre_models": ["run-2"],
+                "post_models": None,
+                "pre_vector_index_semantics": None,
+                "post_vector_index_semantics": None,
+                "semantic_command_context": None,
+            },
+            "cache_reset": {
+                "split": {},
+                "maintained_runs": [],
+                "maintained_family_summary": {
+                    "reset_order": {"families": []},
+                    "reset_typed_plan_signature": {"families": []},
+                },
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                    "split_reset_typed_plan_signature_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": True,
+                "split_typed_plan_signature_matches_any_maintained_run": True,
+                "pre_manifest_content": {
+                    "all_runs_share_same_relation": True,
+                    "all_runs_share_same_diff_paths": True,
+                    "relation_groups": {"same": ["run-2", "run-3"]},
+                    "maintained_family_alignment": {
+                        "order": {"exact_one_to_one": True},
+                        "expansion_signature": {"exact_one_to_one": False},
+                        "typed_plan_signature": {"exact_one_to_one": False},
+                    },
+                    "diff_path_families": [],
+                },
+                "post_manifest_content": {
+                    "all_runs_share_same_relation": False,
+                    "all_runs_share_same_diff_paths": False,
+                    "relation_groups": {},
+                    "maintained_family_alignment": {},
+                    "diff_path_families": [
+                        {
+                            "family_id": "manifest-family-1",
+                            "run_labels": ["run-3"],
+                            "diff_paths": ["prompts/default.txt"],
+                            "order_family_ids": ["order-family-2"],
+                            "expansion_signature_family_ids": ["expansion-signature-family-2"],
+                            "typed_plan_signature_family_ids": ["typed-plan-signature-family-2"],
+                        }
+                    ],
+                },
+                "pre_models": {
+                    "all_runs_share_same_relation": True,
+                    "all_runs_share_same_diff_paths": True,
+                    "relation_groups": {"same": ["run-2", "run-3"]},
+                    "maintained_family_alignment": {},
+                    "diff_path_families": [],
+                },
+                "post_models": {
+                    "all_runs_share_same_relation": False,
+                    "all_runs_share_same_diff_paths": False,
+                    "relation_groups": {},
+                    "maintained_family_alignment": {
+                        "order": {"exact_one_to_one": False},
+                        "expansion_signature": {"exact_one_to_one": True},
+                        "typed_plan_signature": {"exact_one_to_one": True},
+                    },
+                    "diff_path_families": [
+                        {
+                            "family_id": "models-family-1",
+                            "run_labels": ["run-3"],
+                            "diff_paths": ["models/summary.json"],
+                            "order_family_ids": ["order-family-2"],
+                            "expansion_signature_family_ids": ["expansion-signature-family-2"],
+                            "typed_plan_signature_family_ids": ["typed-plan-signature-family-2"],
+                        }
+                    ],
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("best pre-query qmd-home manifest-content match: run-2 (same; diff-paths=0", rendered)
+        self.assertIn("best post-query models-summary match: run-3 (different; diff-paths=1", rendered)
+        self.assertIn("exact pre-query manifest-content match present: yes", rendered)
+        self.assertIn("exact post-query manifest-content match present: no", rendered)
+        self.assertIn("exact pre-query models-summary match present: yes", rendered)
+        self.assertIn("exact post-query models-summary match present: no", rendered)
+        self.assertIn(
+            "manifest-content family note: every maintained run has the same pre-query qmd-home manifest-content relation to split (same)",
+            rendered,
+        )
+        self.assertIn(
+            "pre-query qmd-home manifest-content family alignment: final-order=yes; expansion-signature=no; typed-plan-signature=no",
+            rendered,
+        )
+        self.assertIn(
+            "post-query qmd-home manifest-content diff-path families: manifest-family-1 [run-3]: prompts/default.txt [order=order-family-2; expansion=expansion-signature-family-2; typed-plan=typed-plan-signature-family-2]",
+            rendered,
+        )
+        self.assertIn(
+            "models family note: every maintained run has the same pre-query models summary relation to split (same)",
+            rendered,
+        )
+        self.assertIn(
+            "post-query models family alignment: final-order=no; expansion-signature=yes; typed-plan-signature=yes",
+            rendered,
+        )
+        self.assertIn(
+            "post-query models diff-path families: models-family-1 [run-3]: models/summary.json [order=order-family-2; expansion=expansion-signature-family-2; typed-plan=typed-plan-signature-family-2]",
+            rendered,
+        )
 
     def test_render_human_report_surfaces_same_hash_new_result_cache_rows(self) -> None:
         report = {

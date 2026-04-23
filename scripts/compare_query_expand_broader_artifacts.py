@@ -1028,6 +1028,67 @@ def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) 
     command_binary = normalized.get("command_binary")
     if isinstance(command_binary, dict):
         command_binary.pop("launcher_targets", None)
+        package_roots = command_binary.get("package_roots")
+        if isinstance(package_roots, list):
+            semantic_package_roots = []
+            for entry in package_roots:
+                if not isinstance(entry, dict):
+                    continue
+                semantic_entry = {
+                    key: entry[key]
+                    for key in (
+                        "root_path",
+                        "canonical_root_path",
+                        "package_name",
+                        "package_version",
+                        "package_json_sha256",
+                    )
+                    if entry.get(key) is not None
+                }
+                dependency_packages = entry.get("dependency_packages")
+                if isinstance(dependency_packages, list):
+                    semantic_dependencies = []
+                    for dependency in dependency_packages:
+                        if not isinstance(dependency, dict):
+                            continue
+                        semantic_dependency = {
+                            key: dependency[key]
+                            for key in (
+                                "dependency_name",
+                                "dependency_group",
+                                "requested_version",
+                                "resolved",
+                                "root_path",
+                                "canonical_root_path",
+                                "package_name",
+                                "package_version",
+                                "package_json_sha256",
+                            )
+                            if key in dependency and dependency.get(key) is not None
+                        }
+                        if semantic_dependency:
+                            semantic_dependencies.append(semantic_dependency)
+                    if semantic_dependencies:
+                        semantic_dependencies.sort(
+                            key=lambda item: (
+                                str(item.get("dependency_name") or ""),
+                                str(item.get("dependency_group") or ""),
+                                str(item.get("root_path") or ""),
+                            )
+                        )
+                        semantic_entry["dependency_packages"] = semantic_dependencies
+                if semantic_entry:
+                    semantic_package_roots.append(semantic_entry)
+            if semantic_package_roots:
+                semantic_package_roots.sort(
+                    key=lambda item: (
+                        str(item.get("package_name") or ""),
+                        str(item.get("root_path") or ""),
+                    )
+                )
+                command_binary["package_roots"] = semantic_package_roots
+            else:
+                command_binary.pop("package_roots", None)
         if not command_binary:
             normalized.pop("command_binary", None)
             command_binary = None
@@ -3134,6 +3195,38 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             preview_getter=lambda value: preview_text(value) or "<none>",
         ),
     }
+    pre_manifest_content_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="canonical_pre_manifest_content_relation",
+            diff_paths_key="canonical_pre_manifest_content_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
+    post_manifest_content_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="canonical_post_manifest_content_relation",
+            diff_paths_key="canonical_post_manifest_content_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
+    pre_models_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="canonical_pre_models_relation",
+            diff_paths_key="canonical_pre_models_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
+    post_models_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="canonical_post_models_relation",
+            diff_paths_key="canonical_post_models_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
     pre_vector_index_semantics_family = annotate_relation_family_with_maintained_families(
         summarize_relation_family(
         run_reports,
@@ -3226,6 +3319,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "typed_plan_third_non_hyde_query": split_typed_plan_third_non_hyde_query_best_match.get("best_match"),
             "typed_plan_fourth_non_hyde_query": split_typed_plan_fourth_non_hyde_query_best_match.get("best_match"),
             "typed_plan_hyde_text": split_typed_plan_hyde_text_best_match.get("best_match"),
+            "pre_manifest_content": pre_manifest_content_family.get("best_match"),
+            "post_manifest_content": post_manifest_content_family.get("best_match"),
+            "pre_models": pre_models_family.get("best_match"),
+            "post_models": post_models_family.get("best_match"),
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("best_match"),
             "post_vector_index_semantics": post_vector_index_semantics_family.get("best_match"),
             "semantic_command_context": semantic_command_context_family.get("best_match"),
@@ -3246,6 +3343,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "revealed_fourth_typed_query": split_revealed_fourth_typed_query_family.get("exact_match_labels") or None,
             "revealed_typed_query": split_revealed_typed_query_family.get("exact_match_labels") or None,
             "revealed_hyde_text": split_revealed_hyde_text_family.get("exact_match_labels") or None,
+            "pre_manifest_content": pre_manifest_content_family.get("exact_match_labels") or None,
+            "post_manifest_content": post_manifest_content_family.get("exact_match_labels") or None,
+            "pre_models": pre_models_family.get("exact_match_labels") or None,
+            "post_models": post_models_family.get("exact_match_labels") or None,
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("exact_match_labels") or None,
             "post_vector_index_semantics": post_vector_index_semantics_family.get("exact_match_labels") or None,
             "semantic_command_context": semantic_command_context_family.get("exact_match_labels") or None,
@@ -3428,6 +3529,10 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split_typed_plan_hyde_text_matches_any_maintained_run": split_typed_plan_hyde_text_family.get("split_matches_any_maintained_run", False),
             "split_typed_plan_hyde_text_exact_match_labels": split_typed_plan_hyde_text_family.get("exact_match_labels"),
             "split_typed_plan_hyde_text_exact_family_id": split_typed_plan_hyde_text_family.get("exact_family_id"),
+            "pre_manifest_content": pre_manifest_content_family,
+            "post_manifest_content": post_manifest_content_family,
+            "pre_models": pre_models_family,
+            "post_models": post_models_family,
             "pre_vector_index_semantics": pre_vector_index_semantics_family,
             "post_vector_index_semantics": post_vector_index_semantics_family,
             "semantic_command_context": semantic_command_context_family,
@@ -3462,6 +3567,59 @@ def render_llm_cache_row_brief(brief: dict[str, Any]) -> str:
     if brief.get("result_digest_prefix"):
         parts.append(f"digest={brief.get('result_digest_prefix')}")
     return "; ".join(parts)
+
+
+def format_relation_best_match(best_match: dict[str, Any] | None) -> str:
+    if not isinstance(best_match, dict):
+        return "<none>"
+    return (
+        f"{best_match.get('run_label', '<none>')} "
+        f"({best_match.get('relation', '<none>')}; "
+        f"diff-paths={best_match.get('diff_path_count', '<none>')}; "
+        f"order-family={best_match.get('order_family_id', '<none>')}; "
+        f"expansion-family={best_match.get('expansion_signature_family_id', '<none>')}; "
+        f"typed-plan-family={best_match.get('typed_plan_signature_family_id', '<none>')})"
+    )
+
+
+def append_relation_family_summary(
+    lines: list[str],
+    family: dict[str, Any],
+    *,
+    note_label: str,
+    relation_description: str,
+    alignment_label: str,
+    diff_path_label: str,
+) -> None:
+    if family.get("all_runs_share_same_relation") and family.get("all_runs_share_same_diff_paths"):
+        relation_label = next(iter(family.get("relation_groups") or {}), "<none>")
+        lines.append(
+            f"{note_label}: every maintained run has the same {relation_description} relation to split ({relation_label}), so this evidence does not currently distinguish maintained families."
+        )
+
+    alignment = family.get("maintained_family_alignment") or {}
+    if alignment:
+        lines.append(
+            f"{alignment_label}: "
+            + "; ".join(
+                f"{label}={'yes' if (alignment.get(key) or {}).get('exact_one_to_one') else 'no'}"
+                for key, label in (
+                    ("order", "final-order"),
+                    ("expansion_signature", "expansion-signature"),
+                    ("typed_plan_signature", "typed-plan-signature"),
+                )
+            )
+        )
+
+    diff_families = family.get("diff_path_families") or []
+    if diff_families:
+        lines.append(
+            f"{diff_path_label}: "
+            + "; ".join(
+                f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {', '.join(entry.get('diff_paths') or []) or '<none>'} [order={', '.join(entry.get('order_family_ids') or []) or '<none>'}; expansion={', '.join(entry.get('expansion_signature_family_ids') or []) or '<none>'}; typed-plan={', '.join(entry.get('typed_plan_signature_family_ids') or []) or '<none>'}]"
+                for entry in diff_families
+            )
+        )
 
 
 def render_llm_cache_hash_reuse_rows(hash_reuse: dict[str, Any]) -> str:
@@ -4452,6 +4610,10 @@ def render_human_report(report: dict[str, Any]) -> str:
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
     semantic_command_context = family.get("semantic_command_context") or {}
+    pre_manifest_content = family.get("pre_manifest_content") or {}
+    post_manifest_content = family.get("post_manifest_content") or {}
+    pre_models = family.get("pre_models") or {}
+    post_models = family.get("post_models") or {}
     lines.append("")
     for family_name, label in (
         ("order", "maintained final-order families"),
@@ -4650,13 +4812,25 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best typed-plan hyde-text match: {format_text_best_match(hyde_typed_plan)}"
     )
     lines.append(
-        f"best pre-query vector-index-semantics match: {(best.get('pre_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('pre_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('pre_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('pre_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('pre_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('pre_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
+        f"best pre-query qmd-home manifest-content match: {format_relation_best_match(best.get('pre_manifest_content'))}"
     )
     lines.append(
-        f"best post-query vector-index-semantics match: {(best.get('post_vector_index_semantics') or {}).get('run_label', '<none>')} ({(best.get('post_vector_index_semantics') or {}).get('relation', '<none>')}; diff-paths={(best.get('post_vector_index_semantics') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('post_vector_index_semantics') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('post_vector_index_semantics') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('post_vector_index_semantics') or {}).get('typed_plan_signature_family_id', '<none>')})"
+        f"best post-query qmd-home manifest-content match: {format_relation_best_match(best.get('post_manifest_content'))}"
     )
     lines.append(
-        f"best semantic qmd command-context match: {(best.get('semantic_command_context') or {}).get('run_label', '<none>')} ({(best.get('semantic_command_context') or {}).get('relation', '<none>')}; diff-paths={(best.get('semantic_command_context') or {}).get('diff_path_count', '<none>')}; order-family={(best.get('semantic_command_context') or {}).get('order_family_id', '<none>')}; expansion-family={(best.get('semantic_command_context') or {}).get('expansion_signature_family_id', '<none>')}; typed-plan-family={(best.get('semantic_command_context') or {}).get('typed_plan_signature_family_id', '<none>')})"
+        f"best pre-query models-summary match: {format_relation_best_match(best.get('pre_models'))}"
+    )
+    lines.append(
+        f"best post-query models-summary match: {format_relation_best_match(best.get('post_models'))}"
+    )
+    lines.append(
+        f"best pre-query vector-index-semantics match: {format_relation_best_match(best.get('pre_vector_index_semantics'))}"
+    )
+    lines.append(
+        f"best post-query vector-index-semantics match: {format_relation_best_match(best.get('post_vector_index_semantics'))}"
+    )
+    lines.append(
+        f"best semantic qmd command-context match: {format_relation_best_match(best.get('semantic_command_context'))}"
     )
     lines.append(
         f"exact order match present: {'yes' if exact.get('order') else 'no'}"
@@ -4720,6 +4894,18 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"exact typed-plan hyde-text match present: {'yes' if family.get('split_typed_plan_hyde_text_matches_any_maintained_run') else 'no'}"
+    )
+    lines.append(
+        f"exact pre-query manifest-content match present: {'yes' if exact.get('pre_manifest_content') else 'no'}"
+    )
+    lines.append(
+        f"exact post-query manifest-content match present: {'yes' if exact.get('post_manifest_content') else 'no'}"
+    )
+    lines.append(
+        f"exact pre-query models-summary match present: {'yes' if exact.get('pre_models') else 'no'}"
+    )
+    lines.append(
+        f"exact post-query models-summary match present: {'yes' if exact.get('post_models') else 'no'}"
     )
     lines.append(
         f"exact pre-query vector-index-semantics match present: {'yes' if exact.get('pre_vector_index_semantics') else 'no'}"
@@ -4828,66 +5014,62 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "family note: the split bundle typed-plan hyde text is currently its own family, not an exact match for any maintained run."
         )
-    if pre_vector_semantics.get("all_runs_share_same_relation") and pre_vector_semantics.get("all_runs_share_same_diff_paths"):
-        relation_label = next(iter(pre_vector_semantics.get("relation_groups") or {}), "<none>")
-        lines.append(
-            f"vector-index family note: every maintained run has the same pre-query vector-index semantics relation to split ({relation_label}), so this evidence does not currently distinguish maintained families."
-        )
-    if post_vector_semantics.get("all_runs_share_same_relation") and post_vector_semantics.get("all_runs_share_same_diff_paths"):
-        relation_label = next(iter(post_vector_semantics.get("relation_groups") or {}), "<none>")
-        lines.append(
-            f"vector-index family note: every maintained run has the same post-query vector-index semantics relation to split ({relation_label}), so this evidence does not currently distinguish maintained families."
-        )
-    if semantic_command_context.get("all_runs_share_same_relation") and semantic_command_context.get("all_runs_share_same_diff_paths"):
-        relation_label = next(iter(semantic_command_context.get("relation_groups") or {}), "<none>")
-        lines.append(
-            f"semantic command-context family note: every maintained run has the same semantic qmd command-context relation to split ({relation_label}), so command-context evidence is no longer partitioning maintained families on this comparison."
-        )
-
-    pre_vector_families = pre_vector_semantics.get("diff_path_families") or []
-    post_vector_families = post_vector_semantics.get("diff_path_families") or []
-    pre_vector_alignment = pre_vector_semantics.get("maintained_family_alignment") or {}
-    post_vector_alignment = post_vector_semantics.get("maintained_family_alignment") or {}
-    if pre_vector_alignment:
-        lines.append(
-            "pre-query vector-index semantic family alignment: "
-            + "; ".join(
-                f"{label}={'yes' if (pre_vector_alignment.get(key) or {}).get('exact_one_to_one') else 'no'}"
-                for key, label in (
-                    ("order", "final-order"),
-                    ("expansion_signature", "expansion-signature"),
-                    ("typed_plan_signature", "typed-plan-signature"),
-                )
-            )
-        )
-    if post_vector_alignment:
-        lines.append(
-            "post-query vector-index semantic family alignment: "
-            + "; ".join(
-                f"{label}={'yes' if (post_vector_alignment.get(key) or {}).get('exact_one_to_one') else 'no'}"
-                for key, label in (
-                    ("order", "final-order"),
-                    ("expansion_signature", "expansion-signature"),
-                    ("typed_plan_signature", "typed-plan-signature"),
-                )
-            )
-        )
-    if pre_vector_families:
-        lines.append(
-            "pre-query vector-index semantic diff-path families: "
-            + "; ".join(
-                f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {', '.join(entry.get('diff_paths') or []) or '<none>'} [order={', '.join(entry.get('order_family_ids') or []) or '<none>'}; expansion={', '.join(entry.get('expansion_signature_family_ids') or []) or '<none>'}; typed-plan={', '.join(entry.get('typed_plan_signature_family_ids') or []) or '<none>'}]"
-                for entry in pre_vector_families
-            )
-        )
-    if post_vector_families:
-        lines.append(
-            "post-query vector-index semantic diff-path families: "
-            + "; ".join(
-                f"{entry.get('family_id', '<none>')} [{', '.join(entry.get('run_labels') or []) or '<none>'}]: {', '.join(entry.get('diff_paths') or []) or '<none>'} [order={', '.join(entry.get('order_family_ids') or []) or '<none>'}; expansion={', '.join(entry.get('expansion_signature_family_ids') or []) or '<none>'}; typed-plan={', '.join(entry.get('typed_plan_signature_family_ids') or []) or '<none>'}]"
-                for entry in post_vector_families
-            )
-        )
+    append_relation_family_summary(
+        lines,
+        pre_manifest_content,
+        note_label="manifest-content family note",
+        relation_description="pre-query qmd-home manifest-content",
+        alignment_label="pre-query qmd-home manifest-content family alignment",
+        diff_path_label="pre-query qmd-home manifest-content diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        post_manifest_content,
+        note_label="manifest-content family note",
+        relation_description="post-query qmd-home manifest-content",
+        alignment_label="post-query qmd-home manifest-content family alignment",
+        diff_path_label="post-query qmd-home manifest-content diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        pre_models,
+        note_label="models family note",
+        relation_description="pre-query models summary",
+        alignment_label="pre-query models family alignment",
+        diff_path_label="pre-query models diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        post_models,
+        note_label="models family note",
+        relation_description="post-query models summary",
+        alignment_label="post-query models family alignment",
+        diff_path_label="post-query models diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        pre_vector_semantics,
+        note_label="vector-index family note",
+        relation_description="pre-query vector-index semantics",
+        alignment_label="pre-query vector-index semantic family alignment",
+        diff_path_label="pre-query vector-index semantic diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        post_vector_semantics,
+        note_label="vector-index family note",
+        relation_description="post-query vector-index semantics",
+        alignment_label="post-query vector-index semantic family alignment",
+        diff_path_label="post-query vector-index semantic diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        semantic_command_context,
+        note_label="semantic command-context family note",
+        relation_description="semantic qmd command-context",
+        alignment_label="semantic qmd command-context family alignment",
+        diff_path_label="semantic qmd command-context diff-path families",
+    )
 
     if order and signature and order.get("run_label") != signature.get("run_label"):
         lines.append(
