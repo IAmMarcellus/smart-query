@@ -1703,6 +1703,12 @@ def should_hash_package_manifest_file(path, size_bytes):
 def runtime_env_summary():
     env_keys = [
         "PATH",
+        "PWD",
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
+        "XDG_CACHE_HOME",
         "LANG",
         "LC_ALL",
         "LC_CTYPE",

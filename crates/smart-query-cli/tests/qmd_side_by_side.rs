@@ -12716,6 +12716,12 @@ fn resolve_command_path(program: &str) -> Option<PathBuf> {
 
 const OUTPUT_CAPTURE_RUNTIME_ENV_KEYS: &[&str] = &[
     "PATH",
+    "PWD",
+    "HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
     "LANG",
     "LC_ALL",
     "LC_CTYPE",
@@ -15270,6 +15276,9 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         invocation_cwd: "/tmp/qmd-run".to_owned(),
         runtime_env: Some(json!({
             "PATH": "/usr/local/bin:/usr/bin",
+            "PWD": "/tmp/qmd-run",
+            "HOME": "/tmp/qmd-run/qmd-home",
+            "XDG_CACHE_HOME": "/tmp/qmd-run/qmd-home/.cache",
             "LANG": "C.UTF-8",
             "QMD_GENERATE_MODEL": "hf:test/qmd-query-expansion.gguf",
             "STDIN_CONTEXT": "null",
@@ -15313,6 +15322,22 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
             .and_then(|env| env.get("LANG"))
             .and_then(Value::as_str),
         Some("C.UTF-8")
+    );
+    assert_eq!(
+        summary
+            .get("runtime_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("PWD"))
+            .and_then(Value::as_str),
+        Some("/tmp/qmd-run")
+    );
+    assert_eq!(
+        summary
+            .get("runtime_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("XDG_CACHE_HOME"))
+            .and_then(Value::as_str),
+        Some("/tmp/qmd-run/qmd-home/.cache")
     );
     assert_eq!(
         summary
@@ -15363,6 +15388,18 @@ fn summarize_output_capture_runtime_env_records_stdio_context() {
 #[test]
 fn summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides() {
     let runtime_env = BTreeMap::from([
+        ("PWD", OsString::from("/tmp/qmd-workdir")),
+        ("HOME", OsString::from("/tmp/qmd-home")),
+        ("XDG_CONFIG_HOME", OsString::from("/tmp/qmd-home/.config")),
+        (
+            "XDG_DATA_HOME",
+            OsString::from("/tmp/qmd-home/.local/share"),
+        ),
+        (
+            "XDG_STATE_HOME",
+            OsString::from("/tmp/qmd-home/.local/state"),
+        ),
+        ("XDG_CACHE_HOME", OsString::from("/tmp/qmd-home/.cache")),
         ("INDEX_PATH", OsString::from("/tmp/qmd/index.sqlite")),
         (
             "QMD_CONFIG_DIR",
@@ -15381,6 +15418,30 @@ fn summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides() {
         })
         .expect("runtime env summary");
 
+    assert_eq!(
+        summary.get("PWD").and_then(Value::as_str),
+        Some("/tmp/qmd-workdir")
+    );
+    assert_eq!(
+        summary.get("HOME").and_then(Value::as_str),
+        Some("/tmp/qmd-home")
+    );
+    assert_eq!(
+        summary.get("XDG_CONFIG_HOME").and_then(Value::as_str),
+        Some("/tmp/qmd-home/.config")
+    );
+    assert_eq!(
+        summary.get("XDG_DATA_HOME").and_then(Value::as_str),
+        Some("/tmp/qmd-home/.local/share")
+    );
+    assert_eq!(
+        summary.get("XDG_STATE_HOME").and_then(Value::as_str),
+        Some("/tmp/qmd-home/.local/state")
+    );
+    assert_eq!(
+        summary.get("XDG_CACHE_HOME").and_then(Value::as_str),
+        Some("/tmp/qmd-home/.cache")
+    );
     assert_eq!(
         summary.get("INDEX_PATH").and_then(Value::as_str),
         Some("/tmp/qmd/index.sqlite")
