@@ -1188,22 +1188,26 @@ else:
 PY
 }
 
-capture_query_output() {
+capture_query_output_internal() {
   local tool="$1"
   local mode="$2"
   local run_label="$3"
   local workdir="$4"
   local collection_name="$5"
-  shift 5
+  local stdin_context="$6"
+  local stdin_mode="$7"
+  shift 7
 
   local capture_dir="$REPORT_DIR/$tool/$mode/$run_label"
   local stdout_path="$capture_dir/stdout.txt"
   local stderr_path="$capture_dir/stderr.txt"
-  local stdin_context
 
   mkdir -p "$capture_dir"
-  stdin_context="$(describe_stdio_fd_context 0)"
-  "$@" >"$stdout_path" 2>"$stderr_path"
+  if [ "$stdin_mode" = "null" ]; then
+    "$@" < /dev/null >"$stdout_path" 2>"$stderr_path"
+  else
+    "$@" >"$stdout_path" 2>"$stderr_path"
+  fi
 
   CAPTURE_STDIN_CONTEXT="$stdin_context" \
   CAPTURE_STDOUT_CONTEXT="file" \
@@ -1772,6 +1776,32 @@ PY
   printf '%s\n' "$capture_dir"
 }
 
+capture_query_output() {
+  local tool="$1"
+  local mode="$2"
+  local run_label="$3"
+  local workdir="$4"
+  local collection_name="$5"
+  shift 5
+
+  local stdin_context
+  stdin_context="$(describe_stdio_fd_context 0)"
+  capture_query_output_internal \
+    "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "$stdin_context" "inherit" "$@"
+}
+
+capture_query_output_with_null_stdin() {
+  local tool="$1"
+  local mode="$2"
+  local run_label="$3"
+  local workdir="$4"
+  local collection_name="$5"
+  shift 5
+
+  capture_query_output_internal \
+    "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "null" "null" "$@"
+}
+
 build_revealed_typed_replay_query() {
   local qmd_capture_dir="$1"
   local replay_query_path="$qmd_capture_dir/revealed-typed-query.txt"
@@ -1879,12 +1909,22 @@ prepare_probe_run_dir() {
   ensure_qmd_env_dir "$run_dir"
 }
 
+clone_probe_run_dir() {
+  local source_dir="$1"
+  local destination_dir="$2"
+
+  rm -rf "$destination_dir"
+  mkdir -p "$(dirname "$destination_dir")"
+  cp -a "$source_dir/." "$destination_dir/"
+}
+
 run_fresh_split_probe() {
   local run="$1"
   local run_label="run-$run"
   local collection_name="sq-expand-probe-$$-$run"
   local smart_query_run_dir="$SMART_QUERY_RUNS_ROOT/$collection_name"
   local qmd_run_dir="$QMD_RUNS_ROOT/$collection_name"
+  local qmd_null_stdin_run_dir="$QMD_RUNS_ROOT/$collection_name-null-stdin"
 
   prepare_probe_run_dir "$smart_query_run_dir"
   prepare_probe_run_dir "$qmd_run_dir"
@@ -1919,11 +1959,15 @@ run_fresh_split_probe() {
     run_qmd_isolated "$qmd_run_dir" qmd update "$collection_name" >/dev/null
     run_qmd_isolated "$qmd_run_dir" qmd embed -c "$collection_name" >/dev/null
     capture_qmd_state_snapshot after-embed-before-query "$run_label" "$qmd_run_dir" "$collection_name" >/dev/null
+    clone_probe_run_dir "$qmd_run_dir" "$qmd_null_stdin_run_dir"
 
     qmd_default_capture_dir="$(capture_query_output qmd-default default "$run_label" "$qmd_run_dir" "$collection_name" \
       run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json
     )"
     capture_qmd_state_snapshot after-default-query "$run_label" "$qmd_run_dir" "$collection_name" >/dev/null
+    capture_query_output_with_null_stdin qmd-null-stdin default "$run_label" "$qmd_null_stdin_run_dir" "$collection_name" \
+      run_qmd_isolated "$qmd_null_stdin_run_dir" qmd query "$QUERY" --collection "$collection_name" --json >/dev/null
+    capture_qmd_state_snapshot after-null-stdin-default-query "$run_label" "$qmd_null_stdin_run_dir" "$collection_name" >/dev/null
     qmd_candidate_limit_capture_dir="$(capture_query_output qmd-candidate-limit candidate-limit "$run_label" "$qmd_run_dir" "$collection_name" \
       run_qmd_isolated "$qmd_run_dir" qmd query "$QUERY" --collection "$collection_name" --json -C 2
     )"
@@ -2002,6 +2046,7 @@ revealed_replay_groups = defaultdict(list)
 qmd_revealed_replay_groups = defaultdict(list)
 qmd_same_workspace_rerun_groups = defaultdict(list)
 qmd_llm_cache_reset_rerun_groups = defaultdict(list)
+qmd_null_stdin_groups = defaultdict(list)
 qmd_state_groups = defaultdict(list)
 qmd_groups = defaultdict(list)
 for record in records:
@@ -2015,6 +2060,8 @@ for record in records:
         qmd_same_workspace_rerun_groups[record["mode"]].append(record)
     elif record["tool"] == "qmd-llm-cache-reset-rerun":
         qmd_llm_cache_reset_rerun_groups[record["mode"]].append(record)
+    elif record["tool"] == "qmd-null-stdin":
+        qmd_null_stdin_groups[record["mode"]].append(record)
     elif record["tool"] == "qmd-state":
         qmd_state_groups[record["phase"]].append(record)
     elif record["tool"] in ("qmd-default", "qmd-candidate-limit", "qmd-no-rerank"):
@@ -2129,6 +2176,7 @@ print(f"raw capture report: {report_path}")
 for phase in (
     "after-embed-before-query",
     "after-default-query",
+    "after-null-stdin-default-query",
     "after-llm-cache-reset-before-query",
     "after-llm-cache-reset-default-query",
 ):
@@ -2493,6 +2541,97 @@ for mode in ("default",):
         for signature, count in signature_counts.most_common()
     )
     print(f"  expansion-signatures: {rendered_signatures}")
+    first = group[0]
+    print(f"  sample workdir: {first['workdir']}")
+    print(f"  sample collection: {first['collection_name']}")
+    print(f"  sample raw stdout: {first['stdout_path']}")
+    print(f"  sample raw stderr: {first['stderr_path']}")
+
+for mode in ("default",):
+    group = qmd_null_stdin_groups[mode]
+    if not group:
+        continue
+    inherited_group = qmd_groups.get("qmd-default", [])
+    inherited_by_run = {record["run_label"]: record for record in inherited_group}
+    order_counts = Counter(tuple(record["normalized_files"]) for record in group)
+    hit_counts = Counter(record["hit_count"] for record in group)
+    query_counts = Counter(record["query_count"] for record in group)
+    signature_counts = Counter(tuple(record.get("expansion_signature") or []) for record in group)
+    inherited_overlap = Counter()
+    inherited_divergence = Counter()
+    for record in group:
+        inherited_record = inherited_by_run.get(record["run_label"])
+        inherited_files = (
+            inherited_record["normalized_files"] if inherited_record is not None else []
+        )
+        inherited_overlap[
+            classify_overlap(inherited_files, record["normalized_files"])
+        ] += 1
+        inherited_divergence[
+            first_divergence(inherited_files, record["normalized_files"])
+        ] += 1
+    print(
+        f"qmd null-stdin {mode}: observed {len(order_counts)} distinct order(s) across {len(group)} run(s)"
+    )
+    for order, count in order_counts.most_common():
+        print(f"  - {count}x: {', '.join(order)}")
+    rendered_hit_counts = ", ".join(
+        f"{count}x {value} hit{'s' if value != 1 else ''}"
+        for value, count in sorted(hit_counts.items())
+    )
+    print(f"  hit-counts: {rendered_hit_counts}")
+    rendered_query_counts = ", ".join(
+        f"{count}x {value if value is not None else '?'} queries"
+        for value, count in sorted(query_counts.items(), key=lambda item: (item[0] is None, item[0]))
+    )
+    print(f"  query-counts: {rendered_query_counts}")
+    rendered_signatures = ", ".join(
+        f"{count}x {render_signature(signature)}"
+        for signature, count in signature_counts.most_common()
+    )
+    print(f"  expansion-signatures: {rendered_signatures}")
+    rendered_overlap = ", ".join(
+        f"{count}x {value}"
+        for value, count in inherited_overlap.most_common()
+    )
+    print(
+        "  overlap versus inherited-stdin qmd default: "
+        f"{rendered_overlap or '<none>'}"
+    )
+    rendered_divergence = ", ".join(
+        f"{count}x {value}"
+        for value, count in inherited_divergence.most_common()
+    )
+    print(
+        "  inherited-vs-null-stdin first divergence: "
+        f"{rendered_divergence or '<none>'}"
+    )
+    print("  per-run details:")
+    for record in sorted(group, key=lambda value: value["run_label"]):
+        inherited_record = inherited_by_run.get(record["run_label"])
+        inherited_files = (
+            inherited_record["normalized_files"] if inherited_record is not None else []
+        )
+        inherited_gap = classify_overlap(inherited_files, record["normalized_files"])
+        inherited_divergence_detail = first_divergence(
+            inherited_files, record["normalized_files"]
+        )
+        print(
+            f"    - {record['run_label']}: {', '.join(record['normalized_files'])}"
+        )
+        if inherited_record is not None:
+            print(
+                f"      inherited stdin default: {', '.join(inherited_files)}"
+            )
+            print(
+                f"      inherited vs null stdin: {inherited_gap}; first difference {inherited_divergence_detail}; "
+                f"inherited-only {render_ordered_only(inherited_files, record['normalized_files'])}; "
+                f"null-stdin-only {render_ordered_only(record['normalized_files'], inherited_files)}"
+            )
+        print(f"      workdir: {record['workdir']}")
+        print(f"      collection: {record['collection_name']}")
+        print(f"      raw stdout: {record['stdout_path']}")
+        print(f"      raw stderr: {record['stderr_path']}")
     first = group[0]
     print(f"  sample workdir: {first['workdir']}")
     print(f"  sample collection: {first['collection_name']}")
