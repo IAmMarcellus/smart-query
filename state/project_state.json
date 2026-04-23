@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-null-stdin-checked-default-three-family-open-reset-query-two-same-hash-open",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-three-family-open-reset-query-two-same-hash-open",
   "currentFocus": [
-    "Fresh 16:20 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one controlled maintained-probe null-stdin rerun, with no smart-query runtime change.",
-    "Fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T162032Z-3510777/` now shows that `qmd-null-stdin` preserves the same beta-first maintained final order and the same five-query count as ordinary maintained default.",
-    "That narrows the causal story in the useful direction: inherited-vs-null stdin alone does not explain the live epsilon-first vs maintained beta-first vs smart-query zeta-first three-family default split.",
-    "Null stdin still changes qmd generation materially inside the maintained harness: `qmd-state` shows the same typed-plan hash prefix `55e6a4cc06cf...` landing on a different result digest and typed-plan text under null stdin, so stdin is a real producer input but not the family selector by itself.",
-    "The active next lead is therefore the remaining producer/default-run input beyond workspace-manifest, qmd env overrides, and stdin-only that can still move family selection, with the reset query-`#2` same-hash branch still waiting behind that."
+    "Fresh 16:57 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one controlled maintained-probe stdio rerun, with no smart-query runtime change.",
+    "Fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T165743Z-3572058/` now shows that `qmd-null-stdin-pipe` preserves the same beta-first maintained final order and the same four-query count as maintained default on that bundle.",
+    "That narrows the causal story in the useful direction: controlled stdio context alone still does not explain the live epsilon-first vs maintained beta-first vs smart-query zeta-first three-family default split.",
+    "Controlled stdio still changes qmd generation materially inside the maintained harness: `qmd-state` shows the same typed-plan hash prefix `55e6a4cc06cf...` landing on different result digests across default, `qmd-null-stdin`, and `qmd-null-stdin-pipe`, so stdio is a real producer input but not the family selector by itself.",
+    "The active next lead is therefore the remaining launcher/bootstrap/request-generation input beyond workspace-manifest, qmd env overrides, and controlled stdio that can still move family selection, with the reset query-`#2` same-hash branch still waiting behind that."
   ],
-  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest, explicit qmd env-override capture, and stdin-only testing as checked instrumentation: trace the remaining producer/default-run input that still selects among the three default families, then revisit the reset query-`#2` same-hash branch under `55e6a4cc06cf...`.",
+  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest, explicit qmd env-override capture, and controlled stdio testing as checked instrumentation: trace the remaining producer/default-run input that still selects among the three default families, then revisit the reset query-`#2` same-hash branch under `55e6a4cc06cf...`.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,40 +18,48 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-null-stdin-checked-default-three-family-open-reset-query-two-same-hash-open",
-      "lastRunAt": "2026-04-23T16:20:00Z",
-      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest, qmd env overrides, and stdin-only testing as checked evidence: explain the live epsilon-first vs maintained beta-first vs smart-query zeta-first default split before widening again toward stdout/stderr or launcher/bootstrap inputs, then revisit the reset query-`#2` branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-three-family-open-reset-query-two-same-hash-open",
+      "lastRunAt": "2026-04-23T16:57:00Z",
+      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest, qmd env overrides, and controlled stdio testing as checked evidence: explain the live epsilon-first vs maintained beta-first vs smart-query zeta-first default split before widening again toward launcher/bootstrap inputs, then revisit the reset query-`#2` branch."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-null-stdin-checked-default-three-family-open-reset-query-two-same-hash-open",
-      "lastRunAt": "2026-04-23T16:20:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 16:20 UTC follow-through: controlled null-stdin replay is now checked and non-sufficient for family selection, the broader seam is still the three-family default split, and the remaining reset seam is still the query-`#2` same-hash branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-three-family-open-reset-query-two-same-hash-open",
+      "lastRunAt": "2026-04-23T16:57:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 16:57 UTC follow-through: controlled stdio replay is now checked and non-sufficient for family selection, the broader seam is still the three-family default split, and the remaining reset seam is still the query-`#2` same-hash branch."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-null-stdin-checked-default-three-family-open-reset-query-two-same-hash-open",
-      "lastRunAt": "2026-04-23T16:20:00Z",
-      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest, qmd env overrides, and stdin-only testing are all checked, the next pass should explain the three-family default split first, and reset should still be tracked as a query-`#2` reopen rather than HYDE-only."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-three-family-open-reset-query-two-same-hash-open",
+      "lastRunAt": "2026-04-23T16:57:00Z",
+      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest, qmd env overrides, and controlled stdio testing are all checked, the next pass should explain the three-family default split first, and reset should still be tracked as a query-`#2` reopen rather than HYDE-only."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-host-sensitive-fresh-maintained-finished-rowid-reporting-and-empty-preserved-input-symmetry-closed-default-and-reset-order-open-default-and-reset-typed-query-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
-    "notes": "Fresh 2026-04-23 16:20 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one controlled maintained-probe null-stdin rerun instead of another live split rerun or runtime change. The focused verification path stayed green where expected (`bash -n scripts/probe_query_expand_broader_order.sh` and `./scripts/probe_query_expand_broader_order.sh 1`), and the fresh maintained bundle is `20260423T162032Z-3510777`. That new bundle keeps the broader blocker honest in a sharper way: `qmd-null-stdin` still lands the same beta-first maintained final order and the same five-query count as ordinary maintained default, so inherited-vs-null stdin alone does not explain the live epsilon-first vs maintained beta-first vs smart-query zeta-first three-family split. At the same time, stdin is now evidenced as a real but non-sufficient producer input because `qmd-state` shows the same typed-plan hash prefix `55e6a4cc06cf...` landing on a different result digest and different typed-plan text under null stdin while the maintained beta-first family stays intact. That means explicit stdio/env capture is still valuable evidence, but the active parity question is now the remaining producer/default-run input that selects among the three default families, with the reset query-`#2` same-hash seam still separate behind it."
+    "notes": "Fresh 2026-04-23 16:57 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one controlled maintained-probe null-stdin-plus-pipe rerun instead of another live split rerun or runtime change. The focused verification path stayed green where expected (`bash -n scripts/probe_query_expand_broader_order.sh`, `./scripts/probe_query_expand_broader_order.sh 1`, the two exact qmd-side-by-side runtime-env tests, and `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`), and the fresh maintained bundle is `20260423T165743Z-3572058`. That new bundle keeps the broader blocker honest in a sharper way: `qmd-null-stdin-pipe` still lands the same beta-first maintained final order and the same four-query count as maintained default on that bundle, so controlled stdio context still does not explain the live epsilon-first vs maintained beta-first vs smart-query zeta-first three-family split. At the same time, controlled stdio is now evidenced as a real but non-sufficient producer input because `qmd-state` shows the same typed-plan hash prefix `55e6a4cc06cf...` landing on different result digests across default, `qmd-null-stdin`, and `qmd-null-stdin-pipe` while the maintained beta-first family stays intact. That means explicit stdio/env capture is still valuable evidence, but the active parity question is now the remaining launcher/bootstrap/request-generation input that selects among the three default families, with the reset query-`#2` same-hash seam still separate behind it."
   },
-  "lastUpdated": "2026-04-23T16:20:00Z",
+  "lastUpdated": "2026-04-23T16:57:00Z",
   "openQuestions": [
-    "Why do live qmd default and qmd-after-reset stay on the epsilon-first family while fresh maintained default and controlled maintained null-stdin reruns stay beta-first and smart-query default stays zeta-first on the same six-doc corpus?",
-    "What still-uncaptured producer/default-run input beyond workspace-manifest, explicit qmd env overrides, and stdin-only handling selects among those three default families?",
-    "If null stdin changes typed-plan content without changing the maintained beta-first family, which remaining stdout/stderr, launcher, bootstrap, or request-generation input actually co-varies with family selection?",
+    "Why do live qmd default and qmd-after-reset stay on the epsilon-first family while fresh maintained default, controlled maintained `qmd-null-stdin`, and controlled maintained `qmd-null-stdin-pipe` reruns stay beta-first and smart-query default stays zeta-first on the same six-doc corpus?",
+    "What still-uncaptured producer/default-run input beyond workspace-manifest, explicit qmd env overrides, and controlled stdio handling selects among those three default families?",
+    "If controlled stdio changes typed-plan content without changing the maintained beta-first family, which remaining launcher, bootstrap, or request-generation input actually co-varies with family selection?",
     "What uncaptured reset-side input now makes the maintained/split same-hash branch under `55e6a4cc06cf...` diverge earlier at query `#2` while preserved-input capture remains `missing-both`?"
   ],
   "nextActions": [
-    "Use maintained bundle `20260423T162032Z-3510777` plus split bundle `1776956347733043370-3378173` as the current baseline pair for the broader default-family split.",
-    "Keep treating workspace-manifest, qmd env overrides, and stdin-only testing as checked evidence rather than reopening instrumentation speculation.",
-    "Trace the remaining producer/default-run input behind the three default families before reopening more compare-layer or manifest work.",
+    "Use maintained bundle `20260423T165743Z-3572058` plus split bundle `1776956347733043370-3378173` as the current baseline pair for the broader default-family split.",
+    "Keep treating workspace-manifest, qmd env overrides, and controlled stdio testing as checked evidence rather than reopening instrumentation speculation.",
+    "Trace the remaining launcher/bootstrap/request-generation input behind the three default families before reopening more compare-layer or manifest work.",
     "Revisit the reset-side query-`#2` reopen under typed-plan hash `55e6a4cc06cf...` only after the fresh default-family branch is better explained.",
     "Keep the focused compare/report and probe-capture guards green while the broader maintained-corpus qmd oracle story is still open."
   ],
   "recentProgress": [
+    "Updated `scripts/probe_query_expand_broader_order.sh` so the maintained broader probe now includes a cloned-workdir `qmd-null-stdin-pipe` replay plus qmd-state phase `after-null-stdin-pipe-default-query`.",
+    "Re-ran `bash -n scripts/probe_query_expand_broader_order.sh`; it passed at 16:57 UTC.",
+    "Re-ran `./scripts/probe_query_expand_broader_order.sh 1`; it passed at 16:57 UTC and produced fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T165743Z-3572058/`.",
+    "Confirmed on that fresh maintained bundle that `qmd-null-stdin-pipe` still lands `beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md` with the same four-query count as maintained default on that bundle, so controlled stdio context alone does not explain the three-family split.",
+    "Confirmed from `qmd-state` on that same bundle that the same typed-plan hash prefix `55e6a4cc06cf...` lands on different result digests across maintained default, `qmd-null-stdin`, and `qmd-null-stdin-pipe` (`ba42c19c103c...`, `7b3ae99bf290...`, and `f7bffc885acd...`) while final maintained ranking stays beta-first.",
+    "Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_records_stdio_context -- --exact`; it passed at 16:57 UTC.",
+    "Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides -- --exact`; it passed at 16:57 UTC.",
+    "Re-ran `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; it passed at 16:57 UTC.",
     "Updated `scripts/probe_query_expand_broader_order.sh` so the maintained broader probe now includes a cloned-workdir `qmd-null-stdin` replay plus qmd-state phase `after-null-stdin-default-query`.",
     "Re-ran `bash -n scripts/probe_query_expand_broader_order.sh`; it passed at 16:20 UTC.",
     "Re-ran `./scripts/probe_query_expand_broader_order.sh 1`; it passed at 16:20 UTC and produced fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T162032Z-3510777/`.",

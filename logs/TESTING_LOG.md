@@ -2,6 +2,13 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-04-23 16:57 UTC):
+  - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, made no smart-query runtime change, and extended the maintained probe with one controlled `qmd-null-stdin-pipe` replay plus `qmd-state` snapshot.
+  - Re-ran `bash -n scripts/probe_query_expand_broader_order.sh`, `./scripts/probe_query_expand_broader_order.sh 1`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_records_stdio_context -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides -- --exact`, and `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; all passed. The maintained probe produced fresh bundle `target/probe-artifacts/query-expand-broader/20260423T165743Z-3572058/`.
+  - Fresh evidence result: controlled maintained `qmd-null-stdin-pipe` (`STDIN_CONTEXT=null`, `STDOUT_CONTEXT=pipe`, `STDERR_CONTEXT=pipe`) still lands `beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md` with the same four-query count as maintained default on that bundle, while smart-query default still lands `zeta.md, epsilon.md, beta.md, alpha.md, delta.md, gamma.md`.
+  - Fresh state evidence result: under the same typed-plan hash `55e6a4cc06cf...`, maintained default, `qmd-null-stdin`, and `qmd-null-stdin-pipe` now land different `qmd-state` result digests (`ba42c19c103c...`, `7b3ae99bf290...`, and `f7bffc885acd...`) even though all controlled maintained final orders stay beta-first.
+  - Benchmark note: no slice-specific benchmark exists for this follow-through, so this pass stayed on one maintained probe rerun, one shell syntax check, two exact Rust tests, one focused Python suite rerun, and docs/state/log updates only.
+
 - Testing/review follow-up (2026-04-23 14:49 UTC):
   - Kept the slice narrow on the broader maintained-corpus standalone `expand:` route, made no runtime change, and reused fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T141001Z-3297019/` for one exact ignored live rerun plus one compare refresh.
   - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides -- --exact` and `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; both passed.
