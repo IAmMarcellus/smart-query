@@ -3379,6 +3379,22 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         ),
         maintained_families=maintained_families,
     )
+    pre_workspace_manifest_content_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="canonical_pre_workspace_manifest_content_relation",
+            diff_paths_key="canonical_pre_workspace_manifest_content_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
+    post_workspace_manifest_content_family = annotate_relation_family_with_maintained_families(
+        summarize_relation_family(
+            run_reports,
+            relation_key="canonical_post_workspace_manifest_content_relation",
+            diff_paths_key="canonical_post_workspace_manifest_content_diff_paths",
+        ),
+        maintained_families=maintained_families,
+    )
     pre_models_family = annotate_relation_family_with_maintained_families(
         summarize_relation_family(
             run_reports,
@@ -3493,6 +3509,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "typed_plan_hyde_text": split_typed_plan_hyde_text_best_match.get("best_match"),
             "pre_manifest_content": pre_manifest_content_family.get("best_match"),
             "post_manifest_content": post_manifest_content_family.get("best_match"),
+            "pre_workspace_manifest_content": pre_workspace_manifest_content_family.get("best_match"),
+            "post_workspace_manifest_content": post_workspace_manifest_content_family.get("best_match"),
             "pre_models": pre_models_family.get("best_match"),
             "post_models": post_models_family.get("best_match"),
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("best_match"),
@@ -3517,6 +3535,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "revealed_hyde_text": split_revealed_hyde_text_family.get("exact_match_labels") or None,
             "pre_manifest_content": pre_manifest_content_family.get("exact_match_labels") or None,
             "post_manifest_content": post_manifest_content_family.get("exact_match_labels") or None,
+            "pre_workspace_manifest_content": pre_workspace_manifest_content_family.get("exact_match_labels") or None,
+            "post_workspace_manifest_content": post_workspace_manifest_content_family.get("exact_match_labels") or None,
             "pre_models": pre_models_family.get("exact_match_labels") or None,
             "post_models": post_models_family.get("exact_match_labels") or None,
             "pre_vector_index_semantics": pre_vector_index_semantics_family.get("exact_match_labels") or None,
@@ -3701,6 +3721,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split_typed_plan_hyde_text_matches_any_maintained_run": split_typed_plan_hyde_text_family.get("split_matches_any_maintained_run", False),
             "split_typed_plan_hyde_text_exact_match_labels": split_typed_plan_hyde_text_family.get("exact_match_labels"),
             "split_typed_plan_hyde_text_exact_family_id": split_typed_plan_hyde_text_family.get("exact_family_id"),
+            "pre_workspace_manifest_content": pre_workspace_manifest_content_family,
+            "post_workspace_manifest_content": post_workspace_manifest_content_family,
             "pre_manifest_content": pre_manifest_content_family,
             "post_manifest_content": post_manifest_content_family,
             "pre_models": pre_models_family,
@@ -4803,6 +4825,8 @@ def render_human_report(report: dict[str, Any]) -> str:
     pre_vector_semantics = family.get("pre_vector_index_semantics") or {}
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
     semantic_command_context = family.get("semantic_command_context") or {}
+    pre_workspace_manifest_content = family.get("pre_workspace_manifest_content") or {}
+    post_workspace_manifest_content = family.get("post_workspace_manifest_content") or {}
     pre_manifest_content = family.get("pre_manifest_content") or {}
     post_manifest_content = family.get("post_manifest_content") or {}
     pre_models = family.get("pre_models") or {}
@@ -5011,6 +5035,12 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"best post-query qmd-home manifest-content match: {format_relation_best_match(best.get('post_manifest_content'))}"
     )
     lines.append(
+        f"best pre-query workspace-manifest-content match: {format_relation_best_match(best.get('pre_workspace_manifest_content'))}"
+    )
+    lines.append(
+        f"best post-query workspace-manifest-content match: {format_relation_best_match(best.get('post_workspace_manifest_content'))}"
+    )
+    lines.append(
         f"best pre-query models-summary match: {format_relation_best_match(best.get('pre_models'))}"
     )
     lines.append(
@@ -5093,6 +5123,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"exact post-query manifest-content match present: {'yes' if exact.get('post_manifest_content') else 'no'}"
+    )
+    lines.append(
+        f"exact pre-query workspace-manifest-content match present: {'yes' if exact.get('pre_workspace_manifest_content') else 'no'}"
+    )
+    lines.append(
+        f"exact post-query workspace-manifest-content match present: {'yes' if exact.get('post_workspace_manifest_content') else 'no'}"
     )
     lines.append(
         f"exact pre-query models-summary match present: {'yes' if exact.get('pre_models') else 'no'}"
@@ -5207,6 +5243,22 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "family note: the split bundle typed-plan hyde text is currently its own family, not an exact match for any maintained run."
         )
+    append_relation_family_summary(
+        lines,
+        pre_workspace_manifest_content,
+        note_label="workspace-manifest family note",
+        relation_description="pre-query workspace-manifest content",
+        alignment_label="pre-query workspace-manifest family alignment",
+        diff_path_label="pre-query workspace-manifest diff-path families",
+    )
+    append_relation_family_summary(
+        lines,
+        post_workspace_manifest_content,
+        note_label="workspace-manifest family note",
+        relation_description="post-query workspace-manifest content",
+        alignment_label="post-query workspace-manifest family alignment",
+        diff_path_label="post-query workspace-manifest diff-path families",
+    )
     append_relation_family_summary(
         lines,
         pre_manifest_content,

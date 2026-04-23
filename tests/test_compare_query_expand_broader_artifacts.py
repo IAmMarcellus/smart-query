@@ -1538,8 +1538,12 @@ class RenderHumanReportTests(unittest.TestCase):
                 "canonical_post_paths_digest": "d",
                 "canonical_pre_manifest_structure_digest": "e",
                 "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
                 "canonical_pre_manifest_content_digest": "g",
                 "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
                 "canonical_pre_models_digest": "i",
                 "canonical_post_models_digest": "j",
                 "canonical_command_context_digest": "k",
@@ -2164,6 +2168,22 @@ class RenderHumanReportTests(unittest.TestCase):
                     "expansion_signature_family_id": "expansion-signature-family-2",
                     "typed_plan_signature_family_id": "typed-plan-signature-family-2",
                 },
+                "pre_workspace_manifest_content": {
+                    "run_label": "run-2",
+                    "relation": "same",
+                    "diff_path_count": 0,
+                    "order_family_id": "order-family-1",
+                    "expansion_signature_family_id": "expansion-signature-family-1",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-1",
+                },
+                "post_workspace_manifest_content": {
+                    "run_label": "run-3",
+                    "relation": "different",
+                    "diff_path_count": 1,
+                    "order_family_id": "order-family-2",
+                    "expansion_signature_family_id": "expansion-signature-family-2",
+                    "typed_plan_signature_family_id": "typed-plan-signature-family-2",
+                },
                 "pre_models": {
                     "run_label": "run-2",
                     "relation": "same",
@@ -2190,6 +2210,8 @@ class RenderHumanReportTests(unittest.TestCase):
                 "typed_plan_signature": ["run-1"],
                 "pre_manifest_content": ["run-2"],
                 "post_manifest_content": None,
+                "pre_workspace_manifest_content": ["run-2"],
+                "post_workspace_manifest_content": None,
                 "pre_models": ["run-2"],
                 "post_models": None,
                 "pre_vector_index_semantics": None,
@@ -2239,6 +2261,33 @@ class RenderHumanReportTests(unittest.TestCase):
                         }
                     ],
                 },
+                "pre_workspace_manifest_content": {
+                    "all_runs_share_same_relation": True,
+                    "all_runs_share_same_diff_paths": True,
+                    "relation_groups": {"same": ["run-2", "run-3"]},
+                    "maintained_family_alignment": {
+                        "order": {"exact_one_to_one": True},
+                        "expansion_signature": {"exact_one_to_one": True},
+                        "typed_plan_signature": {"exact_one_to_one": False},
+                    },
+                    "diff_path_families": [],
+                },
+                "post_workspace_manifest_content": {
+                    "all_runs_share_same_relation": False,
+                    "all_runs_share_same_diff_paths": False,
+                    "relation_groups": {},
+                    "maintained_family_alignment": {},
+                    "diff_path_families": [
+                        {
+                            "family_id": "workspace-manifest-family-1",
+                            "run_labels": ["run-3"],
+                            "diff_paths": ["fixtures/corpus-vsearch-query-shaped/zeta.md"],
+                            "order_family_ids": ["order-family-2"],
+                            "expansion_signature_family_ids": ["expansion-signature-family-2"],
+                            "typed_plan_signature_family_ids": ["typed-plan-signature-family-2"],
+                        }
+                    ],
+                },
                 "pre_models": {
                     "all_runs_share_same_relation": True,
                     "all_runs_share_same_diff_paths": True,
@@ -2280,11 +2329,27 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn("best pre-query qmd-home manifest-content match: run-2 (same; diff-paths=0", rendered)
+        self.assertIn("best pre-query workspace-manifest-content match: run-2 (same; diff-paths=0", rendered)
+        self.assertIn("best post-query workspace-manifest-content match: run-3 (different; diff-paths=1", rendered)
         self.assertIn("best post-query models-summary match: run-3 (different; diff-paths=1", rendered)
         self.assertIn("exact pre-query manifest-content match present: yes", rendered)
         self.assertIn("exact post-query manifest-content match present: no", rendered)
+        self.assertIn("exact pre-query workspace-manifest-content match present: yes", rendered)
+        self.assertIn("exact post-query workspace-manifest-content match present: no", rendered)
         self.assertIn("exact pre-query models-summary match present: yes", rendered)
         self.assertIn("exact post-query models-summary match present: no", rendered)
+        self.assertIn(
+            "workspace-manifest family note: every maintained run has the same pre-query workspace-manifest content relation to split (same)",
+            rendered,
+        )
+        self.assertIn(
+            "pre-query workspace-manifest family alignment: final-order=yes; expansion-signature=yes; typed-plan-signature=no",
+            rendered,
+        )
+        self.assertIn(
+            "post-query workspace-manifest diff-path families: workspace-manifest-family-1 [run-3]: fixtures/corpus-vsearch-query-shaped/zeta.md [order=order-family-2; expansion=expansion-signature-family-2; typed-plan=typed-plan-signature-family-2]",
+            rendered,
+        )
         self.assertIn(
             "manifest-content family note: every maintained run has the same pre-query qmd-home manifest-content relation to split (same)",
             rendered,
