@@ -658,12 +658,16 @@ class Snapshot:
             if query_plan is None:
                 continue
             typed_row = {
+                "rowid": llm_cache_rowid(row),
                 "hash": row.get("hash"),
                 "hash_prefix": (row.get("hash") or "")[:12] or None,
                 "query_plan": [self.canonicalize_text(step) for step in query_plan],
                 "query_signature": query_signature or normalize_expansion_signature(query_plan),
                 "result_digest": row.get("result_digest") or digest_result_text(result),
             }
+
+            if typed_row["rowid"] is None:
+                typed_row.pop("rowid")
 
             if llm_cache_row_columns:
                 typed_row["llm_cache_row_columns"] = llm_cache_row_columns
@@ -1119,6 +1123,8 @@ def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any]
     right_hyde = typed_plan_hyde_text(right)
     left_hash = (left or {}).get("hash")
     right_hash = (right or {}).get("hash")
+    left_rowid = llm_cache_rowid(left)
+    right_rowid = llm_cache_rowid(right)
     left_result_digest = (left or {}).get("result_digest")
     right_result_digest = (right or {}).get("result_digest")
     left_input_digest = llm_cache_preserved_input_digest(left or {})
@@ -1134,6 +1140,11 @@ def summarize_typed_plan_pair(left: dict[str, Any] | None, right: dict[str, Any]
 
     return {
         "hash_relation": relation(left_hash, right_hash),
+        "rowid_relation": relation(left_rowid, right_rowid),
+        "rowids": {
+            "left": left_rowid,
+            "right": right_rowid,
+        },
         "result_digest_relation": relation(left_result_digest, right_result_digest),
         "same_hash_different_result_digest": bool(
             left_hash and right_hash and left_hash == right_hash and left_result_digest != right_result_digest
@@ -1943,6 +1954,22 @@ def llm_cache_result_digest(row: dict[str, Any]) -> str | None:
     return None
 
 
+def llm_cache_rowid(row: dict[str, Any] | None) -> int | str | None:
+    if not isinstance(row, dict):
+        return None
+
+    rowid = row.get("rowid")
+    if isinstance(rowid, bool):
+        return None
+    if isinstance(rowid, int):
+        return rowid
+    if isinstance(rowid, float) and rowid.is_integer():
+        return int(rowid)
+    if isinstance(rowid, str) and rowid.strip():
+        return rowid.strip()
+    return None
+
+
 def normalize_column_names(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
@@ -2246,8 +2273,31 @@ def render_llm_cache_column_inventory_line(
     )
 
 
+def render_llm_cache_rowid_line(
+    comparison: dict[str, Any] | None,
+    *,
+    label: str,
+    relation_key: str,
+    rowids_key: str,
+    left_key: str,
+    right_key: str,
+    left_label: str,
+    right_label: str,
+) -> str:
+    comparison = comparison or {}
+    rowids = comparison.get(rowids_key) or {}
+    return (
+        f"{label}: {comparison.get(relation_key, '<none>')}; "
+        + f"{left_label}={rowids.get(left_key, '<none>')} | {right_label}={rowids.get(right_key, '<none>')}"
+    )
+
+
 def summarize_llm_cache_row_brief(row: dict[str, Any]) -> dict[str, Any]:
     brief: dict[str, Any] = {}
+
+    rowid = llm_cache_rowid(row)
+    if rowid is not None:
+        brief["rowid"] = rowid
 
     hash_prefix = row.get("hash_prefix")
     if not isinstance(hash_prefix, str) or not hash_prefix:
@@ -2326,6 +2376,8 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
         reset_row = reset_rows[0]
         default_digest = llm_cache_result_digest(default_row)
         reset_digest = llm_cache_result_digest(reset_row)
+        default_rowid = llm_cache_rowid(default_row)
+        reset_rowid = llm_cache_rowid(reset_row)
         default_input_digest = llm_cache_preserved_input_digest(default_row)
         reset_input_digest = llm_cache_preserved_input_digest(reset_row)
         default_input_columns = llm_cache_preserved_input_columns(default_row)
@@ -2353,6 +2405,7 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
                     default_input_digest,
                     reset_input_digest,
                 ),
+                "rowid_relation": relation(default_rowid, reset_rowid),
                 "preserved_input_columns_relation": relation(
                     default_input_columns,
                     reset_input_columns,
@@ -3402,6 +3455,8 @@ def render_llm_cache_row_brief(brief: dict[str, Any]) -> str:
             "input-kinds="
             + ",".join(f"{key}:{value}" for key, value in sorted((str(key), str(value)) for key, value in preserved_input_kinds.items()))
         )
+    if brief.get("rowid") is not None:
+        parts.append(f"rowid={brief.get('rowid')}")
     if brief.get("preserved_input_digest_prefix"):
         parts.append(f"input={brief.get('preserved_input_digest_prefix')}")
     if brief.get("result_digest_prefix"):
@@ -3425,6 +3480,8 @@ def render_llm_cache_hash_reuse_rows(hash_reuse: dict[str, Any]) -> str:
         relation_parts.append(f"input-capture={input_capture_state}")
         if input_capture_state != "missing-both" and row.get("preserved_input_digest_relation"):
             relation_parts.append(f"input={row.get('preserved_input_digest_relation')}")
+        if row.get("rowid_relation"):
+            relation_parts.append(f"rowid={row.get('rowid_relation')}")
         if input_capture_state != "missing-both" and row.get("preserved_input_columns_relation"):
             relation_parts.append(f"input-columns={row.get('preserved_input_columns_relation')}")
         if input_capture_state != "missing-both" and (default_brief.get("preserved_input_kinds") or reset_brief.get("preserved_input_kinds")) and row.get("preserved_input_summary_relation"):
@@ -3852,6 +3909,21 @@ def render_human_report(report: dict[str, Any]) -> str:
                         + f"maintained={left_brief or '<none>'} | split={right_brief or '<none>'}"
                     )
             lines.append("  " + "; ".join(input_parts))
+        typed_rowids = typed_plan.get("rowids") or {}
+        if "left" in typed_rowids or "right" in typed_rowids:
+            lines.append(
+                "  "
+                + render_llm_cache_rowid_line(
+                    typed_plan,
+                    label="typed-plan llm-cache rowid",
+                    relation_key="rowid_relation",
+                    rowids_key="rowids",
+                    left_key="left",
+                    right_key="right",
+                    left_label="maintained",
+                    right_label="split",
+                )
+            )
         lines.append(
             "  "
             + render_llm_cache_preserved_input_inventory_line(
@@ -3974,6 +4046,21 @@ def render_human_report(report: dict[str, Any]) -> str:
                     + f"default={left_brief or '<none>'} | reset={right_brief or '<none>'}"
                 )
         lines.append("  " + "; ".join(input_parts))
+    split_typed_rowids = split_cache_reset_typed.get("rowids") or {}
+    if "left" in split_typed_rowids or "right" in split_typed_rowids:
+        lines.append(
+            "  "
+            + render_llm_cache_rowid_line(
+                split_cache_reset_typed,
+                label="split typed-plan llm-cache rowid",
+                relation_key="rowid_relation",
+                rowids_key="rowids",
+                left_key="left",
+                right_key="right",
+                left_label="default",
+                right_label="reset",
+            )
+        )
     lines.append(
         "  "
         + render_llm_cache_preserved_input_inventory_line(
@@ -4106,6 +4193,21 @@ def render_human_report(report: dict[str, Any]) -> str:
                         + f"default={left_brief or '<none>'} | reset={right_brief or '<none>'}"
                     )
             lines.append("  " + "; ".join(input_parts))
+        typed_rowids = typed_plan.get("rowids") or {}
+        if "left" in typed_rowids or "right" in typed_rowids:
+            lines.append(
+                "  "
+                + render_llm_cache_rowid_line(
+                    typed_plan,
+                    label="typed-plan llm-cache rowid",
+                    relation_key="rowid_relation",
+                    rowids_key="rowids",
+                    left_key="left",
+                    right_key="right",
+                    left_label="default",
+                    right_label="reset",
+                )
+            )
         lines.append(
             "  "
             + render_llm_cache_preserved_input_inventory_line(

@@ -884,6 +884,7 @@ def sqlite_summary(path: pathlib.Path):
                 llm_preserved_input_columns.update(preserved_input_fields)
                 llm_cache_rows.append(
                     {
+                        "rowid": normalized.get("rowid"),
                         "hash": normalized.get("hash"),
                         "hash_prefix": (normalized.get("hash") or "")[:12] or None,
                         "created_at": normalized.get("created_at"),

@@ -12671,42 +12671,32 @@ fn capture_qmd_sqlite_summary(
             continue;
         };
 
-        let preserved_input_fields = llm_cache_preserved_input_fields(object);
-        let preserved_input_digest = if preserved_input_fields.is_empty() {
-            None
-        } else {
-            Some(sha256_hex(
-                canonical_json_string(&Value::Object(preserved_input_fields.clone())).as_bytes(),
-            ))
-        };
-        let preserved_input_summary =
-            summarize_llm_cache_preserved_input_fields(&preserved_input_fields);
-        if let Some(digest) = &preserved_input_digest {
-            llm_cache_preserved_input_digests.push(digest.clone());
+        let summary_row = summarize_llm_cache_row(object);
+        if let Some(digest) = summary_row
+            .get("preserved_input_digest")
+            .and_then(Value::as_str)
+        {
+            llm_cache_preserved_input_digests.push(digest.to_owned());
         }
-        llm_cache_preserved_input_columns.extend(preserved_input_fields.keys().cloned());
-
-        let result = object.get("result").cloned().unwrap_or(Value::Null);
-        let result_summary = summarize_llm_cache_result(&result);
-        let result_digest = digest_llm_cache_result(&result);
-        let result_summary_digest = sha256_hex(canonical_json_string(&result_summary).as_bytes());
-        llm_cache_result_digests.push(result_digest.clone());
-        llm_cache_result_summary_digests.push(result_summary_digest.clone());
-        llm_cache_summary_rows.push(json!({
-            "hash": object.get("hash").cloned().unwrap_or(Value::Null),
-            "hash_prefix": object
-                .get("hash")
-                .and_then(Value::as_str)
-                .map(|hash| hash.chars().take(12).collect::<String>()),
-            "created_at": object.get("created_at").cloned().unwrap_or(Value::Null),
-            "preserved_input_columns": preserved_input_fields.keys().cloned().collect::<Vec<_>>(),
-            "preserved_input_summary": preserved_input_summary,
-            "preserved_input_digest": preserved_input_digest,
-            "result": result,
-            "result_summary": result_summary,
-            "result_digest": result_digest,
-            "result_summary_digest": result_summary_digest,
-        }));
+        llm_cache_preserved_input_columns.extend(
+            summary_row
+                .get("preserved_input_columns")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned),
+        );
+        if let Some(digest) = summary_row.get("result_digest").and_then(Value::as_str) {
+            llm_cache_result_digests.push(digest.to_owned());
+        }
+        if let Some(digest) = summary_row
+            .get("result_summary_digest")
+            .and_then(Value::as_str)
+        {
+            llm_cache_result_summary_digests.push(digest.to_owned());
+        }
+        llm_cache_summary_rows.push(summary_row);
     }
     llm_cache_row_digests.sort();
     llm_cache_result_digests.sort();
@@ -13262,6 +13252,41 @@ fn summarize_llm_cache_preserved_input_fields(fields: &serde_json::Map<String, V
     Value::Object(summarized)
 }
 
+fn summarize_llm_cache_row(object: &serde_json::Map<String, Value>) -> Value {
+    let preserved_input_fields = llm_cache_preserved_input_fields(object);
+    let preserved_input_digest = if preserved_input_fields.is_empty() {
+        None
+    } else {
+        Some(sha256_hex(
+            canonical_json_string(&Value::Object(preserved_input_fields.clone())).as_bytes(),
+        ))
+    };
+    let preserved_input_summary =
+        summarize_llm_cache_preserved_input_fields(&preserved_input_fields);
+
+    let result = object.get("result").cloned().unwrap_or(Value::Null);
+    let result_summary = summarize_llm_cache_result(&result);
+    let result_digest = digest_llm_cache_result(&result);
+    let result_summary_digest = sha256_hex(canonical_json_string(&result_summary).as_bytes());
+
+    json!({
+        "rowid": object.get("rowid").cloned().unwrap_or(Value::Null),
+        "hash": object.get("hash").cloned().unwrap_or(Value::Null),
+        "hash_prefix": object
+            .get("hash")
+            .and_then(Value::as_str)
+            .map(|hash| hash.chars().take(12).collect::<String>()),
+        "created_at": object.get("created_at").cloned().unwrap_or(Value::Null),
+        "preserved_input_columns": preserved_input_fields.keys().cloned().collect::<Vec<_>>(),
+        "preserved_input_summary": preserved_input_summary,
+        "preserved_input_digest": preserved_input_digest,
+        "result": result,
+        "result_summary": result_summary,
+        "result_digest": result_digest,
+        "result_summary_digest": result_summary_digest,
+    })
+}
+
 #[test]
 fn summarize_llm_cache_result_detects_typed_query_plan() {
     let result = summarize_llm_cache_result(&json!(
@@ -13309,6 +13334,30 @@ fn summarize_llm_cache_preserved_input_fields_summarizes_text_and_json() {
     assert_eq!(summary["prompt"]["kind"], json!("text"));
     assert_eq!(summary["request"]["kind"], json!("json-text"));
     assert!(summary["request"].get("normalized_digest").is_some());
+}
+
+#[test]
+fn summarize_llm_cache_row_preserves_rowid_in_summary() {
+    let row = serde_json::Map::from_iter([
+        ("rowid".to_owned(), json!(17)),
+        ("hash".to_owned(), json!("abc123def4567890fedcba9876543210")),
+        ("created_at".to_owned(), json!("2026-04-23T01:24:00Z")),
+        (
+            "request".to_owned(),
+            json!("{\"query\":\"expand: retrieval\"}"),
+        ),
+        (
+            "result".to_owned(),
+            json!("[{\"type\":\"lex\",\"query\":\"definition of retrieval\"}]"),
+        ),
+    ]);
+
+    let summary = summarize_llm_cache_row(&row);
+
+    assert_eq!(summary["rowid"], json!(17));
+    assert_eq!(summary["hash_prefix"], json!("abc123def456"));
+    assert_eq!(summary["preserved_input_columns"], json!(["request"]));
+    assert_eq!(summary["result_summary"]["kind"], json!("typed-query-plan"));
 }
 
 fn count_sqlite_table_rows(connection: &Connection, table_name: &str) -> Result<i64, String> {

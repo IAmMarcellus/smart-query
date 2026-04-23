@@ -470,6 +470,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
         default_snapshot = self._snapshot(
             [
                 {
+                    "rowid": 4,
                     "hash": "typed-plan-hash",
                     "hash_prefix": "typed-plan-h",
                     "preserved_input_columns": ["prompt", "request"],
@@ -486,6 +487,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                     },
                 },
                 {
+                    "rowid": 5,
                     "hash": "numeric-hash",
                     "hash_prefix": "numeric-hash",
                     "preserved_input_columns": [],
@@ -502,6 +504,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
         reset_snapshot = self._snapshot(
             [
                 {
+                    "rowid": 1,
                     "hash": "typed-plan-hash",
                     "hash_prefix": "typed-plan-h",
                     "preserved_input_columns": ["prompt", "request"],
@@ -519,6 +522,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                     },
                 },
                 {
+                    "rowid": 2,
                     "hash": "numeric-hash",
                     "hash_prefix": "numeric-hash",
                     "preserved_input_columns": [],
@@ -531,6 +535,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                     },
                 },
                 {
+                    "rowid": 3,
                     "hash": "new-hash",
                     "hash_prefix": "new-hash",
                     "preserved_input_columns": ["prompt"],
@@ -561,6 +566,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                 {
                     "hash_prefix": "typed-plan-h",
                     "default": {
+                        "rowid": 4,
                         "hash_prefix": "typed-plan-h",
                         "result_digest_prefix": "digest-defau",
                         "preserved_input_digest_prefix": "input-digest",
@@ -573,6 +579,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                         "preview": "lex: definition of retrieval | vec: definition of retrieval and its importance",
                     },
                     "reset": {
+                        "rowid": 1,
                         "hash_prefix": "typed-plan-h",
                         "result_digest_prefix": "digest-reset",
                         "preserved_input_digest_prefix": "input-digest",
@@ -591,6 +598,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                         "reset": True,
                     },
                     "preserved_input_digest_relation": "same",
+                    "rowid_relation": "different",
                     "preserved_input_columns_relation": "same",
                     "preserved_input_summary_relation": "same",
                     "result_digest_relation": "different",
@@ -609,8 +617,10 @@ class CacheResetHashReuseTests(unittest.TestCase):
                             "reset": True,
                         },
                         "preserved_input_digest_relation": "same",
+                        "rowid_relation": "different",
                         "preserved_input_columns_relation": "same",
                         "default": {
+                            "rowid": 7,
                             "kind": "typed-query-plan",
                             "query_signature": ["lex:definition+retrieval"],
                             "preserved_input_columns": ["prompt"],
@@ -618,6 +628,7 @@ class CacheResetHashReuseTests(unittest.TestCase):
                             "result_digest_prefix": "result-digest",
                         },
                         "reset": {
+                            "rowid": 3,
                             "kind": "typed-query-plan",
                             "query_signature": ["lex:importance+retrieval"],
                             "preserved_input_columns": ["prompt"],
@@ -631,7 +642,10 @@ class CacheResetHashReuseTests(unittest.TestCase):
 
         self.assertIn("input-capture=present-both", rendered)
         self.assertIn("input=same", rendered)
+        self.assertIn("rowid=different", rendered)
         self.assertIn("input-columns=same", rendered)
+        self.assertIn("rowid=7", rendered)
+        self.assertIn("rowid=3", rendered)
         self.assertIn("input-columns=prompt", rendered)
 
 
@@ -782,6 +796,7 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             store_collections_rows=[],
             llm_cache_rows=[
                 {
+                    "rowid": 17,
                     "hash": "abc123def4567890",
                     "result": "not-json-anymore",
                     "result_summary": {
@@ -809,6 +824,7 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             snapshot.typed_plan_rows(),
             [
                 {
+                    "rowid": 17,
                     "hash": "abc123def4567890",
                     "hash_prefix": "abc123def456",
                     "query_plan": [
@@ -838,6 +854,7 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             store_collections_rows=[],
             llm_cache_rows=[
                 {
+                    "rowid": 23,
                     "hash": "abc123def4567890",
                     "result": "not-json-anymore",
                     "result_summary": {
@@ -871,6 +888,7 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             snapshot.typed_plan_rows(),
             [
                 {
+                    "rowid": 23,
                     "hash": "abc123def4567890",
                     "hash_prefix": "abc123def456",
                     "query_plan": [
@@ -918,6 +936,7 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             store_collections_rows=[],
             llm_cache_rows=[
                 {
+                    "rowid": 29,
                     "hash": "abc123def4567890",
                     "result": "not-json-anymore",
                     "result_summary": {
@@ -939,6 +958,7 @@ class SnapshotTypedPlanRowsTests(unittest.TestCase):
             snapshot.typed_plan_rows(),
             [
                 {
+                    "rowid": 29,
                     "hash": "abc123def4567890",
                     "hash_prefix": "abc123def456",
                     "query_plan": ["lex: definition of retrieval"],
@@ -961,6 +981,7 @@ class TypedPlanComparisonTests(unittest.TestCase):
     def test_summarize_typed_plan_pair_surfaces_preserved_input_relations(self) -> None:
         summary = MODULE.summarize_typed_plan_pair(
             {
+                "rowid": 11,
                 "hash": "shared-hash",
                 "query_plan": ["lex: definition of retrieval", "hyde: Understanding retrieval"],
                 "result_digest": "digest-left",
@@ -974,6 +995,7 @@ class TypedPlanComparisonTests(unittest.TestCase):
                 },
             },
             {
+                "rowid": 19,
                 "hash": "shared-hash",
                 "query_plan": ["lex: importance of retrieval", "hyde: Understanding retrieval"],
                 "result_digest": "digest-right",
@@ -989,6 +1011,8 @@ class TypedPlanComparisonTests(unittest.TestCase):
         )
 
         self.assertEqual(summary["hash_relation"], "same")
+        self.assertEqual(summary["rowid_relation"], "different")
+        self.assertEqual(summary["rowids"], {"left": 11, "right": 19})
         self.assertEqual(summary["preserved_input_capture"], {"left": True, "right": True})
         self.assertEqual(summary["preserved_input_capture_relation"], "same")
         self.assertEqual(summary["preserved_input_digest_relation"], "same")
