@@ -84,13 +84,17 @@ run_qmd_isolated() {
   local cache_home="$run_dir/qmd-home/.cache"
   shift
   ensure_qmd_env_dir "$run_dir"
-  HOME="$run_dir/qmd-home" \
-  XDG_CONFIG_HOME="$run_dir/qmd-home/.config" \
-  XDG_DATA_HOME="$run_dir/qmd-home/.local/share" \
-  XDG_STATE_HOME="$run_dir/qmd-home/.local/state" \
-  XDG_CACHE_HOME="$cache_home" \
-  SHARED_QMD_MODELS_DIR="$SHARED_QMD_MODELS_DIR" \
-    "$@"
+  (
+    cd "$run_dir"
+    HOME="$run_dir/qmd-home" \
+    PWD="$run_dir" \
+    XDG_CONFIG_HOME="$run_dir/qmd-home/.config" \
+    XDG_DATA_HOME="$run_dir/qmd-home/.local/share" \
+    XDG_STATE_HOME="$run_dir/qmd-home/.local/state" \
+    XDG_CACHE_HOME="$cache_home" \
+    SHARED_QMD_MODELS_DIR="$SHARED_QMD_MODELS_DIR" \
+      "$@"
+  )
 }
 
 clear_qmd_llm_cache() {
@@ -1007,6 +1011,7 @@ workspace_summary = {
     "qmd_env": {
         "home": str(qmd_home),
         "home_normalized": normalize_text(str(qmd_home)),
+        "pwd": workdir,
         "xdg_config_home": str(qmd_home / ".config"),
         "xdg_cache_home": str(qmd_home / ".cache"),
         "xdg_data_home": str(qmd_home / ".local/share"),
@@ -1262,6 +1267,7 @@ def qmd_invocation_env(tool_name: str, root: str):
     qmd_home = pathlib.Path(root) / "qmd-home"
     return {
         "home": str(qmd_home),
+        "pwd": str(pathlib.Path(root)),
         "xdg_config_home": str(qmd_home / ".config"),
         "xdg_cache_home": str(qmd_home / ".cache"),
         "xdg_data_home": str(qmd_home / ".local/share"),
@@ -1356,13 +1362,14 @@ def summarize_command_package_root(root):
         package_metadata = {}
 
     manifest, truncated = collect_command_package_manifest_entries(root)
+    dependency_packages = summarize_command_package_dependencies(root, package_metadata)
 
     try:
         canonical_root_path = str(root.resolve())
     except OSError:
         canonical_root_path = None
 
-    return {
+    summary = {
         "root_path": str(root),
         "canonical_root_path": canonical_root_path,
         "package_name": package_metadata.get("name"),
@@ -1373,10 +1380,109 @@ def summarize_command_package_root(root):
         "manifest_signature": digest_json(manifest),
         "manifest": manifest,
     }
+    if dependency_packages:
+        summary["dependency_packages"] = dependency_packages
+    return summary
+
+
+def summarize_command_package_dependencies(root, package_metadata):
+    dependency_groups = []
+    for group_key in ("dependencies", "optionalDependencies"):
+        group = package_metadata.get(group_key)
+        if not isinstance(group, dict):
+            continue
+        for dependency_name in sorted(group):
+            requested_version = group.get(dependency_name)
+            if not isinstance(requested_version, str):
+                continue
+            dependency_groups.append((dependency_name, group_key, requested_version))
+
+    summaries = []
+    for dependency_name, dependency_group, requested_version in dependency_groups:
+        dependency_root = resolve_command_package_dependency_root(root, dependency_name)
+        if dependency_root is None:
+            summaries.append(
+                {
+                    "dependency_name": dependency_name,
+                    "dependency_group": dependency_group,
+                    "requested_version": requested_version,
+                    "resolved": False,
+                }
+            )
+            continue
+
+        package_json_path = dependency_root / "package.json"
+        if not package_json_path.is_file():
+            summaries.append(
+                {
+                    "dependency_name": dependency_name,
+                    "dependency_group": dependency_group,
+                    "requested_version": requested_version,
+                    "resolved": False,
+                }
+            )
+            continue
+
+        package_json_bytes = package_json_path.read_bytes()
+        try:
+            dependency_metadata = json.loads(package_json_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            dependency_metadata = {}
+
+        manifest, truncated = collect_command_package_manifest_entries_with_limit(
+            dependency_root, limit=128
+        )
+        try:
+            canonical_root_path = str(dependency_root.resolve())
+        except OSError:
+            canonical_root_path = None
+
+        summaries.append(
+            {
+                "dependency_name": dependency_name,
+                "dependency_group": dependency_group,
+                "requested_version": requested_version,
+                "resolved": True,
+                "root_path": str(dependency_root),
+                "canonical_root_path": canonical_root_path,
+                "package_name": dependency_metadata.get("name"),
+                "package_version": dependency_metadata.get("version"),
+                "package_json_sha256": digest_bytes(package_json_bytes),
+                "manifest_entry_count": len(manifest),
+                "manifest_truncated": truncated,
+                "manifest_signature": digest_json(manifest),
+                "manifest_preview_paths": [
+                    entry.get("path")
+                    for entry in manifest
+                    if isinstance(entry, dict) and isinstance(entry.get("path"), str)
+                ][:16],
+            }
+        )
+
+    return summaries
+
+
+def resolve_command_package_dependency_root(root, dependency_name):
+    dependency_path = pathlib.Path(*dependency_name.split("/"))
+
+    for current in [root, *root.parents]:
+        candidates = [current / "node_modules" / dependency_path]
+        if current.name == "node_modules":
+            candidates.append(current / dependency_path)
+        for candidate in candidates:
+            if (candidate / "package.json").is_file():
+                try:
+                    return candidate.resolve()
+                except OSError:
+                    return candidate
+    return None
 
 
 def collect_command_package_manifest_entries(root):
-    limit = 256
+    return collect_command_package_manifest_entries_with_limit(root, limit=256)
+
+
+def collect_command_package_manifest_entries_with_limit(root, limit):
     entries = []
     truncated = False
 
@@ -1409,7 +1515,7 @@ def collect_command_package_manifest_entries(root):
                 "kind": "file",
                 "size_bytes": metadata.st_size,
             }
-            if should_hash_launcher_target(child, metadata.st_size):
+            if should_hash_package_manifest_file(child, metadata.st_size):
                 entry["sha256"] = digest_bytes(child.read_bytes())
             entries.append(entry)
 
@@ -1472,6 +1578,33 @@ def should_hash_launcher_target(path, size_bytes):
     if size_bytes <= 1024 * 1024:
         return True
     return path.suffix in {".js", ".mjs", ".cjs", ".py", ".sh", ".bash", ".zsh", ".ts", ".mts", ".cts"}
+
+
+def should_hash_package_manifest_file(path, size_bytes):
+    if size_bytes <= 1024 * 1024:
+        return True
+    return path.suffix in {
+        ".json",
+        ".jsonl",
+        ".txt",
+        ".md",
+        ".yaml",
+        ".yml",
+        ".toml",
+        ".ini",
+        ".cfg",
+        ".tmpl",
+        ".prompt",
+        ".jinja",
+        ".j2",
+        ".py",
+        ".js",
+        ".mjs",
+        ".cjs",
+        ".ts",
+        ".mts",
+        ".cts",
+    }
 
 
 def runtime_env_summary():

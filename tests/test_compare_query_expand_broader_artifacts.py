@@ -235,6 +235,48 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertEqual(MODULE.relation(maintained, split), "same")
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
 
+
+class CanonicalWorkspaceSummaryTests(unittest.TestCase):
+    _DummySnapshot = SemanticCommandContextTests._DummySnapshot
+
+    def test_preserves_qmd_pwd_field(self) -> None:
+        snapshot = MODULE.Snapshot(
+            source="split",
+            label="run-1",
+            phase="post",
+            summary_path=pathlib.Path("/tmp/summary.json"),
+            summary={
+                "workspace": {
+                    "workspace_root": "/tmp/run-1",
+                    "collection_name": "sq-fixtures",
+                    "collection_uri_prefix": "qmd://sq-fixtures",
+                    "qmd_env": {
+                        "home": "/tmp/run-1/qmd-home",
+                        "pwd": "/tmp/run-1",
+                    },
+                }
+            },
+            raw_config_text=None,
+            parsed_config=None,
+            normalized_parsed_config=None,
+            store_config_rows=[],
+            store_collections_rows=[],
+            llm_cache_rows=[],
+            table_rows={},
+            vector_index_semantics=None,
+            collection_name="sq-fixtures",
+            workspace_root="/tmp/run-1",
+            qmd_home="/tmp/run-1/qmd-home",
+        )
+
+        self.assertEqual(
+            snapshot.canonical_workspace_summary()["qmd_env"],
+            {
+                "home": "<qmd-home>",
+                "pwd": "<root>",
+            },
+        )
+
     def test_semantic_command_context_normalizes_package_dependency_manifest_noise(self) -> None:
         snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
         maintained = MODULE.semantic_command_context(

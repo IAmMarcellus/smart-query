@@ -1,6 +1,8 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fs,
+    env,
+    ffi::OsStr,
+    fs,
     fs::OpenOptions,
     io,
     path::{Path, PathBuf},
@@ -181,13 +183,17 @@ impl HarnessWorkspace {
     }
 
     fn configure_qmd_command<'a>(&self, command: &'a mut Command) -> &'a mut Command {
-        command
+        configure_qmd_invocation_context(command, self.path())
             .env("HOME", &self.qmd_env_root)
             .env("XDG_CONFIG_HOME", self.qmd_env_root.join(".config"))
             .env("XDG_DATA_HOME", self.qmd_env_root.join(".local/share"))
             .env("XDG_STATE_HOME", self.qmd_env_root.join(".local/state"))
             .env("XDG_CACHE_HOME", self.qmd_cache_home())
     }
+}
+
+fn configure_qmd_invocation_context<'a>(command: &'a mut Command, cwd: &Path) -> &'a mut Command {
+    command.current_dir(cwd).env("PWD", cwd)
 }
 
 fn prepare_isolated_qmd_cache(qmd_env_root: &Path) -> io::Result<()> {
@@ -12024,8 +12030,8 @@ fn run_qmd_harness(harness: &HarnessWorkspace, args: &[&str]) -> Result<String, 
 }
 
 fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> {
-    let output = Command::new("qmd")
-        .current_dir(cwd)
+    let mut command = Command::new("qmd");
+    let output = configure_qmd_invocation_context(&mut command, cwd)
         .args(args)
         .output()
         .map_err(|error| error.to_string())?;
@@ -12199,6 +12205,7 @@ fn summarize_harness_workspace(harness: &HarnessWorkspace) -> Value {
         "qmd_env": {
             "home": harness.qmd_env_root.display().to_string(),
             "home_normalized": normalize_harness_path_text(&harness.qmd_env_root, harness),
+            "pwd": harness.path().display().to_string(),
             "xdg_config_home": harness.qmd_env_root.join(".config").display().to_string(),
             "xdg_cache_home": harness.qmd_cache_home().display().to_string(),
             "xdg_data_home": harness.qmd_env_root.join(".local/share").display().to_string(),
@@ -12211,6 +12218,7 @@ fn summarize_harness_workspace(harness: &HarnessWorkspace) -> Value {
 fn summarize_qmd_harness_env(harness: &HarnessWorkspace) -> Value {
     json!({
         "home": harness.qmd_env_root.display().to_string(),
+        "pwd": harness.path().display().to_string(),
         "xdg_config_home": harness.qmd_env_root.join(".config").display().to_string(),
         "xdg_cache_home": harness.qmd_cache_home().display().to_string(),
         "xdg_data_home": harness.qmd_env_root.join(".local/share").display().to_string(),
@@ -12322,7 +12330,10 @@ fn summarize_command_package_root(root: &Path) -> Option<Value> {
     )
     .ok()?;
 
-    Some(json!({
+    let dependency_packages =
+        summarize_command_package_dependencies(root, package_metadata.as_ref());
+
+    let mut summary = json!({
         "root_path": root.display().to_string(),
         "canonical_root_path": root.canonicalize().ok().map(|value| value.display().to_string()),
         "package_name": package_name,
@@ -12332,7 +12343,156 @@ fn summarize_command_package_root(root: &Path) -> Option<Value> {
         "manifest_truncated": truncated,
         "manifest_signature": sha256_json_array(&manifest),
         "manifest": manifest,
-    }))
+    });
+
+    if let Some(object) = summary.as_object_mut() {
+        if !dependency_packages.is_empty() {
+            object.insert(
+                "dependency_packages".to_owned(),
+                Value::Array(dependency_packages),
+            );
+        }
+    }
+
+    Some(summary)
+}
+
+fn summarize_command_package_dependencies(
+    root: &Path,
+    package_metadata: Option<&Value>,
+) -> Vec<Value> {
+    const DEPENDENCY_MANIFEST_ENTRY_LIMIT: usize = 128;
+    const DEPENDENCY_MANIFEST_PREVIEW_LIMIT: usize = 16;
+
+    let mut declared_dependencies = BTreeMap::new();
+    let Some(package_metadata) = package_metadata.and_then(Value::as_object) else {
+        return Vec::new();
+    };
+
+    for (group_key, group_label) in [
+        ("dependencies", "dependencies"),
+        ("optionalDependencies", "optionalDependencies"),
+    ] {
+        let Some(group) = package_metadata.get(group_key).and_then(Value::as_object) else {
+            continue;
+        };
+
+        for (dependency_name, requested_version) in group {
+            let Some(requested_version) = requested_version.as_str() else {
+                continue;
+            };
+            declared_dependencies.insert(
+                dependency_name.to_owned(),
+                (group_label.to_owned(), requested_version.to_owned()),
+            );
+        }
+    }
+
+    let mut summaries = Vec::new();
+    for (dependency_name, (dependency_group, requested_version)) in declared_dependencies {
+        let Some(dependency_root) = resolve_command_package_dependency_root(root, &dependency_name)
+        else {
+            summaries.push(json!({
+                "dependency_name": dependency_name,
+                "dependency_group": dependency_group,
+                "requested_version": requested_version,
+                "resolved": false,
+            }));
+            continue;
+        };
+
+        let package_json_path = dependency_root.join("package.json");
+        let package_json_bytes = match fs::read(&package_json_path) {
+            Ok(bytes) => bytes,
+            Err(_) => {
+                summaries.push(json!({
+                    "dependency_name": dependency_name,
+                    "dependency_group": dependency_group,
+                    "requested_version": requested_version,
+                    "resolved": false,
+                }));
+                continue;
+            }
+        };
+        let dependency_metadata = serde_json::from_slice::<Value>(&package_json_bytes).ok();
+        let package_name = dependency_metadata
+            .as_ref()
+            .and_then(|value| value.get("name"))
+            .and_then(Value::as_str);
+        let package_version = dependency_metadata
+            .as_ref()
+            .and_then(|value| value.get("version"))
+            .and_then(Value::as_str);
+
+        let mut manifest = Vec::new();
+        let mut truncated = false;
+        if collect_command_package_manifest_entries(
+            &dependency_root,
+            &dependency_root,
+            &mut manifest,
+            &mut truncated,
+            DEPENDENCY_MANIFEST_ENTRY_LIMIT,
+        )
+        .is_err()
+        {
+            summaries.push(json!({
+                "dependency_name": dependency_name,
+                "dependency_group": dependency_group,
+                "requested_version": requested_version,
+                "resolved": false,
+            }));
+            continue;
+        }
+
+        let manifest_preview_paths = manifest
+            .iter()
+            .filter_map(|entry| entry.get("path").and_then(Value::as_str))
+            .take(DEPENDENCY_MANIFEST_PREVIEW_LIMIT)
+            .map(|value| Value::String(value.to_owned()))
+            .collect::<Vec<_>>();
+
+        summaries.push(json!({
+            "dependency_name": dependency_name,
+            "dependency_group": dependency_group,
+            "requested_version": requested_version,
+            "resolved": true,
+            "root_path": dependency_root.display().to_string(),
+            "canonical_root_path": dependency_root.canonicalize().ok().map(|value| value.display().to_string()),
+            "package_name": package_name,
+            "package_version": package_version,
+            "package_json_sha256": sha256_hex(&package_json_bytes),
+            "manifest_entry_count": manifest.len(),
+            "manifest_truncated": truncated,
+            "manifest_signature": sha256_json_array(&manifest),
+            "manifest_preview_paths": manifest_preview_paths,
+        }));
+    }
+
+    summaries
+}
+
+fn resolve_command_package_dependency_root(root: &Path, dependency_name: &str) -> Option<PathBuf> {
+    let dependency_path = dependency_name
+        .split('/')
+        .fold(PathBuf::new(), |mut path, segment| {
+            path.push(segment);
+            path
+        });
+
+    for current in root.ancestors() {
+        let mut candidates = vec![current.join("node_modules").join(&dependency_path)];
+        if current.file_name().and_then(|value| value.to_str()) == Some("node_modules") {
+            candidates.push(current.join(&dependency_path));
+        }
+
+        for candidate in candidates {
+            if candidate.join("package.json").is_file() {
+                return candidate.canonicalize().ok().or(Some(candidate));
+            }
+        }
+    }
+
+    None
 }
 
 fn collect_command_package_manifest_entries(
@@ -15030,6 +15190,38 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
 }
 
 #[test]
+fn configure_qmd_invocation_context_sets_current_dir_and_pwd() -> Result<(), String> {
+    let sandbox = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let mut command = Command::new("qmd");
+
+    configure_qmd_invocation_context(&mut command, sandbox.path());
+
+    assert_eq!(command.get_current_dir(), Some(sandbox.path()));
+    let pwd_value = command
+        .get_envs()
+        .find_map(|(key, value)| (key == OsStr::new("PWD")).then_some(value))
+        .flatten()
+        .ok_or_else(|| "missing PWD override".to_owned())?;
+    assert_eq!(pwd_value, sandbox.path().as_os_str());
+
+    Ok(())
+}
+
+#[test]
+fn summarize_qmd_harness_env_records_pwd() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+    let summary = summarize_qmd_harness_env(&harness);
+    let expected_pwd = harness.path().display().to_string();
+
+    assert_eq!(
+        summary.get("pwd").and_then(Value::as_str),
+        Some(expected_pwd.as_str())
+    );
+
+    Ok(())
+}
+
+#[test]
 fn capture_command_binary_summary_records_launcher_targets() -> Result<(), String> {
     let sandbox = tempfile::tempdir().map_err(|error| error.to_string())?;
     let node_path = sandbox.path().join("node");
@@ -15075,6 +15267,8 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
     let package_root = sandbox.path().join("node_modules/@tobilu/qmd");
     let cli_path = package_root.join("dist/cli/qmd.js");
     let prompt_path = package_root.join("dist/prompts/default.txt");
+    let dependency_root = sandbox.path().join("node_modules/node-llama-cpp");
+    let dependency_main_path = dependency_root.join("dist/index.js");
     let wrapper_path = sandbox.path().join("qmd-wrapper.sh");
 
     fs::create_dir_all(
@@ -15089,14 +15283,27 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
             .ok_or_else(|| "missing prompt parent".to_owned())?,
     )
     .map_err(|error| error.to_string())?;
+    fs::create_dir_all(
+        dependency_main_path
+            .parent()
+            .ok_or_else(|| "missing dependency parent".to_owned())?,
+    )
+    .map_err(|error| error.to_string())?;
     fs::write(&node_path, b"node-binary").map_err(|error| error.to_string())?;
     fs::write(
         package_root.join("package.json"),
-        r#"{"name":"@tobilu/qmd","version":"1.2.3"}"#,
+        r#"{"name":"@tobilu/qmd","version":"1.2.3","dependencies":{"node-llama-cpp":"3.18.1"},"optionalDependencies":{"sqlite-vec-linux-x64":"0.1.9"}}"#,
+    )
+    .map_err(|error| error.to_string())?;
+    fs::write(
+        dependency_root.join("package.json"),
+        r#"{"name":"node-llama-cpp","version":"3.18.1"}"#,
     )
     .map_err(|error| error.to_string())?;
     fs::write(&cli_path, b"console.log('qmd');\n").map_err(|error| error.to_string())?;
     fs::write(&prompt_path, b"expand prompt").map_err(|error| error.to_string())?;
+    fs::write(&dependency_main_path, b"export const llama = true;\n")
+        .map_err(|error| error.to_string())?;
     fs::write(
         &wrapper_path,
         format!(
@@ -15147,6 +15354,64 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
         entry.get("path").and_then(Value::as_str) == Some("dist/prompts/default.txt")
             && entry.get("sha256").and_then(Value::as_str).is_some()
     }));
+
+    let dependency_packages = package_summary
+        .get("dependency_packages")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing dependency_packages".to_owned())?;
+    let node_llama_cpp = dependency_packages
+        .iter()
+        .find(|entry| {
+            entry.get("dependency_name").and_then(Value::as_str) == Some("node-llama-cpp")
+        })
+        .ok_or_else(|| "missing node-llama-cpp dependency summary".to_owned())?;
+    assert_eq!(
+        node_llama_cpp
+            .get("dependency_group")
+            .and_then(Value::as_str),
+        Some("dependencies")
+    );
+    assert_eq!(
+        node_llama_cpp
+            .get("requested_version")
+            .and_then(Value::as_str),
+        Some("3.18.1")
+    );
+    assert_eq!(
+        node_llama_cpp.get("resolved").and_then(Value::as_bool),
+        Some(true)
+    );
+    assert_eq!(
+        node_llama_cpp
+            .get("package_version")
+            .and_then(Value::as_str),
+        Some("3.18.1")
+    );
+    assert!(
+        node_llama_cpp
+            .get("manifest_preview_paths")
+            .and_then(Value::as_array)
+            .is_some_and(|entries| entries
+                .iter()
+                .any(|entry| entry.as_str() == Some("dist/index.js")))
+    );
+
+    let missing_optional = dependency_packages
+        .iter()
+        .find(|entry| {
+            entry.get("dependency_name").and_then(Value::as_str) == Some("sqlite-vec-linux-x64")
+        })
+        .ok_or_else(|| "missing unresolved optional dependency summary".to_owned())?;
+    assert_eq!(
+        missing_optional
+            .get("dependency_group")
+            .and_then(Value::as_str),
+        Some("optionalDependencies")
+    );
+    assert_eq!(
+        missing_optional.get("resolved").and_then(Value::as_bool),
+        Some(false)
+    );
 
     Ok(())
 }

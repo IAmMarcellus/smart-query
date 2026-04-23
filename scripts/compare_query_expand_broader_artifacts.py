@@ -577,6 +577,7 @@ class Snapshot:
             for field in (
                 "home",
                 "home_normalized",
+                "pwd",
                 "xdg_config_home",
                 "xdg_cache_home",
                 "xdg_data_home",
