@@ -1,15 +1,15 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
+  "currentStage": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-wsl-env-captured-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
   "currentFocus": [
     "Fresh 19:27 UTC follow-through kept the active broader maintained-corpus `expand:` lane on one fresh maintained probe, one exact ignored live rerun, and one compare refresh, with no smart-query runtime change.",
     "Fresh maintained bundle `target/probe-artifacts/query-expand-broader/20260423T192124Z-33247/` still shows `qmd-default`, `qmd-null-stdin`, and `qmd-null-stdin-pipe` all preserving the same beta-first four-query family.",
     "Fresh split bundle `target/probe-artifacts/query-expand-side-by-side/1776972373507777777-37489/` changed the live blocker materially: qmd default is now `zeta, beta, alpha, epsilon`, qmd replay is `zeta, beta, epsilon, alpha`, qmd after reset is back to `epsilon, beta, zeta`, and smart-query stays `zeta, epsilon, beta`.",
     "Maintained-versus-split compare on that pair now keeps the residual explicit: semantic command context differs only at `PWD` plus stdio fields, `query_document_source` still exactly matches `qmd-state-typed-plan`, but split default order plus typed-query/HYDE families now miss every maintained family.",
-    "The active next lead is therefore the remaining launcher/bootstrap/request-generation input beyond workspace-manifest, qmd env overrides, controlled stdio, and captured `PWD` that can now select among four checked default orders, with the reset query-`#2` same-hash branch still waiting behind that."
+    "The active next lead is therefore the remaining launcher/bootstrap/request-generation input beyond workspace-manifest, qmd env overrides, controlled stdio, captured `PWD`, and now-captured `WSL_DISTRO_NAME` / `WSL_INTEROP` that can still select among four checked default orders, with the reset query-`#2` same-hash branch still waiting behind that."
   ],
-  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest, explicit qmd env-override capture, controlled stdio testing, and captured `PWD` drift as checked instrumentation: trace the remaining producer/default-run input that now selects among four checked default orders, then revisit the reset query-`#2` same-hash branch under `55e6a4cc06cf...`.",
+  "nextPriority": "Keep the broader maintained-versus-split `expand:` lane evidence-first, but now treat workspace-manifest, explicit qmd env-override capture, controlled stdio testing, captured `PWD` drift, and newly captured `WSL_DISTRO_NAME` / `WSL_INTEROP` as checked instrumentation: refresh one maintained-versus-split pair to see whether the WSL fields are absent, equal, or partitioning, then trace the remaining producer/default-run input that still selects among four checked default orders before revisiting the reset query-`#2` same-hash branch under `55e6a4cc06cf...`.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -18,40 +18,45 @@
   },
   "laneState": {
     "builder": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
-      "lastRunAt": "2026-04-23T19:27:00Z",
-      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest, qmd env overrides, controlled stdio testing, and captured `PWD` drift as checked evidence: explain the live four-family default split before widening again toward launcher/bootstrap inputs, then revisit the reset query-`#2` branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-wsl-env-captured-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
+      "lastRunAt": "2026-04-23T20:10:00Z",
+      "currentObjective": "Keep the broader maintained-corpus `expand:` route as the active blocker, but now treat workspace-manifest, qmd env overrides, controlled stdio testing, captured `PWD` drift, and newly captured `WSL_DISTRO_NAME` / `WSL_INTEROP` as checked evidence: refresh one maintained-versus-split pair on the stronger capture path, then explain the live four-family default split before widening again toward deeper launcher/bootstrap inputs or the reset query-`#2` branch."
     },
     "memoryManagement": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
-      "lastRunAt": "2026-04-23T19:27:00Z",
-      "currentObjective": "Keep canonical markdown and machine state aligned with the 19:27 UTC follow-through: controlled stdio remains checked and non-sufficient for family selection, the broader seam is now a four-family default split, and the remaining reset seam is still the query-`#2` same-hash branch."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-wsl-env-captured-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
+      "lastRunAt": "2026-04-23T20:10:00Z",
+      "currentObjective": "Keep canonical markdown and machine state aligned with the 20:10 UTC follow-through: controlled stdio remains checked and non-sufficient for family selection, qmd-visible WSL env is now captured too, the broader seam is still a four-family default split, and the remaining reset seam is still the query-`#2` same-hash branch."
     },
     "testingReview": {
-      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
-      "lastRunAt": "2026-04-23T19:27:00Z",
-      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest, qmd env overrides, controlled stdio testing, and captured `PWD` drift are all checked, the next pass should explain the four checked default families first, and reset should still be tracked as a query-`#2` reopen rather than HYDE-only."
+      "status": "query-small-corpus-expand-green-broader-expand-live-red-pwd-cwd-isolated-workspace-manifest-runtime-env-stdio-qmd-env-overrides-wsl-env-captured-controlled-stdio-checked-default-four-family-open-default-query-two-open-reset-query-two-same-hash-open",
+      "lastRunAt": "2026-04-23T20:10:00Z",
+      "currentObjective": "Keep the broader `expand:` slice evidence-backed and narrow: workspace-manifest, qmd env overrides, controlled stdio testing, captured `PWD` drift, and qmd-visible WSL env are all checked, the next pass should see whether WSL fields partition the four checked default families, and reset should still be tracked as a query-`#2` reopen rather than HYDE-only."
     }
   },
   "parityStatus": {
     "overall": "partial-fixture-backed-reviewed-with-routed-query-typed-documents-green-small-corpus-standalone-expand-default-rerank-candidate-limit-and-no-rerank-slices-green-broader-maintained-corpus-expand-live-qmd-host-sensitive-fresh-maintained-finished-rowid-reporting-and-empty-preserved-input-symmetry-closed-default-and-reset-order-open-default-and-reset-typed-query-open-broader-pure-hyde-dual-hyde-hyde-then-vec-lex-vec-lex-hyde-structured-single-term-lex-default-and-no-rerank-and-candidate-limit-single-term-vector-and-hybrid-candidate-limit-intent-vec-intent-hyde-intent-lex-default-and-no-rerank-intent-lex-candidate-limit-intent-lex-vec-intent-lex-hyde-intent-lex-vec-hyde-and-lex-vec-hyde-six-doc-slices-closed-broader-pure-vec-default-and-no-rerank-slices-closed-shared-batch-limit-and-embed-chunk-strategy-help-shims-green-real-cleanup-surface-with-root-help-route-green-broader-persisted-vsearch-probe-matched-three-doc-routed-query-tail-closed-scoped-cleanup-owned-state-guardrail-green-and-multi-get-pathy-path-block-blocky-listy-sectiony-footnotey-tabley-linky-inliney-plus-broader-generic-target-shape-and-failure-contracts-green",
     "notes": "Fresh 2026-04-23 19:27 UTC testing/review follow-through kept the dedicated small-corpus standalone `expand:` shard green and spent the pass on one fresh maintained probe, one exact ignored live rerun, and one refreshed compare instead of another runtime change. The focused verification path stayed green where expected (`bash -n scripts/probe_query_expand_broader_order.sh`, the two exact qmd-side-by-side runtime-env tests, `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`, and `./scripts/probe_query_expand_broader_order.sh 1`), and the fresh maintained bundle is `20260423T192124Z-33247`. That maintained bundle keeps the controlled-stdio conclusion honest: `qmd-default`, `qmd-null-stdin`, and `qmd-null-stdin-pipe` still all land the same beta-first four-query family, so stdio remains a real but non-sufficient input. The fresh split bundle is `1776972373507777777-37489`, and it changed the live blocker materially: qmd default is now `zeta.md, beta.md, alpha.md, epsilon.md, delta.md, gamma.md`, qmd replay is `zeta.md, beta.md, epsilon.md, alpha.md, delta.md, gamma.md`, qmd after reset is `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, maintained default stays beta-first, and smart-query stays `zeta.md, epsilon.md, beta.md, alpha.md, delta.md, gamma.md`. The refreshed compare keeps the residual sharp instead of speculative: semantic command context differs only at `runtime_env.PWD` plus explicit stdio fields, `query_document_source` still exactly matches `qmd-state-typed-plan`, but split default order, expansion signature, query-document signature, revealed typed query, and revealed HYDE text now each miss every maintained family. That means the active parity question is now the remaining launcher/bootstrap/request-generation input that selects among four checked default orders, with the reset query-`#2` same-hash seam still separate behind it."
   },
-  "lastUpdated": "2026-04-23T19:27:00Z",
+  "lastUpdated": "2026-04-23T20:10:00Z",
   "openQuestions": [
     "Why does the freshest live qmd default now land `zeta.md, beta.md, alpha.md, epsilon.md, delta.md, gamma.md` while live qmd replay lands `zeta.md, beta.md, epsilon.md, alpha.md, delta.md, gamma.md`, maintained default and controlled maintained stdio reruns stay beta-first, and smart-query stays zeta/epsilon/beta on the same six-doc corpus?",
+    "Do `WSL_DISTRO_NAME` and `WSL_INTEROP` actually appear and differ on the next maintained-versus-split broader `expand:` pair, or do they immediately downgrade to more checked-but-non-partitioning evidence?",
     "What still-uncaptured producer/default-run input beyond workspace-manifest, explicit qmd env overrides, controlled stdio handling, and captured `PWD` drift selects among those four checked default orders?",
     "If controlled stdio changes typed-plan content without changing the maintained beta-first family, which remaining launcher, bootstrap, or request-generation input actually co-varies with family selection on the live split rerun?",
     "What uncaptured reset-side input still makes the maintained/split same-hash branch under `55e6a4cc06cf...` diverge earlier at query `#2` while preserved-input capture remains `missing-both`?"
   ],
   "nextActions": [
-    "Use maintained bundle `20260423T192124Z-33247` plus split bundle `1776972373507777777-37489` as the current baseline pair for the broader default-family split.",
-    "Keep treating workspace-manifest, qmd env overrides, controlled stdio testing, and captured `PWD` drift as checked evidence rather than reopening instrumentation speculation.",
-    "Trace the remaining launcher/bootstrap/request-generation input behind the four checked default orders before reopening more compare-layer or manifest work.",
+    "Use maintained bundle `20260423T192124Z-33247` plus split bundle `1776972373507777777-37489` as the current baseline pair for the broader default-family split until a fresher WSL-aware pair is captured.",
+    "Keep treating workspace-manifest, qmd env overrides, controlled stdio testing, captured `PWD` drift, and newly captured WSL env as checked evidence rather than reopening instrumentation speculation.",
+    "Refresh one maintained probe plus maintained-versus-split compare on the stronger WSL-aware capture path, then trace the remaining launcher/bootstrap/request-generation input behind the four checked default orders before reopening more compare-layer or manifest work.",
     "Keep split qmd default-versus-replay divergence explicit as local-qmd evidence instead of flattening it into the maintained-versus-split story.",
     "Revisit the reset-side query-`#2` reopen under typed-plan hash `55e6a4cc06cf...` only after the fresh default-family branch is better explained."
   ],
   "recentProgress": [
+    "Updated `crates/smart-query-cli/tests/qmd_side_by_side.rs` and `scripts/probe_query_expand_broader_order.sh` so maintained and split artifacts now preserve `WSL_DISTRO_NAME` and `WSL_INTEROP` alongside the earlier runtime-env/stdio capture.",
+    "Re-ran `cargo fmt --all --check`; it passed at 20:10 UTC.",
+    "Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides -- --exact`; it passed at 20:02 UTC after the narrow WSL-env capture update.",
+    "Re-ran `bash -n scripts/probe_query_expand_broader_order.sh`; it passed at 20:10 UTC.",
     "Re-ran `bash -n scripts/probe_query_expand_broader_order.sh`; it passed at 19:27 UTC.",
     "Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_records_stdio_context -- --exact`; it passed at 19:27 UTC.",
     "Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides -- --exact`; it passed at 19:27 UTC.",

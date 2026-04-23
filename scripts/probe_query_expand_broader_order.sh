@@ -1727,6 +1727,8 @@ def runtime_env_summary():
         "INIT_CWD",
         "CI",
         "INDEX_PATH",
+        "WSL_DISTRO_NAME",
+        "WSL_INTEROP",
         "npm_config_user_agent",
         "QMD_CONFIG_DIR",
         "QMD_EDITOR_URI",

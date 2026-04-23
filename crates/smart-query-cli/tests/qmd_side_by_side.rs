@@ -12740,6 +12740,8 @@ const OUTPUT_CAPTURE_RUNTIME_ENV_KEYS: &[&str] = &[
     "INIT_CWD",
     "CI",
     "INDEX_PATH",
+    "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
     "npm_config_user_agent",
     "QMD_CONFIG_DIR",
     "QMD_EDITOR_URI",
@@ -15401,6 +15403,8 @@ fn summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides() {
         ),
         ("XDG_CACHE_HOME", OsString::from("/tmp/qmd-home/.cache")),
         ("INDEX_PATH", OsString::from("/tmp/qmd/index.sqlite")),
+        ("WSL_DISTRO_NAME", OsString::from("Ubuntu-24.04")),
+        ("WSL_INTEROP", OsString::from("/run/WSL/123_interop")),
         (
             "QMD_CONFIG_DIR",
             OsString::from("/tmp/qmd-home/.config/qmd"),
@@ -15445,6 +15449,14 @@ fn summarize_runtime_env_with_stdio_context_records_qmd_runtime_overrides() {
     assert_eq!(
         summary.get("INDEX_PATH").and_then(Value::as_str),
         Some("/tmp/qmd/index.sqlite")
+    );
+    assert_eq!(
+        summary.get("WSL_DISTRO_NAME").and_then(Value::as_str),
+        Some("Ubuntu-24.04")
+    );
+    assert_eq!(
+        summary.get("WSL_INTEROP").and_then(Value::as_str),
+        Some("/run/WSL/123_interop")
     );
     assert_eq!(
         summary.get("QMD_CONFIG_DIR").and_then(Value::as_str),
