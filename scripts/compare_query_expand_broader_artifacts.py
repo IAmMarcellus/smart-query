@@ -7,6 +7,7 @@ import os
 import pathlib
 import re
 import sys
+from collections import Counter
 from typing import Any
 
 
@@ -2724,6 +2725,10 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
             run.post_snapshot,
             split.post_snapshot,
         ),
+        "non_typed_llm_cache_rows_comparison": summarize_llm_cache_non_typed_row_snapshot_pair(
+            run.post_snapshot,
+            split.post_snapshot,
+        ),
         "typed_plan_signature_first_divergence": first_divergence(
             run_typed_rows[0]["query_signature"] if run_typed_rows else [],
             split_typed_rows[0]["query_signature"] if split_typed_rows else [],
@@ -2747,6 +2752,140 @@ def llm_cache_result_digest(row: dict[str, Any]) -> str | None:
     if isinstance(digest, str) and digest:
         return digest
     return None
+
+
+def llm_cache_row_kind(row: dict[str, Any] | None) -> str | None:
+    if not isinstance(row, dict):
+        return None
+
+    result_summary = row.get("result_summary")
+    if isinstance(result_summary, dict):
+        kind = result_summary.get("kind")
+        if isinstance(kind, str) and kind:
+            return kind
+
+    result = row.get("result")
+    if isinstance(result, str):
+        try:
+            parsed = json.loads(result)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list) and parsed:
+            typed_steps = 0
+            for item in parsed:
+                if not isinstance(item, dict):
+                    typed_steps = 0
+                    break
+                if not isinstance(item.get("type"), str) or not isinstance(item.get("query"), str):
+                    typed_steps = 0
+                    break
+                typed_steps += 1
+            if typed_steps:
+                return "typed-query-plan"
+
+    return None
+
+
+def llm_cache_non_typed_rows(snapshot: Snapshot | None) -> list[dict[str, Any]]:
+    if snapshot is None:
+        return []
+    return [
+        row
+        for row in snapshot.llm_cache_rows
+        if llm_cache_row_kind(row) != "typed-query-plan"
+    ]
+
+
+def summarize_non_typed_llm_cache_row(row: dict[str, Any]) -> dict[str, Any]:
+    kind = llm_cache_row_kind(row) or "<unknown>"
+    digest = llm_cache_result_digest(row)
+    result_summary = row.get("result_summary")
+    preview = None
+    if isinstance(result_summary, dict):
+        preview = preview_text(result_summary.get("preview"))
+    if preview is None:
+        preview = preview_text(row.get("result"))
+
+    brief = {
+        "kind": kind,
+        "result_digest_prefix": (digest or "")[:12] or None,
+    }
+    if preview is not None:
+        brief["preview"] = preview
+    return brief
+
+
+def llm_cache_non_typed_row_signature(row: dict[str, Any]) -> tuple[str, str]:
+    return (
+        llm_cache_row_kind(row) or "<unknown>",
+        llm_cache_result_digest(row) or digest_result_text(row.get("result")) or "<none>",
+    )
+
+
+def summarize_llm_cache_non_typed_row_snapshot_pair(
+    left_snapshot: Snapshot | None,
+    right_snapshot: Snapshot | None,
+) -> dict[str, Any]:
+    left_rows = llm_cache_non_typed_rows(left_snapshot)
+    right_rows = llm_cache_non_typed_rows(right_snapshot)
+
+    left_counter = Counter(llm_cache_non_typed_row_signature(row) for row in left_rows)
+    right_counter = Counter(llm_cache_non_typed_row_signature(row) for row in right_rows)
+
+    left_kind_counts = Counter(kind for kind, _digest in left_counter.elements())
+    right_kind_counts = Counter(kind for kind, _digest in right_counter.elements())
+
+    left_only_counter = left_counter - right_counter
+    right_only_counter = right_counter - left_counter
+    shared_counter = left_counter & right_counter
+
+    left_unmatched_rows = list(left_rows)
+    right_unmatched_rows = list(right_rows)
+    shared_rows: list[dict[str, Any]] = []
+
+    for signature, count in shared_counter.items():
+        for _index in range(count):
+            left_match_index = next(
+                (
+                    index
+                    for index, row in enumerate(left_unmatched_rows)
+                    if llm_cache_non_typed_row_signature(row) == signature
+                ),
+                None,
+            )
+            right_match_index = next(
+                (
+                    index
+                    for index, row in enumerate(right_unmatched_rows)
+                    if llm_cache_non_typed_row_signature(row) == signature
+                ),
+                None,
+            )
+            if left_match_index is None or right_match_index is None:
+                continue
+            left_row = left_unmatched_rows.pop(left_match_index)
+            right_row = right_unmatched_rows.pop(right_match_index)
+            shared_rows.append(
+                {
+                    "left": summarize_non_typed_llm_cache_row(left_row),
+                    "right": summarize_non_typed_llm_cache_row(right_row),
+                }
+            )
+
+    return {
+        "relation": relation(sorted(left_counter.items()), sorted(right_counter.items())),
+        "shared_count": sum(shared_counter.values()),
+        "left_only_count": sum(left_only_counter.values()),
+        "right_only_count": sum(right_only_counter.values()),
+        "kind_counts_relation": relation(dict(left_kind_counts), dict(right_kind_counts)),
+        "kind_counts": {
+            "left": dict(left_kind_counts),
+            "right": dict(right_kind_counts),
+        },
+        "shared_rows": shared_rows[:6],
+        "left_only_rows": [summarize_non_typed_llm_cache_row(row) for row in left_unmatched_rows[:6]],
+        "right_only_rows": [summarize_non_typed_llm_cache_row(row) for row in right_unmatched_rows[:6]],
+    }
 
 
 def llm_cache_rowid(row: dict[str, Any] | None) -> int | str | None:
@@ -4645,6 +4784,47 @@ def run_labels_with_same_typed_plan_hash_but_different_result(run_reports: list[
     ]
 
 
+def run_labels_with_same_non_typed_llm_cache_rows_and_typed_plan_result_drift(
+    run_reports: list[dict[str, Any]],
+) -> list[str]:
+    return [
+        str(run.get("run_label") or "<none>")
+        for run in run_reports
+        if (run.get("typed_plan_comparison") or {}).get("same_hash_different_result_digest")
+        and (run.get("non_typed_llm_cache_rows_comparison") or {}).get("relation") == "same"
+    ]
+
+
+def render_llm_cache_kind_counts(kind_counts: dict[str, Any] | None) -> str:
+    if not isinstance(kind_counts, dict) or not kind_counts:
+        return "<none>"
+    parts: list[str] = []
+    for kind in sorted(kind_counts):
+        count = kind_counts.get(kind)
+        parts.append(f"{kind}×{count}")
+    return ", ".join(parts) or "<none>"
+
+
+def render_non_typed_llm_cache_rows_line(
+    summary: dict[str, Any] | None,
+    *,
+    label: str,
+    left_label: str,
+    right_label: str,
+) -> str:
+    summary = summary or {}
+    kind_counts = summary.get("kind_counts") or {}
+    return (
+        f"{label}: {summary.get('relation', '<none>')}; "
+        f"shared={summary.get('shared_count', 0)}; "
+        f"{left_label}-only={summary.get('left_only_count', 0)}; "
+        f"{right_label}-only={summary.get('right_only_count', 0)}; "
+        f"kinds={summary.get('kind_counts_relation', '<none>')}"
+        f" ({left_label}={render_llm_cache_kind_counts(kind_counts.get('left'))} | "
+        f"{right_label}={render_llm_cache_kind_counts(kind_counts.get('right'))})"
+    )
+
+
 def render_human_report(report: dict[str, Any]) -> str:
     def format_text_best_match(best_match: dict[str, Any]) -> str:
         if not best_match:
@@ -4938,6 +5118,15 @@ def render_human_report(report: dict[str, Any]) -> str:
                 label="llm-cache preserved input inventory",
                 left_key="left",
                 right_key="right",
+                left_label="maintained",
+                right_label="split",
+            )
+        )
+        lines.append(
+            "  "
+            + render_non_typed_llm_cache_rows_line(
+                run.get("non_typed_llm_cache_rows_comparison"),
+                label="non-typed llm-cache rows",
                 left_label="maintained",
                 right_label="split",
             )
@@ -5865,6 +6054,15 @@ def render_human_report(report: dict[str, Any]) -> str:
             "family note: the split bundle already shares an llm_cache typed-plan hash with maintained runs "
             f"{', '.join(same_hash_result_drift_labels)}, but the cached typed-plan result digest still differs, so request/bootstrap hashing already overlaps and the surviving seam sits downstream of cache-key construction, inside typed-plan generation or result materialization."
         )
+    same_non_typed_tail_labels = run_labels_with_same_non_typed_llm_cache_rows_and_typed_plan_result_drift(
+        report.get("maintained_runs") or []
+    )
+    if same_non_typed_tail_labels:
+        lines.append(
+            "family note: maintained runs "
+            f"{', '.join(same_non_typed_tail_labels)} already exact-match the split bundle across the non-typed llm_cache tail, "
+            "so downstream score-row reuse is also non-closing evidence and the surviving seam remains inside typed-plan generation or result materialization."
+        )
     if not family.get("split_revealed_first_typed_query_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle revealed request-side first typed query is currently its own family, so the maintained-versus-split residual is already visible at typed query #1 before HYDE text and before the cached typed-plan result is consumed."
@@ -6258,6 +6456,101 @@ def summarize_split_bundle_surface_reports(
     }
 
 
+def normalized_query_branch_value(value: str | None) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return normalize_expansion_step(value)
+
+
+def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+    bundle_summaries: list[dict[str, Any]] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        split = report.get("split") or {}
+        request_query = query_document_second_query_from_run(split)
+        revealed_query = revealed_second_typed_query_from_run(split)
+        typed_plan_query = typed_plan_second_non_hyde_query_from_run(split)
+
+        normalized_request_query = normalized_query_branch_value(request_query)
+        normalized_revealed_query = normalized_query_branch_value(revealed_query)
+        normalized_typed_plan_query = normalized_query_branch_value(typed_plan_query)
+
+        normalized_values = [
+            value
+            for value in [
+                normalized_request_query,
+                normalized_revealed_query,
+                normalized_typed_plan_query,
+            ]
+            if value is not None
+        ]
+        unique_normalized_values = list(dict.fromkeys(normalized_values))
+        internally_aligned = bool(unique_normalized_values) and len(unique_normalized_values) == 1
+        aligned_signature = unique_normalized_values[0] if internally_aligned else None
+
+        if not normalized_values:
+            state_id = "missing"
+            state_label = "missing"
+        elif internally_aligned:
+            state_id = f"aligned:{aligned_signature}"
+            state_label = (
+                f"aligned {aligned_signature} :: request={request_query or '<none>'}; "
+                f"revealed={revealed_query or '<none>'}; typed-plan={typed_plan_query or '<none>'}"
+            )
+        else:
+            state_id = ":".join(
+                [
+                    "mixed",
+                    normalized_request_query or "<none>",
+                    normalized_revealed_query or "<none>",
+                    normalized_typed_plan_query or "<none>",
+                ]
+            )
+            state_label = (
+                "mixed :: "
+                f"request={request_query or '<none>'}; revealed={revealed_query or '<none>'}; "
+                f"typed-plan={typed_plan_query or '<none>'}"
+            )
+
+        bundle_summary = {
+            "bundle_label": bundle_label,
+            "request_query": request_query,
+            "revealed_query": revealed_query,
+            "typed_plan_query": typed_plan_query,
+            "normalized_request_query": normalized_request_query,
+            "normalized_revealed_query": normalized_revealed_query,
+            "normalized_typed_plan_query": normalized_typed_plan_query,
+            "internally_aligned": internally_aligned,
+            "aligned_signature": aligned_signature,
+            "state_id": state_id,
+            "state_label": state_label,
+        }
+        bundle_summaries.append(bundle_summary)
+
+        if state_id not in grouped_states:
+            grouped_states[state_id] = {
+                **bundle_summary,
+                "bundle_labels": [],
+            }
+            ordered_state_ids.append(state_id)
+        grouped_states[state_id]["bundle_labels"].append(bundle_label)
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    return {
+        "bundle_summaries": bundle_summaries,
+        "states": states,
+        "all_bundles_internally_aligned": all(
+            summary.get("internally_aligned", False) for summary in bundle_summaries
+        )
+        if bundle_summaries
+        else False,
+        "all_bundles_same_state": len(states) == 1,
+    }
+
+
 def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     surfaces = [
         ("default_order", "default order"),
@@ -6276,6 +6569,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
 
     stable_surfaces = [summary["label"] for summary in surface_summaries if summary.get("all_bundles_same_state")]
     varying_surfaces = [summary["label"] for summary in surface_summaries if not summary.get("all_bundles_same_state")]
+    query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
 
     shared_source = next(
         (summary for summary in surface_summaries if summary.get("surface_key") == "query_document_source"),
@@ -6298,12 +6592,17 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "the same-path split bundles still share one replay/query-document source state, but they fan out again at default query #2 across request, revealed, and cached typed-plan surfaces"
         )
+    if query_two_alignment.get("all_bundles_internally_aligned") and not query_two_alignment.get("all_bundles_same_state"):
+        notes.append(
+            "within each same-path split bundle, request/revealed/cached query #2 stay internally aligned, but the aligned query-#2 branch still flips across bundles, so the surviving selector remains upstream of a request-vs-typed-plan-only split"
+        )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
         "split_bundle_dirs": [str(report.get("split_bundle_dir") or "<none>") for report in reports],
         "bundle_labels": [split_bundle_label_from_report(report) for report in reports],
         "surface_summaries": surface_summaries,
+        "query_two_alignment": query_two_alignment,
         "stable_surfaces": stable_surfaces,
         "varying_surfaces": varying_surfaces,
         "notes": notes,
@@ -6322,8 +6621,16 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     lines.append(f"stable surfaces: {', '.join(stable_surfaces) if stable_surfaces else '<none>'}")
     lines.append(f"varying surfaces: {', '.join(varying_surfaces) if varying_surfaces else '<none>'}")
 
+    query_two_alignment = summary.get("query_two_alignment") or {}
+    if query_two_alignment:
+        lines.append("query #2 internal alignment:")
+        for state in query_two_alignment.get("states") or []:
+            lines.append(
+                f"- {state.get('state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}]"
+            )
+
     for surface in summary.get("surface_summaries") or []:
-        lines.append(f"{surface.get('label', '<none>')}:" )
+        lines.append(f"{surface.get('label', '<none>')}:")
         for state in surface.get("states") or []:
             lines.append(
                 f"- {state.get('state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}]"

@@ -1077,6 +1077,94 @@ class CacheResetHashReuseTests(unittest.TestCase):
         self.assertIn("rowid=3", rendered)
         self.assertIn("input-columns=prompt", rendered)
 
+    def test_summarize_llm_cache_non_typed_row_snapshot_pair_surfaces_shared_numeric_tail(self) -> None:
+        maintained_snapshot = self._snapshot(
+            [
+                {
+                    "rowid": 1,
+                    "hash": "typed-plan-hash",
+                    "result": "[]",
+                    "result_digest": "typed-digest-maintained",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_signature": ["lex:definition+retrieval"],
+                    },
+                },
+                {
+                    "rowid": 2,
+                    "hash": "score-1",
+                    "result": "0.5",
+                    "result_digest": "score-digest-1",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.5",
+                    },
+                },
+                {
+                    "rowid": 3,
+                    "hash": "score-2",
+                    "result": "0.4",
+                    "result_digest": "score-digest-2",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.4",
+                    },
+                },
+            ]
+        )
+        split_snapshot = self._snapshot(
+            [
+                {
+                    "rowid": 11,
+                    "hash": "typed-plan-hash",
+                    "result": "[]",
+                    "result_digest": "typed-digest-split",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_signature": ["lex:definition+retrieval", "vec:definition+retrieval+data"],
+                    },
+                },
+                {
+                    "rowid": 12,
+                    "hash": "score-1",
+                    "result": "0.5",
+                    "result_digest": "score-digest-1",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.5",
+                    },
+                },
+                {
+                    "rowid": 13,
+                    "hash": "score-2",
+                    "result": "0.4",
+                    "result_digest": "score-digest-2",
+                    "result_summary": {
+                        "kind": "numeric-text",
+                        "preview": "0.4",
+                    },
+                },
+            ]
+        )
+
+        summary = MODULE.summarize_llm_cache_non_typed_row_snapshot_pair(
+            maintained_snapshot,
+            split_snapshot,
+        )
+
+        self.assertEqual(summary["relation"], "same")
+        self.assertEqual(summary["shared_count"], 2)
+        self.assertEqual(summary["left_only_count"], 0)
+        self.assertEqual(summary["right_only_count"], 0)
+        self.assertEqual(summary["kind_counts_relation"], "same")
+        self.assertEqual(
+            summary["kind_counts"],
+            {
+                "left": {"numeric-text": 2},
+                "right": {"numeric-text": 2},
+            },
+        )
+
 
 class TypedPlanComponentExtractionTests(unittest.TestCase):
     def test_non_hyde_query_and_hyde_text_are_split_cleanly(self) -> None:
@@ -3416,6 +3504,17 @@ class RenderHumanReportTests(unittest.TestCase):
                         "query_plan_first_divergence": "#1: lex != vec",
                         "hyde_query_relation": "same",
                     },
+                    "non_typed_llm_cache_rows_comparison": {
+                        "relation": "same",
+                        "shared_count": 6,
+                        "left_only_count": 0,
+                        "right_only_count": 0,
+                        "kind_counts_relation": "same",
+                        "kind_counts": {
+                            "left": {"numeric-text": 6},
+                            "right": {"numeric-text": 6},
+                        },
+                    },
                     "canonical_pre_workspace_relation": "same",
                     "canonical_post_workspace_relation": "same",
                     "canonical_pre_paths_relation": "same",
@@ -3588,6 +3687,10 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("best cache-reset typed-plan first non-hyde-query match: run-2 (none)", rendered)
         self.assertIn(
             "family note: the split bundle already shares an llm_cache typed-plan hash with maintained runs run-1, but the cached typed-plan result digest still differs",
+            rendered,
+        )
+        self.assertIn(
+            "family note: maintained runs run-1 already exact-match the split bundle across the non-typed llm_cache tail, so downstream score-row reuse is also non-closing evidence and the surviving seam remains inside typed-plan generation or result materialization.",
             rendered,
         )
         self.assertIn(
@@ -4678,6 +4781,150 @@ class RenderHumanReportTests(unittest.TestCase):
         )
         self.assertIn(
             "maintained default-control semantic qmd command-context focus paths: runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes, replay-query=yes, replay-query-#2=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [final-order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1; replay-query=maintained-control-replay-query-family-1; replay-query-#2=maintained-control-replay-query-second-query-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [final-order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2; replay-query=maintained-control-replay-query-family-2; replay-query-#2=maintained-control-replay-query-second-query-family-2]",
+            rendered,
+        )
+
+
+class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
+    def _report(
+        self,
+        *,
+        bundle_label: str,
+        default_order: list[str],
+        request_query_two: str,
+        revealed_query_two: str,
+        typed_plan_query_two: str,
+        default_order_divergence: str,
+    ) -> dict:
+        return {
+            "maintained_report_dir": "maintained-report",
+            "split_bundle_dir": bundle_label,
+            "split": {
+                "order": default_order,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    request_query_two,
+                ],
+                "revealed_typed_query": [
+                    "lex: definition of retrieval",
+                    revealed_query_two,
+                ],
+                "typed_plan_rows": [
+                    {
+                        "query_plan": [
+                            "lex: definition of retrieval",
+                            typed_plan_query_two,
+                        ]
+                    }
+                ],
+            },
+            "best_matches": {
+                "order": {
+                    "run_label": "run-1",
+                    "order_first_divergence": default_order_divergence,
+                },
+                "query_document_second_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "#1: ...",
+                    "split_value_preview": request_query_two,
+                },
+                "revealed_second_typed_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "#1: ...",
+                    "split_value_preview": revealed_query_two,
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "#1: ...",
+                    "split_value_preview": typed_plan_query_two,
+                },
+            },
+            "family_summary": {
+                "split_query_document_source_exact_family_id": "query-document-source-family-1",
+            },
+            "cache_reset": {
+                "split": {},
+                "best_matches": {},
+                "family_summary": {},
+            },
+        }
+
+    def test_summarize_split_bundle_query_two_alignment_tracks_internal_lockstep(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-c",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_query_two_alignment(reports)
+
+        self.assertTrue(summary["all_bundles_internally_aligned"])
+        self.assertFalse(summary["all_bundles_same_state"])
+        self.assertEqual(
+            [state["state_id"] for state in summary["states"]],
+            [
+                "aligned:vec:definition+importance+retrieval",
+                "aligned:lex:importance+retrieval",
+                "aligned:vec:definition+retrieval+data",
+            ],
+        )
+        self.assertEqual(
+            [state["bundle_labels"] for state in summary["states"]],
+            [["split-a"], ["split-b"], ["split-c"]],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn("query #2 internal alignment:", rendered)
+        self.assertIn(
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: within each same-path split bundle, request/revealed/cached query #2 stay internally aligned, but the aligned query-#2 branch still flips across bundles, so the surviving selector remains upstream of a request-vs-typed-plan-only split",
             rendered,
         )
 
