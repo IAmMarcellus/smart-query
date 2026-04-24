@@ -263,21 +263,22 @@ class SemanticCommandContextTests(unittest.TestCase):
 
     def test_semantic_command_context_extracts_env_wrapper_assignment_keys(self) -> None:
         snapshot = self._DummySnapshot()
+        raw_argv = [
+            "env",
+            "HOME=/tmp/qmd-home",
+            "PWD=/tmp/qmd-run",
+            "XDG_CACHE_HOME=/tmp/qmd-home/.cache",
+            "qmd",
+            "query",
+            "expand: retrieval",
+            "--json",
+        ]
 
         normalized = MODULE.semantic_command_context(
             snapshot,
             {
-                "command_argv_raw": [
-                    "env",
-                    "HOME=/tmp/qmd-home",
-                    "PWD=/tmp/qmd-run",
-                    "XDG_CACHE_HOME=/tmp/qmd-home/.cache",
-                    "qmd",
-                    "query",
-                    "expand: retrieval",
-                    "--json",
-                ],
-                "command_argv_effective": ["qmd", "query", "expand: retrieval", "--json"],
+                "command_argv_raw": raw_argv,
+                "command_argv_effective": raw_argv,
             },
         )
 
@@ -3987,6 +3988,8 @@ class RenderHumanReportTests(unittest.TestCase):
                                     "--json",
                                 ],
                                 "command_argv_effective": [
+                                    "env",
+                                    "HOME=/tmp/qmd-home",
                                     "qmd",
                                     "query",
                                     "expand: retrieval",

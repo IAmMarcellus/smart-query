@@ -1098,11 +1098,6 @@ def invocation_wrapper_summary_from_argv(raw_argv: list[str], effective_argv: li
         return {}
 
     wrapper_program = raw_argv[0]
-    if raw_argv == effective_argv or not effective_argv:
-        return {
-            "kind": "direct",
-            "wrapper_program": wrapper_program,
-        }
 
     if wrapper_program == "run_qmd_isolated":
         summary = {
@@ -1132,6 +1127,12 @@ def invocation_wrapper_summary_from_argv(raw_argv: list[str], effective_argv: li
         if wrapped_program:
             summary["wrapped_program"] = wrapped_program
         return summary
+
+    if raw_argv == effective_argv or not effective_argv:
+        return {
+            "kind": "direct",
+            "wrapper_program": wrapper_program,
+        }
 
     summary = {
         "kind": "wrapped",
