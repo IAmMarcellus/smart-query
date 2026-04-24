@@ -6551,6 +6551,77 @@ def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) ->
     }
 
 
+def summarize_split_bundle_default_order_query_two_correlation(
+    reports: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if query_two_alignment is None:
+        query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+
+    query_two_by_bundle = {
+        str(summary.get("bundle_label") or "<none>"): summary
+        for summary in (query_two_alignment.get("bundle_summaries") or [])
+    }
+
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        default_order_state = split_bundle_surface_state(report, "default_order")
+        default_order_state_id = str(default_order_state.get("state_id") or "missing")
+        query_two_state = query_two_by_bundle.get(
+            bundle_label,
+            {
+                "state_id": "missing",
+                "state_label": "missing",
+            },
+        )
+        query_two_state_id = str(query_two_state.get("state_id") or "missing")
+
+        if default_order_state_id not in grouped_states:
+            grouped_states[default_order_state_id] = {
+                "default_order_state_id": default_order_state_id,
+                "default_order_state_label": str(default_order_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+                "query_two_states": [],
+                "all_bundles_same_query_two_state": True,
+            }
+            ordered_state_ids.append(default_order_state_id)
+
+        state = grouped_states[default_order_state_id]
+        state["bundle_labels"].append(bundle_label)
+
+        query_two_states = state["query_two_states"]
+        existing_query_two_state = next(
+            (
+                item
+                for item in query_two_states
+                if str(item.get("state_id") or "missing") == query_two_state_id
+            ),
+            None,
+        )
+        if existing_query_two_state is None:
+            existing_query_two_state = {
+                "state_id": query_two_state_id,
+                "state_label": str(query_two_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+            }
+            query_two_states.append(existing_query_two_state)
+        existing_query_two_state["bundle_labels"].append(bundle_label)
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    for state in states:
+        state["all_bundles_same_query_two_state"] = len(state.get("query_two_states") or []) == 1
+
+    return {
+        "states": states,
+        "shared_default_order_state_fanout_present": any(
+            not state.get("all_bundles_same_query_two_state", False) for state in states
+        ),
+    }
+
+
 def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     surfaces = [
         ("default_order", "default order"),
@@ -6570,6 +6641,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     stable_surfaces = [summary["label"] for summary in surface_summaries if summary.get("all_bundles_same_state")]
     varying_surfaces = [summary["label"] for summary in surface_summaries if not summary.get("all_bundles_same_state")]
     query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+    default_order_query_two_correlation = summarize_split_bundle_default_order_query_two_correlation(
+        reports,
+        query_two_alignment,
+    )
 
     shared_source = next(
         (summary for summary in surface_summaries if summary.get("surface_key") == "query_document_source"),
@@ -6596,6 +6671,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "within each same-path split bundle, request/revealed/cached query #2 stay internally aligned, but the aligned query-#2 branch still flips across bundles, so the surviving selector remains upstream of a request-vs-typed-plan-only split"
         )
+    if default_order_query_two_correlation.get("shared_default_order_state_fanout_present"):
+        notes.append(
+            "at least one shared default-order state still fans out across conflicting internally aligned query-#2 branches, so final-order overlap is also non-closing evidence for the upstream selector"
+        )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -6603,6 +6682,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "bundle_labels": [split_bundle_label_from_report(report) for report in reports],
         "surface_summaries": surface_summaries,
         "query_two_alignment": query_two_alignment,
+        "default_order_query_two_correlation": default_order_query_two_correlation,
         "stable_surfaces": stable_surfaces,
         "varying_surfaces": varying_surfaces,
         "notes": notes,
@@ -6627,6 +6707,19 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         for state in query_two_alignment.get("states") or []:
             lines.append(
                 f"- {state.get('state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}]"
+            )
+
+    default_order_query_two_correlation = summary.get("default_order_query_two_correlation") or {}
+    if default_order_query_two_correlation:
+        lines.append("default-order/query-#2 coupling:")
+        for state in default_order_query_two_correlation.get("states") or []:
+            query_two_states = state.get("query_two_states") or []
+            rendered_query_two_states = "; ".join(
+                f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}]"
+                for query_two_state in query_two_states
+            ) or "<none>"
+            lines.append(
+                f"- {state.get('default_order_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> {rendered_query_two_states}"
             )
 
     for surface in summary.get("surface_summaries") or []:

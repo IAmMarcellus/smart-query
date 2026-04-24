@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: query-small-corpus-expand-green-broader-expand-live-flaky-maintained-control-stdio-partitioned-pwd-cwd-isolated-workspace-manifest-runtime-env-qmd-env-overrides-wsl-env-checked-absent-qmd-expand-contract-wrapper-context-captured-shared-models-env-aligned-default-query-two-open-reset-query-two-open-maintained-control-replay-query-families-reported-branch-selector-fanout-reported
+- current_stage: query-small-corpus-expand-green-broader-expand-live-flaky-maintained-control-stdio-partitioned-pwd-cwd-isolated-workspace-manifest-runtime-env-qmd-env-overrides-wsl-env-checked-absent-qmd-expand-contract-wrapper-context-captured-shared-models-env-aligned-default-query-two-open-reset-query-two-open-maintained-control-replay-query-families-reported-branch-selector-fanout-reported-default-order-query-two-coupling-reported
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -13,6 +13,8 @@
   - Align it with the patched OpenClaw + OpenMem memory architecture.
 
 ## Assumptions
+- Fresh 2026-04-24 22:45 UTC builder/testing follow-through re-verified and extended the already-landed compare/report slice on the active broader `expand:` lane: the human report and JSON summary now also carry a `default-order/query-#2 coupling` section plus a selector note when one shared default-order family still fans out across conflicting internally aligned query-`#2` branches, and the focused Python compare suite is now at `75` tests.
+- On the active same-path three-bundle evidence set, that sharper report makes one more non-cause explicit instead of greener than reality: split bundles `1777039830429875497-455744` and `1777054614714156277-687960` still share exact default order `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, yet they fan out across internally aligned query-`#2` branches (`...importance` versus `...in data processing`), so exact final-order overlap is also checked non-closing evidence for the surviving upstream selector.
 - Fresh 2026-04-24 21:32 UTC builder/testing follow-through re-verified the already-landed compare/report slice on the active broader `expand:` lane: the human report now says explicitly when exact maintained final-order plus replay-provenance overlap is still non-closing evidence, and it also has focused coverage for surfacing conflicting best-match branch-selector families when fresh bundles actually exhibit that state.
 - On the active maintained/split pair, that sharper report still keeps the blocker honest rather than greener: split bundle `1777054614714156277-687960` can exact-match maintained `run-1` on final order and still share `query_document_source=qmd-state-typed-plan`, yet replay-query / typed-plan families still do not exact-match and the maintained-versus-split seam still first reopens at query `#2`, so the live-qmd family selector and maintained query-`#2` seam still live deeper than the currently captured surfaces.
 - Fresh 2026-04-24 10:35 UTC builder/testing follow-through closes one narrower compare-layer blind spot on the active broader `expand:` lane: maintained default-control focus-path summaries and human reporting now carry replay-query and replay-query-`#2` family alignment beside final-order/query-count alignment, and refreshed compare `compare-vs-split-20260424T1035Z-focus-path-replay-query-families.json` makes that maintained-control evidence explicit on the active pair.
@@ -65,6 +67,7 @@
 - qmd-style `multi-get` should honor only the first positional target; extra positional spillover may parse for compatibility but should not change execution.
 
 ## Current focus
+- Keep the active parity lane on the broader maintained-corpus `expand:` route, but now treat default-order/query-`#2` coupling reporting as checked evidence too: the next pass should stay off more compare/report instrumentation unless fresh maintained/split bundles show a newly captured field actually collapses the same default-order family fanout now visible across `1777039830429875497-455744` and `1777054614714156277-687960`.
 - Keep the active parity lane on the broader maintained-corpus `expand:` route, but now treat branch-selector family-fanout reporting and exact-order/provenance non-closing notes as checked evidence too: the next pass should stay off more compare/report instrumentation unless fresh maintained/split bundles show a newly captured field actually collapses those conflicting families.
 - Keep the active parity lane on the broader maintained-corpus `expand:` route, but now treat maintained-control replay-query family reporting as checked evidence too: the next pass should stay off more compare/report instrumentation unless fresh maintained/split bundles show a newly captured field actually partitions the active beta-first versus zeta-first family split.
 - Keep the active parity lane on the broader maintained-corpus `expand:` route, but now treat both `qmd_expand_contract` and `qmd_env.shared_models_env` as explicit capture surfaces rather than open blind spots: the next pass should stay off more instrumentation unless fresh maintained/split bundles show one of those newly captured fields actually partitions the active beta-first versus zeta-first family split.
@@ -254,9 +257,10 @@
 ## Next command
 `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`
 
-Then compare the fresh split bundle back against maintained bundle `target/probe-artifacts/query-expand-broader/20260423T025906Z-2187642/`, starting with:
-- `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T025906Z-2187642 <fresh-split-default-bundle> --write-json target/probe-artifacts/query-expand-broader/20260423T025906Z-2187642/compare-vs-split-request-bootstrap-followup.json`
-- inspect whether the active residual stays at typed query `#2` / revealed query `#2` with package-root capture already accounted for as a non-partitioning clue
+Then compare the fresh split bundle back against maintained bundle `target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/`, starting with:
+- `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 <fresh-split-default-bundle> --write-json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/compare-vs-split-live-followup.json`
+- `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1777039830429875497-455744 target/probe-artifacts/query-expand-side-by-side/1777047306267264012-576955 target/probe-artifacts/query-expand-side-by-side/1777054614714156277-687960 <fresh-split-default-bundle> --write-json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/compare-vs-splits-live-followup-default-order-query-two-coupling.json`
+- inspect whether the fresh split bundle lands inside an existing default-order/query-`#2` coupling family or opens a new same-path branch family
 - if the fresh split story changes materially, rerun `./scripts/probe_query_expand_broader_order.sh 1` or `2` to refresh the maintained baseline before another runtime retarget
 
 ## Open questions
