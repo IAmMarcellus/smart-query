@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: query-small-corpus-expand-green-broader-expand-live-flaky-maintained-control-stdio-partitioned-pwd-cwd-isolated-workspace-manifest-runtime-env-qmd-env-overrides-wsl-env-checked-absent-qmd-expand-contract-wrapper-context-captured-shared-models-env-aligned-default-query-two-open-reset-query-two-open-maintained-control-replay-query-families-reported-branch-selector-fanout-reported-default-order-query-two-coupling-reported
+- current_stage: query-small-corpus-expand-green-broader-expand-live-flaky-maintained-control-stdio-partitioned-pwd-cwd-isolated-workspace-manifest-runtime-env-child-effective-qmd-env-overrides-wsl-env-checked-absent-qmd-expand-contract-wrapper-context-captured-shared-models-env-aligned-default-query-two-open-reset-query-two-open-maintained-control-replay-query-families-reported-branch-selector-fanout-reported-default-order-query-two-coupling-reported
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -13,6 +13,8 @@
   - Align it with the patched OpenClaw + OpenMem memory architecture.
 
 ## Assumptions
+- Fresh 2026-04-24 23:20 UTC builder/testing follow-through corrected one producer-capture bug on the active broader `expand:` lane: side-by-side command artifacts now summarize the spawned child process’s effective runtime env overrides instead of the parent test-runner env, so future split and maintained captures can treat `runtime_env` path fields like `PWD` / `HOME` / `XDG_*` as honest child-process evidence rather than parent-session leakage.
+- Focused verification for that capture correction stayed green on the edited tree: `cargo fmt --all`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_records_stdio_context -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side summarize_output_capture_runtime_env_for_child_prefers_effective_child_overrides -- --exact`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side command_capture_artifact_records_invocation_context -- --exact` all passed.
 - Fresh 2026-04-24 22:45 UTC builder/testing follow-through re-verified and extended the already-landed compare/report slice on the active broader `expand:` lane: the human report and JSON summary now also carry a `default-order/query-#2 coupling` section plus a selector note when one shared default-order family still fans out across conflicting internally aligned query-`#2` branches, and the focused Python compare suite is now at `75` tests.
 - On the active same-path three-bundle evidence set, that sharper report makes one more non-cause explicit instead of greener than reality: split bundles `1777039830429875497-455744` and `1777054614714156277-687960` still share exact default order `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, yet they fan out across internally aligned query-`#2` branches (`...importance` versus `...in data processing`), so exact final-order overlap is also checked non-closing evidence for the surviving upstream selector.
 - Fresh 2026-04-24 21:32 UTC builder/testing follow-through re-verified the already-landed compare/report slice on the active broader `expand:` lane: the human report now says explicitly when exact maintained final-order plus replay-provenance overlap is still non-closing evidence, and it also has focused coverage for surfacing conflicting best-match branch-selector families when fresh bundles actually exhibit that state.
@@ -257,7 +259,7 @@
 ## Next command
 `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`
 
-Then compare the fresh split bundle back against maintained bundle `target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/`, starting with:
+Then compare the fresh split bundle back against maintained bundle `target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/`, explicitly checking whether the new child-effective `runtime_env` capture collapses any of the previously suspicious path-family drift before widening capture again, starting with:
 - `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 <fresh-split-default-bundle> --write-json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/compare-vs-split-live-followup.json`
 - `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1777039830429875497-455744 target/probe-artifacts/query-expand-side-by-side/1777047306267264012-576955 target/probe-artifacts/query-expand-side-by-side/1777054614714156277-687960 <fresh-split-default-bundle> --write-json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/compare-vs-splits-live-followup-default-order-query-two-coupling.json`
 - inspect whether the fresh split bundle lands inside an existing default-order/query-`#2` coupling family or opens a new same-path branch family

@@ -12057,7 +12057,15 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
         command_argv,
         command_binary: capture_command_binary_summary(env!("CARGO_BIN_EXE_smart-query")),
         invocation_cwd: cwd.display().to_string(),
-        runtime_env: summarize_output_capture_runtime_env(),
+        runtime_env: summarize_output_capture_runtime_env_for_child(
+            [
+                ("STDIN_CONTEXT", "null"),
+                ("STDOUT_CONTEXT", "pipe"),
+                ("STDERR_CONTEXT", "pipe"),
+            ],
+            cwd,
+            &[],
+        ),
         qmd_env: None,
     })
 }
@@ -12118,7 +12126,15 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
         command_argv,
         command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: cwd.display().to_string(),
-        runtime_env: summarize_output_capture_runtime_env(),
+        runtime_env: summarize_output_capture_runtime_env_for_child(
+            [
+                ("STDIN_CONTEXT", "null"),
+                ("STDOUT_CONTEXT", "pipe"),
+                ("STDERR_CONTEXT", "pipe"),
+            ],
+            cwd,
+            &[("PWD", cwd.as_os_str().to_os_string())],
+        ),
         qmd_env: None,
     })
 }
@@ -12942,18 +12958,38 @@ const OUTPUT_CAPTURE_RUNTIME_ENV_KEYS: &[&str] = &[
     "QMD_RERANK_MODEL",
 ];
 
-fn summarize_output_capture_runtime_env() -> Option<Value> {
-    summarize_runtime_env_with_stdio_context([
-        ("STDIN_CONTEXT", "null"),
-        ("STDOUT_CONTEXT", "pipe"),
-        ("STDERR_CONTEXT", "pipe"),
-    ])
+fn summarize_output_capture_runtime_env_for_child<const N: usize>(
+    stdio_context: [(&str, &str); N],
+    child_cwd: &Path,
+    env_overrides: &[(&str, OsString)],
+) -> Option<Value> {
+    summarize_runtime_env_with_stdio_context_from_lookup(stdio_context, |key| {
+        env_overrides
+            .iter()
+            .rev()
+            .find(|(override_key, _)| *override_key == key)
+            .map(|(_, value)| value.clone())
+            .or_else(|| {
+                if key == "PWD" {
+                    Some(child_cwd.as_os_str().to_os_string())
+                } else {
+                    env::var_os(key)
+                }
+            })
+    })
 }
 
-fn summarize_runtime_env_with_stdio_context<const N: usize>(
-    stdio_context: [(&str, &str); N],
-) -> Option<Value> {
-    summarize_runtime_env_with_stdio_context_from_lookup(stdio_context, |key| env::var_os(key))
+fn summarize_output_capture_runtime_env() -> Option<Value> {
+    let cwd = env::current_dir().ok()?;
+    summarize_output_capture_runtime_env_for_child(
+        [
+            ("STDIN_CONTEXT", "null"),
+            ("STDOUT_CONTEXT", "pipe"),
+            ("STDERR_CONTEXT", "pipe"),
+        ],
+        &cwd,
+        &[],
+    )
 }
 
 fn summarize_runtime_env_with_stdio_context_from_lookup<const N: usize, F>(
@@ -15056,7 +15092,31 @@ fn run_qmd_capture_harness(
         command_argv,
         command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: harness.path().display().to_string(),
-        runtime_env: summarize_output_capture_runtime_env(),
+        runtime_env: summarize_output_capture_runtime_env_for_child(
+            [
+                ("STDIN_CONTEXT", "null"),
+                ("STDOUT_CONTEXT", "pipe"),
+                ("STDERR_CONTEXT", "pipe"),
+            ],
+            harness.path(),
+            &[
+                ("PWD", harness.path().as_os_str().to_os_string()),
+                ("HOME", harness.qmd_env_root.as_os_str().to_os_string()),
+                (
+                    "XDG_CONFIG_HOME",
+                    harness.qmd_env_root.join(".config").into_os_string(),
+                ),
+                (
+                    "XDG_DATA_HOME",
+                    harness.qmd_env_root.join(".local/share").into_os_string(),
+                ),
+                (
+                    "XDG_STATE_HOME",
+                    harness.qmd_env_root.join(".local/state").into_os_string(),
+                ),
+                ("XDG_CACHE_HOME", harness.qmd_cache_home().into_os_string()),
+            ],
+        ),
         qmd_env: Some(summarize_qmd_harness_env(harness)),
     })
 }
@@ -15605,6 +15665,38 @@ fn summarize_output_capture_runtime_env_records_stdio_context() {
     assert_eq!(
         summary.get("STDERR_CONTEXT").and_then(Value::as_str),
         Some("pipe")
+    );
+}
+
+#[test]
+fn summarize_output_capture_runtime_env_for_child_prefers_effective_child_overrides() {
+    let child_cwd = Path::new("/tmp/child-workdir");
+    let summary = summarize_output_capture_runtime_env_for_child(
+        [("STDIN_CONTEXT", "null")],
+        child_cwd,
+        &[
+            ("PWD", OsString::from("/tmp/ignored-parent-pwd")),
+            ("HOME", OsString::from("/tmp/child-home")),
+            ("XDG_CACHE_HOME", OsString::from("/tmp/child-home/.cache")),
+        ],
+    )
+    .expect("runtime env summary");
+
+    assert_eq!(
+        summary.get("PWD").and_then(Value::as_str),
+        Some("/tmp/ignored-parent-pwd")
+    );
+    assert_eq!(
+        summary.get("HOME").and_then(Value::as_str),
+        Some("/tmp/child-home")
+    );
+    assert_eq!(
+        summary.get("XDG_CACHE_HOME").and_then(Value::as_str),
+        Some("/tmp/child-home/.cache")
+    );
+    assert_eq!(
+        summary.get("STDIN_CONTEXT").and_then(Value::as_str),
+        Some("null")
     );
 }
 
