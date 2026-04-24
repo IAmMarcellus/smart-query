@@ -199,6 +199,36 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertEqual(MODULE.relation(maintained, split), "same")
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
 
+    def test_shared_models_env_presence_remains_semantic_difference(self) -> None:
+        snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
+        maintained = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval", "--collection", "sq-fixtures", "--json"],
+                "qmd_env": {
+                    "home": "/tmp/maintained-workdir/qmd-home",
+                    "shared_models_source": "/home/test/.cache/qmd/models",
+                    "shared_models_env": "/home/test/.cache/qmd/models",
+                },
+            },
+        )
+        split = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval", "--collection", "sq-fixtures", "--json"],
+                "qmd_env": {
+                    "home": "/tmp/maintained-workdir/qmd-home",
+                    "shared_models_source": "/home/test/.cache/qmd/models",
+                },
+            },
+        )
+
+        self.assertEqual(MODULE.relation(maintained, split), "different")
+        self.assertEqual(
+            MODULE.differing_value_paths(maintained, split),
+            ["qmd_env.shared_models_env"],
+        )
+
     def test_semantic_command_context_ignores_launcher_targets_capture_asymmetry(self) -> None:
         snapshot = self._DummySnapshot(models_target="/home/test/.cache/qmd/models")
         maintained = MODULE.semantic_command_context(
@@ -3914,6 +3944,8 @@ class RenderHumanReportTests(unittest.TestCase):
         )
 
         summary_by_path = {entry["path"]: entry for entry in summaries}
+        self.assertEqual(summary_by_path["qmd_env.shared_models_env"]["disposition"], "absent")
+        self.assertEqual(summary_by_path["qmd_env.shared_models_env"]["status"], "absent-both")
         self.assertEqual(summary_by_path["runtime_env.WSL_DISTRO_NAME"]["disposition"], "absent")
         self.assertEqual(summary_by_path["runtime_env.WSL_DISTRO_NAME"]["status"], "absent-both")
         self.assertEqual(summary_by_path["runtime_env.STDIN_CONTEXT"]["disposition"], "partitioning")

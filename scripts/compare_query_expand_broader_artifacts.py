@@ -1712,6 +1712,7 @@ MAINTAINED_DEFAULT_CONTROL_TOOLS = (
 
 
 SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS = (
+    "qmd_env.shared_models_env",
     "runtime_env.WSL_DISTRO_NAME",
     "runtime_env.WSL_INTEROP",
     "runtime_env.STDIN_CONTEXT",

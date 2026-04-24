@@ -185,12 +185,18 @@ impl HarnessWorkspace {
     }
 
     fn configure_qmd_command<'a>(&self, command: &'a mut Command) -> &'a mut Command {
-        configure_qmd_invocation_context(command, self.path())
+        let command = configure_qmd_invocation_context(command, self.path())
             .env("HOME", &self.qmd_env_root)
             .env("XDG_CONFIG_HOME", self.qmd_env_root.join(".config"))
             .env("XDG_DATA_HOME", self.qmd_env_root.join(".local/share"))
             .env("XDG_STATE_HOME", self.qmd_env_root.join(".local/state"))
-            .env("XDG_CACHE_HOME", self.qmd_cache_home())
+            .env("XDG_CACHE_HOME", self.qmd_cache_home());
+
+        if let Some(shared_models_dir) = shared_qmd_models_dir() {
+            command.env("SHARED_QMD_MODELS_DIR", shared_models_dir);
+        }
+
+        command
     }
 }
 
@@ -12285,6 +12291,7 @@ fn summarize_qmd_harness_env(harness: &HarnessWorkspace) -> Value {
         "xdg_data_home": harness.qmd_env_root.join(".local/share").display().to_string(),
         "xdg_state_home": harness.qmd_env_root.join(".local/state").display().to_string(),
         "shared_models_source": shared_qmd_models_dir().map(|path| path.display().to_string()),
+        "shared_models_env": shared_qmd_models_dir().map(|path| path.display().to_string()),
     })
 }
 
@@ -15485,6 +15492,7 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         qmd_env: Some(json!({
             "home": "/tmp/qmd-run/qmd-home",
             "shared_models_source": "/home/test/.cache/qmd/models",
+            "shared_models_env": "/home/test/.cache/qmd/models",
         })),
     };
 
@@ -15505,7 +15513,9 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         Some(&vec![json!("qmd"), json!("query"), json!("retrieval")])
     );
     assert_eq!(
-        summary.get("command_argv_effective").and_then(Value::as_array),
+        summary
+            .get("command_argv_effective")
+            .and_then(Value::as_array),
         Some(&vec![json!("qmd"), json!("query"), json!("retrieval")])
     );
     assert_eq!(
@@ -15565,6 +15575,14 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
             .get("qmd_env")
             .and_then(Value::as_object)
             .and_then(|env| env.get("shared_models_source"))
+            .and_then(Value::as_str),
+        Some("/home/test/.cache/qmd/models")
+    );
+    assert_eq!(
+        summary
+            .get("qmd_env")
+            .and_then(Value::as_object)
+            .and_then(|env| env.get("shared_models_env"))
             .and_then(Value::as_str),
         Some("/home/test/.cache/qmd/models")
     );
@@ -15709,6 +15727,42 @@ fn summarize_qmd_harness_env_records_pwd() -> Result<(), String> {
         summary.get("pwd").and_then(Value::as_str),
         Some(expected_pwd.as_str())
     );
+
+    Ok(())
+}
+
+#[test]
+fn summarize_qmd_harness_env_records_shared_models_env() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+    let summary = summarize_qmd_harness_env(&harness);
+    let shared_models_env = summary.get("shared_models_env").and_then(Value::as_str);
+
+    match shared_qmd_models_dir() {
+        Some(path) => {
+            let expected = path.display().to_string();
+            assert_eq!(shared_models_env, Some(expected.as_str()));
+        }
+        None => assert!(shared_models_env.is_none()),
+    }
+
+    Ok(())
+}
+
+#[test]
+fn configure_qmd_command_sets_shared_models_env_when_available() -> Result<(), String> {
+    let harness = HarnessWorkspace::setup()?;
+    let mut command = Command::new("qmd");
+    harness.configure_qmd_command(&mut command);
+
+    let shared_models_env = command
+        .get_envs()
+        .find_map(|(key, value)| (key == OsStr::new("SHARED_QMD_MODELS_DIR")).then_some(value))
+        .flatten();
+
+    match shared_qmd_models_dir() {
+        Some(path) => assert_eq!(shared_models_env, Some(path.as_os_str())),
+        None => assert!(shared_models_env.is_none()),
+    }
 
     Ok(())
 }

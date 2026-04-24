@@ -1237,6 +1237,7 @@ PY
   CAPTURE_STDIN_CONTEXT="$stdin_context" \
   CAPTURE_STDOUT_CONTEXT="$capture_stdout_context" \
   CAPTURE_STDERR_CONTEXT="$capture_stderr_context" \
+  CAPTURE_QMD_SHARED_MODELS_ENV="${SHARED_QMD_MODELS_DIR:-}" \
   python3 - "$tool" "$mode" "$run_label" "$workdir" "$collection_name" "$stdout_path" "$stderr_path" -- "$@" <<'PY' >> "$REPORT_JSONL"
 import hashlib
 import json
@@ -1366,6 +1367,7 @@ def qmd_invocation_env(tool_name: str, root: str):
         "xdg_data_home": str(qmd_home / ".local/share"),
         "xdg_state_home": str(qmd_home / ".local/state"),
         "shared_models_source": shared_qmd_models_source(),
+        "shared_models_env": os.environ.get("CAPTURE_QMD_SHARED_MODELS_ENV"),
     }
 
 
@@ -1408,6 +1410,16 @@ def command_binary_summary(argv):
     )
     if package_roots:
         summary["package_roots"] = package_roots
+    qmd_expand_contract = summarize_qmd_expand_contract(
+        [resolved_path]
+        + [
+            pathlib.Path(entry["path"])
+            for entry in launcher_targets
+            if isinstance(entry, dict) and entry.get("path")
+        ]
+    )
+    if qmd_expand_contract:
+        summary["qmd_expand_contract"] = qmd_expand_contract
     return summary
 
 
@@ -1441,6 +1453,145 @@ def nearest_package_root(path):
         if current.parent == current:
             return None
         current = current.parent
+
+
+def summarize_qmd_expand_contract(paths):
+    seen = set()
+    for path in paths:
+        root = nearest_package_root(path)
+        if root is None:
+            continue
+        root_key = str(root)
+        if root_key in seen:
+            continue
+        seen.add(root_key)
+
+        package_json_path = root / "package.json"
+        if not package_json_path.is_file():
+            continue
+        try:
+            package_metadata = json.loads(package_json_path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if package_metadata.get("name") != "@tobilu/qmd":
+            continue
+
+        llm_js_path = root / "dist/llm.js"
+        if not llm_js_path.is_file():
+            continue
+        llm_js_bytes = llm_js_path.read_bytes()
+        llm_js_text = llm_js_bytes.decode("utf-8", errors="replace")
+        summary = summarize_qmd_expand_contract_from_text(llm_js_text)
+        if not summary:
+            continue
+        summary["path"] = str(llm_js_path)
+        summary["sha256"] = digest_bytes(llm_js_bytes)
+        return summary
+
+    return None
+
+
+def summarize_qmd_expand_contract_from_text(source):
+    summary = {}
+
+    default_context_size = extract_js_u64_literal(
+        source, "const DEFAULT_EXPAND_CONTEXT_SIZE ="
+    )
+    if default_context_size is not None:
+        summary["default_expand_context_size"] = default_context_size
+
+    if "process.env.QMD_EXPAND_CONTEXT_SIZE" in source:
+        summary["expand_context_size_env"] = "QMD_EXPAND_CONTEXT_SIZE"
+
+    if "_ciMode = !!process.env.CI" in source:
+        summary["ci_env_guard"] = "CI"
+
+    prompt_section = extract_between(
+        source,
+        "const prompt = intent",
+        "// Create a bounded context for expansion to prevent large default VRAM allocations.",
+    )
+    if prompt_section is not None:
+        prompt_templates = {}
+        with_intent = extract_backtick_literal_after(prompt_section, "? `")
+        without_intent = extract_backtick_literal_after(prompt_section, ": `")
+        if with_intent is not None:
+            prompt_templates["with_intent"] = with_intent
+        if without_intent is not None:
+            prompt_templates["without_intent"] = without_intent
+        if prompt_templates:
+            summary["prompt_templates"] = prompt_templates
+
+    prompt_options_section = extract_between(
+        source,
+        "const result = await session.prompt(prompt, {",
+        "});",
+    )
+    if prompt_options_section is not None:
+        sampling = {}
+        max_tokens = extract_js_u64_literal(prompt_options_section, "maxTokens:")
+        if max_tokens is not None:
+            sampling["max_tokens"] = max_tokens
+        temperature = extract_js_f64_literal(prompt_options_section, "temperature:")
+        if temperature is not None:
+            sampling["temperature"] = temperature
+        top_k = extract_js_u64_literal(prompt_options_section, "topK:")
+        if top_k is not None:
+            sampling["top_k"] = top_k
+        top_p = extract_js_f64_literal(prompt_options_section, "topP:")
+        if top_p is not None:
+            sampling["top_p"] = top_p
+        repeat_penalty_last_tokens = extract_js_u64_literal(
+            prompt_options_section, "lastTokens:"
+        )
+        if repeat_penalty_last_tokens is not None:
+            sampling["repeat_penalty_last_tokens"] = repeat_penalty_last_tokens
+        presence_penalty = extract_js_f64_literal(
+            prompt_options_section, "presencePenalty:"
+        )
+        if presence_penalty is not None:
+            sampling["presence_penalty"] = presence_penalty
+        sampling["explicit_seed"] = "seed:" in prompt_options_section
+        if sampling:
+            summary["sampling"] = sampling
+
+    return summary or None
+
+
+def extract_between(source, start, end):
+    start_offset = source.find(start)
+    if start_offset == -1:
+        return None
+    start_offset += len(start)
+    end_offset = source.find(end, start_offset)
+    if end_offset == -1:
+        return None
+    return source[start_offset:end_offset]
+
+
+def extract_backtick_literal_after(source, marker):
+    start_offset = source.find(marker)
+    if start_offset == -1:
+        return None
+    start_offset += len(marker)
+    end_offset = source.find("`", start_offset)
+    if end_offset == -1:
+        return None
+    return source[start_offset:end_offset]
+
+
+def extract_js_u64_literal(source, marker):
+    match = re.search(re.escape(marker) + r"\s*(\d+)", source)
+    if not match:
+        return None
+    return int(match.group(1))
+
+
+def extract_js_f64_literal(source, marker):
+    match = re.search(re.escape(marker) + r"\s*(\d+(?:\.\d+)?)", source)
+    if not match:
+        return None
+    return float(match.group(1))
 
 
 def summarize_command_package_root(root):
