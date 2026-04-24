@@ -1897,6 +1897,244 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_human_report_marks_exact_order_and_replay_source_overlap_as_non_closing(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["beta.md", "epsilon.md"],
+                "replay_order": ["beta.md", "epsilon.md"],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": 4,
+                "expansion_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "expansion_signature": {
+                    "run_label": "run-2",
+                    "expansion_signature_first_divergence": "#2: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                },
+                "typed_plan_signature": {},
+                "query_document_signature": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                    "maintained_value_preview": "vec: definition of retrieval and its significance",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {
+                "order": ["run-1"],
+                "expansion_signature": None,
+                "typed_plan_signature": None,
+                "query_document_source": ["run-1"],
+                "query_document_signature": None,
+            },
+            "cache_reset": {
+                "split": {"typed_plan_rows": []},
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {},
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_expansion_signature_matches_any_maintained_run": False,
+                "split_typed_plan_signature_matches_any_maintained_run": False,
+                "split_query_document_source_matches_any_maintained_run": True,
+                "split_query_document_source_exact_match_labels": ["run-1"],
+                "split_query_document_source_exact_family_id": "query-document-source-family-1",
+                "split_query_document_signature_matches_any_maintained_run": False,
+                "split_query_document_second_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+                "typed_plan_non_hyde_query": {"families": []},
+                "typed_plan_first_non_hyde_query": {"families": []},
+                "query_document_signature": {"families": []},
+                "query_document_second_query": {"families": []},
+                "query_document_source": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "family note: even though the split bundle final qmd order already matches maintained run-1 and replay provenance already matches maintained replay-source family query-document-source-family-1 [run-1], the expansion signature is still its own family and replay-query text is still its own family, so exact order/provenance overlap is non-closing evidence on this comparison.",
+            rendered,
+        )
+
+    def test_render_human_report_surfaces_branch_selector_family_conflicts(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["beta.md", "epsilon.md"],
+                "replay_order": ["beta.md", "epsilon.md"],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": 4,
+                "expansion_signature": ["lex: definition of retrieval"],
+                "revealed_typed_query": [],
+                "typed_plan_rows": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "query_document_signature": {"run_label": "run-2", "first_divergence": "#2: ..."},
+                "typed_plan_signature": {"run_label": "run-2", "typed_plan_signature_first_divergence": "#2: ..."},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {"typed_plan_rows": []},
+                "maintained_runs": [],
+                "best_matches": {
+                    "reset_order": {"run_label": "run-3", "first_divergence": "none"},
+                    "reset_typed_plan_signature": {"run_label": "run-3", "first_divergence": "#1: ..."},
+                },
+                "maintained_family_summary": {
+                    "reset_order": {
+                        "families": [
+                            {
+                                "family_id": "reset-order-family-1",
+                                "run_labels": ["run-3"],
+                                "value_preview": "epsilon.md, beta.md",
+                            }
+                        ],
+                        "run_to_family_id": {"run-3": "reset-order-family-1"},
+                    },
+                    "reset_typed_plan_signature": {
+                        "families": [
+                            {
+                                "family_id": "reset-typed-plan-family-1",
+                                "run_labels": ["run-3"],
+                                "value_preview": "lex: retrieval | vec: retrieval importance",
+                            }
+                        ],
+                        "run_to_family_id": {"run-3": "reset-typed-plan-family-1"},
+                    },
+                },
+                "family_summary": {},
+            },
+            "family_summary": {
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {
+                    "families": [
+                        {
+                            "family_id": "order-family-1",
+                            "run_labels": ["run-1"],
+                            "value_preview": "beta.md, epsilon.md",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "order-family-1"},
+                },
+                "query_document_signature": {
+                    "families": [
+                        {
+                            "family_id": "replay-query-family-1",
+                            "run_labels": ["run-2"],
+                            "value_preview": "lex: retrieval | vec: retrieval importance",
+                        }
+                    ],
+                    "run_to_family_id": {"run-2": "replay-query-family-1"},
+                },
+                "typed_plan_signature": {
+                    "families": [
+                        {
+                            "family_id": "typed-plan-family-1",
+                            "run_labels": ["run-2"],
+                            "value_preview": "lex: retrieval | vec: retrieval importance",
+                        }
+                    ],
+                    "run_to_family_id": {"run-2": "typed-plan-family-1"},
+                },
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("best cache-reset order match: run-3 (none)", rendered)
+        self.assertIn("best cache-reset typed-plan-signature match: run-3 (#1: ...)", rendered)
+        self.assertIn(
+            "branch-selector note: the split bundle's best maintained matches still fan out across conflicting default/replay/reset families — default-order=order-family-1 [run-1]; replay-query=replay-query-family-1 [run-2]; default-typed-plan=typed-plan-family-1 [run-2]; cache-reset-order=reset-order-family-1 [run-3]; cache-reset-typed-plan=reset-typed-plan-family-1 [run-3] — so the active seam is still family selection across those paths rather than one coherent maintained branch.",
+            rendered,
+        )
+
     def test_render_human_report_surfaces_revealed_typed_query_matches(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",
@@ -3979,6 +4217,7 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "mode": "default",
                                 "normalized_files": ["beta.md", "epsilon.md"],
                                 "query_count": 4,
+                                "query_document_signature": ["query one", "query two"],
                                 "runtime_env": {"STDIN_CONTEXT": "pipe"},
                                 "qmd_env": {
                                     "shared_models_env": "/home/test/.cache/qmd/models",
@@ -3997,6 +4236,7 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "mode": "default",
                                 "normalized_files": ["alpha.md", "beta.md"],
                                 "query_count": 2,
+                                "query_document_signature": ["query alpha", "query beta"],
                                 "runtime_env": {"STDIN_CONTEXT": "null"},
                                 "command_binary": {
                                     "program": "qmd",
@@ -4013,6 +4253,7 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "mode": "default",
                                 "normalized_files": ["alpha.md", "beta.md"],
                                 "query_count": 2,
+                                "query_document_signature": ["query alpha", "query beta"],
                                 "runtime_env": {"STDIN_CONTEXT": "null"},
                                 "command_argv_raw": [
                                     "env",
@@ -4046,6 +4287,7 @@ class RenderHumanReportTests(unittest.TestCase):
             runs[0]["semantic_command_context"]["qmd_env"]["shared_models_env"],
             "/home/test/.cache/qmd/models",
         )
+        self.assertEqual(runs[0]["query_document_signature"], ["query one", "query two"])
         self.assertEqual(
             runs[0]["semantic_command_context"]["command_binary"]["qmd_expand_contract"]["sha256"],
             "llm-js-shared",
@@ -4069,6 +4311,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "run_label": "qmd-default",
                     "order": ["beta.md", "epsilon.md"],
                     "query_count": 4,
+                    "query_document_signature": ["query one", "query two"],
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "file", "STDERR_CONTEXT": "file"},
                         "invocation_wrapper": {"kind": "run_qmd_isolated"},
@@ -4084,6 +4327,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "run_label": "qmd-null-stdin",
                     "order": ["alpha.md", "beta.md"],
                     "query_count": 2,
+                    "query_document_signature": ["query alpha", "query beta"],
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "null", "STDOUT_CONTEXT": "file", "STDERR_CONTEXT": "file"},
                         "invocation_wrapper": {"kind": "run_qmd_isolated"},
@@ -4099,6 +4343,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "run_label": "qmd-null-stdin-pipe",
                     "order": ["alpha.md", "beta.md"],
                     "query_count": 2,
+                    "query_document_signature": ["query alpha", "query beta"],
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "null", "STDOUT_CONTEXT": "pipe", "STDERR_CONTEXT": "pipe"},
                         "invocation_wrapper": {"kind": "env"},
@@ -4119,20 +4364,72 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertTrue(
             summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["order"]["exact_one_to_one"]
         )
+        self.assertEqual(
+            summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["order"]["relation"],
+            "exact-one-to-one",
+        )
         self.assertFalse(
             summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["order"]["exact_one_to_one"]
+        )
+        self.assertEqual(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["order"]["relation"],
+            "mixed-source+split-target",
+        )
+        self.assertEqual(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["order"]["mixed_source_family_ids"],
+            ["maintained-control-focus-invocation-wrapper-kind-1"],
+        )
+        self.assertEqual(
+            len(summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["order"]["split_target_family_ids"]),
+            1,
         )
         self.assertTrue(
             summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
         )
+        self.assertTrue(
+            summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["query_document_signature"]["exact_one_to_one"]
+        )
+        self.assertTrue(
+            summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["query_document_second_query"]["exact_one_to_one"]
+        )
         self.assertFalse(
             summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
+        )
+        self.assertEqual(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_count"]["relation"],
+            "mixed-source+split-target",
+        )
+        self.assertFalse(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_document_signature"]["exact_one_to_one"]
+        )
+        self.assertEqual(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_document_signature"]["relation"],
+            "mixed-source+split-target",
+        )
+        self.assertEqual(
+            len(summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_document_signature"]["split_target_family_ids"]),
+            1,
+        )
+        self.assertFalse(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_document_second_query"]["exact_one_to_one"]
+        )
+        self.assertEqual(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_document_second_query"]["relation"],
+            "mixed-source+split-target",
         )
         self.assertFalse(
             summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["order"]["exact_one_to_one"]
         )
+        self.assertEqual(
+            summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["order"]["relation"],
+            "mixed-source+split-target",
+        )
         self.assertFalse(
             summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
+        )
+        self.assertEqual(
+            summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["query_document_signature"]["relation"],
+            "mixed-source+split-target",
         )
         self.assertTrue(
             summary_by_path["command_binary.qmd_expand_contract.sha256"]["all_controls_share_same_value"]
@@ -4145,6 +4442,29 @@ class RenderHumanReportTests(unittest.TestCase):
             summary_by_path["command_binary.qmd_expand_contract.sampling.explicit_seed"]["all_controls_share_same_value"]
         )
 
+    def test_render_family_alignment_status_reports_details(self) -> None:
+        self.assertEqual(MODULE.render_family_alignment_status({"exact_one_to_one": True}), "yes")
+        self.assertEqual(
+            MODULE.render_family_alignment_status(
+                {
+                    "exact_one_to_one": False,
+                    "mixed_source_family_ids": ["family-1"],
+                    "split_target_family_ids": ["target-2"],
+                }
+            ),
+            "no[mixed-source=family-1; split-target=target-2]",
+        )
+        self.assertEqual(
+            MODULE.render_family_alignment_status(
+                {
+                    "exact_one_to_one": False,
+                    "source_families_are_pure": True,
+                    "target_families_stay_distinct": False,
+                }
+            ),
+            "no[split-target]",
+        )
+
     def test_render_maintained_default_control_focus_paths(self) -> None:
         rendered = MODULE.render_maintained_default_control_focus_paths(
             [
@@ -4154,6 +4474,8 @@ class RenderHumanReportTests(unittest.TestCase):
                     "control_family_alignment": {
                         "order": {"exact_one_to_one": True},
                         "query_count": {"exact_one_to_one": True},
+                        "query_document_signature": {"exact_one_to_one": True},
+                        "query_document_second_query": {"exact_one_to_one": True},
                     },
                     "families": [
                         {
@@ -4162,6 +4484,8 @@ class RenderHumanReportTests(unittest.TestCase):
                             "value_preview": "pipe",
                             "order_family_ids": ["maintained-control-order-family-1"],
                             "query_count_family_ids": ["maintained-control-query-count-family-1"],
+                            "query_document_signature_family_ids": ["maintained-control-replay-query-family-1"],
+                            "query_document_second_query_family_ids": ["maintained-control-replay-query-second-query-family-1"],
                         },
                         {
                             "family_id": "maintained-control-focus-runtime-env-stdin-context-2",
@@ -4169,14 +4493,44 @@ class RenderHumanReportTests(unittest.TestCase):
                             "value_preview": "null",
                             "order_family_ids": ["maintained-control-order-family-2"],
                             "query_count_family_ids": ["maintained-control-query-count-family-2"],
+                            "query_document_signature_family_ids": ["maintained-control-replay-query-family-2"],
+                            "query_document_second_query_family_ids": ["maintained-control-replay-query-second-query-family-2"],
                         },
                     ],
-                }
+                },
+                {
+                    "path": "runtime_env.STDOUT_CONTEXT",
+                    "all_controls_share_same_value": False,
+                    "control_family_alignment": {
+                        "order": {
+                            "exact_one_to_one": False,
+                            "mixed_source_family_ids": ["maintained-control-focus-runtime-env-stdout-context-1"],
+                            "split_target_family_ids": ["maintained-control-order-family-2"],
+                        },
+                        "query_count": {
+                            "exact_one_to_one": False,
+                            "mixed_source_family_ids": ["maintained-control-focus-runtime-env-stdout-context-1"],
+                        },
+                        "query_document_signature": {
+                            "exact_one_to_one": False,
+                            "split_target_family_ids": ["maintained-control-replay-query-family-2"],
+                        },
+                        "query_document_second_query": {
+                            "exact_one_to_one": False,
+                            "split_target_family_ids": ["maintained-control-replay-query-second-query-family-2"],
+                        },
+                    },
+                    "families": [],
+                },
             ]
         )
 
         self.assertIn(
-            "runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2]",
+            "runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes, replay-query=yes, replay-query-#2=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [final-order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1; replay-query=maintained-control-replay-query-family-1; replay-query-#2=maintained-control-replay-query-second-query-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [final-order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2; replay-query=maintained-control-replay-query-family-2; replay-query-#2=maintained-control-replay-query-second-query-family-2]",
+            rendered,
+        )
+        self.assertIn(
+            "runtime_env.STDOUT_CONTEXT=maintained-control-partitioning; alignment=final-order=no[mixed-source=maintained-control-focus-runtime-env-stdout-context-1; split-target=maintained-control-order-family-2], query-count=no[mixed-source=maintained-control-focus-runtime-env-stdout-context-1], replay-query=no[split-target=maintained-control-replay-query-family-2], replay-query-#2=no[split-target=maintained-control-replay-query-second-query-family-2]; families=<none>",
             rendered,
         )
 
@@ -4283,6 +4637,8 @@ class RenderHumanReportTests(unittest.TestCase):
                         "control_family_alignment": {
                             "order": {"exact_one_to_one": True},
                             "query_count": {"exact_one_to_one": True},
+                            "query_document_signature": {"exact_one_to_one": True},
+                            "query_document_second_query": {"exact_one_to_one": True},
                         },
                         "families": [
                             {
@@ -4291,6 +4647,8 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "value_preview": "pipe",
                                 "order_family_ids": ["maintained-control-order-family-1"],
                                 "query_count_family_ids": ["maintained-control-query-count-family-1"],
+                                "query_document_signature_family_ids": ["maintained-control-replay-query-family-1"],
+                                "query_document_second_query_family_ids": ["maintained-control-replay-query-second-query-family-1"],
                             },
                             {
                                 "family_id": "maintained-control-focus-runtime-env-stdin-context-2",
@@ -4298,6 +4656,8 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "value_preview": "null",
                                 "order_family_ids": ["maintained-control-order-family-2"],
                                 "query_count_family_ids": ["maintained-control-query-count-family-2"],
+                                "query_document_signature_family_ids": ["maintained-control-replay-query-family-2"],
+                                "query_document_second_query_family_ids": ["maintained-control-replay-query-second-query-family-2"],
                             },
                         ],
                     }
@@ -4317,7 +4677,7 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "maintained default-control semantic qmd command-context focus paths: runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2]",
+            "maintained default-control semantic qmd command-context focus paths: runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes, replay-query=yes, replay-query-#2=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [final-order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1; replay-query=maintained-control-replay-query-family-1; replay-query-#2=maintained-control-replay-query-second-query-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [final-order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2; replay-query=maintained-control-replay-query-family-2; replay-query-#2=maintained-control-replay-query-second-query-family-2]",
             rendered,
         )
 

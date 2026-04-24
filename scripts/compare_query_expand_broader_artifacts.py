@@ -1702,6 +1702,13 @@ def summarize_split_value_against_maintained_families(
     }
 
 
+MAINTAINED_FAMILY_ALIGNMENT_TARGETS: tuple[tuple[str, str], ...] = (
+    ("order", "final-order"),
+    ("expansion_signature", "expansion-signature"),
+    ("typed_plan_signature", "typed-plan-signature"),
+)
+
+
 MAINTAINED_DEFAULT_CONTROL_TOOLS = (
     "qmd-default",
     "qmd-null-stdin",
@@ -1822,6 +1829,22 @@ def preview_scalar_value(value: Any) -> str:
     return preview_text(str(value)) or "<none>"
 
 
+def preview_llm_cache_preserved_input_inventory(value: Any) -> str:
+    if not isinstance(value, dict):
+        return "<none>"
+
+    columns = [str(item) for item in (value.get("columns") or []) if str(item)]
+    parts = [
+        f"rows={value.get('row_count', 0)}",
+        f"digests={value.get('digest_count', 0)}",
+        "columns=" + (",".join(columns) if columns else "<none>"),
+    ]
+    signature = str(value.get("signature") or "")
+    if signature:
+        parts.append(f"signature={signature[:12]}")
+    return "; ".join(parts)
+
+
 def first_non_assignment_program(argv: list[Any] | None) -> str | None:
     if not isinstance(argv, list):
         return None
@@ -1903,12 +1926,21 @@ def load_maintained_default_control_runs(report_dir: pathlib.Path) -> list[dict[
                 "tool": str(tool),
                 "order": [str(value) for value in (record.get("normalized_files") or [])],
                 "query_count": record.get("query_count"),
+                "query_document_signature": query_document_signature_from_run(record),
                 "semantic_command_context": semantic_command_context,
             }
         )
 
     control_runs.sort(key=lambda run: (tool_rank.get(str(run.get("tool")), len(tool_rank)), str(run.get("tool") or "")))
     return control_runs
+
+
+MAINTAINED_DEFAULT_CONTROL_TARGET_FAMILIES: tuple[tuple[str, str], ...] = (
+    ("order", "final-order"),
+    ("query_count", "query-count"),
+    ("query_document_signature", "replay-query"),
+    ("query_document_second_query", "replay-query-#2"),
+)
 
 
 def annotate_value_families_with_target_families(
@@ -1932,6 +1964,56 @@ def annotate_value_families_with_target_families(
     return annotated_families
 
 
+def summarize_split_value_with_target_families(
+    split_value: Any,
+    maintained_runs: list[dict[str, Any]],
+    *,
+    family_prefix: str,
+    value_getter,
+    preview_getter,
+    target_families: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    summary = summarize_split_value_against_maintained_families(
+        split_value,
+        maintained_runs,
+        family_prefix=family_prefix,
+        value_getter=value_getter,
+        preview_getter=preview_getter,
+    )
+    maintained_summary = summary.get("maintained_families") or {}
+    annotated_families = annotate_value_families_with_target_families(
+        (maintained_summary.get("families") or []),
+        target_families=target_families,
+    )
+    annotated_families_by_id = {
+        str(family.get("family_id") or "<none>"): family for family in annotated_families
+    }
+    exact_family_id = str(summary.get("exact_family_id") or "")
+    exact_family = annotated_families_by_id.get(exact_family_id) if exact_family_id else None
+
+    return {
+        **summary,
+        "maintained_families": {
+            "families": annotated_families,
+            "families_by_id": annotated_families_by_id,
+            "run_to_family_id": maintained_summary.get("run_to_family_id") or {},
+        },
+        "maintained_family_alignment": {
+            family_name: summarize_family_alignment(
+                annotated_families,
+                target_family_ids_key=f"{family_name}_family_ids",
+                target_families=target_summary.get("families") or [],
+            )
+            for family_name, target_summary in target_families.items()
+        },
+        "all_maintained_share_same_value": len(annotated_families) <= 1,
+        "exact_target_family_ids": {
+            family_name: (exact_family or {}).get(f"{family_name}_family_ids") or None
+            for family_name in target_families
+        },
+    }
+
+
 def summarize_maintained_default_control_focus_paths(
     control_runs: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
@@ -1949,6 +2031,18 @@ def summarize_maintained_default_control_focus_paths(
             control_runs,
             family_prefix="maintained-control-query-count-family",
             value_getter=lambda run: run.get("query_count"),
+            preview_getter=preview_scalar_value,
+        ),
+        "query_document_signature": summarize_value_families(
+            control_runs,
+            family_prefix="maintained-control-replay-query-family",
+            value_getter=query_document_signature_from_run,
+            preview_getter=preview_sequence_value,
+        ),
+        "query_document_second_query": summarize_value_families(
+            control_runs,
+            family_prefix="maintained-control-replay-query-second-query-family",
+            value_getter=query_document_second_query_from_run,
             preview_getter=preview_scalar_value,
         ),
     }
@@ -1986,6 +2080,79 @@ def summarize_maintained_default_control_focus_paths(
         )
 
     return focus_summaries
+
+
+def family_record_for_run(
+    family_summary: dict[str, Any] | None,
+    run_label: str | None,
+) -> dict[str, Any] | None:
+    if not isinstance(family_summary, dict) or not run_label:
+        return None
+
+    families = family_summary.get("families") or []
+    run_to_family_id = family_summary.get("run_to_family_id") or {}
+    family_id = run_to_family_id.get(run_label)
+    if family_id is not None:
+        family_id = str(family_id)
+        for family in families:
+            if str(family.get("family_id") or "") == family_id:
+                return family if isinstance(family, dict) else None
+
+    for family in families:
+        if not isinstance(family, dict):
+            continue
+        if run_label in {str(value) for value in (family.get("run_labels") or [])}:
+            return family
+
+    return None
+
+
+def summarize_branch_selector_best_matches(report: dict[str, Any]) -> dict[str, Any]:
+    best_matches = report.get("best_matches") or {}
+    maintained_family_summary = report.get("maintained_family_summary") or {}
+    cache_reset = report.get("cache_reset") or {}
+    cache_reset_best_matches = cache_reset.get("best_matches") or {}
+    cache_reset_family_summary = cache_reset.get("maintained_family_summary") or {}
+
+    entries: list[dict[str, Any]] = []
+    family_keys_seen: set[tuple[str, ...]] = set()
+
+    surfaces = (
+        ("default-order", best_matches.get("order") or {}, maintained_family_summary.get("order") or {}),
+        ("replay-query", best_matches.get("query_document_signature") or {}, maintained_family_summary.get("query_document_signature") or {}),
+        ("default-typed-plan", best_matches.get("typed_plan_signature") or {}, maintained_family_summary.get("typed_plan_signature") or {}),
+        ("cache-reset-order", cache_reset_best_matches.get("reset_order") or {}, cache_reset_family_summary.get("reset_order") or {}),
+        ("cache-reset-typed-plan", cache_reset_best_matches.get("reset_typed_plan_signature") or {}, cache_reset_family_summary.get("reset_typed_plan_signature") or {}),
+    )
+
+    for surface, best_match, family_summary in surfaces:
+        if not isinstance(best_match, dict):
+            continue
+        run_label = str(best_match.get("run_label") or "").strip()
+        if not run_label:
+            continue
+        family_record = family_record_for_run(family_summary, run_label) or {}
+        family_id = family_record.get("family_id")
+        family_run_labels = sorted(str(value) for value in (family_record.get("run_labels") or []) if value is not None)
+        if not family_run_labels:
+            family_run_labels = [run_label]
+        family_key = tuple(family_run_labels)
+        family_keys_seen.add(family_key)
+        entries.append(
+            {
+                "surface": surface,
+                "run_label": run_label,
+                "family_id": str(family_id) if family_id is not None else None,
+                "family_run_labels": family_run_labels,
+                "family_value_preview": family_record.get("value_preview"),
+            }
+        )
+
+    return {
+        "entries": entries,
+        "unique_family_count": len(family_keys_seen),
+        "has_conflicting_families": len(family_keys_seen) > 1,
+    }
 
 
 def summarize_split_sequence_against_maintained_runs(
@@ -2105,20 +2272,67 @@ def summarize_family_alignment(
         for target_family_id in target_family_ids
         if target_family_id not in target_to_source_families
     ]
+    exact_one_to_one = (
+        source_families_are_pure
+        and target_families_stay_distinct
+        and len(target_to_source_families) == len(target_family_ids)
+        and len(diff_path_families) == len(target_family_ids)
+    )
+
+    relation = "exact-one-to-one"
+    if not exact_one_to_one:
+        relation_parts = []
+        if not source_families_are_pure:
+            relation_parts.append("mixed-source")
+        if not target_families_stay_distinct:
+            relation_parts.append("split-target")
+        if uncovered_target_family_ids:
+            relation_parts.append("uncovered-target")
+        relation = "+".join(relation_parts) or "non-exact"
 
     return {
         "vector_families_are_pure": source_families_are_pure,
+        "source_families_are_pure": source_families_are_pure,
         "target_families_stay_distinct": target_families_stay_distinct,
-        "exact_one_to_one": (
-            source_families_are_pure
-            and target_families_stay_distinct
-            and len(target_to_source_families) == len(target_family_ids)
-            and len(diff_path_families) == len(target_family_ids)
-        ),
+        "exact_one_to_one": exact_one_to_one,
+        "relation": relation,
+        "source_family_count": len(diff_path_families),
+        "target_family_count": len(target_family_ids),
+        "matched_target_family_count": len(target_to_source_families),
         "mixed_vector_family_ids": mixed_source_family_ids,
+        "mixed_source_family_ids": mixed_source_family_ids,
         "split_target_family_ids": split_target_family_ids,
         "uncovered_target_family_ids": uncovered_target_family_ids,
     }
+
+
+def render_family_alignment_status(alignment: dict[str, Any] | None) -> str:
+    alignment = alignment or {}
+    if alignment.get("exact_one_to_one"):
+        return "yes"
+
+    detail_parts = []
+    mixed_source_family_ids = [str(value) for value in (alignment.get("mixed_source_family_ids") or alignment.get("mixed_vector_family_ids") or [])]
+    split_target_family_ids = [str(value) for value in (alignment.get("split_target_family_ids") or [])]
+    uncovered_target_family_ids = [str(value) for value in (alignment.get("uncovered_target_family_ids") or [])]
+
+    if mixed_source_family_ids:
+        detail_parts.append("mixed-source=" + ",".join(mixed_source_family_ids))
+    elif alignment.get("source_families_are_pure") is False or alignment.get("vector_families_are_pure") is False:
+        detail_parts.append("mixed-source")
+
+    if split_target_family_ids:
+        detail_parts.append("split-target=" + ",".join(split_target_family_ids))
+    elif alignment.get("target_families_stay_distinct") is False:
+        detail_parts.append("split-target")
+
+    if uncovered_target_family_ids:
+        detail_parts.append("uncovered-target=" + ",".join(uncovered_target_family_ids))
+
+    if not detail_parts and alignment.get("relation") and alignment.get("relation") != "non-exact":
+        detail_parts.append(str(alignment.get("relation")))
+
+    return "no" + (f"[{'; '.join(detail_parts)}]" if detail_parts else "")
 
 
 def annotate_relation_family_with_maintained_families(
@@ -2498,6 +2712,9 @@ def summarize_run_against_split(run: MaintainedRun, split: SplitBundle) -> dict[
         "typed_plan_comparison": summarize_typed_plan_pair(
             run_typed_rows[0] if run_typed_rows else None,
             split_typed_rows[0] if split_typed_rows else None,
+        ),
+        "llm_cache_preserved_input_inventory": summarize_llm_cache_preserved_input_snapshot(
+            run.post_snapshot,
         ),
         "llm_cache_preserved_input_comparison": summarize_llm_cache_preserved_input_snapshot_pair(
             run.post_snapshot,
@@ -3916,6 +4133,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "split": split_cache_reset,
             "maintained_runs": maintained_cache_reset_runs,
             "best_matches": {
+                "reset_order": cache_reset_order_family.get("best_match"),
+                "reset_typed_plan_signature": cache_reset_typed_plan_family.get("best_match"),
                 "reset_typed_plan_non_hyde_query": cache_reset_typed_plan_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_first_non_hyde_query": cache_reset_typed_plan_first_non_hyde_query_best_match.get("best_match"),
                 "reset_typed_plan_second_non_hyde_query": cache_reset_typed_plan_second_non_hyde_query_best_match.get("best_match"),
@@ -4103,6 +4322,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "maintained_default_control_focus_paths": maintained_default_control_focus_paths,
         },
     }
+    report["branch_selector_summary"] = summarize_branch_selector_best_matches(report)
     return report
 
 
@@ -4167,7 +4387,7 @@ def append_relation_family_summary(
         lines.append(
             f"{alignment_label}: "
             + "; ".join(
-                f"{label}={'yes' if (alignment.get(key) or {}).get('exact_one_to_one') else 'no'}"
+                f"{label}={render_family_alignment_status(alignment.get(key))}"
                 for key, label in (
                     ("order", "final-order"),
                     ("expansion_signature", "expansion-signature"),
@@ -4211,12 +4431,22 @@ def render_maintained_default_control_focus_paths(focus_paths: list[dict[str, An
         alignment = entry.get("control_family_alignment") or {}
         families = entry.get("families") or []
         family_summary = "; ".join(
-            f"{family.get('family_id', '<none>')} [{', '.join(family.get('run_labels') or []) or '<none>'}]: {family.get('value_preview') or '<none>'} [order={', '.join(family.get('order_family_ids') or []) or '<none>'}; query-count={', '.join(family.get('query_count_family_ids') or []) or '<none>'}]"
+            f"{family.get('family_id', '<none>')} [{', '.join(family.get('run_labels') or []) or '<none>'}]: {family.get('value_preview') or '<none>'} ["
+            + "; ".join(
+                f"{alignment_label}={', '.join(family.get(f'{family_name}_family_ids') or []) or '<none>'}"
+                for family_name, alignment_label in MAINTAINED_DEFAULT_CONTROL_TARGET_FAMILIES
+            )
+            + "]"
             for family in families
         ) or "<none>"
         entries.append(
             f"{entry.get('path', '<none>')}={'same-value' if entry.get('all_controls_share_same_value') else 'maintained-control-partitioning'}; "
-            f"alignment=final-order={'yes' if (alignment.get('order') or {}).get('exact_one_to_one') else 'no'}, query-count={'yes' if (alignment.get('query_count') or {}).get('exact_one_to_one') else 'no'}; "
+            f"alignment="
+            + ", ".join(
+                f"{alignment_label}={render_family_alignment_status(alignment.get(family_name))}"
+                for family_name, alignment_label in MAINTAINED_DEFAULT_CONTROL_TARGET_FAMILIES
+            )
+            + "; "
             f"families={family_summary}"
         )
     return " || ".join(entries) or "<none>"
@@ -4533,6 +4763,16 @@ def render_human_report(report: dict[str, Any]) -> str:
         prefix = "cache-reset " if reset else ""
         subject = "replay-query" if replay_query else ("request" if request_side else "typed-plan")
         lines.append(f"{prefix}raw {subject} query-#{position} evidence: {evidence}")
+
+    def render_surface_list(items: list[str]) -> str:
+        items = [str(item) for item in items if str(item)]
+        if not items:
+            return "<none>"
+        if len(items) == 1:
+            return items[0]
+        if len(items) == 2:
+            return f"{items[0]} and {items[1]}"
+        return ", ".join(items[:-1]) + f", and {items[-1]}"
 
     split = report["split"]
     lines = [
@@ -5216,6 +5456,9 @@ def render_human_report(report: dict[str, Any]) -> str:
     fourth_non_hyde_typed_plan = best.get("typed_plan_fourth_non_hyde_query") or {}
     hyde_typed_plan = best.get("typed_plan_hyde_text") or {}
     reset_best = (report.get("cache_reset") or {}).get("best_matches") or {}
+    branch_selector_summary = report.get("branch_selector_summary") or summarize_branch_selector_best_matches(report)
+    reset_order_best = reset_best.get("reset_order") or {}
+    reset_typed_plan_best = reset_best.get("reset_typed_plan_signature") or {}
     reset_typed_plan_non_hyde_best = reset_best.get("reset_typed_plan_non_hyde_query") or {}
     reset_typed_plan_first_non_hyde_best = reset_best.get("reset_typed_plan_first_non_hyde_query") or {}
     reset_typed_plan_second_non_hyde_best = reset_best.get("reset_typed_plan_second_non_hyde_query") or {}
@@ -5333,6 +5576,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     lines.append(
         f"best replay-query fourth-query match: {query_document_fourth_query.get('run_label', '<none>')} ({query_document_fourth_query.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best cache-reset order match: {reset_order_best.get('run_label', '<none>')} ({reset_order_best.get('first_divergence', '<none>')})"
+    )
+    lines.append(
+        f"best cache-reset typed-plan-signature match: {reset_typed_plan_best.get('run_label', '<none>')} ({reset_typed_plan_best.get('first_divergence', '<none>')})"
     )
     lines.append(
         f"best cache-reset revealed typed-query match: {reset_revealed_typed_query_best.get('run_label', '<none>')} ({reset_revealed_typed_query_best.get('first_divergence', '<none>')})"
@@ -5576,6 +5825,32 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "family note: the split bundle final qmd order is currently its own family, not an exact match for any maintained run."
         )
+    matched_non_closing_surfaces: list[str] = []
+    residual_non_closing_surfaces: list[str] = []
+    if family.get("split_order_matches_any_maintained_run"):
+        order_match_label = str((best.get("order") or {}).get("run_label") or "<none>")
+        matched_non_closing_surfaces.append(
+            f"the split bundle final qmd order already matches maintained {order_match_label}"
+        )
+    if family.get("split_query_document_source_matches_any_maintained_run"):
+        replay_source_family_id = str(family.get("split_query_document_source_exact_family_id") or "<none>")
+        replay_source_labels = ", ".join(family.get("split_query_document_source_exact_match_labels") or []) or "<none>"
+        matched_non_closing_surfaces.append(
+            "replay provenance already matches maintained replay-source family "
+            f"{replay_source_family_id} [{replay_source_labels}]"
+        )
+    if not family.get("split_expansion_signature_matches_any_maintained_run"):
+        residual_non_closing_surfaces.append("the expansion signature is still its own family")
+    if not family.get("split_query_document_signature_matches_any_maintained_run"):
+        residual_non_closing_surfaces.append("replay-query text is still its own family")
+    if matched_non_closing_surfaces and residual_non_closing_surfaces:
+        lines.append(
+            "family note: even though "
+            + render_surface_list(matched_non_closing_surfaces)
+            + ", "
+            + render_surface_list(residual_non_closing_surfaces)
+            + ", so exact order/provenance overlap is non-closing evidence on this comparison."
+        )
     if not family.get("split_expansion_signature_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
@@ -5734,6 +6009,17 @@ def render_human_report(report: dict[str, Any]) -> str:
             + render_maintained_default_control_focus_paths(maintained_default_control_focus_paths)
         )
 
+    branch_entries = branch_selector_summary.get("entries") or []
+    if branch_selector_summary.get("has_conflicting_families") and branch_entries:
+        lines.append(
+            "branch-selector note: the split bundle's best maintained matches still fan out across conflicting default/replay/reset families — "
+            + "; ".join(
+                f"{entry.get('surface', '<none>')}={entry.get('family_id') or '<none>'} [{', '.join(entry.get('family_run_labels') or []) or entry.get('run_label') or '<none>'}]"
+                for entry in branch_entries
+            )
+            + " — so the active seam is still family selection across those paths rather than one coherent maintained branch."
+        )
+
     if order and signature and order.get("run_label") != signature.get("run_label"):
         lines.append(
             "cross-family note: the split bundle aligns with one maintained family on final order and a different family on expansion signature."
@@ -5746,22 +6032,333 @@ def render_human_report(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def split_bundle_label_from_report(report: dict[str, Any]) -> str:
+    value = str(report.get("split_bundle_dir") or "<none>")
+    name = pathlib.Path(value).name
+    return name or value
+
+
+def branch_selector_entry_for_surface(report: dict[str, Any], surface: str) -> dict[str, Any] | None:
+    for entry in report.get("branch_selector_summary", {}).get("entries") or []:
+        if entry.get("surface") == surface:
+            return entry
+    return None
+
+
+def summarize_split_bundle_surface_state(
+    *,
+    state_id: str,
+    state_label: str,
+    kind: str,
+    run_label: str | None = None,
+    family_id: str | None = None,
+    first_divergence: str | None = None,
+    split_value_preview: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "state_id": state_id,
+        "state_label": state_label,
+        "kind": kind,
+        "run_label": run_label,
+        "family_id": family_id,
+        "first_divergence": first_divergence,
+        "split_value_preview": split_value_preview,
+    }
+
+
+def exact_surface_state(*, family_id: str, split_value_preview: str | None = None) -> dict[str, Any]:
+    label = f"exact {family_id}"
+    if split_value_preview:
+        label += f" :: {split_value_preview}"
+    return summarize_split_bundle_surface_state(
+        state_id=f"exact:{family_id}:{split_value_preview or '<none>'}",
+        state_label=label,
+        kind="exact",
+        family_id=family_id,
+        split_value_preview=split_value_preview,
+    )
+
+
+def best_surface_state(
+    *,
+    run_label: str | None,
+    first_divergence: str | None,
+    split_value_preview: str | None = None,
+) -> dict[str, Any]:
+    label = f"best {run_label or '<none>'} ({first_divergence or '<none>'})"
+    if split_value_preview:
+        label += f" :: {split_value_preview}"
+    return summarize_split_bundle_surface_state(
+        state_id=(
+            f"best:{run_label or '<none>'}:{first_divergence or '<none>'}:{split_value_preview or '<none>'}"
+        ),
+        state_label=label,
+        kind="best",
+        run_label=run_label,
+        first_divergence=first_divergence,
+        split_value_preview=split_value_preview,
+    )
+
+
+def missing_surface_state() -> dict[str, Any]:
+    return summarize_split_bundle_surface_state(
+        state_id="missing",
+        state_label="missing",
+        kind="missing",
+    )
+
+
+def split_bundle_surface_state(report: dict[str, Any], surface_key: str) -> dict[str, Any]:
+    family = report.get("family_summary") or {}
+    cache_reset_family = (report.get("cache_reset") or {}).get("family_summary") or {}
+    best_matches = report.get("best_matches") or {}
+    cache_reset_best_matches = (report.get("cache_reset") or {}).get("best_matches") or {}
+    split = report.get("split") or {}
+
+    if surface_key == "default_order":
+        best = best_matches.get("order") or {}
+        entry = branch_selector_entry_for_surface(report, "default-order") or {}
+        split_value_preview = ", ".join(str(value) for value in (split.get("order") or [])) or None
+        if best.get("order_first_divergence") == "none" and entry.get("family_id"):
+            return exact_surface_state(
+                family_id=str(entry.get("family_id")),
+                split_value_preview=split_value_preview,
+            )
+        if best:
+            return best_surface_state(
+                run_label=str(best.get("run_label") or "<none>"),
+                first_divergence=str(best.get("order_first_divergence") or "<none>"),
+                split_value_preview=split_value_preview,
+            )
+        return missing_surface_state()
+
+    if surface_key == "query_document_source":
+        exact_family_id = family.get("split_query_document_source_exact_family_id")
+        split_value_preview = str(split.get("query_document_source") or "<none>")
+        if exact_family_id:
+            return exact_surface_state(family_id=str(exact_family_id), split_value_preview=split_value_preview)
+        return best_surface_state(
+            run_label=None,
+            first_divergence=None,
+            split_value_preview=split_value_preview,
+        )
+
+    if surface_key == "query_document_second_query":
+        exact_family_id = family.get("split_query_document_second_query_exact_family_id")
+        best = best_matches.get("query_document_second_query") or {}
+        if exact_family_id:
+            return exact_surface_state(
+                family_id=str(exact_family_id),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        if best:
+            return best_surface_state(
+                run_label=str(best.get("run_label") or "<none>"),
+                first_divergence=str(best.get("first_divergence") or "<none>"),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        return missing_surface_state()
+
+    if surface_key == "revealed_second_typed_query":
+        exact_family_id = family.get("split_revealed_second_typed_query_exact_family_id")
+        best = best_matches.get("revealed_second_typed_query") or {}
+        if exact_family_id:
+            return exact_surface_state(
+                family_id=str(exact_family_id),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        if best:
+            return best_surface_state(
+                run_label=str(best.get("run_label") or "<none>"),
+                first_divergence=str(best.get("first_divergence") or "<none>"),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        return missing_surface_state()
+
+    if surface_key == "typed_plan_second_non_hyde_query":
+        exact_family_id = family.get("split_typed_plan_second_non_hyde_query_exact_family_id")
+        best = best_matches.get("typed_plan_second_non_hyde_query") or {}
+        if exact_family_id:
+            return exact_surface_state(
+                family_id=str(exact_family_id),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        if best:
+            return best_surface_state(
+                run_label=str(best.get("run_label") or "<none>"),
+                first_divergence=str(best.get("first_divergence") or "<none>"),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        return missing_surface_state()
+
+    if surface_key == "reset_order":
+        exact_family_id = cache_reset_family.get("split_reset_order_exact_family_id")
+        best = cache_reset_best_matches.get("reset_order") or {}
+        split_reset = (report.get("cache_reset") or {}).get("split") or {}
+        split_value_preview = ", ".join(str(value) for value in (split_reset.get("reset_order") or [])) or None
+        if exact_family_id:
+            return exact_surface_state(
+                family_id=str(exact_family_id),
+                split_value_preview=split_value_preview,
+            )
+        if best:
+            return best_surface_state(
+                run_label=str(best.get("run_label") or "<none>"),
+                first_divergence=str(best.get("first_divergence") or "<none>"),
+                split_value_preview=split_value_preview,
+            )
+        return missing_surface_state()
+
+    if surface_key == "reset_typed_plan_second_non_hyde_query":
+        exact_family_id = cache_reset_family.get("split_reset_typed_plan_second_non_hyde_query_exact_family_id")
+        best = cache_reset_best_matches.get("reset_typed_plan_second_non_hyde_query") or {}
+        if exact_family_id:
+            return exact_surface_state(
+                family_id=str(exact_family_id),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        if best:
+            return best_surface_state(
+                run_label=str(best.get("run_label") or "<none>"),
+                first_divergence=str(best.get("first_divergence") or "<none>"),
+                split_value_preview=str(best.get("split_value_preview") or "<none>"),
+            )
+        return missing_surface_state()
+
+    raise KeyError(f"unknown split bundle summary surface: {surface_key}")
+
+
+def summarize_split_bundle_surface_reports(
+    reports: list[dict[str, Any]],
+    *,
+    surface_key: str,
+    label: str,
+) -> dict[str, Any]:
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        state = split_bundle_surface_state(report, surface_key)
+        state_id = str(state.get("state_id") or "missing")
+        if state_id not in grouped_states:
+            grouped_states[state_id] = {
+                **state,
+                "bundle_labels": [],
+            }
+            ordered_state_ids.append(state_id)
+        grouped_states[state_id]["bundle_labels"].append(bundle_label)
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    return {
+        "surface_key": surface_key,
+        "label": label,
+        "states": states,
+        "all_bundles_same_state": len(states) == 1,
+    }
+
+
+def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    surfaces = [
+        ("default_order", "default order"),
+        ("query_document_source", "query-document source"),
+        ("query_document_second_query", "request query #2"),
+        ("revealed_second_typed_query", "revealed query #2"),
+        ("typed_plan_second_non_hyde_query", "typed-plan query #2"),
+        ("reset_order", "cache-reset order"),
+        ("reset_typed_plan_second_non_hyde_query", "cache-reset typed-plan query #2"),
+    ]
+
+    surface_summaries = [
+        summarize_split_bundle_surface_reports(reports, surface_key=surface_key, label=label)
+        for surface_key, label in surfaces
+    ]
+
+    stable_surfaces = [summary["label"] for summary in surface_summaries if summary.get("all_bundles_same_state")]
+    varying_surfaces = [summary["label"] for summary in surface_summaries if not summary.get("all_bundles_same_state")]
+
+    shared_source = next(
+        (summary for summary in surface_summaries if summary.get("surface_key") == "query_document_source"),
+        None,
+    )
+    varying_query_two = [
+        summary.get("label")
+        for summary in surface_summaries
+        if summary.get("surface_key")
+        in {
+            "query_document_second_query",
+            "revealed_second_typed_query",
+            "typed_plan_second_non_hyde_query",
+        }
+        and not summary.get("all_bundles_same_state")
+    ]
+
+    notes: list[str] = []
+    if shared_source and shared_source.get("all_bundles_same_state") and varying_query_two:
+        notes.append(
+            "the same-path split bundles still share one replay/query-document source state, but they fan out again at default query #2 across request, revealed, and cached typed-plan surfaces"
+        )
+
+    return {
+        "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
+        "split_bundle_dirs": [str(report.get("split_bundle_dir") or "<none>") for report in reports],
+        "bundle_labels": [split_bundle_label_from_report(report) for report in reports],
+        "surface_summaries": surface_summaries,
+        "stable_surfaces": stable_surfaces,
+        "varying_surfaces": varying_surfaces,
+        "notes": notes,
+    }
+
+
+def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
+    lines = [
+        "same-path split bundle branch-selector summary",
+        f"maintained report: {summary.get('maintained_report_dir', '<none>')}",
+        f"split bundles: {', '.join(summary.get('bundle_labels') or ['<none>'])}",
+    ]
+
+    stable_surfaces = summary.get("stable_surfaces") or []
+    varying_surfaces = summary.get("varying_surfaces") or []
+    lines.append(f"stable surfaces: {', '.join(stable_surfaces) if stable_surfaces else '<none>'}")
+    lines.append(f"varying surfaces: {', '.join(varying_surfaces) if varying_surfaces else '<none>'}")
+
+    for surface in summary.get("surface_summaries") or []:
+        lines.append(f"{surface.get('label', '<none>')}:" )
+        for state in surface.get("states") or []:
+            lines.append(
+                f"- {state.get('state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}]"
+            )
+
+    for note in summary.get("notes") or []:
+        lines.append(f"selector note: {note}")
+
+    return "\n".join(lines)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Compare maintained broader-expand probe artifacts against a split-harness bundle.")
+    parser = argparse.ArgumentParser(description="Compare maintained broader-expand probe artifacts against one or more split-harness bundles.")
     parser.add_argument("maintained_report_dir", type=pathlib.Path)
-    parser.add_argument("split_bundle_dir", type=pathlib.Path)
+    parser.add_argument("split_bundle_dirs", nargs="+", type=pathlib.Path)
     parser.add_argument("--json", action="store_true", dest="json_output", help="emit JSON instead of the human summary")
     parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
     args = parser.parse_args()
 
-    report = build_report(args.maintained_report_dir, args.split_bundle_dir)
+    if len(args.split_bundle_dirs) == 1:
+        report = build_report(args.maintained_report_dir, args.split_bundle_dirs[0])
+        rendered = render_human_report(report)
+    else:
+        report = summarize_split_bundle_branch_selector_reports(
+            [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in args.split_bundle_dirs]
+        )
+        rendered = render_split_bundle_branch_selector_summary(report)
+
     if args.write_json:
         args.write_json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if args.json_output:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
-        print(render_human_report(report))
+        print(rendered)
     return 0
 
 
