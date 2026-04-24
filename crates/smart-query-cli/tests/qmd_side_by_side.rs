@@ -95,6 +95,8 @@ struct CommandCapture {
     stderr: String,
     raw_stdout: String,
     raw_stderr: String,
+    command_argv_raw: Vec<String>,
+    command_argv_effective: Vec<String>,
     command_argv: Vec<String>,
     command_binary: Option<Value>,
     invocation_cwd: String,
@@ -12033,6 +12035,10 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
     let raw_stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
 
+    let command_argv = std::iter::once(env!("CARGO_BIN_EXE_smart-query").to_owned())
+        .chain(args.iter().map(|arg| (*arg).to_owned()))
+        .collect::<Vec<_>>();
+
     Ok(CommandCapture {
         success: output.status.success(),
         exit_code: output.status.code().unwrap_or_default(),
@@ -12040,9 +12046,9 @@ fn run_smart_query_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, 
         stderr: raw_stderr.trim().to_owned(),
         raw_stdout,
         raw_stderr,
-        command_argv: std::iter::once(env!("CARGO_BIN_EXE_smart-query").to_owned())
-            .chain(args.iter().map(|arg| (*arg).to_owned()))
-            .collect(),
+        command_argv_raw: command_argv.clone(),
+        command_argv_effective: command_argv.clone(),
+        command_argv,
         command_binary: capture_command_binary_summary(env!("CARGO_BIN_EXE_smart-query")),
         invocation_cwd: cwd.display().to_string(),
         runtime_env: summarize_output_capture_runtime_env(),
@@ -12090,6 +12096,10 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
     let raw_stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
 
+    let command_argv = std::iter::once("qmd".to_owned())
+        .chain(args.iter().map(|arg| (*arg).to_owned()))
+        .collect::<Vec<_>>();
+
     Ok(CommandCapture {
         success: output.status.success(),
         exit_code: output.status.code().unwrap_or_default(),
@@ -12097,9 +12107,9 @@ fn run_qmd_capture(cwd: &Path, args: &[&str]) -> Result<CommandCapture, String> 
         stderr: raw_stderr.trim().to_owned(),
         raw_stdout,
         raw_stderr,
-        command_argv: std::iter::once("qmd".to_owned())
-            .chain(args.iter().map(|arg| (*arg).to_owned()))
-            .collect(),
+        command_argv_raw: command_argv.clone(),
+        command_argv_effective: command_argv.clone(),
+        command_argv,
         command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: cwd.display().to_string(),
         runtime_env: summarize_output_capture_runtime_env(),
@@ -14929,6 +14939,8 @@ fn write_command_capture_artifact(
         serde_json::to_string_pretty(&json!({
             "success": capture.success,
             "exit_code": capture.exit_code,
+            "command_argv_raw": capture.command_argv_raw,
+            "command_argv_effective": capture.command_argv_effective,
             "command_argv": capture.command_argv,
             "command_binary": capture.command_binary,
             "invocation_cwd": capture.invocation_cwd,
@@ -15021,6 +15033,10 @@ fn run_qmd_capture_harness(
     let raw_stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
 
+    let command_argv = std::iter::once("qmd".to_owned())
+        .chain(args.iter().map(|arg| (*arg).to_owned()))
+        .collect::<Vec<_>>();
+
     Ok(CommandCapture {
         success: output.status.success(),
         exit_code: output.status.code().unwrap_or_default(),
@@ -15028,9 +15044,9 @@ fn run_qmd_capture_harness(
         stderr: raw_stderr.trim().to_owned(),
         raw_stdout,
         raw_stderr,
-        command_argv: std::iter::once("qmd".to_owned())
-            .chain(args.iter().map(|arg| (*arg).to_owned()))
-            .collect(),
+        command_argv_raw: command_argv.clone(),
+        command_argv_effective: command_argv.clone(),
+        command_argv,
         command_binary: capture_command_binary_summary("qmd"),
         invocation_cwd: harness.path().display().to_string(),
         runtime_env: summarize_output_capture_runtime_env(),
@@ -15325,6 +15341,8 @@ fn revealed_typed_replay_query_filters_qmd_expand_steps() {
         raw_stdout: "[]\n".to_owned(),
         raw_stderr: "Structured search: 6 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n├─ vec: definition of retrieval and its importance\n├─ hyde: understanding retrieval\n├─ vec: definition of retrieval and its importance\n└─ intent: compare retrieval systems\n"
             .to_owned(),
+        command_argv_raw: vec!["qmd".to_owned(), "query".to_owned()],
+        command_argv_effective: vec!["qmd".to_owned(), "query".to_owned()],
         command_argv: vec!["qmd".to_owned(), "query".to_owned()],
         command_binary: None,
         invocation_cwd: "/tmp/test".to_owned(),
@@ -15352,6 +15370,8 @@ fn full_typed_replay_query_prefers_llm_cache_typed_plan_when_available() {
         raw_stdout: "[]\n".to_owned(),
         raw_stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
             .to_owned(),
+        command_argv_raw: vec!["qmd".to_owned(), "query".to_owned()],
+        command_argv_effective: vec!["qmd".to_owned(), "query".to_owned()],
         command_argv: vec!["qmd".to_owned(), "query".to_owned()],
         command_binary: None,
         invocation_cwd: "/tmp/test".to_owned(),
@@ -15405,6 +15425,8 @@ fn replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missin
         raw_stdout: "[]\n".to_owned(),
         raw_stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
             .to_owned(),
+        command_argv_raw: vec!["qmd".to_owned(), "query".to_owned()],
+        command_argv_effective: vec!["qmd".to_owned(), "query".to_owned()],
         command_argv: vec!["qmd".to_owned(), "query".to_owned()],
         command_binary: None,
         invocation_cwd: "/tmp/test".to_owned(),
@@ -15440,6 +15462,8 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
         stderr: "Structured search: 1 queries".to_owned(),
         raw_stdout: "[]\n".to_owned(),
         raw_stderr: "Structured search: 1 queries\n".to_owned(),
+        command_argv_raw: vec!["qmd".to_owned(), "query".to_owned(), "retrieval".to_owned()],
+        command_argv_effective: vec!["qmd".to_owned(), "query".to_owned(), "retrieval".to_owned()],
         command_argv: vec!["qmd".to_owned(), "query".to_owned(), "retrieval".to_owned()],
         command_binary: Some(json!({
             "program": "qmd",
@@ -15474,6 +15498,14 @@ fn command_capture_artifact_records_invocation_context() -> Result<(), String> {
 
     assert_eq!(
         summary.get("command_argv").and_then(Value::as_array),
+        Some(&vec![json!("qmd"), json!("query"), json!("retrieval")])
+    );
+    assert_eq!(
+        summary.get("command_argv_raw").and_then(Value::as_array),
+        Some(&vec![json!("qmd"), json!("query"), json!("retrieval")])
+    );
+    assert_eq!(
+        summary.get("command_argv_effective").and_then(Value::as_array),
         Some(&vec![json!("qmd"), json!("query"), json!("retrieval")])
     );
     assert_eq!(

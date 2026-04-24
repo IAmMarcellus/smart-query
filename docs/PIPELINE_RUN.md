@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: query-small-corpus-expand-green-broader-expand-live-flaky-maintained-control-stdio-partitioned-pwd-cwd-isolated-workspace-manifest-runtime-env-qmd-env-overrides-wsl-env-checked-absent-qmd-expand-contract-checked-nonpartitioning-default-multi-family-open-default-query-one-open-reset-open
+- current_stage: query-small-corpus-expand-green-broader-expand-live-flaky-maintained-control-stdio-partitioned-pwd-cwd-isolated-workspace-manifest-runtime-env-qmd-env-overrides-wsl-env-checked-absent-qmd-expand-contract-wrapper-context-captured-default-multi-family-open-default-query-one-open-reset-open
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -13,6 +13,8 @@
   - Align it with the patched OpenClaw + OpenMem memory architecture.
 
 ## Assumptions
+- Fresh 2026-04-24 01:31 UTC builder/testing follow-through now also closes the looser wrapper blind spot on the active maintained/split pair: `scripts/compare_query_expand_broader_artifacts.py` now preserves semantic invocation-wrapper context from raw/effective argv, maintained default-control loading carries that wrapper signal too, and split-harness command artifacts now persist `command_argv_raw` plus `command_argv_effective` so future split bundles can preserve direct-vs-wrapper execution mode explicitly.
+- On the active maintained/split pair (`target/probe-artifacts/query-expand-broader/20260424T005602Z-294313/` vs `target/probe-artifacts/query-expand-side-by-side/1776992303175375937-296573/`), refreshed compare now reports `invocation_wrapper.kind=direct` on split qmd versus `invocation_wrapper.kind=run_qmd_isolated` on maintained `run-1`, so wrapper mode is now captured evidence rather than an inferred blind spot.
 - Fresh 2026-04-24 01:03 UTC builder/testing follow-through now closes the narrow qmd-contract question more honestly on real maintained/split evidence instead of leaving it as a pending hypothesis: maintained bundle `target/probe-artifacts/query-expand-broader/20260424T005602Z-294313/` and split bundle `target/probe-artifacts/query-expand-side-by-side/1776992303175375937-296573/` both report the same `qmd_expand_contract` `sha256` (`3399efbbb7e171ce2c414d09d067ce15b68a55edf9b6a9842da703f7d99cbd89`) and the same `sampling.explicit_seed=false`, while the compare layer now correctly preserves that contract across the maintained `env ... qmd` probe lane too.
 - That means the checked `dist/llm.js` prompt-and-sampler contract is now treated as explicit non-partitioning evidence on the active broader pair: qmd's unseeded expand sampling is real, but it is not sufficient by itself to explain the maintained-versus-split family branching, so the next parity-first question is back to which deeper launcher/bootstrap/request-generation input still remains uncaptured.
 - qmd-compatible result behavior matters for trust and migration.

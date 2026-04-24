@@ -234,6 +234,77 @@ class SemanticCommandContextTests(unittest.TestCase):
         self.assertEqual(MODULE.relation(maintained, split), "same")
         self.assertEqual(MODULE.differing_value_paths(maintained, split), [])
 
+    def test_semantic_command_context_extracts_run_qmd_isolated_wrapper(self) -> None:
+        snapshot = self._DummySnapshot()
+
+        normalized = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv_raw": [
+                    "run_qmd_isolated",
+                    "/tmp/qmd-run",
+                    "qmd",
+                    "query",
+                    "expand: retrieval",
+                    "--json",
+                ],
+                "command_argv_effective": ["qmd", "query", "expand: retrieval", "--json"],
+            },
+        )
+
+        self.assertEqual(
+            normalized["invocation_wrapper"],
+            {
+                "kind": "run_qmd_isolated",
+                "wrapper_program": "run_qmd_isolated",
+                "wrapped_program": "qmd",
+            },
+        )
+
+    def test_semantic_command_context_extracts_env_wrapper_assignment_keys(self) -> None:
+        snapshot = self._DummySnapshot()
+
+        normalized = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv_raw": [
+                    "env",
+                    "HOME=/tmp/qmd-home",
+                    "PWD=/tmp/qmd-run",
+                    "XDG_CACHE_HOME=/tmp/qmd-home/.cache",
+                    "qmd",
+                    "query",
+                    "expand: retrieval",
+                    "--json",
+                ],
+                "command_argv_effective": ["qmd", "query", "expand: retrieval", "--json"],
+            },
+        )
+
+        self.assertEqual(
+            normalized["invocation_wrapper"],
+            {
+                "kind": "env",
+                "wrapper_program": "env",
+                "wrapped_program": "qmd",
+                "assignment_keys": ["HOME", "PWD", "XDG_CACHE_HOME"],
+            },
+        )
+
+    def test_first_non_assignment_program_handles_direct_and_wrapped_argv(self) -> None:
+        self.assertEqual(
+            MODULE.first_non_assignment_program(["qmd", "query", "expand: retrieval"]),
+            "qmd",
+        )
+        self.assertEqual(
+            MODULE.first_non_assignment_program(["env", "HOME=/tmp/qmd-home", "qmd", "query"]),
+            "qmd",
+        )
+        self.assertEqual(
+            MODULE.first_non_assignment_program(["run_qmd_isolated", "/tmp/qmd-run", "qmd", "query"]),
+            "qmd",
+        )
+
 
 class WorkspaceManifestSnapshotTests(unittest.TestCase):
     def test_canonical_workspace_manifest_content_prefers_normalized_hashes(self) -> None:
@@ -3803,6 +3874,7 @@ class RenderHumanReportTests(unittest.TestCase):
         summaries = MODULE.summarize_semantic_command_context_focus_paths(
             {
                 "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                "invocation_wrapper": {"kind": "direct"},
                 "command_binary": {
                     "qmd_expand_contract": {
                         "sha256": "llm-js-shared",
@@ -3815,6 +3887,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "run_label": "run-1",
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                        "invocation_wrapper": {"kind": "direct"},
                         "command_binary": {
                             "qmd_expand_contract": {
                                 "sha256": "llm-js-shared",
@@ -3827,6 +3900,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "run_label": "run-2",
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                        "invocation_wrapper": {"kind": "run_qmd_isolated"},
                         "command_binary": {
                             "qmd_expand_contract": {
                                 "sha256": "llm-js-shared",
@@ -3844,6 +3918,11 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertEqual(summary_by_path["runtime_env.STDIN_CONTEXT"]["disposition"], "partitioning")
         self.assertEqual(
             summary_by_path["runtime_env.STDIN_CONTEXT"]["status"],
+            "maintained-family-partitioning",
+        )
+        self.assertEqual(summary_by_path["invocation_wrapper.kind"]["disposition"], "partitioning")
+        self.assertEqual(
+            summary_by_path["invocation_wrapper.kind"]["status"],
             "maintained-family-partitioning",
         )
         self.assertEqual(
@@ -3899,9 +3978,15 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "normalized_files": ["alpha.md", "beta.md"],
                                 "query_count": 2,
                                 "runtime_env": {"STDIN_CONTEXT": "null"},
-                                "command_argv_effective": [
+                                "command_argv_raw": [
                                     "env",
                                     "HOME=/tmp/qmd-home",
+                                    "qmd",
+                                    "query",
+                                    "expand: retrieval",
+                                    "--json",
+                                ],
+                                "command_argv_effective": [
                                     "qmd",
                                     "query",
                                     "expand: retrieval",
@@ -3930,6 +4015,10 @@ class RenderHumanReportTests(unittest.TestCase):
             runs[2]["semantic_command_context"]["command_binary"]["qmd_expand_contract"]["sha256"],
             "llm-js-shared",
         )
+        self.assertEqual(
+            runs[2]["semantic_command_context"]["invocation_wrapper"]["kind"],
+            "env",
+        )
 
     def test_maintained_default_control_focus_paths_summarize_alignment(self) -> None:
         summaries = MODULE.summarize_maintained_default_control_focus_paths(
@@ -3940,6 +4029,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "query_count": 4,
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "file", "STDERR_CONTEXT": "file"},
+                        "invocation_wrapper": {"kind": "run_qmd_isolated"},
                         "command_binary": {
                             "qmd_expand_contract": {
                                 "sha256": "llm-js-shared",
@@ -3954,6 +4044,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "query_count": 2,
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "null", "STDOUT_CONTEXT": "file", "STDERR_CONTEXT": "file"},
+                        "invocation_wrapper": {"kind": "run_qmd_isolated"},
                         "command_binary": {
                             "qmd_expand_contract": {
                                 "sha256": "llm-js-shared",
@@ -3968,6 +4059,7 @@ class RenderHumanReportTests(unittest.TestCase):
                     "query_count": 2,
                     "semantic_command_context": {
                         "runtime_env": {"STDIN_CONTEXT": "null", "STDOUT_CONTEXT": "pipe", "STDERR_CONTEXT": "pipe"},
+                        "invocation_wrapper": {"kind": "env"},
                         "command_binary": {
                             "qmd_expand_contract": {
                                 "sha256": "llm-js-shared",
@@ -3981,11 +4073,18 @@ class RenderHumanReportTests(unittest.TestCase):
 
         summary_by_path = {entry["path"]: entry for entry in summaries}
         self.assertFalse(summary_by_path["runtime_env.STDIN_CONTEXT"]["all_controls_share_same_value"])
+        self.assertFalse(summary_by_path["invocation_wrapper.kind"]["all_controls_share_same_value"])
         self.assertTrue(
             summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["order"]["exact_one_to_one"]
         )
+        self.assertFalse(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["order"]["exact_one_to_one"]
+        )
         self.assertTrue(
             summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
+        )
+        self.assertFalse(
+            summary_by_path["invocation_wrapper.kind"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
         )
         self.assertFalse(
             summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["order"]["exact_one_to_one"]

@@ -1087,6 +1087,76 @@ def canonical_command_context(snapshot: Snapshot, record: dict[str, Any] | None)
     return normalized
 
 
+def normalized_command_argv(snapshot: Snapshot, argv: Any) -> list[str]:
+    if not isinstance(argv, list):
+        return []
+    return [snapshot.canonicalize_text(str(value)) for value in argv]
+
+
+def invocation_wrapper_summary_from_argv(raw_argv: list[str], effective_argv: list[str]) -> dict[str, Any]:
+    if not raw_argv:
+        return {}
+
+    wrapper_program = raw_argv[0]
+    if raw_argv == effective_argv or not effective_argv:
+        return {
+            "kind": "direct",
+            "wrapper_program": wrapper_program,
+        }
+
+    if wrapper_program == "run_qmd_isolated":
+        summary = {
+            "kind": "run_qmd_isolated",
+            "wrapper_program": wrapper_program,
+        }
+        if len(raw_argv) >= 3:
+            summary["wrapped_program"] = raw_argv[2]
+        return summary
+
+    if wrapper_program == "env":
+        assignment_keys: list[str] = []
+        wrapped_program = None
+        for value in raw_argv[1:]:
+            if "=" in value and not value.startswith("="):
+                assignment_keys.append(value.split("=", 1)[0])
+                continue
+            wrapped_program = value
+            break
+
+        summary = {
+            "kind": "env",
+            "wrapper_program": wrapper_program,
+        }
+        if assignment_keys:
+            summary["assignment_keys"] = assignment_keys
+        if wrapped_program:
+            summary["wrapped_program"] = wrapped_program
+        return summary
+
+    summary = {
+        "kind": "wrapped",
+        "wrapper_program": wrapper_program,
+    }
+    if effective_argv:
+        summary["wrapped_program"] = effective_argv[0]
+    return summary
+
+
+def invocation_wrapper_summary(snapshot: Snapshot, record: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(record, dict):
+        return {}
+
+    raw_argv = normalized_command_argv(
+        snapshot,
+        record.get("command_argv_raw") if record.get("command_argv_raw") is not None else record.get("command_argv"),
+    )
+    effective_argv = normalized_command_argv(
+        snapshot,
+        record.get("command_argv_effective") if record.get("command_argv_effective") is not None else record.get("command_argv"),
+    )
+    return invocation_wrapper_summary_from_argv(raw_argv, effective_argv)
+
+
 def package_manifest_entry_is_behavior_input(path: str) -> bool:
     normalized_path = path.strip().lower()
     if not normalized_path:
@@ -1133,6 +1203,9 @@ def semantic_command_package_behavior_entries(package_root: dict[str, Any]) -> l
 
 def semantic_command_context(snapshot: Snapshot, record: dict[str, Any] | None) -> dict[str, Any]:
     normalized = canonical_command_context(snapshot, record)
+    invocation_wrapper = invocation_wrapper_summary(snapshot, record)
+    if invocation_wrapper:
+        normalized["invocation_wrapper"] = invocation_wrapper
     qmd_env = normalized.get("qmd_env")
     if isinstance(qmd_env, dict):
         models_summary = snapshot.canonical_models_summary()
@@ -1643,6 +1716,7 @@ SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS = (
     "runtime_env.STDIN_CONTEXT",
     "runtime_env.STDOUT_CONTEXT",
     "runtime_env.STDERR_CONTEXT",
+    "invocation_wrapper.kind",
     "command_binary.qmd_expand_contract.sha256",
     "command_binary.qmd_expand_contract.sampling.explicit_seed",
 )
@@ -1749,10 +1823,13 @@ def preview_scalar_value(value: Any) -> str:
 def first_non_assignment_program(argv: list[Any] | None) -> str | None:
     if not isinstance(argv, list):
         return None
+    wrapper = argv[0] if argv and isinstance(argv[0], str) else None
     for index, value in enumerate(argv):
         if not isinstance(value, str):
             continue
-        if index == 0:
+        if index == 0 and value in {"env", "run_qmd_isolated"}:
+            continue
+        if wrapper == "run_qmd_isolated" and index == 1:
             continue
         if "=" in value and not value.startswith("="):
             continue
@@ -1800,6 +1877,13 @@ def load_maintained_default_control_runs(report_dir: pathlib.Path) -> list[dict[
             semantic_command_context["command_binary"] = {
                 "qmd_expand_contract": qmd_expand_contract
             }
+
+        invocation_wrapper = invocation_wrapper_summary_from_argv(
+            [str(value) for value in (record.get("command_argv_raw") or record.get("command_argv") or [])],
+            [str(value) for value in (record.get("command_argv_effective") or record.get("command_argv") or [])],
+        )
+        if invocation_wrapper:
+            semantic_command_context["invocation_wrapper"] = invocation_wrapper
 
         control_runs.append(
             {
