@@ -1503,6 +1503,15 @@ def semantic_command_context_note(diff_paths: list[str], *, reset: bool = False)
         )
 
     if diff_paths and all(
+        path.startswith("command_binary.qmd_expand_contract") for path in diff_paths
+    ):
+        joined = ", ".join(diff_paths)
+        return (
+            f"semantic command-context now narrows the remaining diff to captured qmd expand-contract fields at {joined}, "
+            f"so installed qmd prompt/sampler settings remain a live {timing}producer-input lead rather than generic capture noise."
+        )
+
+    if diff_paths and all(
         path.startswith("command_binary.package_roots[") and ".behavior_entries" in path
         for path in diff_paths
     ):
@@ -1619,12 +1628,23 @@ def summarize_split_value_against_maintained_families(
     }
 
 
+MAINTAINED_DEFAULT_CONTROL_TOOLS = (
+    "qmd-default",
+    "qmd-null-stdin",
+    "qmd-null-stdin-pipe",
+    "qmd-same-workspace-rerun",
+    "qmd-llm-cache-reset-rerun",
+)
+
+
 SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS = (
     "runtime_env.WSL_DISTRO_NAME",
     "runtime_env.WSL_INTEROP",
     "runtime_env.STDIN_CONTEXT",
     "runtime_env.STDOUT_CONTEXT",
     "runtime_env.STDERR_CONTEXT",
+    "command_binary.qmd_expand_contract.sha256",
+    "command_binary.qmd_expand_contract.sampling.explicit_seed",
 )
 
 SEMANTIC_COMMAND_CONTEXT_MISSING_VALUE = {"__semantic_command_context_missing__": True}
@@ -1718,6 +1738,158 @@ def preview_sequence_value(value: Any) -> str:
         items = [str(item) for item in value if str(item).strip()]
         return preview_text(" | ".join(items)) or "<none>"
     return preview_text(str(value)) or "<none>"
+
+
+def preview_scalar_value(value: Any) -> str:
+    if value is None:
+        return "<none>"
+    return preview_text(str(value)) or "<none>"
+
+
+def first_non_assignment_program(argv: list[Any] | None) -> str | None:
+    if not isinstance(argv, list):
+        return None
+    for index, value in enumerate(argv):
+        if not isinstance(value, str):
+            continue
+        if index == 0:
+            continue
+        if "=" in value and not value.startswith("="):
+            continue
+        return value
+    return None
+
+
+def load_maintained_default_control_runs(report_dir: pathlib.Path) -> list[dict[str, Any]]:
+    control_runs: list[dict[str, Any]] = []
+    tool_rank = {tool: index for index, tool in enumerate(MAINTAINED_DEFAULT_CONTROL_TOOLS)}
+
+    qmd_contract_by_program: dict[str, dict[str, Any]] = {}
+    records: list[dict[str, Any]] = []
+    for line in (report_dir / "probe-results.jsonl").read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        records.append(record)
+        command_binary = record.get("command_binary")
+        if not isinstance(command_binary, dict):
+            continue
+        qmd_expand_contract = command_binary.get("qmd_expand_contract")
+        program = command_binary.get("program")
+        if isinstance(program, str) and program and isinstance(qmd_expand_contract, dict):
+            qmd_contract_by_program[program] = qmd_expand_contract
+
+    for record in records:
+        tool = record.get("tool")
+        if tool not in MAINTAINED_DEFAULT_CONTROL_TOOLS or record.get("mode") != "default":
+            continue
+
+        runtime_env = record.get("runtime_env")
+        command_binary = record.get("command_binary")
+        semantic_command_context: dict[str, Any] = {}
+        if isinstance(runtime_env, dict):
+            semantic_command_context["runtime_env"] = {
+                str(key): value
+                for key, value in sorted((runtime_env or {}).items())
+                if value is not None
+            }
+        qmd_expand_contract = command_binary.get("qmd_expand_contract") if isinstance(command_binary, dict) else None
+        if not isinstance(qmd_expand_contract, dict):
+            qmd_program = first_non_assignment_program(record.get("command_argv_effective") or record.get("command_argv_raw"))
+            if isinstance(qmd_program, str):
+                qmd_expand_contract = qmd_contract_by_program.get(qmd_program)
+        if isinstance(qmd_expand_contract, dict):
+            semantic_command_context["command_binary"] = {
+                "qmd_expand_contract": qmd_expand_contract
+            }
+
+        control_runs.append(
+            {
+                "run_label": str(tool),
+                "tool": str(tool),
+                "order": [str(value) for value in (record.get("normalized_files") or [])],
+                "query_count": record.get("query_count"),
+                "semantic_command_context": semantic_command_context,
+            }
+        )
+
+    control_runs.sort(key=lambda run: (tool_rank.get(str(run.get("tool")), len(tool_rank)), str(run.get("tool") or "")))
+    return control_runs
+
+
+def annotate_value_families_with_target_families(
+    families: list[dict[str, Any]],
+    *,
+    target_families: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    annotated_families = []
+    for family in families:
+        annotated_family = dict(family)
+        for family_name, summary in target_families.items():
+            family_ids = sorted(
+                {
+                    str(summary.get("run_to_family_id", {}).get(run_label))
+                    for run_label in (family.get("run_labels") or [])
+                    if summary.get("run_to_family_id", {}).get(run_label) is not None
+                }
+            )
+            annotated_family[f"{family_name}_family_ids"] = family_ids
+        annotated_families.append(annotated_family)
+    return annotated_families
+
+
+def summarize_maintained_default_control_focus_paths(
+    control_runs: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if not control_runs:
+        return []
+
+    control_target_families = {
+        "order": summarize_value_families(
+            control_runs,
+            family_prefix="maintained-control-order-family",
+            value_getter=lambda run: run.get("order") or [],
+            preview_getter=preview_sequence_value,
+        ),
+        "query_count": summarize_value_families(
+            control_runs,
+            family_prefix="maintained-control-query-count-family",
+            value_getter=lambda run: run.get("query_count"),
+            preview_getter=preview_scalar_value,
+        ),
+    }
+
+    focus_summaries: list[dict[str, Any]] = []
+    for path in SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS:
+        family_summary = summarize_value_families(
+            control_runs,
+            family_prefix="maintained-control-focus-" + re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-"),
+            value_getter=lambda run, key_path=path: semantic_command_context_focus_value(
+                run.get("semantic_command_context"),
+                key_path,
+            ),
+            preview_getter=preview_semantic_command_context_focus_value,
+        )
+        families = annotate_value_families_with_target_families(
+            (family_summary.get("families") or []),
+            target_families=control_target_families,
+        )
+        focus_summaries.append(
+            {
+                "path": path,
+                "families": families,
+                "family_count": len(families),
+                "all_controls_share_same_value": len(families) == 1,
+                "control_family_alignment": {
+                    family_name: summarize_family_alignment(
+                        families,
+                        target_family_ids_key=f"{family_name}_family_ids",
+                        target_families=summary.get("families") or [],
+                    )
+                    for family_name, summary in control_target_families.items()
+                },
+            }
+        )
+
+    return focus_summaries
 
 
 def summarize_split_sequence_against_maintained_runs(
@@ -3533,6 +3705,9 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         split_semantic_command_context,
         run_reports,
     )
+    maintained_default_control_focus_paths = summarize_maintained_default_control_focus_paths(
+        load_maintained_default_control_runs(maintained_dir)
+    )
 
     report = {
         "maintained_report_dir": str(maintained_dir),
@@ -3829,6 +4004,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "post_vector_index_semantics": post_vector_index_semantics_family,
             "semantic_command_context": semantic_command_context_family,
             "semantic_command_context_focus_paths": semantic_command_context_focus_paths,
+            "maintained_default_control_focus_paths": maintained_default_control_focus_paths,
         },
     }
     return report
@@ -3929,6 +4105,23 @@ def render_semantic_command_context_focus_paths(focus_paths: list[dict[str, Any]
             f"exact-match={'yes' if entry.get('split_matches_any_maintained_run') else 'no'}"
             f" [{', '.join(entry.get('exact_match_labels') or []) or '<none>'}]; "
             f"maintained-families={maintained_summary}"
+        )
+    return " || ".join(entries) or "<none>"
+
+
+def render_maintained_default_control_focus_paths(focus_paths: list[dict[str, Any]]) -> str:
+    entries = []
+    for entry in focus_paths:
+        alignment = entry.get("control_family_alignment") or {}
+        families = entry.get("families") or []
+        family_summary = "; ".join(
+            f"{family.get('family_id', '<none>')} [{', '.join(family.get('run_labels') or []) or '<none>'}]: {family.get('value_preview') or '<none>'} [order={', '.join(family.get('order_family_ids') or []) or '<none>'}; query-count={', '.join(family.get('query_count_family_ids') or []) or '<none>'}]"
+            for family in families
+        ) or "<none>"
+        entries.append(
+            f"{entry.get('path', '<none>')}={'same-value' if entry.get('all_controls_share_same_value') else 'maintained-control-partitioning'}; "
+            f"alignment=final-order={'yes' if (alignment.get('order') or {}).get('exact_one_to_one') else 'no'}, query-count={'yes' if (alignment.get('query_count') or {}).get('exact_one_to_one') else 'no'}; "
+            f"families={family_summary}"
         )
     return " || ".join(entries) or "<none>"
 
@@ -4943,6 +5136,7 @@ def render_human_report(report: dict[str, Any]) -> str:
     post_vector_semantics = family.get("post_vector_index_semantics") or {}
     semantic_command_context = family.get("semantic_command_context") or {}
     semantic_command_context_focus_paths = family.get("semantic_command_context_focus_paths") or []
+    maintained_default_control_focus_paths = family.get("maintained_default_control_focus_paths") or []
     pre_workspace_manifest_content = family.get("pre_workspace_manifest_content") or {}
     post_workspace_manifest_content = family.get("post_workspace_manifest_content") or {}
     pre_manifest_content = family.get("pre_manifest_content") or {}
@@ -5437,6 +5631,11 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             "semantic qmd command-context focus paths: "
             + render_semantic_command_context_focus_paths(semantic_command_context_focus_paths)
+        )
+    if maintained_default_control_focus_paths:
+        lines.append(
+            "maintained default-control semantic qmd command-context focus paths: "
+            + render_maintained_default_control_focus_paths(maintained_default_control_focus_paths)
         )
 
     if order and signature and order.get("run_label") != signature.get("run_label"):

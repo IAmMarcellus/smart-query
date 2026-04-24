@@ -512,10 +512,53 @@ class CanonicalWorkspaceSummaryTests(unittest.TestCase):
             ],
         )
 
+    def test_semantic_command_context_surfaces_qmd_expand_contract_drift(self) -> None:
+        snapshot = self._DummySnapshot()
+        maintained = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "qmd_expand_contract": {
+                        "sha256": "llm-js-a",
+                        "sampling": {"explicit_seed": False},
+                    }
+                },
+            },
+        )
+        split = MODULE.semantic_command_context(
+            snapshot,
+            {
+                "command_argv": ["qmd", "query", "expand: retrieval"],
+                "command_binary": {
+                    "qmd_expand_contract": {
+                        "sha256": "llm-js-b",
+                        "sampling": {"explicit_seed": True},
+                    }
+                },
+            },
+        )
+
+        self.assertEqual(MODULE.relation(maintained, split), "different")
+        self.assertEqual(
+            MODULE.differing_value_paths(maintained, split),
+            [
+                "command_binary.qmd_expand_contract.sampling.explicit_seed",
+                "command_binary.qmd_expand_contract.sha256",
+            ],
+        )
+
     def test_semantic_command_context_note_mentions_normalized_non_path_diff(self) -> None:
         note = MODULE.semantic_command_context_note(["qmd_env.shared_models_source"])
         self.assertIn("qmd_env.shared_models_source", note)
         self.assertIn("capture noise", note)
+
+    def test_semantic_command_context_note_mentions_qmd_expand_contract_drift(self) -> None:
+        note = MODULE.semantic_command_context_note(
+            ["command_binary.qmd_expand_contract.sampling.explicit_seed"]
+        )
+        self.assertIn("qmd expand-contract fields", note)
+        self.assertIn("prompt/sampler settings", note)
 
     def test_semantic_command_context_note_mentions_behavior_entry_drift(self) -> None:
         note = MODULE.semantic_command_context_note(
@@ -3758,18 +3801,38 @@ class RenderHumanReportTests(unittest.TestCase):
 
     def test_semantic_command_context_focus_paths_summarize_absent_and_partitioning_keys(self) -> None:
         summaries = MODULE.summarize_semantic_command_context_focus_paths(
-            {"runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"}},
+            {
+                "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                "command_binary": {
+                    "qmd_expand_contract": {
+                        "sha256": "llm-js-shared",
+                        "sampling": {"explicit_seed": False},
+                    }
+                },
+            },
             [
                 {
                     "run_label": "run-1",
                     "semantic_command_context": {
-                        "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"}
+                        "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                        "command_binary": {
+                            "qmd_expand_contract": {
+                                "sha256": "llm-js-shared",
+                                "sampling": {"explicit_seed": False},
+                            }
+                        },
                     },
                 },
                 {
                     "run_label": "run-2",
                     "semantic_command_context": {
-                        "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"}
+                        "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                        "command_binary": {
+                            "qmd_expand_contract": {
+                                "sha256": "llm-js-shared",
+                                "sampling": {"explicit_seed": False},
+                            }
+                        },
                     },
                 },
             ],
@@ -3782,6 +3845,198 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertEqual(
             summary_by_path["runtime_env.STDIN_CONTEXT"]["status"],
             "maintained-family-partitioning",
+        )
+        self.assertEqual(
+            summary_by_path["command_binary.qmd_expand_contract.sha256"]["status"],
+            "same-value",
+        )
+        self.assertEqual(
+            summary_by_path["command_binary.qmd_expand_contract.sampling.explicit_seed"]["status"],
+            "same-value",
+        )
+
+    def test_load_maintained_default_control_runs_preserves_qmd_expand_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report_dir = pathlib.Path(tmpdir)
+            (report_dir / "probe-results.jsonl").write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "tool": "qmd-default",
+                                "mode": "default",
+                                "normalized_files": ["beta.md", "epsilon.md"],
+                                "query_count": 4,
+                                "runtime_env": {"STDIN_CONTEXT": "pipe"},
+                                "command_binary": {
+                                    "qmd_expand_contract": {
+                                        "sha256": "llm-js-shared",
+                                        "sampling": {"explicit_seed": False},
+                                    }
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "tool": "qmd-null-stdin",
+                                "mode": "default",
+                                "normalized_files": ["alpha.md", "beta.md"],
+                                "query_count": 2,
+                                "runtime_env": {"STDIN_CONTEXT": "null"},
+                                "command_binary": {
+                                    "program": "qmd",
+                                    "qmd_expand_contract": {
+                                        "sha256": "llm-js-shared",
+                                        "sampling": {"explicit_seed": False},
+                                    }
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "tool": "qmd-null-stdin-pipe",
+                                "mode": "default",
+                                "normalized_files": ["alpha.md", "beta.md"],
+                                "query_count": 2,
+                                "runtime_env": {"STDIN_CONTEXT": "null"},
+                                "command_argv_effective": [
+                                    "env",
+                                    "HOME=/tmp/qmd-home",
+                                    "qmd",
+                                    "query",
+                                    "expand: retrieval",
+                                    "--json",
+                                ],
+                                "command_binary": {
+                                    "program": "env",
+                                },
+                            }
+                        ),
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            runs = MODULE.load_maintained_default_control_runs(report_dir)
+
+        self.assertEqual(
+            runs[0]["semantic_command_context"]["command_binary"]["qmd_expand_contract"]["sha256"],
+            "llm-js-shared",
+        )
+        self.assertFalse(
+            runs[0]["semantic_command_context"]["command_binary"]["qmd_expand_contract"]["sampling"]["explicit_seed"]
+        )
+        self.assertEqual(
+            runs[2]["semantic_command_context"]["command_binary"]["qmd_expand_contract"]["sha256"],
+            "llm-js-shared",
+        )
+
+    def test_maintained_default_control_focus_paths_summarize_alignment(self) -> None:
+        summaries = MODULE.summarize_maintained_default_control_focus_paths(
+            [
+                {
+                    "run_label": "qmd-default",
+                    "order": ["beta.md", "epsilon.md"],
+                    "query_count": 4,
+                    "semantic_command_context": {
+                        "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "file", "STDERR_CONTEXT": "file"},
+                        "command_binary": {
+                            "qmd_expand_contract": {
+                                "sha256": "llm-js-shared",
+                                "sampling": {"explicit_seed": False},
+                            }
+                        },
+                    },
+                },
+                {
+                    "run_label": "qmd-null-stdin",
+                    "order": ["alpha.md", "beta.md"],
+                    "query_count": 2,
+                    "semantic_command_context": {
+                        "runtime_env": {"STDIN_CONTEXT": "null", "STDOUT_CONTEXT": "file", "STDERR_CONTEXT": "file"},
+                        "command_binary": {
+                            "qmd_expand_contract": {
+                                "sha256": "llm-js-shared",
+                                "sampling": {"explicit_seed": False},
+                            }
+                        },
+                    },
+                },
+                {
+                    "run_label": "qmd-null-stdin-pipe",
+                    "order": ["alpha.md", "beta.md"],
+                    "query_count": 2,
+                    "semantic_command_context": {
+                        "runtime_env": {"STDIN_CONTEXT": "null", "STDOUT_CONTEXT": "pipe", "STDERR_CONTEXT": "pipe"},
+                        "command_binary": {
+                            "qmd_expand_contract": {
+                                "sha256": "llm-js-shared",
+                                "sampling": {"explicit_seed": False},
+                            }
+                        },
+                    },
+                },
+            ]
+        )
+
+        summary_by_path = {entry["path"]: entry for entry in summaries}
+        self.assertFalse(summary_by_path["runtime_env.STDIN_CONTEXT"]["all_controls_share_same_value"])
+        self.assertTrue(
+            summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["order"]["exact_one_to_one"]
+        )
+        self.assertTrue(
+            summary_by_path["runtime_env.STDIN_CONTEXT"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
+        )
+        self.assertFalse(
+            summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["order"]["exact_one_to_one"]
+        )
+        self.assertFalse(
+            summary_by_path["runtime_env.STDOUT_CONTEXT"]["control_family_alignment"]["query_count"]["exact_one_to_one"]
+        )
+        self.assertTrue(
+            summary_by_path["command_binary.qmd_expand_contract.sha256"]["all_controls_share_same_value"]
+        )
+        self.assertEqual(
+            summary_by_path["command_binary.qmd_expand_contract.sha256"]["families"][0]["value_preview"],
+            "llm-js-shared",
+        )
+        self.assertTrue(
+            summary_by_path["command_binary.qmd_expand_contract.sampling.explicit_seed"]["all_controls_share_same_value"]
+        )
+
+    def test_render_maintained_default_control_focus_paths(self) -> None:
+        rendered = MODULE.render_maintained_default_control_focus_paths(
+            [
+                {
+                    "path": "runtime_env.STDIN_CONTEXT",
+                    "all_controls_share_same_value": False,
+                    "control_family_alignment": {
+                        "order": {"exact_one_to_one": True},
+                        "query_count": {"exact_one_to_one": True},
+                    },
+                    "families": [
+                        {
+                            "family_id": "maintained-control-focus-runtime-env-stdin-context-1",
+                            "run_labels": ["qmd-default", "qmd-same-workspace-rerun"],
+                            "value_preview": "pipe",
+                            "order_family_ids": ["maintained-control-order-family-1"],
+                            "query_count_family_ids": ["maintained-control-query-count-family-1"],
+                        },
+                        {
+                            "family_id": "maintained-control-focus-runtime-env-stdin-context-2",
+                            "run_labels": ["qmd-null-stdin", "qmd-null-stdin-pipe"],
+                            "value_preview": "null",
+                            "order_family_ids": ["maintained-control-order-family-2"],
+                            "query_count_family_ids": ["maintained-control-query-count-family-2"],
+                        },
+                    ],
+                }
+            ]
+        )
+
+        self.assertIn(
+            "runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2]",
+            rendered,
         )
 
     def test_render_human_report_surfaces_semantic_command_context_focus_paths(self) -> None:
@@ -3880,6 +4135,32 @@ class RenderHumanReportTests(unittest.TestCase):
                         },
                     }
                 ],
+                "maintained_default_control_focus_paths": [
+                    {
+                        "path": "runtime_env.STDIN_CONTEXT",
+                        "all_controls_share_same_value": False,
+                        "control_family_alignment": {
+                            "order": {"exact_one_to_one": True},
+                            "query_count": {"exact_one_to_one": True},
+                        },
+                        "families": [
+                            {
+                                "family_id": "maintained-control-focus-runtime-env-stdin-context-1",
+                                "run_labels": ["qmd-default", "qmd-same-workspace-rerun"],
+                                "value_preview": "pipe",
+                                "order_family_ids": ["maintained-control-order-family-1"],
+                                "query_count_family_ids": ["maintained-control-query-count-family-1"],
+                            },
+                            {
+                                "family_id": "maintained-control-focus-runtime-env-stdin-context-2",
+                                "run_labels": ["qmd-null-stdin", "qmd-null-stdin-pipe"],
+                                "value_preview": "null",
+                                "order_family_ids": ["maintained-control-order-family-2"],
+                                "query_count_family_ids": ["maintained-control-query-count-family-2"],
+                            },
+                        ],
+                    }
+                ],
             },
             "maintained_family_summary": {
                 "order": {"families": []},
@@ -3892,6 +4173,10 @@ class RenderHumanReportTests(unittest.TestCase):
 
         self.assertIn(
             "semantic qmd command-context focus paths: runtime_env.WSL_DISTRO_NAME=absent (absent-both); split=<missing>; exact-match=yes [run-1]; maintained-families=semantic-command-context-focus-runtime-env-wsl-distro-name-1 [run-1]: <missing>",
+            rendered,
+        )
+        self.assertIn(
+            "maintained default-control semantic qmd command-context focus paths: runtime_env.STDIN_CONTEXT=maintained-control-partitioning; alignment=final-order=yes, query-count=yes; families=maintained-control-focus-runtime-env-stdin-context-1 [qmd-default, qmd-same-workspace-rerun]: pipe [order=maintained-control-order-family-1; query-count=maintained-control-query-count-family-1]; maintained-control-focus-runtime-env-stdin-context-2 [qmd-null-stdin, qmd-null-stdin-pipe]: null [order=maintained-control-order-family-2; query-count=maintained-control-query-count-family-2]",
             rendered,
         )
 
