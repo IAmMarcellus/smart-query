@@ -1862,6 +1862,7 @@ def load_maintained_default_control_runs(report_dir: pathlib.Path) -> list[dict[
             continue
 
         runtime_env = record.get("runtime_env")
+        qmd_env = record.get("qmd_env")
         command_binary = record.get("command_binary")
         semantic_command_context: dict[str, Any] = {}
         if isinstance(runtime_env, dict):
@@ -1870,6 +1871,15 @@ def load_maintained_default_control_runs(report_dir: pathlib.Path) -> list[dict[
                 for key, value in sorted((runtime_env or {}).items())
                 if value is not None
             }
+        if isinstance(qmd_env, dict):
+            semantic_qmd_env = {
+                "shared_models_env": qmd_env.get("shared_models_env")
+            }
+            semantic_qmd_env = {
+                str(key): value for key, value in semantic_qmd_env.items() if value is not None
+            }
+            if semantic_qmd_env:
+                semantic_command_context["qmd_env"] = semantic_qmd_env
         qmd_expand_contract = command_binary.get("qmd_expand_contract") if isinstance(command_binary, dict) else None
         if not isinstance(qmd_expand_contract, dict):
             qmd_program = first_non_assignment_program(record.get("command_argv_effective") or record.get("command_argv_raw"))

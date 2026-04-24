@@ -3980,6 +3980,9 @@ class RenderHumanReportTests(unittest.TestCase):
                                 "normalized_files": ["beta.md", "epsilon.md"],
                                 "query_count": 4,
                                 "runtime_env": {"STDIN_CONTEXT": "pipe"},
+                                "qmd_env": {
+                                    "shared_models_env": "/home/test/.cache/qmd/models",
+                                },
                                 "command_binary": {
                                     "qmd_expand_contract": {
                                         "sha256": "llm-js-shared",
@@ -4039,6 +4042,10 @@ class RenderHumanReportTests(unittest.TestCase):
 
             runs = MODULE.load_maintained_default_control_runs(report_dir)
 
+        self.assertEqual(
+            runs[0]["semantic_command_context"]["qmd_env"]["shared_models_env"],
+            "/home/test/.cache/qmd/models",
+        )
         self.assertEqual(
             runs[0]["semantic_command_context"]["command_binary"]["qmd_expand_contract"]["sha256"],
             "llm-js-shared",
