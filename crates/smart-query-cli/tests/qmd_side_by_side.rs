@@ -12285,13 +12285,18 @@ fn capture_command_binary_summary(program: &str) -> Option<Value> {
     let raw_bytes = fs::read(&resolved_path).ok()?;
     let canonical_path = resolved_path.canonicalize().ok();
     let launcher_targets = summarize_launcher_target_summaries(&raw_bytes);
+    let launcher_target_paths = launcher_targets
+        .iter()
+        .filter_map(|entry| entry.get("path").and_then(Value::as_str))
+        .map(PathBuf::from)
+        .collect::<Vec<_>>();
     let package_roots = summarize_command_package_roots(
-        std::iter::once(resolved_path.as_path()).chain(
-            launcher_targets
-                .iter()
-                .filter_map(|entry| entry.get("path").and_then(Value::as_str))
-                .map(Path::new),
-        ),
+        std::iter::once(resolved_path.as_path())
+            .chain(launcher_target_paths.iter().map(PathBuf::as_path)),
+    );
+    let qmd_expand_contract = summarize_qmd_expand_contract(
+        std::iter::once(resolved_path.as_path())
+            .chain(launcher_target_paths.iter().map(PathBuf::as_path)),
     );
 
     let mut summary = json!({
@@ -12313,9 +12318,175 @@ fn capture_command_binary_summary(program: &str) -> Option<Value> {
         if !package_roots.is_empty() {
             object.insert("package_roots".to_owned(), Value::Array(package_roots));
         }
+        if let Some(qmd_expand_contract) = qmd_expand_contract {
+            object.insert("qmd_expand_contract".to_owned(), qmd_expand_contract);
+        }
     }
 
     Some(summary)
+}
+
+fn summarize_qmd_expand_contract<'a>(paths: impl Iterator<Item = &'a Path>) -> Option<Value> {
+    let mut seen_roots = BTreeSet::new();
+
+    for path in paths {
+        let Some(root) = nearest_package_root(path) else {
+            continue;
+        };
+        let root_key = root.display().to_string();
+        if !seen_roots.insert(root_key) {
+            continue;
+        }
+
+        let package_json_bytes = match fs::read(root.join("package.json")) {
+            Ok(bytes) => bytes,
+            Err(_) => continue,
+        };
+        let package_name = serde_json::from_slice::<Value>(&package_json_bytes)
+            .ok()
+            .and_then(|value| value.get("name").and_then(Value::as_str).map(str::to_owned));
+        if package_name.as_deref() != Some("@tobilu/qmd") {
+            continue;
+        }
+
+        let llm_js_path = root.join("dist/llm.js");
+        let llm_js_bytes = match fs::read(&llm_js_path) {
+            Ok(bytes) => bytes,
+            Err(_) => continue,
+        };
+        let llm_js_text = String::from_utf8_lossy(&llm_js_bytes);
+        let Some(mut summary) = summarize_qmd_expand_contract_from_text(&llm_js_text) else {
+            continue;
+        };
+
+        if let Some(object) = summary.as_object_mut() {
+            object.insert("path".to_owned(), json!(llm_js_path.display().to_string()));
+            object.insert("sha256".to_owned(), json!(sha256_hex(&llm_js_bytes)));
+        }
+
+        return Some(summary);
+    }
+
+    None
+}
+
+fn summarize_qmd_expand_contract_from_text(source: &str) -> Option<Value> {
+    let mut summary = serde_json::Map::new();
+
+    if let Some(default_context_size) =
+        extract_js_u64_literal(source, "const DEFAULT_EXPAND_CONTEXT_SIZE =")
+    {
+        summary.insert(
+            "default_expand_context_size".to_owned(),
+            json!(default_context_size),
+        );
+    }
+
+    if source.contains("process.env.QMD_EXPAND_CONTEXT_SIZE") {
+        summary.insert(
+            "expand_context_size_env".to_owned(),
+            json!("QMD_EXPAND_CONTEXT_SIZE"),
+        );
+    }
+
+    if source.contains("_ciMode = !!process.env.CI") {
+        summary.insert("ci_env_guard".to_owned(), json!("CI"));
+    }
+
+    if let Some(prompt_section) = extract_between(
+        source,
+        "const prompt = intent",
+        "// Create a bounded context for expansion to prevent large default VRAM allocations.",
+    ) {
+        let mut prompt_templates = serde_json::Map::new();
+        if let Some(with_intent) = extract_backtick_literal_after(prompt_section, "? `") {
+            prompt_templates.insert("with_intent".to_owned(), json!(with_intent));
+        }
+        if let Some(without_intent) = extract_backtick_literal_after(prompt_section, ": `") {
+            prompt_templates.insert("without_intent".to_owned(), json!(without_intent));
+        }
+        if !prompt_templates.is_empty() {
+            summary.insert(
+                "prompt_templates".to_owned(),
+                Value::Object(prompt_templates),
+            );
+        }
+    }
+
+    if let Some(prompt_options_section) = extract_between(
+        source,
+        "const result = await session.prompt(prompt, {",
+        "});",
+    ) {
+        let mut sampling = serde_json::Map::new();
+        if let Some(value) = extract_js_u64_literal(prompt_options_section, "maxTokens:") {
+            sampling.insert("max_tokens".to_owned(), json!(value));
+        }
+        if let Some(value) = extract_js_f64_literal(prompt_options_section, "temperature:") {
+            sampling.insert("temperature".to_owned(), json!(value));
+        }
+        if let Some(value) = extract_js_u64_literal(prompt_options_section, "topK:") {
+            sampling.insert("top_k".to_owned(), json!(value));
+        }
+        if let Some(value) = extract_js_f64_literal(prompt_options_section, "topP:") {
+            sampling.insert("top_p".to_owned(), json!(value));
+        }
+        if let Some(value) = extract_js_u64_literal(prompt_options_section, "lastTokens:") {
+            sampling.insert("repeat_penalty_last_tokens".to_owned(), json!(value));
+        }
+        if let Some(value) = extract_js_f64_literal(prompt_options_section, "presencePenalty:") {
+            sampling.insert("presence_penalty".to_owned(), json!(value));
+        }
+        sampling.insert(
+            "explicit_seed".to_owned(),
+            json!(prompt_options_section.contains("seed:")),
+        );
+
+        if !sampling.is_empty() {
+            summary.insert("sampling".to_owned(), Value::Object(sampling));
+        }
+    }
+
+    if summary.is_empty() {
+        None
+    } else {
+        Some(Value::Object(summary))
+    }
+}
+
+fn extract_between<'a>(source: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    let start_offset = source.find(start)? + start.len();
+    let rest = &source[start_offset..];
+    let end_offset = rest.find(end)?;
+    Some(&rest[..end_offset])
+}
+
+fn extract_backtick_literal_after(source: &str, marker: &str) -> Option<String> {
+    let start_offset = source.find(marker)? + marker.len();
+    let rest = &source[start_offset..];
+    let end_offset = rest.find('`')?;
+    Some(rest[..end_offset].to_owned())
+}
+
+fn extract_js_numeric_token<'a>(source: &'a str, marker: &str) -> Option<&'a str> {
+    let start_offset = source.find(marker)? + marker.len();
+    let rest = source[start_offset..].trim_start();
+    let end_offset = rest
+        .find(|character: char| !character.is_ascii_digit() && character != '.')
+        .unwrap_or(rest.len());
+    if end_offset == 0 {
+        None
+    } else {
+        Some(&rest[..end_offset])
+    }
+}
+
+fn extract_js_u64_literal(source: &str, marker: &str) -> Option<u64> {
+    extract_js_numeric_token(source, marker)?.parse().ok()
+}
+
+fn extract_js_f64_literal(source: &str, marker: &str) -> Option<f64> {
+    extract_js_numeric_token(source, marker)?.parse().ok()
 }
 
 fn summarize_command_package_roots<'a>(paths: impl Iterator<Item = &'a Path>) -> Vec<Value> {
@@ -15555,6 +15726,7 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
     let node_path = sandbox.path().join("node");
     let package_root = sandbox.path().join("node_modules/@tobilu/qmd");
     let cli_path = package_root.join("dist/cli/qmd.js");
+    let llm_path = package_root.join("dist/llm.js");
     let prompt_path = package_root.join("dist/prompts/default.txt");
     let dependency_root = sandbox.path().join("node_modules/node-llama-cpp");
     let dependency_main_path = dependency_root.join("dist/index.js");
@@ -15590,6 +15762,33 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
     )
     .map_err(|error| error.to_string())?;
     fs::write(&cli_path, b"console.log('qmd');\n").map_err(|error| error.to_string())?;
+    fs::write(
+        &llm_path,
+        r#"const DEFAULT_EXPAND_CONTEXT_SIZE = 2048;
+export class LlamaCpp {
+    _ciMode = !!process.env.CI;
+    async expandQuery(query, options = {}) {
+        const prompt = intent
+            ? `/no_think Expand this search query: ${query}\nQuery intent: ${intent}`
+            : `/no_think Expand this search query: ${query}`;
+        // Create a bounded context for expansion to prevent large default VRAM allocations.
+        const result = await session.prompt(prompt, {
+            maxTokens: 600,
+            temperature: 0.7,
+            topK: 20,
+            topP: 0.8,
+            repeatPenalty: {
+                lastTokens: 64,
+                presencePenalty: 0.5,
+            },
+        });
+        return result;
+    }
+}
+const envValue = process.env.QMD_EXPAND_CONTEXT_SIZE?.trim();
+"#,
+    )
+    .map_err(|error| error.to_string())?;
     fs::write(&prompt_path, b"expand prompt").map_err(|error| error.to_string())?;
     fs::write(&dependency_main_path, b"export const llama = true;\n")
         .map_err(|error| error.to_string())?;
@@ -15640,9 +15839,82 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
             && entry.get("sha256").and_then(Value::as_str).is_some()
     }));
     assert!(manifest.iter().any(|entry| {
+        entry.get("path").and_then(Value::as_str) == Some("dist/llm.js")
+            && entry.get("sha256").and_then(Value::as_str).is_some()
+    }));
+    assert!(manifest.iter().any(|entry| {
         entry.get("path").and_then(Value::as_str) == Some("dist/prompts/default.txt")
             && entry.get("sha256").and_then(Value::as_str).is_some()
     }));
+
+    let qmd_expand_contract = summary
+        .get("qmd_expand_contract")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing qmd_expand_contract".to_owned())?;
+    assert_eq!(
+        qmd_expand_contract
+            .get("default_expand_context_size")
+            .and_then(Value::as_u64),
+        Some(2048)
+    );
+    assert_eq!(
+        qmd_expand_contract
+            .get("expand_context_size_env")
+            .and_then(Value::as_str),
+        Some("QMD_EXPAND_CONTEXT_SIZE")
+    );
+    assert_eq!(
+        qmd_expand_contract
+            .get("ci_env_guard")
+            .and_then(Value::as_str),
+        Some("CI")
+    );
+    assert_eq!(
+        qmd_expand_contract.get("path").and_then(Value::as_str),
+        Some(llm_path.display().to_string().as_str())
+    );
+    let prompt_templates = qmd_expand_contract
+        .get("prompt_templates")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing prompt_templates".to_owned())?;
+    assert_eq!(
+        prompt_templates.get("with_intent").and_then(Value::as_str),
+        Some("/no_think Expand this search query: ${query}\\nQuery intent: ${intent}")
+    );
+    assert_eq!(
+        prompt_templates
+            .get("without_intent")
+            .and_then(Value::as_str),
+        Some("/no_think Expand this search query: ${query}")
+    );
+    let sampling = qmd_expand_contract
+        .get("sampling")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "missing sampling".to_owned())?;
+    assert_eq!(
+        sampling.get("max_tokens").and_then(Value::as_u64),
+        Some(600)
+    );
+    assert_eq!(sampling.get("top_k").and_then(Value::as_u64), Some(20));
+    assert_eq!(
+        sampling.get("temperature").and_then(Value::as_f64),
+        Some(0.7)
+    );
+    assert_eq!(sampling.get("top_p").and_then(Value::as_f64), Some(0.8));
+    assert_eq!(
+        sampling
+            .get("repeat_penalty_last_tokens")
+            .and_then(Value::as_u64),
+        Some(64)
+    );
+    assert_eq!(
+        sampling.get("presence_penalty").and_then(Value::as_f64),
+        Some(0.5)
+    );
+    assert_eq!(
+        sampling.get("explicit_seed").and_then(Value::as_bool),
+        Some(false)
+    );
 
     let dependency_packages = package_summary
         .get("dependency_packages")
@@ -15703,6 +15975,65 @@ fn capture_command_binary_summary_records_launcher_target_package_roots() -> Res
     );
 
     Ok(())
+}
+
+#[test]
+fn summarize_qmd_expand_contract_from_text_extracts_sampling_without_seed() {
+    let summary = summarize_qmd_expand_contract_from_text(
+        r#"const DEFAULT_EXPAND_CONTEXT_SIZE = 2048;
+export class LlamaCpp {
+    _ciMode = !!process.env.CI;
+    async expandQuery(query, options = {}) {
+        const prompt = intent
+            ? `/no_think Expand this search query: ${query}\nQuery intent: ${intent}`
+            : `/no_think Expand this search query: ${query}`;
+        // Create a bounded context for expansion to prevent large default VRAM allocations.
+        const result = await session.prompt(prompt, {
+            maxTokens: 600,
+            temperature: 0.7,
+            topK: 20,
+            topP: 0.8,
+            repeatPenalty: {
+                lastTokens: 64,
+                presencePenalty: 0.5,
+            },
+        });
+        return result;
+    }
+}
+const envValue = process.env.QMD_EXPAND_CONTEXT_SIZE?.trim();
+"#,
+    )
+    .expect("expand contract summary");
+
+    assert_eq!(
+        summary
+            .get("default_expand_context_size")
+            .and_then(Value::as_u64),
+        Some(2048)
+    );
+    assert_eq!(
+        summary
+            .get("expand_context_size_env")
+            .and_then(Value::as_str),
+        Some("QMD_EXPAND_CONTEXT_SIZE")
+    );
+    assert_eq!(
+        summary.get("ci_env_guard").and_then(Value::as_str),
+        Some("CI")
+    );
+    let sampling = summary
+        .get("sampling")
+        .and_then(Value::as_object)
+        .expect("sampling summary");
+    assert_eq!(
+        sampling.get("explicit_seed").and_then(Value::as_bool),
+        Some(false)
+    );
+    assert_eq!(
+        sampling.get("temperature").and_then(Value::as_f64),
+        Some(0.7)
+    );
 }
 
 #[test]
