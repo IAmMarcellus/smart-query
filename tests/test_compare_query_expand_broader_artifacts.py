@@ -6031,6 +6031,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "selector note: at least one same-path split bundle now exact-matches smart-query default order while sibling bundles on the same edited tree still diverge across qmd default-order/query-#2 states, so one immediate smart-query-matching green bundle is also non-closing evidence for the upstream selector",
             rendered,
         )
+        self.assertIn(
+            "selector note: at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches, so smart-query/default-order alignment is also non-closing evidence for the upstream selector",
+            rendered,
+        )
 
     def test_render_split_bundle_branch_selector_summary_includes_maintained_families_for_smart_query_alignment(self) -> None:
         reports = [
@@ -6126,6 +6130,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] -> qmd default: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | query-#2: aligned lex:importance+retrieval :: request=lex:importance+retrieval; revealed=lex: importance of retrieval; typed-plan=lex: importance of retrieval [split-green-a]; aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-green-b] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research [split-green-a]; request=best query-document-second-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance [split-green-b]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared smart-query/default-order alignment state still spans conflicting maintained query-#2 family annotations while only best-matching maintained query-#2 families, so smart-query/default-order alignment is also non-closing evidence for the maintained default query-#2 seam",
             rendered,
         )
 

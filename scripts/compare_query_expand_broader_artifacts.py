@@ -8590,6 +8590,23 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "at least one same-path split bundle now exact-matches smart-query default order while sibling bundles on the same edited tree still diverge across qmd default-order/query-#2 states, so one immediate smart-query-matching green bundle is also non-closing evidence for the upstream selector"
         )
+    if smart_query_default_alignment.get("shared_smart_query_alignment_query_two_fanout_present"):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches, so smart-query/default-order alignment is also non-closing evidence for the upstream selector"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_maintained_query_two_family_fanout_present"
+    ):
+        if smart_query_default_alignment.get(
+            "smart_query_alignment_non_exact_maintained_query_two_family_state_present"
+        ):
+            notes.append(
+                "at least one shared smart-query/default-order alignment state still spans conflicting maintained query-#2 family annotations while only best-matching maintained query-#2 families, so smart-query/default-order alignment is also non-closing evidence for the maintained default query-#2 seam"
+            )
+        else:
+            notes.append(
+                "at least one shared smart-query/default-order alignment state still spans conflicting maintained query-#2 family annotations, so smart-query/default-order alignment is also non-closing evidence for the maintained default query-#2 seam"
+            )
     if default_order_query_two_correlation.get("shared_default_order_state_fanout_present"):
         notes.append(
             "at least one shared default-order state still fans out across conflicting internally aligned query-#2 branches, so final-order overlap is also non-closing evidence for the upstream selector"
