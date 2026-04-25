@@ -6775,6 +6775,7 @@ def summarize_split_bundle_smart_query_default_alignment(
                 "default_order_states": [],
                 "query_two_states": [],
                 "maintained_query_two_family_states": [],
+                "maintained_query_two_family_identity_states": [],
                 "all_bundles_same_default_order_state": True,
                 "all_bundles_same_query_two_state": True,
             }
@@ -6812,6 +6813,11 @@ def summarize_split_bundle_smart_query_default_alignment(
                 maintained_query_two_family_state,
                 bundle_label,
             )
+            append_bundle_state(
+                state["maintained_query_two_family_identity_states"],
+                maintained_query_two_family_identity_state(maintained_query_two_family_state),
+                bundle_label,
+            )
 
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
     for state in states:
@@ -6824,6 +6830,27 @@ def summarize_split_bundle_smart_query_default_alignment(
         state["non_exact_maintained_query_two_family_state_present"] = any(
             not family_state.get("all_surfaces_exact", False)
             for family_state in maintained_family_states
+        )
+        maintained_family_identity_states = state.get("maintained_query_two_family_identity_states") or []
+        state["has_maintained_query_two_family_identity_annotations"] = bool(
+            maintained_family_identity_states
+        )
+        state["all_bundles_same_maintained_query_two_family_identity_state"] = (
+            len(maintained_family_identity_states) <= 1
+        )
+        state["non_exact_maintained_query_two_family_identity_state_present"] = any(
+            not family_state.get("all_surfaces_exact", False)
+            for family_state in maintained_family_identity_states
+        )
+        state["query_two_fanout_present"] = not state.get("all_bundles_same_query_two_state", False)
+        state["shared_maintained_query_two_family_across_query_two_fanout_present"] = (
+            state.get("query_two_fanout_present", False)
+            and state.get("has_maintained_query_two_family_identity_annotations", False)
+            and state.get("all_bundles_same_maintained_query_two_family_identity_state", False)
+        )
+        state["shared_non_exact_maintained_query_two_family_across_query_two_fanout_present"] = (
+            state.get("shared_maintained_query_two_family_across_query_two_fanout_present", False)
+            and state.get("non_exact_maintained_query_two_family_identity_state_present", False)
         )
         state["exact_match_present"] = state.get("smart_query_alignment_kind") == "local-exact"
 
@@ -6842,6 +6869,14 @@ def summarize_split_bundle_smart_query_default_alignment(
         ),
         "smart_query_alignment_non_exact_maintained_query_two_family_state_present": any(
             state.get("non_exact_maintained_query_two_family_state_present", False)
+            for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_present": any(
+            state.get("shared_maintained_query_two_family_across_query_two_fanout_present", False)
+            for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_shared_non_exact_maintained_query_two_family_state_present": any(
+            state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present", False)
             for state in states
         ),
     }
@@ -7657,6 +7692,67 @@ def summarize_split_bundle_query_two_maintained_family_state(report: dict[str, A
         "revealed_state": revealed_state,
         "typed_plan_state": typed_plan_state,
         "has_any_surface": bool(non_missing_surface_states),
+        "all_surfaces_exact": all_surfaces_exact,
+    }
+
+
+def maintained_query_two_family_identity_state(family_state: dict[str, Any]) -> dict[str, Any]:
+    if not family_state.get("has_any_surface"):
+        return missing_surface_state()
+
+    surface_entries: list[tuple[str, dict[str, Any]]] = [
+        ("request", family_state.get("request_state") or missing_surface_state()),
+        ("revealed", family_state.get("revealed_state") or missing_surface_state()),
+        ("typed-plan", family_state.get("typed_plan_state") or missing_surface_state()),
+    ]
+    non_missing_surface_entries = [
+        (surface_name, surface_state)
+        for surface_name, surface_state in surface_entries
+        if str(surface_state.get("kind") or "missing") != "missing"
+    ]
+    if not non_missing_surface_entries:
+        return missing_surface_state()
+
+    all_surfaces_exact = all(
+        str(surface_state.get("kind") or "missing") == "exact"
+        for _, surface_state in non_missing_surface_entries
+    )
+
+    state_id_parts: list[str] = []
+    state_label_parts: list[str] = []
+    for surface_name, surface_state in surface_entries:
+        kind = str(surface_state.get("kind") or "missing")
+        if kind == "missing":
+            state_id_parts.append(f"{surface_name}=missing")
+            state_label_parts.append(f"{surface_name}=missing")
+            continue
+
+        family_id = str(surface_state.get("family_id") or "<none>")
+        family_run_labels = ", ".join(surface_state.get("family_run_labels") or [])
+        value_preview = surface_state.get("value_preview")
+        state_id_parts.append(
+            "::".join(
+                [
+                    surface_name,
+                    kind,
+                    family_id,
+                    ",".join(surface_state.get("family_run_labels") or []),
+                    str(value_preview or "<none>"),
+                ]
+            )
+        )
+        state_label = f"{surface_name}={kind} {family_id}"
+        if family_run_labels:
+            state_label += f" [{family_run_labels}]"
+        if value_preview:
+            state_label += f" :: {value_preview}"
+        state_label_parts.append(state_label)
+
+    return {
+        "state_id": " | ".join(state_id_parts),
+        "state_label": "; ".join(state_label_parts),
+        "kind": "exact" if all_surfaces_exact else "non-exact",
+        "has_any_surface": True,
         "all_surfaces_exact": all_surfaces_exact,
     }
 
@@ -8607,6 +8703,18 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             notes.append(
                 "at least one shared smart-query/default-order alignment state still spans conflicting maintained query-#2 family annotations, so smart-query/default-order alignment is also non-closing evidence for the maintained default query-#2 seam"
             )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_shared_non_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches while those branches only best-match the same maintained query-#2 family, so even one shared best maintained match is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches while those branches still share one maintained query-#2 family, so even that shared maintained-family overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
     if default_order_query_two_correlation.get("shared_default_order_state_fanout_present"):
         notes.append(
             "at least one shared default-order state still fans out across conflicting internally aligned query-#2 branches, so final-order overlap is also non-closing evidence for the upstream selector"
@@ -8757,6 +8865,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     for family_state in maintained_family_states
                 )
                 line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+            if state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present"):
+                line += " (shared best maintained family across query-#2 fanout)"
+            elif state.get("shared_maintained_query_two_family_across_query_two_fanout_present"):
+                line += " (shared maintained family across query-#2 fanout)"
             lines.append(line)
 
     smart_query_default_alignment = summary.get("smart_query_default_alignment") or {}
@@ -8783,6 +8895,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     for family_state in maintained_family_states
                 )
                 line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+            if state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present"):
+                line += " (shared best maintained family across query-#2 fanout)"
+            elif state.get("shared_maintained_query_two_family_across_query_two_fanout_present"):
+                line += " (shared maintained family across query-#2 fanout)"
             lines.append(line)
 
     default_order_query_two_correlation = summary.get("default_order_query_two_correlation") or {}
