@@ -5278,6 +5278,94 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ]
         )
 
+    def test_summarize_split_bundle_smart_query_default_alignment_tracks_stable_reset_order_plus_shared_best_maintained_family(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+        maintained_family_summary = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-1"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-1"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
+            },
+        }
+        for report in reports:
+            report["maintained_family_summary"] = maintained_family_summary
+
+        query_two_alignment = MODULE.summarize_split_bundle_query_two_alignment(reports)
+        summary = MODULE.summarize_split_bundle_smart_query_default_alignment(
+            reports,
+            query_two_alignment,
+        )
+
+        self.assertEqual(len(summary["states"]), 1)
+        state = summary["states"][0]
+        self.assertTrue(state["query_two_fanout_with_stable_reset_order_present"])
+        self.assertTrue(
+            state[
+                "query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present"
+            ]
+        )
+        self.assertTrue(
+            state[
+                "query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present"
+            ]
+        )
+        self.assertTrue(
+            summary[
+                "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present"
+            ]
+        )
+        self.assertTrue(
+            summary[
+                "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present"
+            ]
+        )
+
     def test_summarize_split_bundle_default_order_query_two_correlation_tracks_order_family_fanout(self) -> None:
         reports = [
             self._report(
@@ -6281,6 +6369,140 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches while those branches only best-match the same maintained query-#2 family, so even one shared best maintained match is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_stable_reset_order_across_smart_query_query_two_fanout(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-a",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present"
+            ]
+        )
+        self.assertIn(
+            "- exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] -> qmd default: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | query-#2: aligned lex:importance+retrieval :: request=lex:importance+retrieval; revealed=lex: importance of retrieval; typed-plan=lex: importance of retrieval [split-green-a]; aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-green-b] | cache-reset order: epsilon.md, beta.md, zeta.md [split-green-a, split-green-b]",
+            rendered,
+        )
+        self.assertIn(
+            "stable raw cache-reset order across query-#2 fanout",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out, so smart-query/default-order alignment plus stable raw cache-reset order is also non-closing evidence for the upstream selector",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_stable_reset_order_across_smart_query_query_two_fanout_with_maintained_family_annotations(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-a",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+        maintained_family_summary = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-1"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-1"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
+            },
+        }
+        for report in reports:
+            report["maintained_family_summary"] = maintained_family_summary
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_non_exact_maintained_query_two_family_state_present"
+            ]
+        )
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present"
+            ]
+        )
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present"
+            ]
+        )
+        self.assertIn(
+            "- exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] -> qmd default: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | query-#2: aligned lex:importance+retrieval :: request=lex:importance+retrieval; revealed=lex: importance of retrieval; typed-plan=lex: importance of retrieval [split-green-a]; aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-green-b] | cache-reset order: epsilon.md, beta.md, zeta.md [split-green-a, split-green-b] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-green-a, split-green-b] (stable raw cache-reset order across query-#2 fanout; shared best maintained family across query-#2 fanout)",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out and only best-match maintained query-#2 families, so smart-query/default-order alignment plus stable raw cache-reset order is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out and those branches only best-match the same maintained query-#2 family, so even smart-query/default-order alignment plus stable raw cache-reset order plus one shared best maintained match is also non-closing evidence for the maintained default query-#2 seam",
             rendered,
         )
 

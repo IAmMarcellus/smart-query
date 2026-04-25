@@ -6773,6 +6773,7 @@ def summarize_split_bundle_smart_query_default_alignment(
                 ),
                 "bundle_labels": [],
                 "default_order_states": [],
+                "reset_order_states": [],
                 "query_two_states": [],
                 "maintained_query_two_family_states": [],
                 "maintained_query_two_family_identity_states": [],
@@ -6786,6 +6787,13 @@ def summarize_split_bundle_smart_query_default_alignment(
         append_bundle_state(
             state["default_order_states"],
             split_bundle_direct_order_state((report.get("split") or {}).get("order") or []),
+            bundle_label,
+        )
+        append_bundle_state(
+            state["reset_order_states"],
+            split_bundle_direct_order_state(
+                ((report.get("cache_reset") or {}).get("split") or {}).get("reset_order") or []
+            ),
             bundle_label,
         )
 
@@ -6823,6 +6831,16 @@ def summarize_split_bundle_smart_query_default_alignment(
     for state in states:
         state["all_bundles_same_default_order_state"] = len(state.get("default_order_states") or []) == 1
         state["all_bundles_same_query_two_state"] = len(state.get("query_two_states") or []) == 1
+        reset_order_states = state.get("reset_order_states") or []
+        state["has_non_missing_reset_order_state"] = any(
+            str(order_state.get("state_id") or "missing") != "missing"
+            for order_state in reset_order_states
+        )
+        state["all_bundles_same_reset_order_state"] = (
+            state.get("has_non_missing_reset_order_state", False)
+            and len(reset_order_states) == 1
+        )
+        state["reset_order_fanout_present"] = len(reset_order_states) > 1
         maintained_family_states = state.get("maintained_query_two_family_states") or []
         state["has_maintained_query_two_family_annotations"] = bool(maintained_family_states)
         state["all_bundles_same_maintained_query_two_family_state"] = len(maintained_family_states) <= 1
@@ -6843,6 +6861,14 @@ def summarize_split_bundle_smart_query_default_alignment(
             for family_state in maintained_family_identity_states
         )
         state["query_two_fanout_present"] = not state.get("all_bundles_same_query_two_state", False)
+        state["query_two_fanout_with_stable_reset_order_present"] = (
+            state.get("query_two_fanout_present", False)
+            and state.get("all_bundles_same_reset_order_state", False)
+        )
+        state["query_two_fanout_with_stable_reset_order_and_non_exact_maintained_query_two_family_state_present"] = (
+            state.get("query_two_fanout_with_stable_reset_order_present", False)
+            and state.get("non_exact_maintained_query_two_family_state_present", False)
+        )
         state["shared_maintained_query_two_family_across_query_two_fanout_present"] = (
             state.get("query_two_fanout_present", False)
             and state.get("has_maintained_query_two_family_identity_annotations", False)
@@ -6851,6 +6877,17 @@ def summarize_split_bundle_smart_query_default_alignment(
         state["shared_non_exact_maintained_query_two_family_across_query_two_fanout_present"] = (
             state.get("shared_maintained_query_two_family_across_query_two_fanout_present", False)
             and state.get("non_exact_maintained_query_two_family_identity_state_present", False)
+        )
+        state["query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present"] = (
+            state.get("query_two_fanout_with_stable_reset_order_present", False)
+            and state.get("shared_maintained_query_two_family_across_query_two_fanout_present", False)
+        )
+        state["query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present"] = (
+            state.get(
+                "query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present",
+                False,
+            )
+            and state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present", False)
         )
         state["exact_match_present"] = state.get("smart_query_alignment_kind") == "local-exact"
 
@@ -6863,6 +6900,17 @@ def summarize_split_bundle_smart_query_default_alignment(
         ),
         "shared_smart_query_alignment_query_two_fanout_present": any(
             not state.get("all_bundles_same_query_two_state", False) for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present": any(
+            state.get("query_two_fanout_with_stable_reset_order_present", False)
+            for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_non_exact_maintained_query_two_family_state_present": any(
+            state.get(
+                "query_two_fanout_with_stable_reset_order_and_non_exact_maintained_query_two_family_state_present",
+                False,
+            )
+            for state in states
         ),
         "shared_smart_query_alignment_maintained_query_two_family_fanout_present": any(
             state.get("maintained_query_two_family_fanout_present", False) for state in states
@@ -6877,6 +6925,20 @@ def summarize_split_bundle_smart_query_default_alignment(
         ),
         "shared_smart_query_alignment_query_two_fanout_with_shared_non_exact_maintained_query_two_family_state_present": any(
             state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present", False)
+            for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present": any(
+            state.get(
+                "query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present",
+                False,
+            )
+            for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present": any(
+            state.get(
+                "query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present",
+                False,
+            )
             for state in states
         ),
     }
@@ -8691,6 +8753,30 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches, so smart-query/default-order alignment is also non-closing evidence for the upstream selector"
         )
     if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present"
+    ):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out, so smart-query/default-order alignment plus stable raw cache-reset order is also non-closing evidence for the upstream selector"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_non_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out and only best-match maintained query-#2 families, so smart-query/default-order alignment plus stable raw cache-reset order is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out and those branches only best-match the same maintained query-#2 family, so even smart-query/default-order alignment plus stable raw cache-reset order plus one shared best maintained match is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared smart-query/default-order alignment state still keeps one raw cache-reset order state while conflicting internally aligned query-#2 branches fan out and those branches still share one maintained query-#2 family, so even smart-query/default-order alignment plus stable raw cache-reset order plus that shared maintained-family overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
         "shared_smart_query_alignment_maintained_query_two_family_fanout_present"
     ):
         if smart_query_default_alignment.get(
@@ -8876,10 +8962,15 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         lines.append("smart-query/default-order alignment:")
         for state in smart_query_default_alignment.get("states") or []:
             default_order_states = state.get("default_order_states") or []
+            reset_order_states = state.get("reset_order_states") or []
             query_two_states = state.get("query_two_states") or []
             rendered_default_order_states = "; ".join(
                 f"{order_state.get('state_label', '<none>')} [{', '.join(order_state.get('bundle_labels') or ['<none>'])}]"
                 for order_state in default_order_states
+            ) or "<none>"
+            rendered_reset_order_states = "; ".join(
+                f"{order_state.get('state_label', '<none>')} [{', '.join(order_state.get('bundle_labels') or ['<none>'])}]"
+                for order_state in reset_order_states
             ) or "<none>"
             rendered_query_two_states = "; ".join(
                 f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}]"
@@ -8888,6 +8979,8 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             line = (
                 f"- {state.get('smart_query_alignment_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> qmd default: {rendered_default_order_states} | query-#2: {rendered_query_two_states}"
             )
+            if state.get("has_non_missing_reset_order_state"):
+                line += f" | cache-reset order: {rendered_reset_order_states}"
             maintained_family_states = state.get("maintained_query_two_family_states") or []
             if maintained_family_states:
                 rendered_maintained_family_states = "; ".join(
@@ -8895,10 +8988,15 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     for family_state in maintained_family_states
                 )
                 line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+            annotations: list[str] = []
+            if state.get("query_two_fanout_with_stable_reset_order_present"):
+                annotations.append("stable raw cache-reset order across query-#2 fanout")
             if state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present"):
-                line += " (shared best maintained family across query-#2 fanout)"
+                annotations.append("shared best maintained family across query-#2 fanout")
             elif state.get("shared_maintained_query_two_family_across_query_two_fanout_present"):
-                line += " (shared maintained family across query-#2 fanout)"
+                annotations.append("shared maintained family across query-#2 fanout")
+            if annotations:
+                line += f" ({'; '.join(annotations)})"
             lines.append(line)
 
     default_order_query_two_correlation = summary.get("default_order_query_two_correlation") or {}
