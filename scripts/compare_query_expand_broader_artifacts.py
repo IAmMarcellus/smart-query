@@ -7294,6 +7294,10 @@ def summarize_split_bundle_reset_order_default_order_query_two_correlation(
             state.get("default_order_query_two_fanout_present", False)
             and state.get("maintained_query_two_family_fanout_present", False)
         )
+        state["default_order_query_two_reset_query_two_maintained_query_two_family_fanout_present"] = (
+            state.get("default_order_query_two_reset_query_two_fanout_present", False)
+            and state.get("maintained_query_two_family_fanout_present", False)
+        )
         state["default_order_query_two_fanout_with_non_exact_maintained_query_two_family_state_present"] = (
             state.get("default_order_query_two_fanout_present", False)
             and state.get("non_exact_maintained_query_two_family_state_present", False)
@@ -7316,6 +7320,13 @@ def summarize_split_bundle_reset_order_default_order_query_two_correlation(
         ),
         "shared_reset_order_state_default_order_query_two_maintained_query_two_family_fanout_present": any(
             state.get("default_order_query_two_maintained_query_two_family_fanout_present", False)
+            for state in states
+        ),
+        "shared_reset_order_state_default_order_query_two_reset_query_two_maintained_query_two_family_fanout_present": any(
+            state.get(
+                "default_order_query_two_reset_query_two_maintained_query_two_family_fanout_present",
+                False,
+            )
             for state in states
         ),
         "shared_reset_order_state_default_order_query_two_fanout_with_non_exact_maintained_query_two_family_state_present": any(
@@ -8529,6 +8540,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     ):
         notes.append(
             "at least one shared cache-reset order state still spans conflicting default-order states, conflicting internally aligned query-#2 branches, and conflicting maintained query-#2 family annotations, so exact raw cache-reset-order overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if reset_order_default_order_query_two_correlation.get(
+        "shared_reset_order_state_default_order_query_two_reset_query_two_maintained_query_two_family_fanout_present"
+    ):
+        notes.append(
+            "at least one shared cache-reset order state still spans conflicting default-order states, conflicting internally aligned query-#2 branches, conflicting cache-reset query #2 branches, and conflicting maintained query-#2 family annotations, so exact raw cache-reset-order overlap is also non-closing evidence for the maintained default query-#2 seam"
         )
     if reset_order_default_order_query_two_correlation.get(
         "shared_reset_order_state_default_order_query_two_reset_query_two_fanout_with_non_exact_maintained_query_two_family_state_present"

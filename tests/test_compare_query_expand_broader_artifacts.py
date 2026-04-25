@@ -6297,6 +6297,130 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_reset_order_default_order_query_two_reset_query_two_fanout_with_exact_maintained_family_fanout(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                reset_request_query_two="vec:definition+importance+retrieval",
+                reset_revealed_query_two="vec: definition of retrieval and its importance",
+                reset_typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["beta.md", "zeta.md", "epsilon.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                reset_request_query_two="lex:importance+effective+retrieval",
+                reset_revealed_query_two="lex: importance of effective retrieval",
+                reset_typed_plan_query_two="lex: importance of effective retrieval",
+                default_order_divergence="#1: epsilon.md != beta.md",
+            ),
+        ]
+        reports[0]["family_summary"].update(
+            {
+                "split_query_document_second_query_exact_family_id": "query-document-second-query-family-1",
+                "split_revealed_second_typed_query_exact_family_id": "revealed-second-typed-query-family-1",
+                "split_typed_plan_second_non_hyde_query_exact_family_id": "typed-plan-second-non-hyde-query-family-1",
+            }
+        )
+        reports[0]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its importance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-1"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its importance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-1"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "vec: definition of retrieval and its importance",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
+            },
+        }
+        reports[1]["family_summary"].update(
+            {
+                "split_query_document_second_query_exact_family_id": "query-document-second-query-family-2",
+                "split_revealed_second_typed_query_exact_family_id": "revealed-second-typed-query-family-2",
+                "split_typed_plan_second_non_hyde_query_exact_family_id": "typed-plan-second-non-hyde-query-family-2",
+            }
+        )
+        reports[1]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval in data processing",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "query-document-second-query-family-2"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval in data processing",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "revealed-second-typed-query-family-2"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval in data processing",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "typed-plan-second-non-hyde-query-family-2"},
+            },
+        }
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        correlation = summary["reset_order_default_order_query_two_correlation"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            correlation[
+                "shared_reset_order_state_default_order_query_two_reset_query_two_maintained_query_two_family_fanout_present"
+            ]
+        )
+        self.assertIn(
+            "cache-reset query-#2: aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] -> maintained query-#2 families: request=exact query-document-second-query-family-1 [run-1] :: vec: definition of retrieval and its importance; revealed=exact revealed-second-typed-query-family-1 [run-1] :: vec: definition of retrieval and its importance; typed-plan=exact typed-plan-second-non-hyde-query-family-1 [run-1] :: vec: definition of retrieval and its importance [split-a]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared cache-reset order state still spans conflicting default-order states, conflicting internally aligned query-#2 branches, conflicting cache-reset query #2 branches, and conflicting maintained query-#2 family annotations, so exact raw cache-reset-order overlap is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_default_order_query_two_fanout(self) -> None:
         reports = [
             self._report(
