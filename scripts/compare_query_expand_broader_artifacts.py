@@ -1721,6 +1721,12 @@ MAINTAINED_DEFAULT_CONTROL_TOOLS = (
 
 SEMANTIC_COMMAND_CONTEXT_FOCUS_PATHS = (
     "qmd_env.shared_models_env",
+    "runtime_env.PWD",
+    "runtime_env.HOME",
+    "runtime_env.XDG_CONFIG_HOME",
+    "runtime_env.XDG_DATA_HOME",
+    "runtime_env.XDG_STATE_HOME",
+    "runtime_env.XDG_CACHE_HOME",
     "runtime_env.WSL_DISTRO_NAME",
     "runtime_env.WSL_INTEROP",
     "runtime_env.STDIN_CONTEXT",
@@ -4204,6 +4210,15 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "canonical_post_store_config_digest": digest_value(split.post_snapshot.canonical_store_config_rows()),
         },
         "maintained_runs": run_reports,
+        "split_qmd_command_context": {
+            "semantic_focus_paths": {
+                "runtime_env": {
+                    summary.get("path").split(".", 1)[1]: summary.get("status")
+                    for summary in semantic_command_context_focus_paths
+                    if str(summary.get("path") or "").startswith("runtime_env.")
+                }
+            }
+        },
         "maintained_family_summary": {
             family_name: {
                 "families": summary.get("families") or [],
@@ -6622,6 +6637,81 @@ def summarize_split_bundle_default_order_query_two_correlation(
     }
 
 
+def summarize_split_bundle_runtime_env_query_two_correlation(
+    reports: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if query_two_alignment is None:
+        query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+
+    query_two_by_bundle = {
+        str(summary.get("bundle_label") or "<none>"): summary
+        for summary in (query_two_alignment.get("bundle_summaries") or [])
+    }
+
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_labels: list[str] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        command_context = report.get("split_qmd_command_context") or {}
+        runtime_focus = (command_context.get("semantic_focus_paths") or {}).get("runtime_env") or {}
+        runtime_state_label = ", ".join(
+            f"{key}={runtime_focus[key]}"
+            for key in sorted(runtime_focus)
+            if runtime_focus.get(key) not in (None, "")
+        ) or "<none>"
+        query_two_state = query_two_by_bundle.get(
+            bundle_label,
+            {
+                "state_id": "missing",
+                "state_label": "missing",
+            },
+        )
+        query_two_state_id = str(query_two_state.get("state_id") or "missing")
+
+        if runtime_state_label not in grouped_states:
+            grouped_states[runtime_state_label] = {
+                "runtime_env_state_label": runtime_state_label,
+                "bundle_labels": [],
+                "query_two_states": [],
+                "all_bundles_same_query_two_state": True,
+            }
+            ordered_state_labels.append(runtime_state_label)
+
+        state = grouped_states[runtime_state_label]
+        state["bundle_labels"].append(bundle_label)
+
+        query_two_states = state["query_two_states"]
+        existing_query_two_state = next(
+            (
+                item
+                for item in query_two_states
+                if str(item.get("state_id") or "missing") == query_two_state_id
+            ),
+            None,
+        )
+        if existing_query_two_state is None:
+            existing_query_two_state = {
+                "state_id": query_two_state_id,
+                "state_label": str(query_two_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+            }
+            query_two_states.append(existing_query_two_state)
+        existing_query_two_state["bundle_labels"].append(bundle_label)
+
+    states = [grouped_states[state_label] for state_label in ordered_state_labels]
+    for state in states:
+        state["all_bundles_same_query_two_state"] = len(state.get("query_two_states") or []) == 1
+
+    return {
+        "states": states,
+        "shared_runtime_env_state_fanout_present": any(
+            not state.get("all_bundles_same_query_two_state", False) for state in states
+        ),
+    }
+
+
 def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     surfaces = [
         ("default_order", "default order"),
@@ -6642,6 +6732,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     varying_surfaces = [summary["label"] for summary in surface_summaries if not summary.get("all_bundles_same_state")]
     query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
     default_order_query_two_correlation = summarize_split_bundle_default_order_query_two_correlation(
+        reports,
+        query_two_alignment,
+    )
+    runtime_env_query_two_correlation = summarize_split_bundle_runtime_env_query_two_correlation(
         reports,
         query_two_alignment,
     )
@@ -6675,6 +6769,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "at least one shared default-order state still fans out across conflicting internally aligned query-#2 branches, so final-order overlap is also non-closing evidence for the upstream selector"
         )
+    if runtime_env_query_two_correlation.get("shared_runtime_env_state_fanout_present"):
+        notes.append(
+            "at least one shared runtime-env path state still fans out across conflicting internally aligned query-#2 branches, so the remaining HOME/XDG path drift is also non-closing evidence for the upstream selector"
+        )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -6683,6 +6781,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "surface_summaries": surface_summaries,
         "query_two_alignment": query_two_alignment,
         "default_order_query_two_correlation": default_order_query_two_correlation,
+        "runtime_env_query_two_correlation": runtime_env_query_two_correlation,
         "stable_surfaces": stable_surfaces,
         "varying_surfaces": varying_surfaces,
         "notes": notes,
@@ -6720,6 +6819,19 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             ) or "<none>"
             lines.append(
                 f"- {state.get('default_order_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> {rendered_query_two_states}"
+            )
+
+    runtime_env_query_two_correlation = summary.get("runtime_env_query_two_correlation") or {}
+    if runtime_env_query_two_correlation:
+        lines.append("runtime-env/query-#2 coupling:")
+        for state in runtime_env_query_two_correlation.get("states") or []:
+            query_two_states = state.get("query_two_states") or []
+            rendered_query_two_states = "; ".join(
+                f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}]"
+                for query_two_state in query_two_states
+            ) or "<none>"
+            lines.append(
+                f"- {state.get('runtime_env_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> {rendered_query_two_states}"
             )
 
     for surface in summary.get("surface_summaries") or []:

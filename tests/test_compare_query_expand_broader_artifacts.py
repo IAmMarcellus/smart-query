@@ -4245,7 +4245,12 @@ class RenderHumanReportTests(unittest.TestCase):
     def test_semantic_command_context_focus_paths_summarize_absent_and_partitioning_keys(self) -> None:
         summaries = MODULE.summarize_semantic_command_context_focus_paths(
             {
-                "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                "runtime_env": {
+                    "PWD": "/tmp/split/workdir",
+                    "STDIN_CONTEXT": "tty",
+                    "STDOUT_CONTEXT": "tty",
+                    "STDERR_CONTEXT": "tty",
+                },
                 "invocation_wrapper": {"kind": "direct"},
                 "command_binary": {
                     "qmd_expand_contract": {
@@ -4258,7 +4263,12 @@ class RenderHumanReportTests(unittest.TestCase):
                 {
                     "run_label": "run-1",
                     "semantic_command_context": {
-                        "runtime_env": {"STDIN_CONTEXT": "tty", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                        "runtime_env": {
+                            "PWD": "/tmp/split/workdir",
+                            "STDIN_CONTEXT": "tty",
+                            "STDOUT_CONTEXT": "tty",
+                            "STDERR_CONTEXT": "tty",
+                        },
                         "invocation_wrapper": {"kind": "direct"},
                         "command_binary": {
                             "qmd_expand_contract": {
@@ -4271,7 +4281,12 @@ class RenderHumanReportTests(unittest.TestCase):
                 {
                     "run_label": "run-2",
                     "semantic_command_context": {
-                        "runtime_env": {"STDIN_CONTEXT": "pipe", "STDOUT_CONTEXT": "tty", "STDERR_CONTEXT": "tty"},
+                        "runtime_env": {
+                            "PWD": "/tmp/maintained/workdir",
+                            "STDIN_CONTEXT": "pipe",
+                            "STDOUT_CONTEXT": "tty",
+                            "STDERR_CONTEXT": "tty",
+                        },
                         "invocation_wrapper": {"kind": "run_qmd_isolated"},
                         "command_binary": {
                             "qmd_expand_contract": {
@@ -4287,6 +4302,18 @@ class RenderHumanReportTests(unittest.TestCase):
         summary_by_path = {entry["path"]: entry for entry in summaries}
         self.assertEqual(summary_by_path["qmd_env.shared_models_env"]["disposition"], "absent")
         self.assertEqual(summary_by_path["qmd_env.shared_models_env"]["status"], "absent-both")
+        self.assertEqual(summary_by_path["runtime_env.PWD"]["disposition"], "partitioning")
+        self.assertEqual(
+            summary_by_path["runtime_env.PWD"]["status"],
+            "maintained-family-partitioning",
+        )
+        self.assertEqual(summary_by_path["runtime_env.HOME"]["disposition"], "absent")
+        self.assertEqual(summary_by_path["runtime_env.HOME"]["status"], "absent-both")
+        self.assertEqual(summary_by_path["runtime_env.XDG_CONFIG_HOME"]["disposition"], "absent")
+        self.assertEqual(
+            summary_by_path["runtime_env.XDG_CONFIG_HOME"]["status"],
+            "absent-both",
+        )
         self.assertEqual(summary_by_path["runtime_env.WSL_DISTRO_NAME"]["disposition"], "absent")
         self.assertEqual(summary_by_path["runtime_env.WSL_DISTRO_NAME"]["status"], "absent-both")
         self.assertEqual(summary_by_path["runtime_env.STDIN_CONTEXT"]["disposition"], "partitioning")
@@ -4795,6 +4822,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         revealed_query_two: str,
         typed_plan_query_two: str,
         default_order_divergence: str,
+        semantic_focus_paths: dict | None = None,
     ) -> dict:
         return {
             "maintained_report_dir": "maintained-report",
@@ -4847,6 +4875,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "split": {},
                 "best_matches": {},
                 "family_summary": {},
+            },
+            "split_qmd_command_context": {
+                "semantic_focus_paths": semantic_focus_paths or {},
             },
         }
 
@@ -5004,6 +5035,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one shared default-order state still fans out across conflicting internally aligned query-#2 branches, so final-order overlap is also non-closing evidence for the upstream selector",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_runtime_env_query_two_fanout(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+                semantic_focus_paths={
+                    "runtime_env": {
+                        "HOME": "same-value",
+                        "PWD": "same-value",
+                    }
+                },
+            ),
+            self._report(
+                bundle_label="split-c",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+                semantic_focus_paths={
+                    "runtime_env": {
+                        "HOME": "same-value",
+                        "PWD": "same-value",
+                    }
+                },
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn("runtime-env/query-#2 coupling:", rendered)
+        self.assertIn(
+            "HOME=same-value, PWD=same-value [split-a, split-c] -> aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a]; aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing [split-c]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared runtime-env path state still fans out across conflicting internally aligned query-#2 branches, so the remaining HOME/XDG path drift is also non-closing evidence for the upstream selector",
             rendered,
         )
 
