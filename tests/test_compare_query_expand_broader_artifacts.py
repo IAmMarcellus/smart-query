@@ -5097,6 +5097,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(summary["states"][0]["revealed_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
 
+    def test_summarize_split_bundle_query_two_later_query_order_family_fanout_tracks_reset_drift_after_tail_alignment(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+        ]
+
+        query_two_alignment = MODULE.summarize_split_bundle_query_two_alignment(reports)
+        summary = MODULE.summarize_split_bundle_query_two_later_query_order_family_fanout(
+            reports,
+            query_two_alignment,
+        )
+
+        self.assertTrue(summary["shared_query_two_later_query_state_multi_order_fanout_present"])
+        self.assertEqual(len(summary["states"]), 1)
+        self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
+        self.assertFalse(summary["states"][0]["default_order_fanout_present"])
+        self.assertFalse(summary["states"][0]["replay_order_fanout_present"])
+        self.assertTrue(summary["states"][0]["reset_order_fanout_present"])
+
     def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
         reports = [
             self._report(
@@ -5289,6 +5334,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one internally aligned query-#2 state still fans out across later query-count or post-query-#2 query-tail families, so the surviving selector is not limited to choosing query #2 alone",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_query_two_later_query_order_family_fanout(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn("query-#2/later-query/order-family fanout:", rendered)
+        self.assertIn(
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b] -> default: epsilon.md, beta.md, zeta.md [split-a, split-b] | replay: beta.md, epsilon.md, zeta.md [split-a, split-b] | cache-reset: beta.md, epsilon.md, zeta.md [split-a]; epsilon.md, beta.md, zeta.md [split-b]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state still keeps query-count and post-query-#2 tails aligned while default/replay/reset order families fan out, so even a fully aligned later-query family is still non-closing evidence for the upstream selector",
             rendered,
         )
 
