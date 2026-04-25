@@ -3401,6 +3401,9 @@ def summarize_cache_reset_transition(*, label: str, default_order: list[str], re
         "order_first_divergence": first_divergence(default_order, reset_order),
         "typed_plan_rows": effective_reset_typed_rows,
         "typed_plan_source": "command-capture" if reset_typed_row_override else "llm-cache-first-row",
+        "query_document_signature": (
+            effective_reset_typed_rows[0].get("query_signature") if effective_reset_typed_rows else None
+        ),
         "default_revealed_typed_query": default_revealed_typed_query or [],
         "revealed_typed_query": reset_revealed_typed_query or [],
         "reset_revealed_typed_query": reset_revealed_typed_query or [],
@@ -6640,17 +6643,20 @@ def summarize_split_bundle_cache_reset_query_two_alignment(reports: list[dict[st
     for report in reports:
         bundle_label = split_bundle_label_from_report(report)
         cache_reset_split = ((report.get("cache_reset") or {}).get("split") or {})
+        request_query = query_document_second_query_from_run(cache_reset_split)
         revealed_query = revealed_second_typed_query_from_run(
             {"revealed_typed_query": cache_reset_split.get("reset_revealed_typed_query") or []}
         )
         typed_plan_query = typed_plan_second_non_hyde_query_from_run(cache_reset_split)
 
+        normalized_request_query = normalized_query_branch_value(request_query)
         normalized_revealed_query = normalized_query_branch_value(revealed_query)
         normalized_typed_plan_query = normalized_query_branch_value(typed_plan_query)
 
         normalized_values = [
             value
             for value in [
+                normalized_request_query,
                 normalized_revealed_query,
                 normalized_typed_plan_query,
             ]
@@ -6660,32 +6666,40 @@ def summarize_split_bundle_cache_reset_query_two_alignment(reports: list[dict[st
         internally_aligned = bool(unique_normalized_values) and len(unique_normalized_values) == 1
         aligned_signature = unique_normalized_values[0] if internally_aligned else None
 
+        if normalized_request_query is not None:
+            detail_prefix = f"request={request_query or '<none>'}; "
+        else:
+            detail_prefix = ""
+
         if not normalized_values:
             state_id = "missing"
             state_label = "missing"
         elif internally_aligned:
             state_id = f"aligned:{aligned_signature}"
             state_label = (
-                f"aligned {aligned_signature} :: revealed={revealed_query or '<none>'}; "
+                f"aligned {aligned_signature} :: {detail_prefix}revealed={revealed_query or '<none>'}; "
                 f"typed-plan={typed_plan_query or '<none>'}"
             )
         else:
             state_id = ":".join(
                 [
                     "mixed",
+                    normalized_request_query or "<none>",
                     normalized_revealed_query or "<none>",
                     normalized_typed_plan_query or "<none>",
                 ]
             )
             state_label = (
-                "mixed :: "
-                f"revealed={revealed_query or '<none>'}; typed-plan={typed_plan_query or '<none>'}"
+                f"mixed :: {detail_prefix}revealed={revealed_query or '<none>'}; "
+                f"typed-plan={typed_plan_query or '<none>'}"
             )
 
         bundle_summary = {
             "bundle_label": bundle_label,
+            "request_query": request_query,
             "revealed_query": revealed_query,
             "typed_plan_query": typed_plan_query,
+            "normalized_request_query": normalized_request_query,
             "normalized_revealed_query": normalized_revealed_query,
             "normalized_typed_plan_query": normalized_typed_plan_query,
             "internally_aligned": internally_aligned,
@@ -8189,6 +8203,14 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         (summary for summary in surface_summaries if summary.get("surface_key") == "query_document_source"),
         None,
     )
+    default_order_summary = next(
+        (summary for summary in surface_summaries if summary.get("surface_key") == "default_order"),
+        None,
+    )
+    reset_order_summary = next(
+        (summary for summary in surface_summaries if summary.get("surface_key") == "reset_order"),
+        None,
+    )
     varying_query_two = [
         summary.get("label")
         for summary in surface_summaries
@@ -8200,6 +8222,17 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         }
         and not summary.get("all_bundles_same_state")
     ]
+    stable_reset_order_with_default_query_two_fanout_present = bool(
+        reset_order_summary
+        and reset_order_summary.get("all_bundles_same_state")
+        and default_order_summary
+        and not default_order_summary.get("all_bundles_same_state")
+        and varying_query_two
+    )
+    stable_reset_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present = (
+        stable_reset_order_with_default_query_two_fanout_present
+        and query_two_alignment.get("non_exact_maintained_query_two_family_state_present")
+    )
 
     notes: list[str] = []
     if shared_source and shared_source.get("all_bundles_same_state") and varying_query_two:
@@ -8213,6 +8246,14 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     if query_two_alignment.get("non_exact_maintained_query_two_family_state_present"):
         notes.append(
             "at least one internally aligned query-#2 state still only best-matches maintained replay/revealed/cached query-#2 families instead of exact-matching them, so same-path query-#2 lockstep is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if stable_reset_order_with_default_query_two_fanout_present:
+        notes.append(
+            "the same-path split bundles can still keep one raw cache-reset order state while qmd default order and default query #2 fan out, so stable raw cache-reset order is also non-closing evidence for the upstream selector"
+        )
+    if stable_reset_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present:
+        notes.append(
+            "the same-path split bundles can still keep one raw cache-reset order state while qmd default order and default query #2 fan out and only best-match maintained query-#2 families, so stable raw cache-reset order is also non-closing evidence for the maintained default query-#2 seam"
         )
     if smart_query_default_alignment.get("partial_exact_match_present"):
         notes.append(
@@ -8335,6 +8376,8 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "query_two_later_query_reset_query_two_fanout": query_two_later_query_reset_query_two_fanout,
         "query_two_later_query_reset_query_two_reset_order_fanout": query_two_later_query_reset_query_two_reset_order_fanout,
         "query_two_later_query_reset_branch_coupling": query_two_later_query_reset_branch_coupling,
+        "stable_reset_order_with_default_query_two_fanout_present": stable_reset_order_with_default_query_two_fanout_present,
+        "stable_reset_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present": stable_reset_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present,
         "stable_surfaces": stable_surfaces,
         "varying_surfaces": varying_surfaces,
         "notes": notes,
