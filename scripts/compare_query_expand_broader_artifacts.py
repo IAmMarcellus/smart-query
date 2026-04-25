@@ -6566,6 +6566,90 @@ def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) ->
     }
 
 
+def summarize_split_bundle_cache_reset_query_two_alignment(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+    bundle_summaries: list[dict[str, Any]] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        cache_reset_split = ((report.get("cache_reset") or {}).get("split") or {})
+        revealed_query = revealed_second_typed_query_from_run(
+            {"revealed_typed_query": cache_reset_split.get("reset_revealed_typed_query") or []}
+        )
+        typed_plan_query = typed_plan_second_non_hyde_query_from_run(cache_reset_split)
+
+        normalized_revealed_query = normalized_query_branch_value(revealed_query)
+        normalized_typed_plan_query = normalized_query_branch_value(typed_plan_query)
+
+        normalized_values = [
+            value
+            for value in [
+                normalized_revealed_query,
+                normalized_typed_plan_query,
+            ]
+            if value is not None
+        ]
+        unique_normalized_values = list(dict.fromkeys(normalized_values))
+        internally_aligned = bool(unique_normalized_values) and len(unique_normalized_values) == 1
+        aligned_signature = unique_normalized_values[0] if internally_aligned else None
+
+        if not normalized_values:
+            state_id = "missing"
+            state_label = "missing"
+        elif internally_aligned:
+            state_id = f"aligned:{aligned_signature}"
+            state_label = (
+                f"aligned {aligned_signature} :: revealed={revealed_query or '<none>'}; "
+                f"typed-plan={typed_plan_query or '<none>'}"
+            )
+        else:
+            state_id = ":".join(
+                [
+                    "mixed",
+                    normalized_revealed_query or "<none>",
+                    normalized_typed_plan_query or "<none>",
+                ]
+            )
+            state_label = (
+                "mixed :: "
+                f"revealed={revealed_query or '<none>'}; typed-plan={typed_plan_query or '<none>'}"
+            )
+
+        bundle_summary = {
+            "bundle_label": bundle_label,
+            "revealed_query": revealed_query,
+            "typed_plan_query": typed_plan_query,
+            "normalized_revealed_query": normalized_revealed_query,
+            "normalized_typed_plan_query": normalized_typed_plan_query,
+            "internally_aligned": internally_aligned,
+            "aligned_signature": aligned_signature,
+            "state_id": state_id,
+            "state_label": state_label,
+        }
+        bundle_summaries.append(bundle_summary)
+
+        if state_id not in grouped_states:
+            grouped_states[state_id] = {
+                **bundle_summary,
+                "bundle_labels": [],
+            }
+            ordered_state_ids.append(state_id)
+        grouped_states[state_id]["bundle_labels"].append(bundle_label)
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    return {
+        "bundle_summaries": bundle_summaries,
+        "states": states,
+        "all_bundles_internally_aligned": all(
+            summary.get("internally_aligned", False) for summary in bundle_summaries
+        )
+        if bundle_summaries
+        else False,
+        "all_bundles_same_state": len(states) == 1,
+    }
+
+
 def summarize_split_bundle_default_order_query_two_correlation(
     reports: list[dict[str, Any]],
     query_two_alignment: dict[str, Any] | None = None,
@@ -7126,6 +7210,85 @@ def summarize_split_bundle_query_two_later_query_order_family_fanout(
     }
 
 
+def summarize_split_bundle_query_two_later_query_reset_query_two_fanout(
+    reports: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any] | None = None,
+    cache_reset_query_two_alignment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if query_two_alignment is None:
+        query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+    if cache_reset_query_two_alignment is None:
+        cache_reset_query_two_alignment = summarize_split_bundle_cache_reset_query_two_alignment(reports)
+
+    query_two_by_bundle = {
+        str(summary.get("bundle_label") or "<none>"): summary
+        for summary in (query_two_alignment.get("bundle_summaries") or [])
+    }
+    cache_reset_query_two_by_bundle = {
+        str(summary.get("bundle_label") or "<none>"): summary
+        for summary in (cache_reset_query_two_alignment.get("bundle_summaries") or [])
+    }
+
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        query_two_state = query_two_by_bundle.get(
+            bundle_label,
+            {
+                "state_id": "missing",
+                "state_label": "missing",
+            },
+        )
+        query_two_state_id = str(query_two_state.get("state_id") or "missing")
+        split = report.get("split") or {}
+        later_query_state = split_bundle_later_query_state(split)
+        later_query_state_id = str(later_query_state.get("state_id") or "missing")
+        combined_state_id = f"{query_two_state_id}\x1e{later_query_state_id}"
+        cache_reset_query_two_state = cache_reset_query_two_by_bundle.get(
+            bundle_label,
+            {
+                "state_id": "missing",
+                "state_label": "missing",
+            },
+        )
+
+        if combined_state_id not in grouped_states:
+            grouped_states[combined_state_id] = {
+                "combined_state_id": combined_state_id,
+                "query_two_state_id": query_two_state_id,
+                "query_two_state_label": str(query_two_state.get("state_label") or "missing"),
+                "later_query_state_id": later_query_state_id,
+                "later_query_state_label": str(later_query_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+                "cache_reset_query_two_states": [],
+            }
+            ordered_state_ids.append(combined_state_id)
+
+        state = grouped_states[combined_state_id]
+        state["bundle_labels"].append(bundle_label)
+        append_bundle_state(
+            state["cache_reset_query_two_states"],
+            {
+                "state_id": str(cache_reset_query_two_state.get("state_id") or "missing"),
+                "state_label": str(cache_reset_query_two_state.get("state_label") or "missing"),
+            },
+            bundle_label,
+        )
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    for state in states:
+        state["cache_reset_query_two_fanout_present"] = len(state.get("cache_reset_query_two_states") or []) > 1
+
+    return {
+        "states": states,
+        "shared_query_two_later_query_state_reset_query_two_fanout_present": any(
+            state.get("cache_reset_query_two_fanout_present", False) for state in states
+        ),
+    }
+
+
 def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     surfaces = [
         ("default_order", "default order"),
@@ -7162,6 +7325,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         query_two_alignment,
     )
     query_two_later_query_order_family_fanout = summarize_split_bundle_query_two_later_query_order_family_fanout(
+        reports,
+        query_two_alignment,
+    )
+    query_two_later_query_reset_query_two_fanout = summarize_split_bundle_query_two_later_query_reset_query_two_fanout(
         reports,
         query_two_alignment,
     )
@@ -7217,7 +7384,11 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         )
     if query_two_later_query_order_family_fanout.get("shared_query_two_later_query_state_reset_only_order_fanout_present"):
         notes.append(
-            "at least one internally aligned query-#2 state still keeps later-query state aligned and only cache-reset order fans out, so the surviving selector can remain isolated to reset-time order selection even when default and replay order stay fixed"
+            "at least one internally aligned query-#2 state still keeps later-query state aligned while default and replay order stay fixed but cache-reset order fans out, so the remaining direct-order drift is already isolated to the reset step"
+        )
+    if query_two_later_query_reset_query_two_fanout.get("shared_query_two_later_query_state_reset_query_two_fanout_present"):
+        notes.append(
+            "at least one internally aligned query-#2 state still keeps later-query state aligned while cache-reset query #2 itself fans out across revealed/typed-plan surfaces, so the reset residual is not limited to order selection alone"
         )
 
     return {
@@ -7231,6 +7402,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "query_two_order_family_fanout": query_two_order_family_fanout,
         "query_two_later_query_fanout": query_two_later_query_fanout,
         "query_two_later_query_order_family_fanout": query_two_later_query_order_family_fanout,
+        "query_two_later_query_reset_query_two_fanout": query_two_later_query_reset_query_two_fanout,
         "stable_surfaces": stable_surfaces,
         "varying_surfaces": varying_surfaces,
         "notes": notes,
@@ -7355,6 +7527,19 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             ) or "<none>"
             lines.append(
                 f"- {state.get('query_two_state_label', '<none>')} :: {state.get('later_query_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (order-fanout: {state.get('order_fanout_scope_label', 'none')}) -> default: {rendered_default_order_states} | replay: {rendered_replay_order_states} | cache-reset: {rendered_reset_order_states}"
+            )
+
+    query_two_later_query_reset_query_two_fanout = summary.get("query_two_later_query_reset_query_two_fanout") or {}
+    if query_two_later_query_reset_query_two_fanout:
+        lines.append("query-#2/later-query/cache-reset-query-#2 fanout:")
+        for state in query_two_later_query_reset_query_two_fanout.get("states") or []:
+            cache_reset_query_two_states = state.get("cache_reset_query_two_states") or []
+            rendered_cache_reset_query_two_states = "; ".join(
+                f"{query_state.get('state_label', '<none>')} [{', '.join(query_state.get('bundle_labels') or ['<none>'])}]"
+                for query_state in cache_reset_query_two_states
+            ) or "<none>"
+            lines.append(
+                f"- {state.get('query_two_state_label', '<none>')} :: {state.get('later_query_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> cache-reset query #2: {rendered_cache_reset_query_two_states}"
             )
 
     for surface in summary.get("surface_summaries") or []:

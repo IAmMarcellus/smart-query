@@ -4827,6 +4827,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         request_query_two: str,
         revealed_query_two: str,
         typed_plan_query_two: str,
+        reset_revealed_query_two: str | None = None,
+        reset_typed_plan_query_two: str | None = None,
         default_order_divergence: str,
         semantic_focus_paths: dict | None = None,
     ) -> dict:
@@ -4890,6 +4892,26 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "cache_reset": {
                 "split": {
                     "reset_order": reset_order or [],
+                    "reset_revealed_typed_query": (
+                        [
+                            "lex: definition of retrieval",
+                            reset_revealed_query_two,
+                        ]
+                        if reset_revealed_query_two is not None
+                        else []
+                    ),
+                    "typed_plan_rows": (
+                        [
+                            {
+                                "query_plan": [
+                                    "lex: definition of retrieval",
+                                    reset_typed_plan_query_two,
+                                ]
+                            }
+                        ]
+                        if reset_typed_plan_query_two is not None
+                        else []
+                    ),
                 },
                 "best_matches": {},
                 "family_summary": {},
@@ -5207,6 +5229,60 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(summary["states"][0]["order_fanout_scope_label"], "cache-reset only")
         self.assertTrue(summary["states"][0]["reset_only_order_fanout_present"])
 
+    def test_summarize_split_bundle_query_two_later_query_reset_query_two_fanout_tracks_reset_query_two_drift_after_tail_alignment(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                reset_revealed_query_two="vec: definition of retrieval and its importance",
+                reset_typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        query_two_alignment = MODULE.summarize_split_bundle_query_two_alignment(reports)
+        cache_reset_query_two_alignment = MODULE.summarize_split_bundle_cache_reset_query_two_alignment(reports)
+        summary = MODULE.summarize_split_bundle_query_two_later_query_reset_query_two_fanout(
+            reports,
+            query_two_alignment,
+            cache_reset_query_two_alignment,
+        )
+
+        self.assertTrue(summary["shared_query_two_later_query_state_reset_query_two_fanout_present"])
+        self.assertEqual(len(summary["states"]), 1)
+        self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
+        self.assertTrue(summary["states"][0]["cache_reset_query_two_fanout_present"])
+        self.assertEqual(
+            [state["state_label"] for state in summary["states"][0]["cache_reset_query_two_states"]],
+            [
+                "missing",
+                "aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance",
+            ],
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
         reports = [
             self._report(
@@ -5487,7 +5563,54 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "selector note: at least one internally aligned query-#2 state still keeps later-query state aligned and only cache-reset order fans out, so the surviving selector can remain isolated to reset-time order selection even when default and replay order stay fixed",
+            "selector note: at least one internally aligned query-#2 state still keeps later-query state aligned while default and replay order stay fixed but cache-reset order fans out, so the remaining direct-order drift is already isolated to the reset step",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_query_two_later_query_reset_query_two_fanout(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                reset_revealed_query_two="vec: definition of retrieval and its importance",
+                reset_typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn("query-#2/later-query/cache-reset-query-#2 fanout:", rendered)
+        self.assertIn(
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b] -> cache-reset query #2: missing [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-b]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state still keeps later-query state aligned while cache-reset query #2 itself fans out across revealed/typed-plan surfaces, so the reset residual is not limited to order selection alone",
             rendered,
         )
 
