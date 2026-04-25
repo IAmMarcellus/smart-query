@@ -5999,11 +5999,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         ]
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        self.assertTrue(
+            summary["default_order_query_two_reset_order_correlation"][
+                "shared_default_order_state_query_two_reset_order_coupled_present"
+            ]
+        )
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
         self.assertIn("default-order/query-#2/reset-order fanout:", rendered)
         self.assertIn(
-            "best run-1 (none) :: epsilon.md, beta.md, zeta.md [split-a, split-b] -> aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] => cache-reset: beta.md, epsilon.md, zeta.md [split-a]",
+            "best run-1 (none) :: epsilon.md, beta.md, zeta.md [split-a, split-b] (branch coupling: one-to-one query-#2→cache-reset-order) -> aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] => cache-reset: beta.md, epsilon.md, zeta.md [split-a]",
             rendered,
         )
         self.assertIn(
@@ -6012,6 +6017,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one shared default-order state still spans conflicting internally aligned query-#2 branches and conflicting cache-reset order states, so exact maintained-order overlap is also non-closing evidence for the upstream selector",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared default-order state still keeps each conflicting query-#2 branch on its own cache-reset order, so even one-to-one query-#2→cache-reset-order coupling is also non-closing evidence for the upstream selector",
             rendered,
         )
 
@@ -6102,6 +6111,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         }
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        self.assertTrue(
+            summary["default_order_query_two_reset_order_correlation"][
+                "shared_default_order_state_query_two_reset_order_coupled_with_non_exact_maintained_query_two_family_state_present"
+            ]
+        )
         correlation_states = summary["default_order_query_two_reset_order_correlation"]["states"]
         query_two_states = correlation_states[0]["query_two_states"]
         self.assertEqual(
@@ -6116,7 +6130,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
         self.assertIn(
-            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] => cache-reset: beta.md, epsilon.md, zeta.md [split-a] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-a]",
+            "best run-1 (none) :: epsilon.md, beta.md, zeta.md [split-a, split-b] (branch coupling: one-to-one query-#2→cache-reset-order) -> aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] => cache-reset: beta.md, epsilon.md, zeta.md [split-a] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-a]",
             rendered,
         )
         self.assertIn(
@@ -6125,6 +6139,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one shared default-order state still spans conflicting internally aligned query-#2 branches and conflicting cache-reset order states while only best-matching maintained query-#2 families, so exact maintained-order overlap is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one shared default-order state still keeps each conflicting query-#2 branch on its own cache-reset order while only best-matching maintained query-#2 families, so even one-to-one query-#2→cache-reset-order coupling is also non-closing evidence for the maintained default query-#2 seam",
             rendered,
         )
 
