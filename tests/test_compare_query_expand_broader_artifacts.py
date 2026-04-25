@@ -5087,6 +5087,118 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(summary["states"][1]["all_bundles_same_default_order_state"])
         self.assertFalse(summary["states"][1]["all_bundles_same_query_two_state"])
 
+    def test_summarize_split_bundle_smart_query_default_alignment_tracks_maintained_family_annotations(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+        reports[0]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "lex: importance of retrieval and research",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-1"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "lex: importance of retrieval and research",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-1"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "lex: importance of retrieval and research",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
+            },
+        }
+        reports[1]["best_matches"]["query_document_second_query"]["run_label"] = "run-2"
+        reports[1]["best_matches"]["revealed_second_typed_query"]["run_label"] = "run-2"
+        reports[1]["best_matches"]["typed_plan_second_non_hyde_query"]["run_label"] = "run-2"
+        reports[1]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "query-document-second-query-family-2"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "revealed-second-typed-query-family-2"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "typed-plan-second-non-hyde-query-family-2"},
+            },
+        }
+
+        query_two_alignment = MODULE.summarize_split_bundle_query_two_alignment(reports)
+        summary = MODULE.summarize_split_bundle_smart_query_default_alignment(
+            reports,
+            query_two_alignment,
+        )
+
+        self.assertEqual(len(summary["states"]), 1)
+        state = summary["states"][0]
+        self.assertTrue(state["exact_match_present"])
+        self.assertFalse(state["all_bundles_same_query_two_state"])
+        self.assertFalse(state["all_bundles_same_maintained_query_two_family_state"])
+        self.assertTrue(state["maintained_query_two_family_fanout_present"])
+        self.assertTrue(state["non_exact_maintained_query_two_family_state_present"])
+        self.assertTrue(summary["shared_smart_query_alignment_maintained_query_two_family_fanout_present"])
+        self.assertTrue(summary["smart_query_alignment_non_exact_maintained_query_two_family_state_present"])
+        self.assertEqual(
+            [family_state["state_label"] for family_state in state["maintained_query_two_family_states"]],
+            [
+                "request=best query-document-second-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research",
+                "request=best query-document-second-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance",
+            ],
+        )
+
     def test_summarize_split_bundle_default_order_query_two_correlation_tracks_order_family_fanout(self) -> None:
         reports = [
             self._report(
@@ -5917,6 +6029,103 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one same-path split bundle now exact-matches smart-query default order while sibling bundles on the same edited tree still diverge across qmd default-order/query-#2 states, so one immediate smart-query-matching green bundle is also non-closing evidence for the upstream selector",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_includes_maintained_families_for_smart_query_alignment(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-a",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+        reports[0]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "lex: importance of retrieval and research",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-1"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "lex: importance of retrieval and research",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-1"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-1",
+                        "run_labels": ["run-1"],
+                        "value_preview": "lex: importance of retrieval and research",
+                    }
+                ],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
+            },
+        }
+        reports[1]["best_matches"]["query_document_second_query"]["run_label"] = "run-2"
+        reports[1]["best_matches"]["revealed_second_typed_query"]["run_label"] = "run-2"
+        reports[1]["best_matches"]["typed_plan_second_non_hyde_query"]["run_label"] = "run-2"
+        reports[1]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [
+                    {
+                        "family_id": "query-document-second-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "query-document-second-query-family-2"},
+            },
+            "revealed_second_typed_query": {
+                "families": [
+                    {
+                        "family_id": "revealed-second-typed-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "revealed-second-typed-query-family-2"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [
+                    {
+                        "family_id": "typed-plan-second-non-hyde-query-family-2",
+                        "run_labels": ["run-2"],
+                        "value_preview": "vec: definition of retrieval and its significance",
+                    }
+                ],
+                "run_to_family_id": {"run-2": "typed-plan-second-non-hyde-query-family-2"},
+            },
+        }
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn(
+            "- exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] -> qmd default: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | query-#2: aligned lex:importance+retrieval :: request=lex:importance+retrieval; revealed=lex: importance of retrieval; typed-plan=lex: importance of retrieval [split-green-a]; aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-green-b] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: lex: importance of retrieval and research [split-green-a]; request=best query-document-second-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance [split-green-b]",
             rendered,
         )
 

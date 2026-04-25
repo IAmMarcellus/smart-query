@@ -6754,9 +6754,13 @@ def summarize_split_bundle_smart_query_default_alignment(
             {
                 "state_id": "missing",
                 "state_label": "missing",
+                "maintained_query_two_family_state": missing_surface_state(),
             },
         )
         query_two_state_id = str(query_two_state.get("state_id") or "missing")
+        maintained_query_two_family_state = (
+            query_two_state.get("maintained_query_two_family_state") or missing_surface_state()
+        )
 
         if smart_query_alignment_state_id not in grouped_states:
             grouped_states[smart_query_alignment_state_id] = {
@@ -6770,6 +6774,7 @@ def summarize_split_bundle_smart_query_default_alignment(
                 "bundle_labels": [],
                 "default_order_states": [],
                 "query_two_states": [],
+                "maintained_query_two_family_states": [],
                 "all_bundles_same_default_order_state": True,
                 "all_bundles_same_query_two_state": True,
             }
@@ -6801,10 +6806,25 @@ def summarize_split_bundle_smart_query_default_alignment(
             query_two_states.append(existing_query_two_state)
         existing_query_two_state["bundle_labels"].append(bundle_label)
 
+        if maintained_query_two_family_state.get("has_any_surface"):
+            append_bundle_state(
+                state["maintained_query_two_family_states"],
+                maintained_query_two_family_state,
+                bundle_label,
+            )
+
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
     for state in states:
         state["all_bundles_same_default_order_state"] = len(state.get("default_order_states") or []) == 1
         state["all_bundles_same_query_two_state"] = len(state.get("query_two_states") or []) == 1
+        maintained_family_states = state.get("maintained_query_two_family_states") or []
+        state["has_maintained_query_two_family_annotations"] = bool(maintained_family_states)
+        state["all_bundles_same_maintained_query_two_family_state"] = len(maintained_family_states) <= 1
+        state["maintained_query_two_family_fanout_present"] = len(maintained_family_states) > 1
+        state["non_exact_maintained_query_two_family_state_present"] = any(
+            not family_state.get("all_surfaces_exact", False)
+            for family_state in maintained_family_states
+        )
         state["exact_match_present"] = state.get("smart_query_alignment_kind") == "local-exact"
 
     exact_match_present = any(state.get("exact_match_present", False) for state in states)
@@ -6816,6 +6836,13 @@ def summarize_split_bundle_smart_query_default_alignment(
         ),
         "shared_smart_query_alignment_query_two_fanout_present": any(
             not state.get("all_bundles_same_query_two_state", False) for state in states
+        ),
+        "shared_smart_query_alignment_maintained_query_two_family_fanout_present": any(
+            state.get("maintained_query_two_family_fanout_present", False) for state in states
+        ),
+        "smart_query_alignment_non_exact_maintained_query_two_family_state_present": any(
+            state.get("non_exact_maintained_query_two_family_state_present", False)
+            for state in states
         ),
     }
 
@@ -8729,9 +8756,17 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}]"
                 for query_two_state in query_two_states
             ) or "<none>"
-            lines.append(
+            line = (
                 f"- {state.get('smart_query_alignment_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> qmd default: {rendered_default_order_states} | query-#2: {rendered_query_two_states}"
             )
+            maintained_family_states = state.get("maintained_query_two_family_states") or []
+            if maintained_family_states:
+                rendered_maintained_family_states = "; ".join(
+                    f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
+                    for family_state in maintained_family_states
+                )
+                line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+            lines.append(line)
 
     default_order_query_two_correlation = summary.get("default_order_query_two_correlation") or {}
     if default_order_query_two_correlation:
