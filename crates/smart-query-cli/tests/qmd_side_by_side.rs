@@ -14598,6 +14598,12 @@ fn render_broader_expand_replay_debug_context(
     smart_query: &CommandCapture,
     qmd: &CommandCapture,
 ) -> Result<String, String> {
+    let qmd_expand_contract = summarize_qmd_expand_contract(
+        qmd.command_binary
+            .iter()
+            .filter_map(|value| value.get("resolved_path").and_then(Value::as_str))
+            .map(Path::new),
+    );
     let qmd_after_default_query_state =
         capture_qmd_harness_state_snapshot(&harness.qmd, "after-default-query")?;
     let revealed_typed_query = build_revealed_typed_replay_query_from_qmd_capture(qmd);
@@ -14683,6 +14689,7 @@ fn render_broader_expand_replay_debug_context(
         &qmd_after_llm_cache_reset_query_state,
         query,
         revealed_typed_query.as_deref(),
+        qmd_expand_contract.as_ref(),
         &replay_query,
         &replay_query_source,
         smart_query,
@@ -14841,6 +14848,7 @@ fn write_query_expand_side_by_side_artifact_bundle(
     qmd_after_llm_cache_reset_query_state: &QmdHarnessStateSnapshot,
     query: &str,
     revealed_typed_query: Option<&str>,
+    qmd_expand_contract: Option<&Value>,
     replay_query: &str,
     replay_query_source: &str,
     smart_query: &CommandCapture,
@@ -14925,10 +14933,18 @@ fn write_query_expand_side_by_side_artifact_bundle(
         qmd_after_llm_cache_reset_query_state,
     )?;
 
+    let qmd_expand_contract = qmd_expand_contract.cloned().or_else(|| {
+        qmd.command_binary
+            .as_ref()
+            .and_then(|command_binary| command_binary.get("qmd_expand_contract"))
+            .cloned()
+    });
+
     let summary = json!({
         "label": label,
         "query": query,
         "revealed_typed_query": revealed_typed_query,
+        "qmd_expand_contract": qmd_expand_contract,
         "replay_query": replay_query,
         "replay_query_source": replay_query_source,
         "harness": {

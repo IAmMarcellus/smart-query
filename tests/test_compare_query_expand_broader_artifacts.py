@@ -5873,6 +5873,73 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_reset_branch_order_coupling(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                reset_revealed_query_two="vec: definition of retrieval and its importance",
+                reset_typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-c",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+retrieval+data+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+retrieval+data+speculative"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                reset_revealed_query_two="lex: importance of effective retrieval",
+                reset_typed_plan_query_two="lex: importance of effective retrieval",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        branch_coupling = summary["query_two_later_query_reset_branch_coupling"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            branch_coupling["shared_query_two_later_query_state_reset_branch_order_coupled_present"]
+        )
+        self.assertIn("query-#2/later-query/cache-reset-branch coupling:", rendered)
+        self.assertIn(
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b, split-c] (branch coupling: one-to-one reset-query-#2→reset-order) -> missing => beta.md, epsilon.md, zeta.md [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance => epsilon.md, beta.md, zeta.md [split-b]; aligned lex:importance+retrieval+efficiency :: revealed=lex: importance of effective retrieval; typed-plan=lex: importance of effective retrieval => zeta.md, epsilon.md, beta.md [split-c]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state still keeps later-query state aligned while each cache-reset query-#2 branch carries its own reset order, so the active same-path reset residual is now isolated to choosing a cache-reset branch with order coupled downstream",
+            rendered,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -103,5 +103,23 @@
     "Ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`; it passed at 00:10 UTC.",
     "Ran `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q`; it passed at 00:10 UTC and kept the focused Python compare suite at `76` tests.",
     "Ran the four exact qmd-side-by-side capture guards for child-effective runtime env, invocation context, and shared-model-env propagation; all passed at 00:10 UTC."
+  ],
+  "last_updated": "2026-04-25 07:56 UTC",
+  "current_focus": "Broader maintained-corpus expand default live mismatch: maintained default query-#2 seam plus aligned data-processing cache-reset branch selector; broader candidate-limit slice is now green on this host.",
+  "current_stage": "broader-expand-candidate-limit-green-broader-default-live-red-maintained-query-two-open-reset-branch-coupling-reported",
+  "summary": "Confirmed broader ignored live candidate-limit parity is green on this host (bundle 1777103633372212157-332175), while the broader default live guard is still red (bundle 1777103661317233323-333295). Landed and verified evidence tooling that persists qmd_expand_contract fallback metadata and reports query-#2/later-query/cache-reset-branch coupling.",
+  "next_steps": [
+    "Keep the parity lane on the broader default live mismatch, not candidate-limit.",
+    "Use maintained bundle 20260424T065009Z-67964, default split bundle 1777103661317233323-333295, and the replay-reopened same-path family as the active evidence set.",
+    "Trace the maintained default query-#2 seam together with the aligned data-processing cache-reset branch selector before another runtime retarget."
+  ],
+  "blocked": [
+    "A safe smart-query runtime retarget is still premature because the surviving broader default seam is not yet partitioned cleanly enough.",
+    "Host-sensitive qmd expand behavior still varies across the broader default path even though candidate-limit is now aligned on this host."
+  ],
+  "artifacts": [
+    "target/probe-artifacts/query-expand-side-by-side/1777103633372212157-332175/summary.json",
+    "target/probe-artifacts/query-expand-side-by-side/1777103661317233323-333295/summary.json",
+    "target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/compare-vs-splits-20260425T0614Z-replay-reopened-family.json"
   ]
 }
