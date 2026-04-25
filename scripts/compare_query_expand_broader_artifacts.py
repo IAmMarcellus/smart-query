@@ -8048,14 +8048,34 @@ def summarize_split_bundle_query_two_later_query_reset_branch_coupling(
                 ),
                 "bundle_labels": [],
                 "reset_order_states": [],
+                "maintained_query_two_family_states": [],
             }
             state["reset_branches"].append(reset_branch)
         reset_branch["bundle_labels"].append(bundle_label)
         append_bundle_state(reset_branch["reset_order_states"], reset_order_state, bundle_label)
+        if maintained_query_two_family_state.get("has_any_surface"):
+            append_bundle_state(
+                reset_branch["maintained_query_two_family_states"],
+                maintained_query_two_family_state,
+                bundle_label,
+            )
 
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
     for state in states:
         reset_branches = state.get("reset_branches") or []
+        for reset_branch in reset_branches:
+            maintained_family_states = reset_branch.get("maintained_query_two_family_states") or []
+            reset_branch["has_maintained_query_two_family_annotations"] = bool(maintained_family_states)
+            reset_branch["all_bundles_same_maintained_query_two_family_state"] = (
+                len(maintained_family_states) <= 1
+            )
+            reset_branch["maintained_query_two_family_fanout_present"] = (
+                len(maintained_family_states) > 1
+            )
+            reset_branch["non_exact_maintained_query_two_family_state_present"] = any(
+                not family_state.get("all_surfaces_exact", False)
+                for family_state in maintained_family_states
+            )
         reset_order_states = state.get("reset_order_states") or []
         state["cache_reset_query_two_fanout_present"] = len(reset_branches) > 1
         state["reset_order_fanout_present"] = len(reset_order_states) > 1
@@ -8580,9 +8600,19 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     f"{order_state.get('state_label', '<none>')} [{', '.join(order_state.get('bundle_labels') or ['<none>'])}]"
                     for order_state in reset_order_states
                 ) or "<none>"
-                rendered_reset_branches_list.append(
+                rendered_branch = (
                     f"{branch.get('cache_reset_query_two_state_label', '<none>')} => {rendered_branch_reset_orders}"
                 )
+                maintained_family_states = branch.get("maintained_query_two_family_states") or []
+                if maintained_family_states:
+                    rendered_maintained_family_states = "; ".join(
+                        f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
+                        for family_state in maintained_family_states
+                    )
+                    rendered_branch += (
+                        f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+                    )
+                rendered_reset_branches_list.append(rendered_branch)
             rendered_reset_branches = "; ".join(rendered_reset_branches_list) or "<none>"
             coupling_label = (
                 "one-to-one reset-query-#2→reset-order"
@@ -8592,13 +8622,6 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             line = (
                 f"- {state.get('query_two_state_label', '<none>')} :: {state.get('later_query_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (branch coupling: {coupling_label}) -> {rendered_reset_branches}"
             )
-            maintained_family_states = state.get("maintained_query_two_family_states") or []
-            if maintained_family_states:
-                rendered_maintained_family_states = "; ".join(
-                    f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
-                    for family_state in maintained_family_states
-                )
-                line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
             lines.append(line)
 
     for surface in summary.get("surface_summaries") or []:

@@ -6825,7 +6825,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("query-#2/later-query/cache-reset-branch coupling:", rendered)
         self.assertIn(
-            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b, split-c] (branch coupling: one-to-one reset-query-#2→reset-order) -> missing => beta.md, epsilon.md, zeta.md [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance => epsilon.md, beta.md, zeta.md [split-b]; aligned lex:importance+retrieval+efficiency :: revealed=lex: importance of effective retrieval; typed-plan=lex: importance of effective retrieval => zeta.md, epsilon.md, beta.md [split-c]",
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b, split-c] (branch coupling: one-to-one reset-query-#2→reset-order) -> missing => beta.md, epsilon.md, zeta.md [split-a] -> maintained query-#2 families: request=best <none> [run-1] (#1: ...); revealed=best <none> [run-1] (#1: ...); typed-plan=best <none> [run-1] (#1: ...) [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance => epsilon.md, beta.md, zeta.md [split-b] -> maintained query-#2 families: request=best <none> [run-1] (#1: ...); revealed=best <none> [run-1] (#1: ...); typed-plan=best <none> [run-1] (#1: ...) [split-b]; aligned lex:importance+retrieval+efficiency :: revealed=lex: importance of effective retrieval; typed-plan=lex: importance of effective retrieval => zeta.md, epsilon.md, beta.md [split-c] -> maintained query-#2 families: request=best <none> [run-1] (#1: ...); revealed=best <none> [run-1] (#1: ...); typed-plan=best <none> [run-1] (#1: ...) [split-c]",
             rendered,
         )
         self.assertIn(
@@ -6882,8 +6882,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 default_order_divergence="none",
             ),
         ]
-        for report in reports:
-            report["maintained_family_summary"] = {
+        maintained_family_summaries = [
+            {
                 "query_document_second_query": {
                     "families": [
                         {
@@ -6914,13 +6914,98 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     ],
                     "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
                 },
-            }
+            },
+            {
+                "query_document_second_query": {
+                    "families": [
+                        {
+                            "family_id": "query-document-second-query-family-2",
+                            "run_labels": ["run-2"],
+                            "value_preview": "lex: importance of retrieval and research",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "query-document-second-query-family-2"},
+                },
+                "revealed_second_typed_query": {
+                    "families": [
+                        {
+                            "family_id": "revealed-second-typed-query-family-2",
+                            "run_labels": ["run-2"],
+                            "value_preview": "lex: importance of retrieval and research",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "revealed-second-typed-query-family-2"},
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "families": [
+                        {
+                            "family_id": "typed-plan-second-non-hyde-query-family-2",
+                            "run_labels": ["run-2"],
+                            "value_preview": "lex: importance of retrieval and research",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-2"},
+                },
+            },
+            {
+                "query_document_second_query": {
+                    "families": [
+                        {
+                            "family_id": "query-document-second-query-family-3",
+                            "run_labels": ["run-3"],
+                            "value_preview": "lex: importance of effective retrieval",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "query-document-second-query-family-3"},
+                },
+                "revealed_second_typed_query": {
+                    "families": [
+                        {
+                            "family_id": "revealed-second-typed-query-family-3",
+                            "run_labels": ["run-3"],
+                            "value_preview": "lex: importance of effective retrieval",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "revealed-second-typed-query-family-3"},
+                },
+                "typed_plan_second_non_hyde_query": {
+                    "families": [
+                        {
+                            "family_id": "typed-plan-second-non-hyde-query-family-3",
+                            "run_labels": ["run-3"],
+                            "value_preview": "lex: importance of effective retrieval",
+                        }
+                    ],
+                    "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-3"},
+                },
+            },
+        ]
+        for report, maintained_family_summary in zip(reports, maintained_family_summaries):
+            report["maintained_family_summary"] = maintained_family_summary
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        branch_coupling = summary["query_two_later_query_reset_branch_coupling"]
+        reset_branches = branch_coupling["states"][0]["reset_branches"]
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
+        self.assertEqual(
+            reset_branches[0]["maintained_query_two_family_states"][0]["bundle_labels"],
+            ["split-a"],
+        )
+        self.assertEqual(
+            reset_branches[1]["maintained_query_two_family_states"][0]["bundle_labels"],
+            ["split-b"],
+        )
+        self.assertEqual(
+            reset_branches[2]["maintained_query_two_family_states"][0]["bundle_labels"],
+            ["split-c"],
+        )
         self.assertIn(
-            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b, split-c] (branch coupling: one-to-one reset-query-#2→reset-order) -> missing => beta.md, epsilon.md, zeta.md [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance => epsilon.md, beta.md, zeta.md [split-b]; aligned lex:importance+retrieval+efficiency :: revealed=lex: importance of effective retrieval; typed-plan=lex: importance of effective retrieval => zeta.md, epsilon.md, beta.md [split-c] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-a, split-b, split-c]",
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b, split-c] (branch coupling: one-to-one reset-query-#2→reset-order) -> missing => beta.md, epsilon.md, zeta.md [split-a] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance => epsilon.md, beta.md, zeta.md [split-b] -> maintained query-#2 families: request=best query-document-second-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research; typed-plan=best typed-plan-second-non-hyde-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research [split-b]; aligned lex:importance+retrieval+efficiency :: revealed=lex: importance of effective retrieval; typed-plan=lex: importance of effective retrieval => zeta.md, epsilon.md, beta.md [split-c] -> maintained query-#2 families: request=best query-document-second-query-family-3 [run-3] (#1: ...) :: lex: importance of effective retrieval; revealed=best revealed-second-typed-query-family-3 [run-3] (#1: ...) :: lex: importance of effective retrieval; typed-plan=best typed-plan-second-non-hyde-query-family-3 [run-3] (#1: ...) :: lex: importance of effective retrieval [split-c]",
+            rendered,
+        )
+        self.assertNotIn(
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b, split-c] (branch coupling: one-to-one reset-query-#2→reset-order) -> missing => beta.md, epsilon.md, zeta.md [split-a]; aligned vec:definition+importance+retrieval :: revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance => epsilon.md, beta.md, zeta.md [split-b]; aligned lex:importance+retrieval+efficiency :: revealed=lex: importance of effective retrieval; typed-plan=lex: importance of effective retrieval => zeta.md, epsilon.md, beta.md [split-c] -> maintained query-#2 families:",
             rendered,
         )
         self.assertIn(
