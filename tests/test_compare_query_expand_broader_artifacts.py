@@ -5090,12 +5090,73 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertTrue(summary["shared_query_two_state_later_query_fanout_present"])
+        self.assertFalse(summary["shared_query_two_state_tail_only_later_query_fanout_present"])
         self.assertEqual(len(summary["states"]), 2)
         self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
         self.assertTrue(summary["states"][0]["query_count_fanout_present"])
         self.assertTrue(summary["states"][0]["request_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["revealed_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
+        self.assertEqual(
+            summary["states"][0]["later_query_fanout_surfaces"],
+            ["query-count", "request-tail", "revealed-tail", "typed-plan-tail"],
+        )
+        self.assertEqual(
+            summary["states"][0]["later_query_fanout_scope_label"],
+            "query-count + request-tail + revealed-tail + typed-plan-tail",
+        )
+
+    def test_summarize_split_bundle_query_two_later_query_fanout_marks_tail_only_scope(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+importance+retrieval+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+importance+retrieval+speculative"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:retrieval+development+speculative+understanding"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:retrieval+development+speculative+understanding"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        query_two_alignment = MODULE.summarize_split_bundle_query_two_alignment(reports)
+        summary = MODULE.summarize_split_bundle_query_two_later_query_fanout(
+            reports,
+            query_two_alignment,
+        )
+
+        self.assertTrue(summary["shared_query_two_state_later_query_fanout_present"])
+        self.assertTrue(summary["shared_query_two_state_tail_only_later_query_fanout_present"])
+        self.assertEqual(len(summary["states"]), 1)
+        self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
+        self.assertFalse(summary["states"][0]["query_count_fanout_present"])
+        self.assertTrue(summary["states"][0]["request_tail_fanout_present"])
+        self.assertFalse(summary["states"][0]["revealed_tail_fanout_present"])
+        self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
+        self.assertEqual(
+            summary["states"][0]["later_query_fanout_surfaces"],
+            ["request-tail", "typed-plan-tail"],
+        )
+        self.assertEqual(
+            summary["states"][0]["later_query_fanout_scope_label"],
+            "request-tail + typed-plan-tail",
+        )
+        self.assertTrue(summary["states"][0]["tail_only_later_query_fanout_present"])
 
     def test_summarize_split_bundle_query_two_later_query_order_family_fanout_tracks_reset_drift_after_tail_alignment(self) -> None:
         reports = [
@@ -5136,11 +5197,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertTrue(summary["shared_query_two_later_query_state_multi_order_fanout_present"])
+        self.assertTrue(summary["shared_query_two_later_query_state_reset_only_order_fanout_present"])
         self.assertEqual(len(summary["states"]), 1)
         self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
         self.assertFalse(summary["states"][0]["default_order_fanout_present"])
         self.assertFalse(summary["states"][0]["replay_order_fanout_present"])
         self.assertTrue(summary["states"][0]["reset_order_fanout_present"])
+        self.assertEqual(summary["states"][0]["order_fanout_surfaces"], ["cache-reset"])
+        self.assertEqual(summary["states"][0]["order_fanout_scope_label"], "cache-reset only")
+        self.assertTrue(summary["states"][0]["reset_only_order_fanout_present"])
 
     def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
         reports = [
@@ -5282,7 +5347,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("query-#2/order-family fanout:", rendered)
         self.assertIn(
-            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] -> default: epsilon.md, beta.md, zeta.md [split-a, split-b] | replay: epsilon.md, beta.md, zeta.md [split-a]; epsilon.md, zeta.md, beta.md [split-b] | cache-reset: epsilon.md, beta.md, zeta.md [split-a]; beta.md, epsilon.md, zeta.md [split-b]",
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (order-fanout: replay + cache-reset) -> default: epsilon.md, beta.md, zeta.md [split-a, split-b] | replay: epsilon.md, beta.md, zeta.md [split-a]; epsilon.md, zeta.md, beta.md [split-b] | cache-reset: epsilon.md, beta.md, zeta.md [split-a]; beta.md, epsilon.md, zeta.md [split-b]",
             rendered,
         )
         self.assertIn(
@@ -5329,11 +5394,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("query-#2/later-query fanout:", rendered)
         self.assertIn(
-            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] -> query-count: 4 [split-a]; 5 [split-b] | request-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b] | revealed-tail: vec: importance of retrieval and how it is used [split-a]; vec: importance of retrieval and how it is used | vec: retrieval in different contexts [split-b] | typed-plan-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b]",
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (later-query fanout: query-count + request-tail + revealed-tail + typed-plan-tail) -> query-count: 4 [split-a]; 5 [split-b] | request-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b] | revealed-tail: vec: importance of retrieval and how it is used [split-a]; vec: importance of retrieval and how it is used | vec: retrieval in different contexts [split-b] | typed-plan-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b]",
             rendered,
         )
         self.assertIn(
             "selector note: at least one internally aligned query-#2 state still fans out across later query-count or post-query-#2 query-tail families, so the surviving selector is not limited to choosing query #2 alone",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_tail_only_later_query_fanout_note(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:definition+importance+retrieval+speculative"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:definition+importance+retrieval+speculative"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_tail=["hyde:retrieval+development+speculative+understanding"],
+                revealed_tail=[],
+                typed_plan_tail=["hyde:retrieval+development+speculative+understanding"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn(
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (later-query fanout: request-tail + typed-plan-tail) -> query-count: 4 [split-a, split-b] | request-tail: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b] | revealed-tail: <none> [split-a, split-b] | typed-plan-tail: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state still keeps query-count fixed while post-query-#2 tails fan out, so that branch stays explainable as later-tail drift rather than a later query-count split",
             rendered,
         )
 
@@ -5374,11 +5479,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("query-#2/later-query/order-family fanout:", rendered)
         self.assertIn(
-            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b] -> default: epsilon.md, beta.md, zeta.md [split-a, split-b] | replay: beta.md, epsilon.md, zeta.md [split-a, split-b] | cache-reset: beta.md, epsilon.md, zeta.md [split-a]; epsilon.md, beta.md, zeta.md [split-b]",
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing :: query-count: 4 | request-tail: hyde:definition+retrieval+data+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+retrieval+data+speculative [split-a, split-b] (order-fanout: cache-reset only) -> default: epsilon.md, beta.md, zeta.md [split-a, split-b] | replay: beta.md, epsilon.md, zeta.md [split-a, split-b] | cache-reset: beta.md, epsilon.md, zeta.md [split-a]; epsilon.md, beta.md, zeta.md [split-b]",
             rendered,
         )
         self.assertIn(
             "selector note: at least one internally aligned query-#2 state still keeps query-count and post-query-#2 tails aligned while default/replay/reset order families fan out, so even a fully aligned later-query family is still non-closing evidence for the upstream selector",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state still keeps later-query state aligned and only cache-reset order fans out, so the surviving selector can remain isolated to reset-time order selection even when default and replay order stay fixed",
             rendered,
         )
 

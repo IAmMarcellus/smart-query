@@ -6808,6 +6808,46 @@ def append_bundle_state(
     existing_state["bundle_labels"].append(bundle_label)
 
 
+def order_fanout_surfaces(state: dict[str, Any]) -> list[str]:
+    surfaces: list[str] = []
+    if state.get("default_order_fanout_present"):
+        surfaces.append("default")
+    if state.get("replay_order_fanout_present"):
+        surfaces.append("replay")
+    if state.get("reset_order_fanout_present"):
+        surfaces.append("cache-reset")
+    return surfaces
+
+
+def render_order_fanout_scope_label(surfaces: list[str]) -> str:
+    if not surfaces:
+        return "none"
+    if len(surfaces) == 1:
+        return f"{surfaces[0]} only"
+    return " + ".join(surfaces)
+
+
+def later_query_fanout_surfaces(state: dict[str, Any]) -> list[str]:
+    surfaces: list[str] = []
+    if state.get("query_count_fanout_present"):
+        surfaces.append("query-count")
+    if state.get("request_tail_fanout_present"):
+        surfaces.append("request-tail")
+    if state.get("revealed_tail_fanout_present"):
+        surfaces.append("revealed-tail")
+    if state.get("typed_plan_tail_fanout_present"):
+        surfaces.append("typed-plan-tail")
+    return surfaces
+
+
+def render_later_query_fanout_scope_label(surfaces: list[str]) -> str:
+    if not surfaces:
+        return "none"
+    if len(surfaces) == 1:
+        return f"{surfaces[0]} only"
+    return " + ".join(surfaces)
+
+
 def summarize_split_bundle_query_two_order_family_fanout(
     reports: list[dict[str, Any]],
     query_two_alignment: dict[str, Any] | None = None,
@@ -6876,11 +6916,17 @@ def summarize_split_bundle_query_two_order_family_fanout(
                 "reset_order_fanout_present",
             ]
         )
+        state["order_fanout_surfaces"] = order_fanout_surfaces(state)
+        state["order_fanout_scope_label"] = render_order_fanout_scope_label(state["order_fanout_surfaces"])
+        state["reset_only_order_fanout_present"] = state["order_fanout_surfaces"] == ["cache-reset"]
 
     return {
         "states": states,
         "shared_query_two_state_multi_order_fanout_present": any(
             state.get("multi_order_fanout_present", False) for state in states
+        ),
+        "shared_query_two_state_reset_only_order_fanout_present": any(
+            state.get("reset_only_order_fanout_present", False) for state in states
         ),
     }
 
@@ -6963,11 +7009,29 @@ def summarize_split_bundle_query_two_later_query_fanout(
                 "typed_plan_tail_fanout_present",
             ]
         )
+        state["later_query_fanout_surfaces"] = later_query_fanout_surfaces(state)
+        state["later_query_fanout_scope_label"] = render_later_query_fanout_scope_label(
+            state["later_query_fanout_surfaces"]
+        )
+        state["tail_only_later_query_fanout_present"] = (
+            not state.get("query_count_fanout_present", False)
+            and any(
+                state.get(key, False)
+                for key in [
+                    "request_tail_fanout_present",
+                    "revealed_tail_fanout_present",
+                    "typed_plan_tail_fanout_present",
+                ]
+            )
+        )
 
     return {
         "states": states,
         "shared_query_two_state_later_query_fanout_present": any(
             state.get("later_query_fanout_present", False) for state in states
+        ),
+        "shared_query_two_state_tail_only_later_query_fanout_present": any(
+            state.get("tail_only_later_query_fanout_present", False) for state in states
         ),
     }
 
@@ -7047,11 +7111,17 @@ def summarize_split_bundle_query_two_later_query_order_family_fanout(
                 "reset_order_fanout_present",
             ]
         )
+        state["order_fanout_surfaces"] = order_fanout_surfaces(state)
+        state["order_fanout_scope_label"] = render_order_fanout_scope_label(state["order_fanout_surfaces"])
+        state["reset_only_order_fanout_present"] = state["order_fanout_surfaces"] == ["cache-reset"]
 
     return {
         "states": states,
         "shared_query_two_later_query_state_multi_order_fanout_present": any(
             state.get("multi_order_fanout_present", False) for state in states
+        ),
+        "shared_query_two_later_query_state_reset_only_order_fanout_present": any(
+            state.get("reset_only_order_fanout_present", False) for state in states
         ),
     }
 
@@ -7137,9 +7207,17 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "at least one internally aligned query-#2 state still fans out across later query-count or post-query-#2 query-tail families, so the surviving selector is not limited to choosing query #2 alone"
         )
+    if query_two_later_query_fanout.get("shared_query_two_state_tail_only_later_query_fanout_present"):
+        notes.append(
+            "at least one internally aligned query-#2 state still keeps query-count fixed while post-query-#2 tails fan out, so that branch stays explainable as later-tail drift rather than a later query-count split"
+        )
     if query_two_later_query_order_family_fanout.get("shared_query_two_later_query_state_multi_order_fanout_present"):
         notes.append(
             "at least one internally aligned query-#2 state still keeps query-count and post-query-#2 tails aligned while default/replay/reset order families fan out, so even a fully aligned later-query family is still non-closing evidence for the upstream selector"
+        )
+    if query_two_later_query_order_family_fanout.get("shared_query_two_later_query_state_reset_only_order_fanout_present"):
+        notes.append(
+            "at least one internally aligned query-#2 state still keeps later-query state aligned and only cache-reset order fans out, so the surviving selector can remain isolated to reset-time order selection even when default and replay order stay fixed"
         )
 
     return {
@@ -7225,7 +7303,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 for order_state in reset_order_states
             ) or "<none>"
             lines.append(
-                f"- {state.get('query_two_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> default: {rendered_default_order_states} | replay: {rendered_replay_order_states} | cache-reset: {rendered_reset_order_states}"
+                f"- {state.get('query_two_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (order-fanout: {state.get('order_fanout_scope_label', 'none')}) -> default: {rendered_default_order_states} | replay: {rendered_replay_order_states} | cache-reset: {rendered_reset_order_states}"
             )
 
     query_two_later_query_fanout = summary.get("query_two_later_query_fanout") or {}
@@ -7253,7 +7331,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 for tail_state in typed_plan_tail_states
             ) or "<none>"
             lines.append(
-                f"- {state.get('query_two_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> query-count: {rendered_query_count_states} | request-tail: {rendered_request_tail_states} | revealed-tail: {rendered_revealed_tail_states} | typed-plan-tail: {rendered_typed_plan_tail_states}"
+                f"- {state.get('query_two_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (later-query fanout: {state.get('later_query_fanout_scope_label', 'none')}) -> query-count: {rendered_query_count_states} | request-tail: {rendered_request_tail_states} | revealed-tail: {rendered_revealed_tail_states} | typed-plan-tail: {rendered_typed_plan_tail_states}"
             )
 
     query_two_later_query_order_family_fanout = summary.get("query_two_later_query_order_family_fanout") or {}
@@ -7276,7 +7354,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 for order_state in reset_order_states
             ) or "<none>"
             lines.append(
-                f"- {state.get('query_two_state_label', '<none>')} :: {state.get('later_query_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> default: {rendered_default_order_states} | replay: {rendered_replay_order_states} | cache-reset: {rendered_reset_order_states}"
+                f"- {state.get('query_two_state_label', '<none>')} :: {state.get('later_query_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (order-fanout: {state.get('order_fanout_scope_label', 'none')}) -> default: {rendered_default_order_states} | replay: {rendered_replay_order_states} | cache-reset: {rendered_reset_order_states}"
             )
 
     for surface in summary.get("surface_summaries") or []:
