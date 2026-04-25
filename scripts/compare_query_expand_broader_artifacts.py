@@ -6966,6 +6966,7 @@ def summarize_split_bundle_default_order_query_two_reset_order_correlation(
                 "state_label": str(query_two_state.get("state_label") or "missing"),
                 "bundle_labels": [],
                 "reset_order_states": [],
+                "maintained_query_two_family_states": [],
             }
             query_two_states.append(existing_query_two_state)
         existing_query_two_state["bundle_labels"].append(bundle_label)
@@ -6977,6 +6978,11 @@ def summarize_split_bundle_default_order_query_two_reset_order_correlation(
 
         if maintained_query_two_family_state.get("has_any_surface"):
             append_bundle_state(
+                existing_query_two_state["maintained_query_two_family_states"],
+                maintained_query_two_family_state,
+                bundle_label,
+            )
+            append_bundle_state(
                 state["maintained_query_two_family_states"],
                 maintained_query_two_family_state,
                 bundle_label,
@@ -6985,6 +6991,17 @@ def summarize_split_bundle_default_order_query_two_reset_order_correlation(
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
     for state in states:
         query_two_states = state.get("query_two_states") or []
+        for query_two_state in query_two_states:
+            maintained_family_states = query_two_state.get("maintained_query_two_family_states") or []
+            query_two_state["has_maintained_query_two_family_annotations"] = bool(maintained_family_states)
+            query_two_state["all_bundles_same_maintained_query_two_family_state"] = (
+                len(maintained_family_states) <= 1
+            )
+            query_two_state["maintained_query_two_family_fanout_present"] = len(maintained_family_states) > 1
+            query_two_state["non_exact_maintained_query_two_family_state_present"] = any(
+                not family_state.get("all_surfaces_exact", False)
+                for family_state in maintained_family_states
+            )
         state["query_two_fanout_present"] = len(query_two_states) > 1
         unique_reset_order_state_ids = {
             str(reset_order_state.get("state_id") or "missing")
@@ -8339,19 +8356,22 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     f"{reset_order_state.get('state_label', '<none>')} [{', '.join(reset_order_state.get('bundle_labels') or ['<none>'])}]"
                     for reset_order_state in reset_order_states
                 ) or "<none>"
-                rendered_query_two_states_list.append(
+                rendered_query_two_state = (
                     f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}] => cache-reset: {rendered_reset_order_states}"
                 )
+                maintained_family_states = query_two_state.get("maintained_query_two_family_states") or []
+                if maintained_family_states:
+                    rendered_maintained_family_states = "; ".join(
+                        f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
+                        for family_state in maintained_family_states
+                    )
+                    rendered_query_two_state += (
+                        f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+                    )
+                rendered_query_two_states_list.append(rendered_query_two_state)
             line = (
                 f"- {state.get('default_order_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> {'; '.join(rendered_query_two_states_list) or '<none>'}"
             )
-            maintained_family_states = state.get("maintained_query_two_family_states") or []
-            if maintained_family_states:
-                rendered_maintained_family_states = "; ".join(
-                    f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
-                    for family_state in maintained_family_states
-                )
-                line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
             lines.append(line)
 
     runtime_env_query_two_correlation = summary.get("runtime_env_query_two_correlation") or {}
