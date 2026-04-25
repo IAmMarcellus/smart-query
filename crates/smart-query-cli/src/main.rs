@@ -440,6 +440,7 @@ fn route_query_hits(
             &mut merged_hits,
             &query_plan.display_query,
             options.no_rerank,
+            options.candidate_limit.is_some(),
         );
     }
 
@@ -2066,7 +2067,12 @@ fn rerank_structured_single_term_lex_hyde_hits(
     });
 }
 
-fn rerank_expand_single_term_hits(hits: &mut Vec<RawHit>, query: &str, no_rerank: bool) {
+fn rerank_expand_single_term_hits(
+    hits: &mut Vec<RawHit>,
+    query: &str,
+    no_rerank: bool,
+    candidate_limited: bool,
+) {
     let query_tokens = compatibility_tokens(query);
     if query_tokens.len() != 1 {
         return;
@@ -2074,11 +2080,11 @@ fn rerank_expand_single_term_hits(hits: &mut Vec<RawHit>, query: &str, no_rerank
 
     let term = &query_tokens[0];
     hits.sort_by(|left, right| {
-        expand_single_term_bucket(right, term)
-            .cmp(&expand_single_term_bucket(left, term))
+        expand_single_term_bucket(right, term, candidate_limited)
+            .cmp(&expand_single_term_bucket(left, term, candidate_limited))
             .then_with(|| {
-                expand_single_term_quality(right, term)
-                    .partial_cmp(&expand_single_term_quality(left, term))
+                expand_single_term_quality(right, term, candidate_limited)
+                    .partial_cmp(&expand_single_term_quality(left, term, candidate_limited))
                     .unwrap_or(Ordering::Equal)
             })
             .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
@@ -2111,11 +2117,12 @@ fn rerank_expand_single_term_hits(hits: &mut Vec<RawHit>, query: &str, no_rerank
             .partial_cmp(&left.routing_score.unwrap_or(left.score))
             .unwrap_or(Ordering::Equal)
             .then_with(|| {
-                expand_single_term_bucket(right, term).cmp(&expand_single_term_bucket(left, term))
+                expand_single_term_bucket(right, term, candidate_limited)
+                    .cmp(&expand_single_term_bucket(left, term, candidate_limited))
             })
             .then_with(|| {
-                expand_single_term_quality(right, term)
-                    .partial_cmp(&expand_single_term_quality(left, term))
+                expand_single_term_quality(right, term, candidate_limited)
+                    .partial_cmp(&expand_single_term_quality(left, term, candidate_limited))
                     .unwrap_or(Ordering::Equal)
             })
             .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
@@ -2130,7 +2137,7 @@ fn rerank_expand_single_term_hits(hits: &mut Vec<RawHit>, query: &str, no_rerank
     });
 }
 
-fn expand_single_term_bucket(hit: &RawHit, term: &str) -> u8 {
+fn expand_single_term_bucket(hit: &RawHit, term: &str, candidate_limited: bool) -> u8 {
     let line_tokens = compatibility_tokens(&hit.snippet);
     if line_tokens.is_empty() {
         return 0;
@@ -2167,7 +2174,25 @@ fn expand_single_term_bucket(hit: &RawHit, term: &str) -> u8 {
     let blended_definition_and_importance =
         near_definition && early_primary && has_importance_family;
 
-    if blended_definition_and_importance {
+    if candidate_limited {
+        if near_definition && early_primary && !has_importance_family {
+            7
+        } else if near_definition && !has_importance_family {
+            6
+        } else if early_primary && !has_importance_family {
+            5
+        } else if near_definition && early_primary && has_importance_family {
+            4
+        } else if near_definition && has_importance_family {
+            3
+        } else if has_topic_family {
+            2
+        } else if has_importance_family {
+            1
+        } else {
+            0
+        }
+    } else if blended_definition_and_importance {
         7
     } else if near_definition && early_primary && !has_importance_family {
         6
@@ -2186,7 +2211,7 @@ fn expand_single_term_bucket(hit: &RawHit, term: &str) -> u8 {
     }
 }
 
-fn expand_single_term_quality(hit: &RawHit, term: &str) -> f32 {
+fn expand_single_term_quality(hit: &RawHit, term: &str, candidate_limited: bool) -> f32 {
     let line_tokens = compatibility_tokens(&hit.snippet);
     if line_tokens.is_empty() {
         return 0.0;
@@ -2241,12 +2266,18 @@ fn expand_single_term_quality(hit: &RawHit, term: &str) -> f32 {
         } else {
             0.0
         }
-        + if blended_definition_and_importance {
+        + if blended_definition_and_importance && !candidate_limited {
             0.20
         } else {
             0.0
         }
-        - if has_importance_family && !blended_definition_and_importance {
+        - if candidate_limited && has_importance_family {
+            if blended_definition_and_importance {
+                0.16
+            } else {
+                0.12
+            }
+        } else if has_importance_family && !blended_definition_and_importance {
             0.08
         } else {
             0.0

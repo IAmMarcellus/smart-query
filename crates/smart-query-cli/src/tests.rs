@@ -44,7 +44,8 @@ use super::{QueryArgs, SearchArgs};
 use super::{
     SearchHitOutput, expand_expand_vector_query_variants, expand_lexical_query_variants,
     merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
-    render_vsearch_from, rerank_intent_structured_single_term_lexical_hits,
+    render_vsearch_from, rerank_expand_single_term_hits,
+    rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
     rerank_structured_single_term_lexical_hits,
     rerank_structured_single_term_lexical_hits_no_rerank, structured_multi_term_query_quality,
@@ -4000,7 +4001,7 @@ fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window
 }
 
 #[test]
-fn query_expand_candidate_limit_on_broader_query_shaped_corpus_captures_current_local_top_pair() {
+fn query_expand_candidate_limit_on_broader_query_shaped_corpus_tracks_live_qmd_top_pair() {
     let repo = setup_broader_query_shaped_repo();
     let parsed = render_query_json_from_broader_query_shaped_repo(
         &repo,
@@ -4011,7 +4012,7 @@ fn query_expand_candidate_limit_on_broader_query_shaped_corpus_captures_current_
 
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
-        vec!["qmd://sq-fixtures/zeta.md", "qmd://sq-fixtures/epsilon.md"]
+        vec!["qmd://sq-fixtures/epsilon.md", "qmd://sq-fixtures/beta.md"]
     );
     assert_eq!(broader_query_shaped_hit_scores(&parsed), vec![0.88, 0.50]);
 }
@@ -4265,6 +4266,69 @@ fn structured_multi_term_query_quality_demotes_late_single_token_matches() {
     assert!(
         delta > gamma,
         "expected retrieval-only witness to outrank late importance-only witness: delta={delta}, gamma={gamma}"
+    );
+}
+
+#[test]
+fn expand_single_term_candidate_limit_prefers_definition_witnesses_over_importance_blends() {
+    let query = "retrieval";
+    let epsilon = RawHit {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/epsilon.md".to_owned(),
+            start_line: 1,
+            end_line: 1,
+        },
+        score: 0.62,
+        snippet:
+            "trustworthy retrieval and definition of trustworthy retrieval in research contexts both matter.".to_owned(),
+        hit_source: HitSource::Hybrid,
+        routing_score: None,
+        display_anchor: HitDisplayAnchor::DocumentStart,
+    };
+    let beta = RawHit {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/beta.md".to_owned(),
+            start_line: 1,
+            end_line: 1,
+        },
+        score: 0.51,
+        snippet: "definition of trustworthy retrieval in research contexts with retrieval notes."
+            .to_owned(),
+        hit_source: HitSource::Lexical,
+        routing_score: None,
+        display_anchor: HitDisplayAnchor::DocumentStart,
+    };
+    let zeta = RawHit {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/zeta.md".to_owned(),
+            start_line: 1,
+            end_line: 1,
+        },
+        score: 0.88,
+        snippet: "trustworthy retrieval, definition of trustworthy retrieval in research contexts, and importance of effective trustworthy in research and development all align here.".to_owned(),
+        hit_source: HitSource::Vector,
+        routing_score: None,
+        display_anchor: HitDisplayAnchor::DocumentStart,
+    };
+
+    let mut hits = vec![zeta, beta, epsilon];
+    rerank_expand_single_term_hits(&mut hits, query, false, true);
+
+    assert_eq!(
+        hits.iter()
+            .map(|hit| hit.source.path.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/zeta.md",
+        ]
+    );
+    assert_eq!(
+        hits.iter()
+            .map(|hit| hit.routing_score.unwrap_or_default())
+            .collect::<Vec<_>>(),
+        vec![0.88, 0.50, 0.38]
     );
 }
 
