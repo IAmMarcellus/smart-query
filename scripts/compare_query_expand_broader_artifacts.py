@@ -2114,6 +2114,22 @@ def family_record_for_run(
     return None
 
 
+def family_record_for_id(
+    family_summary: dict[str, Any] | None,
+    family_id: str | None,
+) -> dict[str, Any] | None:
+    if not isinstance(family_summary, dict) or not family_id:
+        return None
+
+    for family in family_summary.get("families") or []:
+        if not isinstance(family, dict):
+            continue
+        if str(family.get("family_id") or "") == str(family_id):
+            return family
+
+    return None
+
+
 def summarize_branch_selector_best_matches(report: dict[str, Any]) -> dict[str, Any]:
     best_matches = report.get("best_matches") or {}
     maintained_family_summary = report.get("maintained_family_summary") or {}
@@ -3475,6 +3491,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     split = load_split_bundle(split_dir)
 
     split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
+    split_smart_query_order = [normalize_file_label(value) for value in split.summary.get("smart_query_order") or []]
     split_replay_order = [normalize_file_label(value) for value in split.summary.get("qmd_replay_order") or []]
     split_reset_order = [normalize_file_label(value) for value in split.summary.get("qmd_after_llm_cache_reset_order") or []]
     split_revealed_typed_query = [
@@ -4173,7 +4190,9 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
         "split": {
             "summary_path": str(split.summary_path),
             "order": split_order,
+            "smart_query_order": split_smart_query_order,
             "replay_order": split_replay_order,
+            "order_vs_smart_query_first_divergence": first_divergence(split_order, split_smart_query_order),
             "order_vs_replay_first_divergence": first_divergence(split_order, split_replay_order),
             "query_count": split.summary.get("qmd_structured_query_count"),
             "expansion_signature": split_signature,
@@ -4974,6 +4993,8 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split bundle: {report['split_bundle_dir']}",
         f"maintained report: {report['maintained_report_dir']}",
         f"split order: {', '.join(split['order']) or '<none>'}",
+        f"split smart-query order: {', '.join(split.get('smart_query_order') or []) or '<none>'}",
+        f"split qmd vs smart-query divergence: {split.get('order_vs_smart_query_first_divergence', '<none>')}",
         f"split replay order: {', '.join(split['replay_order']) or '<none>'}",
         f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
         f"split query count: {split['query_count'] or '<none>'}",
@@ -6345,6 +6366,27 @@ def split_bundle_surface_state(report: dict[str, Any], surface_key: str) -> dict
             )
         return missing_surface_state()
 
+    if surface_key == "smart_query_default_alignment":
+        qmd_order = [str(value) for value in (split.get("order") or []) if str(value)]
+        smart_query_order = [str(value) for value in (split.get("smart_query_order") or []) if str(value)]
+        if not qmd_order and not smart_query_order:
+            return missing_surface_state()
+        smart_query_preview = ", ".join(smart_query_order) or "<none>"
+        if qmd_order == smart_query_order:
+            return summarize_split_bundle_surface_state(
+                state_id=f"smart-query-match:{'\x1f'.join(smart_query_order) or '<none>'}",
+                state_label=f"exact smart-query default-order match :: smart-query={smart_query_preview}",
+                kind="local-exact",
+                split_value_preview=smart_query_preview,
+            )
+        return summarize_split_bundle_surface_state(
+            state_id=f"smart-query-mismatch:{'\x1f'.join(smart_query_order) or '<none>'}",
+            state_label=f"mismatch vs smart-query :: smart-query={smart_query_preview}",
+            kind="local-mismatch",
+            first_divergence=first_divergence(smart_query_order, qmd_order),
+            split_value_preview=smart_query_preview,
+        )
+
     if surface_key == "query_document_source":
         exact_family_id = family.get("split_query_document_source_exact_family_id")
         split_value_preview = str(split.get("query_document_source") or "<none>")
@@ -6505,6 +6547,7 @@ def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) ->
         unique_normalized_values = list(dict.fromkeys(normalized_values))
         internally_aligned = bool(unique_normalized_values) and len(unique_normalized_values) == 1
         aligned_signature = unique_normalized_values[0] if internally_aligned else None
+        maintained_query_two_family_state = summarize_split_bundle_query_two_maintained_family_state(report)
 
         if not normalized_values:
             state_id = "missing"
@@ -6540,6 +6583,7 @@ def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) ->
             "normalized_typed_plan_query": normalized_typed_plan_query,
             "internally_aligned": internally_aligned,
             "aligned_signature": aligned_signature,
+            "maintained_query_two_family_state": maintained_query_two_family_state,
             "state_id": state_id,
             "state_label": state_label,
         }
@@ -6549,11 +6593,27 @@ def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) ->
             grouped_states[state_id] = {
                 **bundle_summary,
                 "bundle_labels": [],
+                "maintained_query_two_family_states": [],
             }
             ordered_state_ids.append(state_id)
         grouped_states[state_id]["bundle_labels"].append(bundle_label)
+        if maintained_query_two_family_state.get("has_any_surface"):
+            append_bundle_state(
+                grouped_states[state_id]["maintained_query_two_family_states"],
+                maintained_query_two_family_state,
+                bundle_label,
+            )
 
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    for state in states:
+        maintained_family_states = state.get("maintained_query_two_family_states") or []
+        state["has_maintained_query_two_family_annotations"] = bool(maintained_family_states)
+        state["all_bundles_same_maintained_query_two_family_state"] = len(maintained_family_states) <= 1
+        state["maintained_query_two_family_fanout_present"] = len(maintained_family_states) > 1
+        state["non_exact_maintained_query_two_family_state_present"] = any(
+            not family_state.get("all_surfaces_exact", False)
+            for family_state in maintained_family_states
+        )
     return {
         "bundle_summaries": bundle_summaries,
         "states": states,
@@ -6563,6 +6623,12 @@ def summarize_split_bundle_query_two_alignment(reports: list[dict[str, Any]]) ->
         if bundle_summaries
         else False,
         "all_bundles_same_state": len(states) == 1,
+        "shared_query_two_state_maintained_family_fanout_present": any(
+            state.get("maintained_query_two_family_fanout_present", False) for state in states
+        ),
+        "non_exact_maintained_query_two_family_state_present": any(
+            state.get("non_exact_maintained_query_two_family_state_present", False) for state in states
+        ),
     }
 
 
@@ -6647,6 +6713,96 @@ def summarize_split_bundle_cache_reset_query_two_alignment(reports: list[dict[st
         if bundle_summaries
         else False,
         "all_bundles_same_state": len(states) == 1,
+    }
+
+
+def summarize_split_bundle_smart_query_default_alignment(
+    reports: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if query_two_alignment is None:
+        query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+
+    query_two_by_bundle = {
+        str(summary.get("bundle_label") or "<none>"): summary
+        for summary in (query_two_alignment.get("bundle_summaries") or [])
+    }
+
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        smart_query_alignment_state = split_bundle_surface_state(report, "smart_query_default_alignment")
+        smart_query_alignment_state_id = str(smart_query_alignment_state.get("state_id") or "missing")
+        query_two_state = query_two_by_bundle.get(
+            bundle_label,
+            {
+                "state_id": "missing",
+                "state_label": "missing",
+            },
+        )
+        query_two_state_id = str(query_two_state.get("state_id") or "missing")
+
+        if smart_query_alignment_state_id not in grouped_states:
+            grouped_states[smart_query_alignment_state_id] = {
+                "smart_query_alignment_state_id": smart_query_alignment_state_id,
+                "smart_query_alignment_state_label": str(
+                    smart_query_alignment_state.get("state_label") or "missing"
+                ),
+                "smart_query_alignment_kind": str(
+                    smart_query_alignment_state.get("kind") or "missing"
+                ),
+                "bundle_labels": [],
+                "default_order_states": [],
+                "query_two_states": [],
+                "all_bundles_same_default_order_state": True,
+                "all_bundles_same_query_two_state": True,
+            }
+            ordered_state_ids.append(smart_query_alignment_state_id)
+
+        state = grouped_states[smart_query_alignment_state_id]
+        state["bundle_labels"].append(bundle_label)
+        append_bundle_state(
+            state["default_order_states"],
+            split_bundle_direct_order_state((report.get("split") or {}).get("order") or []),
+            bundle_label,
+        )
+
+        query_two_states = state["query_two_states"]
+        existing_query_two_state = next(
+            (
+                item
+                for item in query_two_states
+                if str(item.get("state_id") or "missing") == query_two_state_id
+            ),
+            None,
+        )
+        if existing_query_two_state is None:
+            existing_query_two_state = {
+                "state_id": query_two_state_id,
+                "state_label": str(query_two_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+            }
+            query_two_states.append(existing_query_two_state)
+        existing_query_two_state["bundle_labels"].append(bundle_label)
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    for state in states:
+        state["all_bundles_same_default_order_state"] = len(state.get("default_order_states") or []) == 1
+        state["all_bundles_same_query_two_state"] = len(state.get("query_two_states") or []) == 1
+        state["exact_match_present"] = state.get("smart_query_alignment_kind") == "local-exact"
+
+    exact_match_present = any(state.get("exact_match_present", False) for state in states)
+    return {
+        "states": states,
+        "exact_match_present": exact_match_present,
+        "partial_exact_match_present": exact_match_present and any(
+            not state.get("exact_match_present", False) for state in states
+        ),
+        "shared_smart_query_alignment_query_two_fanout_present": any(
+            not state.get("all_bundles_same_query_two_state", False) for state in states
+        ),
     }
 
 
@@ -6884,12 +7040,129 @@ def append_bundle_state(
     )
     if existing_state is None:
         existing_state = {
+            **{key: value for key, value in state.items() if key != "bundle_labels"},
             "state_id": state_id,
             "state_label": str(state.get("state_label") or "<none>"),
             "bundle_labels": [],
         }
         grouped_states.append(existing_state)
     existing_state["bundle_labels"].append(bundle_label)
+
+
+def summarize_best_or_exact_maintained_family_state(
+    report: dict[str, Any],
+    *,
+    exact_family_key: str,
+    best_match_key: str,
+    maintained_family_key: str,
+) -> dict[str, Any]:
+    family_summary = report.get("family_summary") or {}
+    maintained_family_summary = report.get("maintained_family_summary") or {}
+    best_matches = report.get("best_matches") or {}
+    surface_family_summary = maintained_family_summary.get(maintained_family_key) or {}
+
+    exact_family_id = family_summary.get(exact_family_key)
+    if exact_family_id:
+        family_record = family_record_for_id(surface_family_summary, str(exact_family_id)) or {}
+        family_run_labels = sorted(
+            str(value)
+            for value in (family_record.get("run_labels") or [])
+            if value is not None
+        )
+        value_preview = family_record.get("value_preview")
+        state_label = f"exact {exact_family_id}"
+        if family_run_labels:
+            state_label += f" [{', '.join(family_run_labels)}]"
+        if value_preview:
+            state_label += f" :: {value_preview}"
+        return {
+            "state_id": f"exact:{exact_family_id}:{value_preview or '<none>'}",
+            "state_label": state_label,
+            "kind": "exact",
+            "family_id": str(exact_family_id),
+            "family_run_labels": family_run_labels,
+            "value_preview": value_preview,
+        }
+
+    best_match = best_matches.get(best_match_key) or {}
+    run_label = str(best_match.get("run_label") or "").strip()
+    if not run_label:
+        return missing_surface_state()
+
+    family_record = family_record_for_run(surface_family_summary, run_label) or {}
+    family_id = str(family_record.get("family_id") or "<none>")
+    family_run_labels = sorted(
+        str(value)
+        for value in (family_record.get("run_labels") or [])
+        if value is not None
+    ) or [run_label]
+    first_divergence = str(best_match.get("first_divergence") or "<none>")
+    value_preview = family_record.get("value_preview")
+    state_label = f"best {family_id} [{', '.join(family_run_labels)}] ({first_divergence})"
+    if value_preview:
+        state_label += f" :: {value_preview}"
+    return {
+        "state_id": f"best:{family_id}:{first_divergence}:{value_preview or '<none>'}",
+        "state_label": state_label,
+        "kind": "best",
+        "run_label": run_label,
+        "family_id": family_id,
+        "family_run_labels": family_run_labels,
+        "first_divergence": first_divergence,
+        "value_preview": value_preview,
+    }
+
+
+def summarize_split_bundle_query_two_maintained_family_state(report: dict[str, Any]) -> dict[str, Any]:
+    request_state = summarize_best_or_exact_maintained_family_state(
+        report,
+        exact_family_key="split_query_document_second_query_exact_family_id",
+        best_match_key="query_document_second_query",
+        maintained_family_key="query_document_second_query",
+    )
+    revealed_state = summarize_best_or_exact_maintained_family_state(
+        report,
+        exact_family_key="split_revealed_second_typed_query_exact_family_id",
+        best_match_key="revealed_second_typed_query",
+        maintained_family_key="revealed_second_typed_query",
+    )
+    typed_plan_state = summarize_best_or_exact_maintained_family_state(
+        report,
+        exact_family_key="split_typed_plan_second_non_hyde_query_exact_family_id",
+        best_match_key="typed_plan_second_non_hyde_query",
+        maintained_family_key="typed_plan_second_non_hyde_query",
+    )
+
+    surface_states = [request_state, revealed_state, typed_plan_state]
+    non_missing_surface_states = [
+        state for state in surface_states if str(state.get("kind") or "missing") != "missing"
+    ]
+    all_surfaces_exact = bool(non_missing_surface_states) and all(
+        str(state.get("kind") or "missing") == "exact" for state in non_missing_surface_states
+    )
+
+    return {
+        "state_id": " | ".join(
+            [
+                f"request={request_state.get('state_id') or 'missing'}",
+                f"revealed={revealed_state.get('state_id') or 'missing'}",
+                f"typed-plan={typed_plan_state.get('state_id') or 'missing'}",
+            ]
+        ),
+        "state_label": "; ".join(
+            [
+                f"request={request_state.get('state_label') or 'missing'}",
+                f"revealed={revealed_state.get('state_label') or 'missing'}",
+                f"typed-plan={typed_plan_state.get('state_label') or 'missing'}",
+            ]
+        ),
+        "kind": "exact" if all_surfaces_exact else "non-exact" if non_missing_surface_states else "missing",
+        "request_state": request_state,
+        "revealed_state": revealed_state,
+        "typed_plan_state": typed_plan_state,
+        "has_any_surface": bool(non_missing_surface_states),
+        "all_surfaces_exact": all_surfaces_exact,
+    }
 
 
 def order_fanout_surfaces(state: dict[str, Any]) -> list[str]:
@@ -7375,6 +7648,7 @@ def summarize_split_bundle_query_two_later_query_reset_query_two_reset_order_fan
 def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     surfaces = [
         ("default_order", "default order"),
+        ("smart_query_default_alignment", "smart-query/default-order alignment"),
         ("query_document_source", "query-document source"),
         ("query_document_second_query", "request query #2"),
         ("revealed_second_typed_query", "revealed query #2"),
@@ -7391,6 +7665,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     stable_surfaces = [summary["label"] for summary in surface_summaries if summary.get("all_bundles_same_state")]
     varying_surfaces = [summary["label"] for summary in surface_summaries if not summary.get("all_bundles_same_state")]
     query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+    smart_query_default_alignment = summarize_split_bundle_smart_query_default_alignment(
+        reports,
+        query_two_alignment,
+    )
     default_order_query_two_correlation = summarize_split_bundle_default_order_query_two_correlation(
         reports,
         query_two_alignment,
@@ -7445,6 +7723,14 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "within each same-path split bundle, request/revealed/cached query #2 stay internally aligned, but the aligned query-#2 branch still flips across bundles, so the surviving selector remains upstream of a request-vs-typed-plan-only split"
         )
+    if query_two_alignment.get("non_exact_maintained_query_two_family_state_present"):
+        notes.append(
+            "at least one internally aligned query-#2 state still only best-matches maintained replay/revealed/cached query-#2 families instead of exact-matching them, so same-path query-#2 lockstep is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get("partial_exact_match_present"):
+        notes.append(
+            "at least one same-path split bundle now exact-matches smart-query default order while sibling bundles on the same edited tree still diverge across qmd default-order/query-#2 states, so one immediate smart-query-matching green bundle is also non-closing evidence for the upstream selector"
+        )
     if default_order_query_two_correlation.get("shared_default_order_state_fanout_present"):
         notes.append(
             "at least one shared default-order state still fans out across conflicting internally aligned query-#2 branches, so final-order overlap is also non-closing evidence for the upstream selector"
@@ -7488,6 +7774,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "bundle_labels": [split_bundle_label_from_report(report) for report in reports],
         "surface_summaries": surface_summaries,
         "query_two_alignment": query_two_alignment,
+        "smart_query_default_alignment": smart_query_default_alignment,
         "default_order_query_two_correlation": default_order_query_two_correlation,
         "runtime_env_query_two_correlation": runtime_env_query_two_correlation,
         "query_two_order_family_fanout": query_two_order_family_fanout,
@@ -7517,8 +7804,32 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     if query_two_alignment:
         lines.append("query #2 internal alignment:")
         for state in query_two_alignment.get("states") or []:
+            line = f"- {state.get('state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}]"
+            maintained_family_states = state.get("maintained_query_two_family_states") or []
+            if maintained_family_states:
+                rendered_maintained_family_states = "; ".join(
+                    f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
+                    for family_state in maintained_family_states
+                )
+                line += f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+            lines.append(line)
+
+    smart_query_default_alignment = summary.get("smart_query_default_alignment") or {}
+    if smart_query_default_alignment:
+        lines.append("smart-query/default-order alignment:")
+        for state in smart_query_default_alignment.get("states") or []:
+            default_order_states = state.get("default_order_states") or []
+            query_two_states = state.get("query_two_states") or []
+            rendered_default_order_states = "; ".join(
+                f"{order_state.get('state_label', '<none>')} [{', '.join(order_state.get('bundle_labels') or ['<none>'])}]"
+                for order_state in default_order_states
+            ) or "<none>"
+            rendered_query_two_states = "; ".join(
+                f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}]"
+                for query_two_state in query_two_states
+            ) or "<none>"
             lines.append(
-                f"- {state.get('state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}]"
+                f"- {state.get('smart_query_alignment_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> qmd default: {rendered_default_order_states} | query-#2: {rendered_query_two_states}"
             )
 
     default_order_query_two_correlation = summary.get("default_order_query_two_correlation") or {}
