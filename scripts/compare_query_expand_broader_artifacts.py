@@ -9666,6 +9666,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches, so even stable runtime-env focus is also non-closing evidence for the host-sensitive maintained-order/query-#2 selector"
         )
     if runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while a shared default-order row already keeps stable raw cache-reset order across that query-#2 fanout, so even stable runtime-env focus plus stable raw cache-reset order is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if runtime_env_default_order_query_two_correlation.get(
         "shared_runtime_env_state_default_order_query_two_reset_order_coupled_present"
     ):
         notes.append(
