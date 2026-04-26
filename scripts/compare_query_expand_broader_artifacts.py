@@ -6079,6 +6079,22 @@ def render_human_report(report: dict[str, Any]) -> str:
             + render_surface_list(residual_non_closing_surfaces)
             + ", so exact order/provenance overlap is non-closing evidence on this comparison."
         )
+    if split.get("replay_order") and split.get("order_vs_replay_first_divergence") == "none":
+        replay_overlap_non_closing_surfaces: list[str] = []
+        if split.get("order_vs_smart_query_first_divergence") not in (None, "none"):
+            replay_overlap_non_closing_surfaces.append("smart-query default still diverges")
+        if not family.get("split_order_matches_any_maintained_run"):
+            replay_overlap_non_closing_surfaces.append("maintained final order still diverges")
+        if not family.get("split_query_document_second_query_matches_any_maintained_run"):
+            replay_overlap_non_closing_surfaces.append("the maintained replay/query #2 seam is still open")
+        elif not family.get("split_query_document_signature_matches_any_maintained_run"):
+            replay_overlap_non_closing_surfaces.append("replay-query text is still its own family")
+        if replay_overlap_non_closing_surfaces:
+            lines.append(
+                "family note: the split bundle final qmd order already exact-matches qmd replay, but "
+                + render_surface_list(replay_overlap_non_closing_surfaces)
+                + ", so exact qmd replay overlap is also non-closing evidence on this comparison."
+            )
     if not family.get("split_expansion_signature_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
