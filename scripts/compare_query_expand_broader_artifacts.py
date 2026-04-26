@@ -6970,6 +6970,15 @@ def summarize_split_bundle_smart_query_default_alignment(
         "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present": shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_maintained_query_two_family_state_present,
         "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present": shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present,
         "shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present": shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present,
+        "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_without_stable_reset_order_present": (
+            shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_present
+            and not shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present
+        ),
+        "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_without_stable_reset_order_and_without_shared_exact_maintained_query_two_family_state_present": (
+            shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_present
+            and not shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present
+            and not shared_smart_query_alignment_query_two_fanout_with_shared_exact_maintained_query_two_family_state_present
+        ),
         "shared_smart_query_alignment_query_two_fanout_with_separate_stable_reset_order_and_shared_maintained_query_two_family_states_present": (
             shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present
             and shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_present
@@ -8874,6 +8883,18 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     ):
         notes.append(
             "at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches while those branches still share one maintained query-#2 family, so even that shared maintained-family overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_without_stable_reset_order_and_without_shared_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "the checked smart-query/default-order alignment family still shares one maintained query-#2 family across query-#2 fanout, but it still lacks both stable raw cache-reset-order overlap and shared exact maintained-family overlap, so that shared maintained-family overlap is still non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif smart_query_default_alignment.get(
+        "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_without_stable_reset_order_present"
+    ):
+        notes.append(
+            "the checked smart-query/default-order alignment family still shares one maintained query-#2 family across query-#2 fanout, but it still lacks stable raw cache-reset-order overlap on that same family, so that shared maintained-family overlap is still non-closing evidence for the maintained default query-#2 seam"
         )
     if default_order_query_two_correlation.get("shared_default_order_state_fanout_present"):
         notes.append(

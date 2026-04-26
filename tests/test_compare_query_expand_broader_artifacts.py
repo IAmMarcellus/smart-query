@@ -5277,6 +5277,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "shared_smart_query_alignment_query_two_fanout_with_shared_non_exact_maintained_query_two_family_state_present"
             ]
         )
+        self.assertTrue(
+            summary[
+                "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_without_stable_reset_order_present"
+            ]
+        )
+        self.assertTrue(
+            summary[
+                "shared_smart_query_alignment_query_two_fanout_with_shared_maintained_query_two_family_state_without_stable_reset_order_and_without_shared_exact_maintained_query_two_family_state_present"
+            ]
+        )
 
     def test_summarize_split_bundle_smart_query_default_alignment_tracks_stable_reset_order_plus_shared_best_maintained_family(self) -> None:
         reports = [
@@ -6637,6 +6647,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one shared smart-query/default-order alignment state still spans conflicting internally aligned query-#2 branches while those branches only best-match the same maintained query-#2 family, so even one shared best maintained match is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: the checked smart-query/default-order alignment family still shares one maintained query-#2 family across query-#2 fanout, but it still lacks both stable raw cache-reset-order overlap and shared exact maintained-family overlap, so that shared maintained-family overlap is still non-closing evidence for the maintained default query-#2 seam",
             rendered,
         )
 
