@@ -2,6 +2,11 @@
 
 ## NOW
 1. **Honestly keep the broader maintained-corpus `expand:` qmd seam active and explicitly host-sensitive on the six-doc corpus**
+- Fresh 20:17 UTC testing/review follow-through kept the active broader maintained-corpus `expand:` lane parity-first on the same qmd-replay/runtime-env/default-order/query-`#2` honesty slice, not another runtime retarget.
+- The clean foreground ignored live guard failed again and produced split bundle `1777234346938150387-3928262`; refreshed pair compare `compare-vs-split-20260426T2005Z-live-rerun-report-honesty-failing.json` plus refreshed nineteen-bundle family compare `compare-vs-splits-20260426T2005Z-live-family-report-honesty-failing.json` both passed.
+- The priority stays the same, just stricter again: do not over-read exact smart-query/qmd-after-reset overlap, shared query-document-source provenance, shared maintained query-`#2` family overlap, or the newly explicit default-order/query-`#2`↔raw-reset-order coupling as closure while the maintained query-`#2` seam and same-path default-order/query-`#2` fanout are still open.
+- The active evidence set is now one fresh failing live-rerun read (`compare-vs-split-20260426T2005Z-live-rerun-report-honesty-failing.json`), one refreshed nineteen-bundle family read (`compare-vs-splits-20260426T2005Z-live-family-report-honesty-failing.json`), and one narrow exact-green reference (`compare-vs-split-20260426T0608Z-runtime-env-green-pair.json`).
+
 - Fresh 19:45 UTC builder/testing follow-through kept the active broader maintained-corpus `expand:` lane parity-first on the same qmd-replay/runtime-env/default-order/query-`#2` honesty slice, not another runtime retarget.
 - `scripts/compare_query_expand_broader_artifacts.py` now also renders a dedicated `qmd-replay/default-order/query-#2 fanout` section and marks when one shared qmd replay-order state still fans out across conflicting default-order/query-`#2` branches while sharing one maintained query-`#2` family there too, including the exact-family subcase.
 - The rendered `runtime-env/default-order/query-#2 fanout` rows now also mark when one shared default-order row still keeps stable raw `cache-reset order` plus shared maintained query-`#2` family overlap beneath the query-`#2` fanout, including the exact-family subcase.
