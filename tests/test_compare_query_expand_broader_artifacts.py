@@ -5752,11 +5752,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         reports = [
             self._report(
                 bundle_label="split-a",
-                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
                 request_query_two="vec:definition+importance+retrieval",
                 revealed_query_two="vec: definition of retrieval and its importance",
                 typed_plan_query_two="vec: definition of retrieval and its importance",
-                default_order_divergence="none",
+                default_order_divergence="#1: epsilon.md != zeta.md",
                 semantic_focus_paths={
                     "runtime_env": {
                         "HOME": "same-value",
@@ -5766,11 +5767,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ),
             self._report(
                 bundle_label="split-b",
-                default_order=["beta.md", "zeta.md", "epsilon.md"],
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
                 request_query_two="vec:definition+retrieval+data",
                 revealed_query_two="vec: definition of retrieval in data processing",
                 typed_plan_query_two="vec: definition of retrieval in data processing",
-                default_order_divergence="#1: epsilon.md != beta.md",
+                default_order_divergence="none",
                 semantic_focus_paths={
                     "runtime_env": {
                         "HOME": "same-value",
@@ -5843,7 +5845,6 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-2"},
             },
         }
-
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
         correlation = summary["runtime_env_default_order_query_two_correlation"]
 
@@ -5855,6 +5856,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(len(correlation["states"]), 1)
         self.assertEqual(len(correlation["states"][0]["default_order_states"]), 2)
+        self.assertTrue(
+            correlation["states"][0]["default_order_states"][0][
+                "exact_smart_query_alignment_without_exact_maintained_default_order_state_present"
+            ]
+        )
+        self.assertTrue(
+            correlation["states"][0]["default_order_states"][1][
+                "has_smart_query_alignment_annotations"
+            ]
+        )
 
     def test_summarize_split_bundle_smart_query_default_alignment_tracks_stable_reset_order_plus_shared_best_maintained_family(self) -> None:
         reports = [
@@ -8353,6 +8364,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-2"},
             },
         }
+        reports[1]["branch_selector_summary"] = {
+            "entries": [
+                {
+                    "surface": "default-order",
+                    "family_id": "maintained-order-family-1",
+                }
+            ]
+        }
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
         correlation = summary["reset_order_default_order_query_two_correlation"]
@@ -8898,11 +8917,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         reports = [
             self._report(
                 bundle_label="split-a",
-                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
                 request_query_two="vec:definition+importance+retrieval",
                 revealed_query_two="vec: definition of retrieval and its importance",
                 typed_plan_query_two="vec: definition of retrieval and its importance",
-                default_order_divergence="none",
+                default_order_divergence="#1: epsilon.md != zeta.md",
                 semantic_focus_paths={
                     "runtime_env": {
                         "HOME": "same-value",
@@ -8912,11 +8932,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ),
             self._report(
                 bundle_label="split-b",
-                default_order=["beta.md", "zeta.md", "epsilon.md"],
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
                 request_query_two="vec:definition+retrieval+data",
                 revealed_query_two="vec: definition of retrieval in data processing",
                 typed_plan_query_two="vec: definition of retrieval in data processing",
-                default_order_divergence="#1: epsilon.md != beta.md",
+                default_order_divergence="none",
                 semantic_focus_paths={
                     "runtime_env": {
                         "HOME": "same-value",
@@ -8997,11 +9018,87 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(correlation["shared_runtime_env_state_default_order_query_two_fanout_present"])
         self.assertIn("runtime-env/default-order/query-#2 fanout:", rendered)
         self.assertIn(
-            "HOME=same-value, PWD=same-value [split-a, split-b] -> default/query-#2: best run-1 (none) :: epsilon.md, beta.md, zeta.md [split-a] => aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-a]; best run-1 (#1: epsilon.md != beta.md) :: beta.md, zeta.md, epsilon.md [split-b] => aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing [split-b] -> maintained query-#2 families: request=best query-document-second-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research; typed-plan=best typed-plan-second-non-hyde-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research [split-b]",
+            "HOME=same-value, PWD=same-value [split-a, split-b] -> default/query-#2: best run-1 (#1: epsilon.md != zeta.md) :: zeta.md, epsilon.md, beta.md [split-a] => aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] -> cache-reset order: <none> [split-a] -> smart-query/default-order alignment: exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-a] -> maintained query-#2 families: request=best query-document-second-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; revealed=best revealed-second-typed-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-1 [run-1] (#1: ...) :: vec: definition of retrieval and its significance [split-a]; best run-1 (none) :: epsilon.md, beta.md, zeta.md [split-b] => aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing [split-b] -> cache-reset order: <none> [split-b] -> smart-query/default-order alignment: mismatch vs smart-query :: smart-query=zeta.md, epsilon.md, beta.md [split-b] -> maintained query-#2 families: request=best query-document-second-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research; typed-plan=best typed-plan-second-non-hyde-query-family-2 [run-2] (#1: ...) :: lex: importance of retrieval and research [split-b]",
             rendered,
         )
         self.assertIn(
             "selector note: at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while only best-matching maintained query-#2 families, so even stable runtime-env focus is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_runtime_env_default_order_query_two_reset_order_coupling(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+                semantic_focus_paths={
+                    "runtime_env": {
+                        "HOME": "same-value",
+                        "PWD": "same-value",
+                    }
+                },
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+                semantic_focus_paths={
+                    "runtime_env": {
+                        "HOME": "same-value",
+                        "PWD": "same-value",
+                    }
+                },
+            ),
+            self._report(
+                bundle_label="split-c",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+                semantic_focus_paths={
+                    "runtime_env": {
+                        "HOME": "same-value",
+                        "PWD": "same-value",
+                    }
+                },
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        correlation = summary["runtime_env_default_order_query_two_correlation"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(correlation["shared_runtime_env_state_default_order_query_two_fanout_present"])
+        self.assertTrue(
+            correlation[
+                "shared_runtime_env_state_default_order_query_two_reset_order_coupled_present"
+            ]
+        )
+        self.assertIn(
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a] -> cache-reset order: beta.md, epsilon.md, zeta.md [split-a]",
+            rendered,
+        )
+        self.assertIn(
+            "aligned vec:definition+retrieval+data :: request=vec:definition+retrieval+data; revealed=vec: definition of retrieval in data processing; typed-plan=vec: definition of retrieval in data processing [split-b] -> cache-reset order: epsilon.md, beta.md, zeta.md [split-b]",
+            rendered,
+        )
+        self.assertIn("(one-to-one query-#2→cache-reset-order)", rendered)
+        self.assertIn(
+            "selector note: at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while a shared default-order row already keeps one-to-one query-#2→cache-reset-order coupling, so even stable runtime-env focus still leaves an exposed reset-branch residual under the maintained default query-#2 seam",
             rendered,
         )
 
