@@ -8203,6 +8203,30 @@ def summarize_split_bundle_runtime_env_default_order_query_two_correlation(
             state.get("default_order_query_two_stable_reset_order_present", False)
             for state in states
         ),
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_and_shared_maintained_query_two_family_state_present": any(
+            state.get("default_order_query_two_stable_reset_order_present", False)
+            and state.get(
+                "shared_maintained_query_two_family_across_default_order_query_two_fanout_present",
+                False,
+            )
+            for state in states
+        ),
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present": any(
+            state.get("default_order_query_two_stable_reset_order_present", False)
+            and state.get(
+                "shared_non_exact_maintained_query_two_family_across_default_order_query_two_fanout_present",
+                False,
+            )
+            for state in states
+        ),
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present": any(
+            state.get("default_order_query_two_stable_reset_order_present", False)
+            and state.get(
+                "shared_exact_maintained_query_two_family_across_default_order_query_two_fanout_present",
+                False,
+            )
+            for state in states
+        ),
     }
 
 
@@ -8366,7 +8390,10 @@ def summarize_best_or_exact_maintained_family_state(
     if not run_label:
         return missing_surface_state()
 
-    family_record = family_record_for_run(surface_family_summary, run_label) or {}
+    family_record = family_record_for_run(surface_family_summary, run_label)
+    if not family_record:
+        return missing_surface_state()
+
     family_id = str(family_record.get("family_id") or "<none>")
     family_run_labels = sorted(
         str(value)
@@ -9666,6 +9693,24 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches, so even stable runtime-env focus is also non-closing evidence for the host-sensitive maintained-order/query-#2 selector"
         )
     if runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_and_shared_non_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while a shared default-order row already keeps stable raw cache-reset order and those branches only best-match one maintained query-#2 family across that fanout, so even stable runtime-env focus plus stable raw cache-reset order plus one shared best maintained-family overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while a shared default-order row already keeps stable raw cache-reset order and those branches still exact-match one maintained query-#2 family across that fanout, so even stable runtime-env focus plus stable raw cache-reset order plus shared exact maintained-family overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_stable_reset_order_and_shared_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while a shared default-order row already keeps stable raw cache-reset order and those branches still share one maintained query-#2 family across that fanout, so even stable runtime-env focus plus stable raw cache-reset order plus shared maintained-family overlap is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif runtime_env_default_order_query_two_correlation.get(
         "shared_runtime_env_state_default_order_query_two_stable_reset_order_present"
     ):
         notes.append(
