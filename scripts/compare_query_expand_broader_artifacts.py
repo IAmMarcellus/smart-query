@@ -7041,6 +7041,19 @@ def summarize_split_bundle_smart_query_default_alignment(
                 False,
             )
         )
+        state[
+            "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present"
+        ] = (
+            state.get(
+                "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present",
+                False,
+            )
+            and state.get("query_two_fanout_with_stable_reset_order_present", False)
+            and state.get(
+                "shared_exact_maintained_query_two_family_across_query_two_fanout_present",
+                False,
+            )
+        )
         state["exact_smart_query_alignment_query_two_fanout_with_stable_runtime_env_state_present"] = (
             state.get("smart_query_alignment_kind") == "local-exact"
             and state.get("query_two_fanout_with_stable_runtime_env_state_present", False)
@@ -7172,6 +7185,13 @@ def summarize_split_bundle_smart_query_default_alignment(
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_shared_maintained_query_two_family_state_present": any(
             state.get(
                 "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_shared_maintained_query_two_family_state_present",
+                False,
+            )
+            for state in states
+        ),
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present": any(
+            state.get(
+                "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present",
                 False,
             )
             for state in states
@@ -7862,6 +7882,141 @@ def summarize_split_bundle_runtime_env_query_two_correlation(
         "states": states,
         "shared_runtime_env_state_fanout_present": any(
             not state.get("all_bundles_same_query_two_state", False) for state in states
+        ),
+    }
+
+
+def summarize_split_bundle_runtime_env_default_order_query_two_correlation(
+    reports: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if query_two_alignment is None:
+        query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
+
+    query_two_by_bundle = {
+        str(summary.get("bundle_label") or "<none>"): summary
+        for summary in (query_two_alignment.get("bundle_summaries") or [])
+    }
+
+    grouped_states: dict[str, dict[str, Any]] = {}
+    ordered_state_ids: list[str] = []
+
+    for report in reports:
+        bundle_label = split_bundle_label_from_report(report)
+        runtime_env_state = split_bundle_runtime_env_state(report)
+        runtime_env_state_id = str(runtime_env_state.get("state_id") or "missing")
+        default_order_state = split_bundle_surface_state(report, "default_order")
+        default_order_state_id = str(default_order_state.get("state_id") or "missing")
+        query_two_state = query_two_by_bundle.get(
+            bundle_label,
+            {
+                "state_id": "missing",
+                "state_label": "missing",
+                "maintained_query_two_family_state": missing_surface_state(),
+            },
+        )
+        query_two_state_id = str(query_two_state.get("state_id") or "missing")
+        maintained_query_two_family_state = (
+            query_two_state.get("maintained_query_two_family_state") or missing_surface_state()
+        )
+
+        if runtime_env_state_id not in grouped_states:
+            grouped_states[runtime_env_state_id] = {
+                "runtime_env_state_id": runtime_env_state_id,
+                "runtime_env_state_label": str(runtime_env_state.get("state_label") or "<none>"),
+                "bundle_labels": [],
+                "default_order_states": [],
+            }
+            ordered_state_ids.append(runtime_env_state_id)
+
+        state = grouped_states[runtime_env_state_id]
+        state["bundle_labels"].append(bundle_label)
+
+        default_order_states = state["default_order_states"]
+        existing_default_order_state = next(
+            (
+                item
+                for item in default_order_states
+                if str(item.get("state_id") or "missing") == default_order_state_id
+            ),
+            None,
+        )
+        if existing_default_order_state is None:
+            existing_default_order_state = {
+                "state_id": default_order_state_id,
+                "state_label": str(default_order_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+                "query_two_states": [],
+                "maintained_query_two_family_states": [],
+            }
+            default_order_states.append(existing_default_order_state)
+        existing_default_order_state["bundle_labels"].append(bundle_label)
+
+        query_two_states = existing_default_order_state["query_two_states"]
+        existing_query_two_state = next(
+            (
+                item
+                for item in query_two_states
+                if str(item.get("state_id") or "missing") == query_two_state_id
+            ),
+            None,
+        )
+        if existing_query_two_state is None:
+            existing_query_two_state = {
+                "state_id": query_two_state_id,
+                "state_label": str(query_two_state.get("state_label") or "missing"),
+                "bundle_labels": [],
+            }
+            query_two_states.append(existing_query_two_state)
+        existing_query_two_state["bundle_labels"].append(bundle_label)
+
+        if maintained_query_two_family_state.get("has_any_surface"):
+            append_bundle_state(
+                existing_default_order_state["maintained_query_two_family_states"],
+                maintained_query_two_family_state,
+                bundle_label,
+            )
+
+    states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    for state in states:
+        default_order_states = state.get("default_order_states") or []
+        unique_query_two_state_ids = {
+            str(query_two_state.get("state_id") or "missing")
+            for default_order_state in default_order_states
+            for query_two_state in (default_order_state.get("query_two_states") or [])
+        }
+        maintained_family_states = [
+            family_state
+            for default_order_state in default_order_states
+            for family_state in (default_order_state.get("maintained_query_two_family_states") or [])
+        ]
+        state["all_bundles_same_default_order_state"] = len(default_order_states) <= 1
+        state["all_bundles_same_query_two_state"] = len(unique_query_two_state_ids) <= 1
+        state["default_order_fanout_present"] = len(default_order_states) > 1
+        state["query_two_fanout_present"] = len(unique_query_two_state_ids) > 1
+        state["default_order_query_two_fanout_present"] = (
+            state.get("default_order_fanout_present", False)
+            and state.get("query_two_fanout_present", False)
+        )
+        state["has_maintained_query_two_family_annotations"] = bool(maintained_family_states)
+        state["maintained_query_two_family_fanout_present"] = len(maintained_family_states) > 1
+        state["non_exact_maintained_query_two_family_state_present"] = any(
+            not family_state.get("all_surfaces_exact", False)
+            for family_state in maintained_family_states
+        )
+
+    return {
+        "states": states,
+        "shared_runtime_env_state_default_order_query_two_fanout_present": any(
+            state.get("default_order_query_two_fanout_present", False) for state in states
+        ),
+        "shared_runtime_env_state_default_order_query_two_maintained_query_two_family_fanout_present": any(
+            state.get("maintained_query_two_family_fanout_present", False) for state in states
+        ),
+        "shared_runtime_env_state_default_order_query_two_fanout_with_non_exact_maintained_query_two_family_state_present": any(
+            state.get("default_order_query_two_fanout_present", False)
+            and state.get("non_exact_maintained_query_two_family_state_present", False)
+            for state in states
         ),
     }
 
@@ -8968,6 +9123,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         reports,
         query_two_alignment,
     )
+    runtime_env_default_order_query_two_correlation = summarize_split_bundle_runtime_env_default_order_query_two_correlation(
+        reports,
+        query_two_alignment,
+    )
     query_two_order_family_fanout = summarize_split_bundle_query_two_order_family_fanout(
         reports,
         query_two_alignment,
@@ -9107,6 +9266,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     ):
         notes.append(
             "at least one exact smart-query/default-order alignment state still lacks exact maintained qmd-order overlap even though that same green row already keeps one raw cache-reset order state and exact-matches one maintained query-#2 family across query-#2 fanout, so even that sharper exact local green family is still non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one exact smart-query/default-order alignment state still lacks exact maintained qmd-order overlap even though that same green row already keeps one runtime-env focus-path state, one raw cache-reset order state, and exact-matches one maintained query-#2 family across query-#2 fanout, so even that host-sensitive sharper exact local green family is still non-closing evidence for the maintained default query-#2 seam"
         )
     if smart_query_default_alignment.get(
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present"
@@ -9303,6 +9468,24 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "at least one shared runtime-env path state still fans out across conflicting internally aligned query-#2 branches, so the remaining HOME/XDG path drift is also non-closing evidence for the upstream selector"
         )
+    if runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_fanout_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches, so even stable runtime-env focus is also non-closing evidence for the host-sensitive maintained-order/query-#2 selector"
+        )
+    if runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_fanout_with_non_exact_maintained_query_two_family_state_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting internally aligned query-#2 branches while only best-matching maintained query-#2 families, so even stable runtime-env focus is also non-closing evidence for the maintained default query-#2 seam"
+        )
+    elif runtime_env_default_order_query_two_correlation.get(
+        "shared_runtime_env_state_default_order_query_two_maintained_query_two_family_fanout_present"
+    ):
+        notes.append(
+            "at least one shared runtime-env path state still spans conflicting default-order states and conflicting maintained query-#2 family annotations, so even stable runtime-env focus is also non-closing evidence for the maintained default query-#2 seam"
+        )
     if query_two_order_family_fanout.get("shared_query_two_state_multi_order_fanout_present"):
         notes.append(
             "at least one internally aligned query-#2 state still fans out across multiple default/replay/reset order families, so exact aligned query-#2 overlap is also non-closing evidence for the upstream selector"
@@ -9377,6 +9560,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "default_order_query_two_reset_order_correlation": default_order_query_two_reset_order_correlation,
         "reset_order_default_order_query_two_correlation": reset_order_default_order_query_two_correlation,
         "runtime_env_query_two_correlation": runtime_env_query_two_correlation,
+        "runtime_env_default_order_query_two_correlation": runtime_env_default_order_query_two_correlation,
         "query_two_order_family_fanout": query_two_order_family_fanout,
         "query_two_later_query_fanout": query_two_later_query_fanout,
         "query_two_later_query_order_family_fanout": query_two_later_query_order_family_fanout,
@@ -9620,6 +9804,39 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             ) or "<none>"
             lines.append(
                 f"- {state.get('runtime_env_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> {rendered_query_two_states}"
+            )
+
+    runtime_env_default_order_query_two_correlation = (
+        summary.get("runtime_env_default_order_query_two_correlation") or {}
+    )
+    if runtime_env_default_order_query_two_correlation:
+        lines.append("runtime-env/default-order/query-#2 fanout:")
+        for state in runtime_env_default_order_query_two_correlation.get("states") or []:
+            default_order_states = state.get("default_order_states") or []
+            rendered_default_order_states_list: list[str] = []
+            for default_order_state in default_order_states:
+                query_two_states = default_order_state.get("query_two_states") or []
+                rendered_query_two_states_list: list[str] = []
+                for query_two_state in query_two_states:
+                    rendered_query_two_state = (
+                        f"{query_two_state.get('state_label', '<none>')} [{', '.join(query_two_state.get('bundle_labels') or ['<none>'])}]"
+                    )
+                    rendered_query_two_states_list.append(rendered_query_two_state)
+                rendered_default_order_state = (
+                    f"{default_order_state.get('state_label', '<none>')} [{', '.join(default_order_state.get('bundle_labels') or ['<none>'])}] => {'; '.join(rendered_query_two_states_list) or '<none>'}"
+                )
+                maintained_family_states = default_order_state.get("maintained_query_two_family_states") or []
+                if maintained_family_states:
+                    rendered_maintained_family_states = "; ".join(
+                        f"{family_state.get('state_label', '<none>')} [{', '.join(family_state.get('bundle_labels') or ['<none>'])}]"
+                        for family_state in maintained_family_states
+                    )
+                    rendered_default_order_state += (
+                        f" -> maintained query-#2 families: {rendered_maintained_family_states}"
+                    )
+                rendered_default_order_states_list.append(rendered_default_order_state)
+            lines.append(
+                f"- {state.get('runtime_env_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] -> default/query-#2: {'; '.join(rendered_default_order_states_list) or '<none>'}"
             )
 
     query_two_order_family_fanout = summary.get("query_two_order_family_fanout") or {}
