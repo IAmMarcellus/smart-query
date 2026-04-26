@@ -7138,6 +7138,21 @@ def summarize_split_bundle_smart_query_default_alignment(
         state.get("query_two_fanout_with_stable_runtime_env_state_present", False)
         for state in states
     )
+    shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present = any(
+        state.get(
+            "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present",
+            False,
+        )
+        for state in states
+    )
+    shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_stable_reset_order_present = any(
+        state.get(
+            "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present",
+            False,
+        )
+        and state.get("query_two_fanout_with_stable_reset_order_present", False)
+        for state in states
+    )
     return {
         "states": states,
         "exact_match_present": exact_match_present,
@@ -7161,13 +7176,7 @@ def summarize_split_bundle_smart_query_default_alignment(
             )
             for state in states
         ),
-        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present": any(
-            state.get(
-                "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present",
-                False,
-            )
-            for state in states
-        ),
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present": shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present,
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_shared_non_exact_maintained_query_two_family_state_present": any(
             state.get(
                 "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_shared_non_exact_maintained_query_two_family_state_present",
@@ -7281,6 +7290,11 @@ def summarize_split_bundle_smart_query_default_alignment(
             shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present
             and shared_smart_query_alignment_query_two_fanout_with_shared_exact_maintained_query_two_family_state_present
             and not shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_and_shared_exact_maintained_query_two_family_state_present
+        ),
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_separate_stable_reset_order_present": (
+            shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_present
+            and shared_smart_query_alignment_query_two_fanout_with_stable_reset_order_present
+            and not shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_stable_reset_order_present
         ),
     }
 
@@ -9449,6 +9463,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     ):
         notes.append(
             "at least one exact smart-query/default-order alignment state still lacks exact maintained qmd-order overlap even though that same green row already keeps one runtime-env focus-path state while conflicting internally aligned query-#2 branches fan out, so even that host-sensitive exact local green family is still non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_separate_stable_reset_order_present"
+    ):
+        notes.append(
+            "the checked smart-query/default-order evidence still splits two sharper host-sensitive non-closing subcases across different rows: at least one exact green alignment row keeps one runtime-env focus-path state while still lacking exact maintained qmd-order overlap across query-#2 fanout, and at least one shared alignment state keeps stable raw cache-reset order across that fanout, but the raw cache-reset-order overlap still does not land on that same exact green row"
         )
     if smart_query_default_alignment.get(
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_shared_non_exact_maintained_query_two_family_state_present"
