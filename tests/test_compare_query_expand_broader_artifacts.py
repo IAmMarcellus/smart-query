@@ -336,6 +336,33 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_summary_reports_surface_counts(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "maintained_report_dir": "/tmp/maintained",
+                "bundle_labels": ["split-a", "split-b"],
+                "tracked_surface_count": 9,
+                "stable_surface_count": 0,
+                "varying_surface_count": 9,
+                "stable_surfaces": [],
+                "varying_surfaces": ["default order", "request query #2"],
+                "varying_surface_summaries": [
+                    {"surface_key": "default_order", "label": "default order", "state_count": 3},
+                    {
+                        "surface_key": "query_document_second_query",
+                        "label": "request query #2",
+                        "state_count": 2,
+                    },
+                ],
+            }
+        )
+
+        self.assertIn("stable surfaces (0/9): <none>", rendered)
+        self.assertIn(
+            "varying surfaces (9/9): default order (3 states), request query #2 (2 states)",
+            rendered,
+        )
+
     def test_main_prefers_command_capture_subset_for_multi_bundle_summary(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": [
@@ -7774,7 +7801,41 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
+        self.assertEqual(summary["tracked_surface_count"], 9)
+        self.assertEqual(summary["stable_surface_count"], 4)
+        self.assertEqual(summary["varying_surface_count"], 5)
         self.assertIn("qmd replay order", summary["stable_surfaces"])
+        self.assertEqual(
+            summary["stable_surface_summaries"],
+            [
+                {"surface_key": "replay_order", "label": "qmd replay order", "state_count": 1},
+                {"surface_key": "query_document_source", "label": "query-document source", "state_count": 1},
+                {"surface_key": "reset_order", "label": "cache-reset order", "state_count": 1},
+                {
+                    "surface_key": "reset_typed_plan_second_non_hyde_query",
+                    "label": "cache-reset typed-plan query #2",
+                    "state_count": 1,
+                },
+            ],
+        )
+        self.assertEqual(
+            summary["varying_surface_summaries"],
+            [
+                {"surface_key": "default_order", "label": "default order", "state_count": 2},
+                {
+                    "surface_key": "smart_query_default_alignment",
+                    "label": "smart-query/default-order alignment",
+                    "state_count": 2,
+                },
+                {"surface_key": "query_document_second_query", "label": "request query #2", "state_count": 2},
+                {"surface_key": "revealed_second_typed_query", "label": "revealed query #2", "state_count": 2},
+                {
+                    "surface_key": "typed_plan_second_non_hyde_query",
+                    "label": "typed-plan query #2",
+                    "state_count": 2,
+                },
+            ],
+        )
         self.assertTrue(summary["stable_replay_order_with_default_query_two_fanout_present"])
         self.assertTrue(
             summary[
@@ -7787,6 +7848,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: the same-path split bundles can still keep one qmd replay-order state while qmd default order and default query #2 fan out and only best-match maintained query-#2 families, so exact qmd replay overlap is also non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+        self.assertIn(
+            "stable surfaces (4/9): qmd replay order (1 state), query-document source (1 state), cache-reset order (1 state), cache-reset typed-plan query #2 (1 state)",
+            rendered,
+        )
+        self.assertIn(
+            "varying surfaces (5/9): default order (2 states), smart-query/default-order alignment (2 states), request query #2 (2 states), revealed query #2 (2 states), typed-plan query #2 (2 states)",
             rendered,
         )
 

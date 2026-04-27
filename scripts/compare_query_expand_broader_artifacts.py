@@ -6676,8 +6676,25 @@ def summarize_split_bundle_surface_reports(
         "surface_key": surface_key,
         "label": label,
         "states": states,
+        "state_count": len(states),
         "all_bundles_same_state": len(states) == 1,
     }
+
+
+def render_surface_state_count_summaries(
+    surface_summaries: list[dict[str, Any]] | None,
+    fallback_labels: list[str] | None = None,
+) -> str:
+    rendered_parts: list[str] = []
+    for summary in surface_summaries or []:
+        label = str(summary.get("label") or "<none>")
+        state_count = int(summary.get("state_count") or len(summary.get("states") or []))
+        state_label = "state" if state_count == 1 else "states"
+        rendered_parts.append(f"{label} ({state_count} {state_label})")
+    if rendered_parts:
+        return ", ".join(rendered_parts)
+    labels = fallback_labels or []
+    return ", ".join(labels) if labels else "<none>"
 
 
 def normalized_query_branch_value(value: str | None) -> str | None:
@@ -10231,8 +10248,29 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         for surface_key, label in surfaces
     ]
 
-    stable_surfaces = [summary["label"] for summary in surface_summaries if summary.get("all_bundles_same_state")]
-    varying_surfaces = [summary["label"] for summary in surface_summaries if not summary.get("all_bundles_same_state")]
+    stable_surface_summaries = [
+        {
+            "surface_key": str(summary.get("surface_key") or "missing"),
+            "label": str(summary.get("label") or "<none>"),
+            "state_count": int(summary.get("state_count") or len(summary.get("states") or [])),
+        }
+        for summary in surface_summaries
+        if summary.get("all_bundles_same_state")
+    ]
+    varying_surface_summaries = [
+        {
+            "surface_key": str(summary.get("surface_key") or "missing"),
+            "label": str(summary.get("label") or "<none>"),
+            "state_count": int(summary.get("state_count") or len(summary.get("states") or [])),
+        }
+        for summary in surface_summaries
+        if not summary.get("all_bundles_same_state")
+    ]
+    stable_surfaces = [summary["label"] for summary in stable_surface_summaries]
+    varying_surfaces = [summary["label"] for summary in varying_surface_summaries]
+    tracked_surface_count = len(surface_summaries)
+    stable_surface_count = len(stable_surface_summaries)
+    varying_surface_count = len(varying_surface_summaries)
     query_two_alignment = summarize_split_bundle_query_two_alignment(reports)
     cache_reset_query_two_alignment = summarize_split_bundle_cache_reset_query_two_alignment(reports)
     smart_query_default_alignment = summarize_split_bundle_smart_query_default_alignment(
@@ -10950,8 +10988,13 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "stable_replay_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present": stable_replay_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present,
         "stable_reset_order_with_default_query_two_fanout_present": stable_reset_order_with_default_query_two_fanout_present,
         "stable_reset_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present": stable_reset_order_with_default_query_two_fanout_with_non_exact_maintained_query_two_family_state_present,
+        "tracked_surface_count": tracked_surface_count,
+        "stable_surface_count": stable_surface_count,
+        "varying_surface_count": varying_surface_count,
         "stable_surfaces": stable_surfaces,
         "varying_surfaces": varying_surfaces,
+        "stable_surface_summaries": stable_surface_summaries,
+        "varying_surface_summaries": varying_surface_summaries,
         "notes": notes,
     }
 
@@ -11039,8 +11082,19 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
 
     stable_surfaces = summary.get("stable_surfaces") or []
     varying_surfaces = summary.get("varying_surfaces") or []
-    lines.append(f"stable surfaces: {', '.join(stable_surfaces) if stable_surfaces else '<none>'}")
-    lines.append(f"varying surfaces: {', '.join(varying_surfaces) if varying_surfaces else '<none>'}")
+    stable_surface_summaries = summary.get("stable_surface_summaries") or []
+    varying_surface_summaries = summary.get("varying_surface_summaries") or []
+    tracked_surface_count = int(summary.get("tracked_surface_count") or (len(stable_surfaces) + len(varying_surfaces)))
+    stable_surface_count = int(summary.get("stable_surface_count") or len(stable_surfaces))
+    varying_surface_count = int(summary.get("varying_surface_count") or len(varying_surfaces))
+    lines.append(
+        f"stable surfaces ({stable_surface_count}/{tracked_surface_count}): "
+        f"{render_surface_state_count_summaries(stable_surface_summaries, stable_surfaces)}"
+    )
+    lines.append(
+        f"varying surfaces ({varying_surface_count}/{tracked_surface_count}): "
+        f"{render_surface_state_count_summaries(varying_surface_summaries, varying_surfaces)}"
+    )
 
     query_two_alignment = summary.get("query_two_alignment") or {}
     if query_two_alignment:
