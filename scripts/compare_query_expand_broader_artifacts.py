@@ -3631,6 +3631,7 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
 
     split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
     split_smart_query_order = [normalize_file_label(value) for value in split.summary.get("smart_query_order") or []]
+    split_smart_query_replay_order = [normalize_file_label(value) for value in split.summary.get("smart_query_replay_order") or []]
     split_replay_order = [normalize_file_label(value) for value in split.summary.get("qmd_replay_order") or []]
     split_reset_order = [normalize_file_label(value) for value in split.summary.get("qmd_after_llm_cache_reset_order") or []]
     split_revealed_typed_query = [
@@ -4330,9 +4331,12 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "summary_path": str(split.summary_path),
             "order": split_order,
             "smart_query_order": split_smart_query_order,
+            "smart_query_replay_order": split_smart_query_replay_order,
             "replay_order": split_replay_order,
             "order_vs_smart_query_first_divergence": first_divergence(split_order, split_smart_query_order),
             "order_vs_replay_first_divergence": first_divergence(split_order, split_replay_order),
+            "replay_vs_smart_query_replay_first_divergence": first_divergence(split_replay_order, split_smart_query_replay_order),
+            "replay_vs_smart_query_replay_shared_prefix_length": shared_prefix_length(split_replay_order, split_smart_query_replay_order),
             "query_count": split.summary.get("qmd_structured_query_count"),
             "expansion_signature": split_signature,
             "query_document_source": split_query_document_source,
@@ -5135,7 +5139,10 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split smart-query order: {', '.join(split.get('smart_query_order') or []) or '<none>'}",
         f"split qmd vs smart-query divergence: {split.get('order_vs_smart_query_first_divergence', '<none>')}",
         f"split replay order: {', '.join(split['replay_order']) or '<none>'}",
+        f"split smart-query replay order: {', '.join(split.get('smart_query_replay_order') or []) or '<none>'}",
         f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
+        f"split qmd-replay vs smart-query-replay divergence: {split.get('replay_vs_smart_query_replay_first_divergence', '<none>')}",
+        f"split qmd-replay vs smart-query-replay shared prefix length: {split.get('replay_vs_smart_query_replay_shared_prefix_length', 0)}",
         f"split query count: {split['query_count'] or '<none>'}",
         f"split expansion signature: {' | '.join(split['expansion_signature']) or '<none>'}",
         f"split replay query source: {split.get('query_document_source') or '<none>'}",
@@ -6231,6 +6238,39 @@ def render_human_report(report: dict[str, Any]) -> str:
                 + render_surface_list(replay_overlap_non_closing_surfaces)
                 + ", so exact qmd replay overlap is also non-closing evidence on this comparison."
             )
+    smart_query_replay_shared_prefix_length = int(split.get("replay_vs_smart_query_replay_shared_prefix_length") or 0)
+    smart_query_replay_divergence = split.get("replay_vs_smart_query_replay_first_divergence")
+    if (
+        split.get("smart_query_replay_order")
+        and split.get("replay_order")
+        and smart_query_replay_shared_prefix_length > 0
+        and smart_query_replay_divergence not in (None, "none")
+    ):
+        smart_query_replay_non_closing_surfaces: list[str] = []
+        if split.get("order_vs_smart_query_first_divergence") not in (None, "none"):
+            smart_query_replay_non_closing_surfaces.append("smart-query default still diverges")
+        if not family.get("split_order_matches_any_maintained_run"):
+            smart_query_replay_non_closing_surfaces.append("maintained final order still diverges")
+        if not family.get("split_query_document_second_query_matches_any_maintained_run"):
+            smart_query_replay_non_closing_surfaces.append("the maintained replay/query #2 seam is still open")
+        elif not family.get("split_query_document_signature_matches_any_maintained_run"):
+            smart_query_replay_non_closing_surfaces.append("replay-query text is still its own family")
+        lines.append(
+            "family note: the split bundle smart-query replay already shares the first "
+            f"{smart_query_replay_shared_prefix_length} qmd replay rank"
+            f"{'s' if smart_query_replay_shared_prefix_length != 1 else ''}, "
+            f"but it still diverges at {smart_query_replay_divergence}"
+            + (
+                "; " + render_surface_list(smart_query_replay_non_closing_surfaces)
+                if smart_query_replay_non_closing_surfaces
+                else ""
+            )
+            + ", so replay-aware smart-query near-match is also non-closing evidence on this comparison."
+        )
+    if not family.get("split_expansion_signature_matches_any_maintained_run"):
+        lines.append(
+            "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
+        )
     if not family.get("split_expansion_signature_matches_any_maintained_run"):
         lines.append(
             "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
@@ -6672,13 +6712,18 @@ def summarize_split_bundle_surface_reports(
         grouped_states[state_id]["bundle_labels"].append(bundle_label)
 
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
-    dominant_state: dict[str, Any] | None = None
-    dominant_state_bundle_count = 0
+    top_state_bundle_count = 0
+    top_states: list[dict[str, Any]] = []
     for state in states:
         bundle_count = len(state.get("bundle_labels") or [])
-        if dominant_state is None or bundle_count > dominant_state_bundle_count:
-            dominant_state = state
-            dominant_state_bundle_count = bundle_count
+        if bundle_count > top_state_bundle_count:
+            top_state_bundle_count = bundle_count
+            top_states = [state]
+        elif bundle_count == top_state_bundle_count:
+            top_states.append(state)
+
+    dominant_state: dict[str, Any] | None = top_states[0] if len(top_states) == 1 else None
+    dominant_state_bundle_count = top_state_bundle_count if dominant_state is not None else 0
 
     dominant_state_label = None
     dominant_state_label_preview = None
@@ -6695,6 +6740,8 @@ def summarize_split_bundle_surface_reports(
         "dominant_state_label": dominant_state_label,
         "dominant_state_label_preview": dominant_state_label_preview,
         "dominant_state_bundle_count": dominant_state_bundle_count,
+        "top_state_bundle_count": top_state_bundle_count,
+        "top_state_tie_count": len(top_states) if top_state_bundle_count > 0 else 0,
         "all_bundles_same_state": len(states) == 1,
     }
 
@@ -6719,6 +6766,8 @@ def render_surface_state_count_summaries(
         else:
             dominant_state_label_preview = None
         dominant_state_bundle_count = int(summary.get("dominant_state_bundle_count") or 0)
+        top_state_bundle_count = int(summary.get("top_state_bundle_count") or dominant_state_bundle_count)
+        top_state_tie_count = int(summary.get("top_state_tie_count") or 0)
         rendered = f"{label} ({state_count} {state_label}"
         if state_count > 1 and bundle_fanout_counts:
             rendered += f"; bundle fanout {'/'.join(str(count) for count in bundle_fanout_counts)}"
@@ -6727,6 +6776,13 @@ def render_surface_state_count_summaries(
             rendered += (
                 f"; dominant state {dominant_state_label_preview} "
                 f"[{dominant_state_bundle_count} {bundle_label}]"
+            )
+        elif state_count > 1 and top_state_tie_count > 1 and top_state_bundle_count > 0:
+            state_tie_label = "state" if top_state_tie_count == 1 else "states"
+            bundle_label = "bundle" if top_state_bundle_count == 1 else "bundles"
+            rendered += (
+                f"; top tie {top_state_tie_count} {state_tie_label} "
+                f"[{top_state_bundle_count} {bundle_label} each]"
             )
         rendered += ")"
         rendered_parts.append(rendered)
@@ -10295,6 +10351,8 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "bundle_fanout_counts": [int(count) for count in (summary.get("bundle_fanout_counts") or [])],
             "dominant_state_label_preview": summary.get("dominant_state_label_preview"),
             "dominant_state_bundle_count": int(summary.get("dominant_state_bundle_count") or 0),
+            "top_state_bundle_count": int(summary.get("top_state_bundle_count") or 0),
+            "top_state_tie_count": int(summary.get("top_state_tie_count") or 0),
         }
         for summary in surface_summaries
         if summary.get("all_bundles_same_state")
@@ -10307,6 +10365,8 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "bundle_fanout_counts": [int(count) for count in (summary.get("bundle_fanout_counts") or [])],
             "dominant_state_label_preview": summary.get("dominant_state_label_preview"),
             "dominant_state_bundle_count": int(summary.get("dominant_state_bundle_count") or 0),
+            "top_state_bundle_count": int(summary.get("top_state_bundle_count") or 0),
+            "top_state_tie_count": int(summary.get("top_state_tie_count") or 0),
         }
         for summary in surface_summaries
         if not summary.get("all_bundles_same_state")

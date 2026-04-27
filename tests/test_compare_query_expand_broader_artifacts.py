@@ -354,14 +354,18 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                         "bundle_fanout_counts": [4, 3, 2],
                         "dominant_state_label_preview": "exact maintained default :: epsilon.md, beta.md, zeta.md",
                         "dominant_state_bundle_count": 4,
+                        "top_state_bundle_count": 4,
+                        "top_state_tie_count": 1,
                     },
                     {
                         "surface_key": "query_document_second_query",
                         "label": "request query #2",
                         "state_count": 2,
-                        "bundle_fanout_counts": [5, 4],
-                        "dominant_state_label_preview": "aligned vec:definition+retrieval+importance",
-                        "dominant_state_bundle_count": 5,
+                        "bundle_fanout_counts": [5, 5],
+                        "dominant_state_label_preview": None,
+                        "dominant_state_bundle_count": 0,
+                        "top_state_bundle_count": 5,
+                        "top_state_tie_count": 2,
                     },
                 ],
             }
@@ -369,7 +373,7 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
 
         self.assertIn("stable surfaces (0/9): <none>", rendered)
         self.assertIn(
-            "varying surfaces (9/9): default order (3 states; bundle fanout 4/3/2; dominant state exact maintained default :: epsilon.md, beta.md, zeta.md [4 bundles]), request query #2 (2 states; bundle fanout 5/4; dominant state aligned vec:definition+retrieval+importance [5 bundles])",
+            "varying surfaces (9/9): default order (3 states; bundle fanout 4/3/2; dominant state exact maintained default :: epsilon.md, beta.md, zeta.md [4 bundles]), request query #2 (2 states; bundle fanout 5/5; top tie 2 states [5 bundles each])",
             rendered,
         )
 
@@ -2756,6 +2760,112 @@ class RenderHumanReportTests(unittest.TestCase):
 
         self.assertIn(
             "family note: the split bundle final qmd order already exact-matches qmd replay, but smart-query default still diverges, maintained final order still diverges, and the maintained replay/query #2 seam is still open, so exact qmd replay overlap is also non-closing evidence on this comparison.",
+            rendered,
+        )
+
+    def test_render_human_report_marks_smart_query_replay_near_match_as_non_closing(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                "smart_query_order": ["zeta.md", "epsilon.md", "beta.md", "alpha.md", "delta.md", "gamma.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                "order_vs_smart_query_first_divergence": "#1: epsilon.md != zeta.md",
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md", "delta.md", "alpha.md", "gamma.md"],
+                "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "replay_vs_smart_query_replay_first_divergence": "#4: delta.md != alpha.md",
+                "replay_vs_smart_query_replay_shared_prefix_length": 3,
+                "query_count": 4,
+                "expansion_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "query_document_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "query_document_signature": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                    "maintained_value_preview": "vec: definition of retrieval and its significance",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {"typed_plan_rows": []},
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {},
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_query_document_signature_matches_any_maintained_run": False,
+                "split_query_document_second_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "query_document_signature": {"families": []},
+                "query_document_second_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "split smart-query replay order: beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+            rendered,
+        )
+        self.assertIn(
+            "split qmd-replay vs smart-query-replay shared prefix length: 3",
+            rendered,
+        )
+        self.assertIn(
+            "family note: the split bundle smart-query replay already shares the first 3 qmd replay ranks, but it still diverges at #4: delta.md != alpha.md; smart-query default still diverges and the maintained replay/query #2 seam is still open, so replay-aware smart-query near-match is also non-closing evidence on this comparison.",
             rendered,
         )
 
@@ -7825,6 +7935,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bundle_fanout_counts": [2],
                     "dominant_state_label_preview": mock.ANY,
                     "dominant_state_bundle_count": 2,
+                    "top_state_bundle_count": 2,
+                    "top_state_tie_count": 1,
                 },
                 {
                     "surface_key": "query_document_source",
@@ -7833,6 +7945,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bundle_fanout_counts": [2],
                     "dominant_state_label_preview": mock.ANY,
                     "dominant_state_bundle_count": 2,
+                    "top_state_bundle_count": 2,
+                    "top_state_tie_count": 1,
                 },
                 {
                     "surface_key": "reset_order",
@@ -7841,6 +7955,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bundle_fanout_counts": [2],
                     "dominant_state_label_preview": mock.ANY,
                     "dominant_state_bundle_count": 2,
+                    "top_state_bundle_count": 2,
+                    "top_state_tie_count": 1,
                 },
                 {
                     "surface_key": "reset_typed_plan_second_non_hyde_query",
@@ -7849,6 +7965,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bundle_fanout_counts": [2],
                     "dominant_state_label_preview": mock.ANY,
                     "dominant_state_bundle_count": 2,
+                    "top_state_bundle_count": 2,
+                    "top_state_tie_count": 1,
                 },
             ],
         )
@@ -7860,40 +7978,50 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "label": "default order",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
-                    "dominant_state_label_preview": mock.ANY,
-                    "dominant_state_bundle_count": 1,
+                    "dominant_state_label_preview": None,
+                    "dominant_state_bundle_count": 0,
+                    "top_state_bundle_count": 1,
+                    "top_state_tie_count": 2,
                 },
                 {
                     "surface_key": "smart_query_default_alignment",
                     "label": "smart-query/default-order alignment",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
-                    "dominant_state_label_preview": mock.ANY,
-                    "dominant_state_bundle_count": 1,
+                    "dominant_state_label_preview": None,
+                    "dominant_state_bundle_count": 0,
+                    "top_state_bundle_count": 1,
+                    "top_state_tie_count": 2,
                 },
                 {
                     "surface_key": "query_document_second_query",
                     "label": "request query #2",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
-                    "dominant_state_label_preview": mock.ANY,
-                    "dominant_state_bundle_count": 1,
+                    "dominant_state_label_preview": None,
+                    "dominant_state_bundle_count": 0,
+                    "top_state_bundle_count": 1,
+                    "top_state_tie_count": 2,
                 },
                 {
                     "surface_key": "revealed_second_typed_query",
                     "label": "revealed query #2",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
-                    "dominant_state_label_preview": mock.ANY,
-                    "dominant_state_bundle_count": 1,
+                    "dominant_state_label_preview": None,
+                    "dominant_state_bundle_count": 0,
+                    "top_state_bundle_count": 1,
+                    "top_state_tie_count": 2,
                 },
                 {
                     "surface_key": "typed_plan_second_non_hyde_query",
                     "label": "typed-plan query #2",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
-                    "dominant_state_label_preview": mock.ANY,
-                    "dominant_state_bundle_count": 1,
+                    "dominant_state_label_preview": None,
+                    "dominant_state_bundle_count": 0,
+                    "top_state_bundle_count": 1,
+                    "top_state_tie_count": 2,
                 },
             ],
         )
@@ -7916,13 +8044,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "varying surfaces (5/9): default order (2 states; bundle fanout 1/1; dominant state ",
+            "varying surfaces (5/9): default order (2 states; bundle fanout 1/1; top tie 2 states [1 bundle each])",
             rendered,
         )
-        self.assertIn("smart-query/default-order alignment (2 states; bundle fanout 1/1; dominant state ", rendered)
-        self.assertIn("request query #2 (2 states; bundle fanout 1/1; dominant state ", rendered)
-        self.assertIn("revealed query #2 (2 states; bundle fanout 1/1; dominant state ", rendered)
-        self.assertIn("typed-plan query #2 (2 states; bundle fanout 1/1; dominant state ", rendered)
+        self.assertIn("smart-query/default-order alignment (2 states; bundle fanout 1/1; top tie 2 states [1 bundle each])", rendered)
+        self.assertIn("request query #2 (2 states; bundle fanout 1/1; top tie 2 states [1 bundle each])", rendered)
+        self.assertIn("revealed query #2 (2 states; bundle fanout 1/1; top tie 2 states [1 bundle each])", rendered)
+        self.assertIn("typed-plan query #2 (2 states; bundle fanout 1/1; top tie 2 states [1 bundle each])", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_exact_qmd_replay_overlap_with_shared_exact_maintained_family(self) -> None:
         reports = [
