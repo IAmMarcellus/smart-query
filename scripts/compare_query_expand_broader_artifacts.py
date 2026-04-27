@@ -6898,11 +6898,21 @@ def summarize_split_bundle_smart_query_default_alignment(
         )
         state["maintained_default_order_fanout_present"] = len(maintained_default_order_states) > 1
         state["exact_maintained_default_order_state_present"] = any(
-            maintained_default_order_state.get("all_surfaces_exact", False)
+            str(maintained_default_order_state.get("kind") or "") == "exact"
+            or (
+                str(maintained_default_order_state.get("kind") or "") == "best"
+                and str(maintained_default_order_state.get("first_divergence") or "") == "none"
+            )
             for maintained_default_order_state in maintained_default_order_states
         )
         state["non_exact_maintained_default_order_state_present"] = any(
-            not maintained_default_order_state.get("all_surfaces_exact", False)
+            not (
+                str(maintained_default_order_state.get("kind") or "") == "exact"
+                or (
+                    str(maintained_default_order_state.get("kind") or "") == "best"
+                    and str(maintained_default_order_state.get("first_divergence") or "") == "none"
+                )
+            )
             for maintained_default_order_state in maintained_default_order_states
         )
         state["all_bundles_same_query_two_state"] = len(state.get("query_two_states") or []) == 1
@@ -6971,20 +6981,35 @@ def summarize_split_bundle_smart_query_default_alignment(
             state.get("query_two_fanout_present", False)
             and state.get("all_bundles_same_replay_order_state", False)
         )
+        matching_smart_query_default_replay_order_bundle_labels = {
+            str(bundle_label)
+            for replay_order_state in replay_order_states
+            if str(replay_order_state.get("state_label") or "<none>")
+            == str(state.get("smart_query_alignment_split_value_preview") or "<none>")
+            for bundle_label in (replay_order_state.get("bundle_labels") or [])
+        }
+        matching_smart_query_default_reset_order_bundle_labels = {
+            str(bundle_label)
+            for reset_order_state in reset_order_states
+            if str(reset_order_state.get("state_label") or "<none>")
+            == str(state.get("smart_query_alignment_split_value_preview") or "<none>")
+            for bundle_label in (reset_order_state.get("bundle_labels") or [])
+        }
         state["query_two_fanout_with_replay_order_matching_smart_query_default_order_present"] = (
             state.get("query_two_fanout_with_stable_replay_order_present", False)
-            and any(
-                str(replay_order_state.get("state_label") or "<none>")
-                == str(state.get("smart_query_alignment_split_value_preview") or "<none>")
-                for replay_order_state in replay_order_states
-            )
+            and bool(matching_smart_query_default_replay_order_bundle_labels)
         )
         state["query_two_fanout_with_reset_order_matching_smart_query_default_order_present"] = (
             state.get("query_two_fanout_with_stable_reset_order_present", False)
-            and any(
-                str(reset_order_state.get("state_label") or "<none>")
-                == str(state.get("smart_query_alignment_split_value_preview") or "<none>")
-                for reset_order_state in reset_order_states
+            and bool(matching_smart_query_default_reset_order_bundle_labels)
+        )
+        state[
+            "query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
+        ] = (
+            state.get("query_two_fanout_present", False)
+            and bool(
+                matching_smart_query_default_replay_order_bundle_labels
+                & matching_smart_query_default_reset_order_bundle_labels
             )
         )
         state["query_two_fanout_with_stable_runtime_env_state_present"] = (
@@ -7235,6 +7260,18 @@ def summarize_split_bundle_smart_query_default_alignment(
                 False,
             )
         )
+        state[
+            "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
+        ] = (
+            state.get(
+                "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_present",
+                False,
+            )
+            and state.get(
+                "query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present",
+                False,
+            )
+        )
         state["exact_match_present"] = state.get("smart_query_alignment_kind") == "local-exact"
 
     exact_match_present = any(state.get("exact_match_present", False) for state in states)
@@ -7344,6 +7381,23 @@ def summarize_split_bundle_smart_query_default_alignment(
             for state in states
         )
     )
+    shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present = (
+        any(
+            state.get("exact_match_present", False) and state.get("query_two_fanout_present", False)
+            for state in states
+        )
+        and any(
+            state.get("query_two_fanout_present", False)
+            and state.get("exact_maintained_default_order_state_present", False)
+            for state in states
+        )
+        and not any(
+            state.get("exact_match_present", False)
+            and state.get("query_two_fanout_present", False)
+            and state.get("exact_maintained_default_order_state_present", False)
+            for state in states
+        )
+    )
     return {
         "states": states,
         "exact_match_present": exact_match_present,
@@ -7443,6 +7497,14 @@ def summarize_split_bundle_smart_query_default_alignment(
         ),
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present,
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_reset_order_matching_smart_query_default_order_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_reset_order_matching_smart_query_default_order_present,
+        "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present,
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present": any(
+            state.get(
+                "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present",
+                False,
+            )
+            for state in states
+        ),
         "shared_smart_query_alignment_query_two_fanout_with_shared_query_document_source_state_present": any(
             state.get("shared_query_document_source_across_query_two_fanout_present", False)
             for state in states
@@ -10305,6 +10367,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "the checked smart-query/default-order evidence still splits two sharper host-sensitive non-closing subcases across different rows: at least one exact green alignment row keeps one runtime-env focus-path state while still lacking exact maintained qmd-order overlap across query-#2 fanout, and at least one shared alignment state keeps stable raw cache-reset order across that fanout, but the raw cache-reset-order overlap still does not land on that same exact green row"
         )
     if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
+    ):
+        notes.append(
+            "at least one exact smart-query/default-order alignment state already contains one bundle where qmd default, qmd replay, and raw cache-reset order all exact-match smart-query default order, but no bundle in that same green row exact-matches maintained qmd order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally triple-aligned bundle is still non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present"
     ):
         notes.append(
@@ -10315,6 +10383,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     ):
         notes.append(
             "the checked smart-query/default-order evidence still splits two tempting green subcases across different rows: at least one exact green alignment row exact-matches smart-query/qmd default order across query-#2 fanout, and at least one shared alignment row exact-matches one raw cache-reset order state there, but that exact smart-query/qmd-after-reset overlap still does not land on the same exact green row"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present"
+    ):
+        notes.append(
+            "the checked smart-query/default-order evidence still splits two tempting green subcases across different rows: at least one exact green alignment row exact-matches smart-query/qmd default order across query-#2 fanout, and at least one shared alignment row exact-matches maintained qmd order there, but that exact maintained-order overlap still does not land on the same exact green row"
         )
     if smart_query_default_alignment.get(
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_stable_runtime_env_state_and_shared_non_exact_maintained_query_two_family_state_present"
@@ -10819,6 +10893,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 annotations.append("stable raw cache-reset order across query-#2 fanout")
             if state.get("query_two_fanout_with_reset_order_matching_smart_query_default_order_present"):
                 annotations.append("exact smart-query/qmd-after-reset overlap across query-#2 fanout")
+            if state.get(
+                "query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
+            ):
+                annotations.append(
+                    "contains locally triple-aligned smart-query/qmd-default/qmd-replay/qmd-after-reset bundle"
+                )
             if state.get("query_two_fanout_with_stable_runtime_env_state_present"):
                 annotations.append("stable runtime-env focus across query-#2 fanout")
             if state.get("shared_non_exact_maintained_query_two_family_across_query_two_fanout_present"):

@@ -7757,7 +7757,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ]
         )
         self.assertIn(
-            "- exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] -> qmd default: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | maintained qmd order: best run-1 (none) :: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | query-document source: exact query-document-source-family-1 :: qmd-state-typed-plan [split-green-a, split-green-b] | query-#2: aligned lex:importance+retrieval :: request=lex:importance+retrieval; revealed=lex: importance of retrieval; typed-plan=lex: importance of retrieval [split-green-a]; aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-green-b] | cache-reset order: epsilon.md, beta.md, zeta.md [split-green-a]; beta.md, zeta.md, epsilon.md [split-green-b] -> maintained query-#2 families: request=exact query-document-second-query-family-1 [run-1] :: vec: definition of retrieval and its significance; revealed=exact revealed-second-typed-query-family-1 [run-1] :: vec: definition of retrieval and its significance; typed-plan=exact typed-plan-second-non-hyde-query-family-1 [run-1] :: vec: definition of retrieval and its significance [split-green-a, split-green-b] (still lacks exact maintained qmd-order overlap across query-#2 fanout; shared replay/query-document source across query-#2 fanout; shared exact maintained family across query-#2 fanout; still lacks stable raw cache-reset-order overlap)",
+            "- exact smart-query default-order match :: smart-query=zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] -> qmd default: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | maintained qmd order: best run-1 (none) :: zeta.md, epsilon.md, beta.md [split-green-a, split-green-b] | query-document source: exact query-document-source-family-1 :: qmd-state-typed-plan [split-green-a, split-green-b] | query-#2: aligned lex:importance+retrieval :: request=lex:importance+retrieval; revealed=lex: importance of retrieval; typed-plan=lex: importance of retrieval [split-green-a]; aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-green-b] | cache-reset order: epsilon.md, beta.md, zeta.md [split-green-a]; beta.md, zeta.md, epsilon.md [split-green-b] -> maintained query-#2 families: request=exact query-document-second-query-family-1 [run-1] :: vec: definition of retrieval and its significance; revealed=exact revealed-second-typed-query-family-1 [run-1] :: vec: definition of retrieval and its significance; typed-plan=exact typed-plan-second-non-hyde-query-family-1 [run-1] :: vec: definition of retrieval and its significance [split-green-a, split-green-b] (shared replay/query-document source across query-#2 fanout; shared exact maintained family across query-#2 fanout; still lacks stable raw cache-reset-order overlap)",
             rendered,
         )
         self.assertIn(
@@ -8524,6 +8524,102 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: the checked smart-query/default-order evidence still splits two tempting green subcases across different rows: at least one exact green alignment row exact-matches smart-query/qmd default order across query-#2 fanout, and at least one shared alignment row exact-matches one raw cache-reset order state there, but that exact smart-query/qmd-after-reset overlap still does not land on the same exact green row",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_separate_exact_green_and_exact_maintained_order_states(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-a",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-maintained-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-maintained-b",
+                default_order=["beta.md", "zeta.md", "epsilon.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:effective+retrieval",
+                revealed_query_two="lex: importance of effective retrieval",
+                typed_plan_query_two="lex: importance of effective retrieval",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present"
+            ]
+        )
+        self.assertIn(
+            "selector note: the checked smart-query/default-order evidence still splits two tempting green subcases across different rows: at least one exact green alignment row exact-matches smart-query/qmd default order across query-#2 fanout, and at least one shared alignment row exact-matches maintained qmd order there, but that exact maintained-order overlap still does not land on the same exact green row",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_locally_triple_aligned_green_bundle_as_non_closing(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-triple",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-sibling",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["beta.md", "zeta.md", "epsilon.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
+            ]
+        )
+        self.assertIn(
+            "contains locally triple-aligned smart-query/qmd-default/qmd-replay/qmd-after-reset bundle",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one exact smart-query/default-order alignment state already contains one bundle where qmd default, qmd replay, and raw cache-reset order all exact-match smart-query default order, but no bundle in that same green row exact-matches maintained qmd order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally triple-aligned bundle is still non-closing evidence for the maintained default query-#2 seam",
             rendered,
         )
 
