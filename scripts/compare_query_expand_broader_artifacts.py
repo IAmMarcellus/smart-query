@@ -7497,6 +7497,20 @@ def summarize_split_bundle_smart_query_default_alignment(
             for state in states
         )
     )
+    shared_smart_query_alignment_exact_match_query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_and_separate_exact_maintained_default_order_state_present = (
+        any(
+            state.get(
+                "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present",
+                False,
+            )
+            for state in states
+        )
+        and any(
+            state.get("query_two_fanout_present", False)
+            and state.get("exact_maintained_default_order_state_present", False)
+            for state in states
+        )
+    )
     return {
         "states": states,
         "exact_match_present": exact_match_present,
@@ -7597,6 +7611,7 @@ def summarize_split_bundle_smart_query_default_alignment(
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present,
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_reset_order_matching_smart_query_default_order_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_reset_order_matching_smart_query_default_order_present,
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present,
+        "shared_smart_query_alignment_exact_match_query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_and_separate_exact_maintained_default_order_state_present": shared_smart_query_alignment_exact_match_query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_and_separate_exact_maintained_default_order_state_present,
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present": any(
             state.get(
                 "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present",
@@ -10470,6 +10485,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
     ):
         notes.append(
             "at least one exact smart-query/default-order alignment state already contains one bundle where qmd default, qmd replay, and raw cache-reset order all exact-match smart-query default order, but no bundle in that same green row exact-matches maintained qmd order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally triple-aligned bundle is still non-closing evidence for the maintained default query-#2 seam"
+        )
+    if smart_query_default_alignment.get(
+        "shared_smart_query_alignment_exact_match_query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_and_separate_exact_maintained_default_order_state_present"
+    ):
+        notes.append(
+            "the checked smart-query/default-order evidence still splits two sharper green subcases across different rows: at least one exact green alignment row already contains one locally triple-aligned smart-query/qmd-default/qmd-replay/qmd-after-reset bundle, and at least one shared alignment row exact-matches maintained qmd order across query-#2 fanout, but that exact maintained-order overlap still does not land on the same triple-aligned green row"
         )
     if smart_query_default_alignment.get(
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present"
