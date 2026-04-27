@@ -3078,6 +3078,10 @@ class RenderHumanReportTests(unittest.TestCase):
             "family note: the split bundle qmd default already exact-matches smart-query default and qmd replay already exact-matches smart-query replay on this checked row, but qmd-after-reset order still diverges, maintained final order still diverges, and the maintained replay/query #2 seam is still open, so even that local default/replay lockstep is non-closing evidence on this comparison.",
             rendered,
         )
+        self.assertIn(
+            "family note: because the split bundle already closes local smart-query/qmd default+replay on this checked row, the remaining active residual has narrowed past deterministic smart-query replay loss to qmd-after-reset order fanout plus the maintained replay/query #2 seam.",
+            rendered,
+        )
 
     def test_render_human_report_keeps_exact_smart_query_replay_overlap_note_when_qmd_default_still_differs(self) -> None:
         report = {

@@ -1,6 +1,13 @@
 # Status - smart-query
 
 ## Current state
+- Fresh 2026-04-27 19:51 UTC builder follow-through stayed on the same broader maintained-corpus `expand:` parity lane, made no new smart-query runtime retarget, and tightened the compare/report layer around the now-sharper post-replay-fix residual.
+- Done: `scripts/compare_query_expand_broader_artifacts.py` now adds one extra family-note line when a checked row already closes local smart-query/qmd default+replay together but still diverges on qmd-after-reset and the maintained replay/query-`#2` seam, so the report now says explicitly that the active blocker has narrowed past deterministic smart-query replay loss.
+- Done: extended `tests/test_compare_query_expand_broader_artifacts.py` to lock that narrower wording on the exact local default+replay lockstep path, then re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`; all passed, with the focused Python suite holding at `174` tests.
+- Fresh evidence consequence: the parity read is now a little clearer without pretending closure — once one checked row is already locally green on both smart-query default and smart-query replay, the remaining active residual is qmd-after-reset branch fanout plus maintained/query-`#2` family drift across the broader checked family.
+- Next: keep the lane parity-first and re-run the ignored live broader side-by-side guard plus maintained compare refreshes on top of the replay-tail fix, then judge whether any remaining mismatch is now purely maintained/query-`#2` family selection plus qmd default/replay/reset fanout.
+- Blocked: broader closure is still not proven because the maintained family still fans out across local qmd default/replay/reset branches, so this sharper report note is diagnostic progress rather than a runtime closure.
+
 - Fresh 2026-04-27 18:28 UTC builder/runtime follow-through stayed on the same broader maintained-corpus `expand:` parity lane and made one contained runtime retarget on the typed replay truncation slice.
 - Done: `crates/smart-query-cli/src/main.rs` now keeps secondary-correlated structured multi-term vector tails alive during fallback-quality reranking, so a weak primary witness no longer forces a stronger secondary-supported replay tail hit back out of the merged result.
 - Done: added `tests::query_typed_multi_term_vec_variants_keep_secondary_stronger_tail_hit` and `tests::query_typed_replay_multi_branch_keeps_secondary_stronger_tail_hit` in `crates/smart-query-cli/src/tests.rs`; both lock the broader six-doc shaped-corpus path on the full six-hit row with `gamma.md` retained.

@@ -6430,6 +6430,13 @@ def render_human_report(report: dict[str, Any]) -> str:
                 + render_surface_list(exact_local_default_and_replay_lockstep_non_closing_surfaces)
                 + ", so even that local default/replay lockstep is non-closing evidence on this comparison."
             )
+        if split_reset_order and first_divergence(split.get("smart_query_replay_order") or [], split_reset_order) not in (
+            None,
+            "none",
+        ) and not family.get("split_query_document_second_query_matches_any_maintained_run"):
+            lines.append(
+                "family note: because the split bundle already closes local smart-query/qmd default+replay on this checked row, the remaining active residual has narrowed past deterministic smart-query replay loss to qmd-after-reset order fanout plus the maintained replay/query #2 seam."
+            )
     elif (
         split.get("smart_query_replay_order")
         and split.get("replay_order")
