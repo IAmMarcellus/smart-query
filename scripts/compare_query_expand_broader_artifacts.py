@@ -929,6 +929,105 @@ def load_maintained_runs(report_dir: pathlib.Path) -> list[MaintainedRun]:
     return runs
 
 
+REQUIRED_MULTI_SPLIT_BUNDLE_LAYOUT_PATHS = (
+    "summary.json",
+    "qmd-state-after-embed-before-query/summary.json",
+    "qmd-state-after-default-query/summary.json",
+)
+
+
+def discover_split_bundle_input_dirs(input_paths: list[pathlib.Path]) -> list[dict[str, Any]]:
+    discovered: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    for input_path in input_paths:
+        resolved_input_path = input_path.resolve(strict=False)
+        candidate_paths: list[pathlib.Path]
+        source_kind: str
+        discovered_from: str | None = None
+
+        if (input_path / "summary.json").exists():
+            candidate_paths = [input_path]
+            source_kind = "direct-bundle"
+        elif input_path.is_dir():
+            candidate_paths = sorted(child for child in input_path.iterdir() if child.is_dir())
+            source_kind = "expanded-root"
+            discovered_from = str(resolved_input_path)
+            if not candidate_paths:
+                candidate_paths = [input_path]
+                source_kind = "direct-path"
+                discovered_from = None
+        else:
+            candidate_paths = [input_path]
+            source_kind = "direct-path"
+
+        for candidate_path in candidate_paths:
+            resolved_candidate_path = str(candidate_path.resolve(strict=False))
+            if resolved_candidate_path in seen:
+                continue
+            seen.add(resolved_candidate_path)
+            entry = {
+                "bundle_dir": resolved_candidate_path,
+                "bundle_label": candidate_path.name or str(candidate_path),
+                "input_path": str(resolved_input_path),
+                "source_kind": source_kind,
+            }
+            if discovered_from is not None:
+                entry["discovered_from"] = discovered_from
+            discovered.append(entry)
+
+    return discovered
+
+
+def summarize_multi_split_bundle_input_compatibility(bundle_dirs: list[pathlib.Path]) -> dict[str, Any]:
+    bundle_summaries: list[dict[str, Any]] = []
+    compatible_bundle_dirs: list[str] = []
+    incompatible_bundle_summaries: list[dict[str, Any]] = []
+
+    discovered_bundle_inputs = discover_split_bundle_input_dirs(bundle_dirs)
+
+    for discovered_bundle in discovered_bundle_inputs:
+        bundle_dir = pathlib.Path(str(discovered_bundle["bundle_dir"]))
+        missing_paths = [
+            relative_path
+            for relative_path in REQUIRED_MULTI_SPLIT_BUNDLE_LAYOUT_PATHS
+            if not (bundle_dir / relative_path).exists()
+        ]
+        compatible = not missing_paths
+        bundle_summary = dict(discovered_bundle)
+        bundle_summary["compatible"] = compatible
+        if missing_paths:
+            bundle_summary["missing_paths"] = missing_paths
+            incompatible_bundle_summaries.append(bundle_summary)
+        else:
+            compatible_bundle_dirs.append(str(bundle_dir.resolve(strict=False)))
+        bundle_summaries.append(bundle_summary)
+
+    return {
+        "required_layout_paths": list(REQUIRED_MULTI_SPLIT_BUNDLE_LAYOUT_PATHS),
+        "input_path_count": len(bundle_dirs),
+        "provided_bundle_count": len(bundle_summaries),
+        "compatible_bundle_count": len(compatible_bundle_dirs),
+        "incompatible_bundle_count": len(incompatible_bundle_summaries),
+        "compatible_bundle_dirs": compatible_bundle_dirs,
+        "bundle_summaries": bundle_summaries,
+        "incompatible_bundle_summaries": incompatible_bundle_summaries,
+    }
+
+
+def render_incompatible_split_bundle_layout_summaries(incompatible_bundle_summaries: list[dict[str, Any]]) -> str:
+    rendered_entries: list[str] = []
+    for entry in incompatible_bundle_summaries:
+        bundle_label = str(entry.get("bundle_label") or "<none>")
+        missing_paths = ", ".join(entry.get("missing_paths") or ["<none>"])
+        discovered_from = entry.get("discovered_from")
+        if discovered_from:
+            rendered_entries.append(f"{bundle_label} (from {discovered_from}) missing {missing_paths}")
+        else:
+            rendered_entries.append(f"{bundle_label} missing {missing_paths}")
+    return "; ".join(rendered_entries)
+
+
 def load_split_bundle(bundle_dir: pathlib.Path) -> SplitBundle:
     summary = read_json(bundle_dir / "summary.json")
     reset_pre_summary = bundle_dir / "qmd-state-after-llm-cache-reset-before-query" / "summary.json"
@@ -10806,6 +10905,17 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         f"split bundles: {', '.join(summary.get('bundle_labels') or ['<none>'])}",
     ]
 
+    input_compatibility = summary.get("input_split_bundle_compatibility") or {}
+    if input_compatibility:
+        compatible_bundle_count = int(input_compatibility.get("compatible_bundle_count") or 0)
+        provided_bundle_count = int(input_compatibility.get("provided_bundle_count") or 0)
+        incompatible_bundle_summaries = input_compatibility.get("incompatible_bundle_summaries") or []
+        line = f"input split bundles: using {compatible_bundle_count}/{provided_bundle_count} bundles with the required qmd-state snapshot layout"
+        if incompatible_bundle_summaries:
+            rendered_incompatible = render_incompatible_split_bundle_layout_summaries(incompatible_bundle_summaries)
+            line += f"; skipped incompatible bundles: {rendered_incompatible}"
+        lines.append(line)
+
     stable_surfaces = summary.get("stable_surfaces") or []
     varying_surfaces = summary.get("varying_surfaces") or []
     lines.append(f"stable surfaces: {', '.join(stable_surfaces) if stable_surfaces else '<none>'}")
@@ -11420,13 +11530,30 @@ def main() -> int:
     parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
     args = parser.parse_args()
 
-    if len(args.split_bundle_dirs) == 1:
-        report = build_report(args.maintained_report_dir, args.split_bundle_dirs[0])
+    input_split_bundle_compatibility = summarize_multi_split_bundle_input_compatibility(args.split_bundle_dirs)
+    compatible_split_bundle_dirs = [
+        pathlib.Path(bundle_dir)
+        for bundle_dir in (input_split_bundle_compatibility.get("compatible_bundle_dirs") or [])
+    ]
+
+    if len(compatible_split_bundle_dirs) == 1:
+        report = build_report(args.maintained_report_dir, compatible_split_bundle_dirs[0])
+        report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         rendered = render_human_report(report)
     else:
+        if not compatible_split_bundle_dirs:
+            missing_layout = ", ".join(input_split_bundle_compatibility.get("required_layout_paths") or [])
+            incompatible_bundle_summaries = input_split_bundle_compatibility.get("incompatible_bundle_summaries") or []
+            incompatible_details = render_incompatible_split_bundle_layout_summaries(incompatible_bundle_summaries)
+            suffix = f"; skipped bundles: {incompatible_details}" if incompatible_details else ""
+            parser.error(
+                "none of the provided split bundle dirs include the required multi-bundle qmd-state snapshot layout: "
+                f"{missing_layout}{suffix}"
+            )
         report = summarize_split_bundle_branch_selector_reports(
-            [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in args.split_bundle_dirs]
+            [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in compatible_split_bundle_dirs]
         )
+        report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         rendered = render_split_bundle_branch_selector_summary(report)
 
     if args.write_json:

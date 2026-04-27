@@ -1,9 +1,13 @@
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 
 MODULE_PATH = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "compare_query_expand_broader_artifacts.py"
@@ -78,6 +82,133 @@ class SummarizeRelationFamilyTests(unittest.TestCase):
         )
         self.assertFalse(summary["all_runs_share_same_relation"])
         self.assertFalse(summary["all_runs_share_same_diff_paths"])
+
+
+class SplitBundleInputCompatibilityTests(unittest.TestCase):
+    def test_expands_parent_root_and_filters_incompatible_children(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            compatible = root / "compatible-bundle"
+            incompatible = root / "legacy-bundle"
+            compatible.joinpath("qmd-state-after-embed-before-query").mkdir(parents=True)
+            compatible.joinpath("qmd-state-after-default-query").mkdir(parents=True)
+            incompatible.mkdir(parents=True)
+
+            compatible.joinpath("summary.json").write_text("{}", encoding="utf-8")
+            compatible.joinpath("qmd-state-after-embed-before-query", "summary.json").write_text("{}", encoding="utf-8")
+            compatible.joinpath("qmd-state-after-default-query", "summary.json").write_text("{}", encoding="utf-8")
+            incompatible.joinpath("summary.json").write_text("{}", encoding="utf-8")
+
+            summary = MODULE.summarize_multi_split_bundle_input_compatibility([root])
+
+        self.assertEqual(summary["input_path_count"], 1)
+        self.assertEqual(summary["provided_bundle_count"], 2)
+        self.assertEqual(summary["compatible_bundle_count"], 1)
+        self.assertEqual(summary["incompatible_bundle_count"], 1)
+        self.assertEqual(
+            summary["compatible_bundle_dirs"],
+            [str(compatible.resolve(strict=False))],
+        )
+        self.assertEqual(
+            summary["bundle_summaries"][0]["source_kind"],
+            "expanded-root",
+        )
+        self.assertEqual(
+            summary["bundle_summaries"][0]["discovered_from"],
+            str(root.resolve(strict=False)),
+        )
+        self.assertEqual(
+            summary["incompatible_bundle_summaries"][0]["missing_paths"],
+            [
+                "qmd-state-after-embed-before-query/summary.json",
+                "qmd-state-after-default-query/summary.json",
+            ],
+        )
+
+    def test_deduplicates_direct_bundle_and_parent_root_discovery(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            compatible = root / "compatible-bundle"
+            compatible.joinpath("qmd-state-after-embed-before-query").mkdir(parents=True)
+            compatible.joinpath("qmd-state-after-default-query").mkdir(parents=True)
+            compatible.joinpath("summary.json").write_text("{}", encoding="utf-8")
+            compatible.joinpath("qmd-state-after-embed-before-query", "summary.json").write_text("{}", encoding="utf-8")
+            compatible.joinpath("qmd-state-after-default-query", "summary.json").write_text("{}", encoding="utf-8")
+
+            summary = MODULE.summarize_multi_split_bundle_input_compatibility([root, compatible])
+
+        self.assertEqual(summary["input_path_count"], 2)
+        self.assertEqual(summary["provided_bundle_count"], 1)
+        self.assertEqual(summary["compatible_bundle_count"], 1)
+        self.assertEqual(
+            summary["compatible_bundle_dirs"],
+            [str(compatible.resolve(strict=False))],
+        )
+
+    def test_render_summary_reports_skipped_legacy_bundle_origin(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "maintained_report_dir": "/tmp/maintained",
+                "bundle_labels": ["compatible-bundle"],
+                "input_split_bundle_compatibility": {
+                    "compatible_bundle_count": 1,
+                    "provided_bundle_count": 2,
+                    "incompatible_bundle_summaries": [
+                        {
+                            "bundle_label": "legacy-bundle",
+                            "discovered_from": "/tmp/bundle-root",
+                            "missing_paths": [
+                                "qmd-state-after-embed-before-query/summary.json",
+                                "qmd-state-after-default-query/summary.json",
+                            ],
+                        }
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "input split bundles: using 1/2 bundles with the required qmd-state snapshot layout",
+            rendered,
+        )
+        self.assertIn(
+            "legacy-bundle (from /tmp/bundle-root) missing qmd-state-after-embed-before-query/summary.json, qmd-state-after-default-query/summary.json",
+            rendered,
+        )
+
+    def test_main_errors_with_skipped_bundle_details_when_only_incompatible_inputs_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            maintained = root / "maintained-report"
+            incompatible = root / "legacy-bundle"
+            maintained.mkdir()
+            incompatible.mkdir()
+            incompatible.joinpath("summary.json").write_text("{}", encoding="utf-8")
+
+            stderr = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                ["compare_query_expand_broader_artifacts.py", str(maintained), str(root)],
+            ):
+                with contextlib.redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as raised:
+                        MODULE.main()
+
+        self.assertEqual(raised.exception.code, 2)
+        error_output = stderr.getvalue()
+        self.assertIn(
+            "none of the provided split bundle dirs include the required multi-bundle qmd-state snapshot layout",
+            error_output,
+        )
+        self.assertIn(
+            "legacy-bundle (from",
+            error_output,
+        )
+        self.assertIn(
+            "qmd-state-after-embed-before-query/summary.json, qmd-state-after-default-query/summary.json",
+            error_output,
+        )
 
 
 class SemanticCommandContextTests(unittest.TestCase):
