@@ -11380,12 +11380,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 annotations.append("stable raw cache-reset order across query-#2 fanout")
             if state.get("query_two_fanout_with_reset_order_matching_smart_query_default_order_present"):
                 annotations.append("exact smart-query/qmd-after-reset overlap across query-#2 fanout")
+                if smart_query_default_alignment.get(
+                    "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_replay_and_reset_order_matching_smart_query_default_order_present"
+                ) and not state.get(
+                    "query_two_fanout_with_replay_order_matching_smart_query_default_order_present"
+                ):
+                    annotations.append(
+                        "exact smart-query/qmd-replay overlap only appears on a different checked row"
+                    )
             if state.get(
                 "query_two_fanout_with_replay_order_matching_smart_query_default_order_present"
             ) and not state.get(
                 "query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
             ):
                 annotations.append("exact smart-query/qmd-replay overlap across query-#2 fanout")
+                if smart_query_default_alignment.get(
+                    "shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_reset_order_matching_smart_query_default_order_present"
+                ) and not state.get(
+                    "query_two_fanout_with_reset_order_matching_smart_query_default_order_present"
+                ):
+                    annotations.append(
+                        "exact smart-query/qmd-after-reset overlap only appears on a different checked row"
+                    )
             if state.get(
                 "query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_present"
             ):

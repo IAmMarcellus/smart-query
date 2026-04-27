@@ -9330,6 +9330,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "exact smart-query/qmd-after-reset overlap only appears on a different checked row",
+            rendered,
+        )
+        self.assertIn(
+            "exact smart-query/qmd-replay overlap only appears on a different checked row",
+            rendered,
+        )
+        self.assertIn(
             "selector note: the checked smart-query/default-order evidence still splits two tempting greener subcases across different rows: at least one exact green alignment row exact-matches smart-query/qmd default order and one qmd replay-order state across query-#2 fanout, and at least one shared alignment row exact-matches one raw cache-reset order state there, but that exact smart-query/qmd-after-reset overlap still does not land on the same exact green replay row",
             rendered,
         )
