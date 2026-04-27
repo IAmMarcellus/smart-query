@@ -2430,6 +2430,8 @@ fn compare_raw_hits_by_routing_score(left: &RawHit, right: &RawHit) -> Ordering 
         .unwrap_or(right.score)
         .partial_cmp(&left.routing_score.unwrap_or(left.score))
         .unwrap_or(Ordering::Equal)
+        .then_with(|| source_count(right.hit_source).cmp(&source_count(left.hit_source)))
+        .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
         .then_with(|| {
             right
                 .score

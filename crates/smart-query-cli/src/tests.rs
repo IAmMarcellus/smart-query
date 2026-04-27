@@ -43,8 +43,8 @@ use super::status::{
 use super::{QueryArgs, SearchArgs};
 use super::{
     SearchHitOutput, expand_expand_vector_query_variants, expand_lexical_query_variants,
-    merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
-    render_vsearch_from, rerank_expand_single_term_hits,
+    compare_raw_hits_by_routing_score, merge_query_hits, ordered_missing_multi_get_targets,
+    render_search_mode_from, render_vsearch_from, rerank_expand_single_term_hits,
     rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
     rerank_structured_single_term_lexical_hits,
@@ -4240,6 +4240,45 @@ fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_qu
     assert_eq!(
         broader_query_shaped_hit_scores(&parsed),
         vec![0.92, 0.55, 0.42, 0.36, 0.33, 0.30]
+    );
+}
+
+#[test]
+fn compare_raw_hits_by_routing_score_prefers_hybrid_hit_when_display_scores_tie() {
+    let beta = RawHit {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/beta.md".to_owned(),
+            start_line: 2,
+            end_line: 2,
+        },
+        score: 0.55,
+        snippet: "definition of trustworthy retrieval in research contexts with retrieval notes."
+            .to_owned(),
+        hit_source: HitSource::Lexical,
+        routing_score: Some(0.55),
+        display_anchor: HitDisplayAnchor::MatchedLine,
+    };
+    let epsilon = RawHit {
+        source: SourceRange {
+            path: "qmd://sq-fixtures/epsilon.md".to_owned(),
+            start_line: 2,
+            end_line: 2,
+        },
+        score: 0.55,
+        snippet:
+            "trustworthy retrieval and definition of trustworthy retrieval in research contexts both matter."
+                .to_owned(),
+        hit_source: HitSource::Hybrid,
+        routing_score: Some(0.55),
+        display_anchor: HitDisplayAnchor::MatchedLine,
+    };
+
+    let mut hits = vec![beta, epsilon];
+    hits.sort_by(compare_raw_hits_by_routing_score);
+
+    assert_eq!(
+        hits.iter().map(|hit| hit.source.path.as_str()).collect::<Vec<_>>(),
+        vec!["qmd://sq-fixtures/epsilon.md", "qmd://sq-fixtures/beta.md"]
     );
 }
 
