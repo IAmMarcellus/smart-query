@@ -3972,13 +3972,12 @@ fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
         .collect::<Vec<_>>()
 }
 
-// These broader six-doc standalone `expand:` guards intentionally lock the current deterministic
-// local output only. Same-day maintained probes and direct qmd reruns on this host have still
-// disagreed about the broader live order, so the durable guardrail here stays local while that
-// broader harness-variance story is tracked in docs/worklog evidence.
+// These broader six-doc standalone `expand:` guards still stay local and deterministic rather
+// than claiming live host closure, but they now hold the current qmd-like pure-definition-first
+// top window directly on the shaped corpus instead of preserving the older zeta-first fallback.
 
 #[test]
-fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window() {
+fn query_expand_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window() {
     let repo = setup_broader_query_shaped_repo();
     let parsed =
         render_query_json_from_broader_query_shaped_repo(&repo, "expand: retrieval", None, false);
@@ -3986,9 +3985,9 @@ fn query_expand_on_broader_query_shaped_corpus_captures_current_local_top_window
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
-            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
             "qmd://sq-fixtures/gamma.md",
@@ -4018,7 +4017,7 @@ fn query_expand_candidate_limit_on_broader_query_shaped_corpus_tracks_live_qmd_t
 }
 
 #[test]
-fn query_expand_no_rerank_on_broader_query_shaped_corpus_captures_current_local_top_window() {
+fn query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window() {
     let repo = setup_broader_query_shaped_repo();
     let parsed =
         render_query_json_from_broader_query_shaped_repo(&repo, "expand: retrieval", None, true);
@@ -4026,9 +4025,9 @@ fn query_expand_no_rerank_on_broader_query_shaped_corpus_captures_current_local_
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
-            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/zeta.md",
             "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
             "qmd://sq-fixtures/gamma.md",

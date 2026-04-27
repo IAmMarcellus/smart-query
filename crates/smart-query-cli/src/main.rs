@@ -2192,11 +2192,11 @@ fn expand_single_term_bucket(hit: &RawHit, term: &str, candidate_limited: bool) 
         } else {
             0
         }
-    } else if blended_definition_and_importance {
-        7
     } else if near_definition && early_primary && !has_importance_family {
-        6
+        7
     } else if near_definition && !early_primary && !has_importance_family {
+        6
+    } else if blended_definition_and_importance {
         5
     } else if near_definition && !early_primary && has_importance_family {
         4
