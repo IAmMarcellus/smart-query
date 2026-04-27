@@ -6353,7 +6353,15 @@ def render_human_report(report: dict[str, Any]) -> str:
             + render_surface_list(residual_non_closing_surfaces)
             + ", so exact order/provenance overlap is non-closing evidence on this comparison."
         )
-    if split.get("replay_order") and split.get("order_vs_replay_first_divergence") == "none":
+    smart_query_replay_shared_prefix_length = int(split.get("replay_vs_smart_query_replay_shared_prefix_length") or 0)
+    smart_query_replay_divergence = split.get("replay_vs_smart_query_replay_first_divergence")
+    exact_local_replay_row = (
+        split.get("replay_order")
+        and split.get("order_vs_replay_first_divergence") == "none"
+        and split.get("smart_query_replay_order")
+        and smart_query_replay_divergence == "none"
+    )
+    if split.get("replay_order") and split.get("order_vs_replay_first_divergence") == "none" and not exact_local_replay_row:
         replay_overlap_non_closing_surfaces: list[str] = []
         if split.get("order_vs_smart_query_first_divergence") not in (None, "none"):
             replay_overlap_non_closing_surfaces.append("smart-query default still diverges")
@@ -6369,9 +6377,28 @@ def render_human_report(report: dict[str, Any]) -> str:
                 + render_surface_list(replay_overlap_non_closing_surfaces)
                 + ", so exact qmd replay overlap is also non-closing evidence on this comparison."
             )
-    smart_query_replay_shared_prefix_length = int(split.get("replay_vs_smart_query_replay_shared_prefix_length") or 0)
-    smart_query_replay_divergence = split.get("replay_vs_smart_query_replay_first_divergence")
-    if (
+    if exact_local_replay_row:
+        exact_local_replay_row_non_closing_surfaces: list[str] = []
+        if split.get("order_vs_smart_query_first_divergence") not in (None, "none"):
+            exact_local_replay_row_non_closing_surfaces.append("smart-query default still diverges")
+        if split_reset_order and first_divergence(split.get("smart_query_replay_order") or [], split_reset_order) not in (
+            None,
+            "none",
+        ):
+            exact_local_replay_row_non_closing_surfaces.append("qmd-after-reset order still diverges")
+        if not family.get("split_order_matches_any_maintained_run"):
+            exact_local_replay_row_non_closing_surfaces.append("maintained final order still diverges")
+        if not family.get("split_query_document_second_query_matches_any_maintained_run"):
+            exact_local_replay_row_non_closing_surfaces.append("the maintained replay/query #2 seam is still open")
+        elif not family.get("split_query_document_signature_matches_any_maintained_run"):
+            exact_local_replay_row_non_closing_surfaces.append("replay-query text is still its own family")
+        if exact_local_replay_row_non_closing_surfaces:
+            lines.append(
+                "family note: the split bundle final qmd order, qmd replay, and smart-query replay already all exact-match on this checked row, but "
+                + render_surface_list(exact_local_replay_row_non_closing_surfaces)
+                + ", so even the local qmd-default/qmd-replay/smart-query-replay overlap is non-closing evidence on this comparison."
+            )
+    elif (
         split.get("smart_query_replay_order")
         and split.get("replay_order")
         and smart_query_replay_divergence == "none"
