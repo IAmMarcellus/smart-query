@@ -935,6 +935,11 @@ REQUIRED_MULTI_SPLIT_BUNDLE_LAYOUT_PATHS = (
     "qmd-state-after-default-query/summary.json",
 )
 
+REQUIRED_MULTI_SPLIT_BUNDLE_COMMAND_CAPTURE_PATHS = (
+    "qmd/summary.json",
+    "qmd-after-llm-cache-reset/summary.json",
+)
+
 
 def discover_split_bundle_input_dirs(input_paths: list[pathlib.Path]) -> list[dict[str, Any]]:
     discovered: list[dict[str, Any]] = []
@@ -983,6 +988,8 @@ def summarize_multi_split_bundle_input_compatibility(bundle_dirs: list[pathlib.P
     bundle_summaries: list[dict[str, Any]] = []
     compatible_bundle_dirs: list[str] = []
     incompatible_bundle_summaries: list[dict[str, Any]] = []
+    command_capture_compatible_bundle_dirs: list[str] = []
+    command_capture_incompatible_bundle_summaries: list[dict[str, Any]] = []
 
     discovered_bundle_inputs = discover_split_bundle_input_dirs(bundle_dirs)
 
@@ -993,25 +1000,42 @@ def summarize_multi_split_bundle_input_compatibility(bundle_dirs: list[pathlib.P
             for relative_path in REQUIRED_MULTI_SPLIT_BUNDLE_LAYOUT_PATHS
             if not (bundle_dir / relative_path).exists()
         ]
+        missing_command_capture_paths = [
+            relative_path
+            for relative_path in REQUIRED_MULTI_SPLIT_BUNDLE_COMMAND_CAPTURE_PATHS
+            if not (bundle_dir / relative_path).exists()
+        ]
         compatible = not missing_paths
+        command_capture_compatible = compatible and not missing_command_capture_paths
         bundle_summary = dict(discovered_bundle)
         bundle_summary["compatible"] = compatible
+        bundle_summary["command_capture_compatible"] = command_capture_compatible
         if missing_paths:
             bundle_summary["missing_paths"] = missing_paths
             incompatible_bundle_summaries.append(bundle_summary)
         else:
             compatible_bundle_dirs.append(str(bundle_dir.resolve(strict=False)))
+            if command_capture_compatible:
+                command_capture_compatible_bundle_dirs.append(str(bundle_dir.resolve(strict=False)))
+            else:
+                bundle_summary["missing_command_capture_paths"] = missing_command_capture_paths
+                command_capture_incompatible_bundle_summaries.append(bundle_summary)
         bundle_summaries.append(bundle_summary)
 
     return {
         "required_layout_paths": list(REQUIRED_MULTI_SPLIT_BUNDLE_LAYOUT_PATHS),
+        "required_command_capture_paths": list(REQUIRED_MULTI_SPLIT_BUNDLE_COMMAND_CAPTURE_PATHS),
         "input_path_count": len(bundle_dirs),
         "provided_bundle_count": len(bundle_summaries),
         "compatible_bundle_count": len(compatible_bundle_dirs),
         "incompatible_bundle_count": len(incompatible_bundle_summaries),
         "compatible_bundle_dirs": compatible_bundle_dirs,
+        "command_capture_compatible_bundle_count": len(command_capture_compatible_bundle_dirs),
+        "command_capture_incompatible_bundle_count": len(command_capture_incompatible_bundle_summaries),
+        "command_capture_compatible_bundle_dirs": command_capture_compatible_bundle_dirs,
         "bundle_summaries": bundle_summaries,
         "incompatible_bundle_summaries": incompatible_bundle_summaries,
+        "command_capture_incompatible_bundle_summaries": command_capture_incompatible_bundle_summaries,
     }
 
 
@@ -1020,6 +1044,19 @@ def render_incompatible_split_bundle_layout_summaries(incompatible_bundle_summar
     for entry in incompatible_bundle_summaries:
         bundle_label = str(entry.get("bundle_label") or "<none>")
         missing_paths = ", ".join(entry.get("missing_paths") or ["<none>"])
+        discovered_from = entry.get("discovered_from")
+        if discovered_from:
+            rendered_entries.append(f"{bundle_label} (from {discovered_from}) missing {missing_paths}")
+        else:
+            rendered_entries.append(f"{bundle_label} missing {missing_paths}")
+    return "; ".join(rendered_entries)
+
+
+def render_incompatible_split_bundle_command_capture_summaries(incompatible_bundle_summaries: list[dict[str, Any]]) -> str:
+    rendered_entries: list[str] = []
+    for entry in incompatible_bundle_summaries:
+        bundle_label = str(entry.get("bundle_label") or "<none>")
+        missing_paths = ", ".join(entry.get("missing_command_capture_paths") or ["<none>"])
         discovered_from = entry.get("discovered_from")
         if discovered_from:
             rendered_entries.append(f"{bundle_label} (from {discovered_from}) missing {missing_paths}")
@@ -10935,6 +10972,39 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if incompatible_bundle_summaries:
             rendered_incompatible = render_incompatible_split_bundle_layout_summaries(incompatible_bundle_summaries)
             line += f"; skipped incompatible bundles: {rendered_incompatible}"
+        command_capture_compatible_bundle_count = int(
+            input_compatibility.get("command_capture_compatible_bundle_count") or 0
+        )
+        command_capture_incompatible_bundle_summaries = (
+            input_compatibility.get("command_capture_incompatible_bundle_summaries") or []
+        )
+        selection_mode = str(input_compatibility.get("selection_mode") or "required-layout")
+        if selection_mode == "prefer-command-capture-compatible":
+            line += (
+                f"; selected command-capture-compatible subset: "
+                f"{command_capture_compatible_bundle_count}/{compatible_bundle_count} compatible bundles"
+            )
+            if command_capture_incompatible_bundle_summaries:
+                rendered_command_capture_incompatible = render_incompatible_split_bundle_command_capture_summaries(
+                    command_capture_incompatible_bundle_summaries
+                )
+                line += (
+                    "; skipped command-capture-legacy compatible bundles: "
+                    f"{rendered_command_capture_incompatible}"
+                )
+        elif command_capture_compatible_bundle_count or command_capture_incompatible_bundle_summaries:
+            line += (
+                f"; command-capture-compatible subset available: "
+                f"{command_capture_compatible_bundle_count}/{compatible_bundle_count} compatible bundles"
+            )
+            if command_capture_incompatible_bundle_summaries:
+                rendered_command_capture_incompatible = render_incompatible_split_bundle_command_capture_summaries(
+                    command_capture_incompatible_bundle_summaries
+                )
+                line += (
+                    "; command-capture-legacy compatible bundles: "
+                    f"{rendered_command_capture_incompatible}"
+                )
         lines.append(line)
 
     stable_surfaces = summary.get("stable_surfaces") or []
@@ -11549,6 +11619,14 @@ def main() -> int:
     parser.add_argument("split_bundle_dirs", nargs="+", type=pathlib.Path)
     parser.add_argument("--json", action="store_true", dest="json_output", help="emit JSON instead of the human summary")
     parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
+    parser.add_argument(
+        "--prefer-command-capture-compatible",
+        action="store_true",
+        help=(
+            "for multi-bundle family summaries, prefer the compatible subset that also carries "
+            "qmd/summary.json and qmd-after-llm-cache-reset/summary.json command-capture artifacts"
+        ),
+    )
     args = parser.parse_args()
 
     input_split_bundle_compatibility = summarize_multi_split_bundle_input_compatibility(args.split_bundle_dirs)
@@ -11556,13 +11634,29 @@ def main() -> int:
         pathlib.Path(bundle_dir)
         for bundle_dir in (input_split_bundle_compatibility.get("compatible_bundle_dirs") or [])
     ]
+    command_capture_compatible_split_bundle_dirs = [
+        pathlib.Path(bundle_dir)
+        for bundle_dir in (input_split_bundle_compatibility.get("command_capture_compatible_bundle_dirs") or [])
+    ]
 
-    if len(compatible_split_bundle_dirs) == 1:
-        report = build_report(args.maintained_report_dir, compatible_split_bundle_dirs[0])
+    selected_split_bundle_dirs = compatible_split_bundle_dirs
+    selection_mode = "required-layout"
+    if args.prefer_command_capture_compatible and command_capture_compatible_split_bundle_dirs:
+        selected_split_bundle_dirs = command_capture_compatible_split_bundle_dirs
+        selection_mode = "prefer-command-capture-compatible"
+
+    input_split_bundle_compatibility["selection_mode"] = selection_mode
+    input_split_bundle_compatibility["selected_bundle_count"] = len(selected_split_bundle_dirs)
+    input_split_bundle_compatibility["selected_bundle_dirs"] = [
+        str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
+    ]
+
+    if len(selected_split_bundle_dirs) == 1:
+        report = build_report(args.maintained_report_dir, selected_split_bundle_dirs[0])
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         rendered = render_human_report(report)
     else:
-        if not compatible_split_bundle_dirs:
+        if not selected_split_bundle_dirs:
             missing_layout = ", ".join(input_split_bundle_compatibility.get("required_layout_paths") or [])
             incompatible_bundle_summaries = input_split_bundle_compatibility.get("incompatible_bundle_summaries") or []
             incompatible_details = render_incompatible_split_bundle_layout_summaries(incompatible_bundle_summaries)
@@ -11572,7 +11666,7 @@ def main() -> int:
                 f"{missing_layout}{suffix}"
             )
         report = summarize_split_bundle_branch_selector_reports(
-            [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in compatible_split_bundle_dirs]
+            [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in selected_split_bundle_dirs]
         )
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         rendered = render_split_bundle_branch_selector_summary(report)

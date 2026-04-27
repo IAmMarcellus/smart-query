@@ -176,6 +176,140 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered,
         )
 
+    def test_summarize_multi_split_bundle_input_compatibility_tracks_command_capture_subset(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+
+            modern = root / "modern-bundle"
+            modern.joinpath("qmd-state-after-embed-before-query").mkdir(parents=True)
+            modern.joinpath("qmd-state-after-default-query").mkdir(parents=True)
+            modern.joinpath("qmd").mkdir(parents=True)
+            modern.joinpath("qmd-after-llm-cache-reset").mkdir(parents=True)
+            modern.joinpath("summary.json").write_text("{}", encoding="utf-8")
+            modern.joinpath("qmd-state-after-embed-before-query", "summary.json").write_text("{}", encoding="utf-8")
+            modern.joinpath("qmd-state-after-default-query", "summary.json").write_text("{}", encoding="utf-8")
+            modern.joinpath("qmd", "summary.json").write_text("{}", encoding="utf-8")
+            modern.joinpath("qmd-after-llm-cache-reset", "summary.json").write_text("{}", encoding="utf-8")
+
+            legacy = root / "legacy-compatible-bundle"
+            legacy.joinpath("qmd-state-after-embed-before-query").mkdir(parents=True)
+            legacy.joinpath("qmd-state-after-default-query").mkdir(parents=True)
+            legacy.joinpath("summary.json").write_text("{}", encoding="utf-8")
+            legacy.joinpath("qmd-state-after-embed-before-query", "summary.json").write_text("{}", encoding="utf-8")
+            legacy.joinpath("qmd-state-after-default-query", "summary.json").write_text("{}", encoding="utf-8")
+
+            summary = MODULE.summarize_multi_split_bundle_input_compatibility([root])
+
+        self.assertEqual(summary["compatible_bundle_count"], 2)
+        self.assertEqual(summary["command_capture_compatible_bundle_count"], 1)
+        self.assertEqual(summary["command_capture_incompatible_bundle_count"], 1)
+        self.assertEqual(
+            summary["command_capture_compatible_bundle_dirs"],
+            [str(modern.resolve(strict=False))],
+        )
+        self.assertEqual(
+            summary["command_capture_incompatible_bundle_summaries"][0]["bundle_label"],
+            "legacy-compatible-bundle",
+        )
+        self.assertEqual(
+            summary["command_capture_incompatible_bundle_summaries"][0]["missing_command_capture_paths"],
+            ["qmd/summary.json", "qmd-after-llm-cache-reset/summary.json"],
+        )
+
+    def test_render_summary_reports_command_capture_subset_and_skipped_legacy_compatible_bundles(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "maintained_report_dir": "/tmp/maintained",
+                "bundle_labels": ["modern-bundle"],
+                "input_split_bundle_compatibility": {
+                    "compatible_bundle_count": 2,
+                    "provided_bundle_count": 3,
+                    "command_capture_compatible_bundle_count": 1,
+                    "selection_mode": "prefer-command-capture-compatible",
+                    "incompatible_bundle_summaries": [
+                        {
+                            "bundle_label": "too-old-bundle",
+                            "discovered_from": "/tmp/bundle-root",
+                            "missing_paths": [
+                                "qmd-state-after-embed-before-query/summary.json",
+                                "qmd-state-after-default-query/summary.json",
+                            ],
+                        }
+                    ],
+                    "command_capture_incompatible_bundle_summaries": [
+                        {
+                            "bundle_label": "legacy-compatible-bundle",
+                            "discovered_from": "/tmp/bundle-root",
+                            "missing_command_capture_paths": [
+                                "qmd/summary.json",
+                                "qmd-after-llm-cache-reset/summary.json",
+                            ],
+                        }
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "selected command-capture-compatible subset: 1/2 compatible bundles",
+            rendered,
+        )
+        self.assertIn(
+            "legacy-compatible-bundle (from /tmp/bundle-root) missing qmd/summary.json, qmd-after-llm-cache-reset/summary.json",
+            rendered,
+        )
+
+    def test_main_prefers_command_capture_subset_for_multi_bundle_summary(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/tmp/legacy-compatible-bundle",
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+            "compatible_bundle_count": 3,
+            "provided_bundle_count": 3,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [
+                {
+                    "bundle_label": "legacy-compatible-bundle",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                }
+            ],
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name}), \
+             mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports: {"bundle_labels": [report["bundle"] for report in reports]}), \
+             mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/tmp/root",
+                    "--prefer-command-capture-compatible",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        rendered_summary = render_summary.call_args.args[0]
+        self.assertEqual(rendered_summary["bundle_labels"], ["modern-bundle-a", "modern-bundle-b"])
+        self.assertEqual(
+            rendered_summary["input_split_bundle_compatibility"]["selection_mode"],
+            "prefer-command-capture-compatible",
+        )
+
     def test_main_errors_with_skipped_bundle_details_when_only_incompatible_inputs_found(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
