@@ -352,12 +352,16 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                         "label": "default order",
                         "state_count": 3,
                         "bundle_fanout_counts": [4, 3, 2],
+                        "dominant_state_label_preview": "exact maintained default :: epsilon.md, beta.md, zeta.md",
+                        "dominant_state_bundle_count": 4,
                     },
                     {
                         "surface_key": "query_document_second_query",
                         "label": "request query #2",
                         "state_count": 2,
                         "bundle_fanout_counts": [5, 4],
+                        "dominant_state_label_preview": "aligned vec:definition+retrieval+importance",
+                        "dominant_state_bundle_count": 5,
                     },
                 ],
             }
@@ -365,7 +369,7 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
 
         self.assertIn("stable surfaces (0/9): <none>", rendered)
         self.assertIn(
-            "varying surfaces (9/9): default order (3 states; bundle fanout 4/3/2), request query #2 (2 states; bundle fanout 5/4)",
+            "varying surfaces (9/9): default order (3 states; bundle fanout 4/3/2; dominant state exact maintained default :: epsilon.md, beta.md, zeta.md [4 bundles]), request query #2 (2 states; bundle fanout 5/4; dominant state aligned vec:definition+retrieval+importance [5 bundles])",
             rendered,
         )
 
@@ -7819,24 +7823,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "label": "qmd replay order",
                     "state_count": 1,
                     "bundle_fanout_counts": [2],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 2,
                 },
                 {
                     "surface_key": "query_document_source",
                     "label": "query-document source",
                     "state_count": 1,
                     "bundle_fanout_counts": [2],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 2,
                 },
                 {
                     "surface_key": "reset_order",
                     "label": "cache-reset order",
                     "state_count": 1,
                     "bundle_fanout_counts": [2],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 2,
                 },
                 {
                     "surface_key": "reset_typed_plan_second_non_hyde_query",
                     "label": "cache-reset typed-plan query #2",
                     "state_count": 1,
                     "bundle_fanout_counts": [2],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 2,
                 },
             ],
         )
@@ -7848,30 +7860,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "label": "default order",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 1,
                 },
                 {
                     "surface_key": "smart_query_default_alignment",
                     "label": "smart-query/default-order alignment",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 1,
                 },
                 {
                     "surface_key": "query_document_second_query",
                     "label": "request query #2",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 1,
                 },
                 {
                     "surface_key": "revealed_second_typed_query",
                     "label": "revealed query #2",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 1,
                 },
                 {
                     "surface_key": "typed_plan_second_non_hyde_query",
                     "label": "typed-plan query #2",
                     "state_count": 2,
                     "bundle_fanout_counts": [1, 1],
+                    "dominant_state_label_preview": mock.ANY,
+                    "dominant_state_bundle_count": 1,
                 },
             ],
         )
@@ -7894,9 +7916,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "varying surfaces (5/9): default order (2 states; bundle fanout 1/1), smart-query/default-order alignment (2 states; bundle fanout 1/1), request query #2 (2 states; bundle fanout 1/1), revealed query #2 (2 states; bundle fanout 1/1), typed-plan query #2 (2 states; bundle fanout 1/1)",
+            "varying surfaces (5/9): default order (2 states; bundle fanout 1/1; dominant state ",
             rendered,
         )
+        self.assertIn("smart-query/default-order alignment (2 states; bundle fanout 1/1; dominant state ", rendered)
+        self.assertIn("request query #2 (2 states; bundle fanout 1/1; dominant state ", rendered)
+        self.assertIn("revealed query #2 (2 states; bundle fanout 1/1; dominant state ", rendered)
+        self.assertIn("typed-plan query #2 (2 states; bundle fanout 1/1; dominant state ", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_exact_qmd_replay_overlap_with_shared_exact_maintained_family(self) -> None:
         reports = [

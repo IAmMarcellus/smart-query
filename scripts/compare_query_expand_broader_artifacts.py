@@ -6672,12 +6672,29 @@ def summarize_split_bundle_surface_reports(
         grouped_states[state_id]["bundle_labels"].append(bundle_label)
 
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
+    dominant_state: dict[str, Any] | None = None
+    dominant_state_bundle_count = 0
+    for state in states:
+        bundle_count = len(state.get("bundle_labels") or [])
+        if dominant_state is None or bundle_count > dominant_state_bundle_count:
+            dominant_state = state
+            dominant_state_bundle_count = bundle_count
+
+    dominant_state_label = None
+    dominant_state_label_preview = None
+    if dominant_state is not None:
+        dominant_state_label = str(dominant_state.get("state_label") or "<none>")
+        dominant_state_label_preview = preview_text(dominant_state_label, limit=96) or dominant_state_label
+
     return {
         "surface_key": surface_key,
         "label": label,
         "states": states,
         "state_count": len(states),
         "bundle_fanout_counts": [len(state.get("bundle_labels") or []) for state in states],
+        "dominant_state_label": dominant_state_label,
+        "dominant_state_label_preview": dominant_state_label_preview,
+        "dominant_state_bundle_count": dominant_state_bundle_count,
         "all_bundles_same_state": len(states) == 1,
     }
 
@@ -6696,9 +6713,21 @@ def render_surface_state_count_summaries(
             for count in (summary.get("bundle_fanout_counts") or [])
             if isinstance(count, int) or (isinstance(count, str) and count.strip())
         ]
+        dominant_state_label_preview = summary.get("dominant_state_label_preview")
+        if isinstance(dominant_state_label_preview, str):
+            dominant_state_label_preview = dominant_state_label_preview.strip() or None
+        else:
+            dominant_state_label_preview = None
+        dominant_state_bundle_count = int(summary.get("dominant_state_bundle_count") or 0)
         rendered = f"{label} ({state_count} {state_label}"
         if state_count > 1 and bundle_fanout_counts:
             rendered += f"; bundle fanout {'/'.join(str(count) for count in bundle_fanout_counts)}"
+        if state_count > 1 and dominant_state_label_preview and dominant_state_bundle_count > 0:
+            bundle_label = "bundle" if dominant_state_bundle_count == 1 else "bundles"
+            rendered += (
+                f"; dominant state {dominant_state_label_preview} "
+                f"[{dominant_state_bundle_count} {bundle_label}]"
+            )
         rendered += ")"
         rendered_parts.append(rendered)
     if rendered_parts:
@@ -10264,6 +10293,8 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "label": str(summary.get("label") or "<none>"),
             "state_count": int(summary.get("state_count") or len(summary.get("states") or [])),
             "bundle_fanout_counts": [int(count) for count in (summary.get("bundle_fanout_counts") or [])],
+            "dominant_state_label_preview": summary.get("dominant_state_label_preview"),
+            "dominant_state_bundle_count": int(summary.get("dominant_state_bundle_count") or 0),
         }
         for summary in surface_summaries
         if summary.get("all_bundles_same_state")
@@ -10274,6 +10305,8 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "label": str(summary.get("label") or "<none>"),
             "state_count": int(summary.get("state_count") or len(summary.get("states") or [])),
             "bundle_fanout_counts": [int(count) for count in (summary.get("bundle_fanout_counts") or [])],
+            "dominant_state_label_preview": summary.get("dominant_state_label_preview"),
+            "dominant_state_bundle_count": int(summary.get("dominant_state_bundle_count") or 0),
         }
         for summary in surface_summaries
         if not summary.get("all_bundles_same_state")
