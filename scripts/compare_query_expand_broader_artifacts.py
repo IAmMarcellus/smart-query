@@ -5132,6 +5132,9 @@ def render_human_report(report: dict[str, Any]) -> str:
         return ", ".join(items[:-1]) + f", and {items[-1]}"
 
     split = report["split"]
+    cache_reset = report.get("cache_reset") or {}
+    split_cache_reset = cache_reset.get("split") or {}
+    split_reset_order = split_cache_reset.get("reset_order") or []
     lines = [
         f"split bundle: {report['split_bundle_dir']}",
         f"maintained report: {report['maintained_report_dir']}",
@@ -5143,6 +5146,8 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
         f"split qmd-replay vs smart-query-replay divergence: {split.get('replay_vs_smart_query_replay_first_divergence', '<none>')}",
         f"split qmd-replay vs smart-query-replay shared prefix length: {split.get('replay_vs_smart_query_replay_shared_prefix_length', 0)}",
+        f"split qmd-after-reset order: {', '.join(split_reset_order) or '<none>'}",
+        f"split qmd vs qmd-after-reset divergence: {split_cache_reset.get('order_first_divergence', '<none>')}",
         f"split query count: {split['query_count'] or '<none>'}",
         f"split expansion signature: {' | '.join(split['expansion_signature']) or '<none>'}",
         f"split replay query source: {split.get('query_document_source') or '<none>'}",
@@ -5383,8 +5388,6 @@ def render_human_report(report: dict[str, Any]) -> str:
         if run.get("semantic_command_context_normalizes_canonical_diff"):
             lines.append(f"  {semantic_command_context_note(command_context_diff_paths)}")
 
-    cache_reset = report.get("cache_reset") or {}
-    split_cache_reset = cache_reset.get("split") or {}
     cache_reset_family_summary = cache_reset.get("family_summary") or {}
     cache_reset_maintained_family_summary = cache_reset.get("maintained_family_summary") or {}
     lines.append("")
@@ -5920,6 +5923,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"best order match: {order.get('run_label', '<none>')} ({order.get('order_first_divergence', '<none>')})"
     )
+    order_evidence = format_sequence_value_evidence(
+        split_value=split.get("order") or [],
+        best_match=order,
+    )
+    if order_evidence is not None:
+        lines.append(f"order evidence: {order_evidence}")
     lines.append(
         f"best expansion-signature match: {signature.get('run_label', '<none>')} ({signature.get('expansion_signature_first_divergence', '<none>')})"
     )
@@ -5951,6 +5960,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"best cache-reset order match: {reset_order_best.get('run_label', '<none>')} ({reset_order_best.get('first_divergence', '<none>')})"
     )
+    reset_order_evidence = format_sequence_value_evidence(
+        split_value=split_cache_reset.get("reset_order") or [],
+        best_match=reset_order_best,
+    )
+    if reset_order_evidence is not None:
+        lines.append(f"cache-reset order evidence: {reset_order_evidence}")
     lines.append(
         f"best cache-reset typed-plan-signature match: {reset_typed_plan_best.get('run_label', '<none>')} ({reset_typed_plan_best.get('first_divergence', '<none>')})"
     )

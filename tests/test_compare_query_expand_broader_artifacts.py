@@ -3911,6 +3911,92 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_human_report_surfaces_order_and_cache_reset_evidence(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["zeta.md", "epsilon.md"],
+                "replay_order": [],
+                "order_vs_replay_first_divergence": "none",
+                "query_count": None,
+                "expansion_signature": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {
+                    "run_label": "run-1",
+                    "order_first_divergence": "#1: epsilon.md != zeta.md",
+                    "maintained_value_preview": "epsilon.md, beta.md",
+                },
+                "expansion_signature": {},
+                "typed_plan_signature": {},
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["epsilon.md", "beta.md"],
+                    "order_first_divergence": "#1: zeta.md != epsilon.md",
+                },
+                "best_matches": {
+                    "reset_order": {
+                        "run_label": "run-2",
+                        "first_divergence": "none",
+                        "maintained_value_preview": "epsilon.md, beta.md",
+                    }
+                },
+                "maintained_runs": [],
+                "maintained_family_summary": {"reset_order": {"families": []}},
+                "family_summary": {},
+            },
+            "exact_matches": {},
+            "family_summary": {
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "expansion_signature": {"families": []},
+                "typed_plan_signature": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn("best order match: run-1 (#1: epsilon.md != zeta.md)", rendered)
+        self.assertIn(
+            "order evidence: split=zeta.md | epsilon.md; best-maintained[run-1]=epsilon.md, beta.md",
+            rendered,
+        )
+        self.assertIn("split qmd-after-reset order: epsilon.md, beta.md", rendered)
+        self.assertIn("split qmd vs qmd-after-reset divergence: #1: zeta.md != epsilon.md", rendered)
+        self.assertIn("best cache-reset order match: run-2 (none)", rendered)
+        self.assertIn(
+            "cache-reset order evidence: split=epsilon.md | beta.md; best-maintained[run-2]=epsilon.md, beta.md",
+            rendered,
+        )
+
     def test_render_human_report_surfaces_later_non_hyde_residual_when_first_query_matches(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",
