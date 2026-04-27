@@ -2542,6 +2542,10 @@ class RenderHumanReportTests(unittest.TestCase):
             "raw replay-query query-#2 evidence: split=lex: definition of retrieval; best-maintained[run-2]=lex: retrieval definition",
             rendered,
         )
+        self.assertIn(
+            "active residual query evidence: replay-query query-#2=split=lex: definition of retrieval; best-maintained[run-2]=lex: retrieval definition",
+            rendered,
+        )
         self.assertIn("exact replay query source match present: yes", rendered)
         self.assertIn("exact replay-query match present: no", rendered)
         self.assertIn(
@@ -4299,6 +4303,10 @@ class RenderHumanReportTests(unittest.TestCase):
         )
         self.assertIn(
             "cache-reset raw typed-plan query-#2 evidence: split=lex: importance of retrieval; best-maintained[run-4]=vec: importance of retrieval and research",
+            rendered,
+        )
+        self.assertIn(
+            "active residual query evidence: request query-#2=split=lex: importance of retrieval; best-maintained[run-1]=vec: definition of retrieval in data processing | typed-plan query-#2=split=vec: definition of retrieval in data processing; best-maintained[run-2]=lex: importance of retrieval and research | cache-reset request query-#2=split=vec: importance of retrieval; best-maintained[run-3]=vec: definition of retrieval in data processing | cache-reset typed-plan query-#2=split=lex: importance of retrieval; best-maintained[run-4]=vec: importance of retrieval and research",
             rendered,
         )
 

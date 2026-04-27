@@ -5079,8 +5079,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         )
         return [value] if value is not None else []
 
-    def append_residual_query_evidence(
-        lines: list[str],
+    def residual_query_evidence_entry(
         *,
         family_summary: dict[str, Any],
         best_matches: dict[str, Any],
@@ -5088,7 +5087,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         request_side: bool | None = None,
         replay_query: bool = False,
         reset: bool = False,
-    ) -> None:
+    ) -> tuple[int, str] | None:
         position = (
             replay_query_family_residual_position(family_summary)
             if replay_query
@@ -5099,7 +5098,7 @@ def render_human_report(report: dict[str, Any]) -> str:
             )
         )
         if not isinstance(position, int) or position < 1 or position > 4:
-            return
+            return None
         evidence = format_sequence_value_evidence(
             split_value=split_query_value_for_position(
                 split_run=split_run,
@@ -5116,7 +5115,30 @@ def render_human_report(report: dict[str, Any]) -> str:
             ),
         )
         if evidence is None:
+            return None
+        return position, evidence
+
+    def append_residual_query_evidence(
+        lines: list[str],
+        *,
+        family_summary: dict[str, Any],
+        best_matches: dict[str, Any],
+        split_run: dict[str, Any],
+        request_side: bool | None = None,
+        replay_query: bool = False,
+        reset: bool = False,
+    ) -> None:
+        entry = residual_query_evidence_entry(
+            family_summary=family_summary,
+            best_matches=best_matches,
+            split_run=split_run,
+            request_side=request_side,
+            replay_query=replay_query,
+            reset=reset,
+        )
+        if entry is None:
             return
+        position, evidence = entry
         prefix = "cache-reset " if reset else ""
         subject = "replay-query" if replay_query else ("request" if request_side else "typed-plan")
         lines.append(f"{prefix}raw {subject} query-#{position} evidence: {evidence}")
@@ -5966,6 +5988,63 @@ def render_human_report(report: dict[str, Any]) -> str:
     )
     if reset_order_evidence is not None:
         lines.append(f"cache-reset order evidence: {reset_order_evidence}")
+    active_residual_query_evidence: list[str] = []
+    for label, entry in (
+        (
+            "replay-query",
+            residual_query_evidence_entry(
+                family_summary=family,
+                best_matches=best,
+                split_run={"query_document_signature": split.get("query_document_signature") or []},
+                replay_query=True,
+            ),
+        ),
+        (
+            "request",
+            residual_query_evidence_entry(
+                family_summary=family,
+                best_matches=best,
+                split_run={"revealed_typed_query": split.get("revealed_typed_query") or []},
+                request_side=True,
+            ),
+        ),
+        (
+            "typed-plan",
+            residual_query_evidence_entry(
+                family_summary=family,
+                best_matches=best,
+                split_run={"typed_plan_rows": split.get("typed_plan_rows") or []},
+                request_side=False,
+            ),
+        ),
+        (
+            "cache-reset request",
+            residual_query_evidence_entry(
+                family_summary=cache_reset_family_summary,
+                best_matches=reset_best,
+                split_run={"revealed_typed_query": split_cache_reset.get("reset_revealed_typed_query") or []},
+                request_side=True,
+                reset=True,
+            ),
+        ),
+        (
+            "cache-reset typed-plan",
+            residual_query_evidence_entry(
+                family_summary=cache_reset_family_summary,
+                best_matches=reset_best,
+                split_run=split_cache_reset,
+                request_side=False,
+                reset=True,
+            ),
+        ),
+    ):
+        if entry is not None:
+            position, evidence = entry
+            active_residual_query_evidence.append(f"{label} query-#{position}={evidence}")
+    if active_residual_query_evidence:
+        lines.append(
+            "active residual query evidence: " + " | ".join(active_residual_query_evidence)
+        )
     lines.append(
         f"best cache-reset typed-plan-signature match: {reset_typed_plan_best.get('run_label', '<none>')} ({reset_typed_plan_best.get('first_divergence', '<none>')})"
     )
