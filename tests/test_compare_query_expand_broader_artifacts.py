@@ -7281,13 +7281,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertTrue(summary["shared_query_two_state_later_query_fanout_present"])
+        self.assertFalse(summary["shared_query_two_state_later_query_branch_fanout_present"])
         self.assertFalse(summary["shared_query_two_state_tail_only_later_query_fanout_present"])
         self.assertEqual(len(summary["states"]), 2)
         self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
         self.assertTrue(summary["states"][0]["query_count_fanout_present"])
+        self.assertFalse(summary["states"][0]["request_first_later_query_fanout_present"])
+        self.assertFalse(summary["states"][0]["revealed_first_later_query_fanout_present"])
+        self.assertFalse(summary["states"][0]["typed_plan_first_later_query_fanout_present"])
         self.assertTrue(summary["states"][0]["request_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["revealed_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
+        self.assertEqual(summary["states"][0]["later_query_branch_fanout_surfaces"], [])
+        self.assertEqual(summary["states"][0]["later_query_branch_fanout_scope_label"], "none")
         self.assertEqual(
             summary["states"][0]["later_query_fanout_surfaces"],
             ["query-count", "request-tail", "revealed-tail", "typed-plan-tail"],
@@ -7332,13 +7338,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertTrue(summary["shared_query_two_state_later_query_fanout_present"])
+        self.assertTrue(summary["shared_query_two_state_later_query_branch_fanout_present"])
         self.assertTrue(summary["shared_query_two_state_tail_only_later_query_fanout_present"])
         self.assertEqual(len(summary["states"]), 1)
         self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
         self.assertFalse(summary["states"][0]["query_count_fanout_present"])
+        self.assertTrue(summary["states"][0]["request_first_later_query_fanout_present"])
+        self.assertFalse(summary["states"][0]["revealed_first_later_query_fanout_present"])
+        self.assertTrue(summary["states"][0]["typed_plan_first_later_query_fanout_present"])
         self.assertTrue(summary["states"][0]["request_tail_fanout_present"])
         self.assertFalse(summary["states"][0]["revealed_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
+        self.assertEqual(
+            summary["states"][0]["later_query_branch_fanout_surfaces"],
+            ["request", "typed-plan"],
+        )
+        self.assertEqual(
+            summary["states"][0]["later_query_branch_fanout_scope_label"],
+            "request + typed-plan",
+        )
         self.assertEqual(
             summary["states"][0]["later_query_fanout_surfaces"],
             ["request-tail", "typed-plan-tail"],
@@ -11570,7 +11588,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
         self.assertIn(
-            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (later-query fanout: request-tail + typed-plan-tail) -> query-count: 4 [split-a, split-b] | request-tail: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b] | revealed-tail: <none> [split-a, split-b] | typed-plan-tail: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b]",
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (later-query fanout: request-tail + typed-plan-tail) -> query-count: 4 [split-a, split-b] | first-later-query (branch fanout: request + typed-plan): request: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b] | revealed: <none> [split-a, split-b] | typed-plan: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b] | request-tail: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b] | revealed-tail: <none> [split-a, split-b] | typed-plan-tail: hyde:definition+importance+retrieval+speculative [split-a]; hyde:retrieval+development+speculative+understanding [split-b]",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state already splits at the first post-query-#2 query across request/revealed/typed-plan later-query surfaces, so the active same-path seam is a later-query branch choice rather than only deeper tail drift",
             rendered,
         )
         self.assertIn(

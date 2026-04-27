@@ -9327,11 +9327,40 @@ def split_bundle_query_tail_state(sequence: list[str] | None, *, start_index: in
     }
 
 
+def split_bundle_query_first_later_query_state(
+    sequence: list[str] | None,
+    *,
+    start_index: int = 2,
+) -> dict[str, str]:
+    normalized_sequence = [str(value) for value in (sequence or []) if str(value)]
+    tail = normalized_sequence[start_index:]
+    if not tail:
+        return {
+            "state_id": "missing",
+            "state_label": "<none>",
+        }
+
+    first_later_query = tail[0]
+    return {
+        "state_id": f"query:{first_later_query}",
+        "state_label": first_later_query,
+    }
+
+
 def split_bundle_later_query_state(split: dict[str, Any]) -> dict[str, Any]:
     query_count_state = split_bundle_query_count_state(split.get("query_count"))
     request_tail_state = split_bundle_query_tail_state(query_document_signature_from_run(split))
     revealed_tail_state = split_bundle_query_tail_state(revealed_typed_query_from_run(split))
     typed_plan_tail_state = split_bundle_query_tail_state(typed_plan_signature_from_run(split))
+    request_first_later_query_state = split_bundle_query_first_later_query_state(
+        query_document_signature_from_run(split)
+    )
+    revealed_first_later_query_state = split_bundle_query_first_later_query_state(
+        revealed_typed_query_from_run(split)
+    )
+    typed_plan_first_later_query_state = split_bundle_query_first_later_query_state(
+        typed_plan_signature_from_run(split)
+    )
 
     return {
         "state_id": "|".join(
@@ -9354,6 +9383,9 @@ def split_bundle_later_query_state(split: dict[str, Any]) -> dict[str, Any]:
         "request_tail_state": request_tail_state,
         "revealed_tail_state": revealed_tail_state,
         "typed_plan_tail_state": typed_plan_tail_state,
+        "request_first_later_query_state": request_first_later_query_state,
+        "revealed_first_later_query_state": revealed_first_later_query_state,
+        "typed_plan_first_later_query_state": typed_plan_first_later_query_state,
     }
 
 
@@ -9602,6 +9634,17 @@ def render_later_query_fanout_scope_label(surfaces: list[str]) -> str:
     return " + ".join(surfaces)
 
 
+def later_query_branch_fanout_surfaces(state: dict[str, Any]) -> list[str]:
+    surfaces: list[str] = []
+    if state.get("request_first_later_query_fanout_present"):
+        surfaces.append("request")
+    if state.get("revealed_first_later_query_fanout_present"):
+        surfaces.append("revealed")
+    if state.get("typed_plan_first_later_query_fanout_present"):
+        surfaces.append("typed-plan")
+    return surfaces
+
+
 def summarize_split_bundle_query_two_order_family_fanout(
     reports: list[dict[str, Any]],
     query_two_alignment: dict[str, Any] | None = None,
@@ -9746,6 +9789,9 @@ def summarize_split_bundle_query_two_later_query_fanout(
                 "query_two_state_label": str(query_two_state.get("state_label") or "missing"),
                 "bundle_labels": [],
                 "query_count_states": [],
+                "request_first_later_query_states": [],
+                "revealed_first_later_query_states": [],
+                "typed_plan_first_later_query_states": [],
                 "request_tail_states": [],
                 "revealed_tail_states": [],
                 "typed_plan_tail_states": [],
@@ -9757,6 +9803,24 @@ def summarize_split_bundle_query_two_later_query_fanout(
         append_bundle_state(
             state["query_count_states"],
             later_query_state.get("query_count_state") or split_bundle_query_count_state(split.get("query_count")),
+            bundle_label,
+        )
+        append_bundle_state(
+            state["request_first_later_query_states"],
+            later_query_state.get("request_first_later_query_state")
+            or split_bundle_query_first_later_query_state(query_document_signature_from_run(split)),
+            bundle_label,
+        )
+        append_bundle_state(
+            state["revealed_first_later_query_states"],
+            later_query_state.get("revealed_first_later_query_state")
+            or split_bundle_query_first_later_query_state(revealed_typed_query_from_run(split)),
+            bundle_label,
+        )
+        append_bundle_state(
+            state["typed_plan_first_later_query_states"],
+            later_query_state.get("typed_plan_first_later_query_state")
+            or split_bundle_query_first_later_query_state(typed_plan_signature_from_run(split)),
             bundle_label,
         )
         append_bundle_state(
@@ -9778,9 +9842,24 @@ def summarize_split_bundle_query_two_later_query_fanout(
     states = [grouped_states[state_id] for state_id in ordered_state_ids]
     for state in states:
         state["query_count_fanout_present"] = len(state.get("query_count_states") or []) > 1
+        state["request_first_later_query_fanout_present"] = len(state.get("request_first_later_query_states") or []) > 1
+        state["revealed_first_later_query_fanout_present"] = len(state.get("revealed_first_later_query_states") or []) > 1
+        state["typed_plan_first_later_query_fanout_present"] = len(state.get("typed_plan_first_later_query_states") or []) > 1
         state["request_tail_fanout_present"] = len(state.get("request_tail_states") or []) > 1
         state["revealed_tail_fanout_present"] = len(state.get("revealed_tail_states") or []) > 1
         state["typed_plan_tail_fanout_present"] = len(state.get("typed_plan_tail_states") or []) > 1
+        state["later_query_branch_fanout_present"] = any(
+            state.get(key, False)
+            for key in [
+                "request_first_later_query_fanout_present",
+                "revealed_first_later_query_fanout_present",
+                "typed_plan_first_later_query_fanout_present",
+            ]
+        )
+        state["later_query_branch_fanout_surfaces"] = later_query_branch_fanout_surfaces(state)
+        state["later_query_branch_fanout_scope_label"] = render_later_query_fanout_scope_label(
+            state["later_query_branch_fanout_surfaces"]
+        )
         state["later_query_fanout_present"] = any(
             state.get(key, False)
             for key in [
@@ -9808,6 +9887,9 @@ def summarize_split_bundle_query_two_later_query_fanout(
 
     return {
         "states": states,
+        "shared_query_two_state_later_query_branch_fanout_present": any(
+            state.get("later_query_branch_fanout_present", False) for state in states
+        ),
         "shared_query_two_state_later_query_fanout_present": any(
             state.get("later_query_fanout_present", False) for state in states
         ),
@@ -11021,6 +11103,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "at least one internally aligned query-#2 state still fans out across later query-count or post-query-#2 query-tail families, so the surviving selector is not limited to choosing query #2 alone"
         )
+    if query_two_later_query_fanout.get("shared_query_two_state_later_query_branch_fanout_present"):
+        notes.append(
+            "at least one internally aligned query-#2 state already splits at the first post-query-#2 query across request/revealed/typed-plan later-query surfaces, so the active same-path seam is a later-query branch choice rather than only deeper tail drift"
+        )
     if query_two_later_query_fanout.get("shared_query_two_state_tail_only_later_query_fanout_present"):
         notes.append(
             "at least one internally aligned query-#2 state still keeps query-count fixed while post-query-#2 tails fan out, so that branch stays explainable as later-tail drift rather than a later query-count split"
@@ -11657,12 +11743,27 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         lines.append("query-#2/later-query fanout:")
         for state in query_two_later_query_fanout.get("states") or []:
             query_count_states = state.get("query_count_states") or []
+            request_first_later_query_states = state.get("request_first_later_query_states") or []
+            revealed_first_later_query_states = state.get("revealed_first_later_query_states") or []
+            typed_plan_first_later_query_states = state.get("typed_plan_first_later_query_states") or []
             request_tail_states = state.get("request_tail_states") or []
             revealed_tail_states = state.get("revealed_tail_states") or []
             typed_plan_tail_states = state.get("typed_plan_tail_states") or []
             rendered_query_count_states = "; ".join(
                 f"{query_count_state.get('state_label', '<none>')} [{', '.join(query_count_state.get('bundle_labels') or ['<none>'])}]"
                 for query_count_state in query_count_states
+            ) or "<none>"
+            rendered_request_first_later_query_states = "; ".join(
+                f"{query_state.get('state_label', '<none>')} [{', '.join(query_state.get('bundle_labels') or ['<none>'])}]"
+                for query_state in request_first_later_query_states
+            ) or "<none>"
+            rendered_revealed_first_later_query_states = "; ".join(
+                f"{query_state.get('state_label', '<none>')} [{', '.join(query_state.get('bundle_labels') or ['<none>'])}]"
+                for query_state in revealed_first_later_query_states
+            ) or "<none>"
+            rendered_typed_plan_first_later_query_states = "; ".join(
+                f"{query_state.get('state_label', '<none>')} [{', '.join(query_state.get('bundle_labels') or ['<none>'])}]"
+                for query_state in typed_plan_first_later_query_states
             ) or "<none>"
             rendered_request_tail_states = "; ".join(
                 f"{tail_state.get('state_label', '<none>')} [{', '.join(tail_state.get('bundle_labels') or ['<none>'])}]"
@@ -11676,9 +11777,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"{tail_state.get('state_label', '<none>')} [{', '.join(tail_state.get('bundle_labels') or ['<none>'])}]"
                 for tail_state in typed_plan_tail_states
             ) or "<none>"
-            lines.append(
-                f"- {state.get('query_two_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (later-query fanout: {state.get('later_query_fanout_scope_label', 'none')}) -> query-count: {rendered_query_count_states} | request-tail: {rendered_request_tail_states} | revealed-tail: {rendered_revealed_tail_states} | typed-plan-tail: {rendered_typed_plan_tail_states}"
+            line = (
+                f"- {state.get('query_two_state_label', '<none>')} [{', '.join(state.get('bundle_labels') or ['<none>'])}] (later-query fanout: {state.get('later_query_fanout_scope_label', 'none')}) -> query-count: {rendered_query_count_states}"
             )
+            if state.get("later_query_branch_fanout_present"):
+                line += (
+                    f" | first-later-query (branch fanout: {state.get('later_query_branch_fanout_scope_label', 'none')}): "
+                    f"request: {rendered_request_first_later_query_states} | "
+                    f"revealed: {rendered_revealed_first_later_query_states} | "
+                    f"typed-plan: {rendered_typed_plan_first_later_query_states}"
+                )
+            line += (
+                f" | request-tail: {rendered_request_tail_states} | revealed-tail: {rendered_revealed_tail_states} | typed-plan-tail: {rendered_typed_plan_tail_states}"
+            )
+            lines.append(line)
 
     query_two_later_query_order_family_fanout = summary.get("query_two_later_query_order_family_fanout") or {}
     if query_two_later_query_order_family_fanout:
