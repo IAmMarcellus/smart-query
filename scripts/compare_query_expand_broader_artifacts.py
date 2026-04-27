@@ -10979,6 +10979,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             input_compatibility.get("command_capture_incompatible_bundle_summaries") or []
         )
         selection_mode = str(input_compatibility.get("selection_mode") or "required-layout")
+        requested_selection_mode = str(
+            input_compatibility.get("requested_selection_mode") or selection_mode
+        )
         if selection_mode == "prefer-command-capture-compatible":
             line += (
                 f"; selected command-capture-compatible subset: "
@@ -10990,6 +10993,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 )
                 line += (
                     "; skipped command-capture-legacy compatible bundles: "
+                    f"{rendered_command_capture_incompatible}"
+                )
+        elif requested_selection_mode == "prefer-command-capture-compatible":
+            line += (
+                "; requested command-capture-compatible subset unavailable: "
+                f"{command_capture_compatible_bundle_count}/{compatible_bundle_count} compatible bundles matched; "
+                "kept all compatible bundles"
+            )
+            if command_capture_incompatible_bundle_summaries:
+                rendered_command_capture_incompatible = render_incompatible_split_bundle_command_capture_summaries(
+                    command_capture_incompatible_bundle_summaries
+                )
+                line += (
+                    "; command-capture-legacy compatible bundles kept in fallback set: "
                     f"{rendered_command_capture_incompatible}"
                 )
         elif command_capture_compatible_bundle_count or command_capture_incompatible_bundle_summaries:
@@ -11640,12 +11657,24 @@ def main() -> int:
     ]
 
     selected_split_bundle_dirs = compatible_split_bundle_dirs
+    requested_selection_mode = (
+        "prefer-command-capture-compatible"
+        if args.prefer_command_capture_compatible
+        else "required-layout"
+    )
     selection_mode = "required-layout"
-    if args.prefer_command_capture_compatible and command_capture_compatible_split_bundle_dirs:
-        selected_split_bundle_dirs = command_capture_compatible_split_bundle_dirs
-        selection_mode = "prefer-command-capture-compatible"
+    selection_fallback_reason = None
+    if args.prefer_command_capture_compatible:
+        if command_capture_compatible_split_bundle_dirs:
+            selected_split_bundle_dirs = command_capture_compatible_split_bundle_dirs
+            selection_mode = "prefer-command-capture-compatible"
+        else:
+            selection_fallback_reason = "no-command-capture-compatible-bundles"
 
+    input_split_bundle_compatibility["requested_selection_mode"] = requested_selection_mode
     input_split_bundle_compatibility["selection_mode"] = selection_mode
+    if selection_fallback_reason is not None:
+        input_split_bundle_compatibility["selection_fallback_reason"] = selection_fallback_reason
     input_split_bundle_compatibility["selected_bundle_count"] = len(selected_split_bundle_dirs)
     input_split_bundle_compatibility["selected_bundle_dirs"] = [
         str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs

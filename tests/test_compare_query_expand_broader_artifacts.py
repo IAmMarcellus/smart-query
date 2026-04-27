@@ -259,6 +259,49 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_summary_reports_command_capture_subset_fallback_when_requested_subset_is_unavailable(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "maintained_report_dir": "/tmp/maintained",
+                "bundle_labels": ["legacy-compatible-bundle-a", "legacy-compatible-bundle-b"],
+                "input_split_bundle_compatibility": {
+                    "compatible_bundle_count": 2,
+                    "provided_bundle_count": 2,
+                    "command_capture_compatible_bundle_count": 0,
+                    "requested_selection_mode": "prefer-command-capture-compatible",
+                    "selection_mode": "required-layout",
+                    "selection_fallback_reason": "no-command-capture-compatible-bundles",
+                    "command_capture_incompatible_bundle_summaries": [
+                        {
+                            "bundle_label": "legacy-compatible-bundle-a",
+                            "discovered_from": "/tmp/bundle-root",
+                            "missing_command_capture_paths": [
+                                "qmd/summary.json",
+                                "qmd-after-llm-cache-reset/summary.json",
+                            ],
+                        },
+                        {
+                            "bundle_label": "legacy-compatible-bundle-b",
+                            "discovered_from": "/tmp/bundle-root",
+                            "missing_command_capture_paths": [
+                                "qmd/summary.json",
+                                "qmd-after-llm-cache-reset/summary.json",
+                            ],
+                        },
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "requested command-capture-compatible subset unavailable: 0/2 compatible bundles matched; kept all compatible bundles",
+            rendered,
+        )
+        self.assertIn(
+            "command-capture-legacy compatible bundles kept in fallback set: legacy-compatible-bundle-a (from /tmp/bundle-root) missing qmd/summary.json, qmd-after-llm-cache-reset/summary.json; legacy-compatible-bundle-b (from /tmp/bundle-root) missing qmd/summary.json, qmd-after-llm-cache-reset/summary.json",
+            rendered,
+        )
+
     def test_main_prefers_command_capture_subset_for_multi_bundle_summary(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": [
@@ -308,6 +351,71 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
         self.assertEqual(
             rendered_summary["input_split_bundle_compatibility"]["selection_mode"],
             "prefer-command-capture-compatible",
+        )
+
+    def test_main_falls_back_to_all_compatible_bundles_when_requested_command_capture_subset_is_unavailable(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/tmp/legacy-compatible-bundle-a",
+                "/tmp/legacy-compatible-bundle-b",
+            ],
+            "command_capture_compatible_bundle_dirs": [],
+            "compatible_bundle_count": 2,
+            "provided_bundle_count": 2,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [
+                {
+                    "bundle_label": "legacy-compatible-bundle-a",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                },
+                {
+                    "bundle_label": "legacy-compatible-bundle-b",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                },
+            ],
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name}), \
+             mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports: {"bundle_labels": [report["bundle"] for report in reports]}), \
+             mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/tmp/root",
+                    "--prefer-command-capture-compatible",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        rendered_summary = render_summary.call_args.args[0]
+        self.assertEqual(
+            rendered_summary["bundle_labels"],
+            ["legacy-compatible-bundle-a", "legacy-compatible-bundle-b"],
+        )
+        self.assertEqual(
+            rendered_summary["input_split_bundle_compatibility"]["requested_selection_mode"],
+            "prefer-command-capture-compatible",
+        )
+        self.assertEqual(
+            rendered_summary["input_split_bundle_compatibility"]["selection_mode"],
+            "required-layout",
+        )
+        self.assertEqual(
+            rendered_summary["input_split_bundle_compatibility"]["selection_fallback_reason"],
+            "no-command-capture-compatible-bundles",
         )
 
     def test_main_errors_with_skipped_bundle_details_when_only_incompatible_inputs_found(self) -> None:
