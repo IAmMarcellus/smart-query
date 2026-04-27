@@ -5025,6 +5025,35 @@ def render_human_report(report: dict[str, Any]) -> str:
             return None
         return f"split={split_preview}; best-maintained[{run_label}]={maintained_preview}"
 
+    def format_exact_family_value_evidence(
+        *,
+        split_value: Any,
+        family_name: str,
+        exact_family_id: str | None,
+        exact_match_labels: list[str] | None,
+    ) -> str | None:
+        if not exact_family_id:
+            return None
+        family_entries = (maintained_family_summary.get(family_name) or {}).get("families") or []
+        family_entry = next(
+            (entry for entry in family_entries if entry.get("family_id") == exact_family_id),
+            None,
+        )
+        if family_entry is None:
+            return None
+        if isinstance(split_value, list):
+            split_preview = preview_sequence_value(split_value)
+        else:
+            split_preview = preview_text(split_value) if isinstance(split_value, str) else str(split_value or "<none>")
+        maintained_preview = str(family_entry.get("value_preview") or "<none>")
+        run_labels = ", ".join(exact_match_labels or []) or "<none>"
+        if split_preview == "<none>" and maintained_preview == "<none>":
+            return None
+        return (
+            f"split={split_preview}; "
+            f"maintained-family[{exact_family_id} | {run_labels}]={maintained_preview}"
+        )
+
     def query_best_match_for_position(
         *,
         best_matches: dict[str, Any],
@@ -5960,6 +5989,14 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"best replay-query match: {query_document_signature.get('run_label', '<none>')} ({query_document_signature.get('first_divergence', '<none>')})"
     )
+    replay_source_evidence = format_exact_family_value_evidence(
+        split_value=split.get("query_document_source"),
+        family_name="query_document_source",
+        exact_family_id=family.get("split_query_document_source_exact_family_id"),
+        exact_match_labels=family.get("split_query_document_source_exact_match_labels"),
+    )
+    if replay_source_evidence is not None:
+        lines.append(f"replay source evidence: {replay_source_evidence}")
     lines.append(
         f"best replay-query first-query match: {query_document_first_query.get('run_label', '<none>')} ({query_document_first_query.get('first_divergence', '<none>')})"
     )
@@ -6334,6 +6371,31 @@ def render_human_report(report: dict[str, Any]) -> str:
             )
     smart_query_replay_shared_prefix_length = int(split.get("replay_vs_smart_query_replay_shared_prefix_length") or 0)
     smart_query_replay_divergence = split.get("replay_vs_smart_query_replay_first_divergence")
+    if (
+        split.get("smart_query_replay_order")
+        and split.get("replay_order")
+        and smart_query_replay_divergence == "none"
+    ):
+        exact_smart_query_replay_non_closing_surfaces: list[str] = []
+        if split.get("order_vs_smart_query_first_divergence") not in (None, "none"):
+            exact_smart_query_replay_non_closing_surfaces.append("smart-query default still diverges")
+        if split_reset_order and first_divergence(split.get("smart_query_replay_order") or [], split_reset_order) not in (
+            None,
+            "none",
+        ):
+            exact_smart_query_replay_non_closing_surfaces.append("qmd-after-reset order still diverges")
+        if not family.get("split_order_matches_any_maintained_run"):
+            exact_smart_query_replay_non_closing_surfaces.append("maintained final order still diverges")
+        if not family.get("split_query_document_second_query_matches_any_maintained_run"):
+            exact_smart_query_replay_non_closing_surfaces.append("the maintained replay/query #2 seam is still open")
+        elif not family.get("split_query_document_signature_matches_any_maintained_run"):
+            exact_smart_query_replay_non_closing_surfaces.append("replay-query text is still its own family")
+        if exact_smart_query_replay_non_closing_surfaces:
+            lines.append(
+                "family note: the split bundle smart-query replay already exact-matches qmd replay, but "
+                + render_surface_list(exact_smart_query_replay_non_closing_surfaces)
+                + ", so even exact smart-query/qmd-replay overlap is also non-closing evidence on this comparison."
+            )
     if (
         split.get("smart_query_replay_order")
         and split.get("replay_order")
