@@ -7282,6 +7282,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertTrue(summary["shared_query_two_state_later_query_fanout_present"])
         self.assertFalse(summary["shared_query_two_state_later_query_branch_fanout_present"])
+        self.assertTrue(summary["shared_query_two_state_deeper_later_query_fanout_present"])
         self.assertFalse(summary["shared_query_two_state_tail_only_later_query_fanout_present"])
         self.assertEqual(len(summary["states"]), 2)
         self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
@@ -7292,6 +7293,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(summary["states"][0]["request_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["revealed_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
+        self.assertTrue(summary["states"][0]["deeper_later_query_fanout_present"])
         self.assertEqual(summary["states"][0]["later_query_branch_fanout_surfaces"], [])
         self.assertEqual(summary["states"][0]["later_query_branch_fanout_scope_label"], "none")
         self.assertEqual(
@@ -7339,6 +7341,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertTrue(summary["shared_query_two_state_later_query_fanout_present"])
         self.assertTrue(summary["shared_query_two_state_later_query_branch_fanout_present"])
+        self.assertFalse(summary["shared_query_two_state_deeper_later_query_fanout_present"])
         self.assertTrue(summary["shared_query_two_state_tail_only_later_query_fanout_present"])
         self.assertEqual(len(summary["states"]), 1)
         self.assertEqual(summary["states"][0]["bundle_labels"], ["split-a", "split-b"])
@@ -7349,6 +7352,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(summary["states"][0]["request_tail_fanout_present"])
         self.assertFalse(summary["states"][0]["revealed_tail_fanout_present"])
         self.assertTrue(summary["states"][0]["typed_plan_tail_fanout_present"])
+        self.assertFalse(summary["states"][0]["deeper_later_query_fanout_present"])
         self.assertEqual(
             summary["states"][0]["later_query_branch_fanout_surfaces"],
             ["request", "typed-plan"],
@@ -11548,11 +11552,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("query-#2/later-query fanout:", rendered)
         self.assertIn(
-            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (later-query fanout: query-count + request-tail + revealed-tail + typed-plan-tail) -> query-count: 4 [split-a]; 5 [split-b] | request-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b] | revealed-tail: vec: importance of retrieval and how it is used [split-a]; vec: importance of retrieval and how it is used | vec: retrieval in different contexts [split-b] | typed-plan-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b]",
+            "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance [split-a, split-b] (later-query fanout: query-count + request-tail + revealed-tail + typed-plan-tail) -> query-count: 4 [split-a]; 5 [split-b] | first-later-query (aligned): request: vec:importance+retrieval+used [split-a, split-b] | revealed: vec: importance of retrieval and how it is used [split-a, split-b] | typed-plan: vec:importance+retrieval+used [split-a, split-b] | request-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b] | revealed-tail: vec: importance of retrieval and how it is used [split-a]; vec: importance of retrieval and how it is used | vec: retrieval in different contexts [split-b] | typed-plan-tail: vec:importance+retrieval+used [split-a]; vec:importance+retrieval+used | vec:retrieval+contexts [split-b]",
             rendered,
         )
         self.assertIn(
             "selector note: at least one internally aligned query-#2 state still fans out across later query-count or post-query-#2 query-tail families, so the surviving selector is not limited to choosing query #2 alone",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one internally aligned query-#2 state still stays aligned at the first post-query-#2 query while later query-count or deeper post-query-#2 tails fan out, so that same-path seam is visible only deeper in later-query drift rather than as an immediate later-query branch choice",
             rendered,
         )
 

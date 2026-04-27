@@ -9873,6 +9873,10 @@ def summarize_split_bundle_query_two_later_query_fanout(
         state["later_query_fanout_scope_label"] = render_later_query_fanout_scope_label(
             state["later_query_fanout_surfaces"]
         )
+        state["deeper_later_query_fanout_present"] = (
+            state.get("later_query_fanout_present", False)
+            and not state.get("later_query_branch_fanout_present", False)
+        )
         state["tail_only_later_query_fanout_present"] = (
             not state.get("query_count_fanout_present", False)
             and any(
@@ -9892,6 +9896,9 @@ def summarize_split_bundle_query_two_later_query_fanout(
         ),
         "shared_query_two_state_later_query_fanout_present": any(
             state.get("later_query_fanout_present", False) for state in states
+        ),
+        "shared_query_two_state_deeper_later_query_fanout_present": any(
+            state.get("deeper_later_query_fanout_present", False) for state in states
         ),
         "shared_query_two_state_tail_only_later_query_fanout_present": any(
             state.get("tail_only_later_query_fanout_present", False) for state in states
@@ -11107,6 +11114,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         notes.append(
             "at least one internally aligned query-#2 state already splits at the first post-query-#2 query across request/revealed/typed-plan later-query surfaces, so the active same-path seam is a later-query branch choice rather than only deeper tail drift"
         )
+    if query_two_later_query_fanout.get("shared_query_two_state_deeper_later_query_fanout_present"):
+        notes.append(
+            "at least one internally aligned query-#2 state still stays aligned at the first post-query-#2 query while later query-count or deeper post-query-#2 tails fan out, so that same-path seam is visible only deeper in later-query drift rather than as an immediate later-query branch choice"
+        )
     if query_two_later_query_fanout.get("shared_query_two_state_tail_only_later_query_fanout_present"):
         notes.append(
             "at least one internally aligned query-#2 state still keeps query-count fixed while post-query-#2 tails fan out, so that branch stays explainable as later-tail drift rather than a later query-count split"
@@ -11784,6 +11795,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 line += (
                     f" | first-later-query (branch fanout: {state.get('later_query_branch_fanout_scope_label', 'none')}): "
                     f"request: {rendered_request_first_later_query_states} | "
+                    f"revealed: {rendered_revealed_first_later_query_states} | "
+                    f"typed-plan: {rendered_typed_plan_first_later_query_states}"
+                )
+            elif state.get("deeper_later_query_fanout_present"):
+                line += (
+                    f" | first-later-query (aligned): request: {rendered_request_first_later_query_states} | "
                     f"revealed: {rendered_revealed_first_later_query_states} | "
                     f"typed-plan: {rendered_typed_plan_first_later_query_states}"
                 )
