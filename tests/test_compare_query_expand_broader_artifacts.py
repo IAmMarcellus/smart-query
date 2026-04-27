@@ -3083,6 +3083,109 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_human_report_reports_maintained_only_residual_when_reset_snaps_back_to_split_default(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                "order_vs_smart_query_first_divergence": "none",
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "replay_vs_smart_query_replay_first_divergence": "none",
+                "replay_vs_smart_query_replay_shared_prefix_length": 4,
+                "query_count": 4,
+                "expansion_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "query_document_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "#1: epsilon.md != beta.md"},
+                "query_document_signature": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                    "maintained_value_preview": "vec: definition of retrieval and its significance",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                    "typed_plan_rows": [],
+                },
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_query_document_signature_matches_any_maintained_run": False,
+                "split_query_document_second_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "query_document_signature": {"families": []},
+                "query_document_second_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch.",
+            rendered,
+        )
+
     def test_render_human_report_keeps_exact_smart_query_replay_overlap_note_when_qmd_default_still_differs(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",
@@ -9900,6 +10003,104 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one exact smart-query/default-order alignment state already contains one bundle where qmd default, qmd replay, and raw cache-reset order all exact-match smart-query default order, but no bundle in that same green row exact-matches maintained qmd order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally triple-aligned bundle is still non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_triple_aligned_green_bundle_with_maintained_reset_drift(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-triple",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-sibling",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+        for report in reports:
+            report["cache_reset"]["best_matches"]["reset_order"] = {
+                "run_label": "run-1",
+                "first_divergence": "#1: beta.md != zeta.md",
+                "split_value_preview": "zeta.md, epsilon.md, beta.md",
+            }
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_exact_match_query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_without_exact_maintained_reset_order_state_present"
+            ]
+        )
+        self.assertIn(
+            "maintained cache-reset order: best run-1 (#1: beta.md != zeta.md) :: zeta.md, epsilon.md, beta.md [split-green-triple, split-green-sibling]",
+            rendered,
+        )
+        self.assertIn(
+            "still lacks exact maintained cache-reset-order overlap across query-#2 fanout",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one exact smart-query/default-order alignment state already contains one bundle where qmd default, qmd replay, and raw cache-reset order all exact-match smart-query default order, but no bundle in that same green row exact-matches maintained cache-reset order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally triple-aligned bundle still leaves maintained reset-family drift visible beneath the maintained default query-#2 seam",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_green_dual_align_row_and_separate_reset_snapback_failure(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-dual-reset",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: alpha.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="split-reset-snapback-failure",
+                default_order=["zeta.md", "beta.md", "epsilon.md"],
+                replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: alpha.md != zeta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_and_separate_non_exact_reset_snapback_present"
+            ]
+        )
+        self.assertIn(
+            "qmd-after-reset still snaps back to smart-query default on this diverging row",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: the checked smart-query/default-order evidence now also contains a sharper same-family split: at least one locally dual-aligned row already exact-matches smart-query/qmd default order, exact-matches smart-query/qmd replay, and still sends qmd-after-reset back to that same smart-query/default row, while a separate non-exact row still sends qmd-after-reset back there even though qmd default no longer exact-matches smart-query default and qmd replay no longer exact-matches smart-query replay, so that greener local row is still non-closing evidence for qmd default/replay/reset branch fanout rather than a stable smart-query closure",
             rendered,
         )
 
