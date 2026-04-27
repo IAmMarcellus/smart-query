@@ -427,10 +427,10 @@
 ## Next command
 `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`
 
-Then compare the fresh split bundle back against maintained bundle `target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/`, this time explicitly checking whether the new replay-near-match note repeats on a fresh row before any runtime retarget, starting with:
+Then compare the fresh split bundle back against maintained bundle `target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/`, this time explicitly checking whether the newest locally dual-aligned default+replay green row repeats on a fresh row before any runtime retarget, starting with:
 - `python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 <fresh-split-default-bundle> --write-json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964/compare-vs-split-live-followup.json`
-- inspect `split smart-query replay order`, `split qmd-replay vs smart-query-replay divergence`, `split qmd-replay vs smart-query-replay shared prefix length`, and the rendered replay-near-match family note on that refreshed pair report
-- if the replay-near-match shape repeats, compare it against `compare-vs-split-20260427T0845Z-live-rerun-smart-query-replay-near-match.json` before widening scope; if it changes materially, rerun `./scripts/probe_query_expand_broader_order.sh 1` or `2` to refresh the maintained baseline before another runtime retarget
+- inspect `split smart-query order`, `split smart-query replay order`, `split qmd-replay vs smart-query-replay divergence`, the new default+replay lockstep family note, and the smart-query/default-order selector annotations on that refreshed pair report
+- if the same locally dual-aligned row repeats, treat it as stronger non-closing evidence that the residual seam has moved upstream into maintained/query-`#2` family selection plus qmd-after-reset fanout; if it changes materially, rerun `./scripts/probe_query_expand_broader_order.sh 1` or `2` to refresh the maintained baseline before another runtime retarget
 
 ## Open questions
 - Which still-hidden producer input flips maintained-versus-split default query `#2` from maintained `...significance` to split `...importance` even when final default order, `query_document_source`, and first-query surfaces exact-match again?

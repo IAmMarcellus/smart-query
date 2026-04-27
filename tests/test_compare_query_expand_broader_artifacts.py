@@ -2978,6 +2978,107 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_human_report_keeps_exact_local_default_and_replay_lockstep_note_when_reset_and_maintained_still_differ(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                "order_vs_smart_query_first_divergence": "none",
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "replay_vs_smart_query_replay_first_divergence": "none",
+                "replay_vs_smart_query_replay_shared_prefix_length": 4,
+                "query_count": 4,
+                "expansion_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "query_document_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "#1: epsilon.md != beta.md"},
+                "query_document_signature": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                    "maintained_value_preview": "vec: definition of retrieval and its significance",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["alpha.md", "epsilon.md", "beta.md", "zeta.md"],
+                    "typed_plan_rows": [],
+                },
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {},
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": False,
+                "split_query_document_signature_matches_any_maintained_run": False,
+                "split_query_document_second_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "query_document_signature": {"families": []},
+                "query_document_second_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "family note: the split bundle qmd default already exact-matches smart-query default and qmd replay already exact-matches smart-query replay on this checked row, but qmd-after-reset order still diverges, maintained final order still diverges, and the maintained replay/query #2 seam is still open, so even that local default/replay lockstep is non-closing evidence on this comparison.",
+            rendered,
+        )
+
     def test_render_human_report_keeps_exact_smart_query_replay_overlap_note_when_qmd_default_still_differs(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",
@@ -5885,6 +5986,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         bundle_label: str,
         default_order: list[str],
         replay_order: list[str] | None = None,
+        smart_query_replay_order: list[str] | None = None,
         reset_order: list[str] | None = None,
         query_count: int | None = None,
         request_tail: list[str] | None = None,
@@ -5907,6 +6009,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "order": default_order,
                 "smart_query_order": smart_query_order or default_order,
                 "replay_order": replay_order or default_order,
+                "smart_query_replay_order": smart_query_replay_order or replay_order or default_order,
                 "query_count": query_count if query_count is not None else 2 + len(request_tail or []),
                 "query_document_source": "qmd-state-typed-plan",
                 "query_document_signature": [
@@ -9793,6 +9896,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "selector note: at least one exact smart-query/default-order alignment state already contains one bundle where qmd default, qmd replay, and raw cache-reset order all exact-match smart-query default order, but no bundle in that same green row exact-matches maintained qmd order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally triple-aligned bundle is still non-closing evidence for the maintained default query-#2 seam",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_locally_dual_aligned_default_and_replay_bundle_as_non_closing(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-dual",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["alpha.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+            self._report(
+                bundle_label="split-green-dual-sibling",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["gamma.md", "epsilon.md", "beta.md"],
+                smart_query_replay_order=["delta.md", "epsilon.md", "beta.md"],
+                reset_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(
+            summary["smart_query_default_alignment"][
+                "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_exact_smart_query_replay_alignment_present"
+            ]
+        )
+        self.assertIn(
+            "contains locally dual-aligned smart-query/qmd-default + smart-query-replay/qmd-replay bundle",
+            rendered,
+        )
+        self.assertIn(
+            "selector note: at least one exact smart-query/default-order alignment state already contains one bundle where smart-query default exact-matches qmd default and smart-query replay exact-matches qmd replay, but no bundle in that same green row exact-matches maintained qmd order and sibling bundles there still fan out across internally aligned query-#2 branches, so even that locally dual-aligned default/replay bundle is still non-closing evidence for the maintained default query-#2 seam",
             rendered,
         )
 
