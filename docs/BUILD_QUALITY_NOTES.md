@@ -1,5 +1,9 @@
 # Build Quality Notes
 
+- Fresh 2026-04-27 20:12 UTC testing/review follow-through tightened one quality lesson on the active broader-`expand:` seam: a passing ignored live qmd guard is still only one checked row, not broader parity closure.
+- The fresh row is real and useful — bundle `1777320536233626824-2212575` locally closes smart-query/qmd default and smart-query/qmd replay together — but the maintained compare still reopens at query `#2` (`...importance...` on the split versus `...significance...` on maintained) and at reset order, so quality on this seam still means reading the maintained family before claiming victory.
+- The harness-quality rule stays explicit after this greener rerun too: `--require-command-capture-compatible` now yields `161` selected bundles out of `186` provided and still `stable_surfaces=[]`, so command-capture compatibility remains an input-validity filter rather than a closure signal.
+
 - Fresh 2026-04-27 18:22 UTC async follow-through tightened one quality lesson on the active broader-`expand:` seam: when live local-`qmd` bundles are still arriving asynchronously, treat any “latest row” summary as provisional until the late completions are folded into the checked family.
 - The two newly folded async bundles prove why: one branch puts qmd default on `epsilon.md, beta.md, alpha.md, zeta.md, delta.md, gamma.md`, another keeps qmd default/replay on `zeta.md, epsilon.md, beta.md, alpha.md, delta.md, gamma.md`, and smart-query replay still truncates against both. Quality on this seam therefore means tracking the checked family honestly, not optimizing for whichever single rerun finished first.
 - The harness-quality rule stays unchanged after the async fold-in: required command-capture compatibility is still only an input-validity filter, not a closure signal, because the refreshed family remains `183` provided / `164` compatible / `158` selected with `stable_surfaces=[]` and nine varying tracked surfaces.
