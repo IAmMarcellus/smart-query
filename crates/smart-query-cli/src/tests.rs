@@ -4215,6 +4215,25 @@ fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_im
 }
 
 #[test]
+fn query_typed_replay_with_trailing_close_think_suffix_matches_suffixless_results() {
+    let repo = setup_broader_query_shaped_repo();
+    let suffixless = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nlex: importance of effective retrieval\nvec: definition of retrieval in data processing\nvec: importance of effective retrieval for research projects\nhyde: The topic of expand: retrieval covers debates surrounding the ethical implications of data retrieval practices. Proper implementation follows established patterns and best practices.",
+        None,
+        false,
+    );
+    let with_suffix = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nlex: importance of effective retrieval\nvec: definition of retrieval in data processing\nvec: importance of effective retrieval for research projects\nhyde: The topic of expand: retrieval covers debates surrounding the ethical implications of data retrieval practices. Proper implementation follows established patterns and best practices.</think>",
+        None,
+        false,
+    );
+
+    assert_eq!(with_suffix, suffixless);
+}
+
+#[test]
 fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_query_family_prefers_retrieval_topic_tail()
  {
     let repo = setup_broader_query_shaped_repo();

@@ -118,17 +118,18 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
 
     if lines.len() == 1 {
         if let Some(expanded) = strip_query_prefix(lines[0], "expand:") {
+            let expanded = sanitize_query_text(expanded);
             if expanded.is_empty() {
                 return Err(SmartQueryError::InvalidQueryDocument {
                     message: "expand: query must include text.".to_owned(),
                 });
             }
             return Ok(QueryRoutingPlan {
-                display_query: expanded.to_owned(),
+                display_query: expanded.clone(),
                 intent_query: None,
-                lexical_query: Some(expanded.to_owned()),
-                vector_query: Some(expanded.to_owned()),
-                vector_queries: expand_vector_query_variants(expanded),
+                lexical_query: Some(expanded.clone()),
+                vector_query: Some(expanded.clone()),
+                vector_queries: expand_vector_query_variants(&expanded),
                 mixed_vector_kinds: false,
                 normalize_secondary_vector_hits_to_document_start: true,
                 primary_vector_is_hyde: false,
@@ -188,6 +189,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
         let line_number = index + 1;
 
         if let Some(intent) = strip_query_prefix(line, "intent:") {
+            let intent = sanitize_query_text(intent);
             if saw_intent {
                 return Err(SmartQueryError::InvalidQueryDocument {
                     message: format!(
@@ -200,7 +202,7 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                     message: format!("Line {line_number}: intent: must include text."),
                 });
             }
-            if !has_balanced_double_quotes(intent) {
+            if !has_balanced_double_quotes(&intent) {
                 return Err(SmartQueryError::InvalidQueryDocument {
                     message: format!(
                         "Line {line_number} (intent): Query text has an unmatched double quote (\"). Add the closing quote or remove it."
@@ -208,23 +210,24 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
                 });
             }
             saw_intent = true;
-            intent_query = Some(intent.to_owned());
+            intent_query = Some(intent);
             continue;
         }
 
-        let Some((kind, text)) = parse_typed_query_line(line) else {
+        let Some((kind, raw_text)) = parse_typed_query_line(line) else {
             return Err(SmartQueryError::InvalidQueryDocument {
                 message: format!(
                     "Line {line_number} is missing a lex:/vec:/hyde:/intent: prefix. Each line in a query document must start with one."
                 ),
             });
         };
+        let text = sanitize_query_text(raw_text);
         if text.is_empty() {
             return Err(SmartQueryError::InvalidQueryDocument {
                 message: format!("Line {line_number} ({}:) must include text.", kind.as_str()),
             });
         }
-        if !has_balanced_double_quotes(text) {
+        if !has_balanced_double_quotes(&text) {
             return Err(SmartQueryError::InvalidQueryDocument {
                 message: format!(
                     "Line {line_number} ({}): Query text has an unmatched double quote (\"). Add the closing quote or remove it.",
@@ -233,18 +236,18 @@ pub fn plan_query_routing(query: &str) -> Result<QueryRoutingPlan> {
             });
         }
         saw_typed = true;
-        display_terms.push(text.to_owned());
+        display_terms.push(text.clone());
         match kind {
-            TypedQueryKind::Lex => lexical_terms.push(text.to_owned()),
+            TypedQueryKind::Lex => lexical_terms.push(text),
             TypedQueryKind::Vec => {
                 first_vector_kind.get_or_insert(TypedQueryKind::Vec);
                 saw_vec = true;
-                vector_terms.push(text.to_owned());
+                vector_terms.push(text);
             }
             TypedQueryKind::Hyde => {
                 first_vector_kind.get_or_insert(TypedQueryKind::Hyde);
                 saw_hyde = true;
-                vector_terms.push(text.to_owned());
+                vector_terms.push(text);
             }
         }
     }
@@ -438,6 +441,16 @@ fn parse_typed_query_line(line: &str) -> Option<(TypedQueryKind, &str)> {
         return Some((TypedQueryKind::Vec, text));
     }
     strip_query_prefix(line, "hyde:").map(|text| (TypedQueryKind::Hyde, text))
+}
+
+fn sanitize_query_text(text: &str) -> String {
+    let mut sanitized = text.trim().to_owned();
+
+    while let Some(stripped) = sanitized.trim_end().strip_suffix("</think>") {
+        sanitized = stripped.trim_end().to_owned();
+    }
+
+    sanitized
 }
 
 fn has_balanced_double_quotes(text: &str) -> bool {
@@ -702,6 +715,34 @@ mod tests {
                 normalize_secondary_vector_hits_to_document_start: false,
                 primary_vector_is_hyde: true,
                 hyde_primary_then_vec_mixed: true,
+                is_expand_query: false,
+                is_structured: true,
+            }
+        );
+    }
+
+    #[test]
+    fn typed_query_documents_strip_trailing_close_think_suffixes() {
+        let plan = plan_query_routing(
+            "lex: definition of retrieval\nvec: retrieval in data processing\nhyde: retrieval best practices.</think>"
+        )
+        .unwrap();
+
+        assert_eq!(
+            plan,
+            QueryRoutingPlan {
+                display_query: "definition of retrieval retrieval in data processing retrieval best practices.".to_owned(),
+                intent_query: None,
+                lexical_query: Some("definition of retrieval".to_owned()),
+                vector_query: Some("retrieval in data processing\nretrieval best practices.".to_owned()),
+                vector_queries: vec![
+                    "retrieval in data processing".to_owned(),
+                    "retrieval best practices.".to_owned()
+                ],
+                mixed_vector_kinds: true,
+                normalize_secondary_vector_hits_to_document_start: true,
+                primary_vector_is_hyde: false,
+                hyde_primary_then_vec_mixed: false,
                 is_expand_query: false,
                 is_structured: true,
             }
