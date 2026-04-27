@@ -347,11 +347,17 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                 "stable_surfaces": [],
                 "varying_surfaces": ["default order", "request query #2"],
                 "varying_surface_summaries": [
-                    {"surface_key": "default_order", "label": "default order", "state_count": 3},
+                    {
+                        "surface_key": "default_order",
+                        "label": "default order",
+                        "state_count": 3,
+                        "bundle_fanout_counts": [4, 3, 2],
+                    },
                     {
                         "surface_key": "query_document_second_query",
                         "label": "request query #2",
                         "state_count": 2,
+                        "bundle_fanout_counts": [5, 4],
                     },
                 ],
             }
@@ -359,7 +365,7 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
 
         self.assertIn("stable surfaces (0/9): <none>", rendered)
         self.assertIn(
-            "varying surfaces (9/9): default order (3 states), request query #2 (2 states)",
+            "varying surfaces (9/9): default order (3 states; bundle fanout 4/3/2), request query #2 (2 states; bundle fanout 5/4)",
             rendered,
         )
 
@@ -7808,31 +7814,64 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             summary["stable_surface_summaries"],
             [
-                {"surface_key": "replay_order", "label": "qmd replay order", "state_count": 1},
-                {"surface_key": "query_document_source", "label": "query-document source", "state_count": 1},
-                {"surface_key": "reset_order", "label": "cache-reset order", "state_count": 1},
+                {
+                    "surface_key": "replay_order",
+                    "label": "qmd replay order",
+                    "state_count": 1,
+                    "bundle_fanout_counts": [2],
+                },
+                {
+                    "surface_key": "query_document_source",
+                    "label": "query-document source",
+                    "state_count": 1,
+                    "bundle_fanout_counts": [2],
+                },
+                {
+                    "surface_key": "reset_order",
+                    "label": "cache-reset order",
+                    "state_count": 1,
+                    "bundle_fanout_counts": [2],
+                },
                 {
                     "surface_key": "reset_typed_plan_second_non_hyde_query",
                     "label": "cache-reset typed-plan query #2",
                     "state_count": 1,
+                    "bundle_fanout_counts": [2],
                 },
             ],
         )
         self.assertEqual(
             summary["varying_surface_summaries"],
             [
-                {"surface_key": "default_order", "label": "default order", "state_count": 2},
+                {
+                    "surface_key": "default_order",
+                    "label": "default order",
+                    "state_count": 2,
+                    "bundle_fanout_counts": [1, 1],
+                },
                 {
                     "surface_key": "smart_query_default_alignment",
                     "label": "smart-query/default-order alignment",
                     "state_count": 2,
+                    "bundle_fanout_counts": [1, 1],
                 },
-                {"surface_key": "query_document_second_query", "label": "request query #2", "state_count": 2},
-                {"surface_key": "revealed_second_typed_query", "label": "revealed query #2", "state_count": 2},
+                {
+                    "surface_key": "query_document_second_query",
+                    "label": "request query #2",
+                    "state_count": 2,
+                    "bundle_fanout_counts": [1, 1],
+                },
+                {
+                    "surface_key": "revealed_second_typed_query",
+                    "label": "revealed query #2",
+                    "state_count": 2,
+                    "bundle_fanout_counts": [1, 1],
+                },
                 {
                     "surface_key": "typed_plan_second_non_hyde_query",
                     "label": "typed-plan query #2",
                     "state_count": 2,
+                    "bundle_fanout_counts": [1, 1],
                 },
             ],
         )
@@ -7855,7 +7894,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "varying surfaces (5/9): default order (2 states), smart-query/default-order alignment (2 states), request query #2 (2 states), revealed query #2 (2 states), typed-plan query #2 (2 states)",
+            "varying surfaces (5/9): default order (2 states; bundle fanout 1/1), smart-query/default-order alignment (2 states; bundle fanout 1/1), request query #2 (2 states; bundle fanout 1/1), revealed query #2 (2 states; bundle fanout 1/1), typed-plan query #2 (2 states; bundle fanout 1/1)",
             rendered,
         )
 

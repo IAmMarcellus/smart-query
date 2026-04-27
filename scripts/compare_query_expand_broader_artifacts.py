@@ -6677,6 +6677,7 @@ def summarize_split_bundle_surface_reports(
         "label": label,
         "states": states,
         "state_count": len(states),
+        "bundle_fanout_counts": [len(state.get("bundle_labels") or []) for state in states],
         "all_bundles_same_state": len(states) == 1,
     }
 
@@ -6690,7 +6691,16 @@ def render_surface_state_count_summaries(
         label = str(summary.get("label") or "<none>")
         state_count = int(summary.get("state_count") or len(summary.get("states") or []))
         state_label = "state" if state_count == 1 else "states"
-        rendered_parts.append(f"{label} ({state_count} {state_label})")
+        bundle_fanout_counts = [
+            int(count)
+            for count in (summary.get("bundle_fanout_counts") or [])
+            if isinstance(count, int) or (isinstance(count, str) and count.strip())
+        ]
+        rendered = f"{label} ({state_count} {state_label}"
+        if state_count > 1 and bundle_fanout_counts:
+            rendered += f"; bundle fanout {'/'.join(str(count) for count in bundle_fanout_counts)}"
+        rendered += ")"
+        rendered_parts.append(rendered)
     if rendered_parts:
         return ", ".join(rendered_parts)
     labels = fallback_labels or []
@@ -10253,6 +10263,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "surface_key": str(summary.get("surface_key") or "missing"),
             "label": str(summary.get("label") or "<none>"),
             "state_count": int(summary.get("state_count") or len(summary.get("states") or [])),
+            "bundle_fanout_counts": [int(count) for count in (summary.get("bundle_fanout_counts") or [])],
         }
         for summary in surface_summaries
         if summary.get("all_bundles_same_state")
@@ -10262,6 +10273,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "surface_key": str(summary.get("surface_key") or "missing"),
             "label": str(summary.get("label") or "<none>"),
             "state_count": int(summary.get("state_count") or len(summary.get("states") or [])),
+            "bundle_fanout_counts": [int(count) for count in (summary.get("bundle_fanout_counts") or [])],
         }
         for summary in surface_summaries
         if not summary.get("all_bundles_same_state")
