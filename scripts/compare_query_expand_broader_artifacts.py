@@ -10982,7 +10982,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         requested_selection_mode = str(
             input_compatibility.get("requested_selection_mode") or selection_mode
         )
-        if selection_mode == "prefer-command-capture-compatible":
+        if selection_mode == "require-command-capture-compatible":
+            line += (
+                f"; required command-capture-compatible subset: "
+                f"{command_capture_compatible_bundle_count}/{compatible_bundle_count} compatible bundles matched"
+            )
+            if command_capture_incompatible_bundle_summaries:
+                rendered_command_capture_incompatible = render_incompatible_split_bundle_command_capture_summaries(
+                    command_capture_incompatible_bundle_summaries
+                )
+                line += (
+                    "; skipped command-capture-legacy compatible bundles: "
+                    f"{rendered_command_capture_incompatible}"
+                )
+        elif selection_mode == "prefer-command-capture-compatible":
             line += (
                 f"; selected command-capture-compatible subset: "
                 f"{command_capture_compatible_bundle_count}/{compatible_bundle_count} compatible bundles"
@@ -11636,11 +11649,20 @@ def main() -> int:
     parser.add_argument("split_bundle_dirs", nargs="+", type=pathlib.Path)
     parser.add_argument("--json", action="store_true", dest="json_output", help="emit JSON instead of the human summary")
     parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
-    parser.add_argument(
+    command_capture_group = parser.add_mutually_exclusive_group()
+    command_capture_group.add_argument(
         "--prefer-command-capture-compatible",
         action="store_true",
         help=(
             "for multi-bundle family summaries, prefer the compatible subset that also carries "
+            "qmd/summary.json and qmd-after-llm-cache-reset/summary.json command-capture artifacts"
+        ),
+    )
+    command_capture_group.add_argument(
+        "--require-command-capture-compatible",
+        action="store_true",
+        help=(
+            "for multi-bundle family summaries, require at least one compatible bundle that also carries "
             "qmd/summary.json and qmd-after-llm-cache-reset/summary.json command-capture artifacts"
         ),
     )
@@ -11657,14 +11679,40 @@ def main() -> int:
     ]
 
     selected_split_bundle_dirs = compatible_split_bundle_dirs
-    requested_selection_mode = (
-        "prefer-command-capture-compatible"
-        if args.prefer_command_capture_compatible
-        else "required-layout"
-    )
+    requested_selection_mode = "required-layout"
+    if args.require_command_capture_compatible:
+        requested_selection_mode = "require-command-capture-compatible"
+    elif args.prefer_command_capture_compatible:
+        requested_selection_mode = "prefer-command-capture-compatible"
+
     selection_mode = "required-layout"
     selection_fallback_reason = None
-    if args.prefer_command_capture_compatible:
+    if args.require_command_capture_compatible:
+        if command_capture_compatible_split_bundle_dirs:
+            selected_split_bundle_dirs = command_capture_compatible_split_bundle_dirs
+            selection_mode = "require-command-capture-compatible"
+        else:
+            missing_command_capture = ", ".join(
+                input_split_bundle_compatibility.get("required_command_capture_paths") or []
+            )
+            compatible_bundle_count = int(input_split_bundle_compatibility.get("compatible_bundle_count") or 0)
+            command_capture_incompatible_bundle_summaries = (
+                input_split_bundle_compatibility.get("command_capture_incompatible_bundle_summaries") or []
+            )
+            incompatible_details = render_incompatible_split_bundle_command_capture_summaries(
+                command_capture_incompatible_bundle_summaries
+            )
+            suffix = (
+                f"; compatible bundles missing command-capture artifacts: {incompatible_details}"
+                if incompatible_details
+                else ""
+            )
+            parser.error(
+                "requested command-capture-compatible bundle subset, but none of the "
+                f"{compatible_bundle_count} layout-compatible bundles carried the required command-capture artifacts: "
+                f"{missing_command_capture}{suffix}"
+            )
+    elif args.prefer_command_capture_compatible:
         if command_capture_compatible_split_bundle_dirs:
             selected_split_bundle_dirs = command_capture_compatible_split_bundle_dirs
             selection_mode = "prefer-command-capture-compatible"
