@@ -731,10 +731,14 @@ mod tests {
         assert_eq!(
             plan,
             QueryRoutingPlan {
-                display_query: "definition of retrieval retrieval in data processing retrieval best practices.".to_owned(),
+                display_query:
+                    "definition of retrieval retrieval in data processing retrieval best practices."
+                        .to_owned(),
                 intent_query: None,
                 lexical_query: Some("definition of retrieval".to_owned()),
-                vector_query: Some("retrieval in data processing\nretrieval best practices.".to_owned()),
+                vector_query: Some(
+                    "retrieval in data processing\nretrieval best practices.".to_owned()
+                ),
                 vector_queries: vec![
                     "retrieval in data processing".to_owned(),
                     "retrieval best practices.".to_owned()

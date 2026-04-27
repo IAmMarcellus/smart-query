@@ -798,6 +798,7 @@ fn normalize_routed_vector_hits_to_document_start(
             Ok(RoutedVectorHit {
                 hit: normalize_vector_hit_to_document_start(hit.hit, &documents_by_path)?,
                 saw_primary: hit.saw_primary,
+                saw_secondary: hit.saw_secondary,
                 structured_query_quality: hit.structured_query_quality,
             })
         })
@@ -815,6 +816,7 @@ fn normalize_primary_routed_vector_hits_to_document_start(
                 RoutedVectorHit {
                     hit: normalize_vector_hit_to_document_start(hit.hit, &documents_by_path)?,
                     saw_primary: hit.saw_primary,
+                    saw_secondary: hit.saw_secondary,
                     structured_query_quality: hit.structured_query_quality,
                 }
             } else {
@@ -877,6 +879,7 @@ fn merge_vector_variant_hits(
                         primary_raw_score: 0.0,
                         appearances: 0,
                         saw_primary: is_primary,
+                        saw_secondary: !is_primary,
                     });
 
             let replace_hit = if is_primary {
@@ -891,6 +894,8 @@ fn merge_vector_variant_hits(
                 entry.saw_primary = true;
                 entry.primary_rank_score = entry.primary_rank_score.max(rank_score);
                 entry.primary_raw_score = entry.primary_raw_score.max(hit.score);
+            } else {
+                entry.saw_secondary = true;
             }
             if replace_hit {
                 entry.best_raw_score = hit.score;
@@ -931,6 +936,7 @@ fn merge_vector_variant_hits(
         .into_iter()
         .map(|candidate| RoutedVectorHit {
             saw_primary: candidate.primary_rank_score > 0.0,
+            saw_secondary: candidate.total_rank_score > candidate.primary_rank_score,
             hit: candidate.hit,
             structured_query_quality: None,
         })
@@ -1016,6 +1022,7 @@ struct VectorVariantMergedHit {
     primary_raw_score: f32,
     appearances: usize,
     saw_primary: bool,
+    saw_secondary: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1060,6 +1067,7 @@ const INTENT_STRUCTURED_SINGLE_TERM_LEXICAL_TOP_RANK_SCORES: [f32; 6] =
 struct RoutedVectorHit {
     hit: RawHit,
     saw_primary: bool,
+    saw_secondary: bool,
     structured_query_quality: Option<f32>,
 }
 
@@ -1076,6 +1084,7 @@ fn merge_query_hits(
             .map(|hit| RoutedVectorHit {
                 hit,
                 saw_primary: false,
+                saw_secondary: true,
                 structured_query_quality: None,
             })
             .collect(),
@@ -1827,7 +1836,9 @@ fn rerank_structured_primary_multi_term_vector_hits(
             .any(|hit| structured_multi_term_query_quality(&hit.hit.snippet, query) > 0.0)
     {
         hits.retain(|hit| {
-            !hit.saw_primary || structured_multi_term_query_quality(&hit.hit.snippet, query) > 0.0
+            !hit.saw_primary
+                || hit.saw_secondary
+                || structured_multi_term_query_quality(&hit.hit.snippet, query) > 0.0
         });
     }
 

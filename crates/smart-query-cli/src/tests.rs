@@ -42,8 +42,8 @@ use super::status::{
 };
 use super::{QueryArgs, SearchArgs};
 use super::{
-    SearchHitOutput, expand_expand_vector_query_variants, expand_lexical_query_variants,
-    compare_raw_hits_by_routing_score, merge_query_hits, ordered_missing_multi_get_targets,
+    SearchHitOutput, compare_raw_hits_by_routing_score, expand_expand_vector_query_variants,
+    expand_lexical_query_variants, merge_query_hits, ordered_missing_multi_get_targets,
     render_search_mode_from, render_vsearch_from, rerank_expand_single_term_hits,
     rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
@@ -4215,6 +4215,52 @@ fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_im
 }
 
 #[test]
+fn query_typed_multi_term_vec_variants_keep_secondary_stronger_tail_hit() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "vec: definition of retrieval in data processing\nvec: importance of effective retrieval for research projects",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+        ]
+    );
+}
+
+#[test]
+fn query_typed_replay_multi_branch_keeps_secondary_stronger_tail_hit() {
+    let repo = setup_broader_query_shaped_repo();
+    let parsed = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nlex: importance of effective retrieval\nvec: definition of retrieval in data processing\nvec: importance of effective retrieval for research projects\nhyde: The topic of expand: retrieval covers debates surrounding the ethical implications of data retrieval practices. Proper implementation follows established patterns and best practices.",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec![
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/alpha.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/gamma.md",
+        ]
+    );
+}
+
+#[test]
 fn query_typed_replay_with_trailing_close_think_suffix_matches_suffixless_results() {
     let repo = setup_broader_query_shaped_repo();
     let suffixless = render_query_json_from_broader_query_shaped_repo(
@@ -4295,7 +4341,9 @@ fn compare_raw_hits_by_routing_score_prefers_hybrid_hit_when_display_scores_tie(
     hits.sort_by(compare_raw_hits_by_routing_score);
 
     assert_eq!(
-        hits.iter().map(|hit| hit.source.path.as_str()).collect::<Vec<_>>(),
+        hits.iter()
+            .map(|hit| hit.source.path.as_str())
+            .collect::<Vec<_>>(),
         vec!["qmd://sq-fixtures/epsilon.md", "qmd://sq-fixtures/beta.md"]
     );
 }
