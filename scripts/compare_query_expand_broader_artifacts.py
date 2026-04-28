@@ -2770,6 +2770,23 @@ def summarize_branch_selector_compatibility_target_contract_key(
     return " | ".join(normalized_parts) if normalized_parts else None
 
 
+def summarize_branch_selector_compatibility_target_contract_state_map(
+    bucket_contracts: list[dict[str, Any]] | None,
+) -> dict[str, str]:
+    state_map: dict[str, str] = {}
+    for contract in bucket_contracts or []:
+        bucket_key = str(contract.get("bucket_key") or "<none>")
+        state_label = contract.get("state_label") or contract.get("state_label_preview")
+        if isinstance(state_label, str):
+            normalized_state_label = state_label.strip() or "<none>"
+        elif state_label is not None:
+            normalized_state_label = str(state_label).strip() or "<none>"
+        else:
+            normalized_state_label = "<none>"
+        state_map[bucket_key] = normalized_state_label
+    return state_map
+
+
 def summarize_branch_selector_compatibility_target_narrowing(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -2928,6 +2945,100 @@ def summarize_branch_selector_compatibility_target_narrowing(
         "bucket_contracts": bucket_contracts,
         "family_classification": family_decision_memo.get("classification"),
         "next_action": next_action,
+    }
+
+
+def summarize_branch_selector_compatibility_target_contract_continuity(
+    current_narrowing: dict[str, Any] | None,
+    previous_summary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    current_narrowing = current_narrowing or {}
+    previous_summary = previous_summary or {}
+    previous_narrowing = previous_summary.get("compatibility_target_narrowing")
+    if not isinstance(previous_narrowing, dict):
+        previous_narrowing = {}
+
+    current_contract_key = current_narrowing.get("contract_key")
+    previous_contract_key = previous_narrowing.get("contract_key")
+    current_bucket_contracts = current_narrowing.get("bucket_contracts") or []
+    previous_bucket_contracts = previous_narrowing.get("bucket_contracts") or []
+    current_state_map = summarize_branch_selector_compatibility_target_contract_state_map(current_bucket_contracts)
+    previous_state_map = summarize_branch_selector_compatibility_target_contract_state_map(previous_bucket_contracts)
+
+    current_bucket_keys = set(current_state_map)
+    previous_bucket_keys = set(previous_state_map)
+    added_bucket_keys = sorted(current_bucket_keys - previous_bucket_keys)
+    removed_bucket_keys = sorted(previous_bucket_keys - current_bucket_keys)
+    changed_bucket_keys = sorted(
+        bucket_key
+        for bucket_key in (current_bucket_keys & previous_bucket_keys)
+        if current_state_map.get(bucket_key) != previous_state_map.get(bucket_key)
+    )
+    unchanged_bucket_keys = sorted(
+        bucket_key
+        for bucket_key in (current_bucket_keys & previous_bucket_keys)
+        if current_state_map.get(bucket_key) == previous_state_map.get(bucket_key)
+    )
+
+    if not previous_narrowing:
+        status = "no_prior_contract"
+        summary = (
+            "no prior compatibility-target narrowing report was supplied, so exact contract carry-forward is not checked yet"
+        )
+        next_action = (
+            "pass the prior family-summary JSON on the next compatible refresh to verify whether the narrowed contract stayed identical"
+        )
+        exact_match = False
+    elif current_contract_key and previous_contract_key and current_contract_key == previous_contract_key:
+        status = "carried_forward_exactly"
+        summary = (
+            "the narrowed compatibility-target contract matches the prior family summary exactly, so the frozen lane can carry it forward without reopening already-resolved buckets"
+        )
+        next_action = (
+            "keep the carried-forward contract fixed and resolve only the still-uncovered seam buckets before another runtime retarget"
+        )
+        exact_match = True
+    elif current_state_map and previous_state_map and not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
+        status = "carried_forward_exactly"
+        summary = (
+            "the narrowed compatibility-target bucket contract still matches the prior family summary exactly even though one or both rendered contract keys were missing"
+        )
+        next_action = (
+            "keep the carried-forward contract fixed and resolve only the still-uncovered seam buckets before another runtime retarget"
+        )
+        exact_match = True
+    else:
+        changed_parts: list[str] = []
+        if added_bucket_keys:
+            changed_parts.append(f"added {render_surface_list(added_bucket_keys)}")
+        if removed_bucket_keys:
+            changed_parts.append(f"removed {render_surface_list(removed_bucket_keys)}")
+        if changed_bucket_keys:
+            changed_parts.append(f"changed {render_surface_list(changed_bucket_keys)}")
+        change_summary = render_surface_list(changed_parts) if changed_parts else "the surfaced narrowed contract drifted"
+        status = "contract_changed"
+        summary = (
+            "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
+            f"{change_summary}"
+        )
+        next_action = (
+            "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
+        )
+        exact_match = False
+
+    return {
+        "status": status,
+        "exact_match": exact_match,
+        "summary": summary,
+        "next_action": next_action,
+        "current_contract_key": current_contract_key,
+        "previous_contract_key": previous_contract_key,
+        "current_contract_status": current_narrowing.get("contract_status"),
+        "previous_contract_status": previous_narrowing.get("contract_status"),
+        "added_bucket_keys": added_bucket_keys,
+        "removed_bucket_keys": removed_bucket_keys,
+        "changed_bucket_keys": changed_bucket_keys,
+        "unchanged_bucket_keys": unchanged_bucket_keys,
     }
 
 
@@ -11446,7 +11557,10 @@ def summarize_split_bundle_query_two_later_query_reset_branch_coupling(
     }
 
 
-def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
+def summarize_split_bundle_branch_selector_reports(
+    reports: list[dict[str, Any]],
+    previous_summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     surfaces = [
         ("default_order", "default order"),
         ("replay_order", "qmd replay order"),
@@ -12254,6 +12368,10 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         family_decision_memo=family_decision_memo,
         runtime_retarget_gate=runtime_retarget_gate,
     )
+    compatibility_target_contract_continuity = summarize_branch_selector_compatibility_target_contract_continuity(
+        compatibility_target_narrowing,
+        previous_summary,
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -12289,6 +12407,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "family_decision_memo": family_decision_memo,
         "runtime_retarget_gate": runtime_retarget_gate,
         "compatibility_target_narrowing": compatibility_target_narrowing,
+        "compatibility_target_contract_continuity": compatibility_target_contract_continuity,
         "notes": notes,
     }
 
@@ -12482,6 +12601,42 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- contract next action: {compatibility_target_narrowing.get('contract_next_action')}")
         if compatibility_target_narrowing.get("next_action"):
             lines.append(f"- next action: {compatibility_target_narrowing.get('next_action')}")
+
+    compatibility_target_contract_continuity = summary.get("compatibility_target_contract_continuity") or {}
+    if compatibility_target_contract_continuity:
+        lines.append("compatibility-target continuity:")
+        lines.append(
+            f"- status: {compatibility_target_contract_continuity.get('status', '<none>')}"
+        )
+        lines.append(
+            f"- exact match: {'yes' if compatibility_target_contract_continuity.get('exact_match') else 'no'}"
+        )
+        if compatibility_target_contract_continuity.get("summary"):
+            lines.append(f"- summary: {compatibility_target_contract_continuity.get('summary')}")
+        previous_contract_status = compatibility_target_contract_continuity.get("previous_contract_status")
+        current_contract_status = compatibility_target_contract_continuity.get("current_contract_status")
+        if previous_contract_status or current_contract_status:
+            lines.append(
+                "- contract status transition: "
+                f"{previous_contract_status or '<none>'} -> {current_contract_status or '<none>'}"
+            )
+        changed_bucket_keys = compatibility_target_contract_continuity.get("changed_bucket_keys") or []
+        if changed_bucket_keys:
+            lines.append(f"- changed buckets: {', '.join(changed_bucket_keys)}")
+        added_bucket_keys = compatibility_target_contract_continuity.get("added_bucket_keys") or []
+        if added_bucket_keys:
+            lines.append(f"- added buckets: {', '.join(added_bucket_keys)}")
+        removed_bucket_keys = compatibility_target_contract_continuity.get("removed_bucket_keys") or []
+        if removed_bucket_keys:
+            lines.append(f"- removed buckets: {', '.join(removed_bucket_keys)}")
+        if compatibility_target_contract_continuity.get("previous_contract_key"):
+            lines.append(
+                f"- previous contract key: {compatibility_target_contract_continuity.get('previous_contract_key')}"
+            )
+        if compatibility_target_contract_continuity.get("next_action"):
+            lines.append(
+                f"- next action: {compatibility_target_contract_continuity.get('next_action')}"
+            )
 
     seam_buckets = summary.get("seam_buckets") or []
     if seam_buckets:
@@ -13187,6 +13342,14 @@ def main() -> int:
     parser.add_argument("split_bundle_dirs", nargs="+", type=pathlib.Path)
     parser.add_argument("--json", action="store_true", dest="json_output", help="emit JSON instead of the human summary")
     parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
+    parser.add_argument(
+        "--prior-family-report-json",
+        type=pathlib.Path,
+        help=(
+            "optional prior multi-bundle family-summary JSON report; when provided, surface whether the "
+            "current narrowed compatibility-target contract matches the prior report exactly"
+        ),
+    )
     command_capture_group = parser.add_mutually_exclusive_group()
     command_capture_group.add_argument(
         "--prefer-command-capture-compatible",
@@ -13267,6 +13430,8 @@ def main() -> int:
     ]
 
     if len(selected_split_bundle_dirs) == 1:
+        if args.prior_family_report_json is not None:
+            parser.error("--prior-family-report-json only applies to multi-bundle family summaries")
         report = build_report(args.maintained_report_dir, selected_split_bundle_dirs[0])
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         rendered = render_human_report(report)
@@ -13280,10 +13445,24 @@ def main() -> int:
                 "none of the provided split bundle dirs include the required multi-bundle qmd-state snapshot layout: "
                 f"{missing_layout}{suffix}"
             )
-        report = summarize_split_bundle_branch_selector_reports(
-            [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in selected_split_bundle_dirs]
-        )
+        previous_summary = None
+        if args.prior_family_report_json is not None:
+            previous_summary = read_json(args.prior_family_report_json)
+            if not isinstance(previous_summary, dict):
+                parser.error(
+                    f"--prior-family-report-json must point to a JSON object report, got {type(previous_summary).__name__}"
+                )
+        reports = [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in selected_split_bundle_dirs]
+        if previous_summary is None:
+            report = summarize_split_bundle_branch_selector_reports(reports)
+        else:
+            report = summarize_split_bundle_branch_selector_reports(
+                reports,
+                previous_summary=previous_summary,
+            )
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
+        if args.prior_family_report_json is not None:
+            report["prior_family_report_json"] = str(args.prior_family_report_json.resolve(strict=False))
         rendered = render_split_bundle_branch_selector_summary(report)
 
     if args.write_json:

@@ -8662,6 +8662,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- default order: dominant ->", rendered)
         self.assertIn("- after-reset order: stable ->", rendered)
         self.assertIn("- query-#2: dominant ->", rendered)
+        self.assertIn("compatibility-target continuity:", rendered)
+        self.assertIn("- status: no_prior_contract", rendered)
 
     def test_summarize_branch_selector_compatibility_target_narrowing_tracks_partial_contract_coverage(self) -> None:
         narrowing = MODULE.summarize_branch_selector_compatibility_target_narrowing(
@@ -8707,6 +8709,91 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
             [("default_order", "dominant", 3), ("query_two", "dominant", 2)],
         )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_exact_carry_forward(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "partial_contract",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "state_label": "epsilon.md, beta.md, zeta.md",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "state_label": "aligned importance branch",
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "partial_contract",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "default_order",
+                            "state_label": "epsilon.md, beta.md, zeta.md",
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "state_label": "aligned importance branch",
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "carried_forward_exactly")
+        self.assertTrue(continuity["exact_match"])
+        self.assertEqual(continuity["changed_bucket_keys"], [])
+        self.assertEqual(continuity["added_bucket_keys"], [])
+        self.assertEqual(continuity["removed_bucket_keys"], [])
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_changed_buckets(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | after_reset_order=missing",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "state_label": "epsilon.md, beta.md, zeta.md",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "state_label": "aligned importance branch",
+                    },
+                    {
+                        "bucket_key": "after_reset_order",
+                        "state_label": "missing",
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "partial_contract",
+                    "contract_key": "default_order=zeta.md, epsilon.md, beta.md | query_two=aligned significance branch",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "default_order",
+                            "state_label": "zeta.md, epsilon.md, beta.md",
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "state_label": "aligned significance branch",
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertFalse(continuity["exact_match"])
+        self.assertEqual(continuity["added_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(continuity["removed_bucket_keys"], [])
+        self.assertEqual(continuity["changed_bucket_keys"], ["default_order", "query_two"])
+        self.assertEqual(continuity["unchanged_bucket_keys"], [])
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"
