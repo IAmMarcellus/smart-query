@@ -2602,6 +2602,248 @@ def summarize_branch_selector_runtime_retarget_gate(
     }
 
 
+def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surface_summary(
+    summary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    summary = summary or {}
+    label = str(summary.get("label") or "<none>")
+    state_count = int(summary.get("state_count") or len(summary.get("states") or []))
+    dominant_state_label_preview = summary.get("dominant_state_label_preview")
+    if isinstance(dominant_state_label_preview, str):
+        dominant_state_label_preview = dominant_state_label_preview.strip() or None
+    else:
+        dominant_state_label_preview = None
+    dominant_state_bundle_count = int(summary.get("dominant_state_bundle_count") or 0)
+    top_state_bundle_count = int(summary.get("top_state_bundle_count") or dominant_state_bundle_count)
+    top_state_tie_count = int(summary.get("top_state_tie_count") or 0)
+    states = summary.get("states") or []
+
+    if state_count <= 0:
+        return {
+            "bucket_label": label,
+            "status": "unavailable",
+            "state_label_preview": None,
+            "bundle_count": 0,
+            "summary": f"{label} has no surfaced bundle states yet",
+        }
+
+    if state_count == 1:
+        state = states[0] if states else {}
+        state_label = str(state.get("state_label") or dominant_state_label_preview or "<none>")
+        bundle_count = len(state.get("bundle_labels") or []) or dominant_state_bundle_count or top_state_bundle_count
+        state_label_preview = preview_text(state_label, limit=96) or state_label
+        return {
+            "bucket_label": label,
+            "status": "stable",
+            "state_label_preview": state_label_preview,
+            "bundle_count": bundle_count,
+            "summary": f"{label} is already stable on {state_label_preview}",
+        }
+
+    if dominant_state_label_preview and dominant_state_bundle_count > 0:
+        return {
+            "bucket_label": label,
+            "status": "dominant",
+            "state_label_preview": dominant_state_label_preview,
+            "bundle_count": dominant_state_bundle_count,
+            "summary": f"{label} already has a unique dominant state {dominant_state_label_preview}",
+        }
+
+    if top_state_tie_count > 1 and top_state_bundle_count > 0:
+        state_label = "state" if top_state_tie_count == 1 else "states"
+        bundle_label = "bundle" if top_state_bundle_count == 1 else "bundles"
+        return {
+            "bucket_label": label,
+            "status": "tied",
+            "state_label_preview": None,
+            "bundle_count": top_state_bundle_count,
+            "summary": (
+                f"{label} is still tied across {top_state_tie_count} top {state_label} "
+                f"at {top_state_bundle_count} {bundle_label} each"
+            ),
+        }
+
+    return {
+        "bucket_label": label,
+        "status": "unresolved",
+        "state_label_preview": None,
+        "bundle_count": 0,
+        "summary": f"{label} still varies without one surfaced representative state",
+    }
+
+
+def summarize_branch_selector_compatibility_target_narrowing_candidate_from_query_two_alignment(
+    query_two_alignment: dict[str, Any] | None,
+) -> dict[str, Any]:
+    states = list((query_two_alignment or {}).get("states") or [])
+    if not states:
+        return {
+            "bucket_label": "query-#2",
+            "status": "unavailable",
+            "state_label_preview": None,
+            "bundle_count": 0,
+            "summary": "query-#2 has no surfaced internally aligned bundle states yet",
+        }
+
+    top_state_bundle_count = 0
+    top_states: list[dict[str, Any]] = []
+    for state in states:
+        bundle_count = len(state.get("bundle_labels") or [])
+        if bundle_count > top_state_bundle_count:
+            top_state_bundle_count = bundle_count
+            top_states = [state]
+        elif bundle_count == top_state_bundle_count:
+            top_states.append(state)
+
+    if len(states) == 1:
+        state_label = str(states[0].get("state_label") or "<none>")
+        state_label_preview = preview_text(state_label, limit=96) or state_label
+        return {
+            "bucket_label": "query-#2",
+            "status": "stable",
+            "state_label_preview": state_label_preview,
+            "bundle_count": len(states[0].get("bundle_labels") or []),
+            "summary": f"query-#2 is already stable on {state_label_preview}",
+        }
+
+    if len(top_states) == 1 and top_state_bundle_count > 0:
+        state_label = str(top_states[0].get("state_label") or "<none>")
+        state_label_preview = preview_text(state_label, limit=96) or state_label
+        return {
+            "bucket_label": "query-#2",
+            "status": "dominant",
+            "state_label_preview": state_label_preview,
+            "bundle_count": top_state_bundle_count,
+            "summary": f"query-#2 already has a unique dominant aligned branch {state_label_preview}",
+        }
+
+    state_label = "state" if len(top_states) == 1 else "states"
+    bundle_label = "bundle" if top_state_bundle_count == 1 else "bundles"
+    return {
+        "bucket_label": "query-#2",
+        "status": "tied",
+        "state_label_preview": None,
+        "bundle_count": top_state_bundle_count,
+        "summary": (
+            f"query-#2 is still tied across {len(top_states)} top {state_label} "
+            f"at {top_state_bundle_count} {bundle_label} each"
+        ),
+    }
+
+
+def summarize_branch_selector_compatibility_target_narrowing(
+    *,
+    seam_buckets: list[dict[str, Any]],
+    surface_summaries: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any],
+    family_decision_memo: dict[str, Any],
+    runtime_retarget_gate: dict[str, Any],
+) -> dict[str, Any]:
+    surface_summary_by_key = {
+        str(summary.get("surface_key") or "<none>"): summary for summary in surface_summaries or []
+    }
+    open_buckets = [bucket for bucket in seam_buckets if bucket.get("is_open")]
+    if runtime_retarget_gate.get("allow_runtime_retarget"):
+        return {
+            "status": "not_needed",
+            "summary": (
+                "the checked family is already stable enough for persistent-mismatch review, so no narrower compatibility target is needed before runtime triage"
+            ),
+            "candidate_bucket_labels": [],
+            "unresolved_bucket_labels": [],
+            "bucket_candidates": [],
+            "next_action": "review the surviving persistent mismatch directly instead of freezing a narrower qmd sibling family first",
+        }
+
+    bucket_candidates = []
+    for bucket in open_buckets:
+        bucket_key = str(bucket.get("bucket_key") or "<none>")
+        bucket_label = str(bucket.get("label") or "<none>")
+        if bucket_key == "default_order":
+            candidate = summarize_branch_selector_compatibility_target_narrowing_candidate_from_surface_summary(
+                surface_summary_by_key.get("default_order")
+            )
+        elif bucket_key == "replay_order":
+            candidate = summarize_branch_selector_compatibility_target_narrowing_candidate_from_surface_summary(
+                surface_summary_by_key.get("replay_order")
+            )
+        elif bucket_key == "after_reset_order":
+            candidate = summarize_branch_selector_compatibility_target_narrowing_candidate_from_surface_summary(
+                surface_summary_by_key.get("reset_order")
+            )
+        elif bucket_key == "query_two":
+            candidate = summarize_branch_selector_compatibility_target_narrowing_candidate_from_query_two_alignment(
+                query_two_alignment
+            )
+        else:
+            candidate = {
+                "bucket_label": bucket_label,
+                "status": "needs_deeper_review",
+                "state_label_preview": None,
+                "bundle_count": 0,
+                "summary": (
+                    "later-query drift is still open, but this bucket currently needs deeper branch review rather than one surfaced representative state"
+                ),
+            }
+        candidate = {
+            **candidate,
+            "bucket_key": bucket_key,
+            "bucket_label": bucket_label,
+            "is_open": True,
+        }
+        bucket_candidates.append(candidate)
+
+    candidate_bucket_labels = [
+        str(candidate.get("bucket_label") or "<none>")
+        for candidate in bucket_candidates
+        if candidate.get("status") in {"stable", "dominant"}
+    ]
+    unresolved_bucket_labels = [
+        str(candidate.get("bucket_label") or "<none>")
+        for candidate in bucket_candidates
+        if candidate.get("status") not in {"stable", "dominant"}
+    ]
+
+    if not open_buckets:
+        status = "no_open_buckets"
+        summary = "the checked family has no open seam buckets, so there is no narrower sibling target to freeze"
+        next_action = "review the surviving mismatch directly"
+    elif candidate_bucket_labels and not unresolved_bucket_labels:
+        status = "dominant_family_candidate_ready"
+        summary = (
+            "same-path branch fanout still blocks runtime retargeting, but every open seam bucket already has a stable or dominant representative state that could be frozen as a narrower compatibility target"
+        )
+        next_action = (
+            "if OpenMem only needs one checked qmd sibling family, freeze it onto the listed stable/dominant states instead of widening smart-query to imitate every sibling rerun"
+        )
+    elif candidate_bucket_labels:
+        status = "dominant_family_candidate_partial"
+        summary = (
+            "same-path branch fanout still blocks runtime retargeting, and some open seam buckets already have stable/dominant representative states, but others still need a clearer family choice first"
+        )
+        next_action = (
+            "use the listed stable/dominant buckets as the first narrower target for OpenMem, then resolve the remaining tied buckets before treating the family as an explicit compatibility contract"
+        )
+    else:
+        status = "waiting_for_clear_dominant_family"
+        summary = (
+            "same-path branch fanout still blocks runtime retargeting, and none of the open seam buckets has a surfaced stable/dominant representative state yet"
+        )
+        next_action = (
+            "keep the compatible lane frozen and wait for one dominant sibling family to emerge before narrowing the OpenMem compatibility target"
+        )
+
+    return {
+        "status": status,
+        "summary": summary,
+        "candidate_bucket_labels": candidate_bucket_labels,
+        "unresolved_bucket_labels": unresolved_bucket_labels,
+        "bucket_candidates": bucket_candidates,
+        "family_classification": family_decision_memo.get("classification"),
+        "next_action": next_action,
+    }
+
+
 def summarize_split_sequence_against_maintained_runs(
     split_value: list[str],
     maintained_runs: list[dict[str, Any]],
@@ -11918,6 +12160,13 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         seam_buckets=seam_buckets,
         family_decision_memo=family_decision_memo,
     )
+    compatibility_target_narrowing = summarize_branch_selector_compatibility_target_narrowing(
+        seam_buckets=seam_buckets,
+        surface_summaries=surface_summaries,
+        query_two_alignment=query_two_alignment,
+        family_decision_memo=family_decision_memo,
+        runtime_retarget_gate=runtime_retarget_gate,
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -11952,6 +12201,7 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "seam_buckets": seam_buckets,
         "family_decision_memo": family_decision_memo,
         "runtime_retarget_gate": runtime_retarget_gate,
+        "compatibility_target_narrowing": compatibility_target_narrowing,
         "notes": notes,
     }
 
@@ -12083,6 +12333,37 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- blocking seam buckets: {', '.join(blocking_bucket_labels)}")
         if runtime_retarget_gate.get("required_condition"):
             lines.append(f"- rule: {runtime_retarget_gate.get('required_condition')}")
+
+    compatibility_target_narrowing = summary.get("compatibility_target_narrowing") or {}
+    if compatibility_target_narrowing:
+        lines.append("compatibility-target narrowing:")
+        lines.append(
+            f"- status: {compatibility_target_narrowing.get('status', '<none>')}"
+        )
+        if compatibility_target_narrowing.get("summary"):
+            lines.append(f"- summary: {compatibility_target_narrowing.get('summary')}")
+        candidate_bucket_labels = compatibility_target_narrowing.get("candidate_bucket_labels") or []
+        if candidate_bucket_labels:
+            lines.append(f"- ready buckets: {', '.join(candidate_bucket_labels)}")
+        unresolved_bucket_labels = compatibility_target_narrowing.get("unresolved_bucket_labels") or []
+        if unresolved_bucket_labels:
+            lines.append(f"- unresolved buckets: {', '.join(unresolved_bucket_labels)}")
+        for candidate in compatibility_target_narrowing.get("bucket_candidates") or []:
+            candidate_line = (
+                f"- {candidate.get('bucket_label', '<none>')}: {candidate.get('status', '<none>')}"
+            )
+            if candidate.get("state_label_preview") and int(candidate.get("bundle_count") or 0) > 0:
+                bundle_count = int(candidate.get("bundle_count") or 0)
+                bundle_label = "bundle" if bundle_count == 1 else "bundles"
+                candidate_line += (
+                    f" -> {candidate.get('state_label_preview')} "
+                    f"[{bundle_count} {bundle_label}]"
+                )
+            if candidate.get("summary"):
+                candidate_line += f" ({candidate.get('summary')})"
+            lines.append(candidate_line)
+        if compatibility_target_narrowing.get("next_action"):
+            lines.append(f"- next action: {compatibility_target_narrowing.get('next_action')}")
 
     seam_buckets = summary.get("seam_buckets") or []
     if seam_buckets:
