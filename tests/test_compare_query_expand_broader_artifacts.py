@@ -9130,6 +9130,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_reason"], "<none>")
         self.assertEqual(freeze_gate["contract_change_signal"], "<none>")
 
+    def test_render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines_preserves_seam_order(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+            {
+                "later_query_drift": "later-query drift (bundle count: 1 -> 2)",
+                "query_two": "query-#2 (bundle count: 72 -> 73)",
+                "default_order": "default order (bundle count: 97 -> 98)",
+                "after_reset_order": "after-reset order (state label: missing -> stable reset)",
+            }
+        )
+
+        self.assertEqual(
+            rendered,
+            [
+                "default_order=default order (bundle count: 97 -> 98)",
+                "after_reset_order=after-reset order (state label: missing -> stable reset)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+                "later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            ],
+        )
+        self.assertEqual(
+            MODULE.render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+                {
+                    "later_query_drift": "later-query drift (bundle count: 1 -> 2)",
+                    "query_two": "query-#2 (bundle count: 72 -> 73)",
+                    "default_order": "default order (bundle count: 97 -> 98)",
+                },
+                bucket_keys=("default_order", "query_two"),
+            ),
+            [
+                "default_order=default order (bundle count: 97 -> 98)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+        )
+
     def test_summarize_branch_selector_compatibility_target_freeze_gate_labels_metadata_only_contract_drift(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
             {
@@ -9211,8 +9245,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["representative_state_changed_bucket_count"], 0)
         self.assertEqual(freeze_gate["changed_field_counts"], {"bundle_count": 1})
         self.assertEqual(
+            freeze_gate["change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=later-query drift (bundle count: 1 -> 2)",
+        )
+        self.assertEqual(
             freeze_gate["changed_bucket_transition_summaries"],
             ["later-query drift (bundle count: 1 -> 2)"],
+        )
+        self.assertEqual(
+            freeze_gate["changed_bucket_transition_summary_map"],
+            {"later_query_drift": "later-query drift (bundle count: 1 -> 2)"},
+        )
+        self.assertEqual(
+            freeze_gate["exact_changed_bucket_lines"],
+            ["later_query_drift=later-query drift (bundle count: 1 -> 2)"],
+        )
+        self.assertEqual(freeze_gate["focus_changed_bucket_transition_lines"], [])
+        self.assertEqual(
+            freeze_gate["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
         )
         self.assertIn("carried bundle counts changed", freeze_gate["summary"])
 
@@ -9413,10 +9464,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)"
             ],
         )
+        self.assertEqual(
+            continuity["changed_bucket_transition_summary_map"],
+            {
+                "later_query_drift": "later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)"
+            },
+        )
         self.assertIn("same representative state labels", continuity["summary"])
         self.assertIn("candidate status and bundle count", continuity["summary"])
-        self.assertIn("changed field counts together with the exact transition lines", continuity["next_action"])
-        self.assertIn("later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)", continuity["next_action"])
+        self.assertEqual(
+            continuity["change_review_summary"],
+            "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=1 | transitions=later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
+        )
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=1 | exact-lines=later_query_drift=later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
+        )
+        self.assertIn("focused change review summary", continuity["next_action"])
+        self.assertIn(continuity["focus_change_review_summary"], continuity["next_action"])
         self.assertEqual(
             continuity["changed_bucket_details"],
             [
@@ -9496,15 +9561,44 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_field_counts"], {"bundle_count": 2})
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
+            continuity["change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=2 | transitions=default order (bundle count: 97 -> 98) and query-#2 (bundle count: 72 -> 73)",
+        )
+        self.assertEqual(
             continuity["changed_bucket_transition_summaries"],
             [
                 "default order (bundle count: 97 -> 98)",
                 "query-#2 (bundle count: 72 -> 73)",
             ],
         )
+        self.assertEqual(
+            continuity["changed_bucket_transition_summary_map"],
+            {
+                "default_order": "default order (bundle count: 97 -> 98)",
+                "query_two": "query-#2 (bundle count: 72 -> 73)",
+            },
+        )
+        self.assertEqual(
+            continuity["exact_changed_bucket_lines"],
+            [
+                "default_order=default order (bundle count: 97 -> 98)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+        )
+        self.assertEqual(
+            continuity["focus_changed_bucket_transition_lines"],
+            [
+                "default_order=default order (bundle count: 97 -> 98)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+        )
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=2 | focus-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73)",
+        )
         self.assertIn("exact carried bundle counts drifted", continuity["summary"])
-        self.assertIn("default order (bundle count: 97 -> 98)", continuity["next_action"])
-        self.assertIn("query-#2 (bundle count: 72 -> 73)", continuity["next_action"])
+        self.assertIn("focused change review summary", continuity["next_action"])
+        self.assertIn(continuity["focus_change_review_summary"], continuity["next_action"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_requires_exact_state_map(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -9758,6 +9852,18 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- changed bucket transitions: default order (state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3) and query-#2 (state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)",
             rendered,
         )
+        self.assertIn(
+            "- exact changed bucket lines: default_order=default order (state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3) and query_two=query-#2 (state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus continuity lines: default_order=default order (state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3) and query_two=query-#2 (state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: focus-lines=default_order=default order (state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3) and query_two=query-#2 (state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)",
+            rendered,
+        )
         self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (changed: state label and bundle count; values: state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3)", rendered)
         self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles] (changed: state label and bundle count; values: state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)", rendered)
         self.assertIn("- added buckets: after_reset_order", rendered)
@@ -9816,7 +9922,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- changed field counts: candidate status=1, bundle count=1", rendered)
         self.assertIn("- changed field profile: candidate_status_and_bundle_count", rendered)
         self.assertIn(
+            "- change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=1 | transitions=later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
             "- changed bucket transitions: later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
+            "- exact changed bucket lines: later_query_drift=later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=1 | exact-lines=later_query_drift=later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
             rendered,
         )
         self.assertIn(
@@ -9936,7 +10054,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- changed field counts: bundle count=1", rendered)
         self.assertIn("- changed field profile: bundle_count_only", rendered)
         self.assertIn(
+            "- change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=later-query drift (bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
             "- changed bucket transitions: later-query drift (bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
+            "- exact changed bucket lines: later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
             rendered,
         )
         self.assertIn(
