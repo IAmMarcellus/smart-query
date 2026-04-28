@@ -3262,6 +3262,66 @@ def summarize_branch_selector_compatibility_target_contract_changed_field_profil
     return "mixed_fields"
 
 
+def summarize_branch_selector_compatibility_target_contract_changed_field_counts_from_details(
+    changed_bucket_details: list[dict[str, Any]] | None,
+) -> dict[str, int]:
+    changed_field_counts: dict[str, int] = {}
+    for detail in changed_bucket_details or []:
+        if not isinstance(detail, dict):
+            continue
+        for field_name in (detail.get("changed_fields") or []):
+            normalized_field_name = str(field_name).strip()
+            if not normalized_field_name:
+                continue
+            changed_field_counts[normalized_field_name] = (
+                changed_field_counts.get(normalized_field_name, 0) + 1
+            )
+    return changed_field_counts
+
+
+def resolve_branch_selector_compatibility_target_contract_changed_field_counts(
+    *,
+    stored_counts: dict[str, Any] | None,
+    changed_bucket_details: list[dict[str, Any]] | None,
+) -> dict[str, int]:
+    recomputed_counts = (
+        summarize_branch_selector_compatibility_target_contract_changed_field_counts_from_details(
+            changed_bucket_details
+        )
+    )
+    if recomputed_counts:
+        return recomputed_counts
+
+    normalized_counts: dict[str, int] = {}
+    for field_name, count in (stored_counts or {}).items():
+        normalized_field_name = str(field_name).strip()
+        if not normalized_field_name:
+            continue
+        try:
+            normalized_count = int(count)
+        except (TypeError, ValueError):
+            continue
+        if normalized_count <= 0:
+            continue
+        normalized_counts[normalized_field_name] = normalized_count
+    return normalized_counts
+
+
+def resolve_branch_selector_compatibility_target_contract_changed_field_profile(
+    *,
+    stored_profile: str | None,
+    changed_field_counts: dict[str, Any] | None,
+) -> str:
+    recomputed_profile = summarize_branch_selector_compatibility_target_contract_changed_field_profile(
+        changed_field_counts
+    )
+    if recomputed_profile != "<none>":
+        return recomputed_profile
+
+    normalized_stored_profile = str(stored_profile or "").strip()
+    return normalized_stored_profile or "<none>"
+
+
 def render_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
     changed_bucket_details: list[dict[str, Any]] | None,
 ) -> list[str]:
@@ -3305,6 +3365,42 @@ def summarize_branch_selector_compatibility_target_contract_changed_bucket_trans
     return summary_map
 
 
+def resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
+    *,
+    stored_summaries: list[str] | None,
+    changed_bucket_details: list[dict[str, Any]] | None,
+) -> list[str]:
+    recomputed_summaries = (
+        render_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
+            changed_bucket_details
+        )
+    )
+    if recomputed_summaries:
+        return recomputed_summaries
+
+    return [str(item).strip() for item in (stored_summaries or []) if str(item).strip()]
+
+
+def resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
+    *,
+    stored_summary_map: dict[str, Any] | None,
+    changed_bucket_details: list[dict[str, Any]] | None,
+) -> dict[str, str]:
+    recomputed_summary_map = (
+        summarize_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
+            changed_bucket_details
+        )
+    )
+    if recomputed_summary_map:
+        return recomputed_summary_map
+
+    return {
+        str(bucket_key).strip(): str(summary).strip()
+        for bucket_key, summary in (stored_summary_map or {}).items()
+        if str(bucket_key).strip() and str(summary).strip()
+    }
+
+
 def render_branch_selector_compatibility_target_contract_change_review_summary(
     *,
     changed_field_profile: str | None,
@@ -3331,6 +3427,25 @@ def render_branch_selector_compatibility_target_contract_change_review_summary(
         parts.append(f"transitions={rendered_changed_bucket_transition_summaries}")
 
     return " | ".join(parts) if parts else "<none>"
+
+
+def resolve_branch_selector_compatibility_target_contract_change_review_summary(
+    *,
+    stored_summary: str | None,
+    changed_field_profile: str | None,
+    changed_field_counts: dict[str, Any] | None,
+    changed_bucket_transition_summaries: list[str] | None,
+) -> str:
+    rendered_summary = render_branch_selector_compatibility_target_contract_change_review_summary(
+        changed_field_profile=changed_field_profile,
+        changed_field_counts=changed_field_counts,
+        changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+    )
+    if rendered_summary != "<none>":
+        return rendered_summary
+
+    normalized_stored_summary = str(stored_summary or "").strip()
+    return normalized_stored_summary or "<none>"
 
 
 def render_branch_selector_compatibility_target_contract_focus_change_review_summary(
@@ -3415,6 +3530,22 @@ def resolve_branch_selector_compatibility_target_contract_focus_change_review_su
 
     normalized_stored_summary = str(stored_summary or "").strip()
     return normalized_stored_summary or "<none>"
+
+
+def resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+    *,
+    stored_lines: list[str] | None,
+    changed_bucket_transition_summary_map: dict[str, str] | None,
+    bucket_keys: Iterable[str] | None = None,
+) -> list[str]:
+    rendered_lines = render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+        changed_bucket_transition_summary_map,
+        bucket_keys=bucket_keys,
+    )
+    if rendered_lines:
+        return rendered_lines
+
+    return [str(item).strip() for item in (stored_lines or []) if str(item).strip()]
 
 
 def summarize_branch_selector_compatibility_target_contract_entry_context_bucket_value(
@@ -4104,69 +4235,53 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     representative_state_changed_bucket_count = int(
         compatibility_target_contract_continuity.get("representative_state_changed_bucket_count") or 0
     )
-    changed_field_counts: dict[str, int] = {}
-    for field_name, count in (compatibility_target_contract_continuity.get("changed_field_counts") or {}).items():
-        normalized_field_name = str(field_name).strip()
-        if not normalized_field_name:
-            continue
-        try:
-            normalized_count = int(count)
-        except (TypeError, ValueError):
-            continue
-        if normalized_count <= 0:
-            continue
-        changed_field_counts[normalized_field_name] = normalized_count
-    changed_field_profile = str(
-        compatibility_target_contract_continuity.get("changed_field_profile")
-        or summarize_branch_selector_compatibility_target_contract_changed_field_profile(
-            changed_field_counts
-        )
-    )
     changed_bucket_details = [
         detail
         for detail in (compatibility_target_contract_continuity.get("changed_bucket_details") or [])
         if isinstance(detail, dict)
     ]
-    changed_bucket_transition_summaries = [
-        str(item)
-        for item in (
-            compatibility_target_contract_continuity.get("changed_bucket_transition_summaries")
-            or render_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
-                changed_bucket_details
-            )
-        )
-        if str(item)
-    ]
-    changed_bucket_transition_summary_map = {
-        str(bucket_key): str(summary)
-        for bucket_key, summary in (
-            compatibility_target_contract_continuity.get("changed_bucket_transition_summary_map")
-            or summarize_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
-                changed_bucket_details
-            )
-        ).items()
-        if str(bucket_key) and str(summary)
-    }
-    exact_changed_bucket_lines = (
-        compatibility_target_contract_continuity.get("exact_changed_bucket_lines")
-        or render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
-            changed_bucket_transition_summary_map
+    changed_field_counts = resolve_branch_selector_compatibility_target_contract_changed_field_counts(
+        stored_counts=compatibility_target_contract_continuity.get("changed_field_counts"),
+        changed_bucket_details=changed_bucket_details,
+    )
+    changed_field_profile = resolve_branch_selector_compatibility_target_contract_changed_field_profile(
+        stored_profile=compatibility_target_contract_continuity.get("changed_field_profile"),
+        changed_field_counts=changed_field_counts,
+    )
+    changed_bucket_transition_summaries = (
+        resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
+            stored_summaries=compatibility_target_contract_continuity.get(
+                "changed_bucket_transition_summaries"
+            ),
+            changed_bucket_details=changed_bucket_details,
         )
     )
+    changed_bucket_transition_summary_map = (
+        resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
+            stored_summary_map=compatibility_target_contract_continuity.get(
+                "changed_bucket_transition_summary_map"
+            ),
+            changed_bucket_details=changed_bucket_details,
+        )
+    )
+    exact_changed_bucket_lines = resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+        stored_lines=compatibility_target_contract_continuity.get("exact_changed_bucket_lines"),
+        changed_bucket_transition_summary_map=changed_bucket_transition_summary_map,
+    )
     focus_changed_bucket_transition_lines = (
-        compatibility_target_contract_continuity.get("focus_changed_bucket_transition_lines")
-        or render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
-            changed_bucket_transition_summary_map,
+        resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+            stored_lines=compatibility_target_contract_continuity.get(
+                "focus_changed_bucket_transition_lines"
+            ),
+            changed_bucket_transition_summary_map=changed_bucket_transition_summary_map,
             bucket_keys=COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
         )
     )
-    change_review_summary = str(
-        compatibility_target_contract_continuity.get("change_review_summary")
-        or render_branch_selector_compatibility_target_contract_change_review_summary(
-            changed_field_profile=changed_field_profile,
-            changed_field_counts=changed_field_counts,
-            changed_bucket_transition_summaries=changed_bucket_transition_summaries,
-        )
+    change_review_summary = resolve_branch_selector_compatibility_target_contract_change_review_summary(
+        stored_summary=compatibility_target_contract_continuity.get("change_review_summary"),
+        changed_field_profile=changed_field_profile,
+        changed_field_counts=changed_field_counts,
+        changed_bucket_transition_summaries=changed_bucket_transition_summaries,
     )
     focus_change_review_summary = resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
         stored_summary=compatibility_target_contract_continuity.get("focus_change_review_summary"),
@@ -13998,41 +14113,47 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"total={changed_bucket_count}, metadata-only={metadata_only_changed_bucket_count}, "
                 f"representative-state={representative_state_changed_bucket_count}"
             )
-        changed_field_counts = compatibility_target_contract_continuity.get("changed_field_counts") or {}
+        changed_bucket_details = [
+            detail
+            for detail in (compatibility_target_contract_continuity.get("changed_bucket_details") or [])
+            if isinstance(detail, dict)
+        ]
+        changed_field_counts = resolve_branch_selector_compatibility_target_contract_changed_field_counts(
+            stored_counts=compatibility_target_contract_continuity.get("changed_field_counts"),
+            changed_bucket_details=changed_bucket_details,
+        )
         rendered_changed_field_counts = render_branch_selector_compatibility_target_contract_changed_field_counts(
             changed_field_counts
         )
         if rendered_changed_field_counts:
             lines.append(f"- changed field counts: {rendered_changed_field_counts}")
-        changed_field_profile = str(
-            compatibility_target_contract_continuity.get("changed_field_profile") or "<none>"
+        changed_field_profile = resolve_branch_selector_compatibility_target_contract_changed_field_profile(
+            stored_profile=compatibility_target_contract_continuity.get("changed_field_profile"),
+            changed_field_counts=changed_field_counts,
         )
         if changed_field_profile != "<none>":
             lines.append(f"- changed field profile: {changed_field_profile}")
-        changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
         changed_bucket_transition_summaries = (
-            compatibility_target_contract_continuity.get("changed_bucket_transition_summaries")
-            or render_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
-                changed_bucket_details
+            resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
+                stored_summaries=compatibility_target_contract_continuity.get(
+                    "changed_bucket_transition_summaries"
+                ),
+                changed_bucket_details=changed_bucket_details,
             )
         )
-        changed_bucket_transition_summary_map = {
-            str(bucket_key): str(summary)
-            for bucket_key, summary in (
-                compatibility_target_contract_continuity.get("changed_bucket_transition_summary_map")
-                or summarize_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
-                    changed_bucket_details
-                )
-            ).items()
-            if str(bucket_key) and str(summary)
-        }
-        change_review_summary = str(
-            compatibility_target_contract_continuity.get("change_review_summary")
-            or render_branch_selector_compatibility_target_contract_change_review_summary(
-                changed_field_profile=changed_field_profile,
-                changed_field_counts=changed_field_counts,
-                changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+        changed_bucket_transition_summary_map = (
+            resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
+                stored_summary_map=compatibility_target_contract_continuity.get(
+                    "changed_bucket_transition_summary_map"
+                ),
+                changed_bucket_details=changed_bucket_details,
             )
+        )
+        change_review_summary = resolve_branch_selector_compatibility_target_contract_change_review_summary(
+            stored_summary=compatibility_target_contract_continuity.get("change_review_summary"),
+            changed_field_profile=changed_field_profile,
+            changed_field_counts=changed_field_counts,
+            changed_bucket_transition_summaries=changed_bucket_transition_summaries,
         )
         if change_review_summary != "<none>":
             lines.append(f"- change review summary: {change_review_summary}")
@@ -14041,11 +14162,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- changed bucket transitions: "
                 f"{render_surface_list(changed_bucket_transition_summaries)}"
             )
-        exact_changed_bucket_lines = (
-            compatibility_target_contract_continuity.get("exact_changed_bucket_lines")
-            or render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
-                changed_bucket_transition_summary_map
-            )
+        exact_changed_bucket_lines = resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+            stored_lines=compatibility_target_contract_continuity.get("exact_changed_bucket_lines"),
+            changed_bucket_transition_summary_map=changed_bucket_transition_summary_map,
         )
         if exact_changed_bucket_lines:
             lines.append(
@@ -14053,9 +14172,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"{render_surface_list(exact_changed_bucket_lines)}"
             )
         focus_changed_bucket_transition_lines = (
-            compatibility_target_contract_continuity.get("focus_changed_bucket_transition_lines")
-            or render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
-                changed_bucket_transition_summary_map,
+            resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+                stored_lines=compatibility_target_contract_continuity.get(
+                    "focus_changed_bucket_transition_lines"
+                ),
+                changed_bucket_transition_summary_map=changed_bucket_transition_summary_map,
                 bucket_keys=COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
             )
         )

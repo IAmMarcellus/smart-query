@@ -9308,6 +9308,116 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("carried bundle counts changed", freeze_gate["summary"])
 
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_recomputes_stale_derived_fields(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md",
+            },
+            {
+                "status": "contract_changed",
+                "status_reason": "bucket_contract_drift",
+                "exact_match": False,
+                "contract_change_signal": "metadata_only",
+                "changed_bucket_keys": ["default_order", "replay_order"],
+                "changed_bucket_count": 2,
+                "metadata_only_changed_bucket_keys": ["default_order", "replay_order"],
+                "metadata_only_changed_bucket_count": 2,
+                "representative_state_changed_bucket_keys": [],
+                "representative_state_changed_bucket_count": 0,
+                "changed_field_counts": {"bundle_count": 99},
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_transition_summaries": ["stale transition"],
+                "changed_bucket_transition_summary_map": {
+                    "default_order": "stale default order",
+                },
+                "exact_changed_bucket_lines": ["default_order=stale default order"],
+                "focus_changed_bucket_transition_lines": ["default_order=stale default order"],
+                "change_review_summary": "stale change review summary",
+                "focus_change_review_summary": "stale focus review summary",
+                "changed_bucket_details": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "previous_state_label": "epsilon.md, beta.md, zeta.md",
+                        "current_state_label": "epsilon.md, beta.md, zeta.md",
+                        "previous_context_bucket_label": "<none>",
+                        "current_context_bucket_label": "<none>",
+                        "previous_context_state_label": "<none>",
+                        "current_context_state_label": "<none>",
+                        "previous_candidate_status": "stable",
+                        "current_candidate_status": "dominant",
+                        "previous_bundle_count": 97,
+                        "current_bundle_count": 98,
+                        "changed_fields": ["candidate_status", "bundle_count"],
+                        "changed_field_labels": "candidate status and bundle count",
+                        "changed_field_transitions": [
+                            "candidate status: stable -> dominant",
+                            "bundle count: 97 -> 98",
+                        ],
+                        "metadata_only": True,
+                    },
+                    {
+                        "bucket_key": "replay_order",
+                        "bucket_label": "replay order",
+                        "previous_state_label": "beta.md, epsilon.md, zeta.md",
+                        "current_state_label": "beta.md, epsilon.md, zeta.md",
+                        "previous_context_bucket_label": "<none>",
+                        "current_context_bucket_label": "<none>",
+                        "previous_context_state_label": "<none>",
+                        "current_context_state_label": "<none>",
+                        "previous_candidate_status": "dominant",
+                        "current_candidate_status": "dominant",
+                        "previous_bundle_count": 75,
+                        "current_bundle_count": 76,
+                        "changed_fields": ["bundle_count"],
+                        "changed_field_labels": "bundle count",
+                        "changed_field_transitions": ["bundle count: 75 -> 76"],
+                        "metadata_only": True,
+                    },
+                ],
+                "next_action": "review the changed bucket contract directly",
+            },
+        )
+
+        self.assertEqual(
+            freeze_gate["changed_field_counts"],
+            {"candidate_status": 1, "bundle_count": 2},
+        )
+        self.assertEqual(
+            freeze_gate["changed_field_profile"],
+            "candidate_status_and_bundle_count",
+        )
+        self.assertEqual(
+            freeze_gate["changed_bucket_transition_summaries"],
+            [
+                "default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+                "replay order (bundle count: 75 -> 76)",
+            ],
+        )
+        self.assertEqual(
+            freeze_gate["exact_changed_bucket_lines"],
+            [
+                "default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+                "replay_order=replay order (bundle count: 75 -> 76)",
+            ],
+        )
+        self.assertEqual(
+            freeze_gate["focus_changed_bucket_transition_lines"],
+            [
+                "default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+            ],
+        )
+        self.assertEqual(
+            freeze_gate["change_review_summary"],
+            "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | transitions=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) and replay order (bundle count: 75 -> 76)",
+        )
+        self.assertEqual(
+            freeze_gate["focus_change_review_summary"],
+            "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
+        )
+
     def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
@@ -10227,6 +10337,101 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76) and after_reset_order=after-reset order (bundle count: 92 -> 93)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_derived_continuity_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "same representative state labels, but metadata drifted",
+                    "changed_bucket_keys": ["default_order", "replay_order"],
+                    "changed_bucket_count": 2,
+                    "contract_change_signal": "metadata_only",
+                    "metadata_only_changed_bucket_keys": ["default_order", "replay_order"],
+                    "metadata_only_changed_bucket_count": 2,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "changed_field_counts": {"bundle_count": 99},
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_bucket_transition_summaries": ["stale transition"],
+                    "changed_bucket_transition_summary_map": {
+                        "default_order": "stale default order",
+                    },
+                    "exact_changed_bucket_lines": ["default_order=stale default order"],
+                    "focus_changed_bucket_transition_lines": ["default_order=stale default order"],
+                    "change_review_summary": "stale change review summary",
+                    "focus_change_review_summary": "stale focus review summary",
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "epsilon.md, beta.md, zeta.md",
+                            "current_state_label": "epsilon.md, beta.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "stable",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 97,
+                            "current_bundle_count": 98,
+                            "changed_fields": ["candidate_status", "bundle_count"],
+                            "changed_field_labels": "candidate status and bundle count",
+                            "changed_field_transitions": [
+                                "candidate status: stable -> dominant",
+                                "bundle count: 97 -> 98",
+                            ],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "previous_state_label": "beta.md, epsilon.md, zeta.md",
+                            "current_state_label": "beta.md, epsilon.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 75,
+                            "current_bundle_count": 76,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 75 -> 76"],
+                            "metadata_only": True,
+                        },
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- changed field counts: candidate status=1, bundle count=2",
+            rendered,
+        )
+        self.assertIn(
+            "- changed field profile: candidate_status_and_bundle_count",
+            rendered,
+        )
+        self.assertIn(
+            "- change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | transitions=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) and replay order (bundle count: 75 -> 76)",
+            rendered,
+        )
+        self.assertIn(
+            "- exact changed bucket lines: default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) and replay_order=replay order (bundle count: 75 -> 76)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus continuity lines: default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
             rendered,
         )
 
