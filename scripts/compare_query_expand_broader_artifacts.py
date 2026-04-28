@@ -7565,6 +7565,16 @@ def summarize_split_bundle_smart_query_default_alignment(
                 )
             )
         )
+        state[
+            "exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present"
+        ] = (
+            state.get(
+                "exact_smart_query_default_and_replay_alignment_with_reset_snapback_present",
+                False,
+            )
+            and state.get("has_maintained_reset_order_annotations", False)
+            and not state.get("exact_maintained_reset_order_state_present", False)
+        )
         state["non_exact_smart_query_alignment_with_reset_snapback_present"] = (
             state.get("smart_query_alignment_kind") != "local-exact"
             and bool(state.get("matching_smart_query_default_reset_order_bundle_labels", []))
@@ -7983,6 +7993,23 @@ def summarize_split_bundle_smart_query_default_alignment(
             for state in states
         )
     )
+    shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present = any(
+        state.get(
+            "exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present",
+            False,
+        )
+        for state in states
+    )
+    shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_and_separate_non_exact_reset_snapback_present = (
+        shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present
+        and any(
+            state.get(
+                "non_exact_smart_query_alignment_with_reset_snapback_and_without_exact_smart_query_replay_alignment_present",
+                False,
+            )
+            for state in states
+        )
+    )
     shared_smart_query_alignment_exact_match_query_two_fanout_with_separate_exact_maintained_default_order_state_present = (
         any(
             state.get("exact_match_present", False) and state.get("query_two_fanout_present", False)
@@ -8137,7 +8164,16 @@ def summarize_split_bundle_smart_query_default_alignment(
             )
             for state in states
         ),
+        "shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_present": any(
+            state.get(
+                "exact_smart_query_default_and_replay_alignment_with_reset_snapback_present",
+                False,
+            )
+            for state in states
+        ),
+        "shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present": shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present,
         "shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_and_separate_non_exact_reset_snapback_present": shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_and_separate_non_exact_reset_snapback_present,
+        "shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_and_separate_non_exact_reset_snapback_present": shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_and_separate_non_exact_reset_snapback_present,
         "shared_smart_query_alignment_exact_match_query_two_fanout_without_exact_maintained_default_order_state_with_exact_smart_query_replay_alignment_present": any(
             state.get(
                 "exact_smart_query_alignment_query_two_fanout_without_exact_maintained_default_order_state_with_exact_smart_query_replay_alignment_present",
@@ -11153,6 +11189,12 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "the checked smart-query/default-order evidence now also contains a sharper same-family split: at least one locally dual-aligned row already exact-matches smart-query/qmd default order, exact-matches smart-query/qmd replay, and still sends qmd-after-reset back to that same smart-query/default row, while a separate non-exact row still sends qmd-after-reset back there even though qmd default no longer exact-matches smart-query default and qmd replay no longer exact-matches smart-query replay, so that greener local row is still non-closing evidence for qmd default/replay/reset branch fanout rather than a stable smart-query closure"
         )
     if smart_query_default_alignment.get(
+        "shared_exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_and_separate_non_exact_reset_snapback_present"
+    ):
+        notes.append(
+            "the same checked family also keeps the reset-side residual explicit: even on the locally green reset-snapback row where qmd default and qmd replay already exact-match smart-query and qmd-after-reset returns to that same smart-query/default row, no bundle in that green row exact-matches maintained cache-reset order, and a separate non-exact sibling row still snaps qmd-after-reset back there too, so the remaining reset seam is maintained reset-family drift rather than a local qmd-after-reset mismatch"
+        )
+    if smart_query_default_alignment.get(
         "shared_smart_query_alignment_exact_match_query_two_fanout_with_overlapping_replay_and_reset_order_matching_smart_query_default_order_and_separate_exact_maintained_default_order_state_present"
     ):
         notes.append(
@@ -11783,6 +11825,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             ):
                 annotations.append(
                     "still lacks exact maintained cache-reset-order overlap across query-#2 fanout"
+                )
+            elif state.get(
+                "exact_smart_query_default_and_replay_alignment_with_reset_snapback_without_exact_maintained_reset_order_state_present"
+            ):
+                annotations.append(
+                    "locally green reset-snapback row still lacks exact maintained cache-reset-order overlap"
                 )
             if state.get("shared_query_document_source_across_query_two_fanout_present"):
                 annotations.append("shared replay/query-document source across query-#2 fanout")
