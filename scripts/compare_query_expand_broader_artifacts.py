@@ -2767,6 +2767,147 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
     }
 
 
+def summarize_branch_selector_compatibility_target_narrowing_candidate_from_later_query_fanout(
+    query_two_alignment: dict[str, Any] | None,
+    query_two_later_query_fanout: dict[str, Any] | None,
+) -> dict[str, Any]:
+    query_two_states = list((query_two_alignment or {}).get("states") or [])
+    if not query_two_states:
+        return {
+            "bucket_label": "later-query drift",
+            "status": "unavailable",
+            "state_label": None,
+            "state_label_preview": None,
+            "bundle_count": 0,
+            "summary": "later-query drift has no surfaced query-#2 branch context yet",
+        }
+
+    top_query_two_bundle_count = 0
+    top_query_two_states: list[dict[str, Any]] = []
+    for state in query_two_states:
+        bundle_count = len(state.get("bundle_labels") or [])
+        if bundle_count > top_query_two_bundle_count:
+            top_query_two_bundle_count = bundle_count
+            top_query_two_states = [state]
+        elif bundle_count == top_query_two_bundle_count:
+            top_query_two_states.append(state)
+
+    if len(query_two_states) == 1:
+        selected_query_two_state = query_two_states[0]
+    elif len(top_query_two_states) == 1 and top_query_two_bundle_count > 0:
+        selected_query_two_state = top_query_two_states[0]
+    else:
+        state_label = "state" if len(top_query_two_states) == 1 else "states"
+        bundle_label = "bundle" if top_query_two_bundle_count == 1 else "bundles"
+        return {
+            "bucket_label": "later-query drift",
+            "status": "needs_query_two_resolution",
+            "state_label": None,
+            "state_label_preview": None,
+            "bundle_count": top_query_two_bundle_count,
+            "summary": (
+                "later-query drift still needs one stable/dominant query-#2 branch first; "
+                f"query-#2 is tied across {len(top_query_two_states)} top {state_label} "
+                f"at {top_query_two_bundle_count} {bundle_label} each"
+            ),
+        }
+
+    selected_query_two_state_id = str(selected_query_two_state.get("state_id") or "missing")
+    selected_query_two_state_label = str(selected_query_two_state.get("state_label") or "<none>")
+    selected_query_two_state_preview = preview_text(selected_query_two_state_label, limit=96) or selected_query_two_state_label
+
+    grouped_states = list((query_two_later_query_fanout or {}).get("states") or [])
+    matching_state = next(
+        (
+            state
+            for state in grouped_states
+            if str(state.get("query_two_state_id") or "missing") == selected_query_two_state_id
+        ),
+        None,
+    )
+    if matching_state is None:
+        return {
+            "bucket_label": "later-query drift",
+            "status": "unavailable",
+            "state_label": None,
+            "state_label_preview": None,
+            "bundle_count": 0,
+            "summary": (
+                "later-query drift has no surfaced later-query states yet for the chosen query-#2 branch "
+                f"{selected_query_two_state_preview}"
+            ),
+        }
+
+    later_query_states = list(matching_state.get("later_query_states") or [])
+    if not later_query_states:
+        return {
+            "bucket_label": "later-query drift",
+            "status": "unavailable",
+            "state_label": None,
+            "state_label_preview": None,
+            "bundle_count": 0,
+            "summary": (
+                "later-query drift has no surfaced later-query states yet for the chosen query-#2 branch "
+                f"{selected_query_two_state_preview}"
+            ),
+        }
+
+    top_later_query_bundle_count = 0
+    top_later_query_states: list[dict[str, Any]] = []
+    for state in later_query_states:
+        bundle_count = len(state.get("bundle_labels") or [])
+        if bundle_count > top_later_query_bundle_count:
+            top_later_query_bundle_count = bundle_count
+            top_later_query_states = [state]
+        elif bundle_count == top_later_query_bundle_count:
+            top_later_query_states.append(state)
+
+    if len(later_query_states) == 1:
+        state_label = str(later_query_states[0].get("state_label") or "<none>")
+        state_label_preview = preview_text(state_label, limit=96) or state_label
+        return {
+            "bucket_label": "later-query drift",
+            "status": "stable",
+            "state_label": state_label,
+            "state_label_preview": state_label_preview,
+            "bundle_count": len(later_query_states[0].get("bundle_labels") or []),
+            "summary": (
+                "later-query drift is already stable within query-#2 branch "
+                f"{selected_query_two_state_preview} on {state_label_preview}"
+            ),
+        }
+
+    if len(top_later_query_states) == 1 and top_later_query_bundle_count > 0:
+        state_label = str(top_later_query_states[0].get("state_label") or "<none>")
+        state_label_preview = preview_text(state_label, limit=96) or state_label
+        return {
+            "bucket_label": "later-query drift",
+            "status": "dominant",
+            "state_label": state_label,
+            "state_label_preview": state_label_preview,
+            "bundle_count": top_later_query_bundle_count,
+            "summary": (
+                "later-query drift already has a unique dominant state within query-#2 branch "
+                f"{selected_query_two_state_preview}: {state_label_preview}"
+            ),
+        }
+
+    state_label = "state" if len(top_later_query_states) == 1 else "states"
+    bundle_label = "bundle" if top_later_query_bundle_count == 1 else "bundles"
+    return {
+        "bucket_label": "later-query drift",
+        "status": "tied",
+        "state_label": None,
+        "state_label_preview": None,
+        "bundle_count": top_later_query_bundle_count,
+        "summary": (
+            "later-query drift is still tied within query-#2 branch "
+            f"{selected_query_two_state_preview} across {len(top_later_query_states)} top {state_label} "
+            f"at {top_later_query_bundle_count} {bundle_label} each"
+        ),
+    }
+
+
 def summarize_branch_selector_compatibility_target_contract_key(
     bucket_contracts: list[dict[str, Any]] | None,
 ) -> str | None:
@@ -2828,6 +2969,7 @@ def summarize_branch_selector_compatibility_target_narrowing(
     seam_buckets: list[dict[str, Any]],
     surface_summaries: list[dict[str, Any]],
     query_two_alignment: dict[str, Any],
+    query_two_later_query_fanout: dict[str, Any],
     family_decision_memo: dict[str, Any],
     runtime_retarget_gate: dict[str, Any],
 ) -> dict[str, Any]:
@@ -2866,6 +3008,11 @@ def summarize_branch_selector_compatibility_target_narrowing(
         elif bucket_key == "query_two":
             candidate = summarize_branch_selector_compatibility_target_narrowing_candidate_from_query_two_alignment(
                 query_two_alignment
+            )
+        elif bucket_key == "later_query_drift":
+            candidate = summarize_branch_selector_compatibility_target_narrowing_candidate_from_later_query_fanout(
+                query_two_alignment,
+                query_two_later_query_fanout,
             )
         else:
             candidate = {
@@ -11010,6 +11157,7 @@ def summarize_split_bundle_query_two_later_query_fanout(
                 "query_two_state_id": query_two_state_id,
                 "query_two_state_label": str(query_two_state.get("state_label") or "missing"),
                 "bundle_labels": [],
+                "later_query_states": [],
                 "query_count_states": [],
                 "request_first_later_query_states": [],
                 "revealed_first_later_query_states": [],
@@ -11022,6 +11170,11 @@ def summarize_split_bundle_query_two_later_query_fanout(
 
         state = grouped_states[query_two_state_id]
         state["bundle_labels"].append(bundle_label)
+        append_bundle_state(
+            state["later_query_states"],
+            later_query_state,
+            bundle_label,
+        )
         append_bundle_state(
             state["query_count_states"],
             later_query_state.get("query_count_state") or split_bundle_query_count_state(split.get("query_count")),
@@ -12444,6 +12597,7 @@ def summarize_split_bundle_branch_selector_reports(
         seam_buckets=seam_buckets,
         surface_summaries=surface_summaries,
         query_two_alignment=query_two_alignment,
+        query_two_later_query_fanout=query_two_later_query_fanout,
         family_decision_memo=family_decision_memo,
         runtime_retarget_gate=runtime_retarget_gate,
     )

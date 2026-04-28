@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-04-28 — Let later-query drift join the narrowing contract only after query-#2 settles
+- Later-query drift narrowing belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- The harness may carry a later-query-drift representative inside the partial/freeze-ready compatibility target only when one query-`#2` branch is already stable or uniquely dominant for the checked family.
+- If query-`#2` is still tied, later-query drift should stay explicitly blocked on `needs_query_two_resolution`; if the chosen branch still has multiple tied later-query states, the bucket should stay explicitly tied instead of being silently treated as generic deeper review.
+
 ## 2026-04-28 — Prove narrower compatibility-target continuity from prior family reports
 - Exact carry-forward checking for the broader `expand:` lane belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - Continuity must compare the exact bucket-contract state map, not only a rendered `contract_key`, so partial contracts can be carried forward honestly even when preview text is truncated or older reports predate the newer fields.

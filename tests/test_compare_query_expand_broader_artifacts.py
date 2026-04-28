@@ -8690,6 +8690,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     {"state_label": "aligned significance branch", "bundle_labels": ["split-c"]},
                 ]
             },
+            query_two_later_query_fanout={},
             family_decision_memo={"classification": "mixed-case"},
             runtime_retarget_gate={"allow_runtime_retarget": False},
         )
@@ -8709,6 +8710,128 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
             [("default_order", "dominant", 3), ("query_two", "dominant", 2)],
         )
+
+    def test_summarize_branch_selector_compatibility_target_narrowing_can_carry_later_query_bucket(self) -> None:
+        narrowing = MODULE.summarize_branch_selector_compatibility_target_narrowing(
+            seam_buckets=[
+                {"bucket_key": "default_order", "label": "default order", "is_open": True},
+                {"bucket_key": "query_two", "label": "query-#2", "is_open": True},
+                {"bucket_key": "later_query_drift", "label": "later-query drift", "is_open": True},
+            ],
+            surface_summaries=[
+                {
+                    "surface_key": "default_order",
+                    "label": "default order",
+                    "state_count": 2,
+                    "dominant_state_label": "epsilon.md, beta.md, zeta.md",
+                    "dominant_state_label_preview": "epsilon.md, beta.md, zeta.md",
+                    "dominant_state_bundle_count": 3,
+                    "top_state_bundle_count": 3,
+                    "top_state_tie_count": 1,
+                }
+            ],
+            query_two_alignment={
+                "states": [
+                    {
+                        "state_id": "aligned:importance",
+                        "state_label": "aligned importance branch",
+                        "bundle_labels": ["split-a", "split-b", "split-c"],
+                    },
+                    {
+                        "state_id": "aligned:significance",
+                        "state_label": "aligned significance branch",
+                        "bundle_labels": ["split-d"],
+                    },
+                ]
+            },
+            query_two_later_query_fanout={
+                "states": [
+                    {
+                        "query_two_state_id": "aligned:importance",
+                        "later_query_states": [
+                            {
+                                "state_id": "later:importance",
+                                "state_label": "query-count: 3 | request-tail: expand: importance | revealed-tail: expand: importance | typed-plan-tail: expand: importance",
+                                "bundle_labels": ["split-a", "split-b"],
+                            },
+                            {
+                                "state_id": "later:significance",
+                                "state_label": "query-count: 3 | request-tail: expand: significance | revealed-tail: expand: significance | typed-plan-tail: expand: significance",
+                                "bundle_labels": ["split-c"],
+                            },
+                        ],
+                    },
+                    {
+                        "query_two_state_id": "aligned:significance",
+                        "later_query_states": [
+                            {
+                                "state_id": "later:significance",
+                                "state_label": "query-count: 3 | request-tail: expand: significance | revealed-tail: expand: significance | typed-plan-tail: expand: significance",
+                                "bundle_labels": ["split-d"],
+                            }
+                        ],
+                    },
+                ]
+            },
+            family_decision_memo={"classification": "mixed-case"},
+            runtime_retarget_gate={"allow_runtime_retarget": False},
+        )
+
+        self.assertEqual(narrowing["status"], "dominant_family_candidate_ready")
+        self.assertEqual(
+            narrowing["candidate_bucket_labels"],
+            ["default order", "query-#2", "later-query drift"],
+        )
+        self.assertEqual(narrowing["unresolved_bucket_labels"], [])
+        self.assertEqual(narrowing["open_bucket_count"], 3)
+        self.assertEqual(narrowing["ready_bucket_count"], 3)
+        self.assertTrue(narrowing["freeze_ready"])
+        self.assertEqual(narrowing["contract_status"], "ready_to_freeze")
+        self.assertIn(
+            "later_query_drift=query-count: 3 | request-tail: expand: importance",
+            narrowing["contract_key"],
+        )
+        self.assertEqual(
+            [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
+            [("default_order", "dominant", 3), ("query_two", "dominant", 3), ("later_query_drift", "dominant", 2)],
+        )
+
+    def test_later_query_narrowing_candidate_waits_for_query_two_resolution(self) -> None:
+        candidate = MODULE.summarize_branch_selector_compatibility_target_narrowing_candidate_from_later_query_fanout(
+            {
+                "states": [
+                    {
+                        "state_id": "aligned:importance",
+                        "state_label": "aligned importance branch",
+                        "bundle_labels": ["split-a", "split-b"],
+                    },
+                    {
+                        "state_id": "aligned:significance",
+                        "state_label": "aligned significance branch",
+                        "bundle_labels": ["split-c", "split-d"],
+                    },
+                ]
+            },
+            {
+                "states": [
+                    {
+                        "query_two_state_id": "aligned:importance",
+                        "later_query_states": [
+                            {
+                                "state_id": "later:importance",
+                                "state_label": "query-count: 3 | request-tail: expand: importance",
+                                "bundle_labels": ["split-a", "split-b"],
+                            }
+                        ],
+                    }
+                ]
+            },
+        )
+
+        self.assertEqual(candidate["bucket_label"], "later-query drift")
+        self.assertEqual(candidate["status"], "needs_query_two_resolution")
+        self.assertIsNone(candidate["state_label"])
+        self.assertIn("needs one stable/dominant query-#2 branch first", candidate["summary"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_exact_carry_forward(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
