@@ -11,6 +11,11 @@
 - That exact state map includes the representative `state_label`, the surfaced `candidate_status`, and the representative `bundle_count`; reusing the same state label alone is not enough to call a bucket unchanged.
 - The harness should expose that continuity through `--prior-family-report-json` on multi-bundle family summaries and report `carried_forward_exactly`, `contract_changed`, or `no_prior_contract` explicitly before another freeze or runtime-retarget decision.
 
+## 2026-04-28 — Freeze-ready narrowing still needs an explicit freeze gate
+- A `freeze_ready=true` narrower target is still only a candidate until exact continuity is proven; that judgment belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- Required-family summaries should therefore emit a separate `compatibility_target_freeze_gate` that only reaches `ready_to_freeze` when `compatibility_target_contract_continuity.status=carried_forward_exactly`.
+- If continuity is `no_prior_contract` or `contract_changed`, the narrowed target must stay in an explicit fresh-review posture even when every seam bucket already has a stable/dominant representative state.
+
 ## 2026-04-10 — Build smart-query as a standalone Rust retrieval engine
 - smart-query is the Rust rewrite and replacement for QMD.
 - It remains independently useful as a retrieval product, not just an internal library.

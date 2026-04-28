@@ -2972,41 +2972,77 @@ def summarize_branch_selector_compatibility_target_contract_key(
     return " | ".join(normalized_parts) if normalized_parts else None
 
 
+def normalize_branch_selector_compatibility_target_contract_state_map_entry(
+    bucket_key: Any,
+    value: dict[str, Any] | None,
+) -> dict[str, Any]:
+    bucket_key = str(bucket_key or "<none>")
+    value = value or {}
+    bucket_label = str(value.get("bucket_label") or compatibility_target_bucket_label(bucket_key))
+    normalized_state_label = normalize_branch_selector_compatibility_target_contract_label(
+        value.get("state_label") or value.get("state_label_preview")
+    )
+    normalized_context_bucket_key = normalize_branch_selector_compatibility_target_contract_label(
+        value.get("context_bucket_key")
+    )
+    normalized_context_bucket_label = normalize_branch_selector_compatibility_target_contract_label(
+        value.get("context_bucket_label")
+    )
+    normalized_context_state_label = normalize_branch_selector_compatibility_target_contract_label(
+        value.get("context_state_label") or value.get("context_state_label_preview")
+    )
+    candidate_status = str(value.get("candidate_status") or "<none>")
+    try:
+        bundle_count = int(value.get("bundle_count") or 0)
+    except (TypeError, ValueError):
+        bundle_count = 0
+    return {
+        "bucket_key": bucket_key,
+        "bucket_label": bucket_label,
+        "state_label": normalized_state_label,
+        "candidate_status": candidate_status,
+        "bundle_count": bundle_count,
+        "context_bucket_key": normalized_context_bucket_key,
+        "context_bucket_label": normalized_context_bucket_label,
+        "context_state_label": normalized_context_state_label,
+    }
+
+
 def summarize_branch_selector_compatibility_target_contract_state_map(
     bucket_contracts: list[dict[str, Any]] | None,
 ) -> dict[str, dict[str, Any]]:
     state_map: dict[str, dict[str, Any]] = {}
     for contract in bucket_contracts or []:
         bucket_key = str(contract.get("bucket_key") or "<none>")
-        bucket_label = str(contract.get("bucket_label") or compatibility_target_bucket_label(bucket_key))
-        normalized_state_label = normalize_branch_selector_compatibility_target_contract_label(
-            contract.get("state_label") or contract.get("state_label_preview")
+        state_map[bucket_key] = normalize_branch_selector_compatibility_target_contract_state_map_entry(
+            bucket_key,
+            contract,
         )
-        normalized_context_bucket_key = normalize_branch_selector_compatibility_target_contract_label(
-            contract.get("context_bucket_key")
-        )
-        normalized_context_bucket_label = normalize_branch_selector_compatibility_target_contract_label(
-            contract.get("context_bucket_label")
-        )
-        normalized_context_state_label = normalize_branch_selector_compatibility_target_contract_label(
-            contract.get("context_state_label") or contract.get("context_state_label_preview")
-        )
-        candidate_status = str(contract.get("candidate_status") or "<none>")
-        try:
-            bundle_count = int(contract.get("bundle_count") or 0)
-        except (TypeError, ValueError):
-            bundle_count = 0
-        state_map[bucket_key] = {
-            "bucket_key": bucket_key,
-            "bucket_label": bucket_label,
-            "state_label": normalized_state_label,
-            "candidate_status": candidate_status,
-            "bundle_count": bundle_count,
-            "context_bucket_key": normalized_context_bucket_key,
-            "context_bucket_label": normalized_context_bucket_label,
-            "context_state_label": normalized_context_state_label,
-        }
     return state_map
+
+
+def summarize_branch_selector_compatibility_target_contract_state_map_from_narrowing(
+    narrowing: dict[str, Any] | None,
+) -> tuple[dict[str, dict[str, Any]], str]:
+    narrowing = narrowing or {}
+    raw_state_map = narrowing.get("contract_state_map")
+    if isinstance(raw_state_map, dict) and raw_state_map:
+        normalized_state_map = {
+            str(bucket_key or "<none>"): normalize_branch_selector_compatibility_target_contract_state_map_entry(
+                bucket_key,
+                value if isinstance(value, dict) else {},
+            )
+            for bucket_key, value in raw_state_map.items()
+        }
+        if normalized_state_map:
+            return normalized_state_map, "contract_state_map"
+
+    bucket_contracts = narrowing.get("bucket_contracts") or []
+    derived_state_map = summarize_branch_selector_compatibility_target_contract_state_map(bucket_contracts)
+    if derived_state_map:
+        return derived_state_map, "bucket_contracts"
+
+    return {}, "missing"
 
 
 def summarize_branch_selector_compatibility_target_contract_bucket_map(
@@ -3110,6 +3146,7 @@ def summarize_branch_selector_compatibility_target_narrowing(
         if candidate.get("status") in {"stable", "dominant"}
     ]
     contract_key = summarize_branch_selector_compatibility_target_contract_key(bucket_contracts)
+    contract_state_map = summarize_branch_selector_compatibility_target_contract_state_map(bucket_contracts)
     open_bucket_count = len(open_buckets)
     ready_bucket_count = len(bucket_contracts)
     freeze_ready = bool(open_buckets) and not unresolved_bucket_labels
@@ -3180,6 +3217,7 @@ def summarize_branch_selector_compatibility_target_narrowing(
         "contract_summary": contract_summary,
         "contract_next_action": contract_next_action,
         "contract_key": contract_key,
+        "contract_state_map": contract_state_map,
         "bucket_contracts": bucket_contracts,
         "family_classification": family_decision_memo.get("classification"),
         "next_action": next_action,
@@ -3198,12 +3236,14 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
 
     current_contract_key = current_narrowing.get("contract_key")
     previous_contract_key = previous_narrowing.get("contract_key")
-    current_bucket_contracts = current_narrowing.get("bucket_contracts") or []
-    previous_bucket_contracts = previous_narrowing.get("bucket_contracts") or []
-    current_bucket_map = summarize_branch_selector_compatibility_target_contract_bucket_map(current_bucket_contracts)
-    previous_bucket_map = summarize_branch_selector_compatibility_target_contract_bucket_map(previous_bucket_contracts)
-    current_state_map = summarize_branch_selector_compatibility_target_contract_state_map(current_bucket_contracts)
-    previous_state_map = summarize_branch_selector_compatibility_target_contract_state_map(previous_bucket_contracts)
+    current_state_map, current_state_map_source = summarize_branch_selector_compatibility_target_contract_state_map_from_narrowing(
+        current_narrowing
+    )
+    previous_state_map, previous_state_map_source = summarize_branch_selector_compatibility_target_contract_state_map_from_narrowing(
+        previous_narrowing
+    )
+    current_bucket_map = current_state_map
+    previous_bucket_map = previous_state_map
     current_state_map_available = bool(current_state_map)
     previous_state_map_available = bool(previous_state_map)
 
@@ -3297,6 +3337,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
 
     if not previous_narrowing:
         status = "no_prior_contract"
+        status_reason = "missing_prior_narrowing"
         summary = (
             "no prior compatibility-target narrowing report was supplied, so exact contract carry-forward is not checked yet"
         )
@@ -3306,6 +3347,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         exact_match = False
     elif not current_state_map_available or not previous_state_map_available:
         status = "no_prior_contract"
+        status_reason = "missing_exact_state_map"
         summary = (
             "a prior narrowed contract was supplied, but one side is missing the exact bucket-contract state map, so contract_key alone is not enough to prove exact carry-forward"
         )
@@ -3315,6 +3357,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         exact_match = False
     elif missing_context_metadata_bucket_keys:
         status = "no_prior_contract"
+        status_reason = "missing_context_metadata"
         summary = (
             "a prior narrowed contract was supplied, but one side is missing exact bucket-contract branch context for "
             f"{render_surface_list(missing_context_metadata_bucket_keys)}, so the carried contract cannot be treated as exact yet"
@@ -3325,6 +3368,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         exact_match = False
     elif not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
         status = "carried_forward_exactly"
+        status_reason = "exact_state_map_match"
         if current_contract_key and previous_contract_key and current_contract_key == previous_contract_key:
             summary = (
                 "the narrowed compatibility-target contract matches the prior family summary exactly, so the frozen lane can carry it forward without reopening already-resolved buckets"
@@ -3347,6 +3391,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             changed_parts.append(f"changed {render_surface_list(changed_bucket_keys)}")
         change_summary = render_surface_list(changed_parts) if changed_parts else "the surfaced narrowed contract drifted"
         status = "contract_changed"
+        status_reason = "bucket_contract_drift"
         summary = (
             "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
             f"{change_summary}"
@@ -3358,6 +3403,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
 
     return {
         "status": status,
+        "status_reason": status_reason,
         "exact_match": exact_match,
         "summary": summary,
         "next_action": next_action,
@@ -3367,6 +3413,10 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "previous_contract_status": previous_narrowing.get("contract_status"),
         "current_state_map_available": current_state_map_available,
         "previous_state_map_available": previous_state_map_available,
+        "current_state_map_source": current_state_map_source,
+        "previous_state_map_source": previous_state_map_source,
+        "current_state_map": current_state_map,
+        "previous_state_map": previous_state_map,
         "missing_context_metadata_bucket_keys": missing_context_metadata_bucket_keys,
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
@@ -3375,6 +3425,86 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "removed_bucket_details": removed_bucket_details,
         "changed_bucket_details": changed_bucket_details,
         "unchanged_bucket_keys": unchanged_bucket_keys,
+    }
+
+
+def summarize_branch_selector_compatibility_target_freeze_gate(
+    compatibility_target_narrowing: dict[str, Any] | None,
+    compatibility_target_contract_continuity: dict[str, Any] | None,
+) -> dict[str, Any]:
+    compatibility_target_narrowing = compatibility_target_narrowing or {}
+    compatibility_target_contract_continuity = compatibility_target_contract_continuity or {}
+
+    freeze_ready = bool(compatibility_target_narrowing.get("freeze_ready"))
+    contract_status = str(compatibility_target_narrowing.get("contract_status") or "<none>")
+    continuity_status = str(compatibility_target_contract_continuity.get("status") or "<none>")
+    current_contract_key = compatibility_target_narrowing.get("contract_key")
+    continuity_reason = str(compatibility_target_contract_continuity.get("status_reason") or "<none>")
+
+    if contract_status == "not_needed":
+        status = "not_needed"
+        allow_freeze = False
+        review_as_fresh_contract = False
+        summary = (
+            "no narrower compatibility-target freeze is needed because the checked family does not currently expose an open bucket contract to carry"
+        )
+        next_action = compatibility_target_narrowing.get("next_action") or "review the surviving mismatch directly"
+    elif not freeze_ready:
+        status = "blocked_on_bucket_resolution"
+        allow_freeze = False
+        review_as_fresh_contract = False
+        summary = (
+            "freeze-ready remains blocked because at least one open seam bucket still lacks a stable/dominant representative state"
+        )
+        next_action = (
+            compatibility_target_narrowing.get("contract_next_action")
+            or compatibility_target_narrowing.get("next_action")
+            or "resolve the remaining open seam buckets before freezing the narrower target"
+        )
+    elif continuity_status == "carried_forward_exactly":
+        status = "ready_to_freeze"
+        allow_freeze = True
+        review_as_fresh_contract = False
+        summary = (
+            "freeze-ready is backed by exact contract continuity, so this narrower compatibility target can be frozen without treating freeze_ready alone as proof"
+        )
+        next_action = (
+            "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget"
+        )
+    elif continuity_status == "contract_changed":
+        status = "blocked_on_contract_change"
+        allow_freeze = False
+        review_as_fresh_contract = True
+        summary = (
+            "freeze-ready is not enough by itself because the narrowed contract changed against the prior family summary"
+        )
+        next_action = (
+            compatibility_target_contract_continuity.get("next_action")
+            or "review the changed bucket contract as a fresh narrowed target before freezing it"
+        )
+    else:
+        status = "blocked_on_continuity"
+        allow_freeze = False
+        review_as_fresh_contract = True
+        summary = (
+            "freeze-ready is not enough by itself because exact narrowed-contract continuity has not been proven against a prior family summary"
+        )
+        next_action = (
+            compatibility_target_contract_continuity.get("next_action")
+            or "recheck exact narrowed-contract continuity before freezing this target"
+        )
+
+    return {
+        "status": status,
+        "allow_freeze": allow_freeze,
+        "review_as_fresh_contract": review_as_fresh_contract,
+        "summary": summary,
+        "next_action": next_action,
+        "freeze_ready": freeze_ready,
+        "contract_status": contract_status,
+        "continuity_status": continuity_status,
+        "continuity_reason": continuity_reason,
+        "current_contract_key": current_contract_key,
     }
 
 
@@ -12715,6 +12845,10 @@ def summarize_split_bundle_branch_selector_reports(
         compatibility_target_narrowing,
         previous_summary,
     )
+    compatibility_target_freeze_gate = summarize_branch_selector_compatibility_target_freeze_gate(
+        compatibility_target_narrowing,
+        compatibility_target_contract_continuity,
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -12751,6 +12885,7 @@ def summarize_split_bundle_branch_selector_reports(
         "runtime_retarget_gate": runtime_retarget_gate,
         "compatibility_target_narrowing": compatibility_target_narrowing,
         "compatibility_target_contract_continuity": compatibility_target_contract_continuity,
+        "compatibility_target_freeze_gate": compatibility_target_freeze_gate,
         "notes": notes,
     }
 
@@ -12920,6 +13055,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- contract summary: {compatibility_target_narrowing.get('contract_summary')}")
         if compatibility_target_narrowing.get("contract_key"):
             lines.append(f"- contract key: {compatibility_target_narrowing.get('contract_key')}")
+        contract_state_map = compatibility_target_narrowing.get("contract_state_map") or {}
+        if contract_state_map:
+            lines.append(
+                f"- contract state map: exact bucket labels preserved for {len(contract_state_map)} bucket{'s' if len(contract_state_map) != 1 else ''}"
+            )
         bucket_contracts = compatibility_target_narrowing.get("bucket_contracts") or []
         if bucket_contracts:
             lines.append("- proposed target contract:")
@@ -12977,12 +13117,29 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if compatibility_target_contract_continuity.get("summary"):
             lines.append(f"- summary: {compatibility_target_contract_continuity.get('summary')}")
+        if compatibility_target_contract_continuity.get("status_reason"):
+            lines.append(
+                f"- reason: {compatibility_target_contract_continuity.get('status_reason')}"
+            )
         previous_contract_status = compatibility_target_contract_continuity.get("previous_contract_status")
         current_contract_status = compatibility_target_contract_continuity.get("current_contract_status")
         if previous_contract_status or current_contract_status:
             lines.append(
                 "- contract status transition: "
                 f"{previous_contract_status or '<none>'} -> {current_contract_status or '<none>'}"
+            )
+        current_state_map_source = compatibility_target_contract_continuity.get("current_state_map_source")
+        previous_state_map_source = compatibility_target_contract_continuity.get("previous_state_map_source")
+        if current_state_map_source or previous_state_map_source:
+            lines.append(
+                "- state map sources: "
+                f"previous={previous_state_map_source or '<none>'}, current={current_state_map_source or '<none>'}"
+            )
+        missing_context_metadata_bucket_keys = compatibility_target_contract_continuity.get("missing_context_metadata_bucket_keys") or []
+        if missing_context_metadata_bucket_keys:
+            lines.append(
+                "- missing context metadata buckets: "
+                f"{', '.join(missing_context_metadata_bucket_keys)}"
             )
         changed_bucket_keys = compatibility_target_contract_continuity.get("changed_bucket_keys") or []
         if changed_bucket_keys:
@@ -13048,6 +13205,36 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- next action: {compatibility_target_contract_continuity.get('next_action')}"
             )
+
+    compatibility_target_freeze_gate = summary.get("compatibility_target_freeze_gate") or {}
+    if compatibility_target_freeze_gate:
+        lines.append(
+            "compatibility-target freeze gate: "
+            f"{compatibility_target_freeze_gate.get('status', '<none>')} "
+            f"(allow_freeze={'yes' if compatibility_target_freeze_gate.get('allow_freeze') else 'no'})"
+        )
+        if compatibility_target_freeze_gate.get("summary"):
+            lines.append(f"- {compatibility_target_freeze_gate.get('summary')}")
+        if compatibility_target_freeze_gate.get("review_as_fresh_contract"):
+            lines.append("- review posture: treat the current narrowed target as a fresh contract before freezing it")
+        if compatibility_target_freeze_gate.get("contract_status"):
+            lines.append(
+                f"- contract status: {compatibility_target_freeze_gate.get('contract_status')}"
+            )
+        if compatibility_target_freeze_gate.get("continuity_status"):
+            lines.append(
+                f"- continuity status: {compatibility_target_freeze_gate.get('continuity_status')}"
+            )
+        if compatibility_target_freeze_gate.get("continuity_reason"):
+            lines.append(
+                f"- continuity reason: {compatibility_target_freeze_gate.get('continuity_reason')}"
+            )
+        if compatibility_target_freeze_gate.get("current_contract_key"):
+            lines.append(
+                f"- current contract key: {compatibility_target_freeze_gate.get('current_contract_key')}"
+            )
+        if compatibility_target_freeze_gate.get("next_action"):
+            lines.append(f"- next action: {compatibility_target_freeze_gate.get('next_action')}")
 
     seam_buckets = summary.get("seam_buckets") or []
     if seam_buckets:

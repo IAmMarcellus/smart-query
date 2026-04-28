@@ -8710,6 +8710,31 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
             [("default_order", "dominant", 3), ("query_two", "dominant", 2)],
         )
+        self.assertEqual(
+            narrowing["contract_state_map"],
+            {
+                "default_order": {
+                    "bucket_key": "default_order",
+                    "bucket_label": "default order",
+                    "state_label": "epsilon.md, beta.md, zeta.md",
+                    "candidate_status": "dominant",
+                    "bundle_count": 3,
+                    "context_bucket_key": "<none>",
+                    "context_bucket_label": "<none>",
+                    "context_state_label": "<none>",
+                },
+                "query_two": {
+                    "bucket_key": "query_two",
+                    "bucket_label": "query-#2",
+                    "state_label": "aligned importance branch",
+                    "candidate_status": "dominant",
+                    "bundle_count": 2,
+                    "context_bucket_key": "<none>",
+                    "context_bucket_label": "<none>",
+                    "context_state_label": "<none>",
+                },
+            },
+        )
 
     def test_summarize_branch_selector_compatibility_target_narrowing_can_carry_later_query_bucket(self) -> None:
         narrowing = MODULE.summarize_branch_selector_compatibility_target_narrowing(
@@ -8798,6 +8823,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             narrowing["bucket_contracts"][2]["context_state_label"],
             "aligned importance branch",
+        )
+        self.assertEqual(
+            narrowing["contract_state_map"]["later_query_drift"],
+            {
+                "bucket_key": "later_query_drift",
+                "bucket_label": "later-query drift",
+                "state_label": "query-count: 3 | request-tail: expand: importance | revealed-tail: expand: importance | typed-plan-tail: expand: importance",
+                "candidate_status": "dominant",
+                "bundle_count": 2,
+                "context_bucket_key": "query_two",
+                "context_bucket_label": "query-#2",
+                "context_state_label": "aligned importance branch",
+            },
         )
 
     def test_later_query_narrowing_candidate_waits_for_query_two_resolution(self) -> None:
@@ -8912,10 +8950,141 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(continuity["status"], "carried_forward_exactly")
+        self.assertEqual(continuity["status_reason"], "exact_state_map_match")
         self.assertTrue(continuity["exact_match"])
+        self.assertEqual(continuity["current_state_map_source"], "bucket_contracts")
+        self.assertEqual(continuity["previous_state_map_source"], "bucket_contracts")
         self.assertEqual(continuity["changed_bucket_keys"], [])
         self.assertEqual(continuity["added_bucket_keys"], [])
         self.assertEqual(continuity["removed_bucket_keys"], [])
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_prefers_explicit_state_maps(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md",
+                "contract_state_map": {
+                    "default_order": {
+                        "bucket_label": "default order",
+                        "state_label": "epsilon.md, beta.md, zeta.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 3,
+                    }
+                },
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "state_label": "stale bucket-contract fallback",
+                        "candidate_status": "stable",
+                        "bundle_count": 1,
+                    }
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md",
+                    "contract_state_map": {
+                        "default_order": {
+                            "bucket_label": "default order",
+                            "state_label": "epsilon.md, beta.md, zeta.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 3,
+                        }
+                    },
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "carried_forward_exactly")
+        self.assertEqual(continuity["status_reason"], "exact_state_map_match")
+        self.assertEqual(continuity["current_state_map_source"], "contract_state_map")
+        self.assertEqual(continuity["previous_state_map_source"], "contract_state_map")
+        self.assertEqual(
+            continuity["current_state_map"]["default_order"]["state_label"],
+            "epsilon.md, beta.md, zeta.md",
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_treats_missing_context_metadata_as_no_prior_contract(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "later_query_drift",
+                        "state_label": "query-count: 3 | request-tail: expand: importance",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
+                        "context_bucket_key": "query_two",
+                        "context_bucket_label": "query-#2",
+                        "context_state_label": "aligned importance branch",
+                    }
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "state_label": "query-count: 3 | request-tail: expand: importance",
+                            "candidate_status": "dominant",
+                            "bundle_count": 2,
+                        }
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "no_prior_contract")
+        self.assertEqual(continuity["status_reason"], "missing_context_metadata")
+        self.assertFalse(continuity["exact_match"])
+        self.assertEqual(continuity["missing_context_metadata_bucket_keys"], ["later_query_drift"])
+        self.assertIn("missing exact bucket-contract branch context", continuity["summary"])
+
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_blocks_freeze_ready_without_exact_continuity(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            },
+            {
+                "status": "no_prior_contract",
+                "status_reason": "missing_prior_narrowing",
+                "exact_match": False,
+                "next_action": "recheck exact narrowed-contract continuity before freezing this target",
+            },
+        )
+
+        self.assertEqual(freeze_gate["status"], "blocked_on_continuity")
+        self.assertFalse(freeze_gate["allow_freeze"])
+        self.assertTrue(freeze_gate["review_as_fresh_contract"])
+        self.assertEqual(freeze_gate["contract_status"], "ready_to_freeze")
+        self.assertEqual(freeze_gate["continuity_status"], "no_prior_contract")
+        self.assertEqual(freeze_gate["continuity_reason"], "missing_prior_narrowing")
+        self.assertIn("freeze-ready is not enough by itself", freeze_gate["summary"])
+
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_allows_exact_carry_forward(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            },
+            {
+                "status": "carried_forward_exactly",
+                "exact_match": True,
+            },
+        )
+
+        self.assertEqual(freeze_gate["status"], "ready_to_freeze")
+        self.assertTrue(freeze_gate["allow_freeze"])
+        self.assertFalse(freeze_gate["review_as_fresh_contract"])
+        self.assertEqual(freeze_gate["continuity_status"], "carried_forward_exactly")
+        self.assertEqual(freeze_gate["continuity_reason"], "<none>")
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -8960,6 +9129,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
         self.assertFalse(continuity["exact_match"])
         self.assertEqual(continuity["changed_bucket_keys"], ["query_two"])
         self.assertEqual(
@@ -9019,6 +9189,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
         self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(
             continuity["changed_bucket_details"],
@@ -9071,6 +9242,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
         self.assertFalse(continuity["exact_match"])
         self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(
@@ -9122,9 +9294,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(continuity["status"], "no_prior_contract")
+        self.assertEqual(continuity["status_reason"], "missing_exact_state_map")
         self.assertFalse(continuity["exact_match"])
         self.assertTrue(continuity["current_state_map_available"])
         self.assertFalse(continuity["previous_state_map_available"])
+        self.assertEqual(continuity["current_state_map_source"], "bucket_contracts")
+        self.assertEqual(continuity["previous_state_map_source"], "missing")
         self.assertIn("contract_key alone is not enough", continuity["summary"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_changed_buckets(self) -> None:
@@ -9176,6 +9351,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
         self.assertFalse(continuity["exact_match"])
         self.assertEqual(continuity["added_bucket_keys"], ["after_reset_order"])
         self.assertEqual(continuity["removed_bucket_keys"], [])
@@ -9235,10 +9411,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             {
                 "compatibility_target_contract_continuity": {
                     "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
                     "exact_match": False,
                     "summary": "the narrowed compatibility-target contract changed",
                     "previous_contract_status": "partial_contract",
                     "current_contract_status": "ready_to_freeze",
+                    "previous_state_map_source": "contract_state_map",
+                    "current_state_map_source": "contract_state_map",
                     "changed_bucket_keys": ["default_order", "query_two"],
                     "changed_bucket_details": [
                         {
@@ -9291,6 +9470,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn("compatibility-target continuity:", rendered)
+        self.assertIn("- reason: bucket_contract_drift", rendered)
+        self.assertIn("- state map sources: previous=contract_state_map, current=contract_state_map", rendered)
         self.assertIn("- changed buckets: default_order, query_two", rendered)
         self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles]", rendered)
         self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles]", rendered)
@@ -9301,6 +9482,45 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "  - later-query drift: deeper split tail family (within query-#2 aligned significance branch) [dominant; 2 bundles]",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_review_posture(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            },
+            {
+                "status": "no_prior_contract",
+                "exact_match": False,
+                "next_action": "rerun the compared family summaries with exact branch-context metadata before calling the narrowed contract carried forward",
+            },
+        )
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "maintained_report_dir": "maintained-report",
+                "bundle_labels": ["split-a", "split-b"],
+                "compatibility_target_narrowing": {
+                    "status": "dominant_family_candidate_ready",
+                    "freeze_ready": True,
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                },
+                "compatibility_target_contract_continuity": {
+                    "status": "no_prior_contract",
+                    "exact_match": False,
+                },
+                "compatibility_target_freeze_gate": freeze_gate,
+            }
+        )
+
+        self.assertIn("compatibility-target freeze gate: blocked_on_continuity (allow_freeze=no)", rendered)
+        self.assertIn(
+            "review posture: treat the current narrowed target as a fresh contract before freezing it",
+            rendered,
+        )
+        self.assertIn("- continuity status: no_prior_contract", rendered)
+        self.assertIn("- continuity reason: <none>", rendered)
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"
