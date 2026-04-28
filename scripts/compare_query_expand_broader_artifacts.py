@@ -3746,6 +3746,30 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     current_contract_key = compatibility_target_narrowing.get("contract_key")
     continuity_reason = str(compatibility_target_contract_continuity.get("status_reason") or "<none>")
     contract_change_signal = str(compatibility_target_contract_continuity.get("contract_change_signal") or "<none>")
+    changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (compatibility_target_contract_continuity.get("changed_bucket_keys") or [])
+        if str(bucket_key)
+    ]
+    metadata_only_changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (compatibility_target_contract_continuity.get("metadata_only_changed_bucket_keys") or [])
+        if str(bucket_key)
+    ]
+    representative_state_changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_contract_continuity.get("representative_state_changed_bucket_keys") or []
+        )
+        if str(bucket_key)
+    ]
+    changed_bucket_count = int(compatibility_target_contract_continuity.get("changed_bucket_count") or 0)
+    metadata_only_changed_bucket_count = int(
+        compatibility_target_contract_continuity.get("metadata_only_changed_bucket_count") or 0
+    )
+    representative_state_changed_bucket_count = int(
+        compatibility_target_contract_continuity.get("representative_state_changed_bucket_count") or 0
+    )
 
     if contract_status == "not_needed":
         status = "not_needed"
@@ -3824,6 +3848,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
         "contract_change_signal": contract_change_signal,
+        "changed_bucket_keys": changed_bucket_keys,
+        "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
+        "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
+        "changed_bucket_count": changed_bucket_count,
+        "metadata_only_changed_bucket_count": metadata_only_changed_bucket_count,
+        "representative_state_changed_bucket_count": representative_state_changed_bucket_count,
         "current_contract_key": current_contract_key,
     }
 
@@ -13629,6 +13659,47 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if compatibility_target_freeze_gate.get("contract_change_signal") not in {None, "<none>"}:
             lines.append(
                 f"- contract change signal: {compatibility_target_freeze_gate.get('contract_change_signal')}"
+            )
+        freeze_gate_changed_bucket_keys = compatibility_target_freeze_gate.get("changed_bucket_keys") or []
+        if freeze_gate_changed_bucket_keys:
+            lines.append(
+                f"- changed buckets: {render_surface_list(freeze_gate_changed_bucket_keys)}"
+            )
+        freeze_gate_metadata_only_changed_bucket_keys = (
+            compatibility_target_freeze_gate.get("metadata_only_changed_bucket_keys") or []
+        )
+        if freeze_gate_metadata_only_changed_bucket_keys:
+            lines.append(
+                "- metadata-only changed buckets: "
+                f"{render_surface_list(freeze_gate_metadata_only_changed_bucket_keys)}"
+            )
+        freeze_gate_representative_state_changed_bucket_keys = (
+            compatibility_target_freeze_gate.get("representative_state_changed_bucket_keys") or []
+        )
+        if freeze_gate_representative_state_changed_bucket_keys:
+            lines.append(
+                "- representative-state changed buckets: "
+                f"{render_surface_list(freeze_gate_representative_state_changed_bucket_keys)}"
+            )
+        freeze_gate_changed_bucket_count = int(
+            compatibility_target_freeze_gate.get("changed_bucket_count") or 0
+        )
+        freeze_gate_metadata_only_changed_bucket_count = int(
+            compatibility_target_freeze_gate.get("metadata_only_changed_bucket_count") or 0
+        )
+        freeze_gate_representative_state_changed_bucket_count = int(
+            compatibility_target_freeze_gate.get("representative_state_changed_bucket_count") or 0
+        )
+        if (
+            freeze_gate_changed_bucket_count
+            or freeze_gate_metadata_only_changed_bucket_count
+            or freeze_gate_representative_state_changed_bucket_count
+        ):
+            lines.append(
+                "- changed bucket counts: "
+                f"total={freeze_gate_changed_bucket_count}, "
+                f"metadata-only={freeze_gate_metadata_only_changed_bucket_count}, "
+                f"representative-state={freeze_gate_representative_state_changed_bucket_count}"
             )
         if compatibility_target_freeze_gate.get("current_contract_key"):
             lines.append(

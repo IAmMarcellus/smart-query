@@ -9142,6 +9142,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "status_reason": "bucket_contract_drift",
                 "exact_match": False,
                 "contract_change_signal": "metadata_only",
+                "changed_bucket_keys": ["later_query_drift"],
+                "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                "representative_state_changed_bucket_keys": [],
+                "changed_bucket_count": 1,
+                "metadata_only_changed_bucket_count": 1,
+                "representative_state_changed_bucket_count": 0,
                 "next_action": "review the changed bucket contract directly",
             },
         )
@@ -9152,6 +9158,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_status"], "contract_changed")
         self.assertEqual(freeze_gate["continuity_reason"], "bucket_contract_drift")
         self.assertEqual(freeze_gate["contract_change_signal"], "metadata_only")
+        self.assertEqual(freeze_gate["changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(freeze_gate["metadata_only_changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(freeze_gate["representative_state_changed_bucket_keys"], [])
+        self.assertEqual(freeze_gate["changed_bucket_count"], 1)
+        self.assertEqual(freeze_gate["metadata_only_changed_bucket_count"], 1)
+        self.assertEqual(freeze_gate["representative_state_changed_bucket_count"], 0)
         self.assertIn("exact bucket metadata changed", freeze_gate["summary"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
@@ -9752,6 +9764,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "continuity_status": "contract_changed",
                     "continuity_reason": "bucket_contract_drift",
                     "contract_change_signal": "metadata_only",
+                    "changed_bucket_keys": ["later_query_drift"],
+                    "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                    "representative_state_changed_bucket_keys": [],
+                    "changed_bucket_count": 1,
+                    "metadata_only_changed_bucket_count": 1,
+                    "representative_state_changed_bucket_count": 0,
                     "next_action": "review the changed bucket contract directly",
                 }
             }
@@ -9759,6 +9777,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("compatibility-target freeze gate: blocked_on_contract_change (allow_freeze=no)", rendered)
         self.assertIn("- contract change signal: metadata_only", rendered)
+        self.assertIn("- changed buckets: later_query_drift", rendered)
+        self.assertIn("- metadata-only changed buckets: later_query_drift", rendered)
+        self.assertIn("- changed bucket counts: total=1, metadata-only=1, representative-state=0", rendered)
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"
