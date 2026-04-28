@@ -2803,11 +2803,28 @@ def summarize_branch_selector_compatibility_target_narrowing(
         for candidate in bucket_candidates
         if candidate.get("status") not in {"stable", "dominant"}
     ]
+    bucket_contracts = [
+        {
+            "bucket_key": str(candidate.get("bucket_key") or "<none>"),
+            "bucket_label": str(candidate.get("bucket_label") or "<none>"),
+            "candidate_status": str(candidate.get("status") or "<none>"),
+            "state_label_preview": candidate.get("state_label_preview"),
+            "bundle_count": int(candidate.get("bundle_count") or 0),
+        }
+        for candidate in bucket_candidates
+        if candidate.get("status") in {"stable", "dominant"}
+    ]
+    open_bucket_count = len(open_buckets)
+    ready_bucket_count = len(bucket_contracts)
+    freeze_ready = bool(open_buckets) and not unresolved_bucket_labels
 
     if not open_buckets:
         status = "no_open_buckets"
         summary = "the checked family has no open seam buckets, so there is no narrower sibling target to freeze"
         next_action = "review the surviving mismatch directly"
+        contract_status = "not_needed"
+        contract_summary = "no bucketed compatibility target is needed because no seam buckets remain open"
+        contract_next_action = "review the surviving mismatch directly"
     elif candidate_bucket_labels and not unresolved_bucket_labels:
         status = "dominant_family_candidate_ready"
         summary = (
@@ -2815,6 +2832,13 @@ def summarize_branch_selector_compatibility_target_narrowing(
         )
         next_action = (
             "if OpenMem only needs one checked qmd sibling family, freeze it onto the listed stable/dominant states instead of widening smart-query to imitate every sibling rerun"
+        )
+        contract_status = "ready_to_freeze"
+        contract_summary = (
+            "every open seam bucket now has an explicit stable/dominant representative state, so the narrower OpenMem compatibility target is ready to freeze"
+        )
+        contract_next_action = (
+            "freeze the listed bucket contract as the narrower OpenMem compatibility target before another smart-query runtime retarget"
         )
     elif candidate_bucket_labels:
         status = "dominant_family_candidate_partial"
@@ -2824,6 +2848,13 @@ def summarize_branch_selector_compatibility_target_narrowing(
         next_action = (
             "use the listed stable/dominant buckets as the first narrower target for OpenMem, then resolve the remaining tied buckets before treating the family as an explicit compatibility contract"
         )
+        contract_status = "partial_contract"
+        contract_summary = (
+            "part of the narrower OpenMem compatibility target is already explicit, but unresolved seam buckets still block freezing the full contract"
+        )
+        contract_next_action = (
+            "carry the listed bucket contract forward, then resolve the remaining unresolved seam buckets before freezing the narrower target"
+        )
     else:
         status = "waiting_for_clear_dominant_family"
         summary = (
@@ -2832,6 +2863,13 @@ def summarize_branch_selector_compatibility_target_narrowing(
         next_action = (
             "keep the compatible lane frozen and wait for one dominant sibling family to emerge before narrowing the OpenMem compatibility target"
         )
+        contract_status = "not_ready"
+        contract_summary = (
+            "the narrower OpenMem compatibility target is not explicit yet because no open seam bucket has a stable/dominant representative state"
+        )
+        contract_next_action = (
+            "wait for at least one open seam bucket to surface a stable/dominant representative state before drafting a narrower target contract"
+        )
 
     return {
         "status": status,
@@ -2839,6 +2877,13 @@ def summarize_branch_selector_compatibility_target_narrowing(
         "candidate_bucket_labels": candidate_bucket_labels,
         "unresolved_bucket_labels": unresolved_bucket_labels,
         "bucket_candidates": bucket_candidates,
+        "open_bucket_count": open_bucket_count,
+        "ready_bucket_count": ready_bucket_count,
+        "freeze_ready": freeze_ready,
+        "contract_status": contract_status,
+        "contract_summary": contract_summary,
+        "contract_next_action": contract_next_action,
+        "bucket_contracts": bucket_contracts,
         "family_classification": family_decision_memo.get("classification"),
         "next_action": next_action,
     }
@@ -12348,6 +12393,33 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         unresolved_bucket_labels = compatibility_target_narrowing.get("unresolved_bucket_labels") or []
         if unresolved_bucket_labels:
             lines.append(f"- unresolved buckets: {', '.join(unresolved_bucket_labels)}")
+        open_bucket_count = int(compatibility_target_narrowing.get("open_bucket_count") or 0)
+        ready_bucket_count = int(compatibility_target_narrowing.get("ready_bucket_count") or 0)
+        if open_bucket_count > 0:
+            lines.append(f"- bucket coverage: {ready_bucket_count}/{open_bucket_count} open buckets")
+        lines.append(
+            f"- freeze-ready: {'yes' if compatibility_target_narrowing.get('freeze_ready') else 'no'}"
+        )
+        contract_status = compatibility_target_narrowing.get("contract_status")
+        if contract_status:
+            lines.append(f"- contract status: {contract_status}")
+        if compatibility_target_narrowing.get("contract_summary"):
+            lines.append(f"- contract summary: {compatibility_target_narrowing.get('contract_summary')}")
+        bucket_contracts = compatibility_target_narrowing.get("bucket_contracts") or []
+        if bucket_contracts:
+            lines.append("- proposed target contract:")
+            for contract in bucket_contracts:
+                bundle_count = int(contract.get("bundle_count") or 0)
+                contract_line = (
+                    f"  - {contract.get('bucket_label', '<none>')} => "
+                    f"{contract.get('state_label_preview') or '<none>'} "
+                    f"[{contract.get('candidate_status', '<none>')}"
+                )
+                if bundle_count > 0:
+                    bundle_label = "bundle" if bundle_count == 1 else "bundles"
+                    contract_line += f"; {bundle_count} {bundle_label}"
+                contract_line += "]"
+                lines.append(contract_line)
         for candidate in compatibility_target_narrowing.get("bucket_candidates") or []:
             candidate_line = (
                 f"- {candidate.get('bucket_label', '<none>')}: {candidate.get('status', '<none>')}"
@@ -12362,6 +12434,8 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             if candidate.get("summary"):
                 candidate_line += f" ({candidate.get('summary')})"
             lines.append(candidate_line)
+        if compatibility_target_narrowing.get("contract_next_action"):
+            lines.append(f"- contract next action: {compatibility_target_narrowing.get('contract_next_action')}")
         if compatibility_target_narrowing.get("next_action"):
             lines.append(f"- next action: {compatibility_target_narrowing.get('next_action')}")
 

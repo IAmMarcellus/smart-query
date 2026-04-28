@@ -8622,6 +8622,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["default order", "after-reset order", "query-#2"],
         )
         self.assertEqual(narrowing["unresolved_bucket_labels"], [])
+        self.assertEqual(narrowing["open_bucket_count"], 3)
+        self.assertEqual(narrowing["ready_bucket_count"], 3)
+        self.assertTrue(narrowing["freeze_ready"])
+        self.assertEqual(narrowing["contract_status"], "ready_to_freeze")
+        self.assertEqual(
+            [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
+            [("default_order", "dominant", 2), ("after_reset_order", "stable", 3), ("query_two", "dominant", 2)],
+        )
         self.assertEqual(
             [(candidate["bucket_key"], candidate["status"], candidate["bundle_count"]) for candidate in narrowing["bucket_candidates"]],
             [("default_order", "dominant", 2), ("after_reset_order", "stable", 3), ("query_two", "dominant", 2)],
@@ -8629,9 +8637,56 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("compatibility-target narrowing:", rendered)
         self.assertIn("- status: dominant_family_candidate_ready", rendered)
         self.assertIn("- ready buckets: default order, after-reset order, query-#2", rendered)
+        self.assertIn("- bucket coverage: 3/3 open buckets", rendered)
+        self.assertIn("- freeze-ready: yes", rendered)
+        self.assertIn("- contract status: ready_to_freeze", rendered)
+        self.assertIn("- proposed target contract:", rendered)
+        self.assertIn("  - default order =>", rendered)
+        self.assertIn("  - after-reset order =>", rendered)
+        self.assertIn("  - query-#2 =>", rendered)
         self.assertIn("- default order: dominant ->", rendered)
         self.assertIn("- after-reset order: stable ->", rendered)
         self.assertIn("- query-#2: dominant ->", rendered)
+
+    def test_summarize_branch_selector_compatibility_target_narrowing_tracks_partial_contract_coverage(self) -> None:
+        narrowing = MODULE.summarize_branch_selector_compatibility_target_narrowing(
+            seam_buckets=[
+                {"bucket_key": "default_order", "label": "default order", "is_open": True},
+                {"bucket_key": "query_two", "label": "query-#2", "is_open": True},
+                {"bucket_key": "later_query_drift", "label": "later-query drift", "is_open": True},
+            ],
+            surface_summaries=[
+                {
+                    "surface_key": "default_order",
+                    "label": "default order",
+                    "state_count": 2,
+                    "dominant_state_label_preview": "epsilon.md, beta.md, zeta.md",
+                    "dominant_state_bundle_count": 3,
+                    "top_state_bundle_count": 3,
+                    "top_state_tie_count": 1,
+                }
+            ],
+            query_two_alignment={
+                "states": [
+                    {"state_label": "aligned importance branch", "bundle_labels": ["split-a", "split-b"]},
+                    {"state_label": "aligned significance branch", "bundle_labels": ["split-c"]},
+                ]
+            },
+            family_decision_memo={"classification": "mixed-case"},
+            runtime_retarget_gate={"allow_runtime_retarget": False},
+        )
+
+        self.assertEqual(narrowing["status"], "dominant_family_candidate_partial")
+        self.assertEqual(narrowing["candidate_bucket_labels"], ["default order", "query-#2"])
+        self.assertEqual(narrowing["unresolved_bucket_labels"], ["later-query drift"])
+        self.assertEqual(narrowing["open_bucket_count"], 3)
+        self.assertEqual(narrowing["ready_bucket_count"], 2)
+        self.assertFalse(narrowing["freeze_ready"])
+        self.assertEqual(narrowing["contract_status"], "partial_contract")
+        self.assertEqual(
+            [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
+            [("default_order", "dominant", 3), ("query_two", "dominant", 2)],
+        )
 
     def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
         reports = [
