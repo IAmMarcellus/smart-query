@@ -8842,10 +8842,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     {
                         "bucket_key": "default_order",
                         "state_label": "epsilon.md, beta.md, zeta.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 3,
                     },
                     {
                         "bucket_key": "query_two",
                         "state_label": "aligned importance branch",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
                     },
                 ],
             },
@@ -8857,10 +8861,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         {
                             "bucket_key": "default_order",
                             "state_label": "epsilon.md, beta.md, zeta.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 3,
                         },
                         {
                             "bucket_key": "query_two",
                             "state_label": "aligned importance branch",
+                            "candidate_status": "dominant",
+                            "bundle_count": 2,
                         },
                     ],
                 }
@@ -8882,10 +8890,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     {
                         "bucket_key": "default_order",
                         "state_label": "epsilon.md, beta.md, zeta.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 3,
                     },
                     {
                         "bucket_key": "query_two",
                         "state_label": "aligned importance branch",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
                     },
                 ],
             },
@@ -8897,10 +8909,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         {
                             "bucket_key": "default_order",
                             "state_label": "epsilon.md, beta.md, zeta.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 3,
                         },
                         {
                             "bucket_key": "query_two",
                             "state_label": "aligned significance branch",
+                            "candidate_status": "dominant",
+                            "bundle_count": 2,
                         },
                     ],
                 }
@@ -8918,6 +8934,59 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "query-#2",
                     "previous_state_label": "aligned significance branch",
                     "current_state_label": "aligned importance branch",
+                    "previous_candidate_status": "dominant",
+                    "current_candidate_status": "dominant",
+                    "previous_bundle_count": 2,
+                    "current_bundle_count": 2,
+                }
+            ],
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_status_or_count_drift(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "partial_contract",
+                "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "later_query_drift",
+                        "state_label": "query-count: 3 | request-tail: expand: importance",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
+                    }
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "partial_contract",
+                    "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "state_label": "query-count: 3 | request-tail: expand: importance",
+                            "candidate_status": "stable",
+                            "bundle_count": 1,
+                        }
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertFalse(continuity["exact_match"])
+        self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(
+            continuity["changed_bucket_details"],
+            [
+                {
+                    "bucket_key": "later_query_drift",
+                    "bucket_label": "later-query drift",
+                    "previous_state_label": "query-count: 3 | request-tail: expand: importance",
+                    "current_state_label": "query-count: 3 | request-tail: expand: importance",
+                    "previous_candidate_status": "stable",
+                    "current_candidate_status": "dominant",
+                    "previous_bundle_count": 1,
+                    "current_bundle_count": 2,
                 }
             ],
         )
@@ -8931,10 +9000,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     {
                         "bucket_key": "default_order",
                         "state_label": "epsilon.md, beta.md, zeta.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 3,
                     },
                     {
                         "bucket_key": "query_two",
                         "state_label": "aligned importance branch",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
                     },
                 ],
             },
@@ -8961,14 +9034,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     {
                         "bucket_key": "default_order",
                         "state_label": "epsilon.md, beta.md, zeta.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 3,
                     },
                     {
                         "bucket_key": "query_two",
                         "state_label": "aligned importance branch",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
                     },
                     {
                         "bucket_key": "after_reset_order",
                         "state_label": "missing",
+                        "candidate_status": "stable",
+                        "bundle_count": 1,
                     },
                 ],
             },
@@ -8980,10 +9059,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         {
                             "bucket_key": "default_order",
                             "state_label": "zeta.md, epsilon.md, beta.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 2,
                         },
                         {
                             "bucket_key": "query_two",
                             "state_label": "aligned significance branch",
+                            "candidate_status": "dominant",
+                            "bundle_count": 1,
                         },
                     ],
                 }
@@ -9003,12 +9086,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "default order",
                     "previous_state_label": "zeta.md, epsilon.md, beta.md",
                     "current_state_label": "epsilon.md, beta.md, zeta.md",
+                    "previous_candidate_status": "dominant",
+                    "current_candidate_status": "dominant",
+                    "previous_bundle_count": 2,
+                    "current_bundle_count": 3,
                 },
                 {
                     "bucket_key": "query_two",
                     "bucket_label": "query-#2",
                     "previous_state_label": "aligned significance branch",
                     "current_state_label": "aligned importance branch",
+                    "previous_candidate_status": "dominant",
+                    "current_candidate_status": "dominant",
+                    "previous_bundle_count": 1,
+                    "current_bundle_count": 2,
                 },
             ],
         )
@@ -9019,6 +9110,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_key": "after_reset_order",
                     "bucket_label": "after-reset order",
                     "current_state_label": "missing",
+                    "current_candidate_status": "stable",
+                    "current_bundle_count": 1,
                 }
             ],
         )
@@ -9041,12 +9134,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "bucket_label": "default order",
                             "previous_state_label": "zeta.md, epsilon.md, beta.md",
                             "current_state_label": "epsilon.md, beta.md, zeta.md",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 2,
+                            "current_bundle_count": 3,
                         },
                         {
                             "bucket_key": "query_two",
                             "bucket_label": "query-#2",
                             "previous_state_label": "aligned significance branch",
                             "current_state_label": "aligned importance branch",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 1,
+                            "current_bundle_count": 2,
                         },
                     ],
                     "added_bucket_keys": ["after_reset_order"],
@@ -9055,6 +9156,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "bucket_key": "after_reset_order",
                             "bucket_label": "after-reset order",
                             "current_state_label": "missing",
+                            "current_candidate_status": "stable",
+                            "current_bundle_count": 1,
                         }
                     ],
                     "removed_bucket_keys": ["later_query_drift"],
@@ -9063,6 +9166,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "bucket_key": "later_query_drift",
                             "bucket_label": "later-query drift",
                             "previous_state_label": "deeper split tail family",
+                            "previous_candidate_status": "dominant",
+                            "previous_bundle_count": 2,
                         }
                     ],
                     "previous_contract_key": "default_order=zeta.md, epsilon.md, beta.md",
@@ -9073,12 +9178,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("compatibility-target continuity:", rendered)
         self.assertIn("- changed buckets: default_order, query_two", rendered)
-        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md", rendered)
-        self.assertIn("  - query-#2: aligned significance branch -> aligned importance branch", rendered)
+        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles]", rendered)
+        self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles]", rendered)
         self.assertIn("- added buckets: after_reset_order", rendered)
-        self.assertIn("  - after-reset order: missing", rendered)
+        self.assertIn("  - after-reset order: missing [stable; 1 bundle]", rendered)
         self.assertIn("- removed buckets: later_query_drift", rendered)
-        self.assertIn("  - later-query drift: deeper split tail family", rendered)
+        self.assertIn("  - later-query drift: deeper split tail family [dominant; 2 bundles]", rendered)
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"

@@ -8,6 +8,7 @@
 ## 2026-04-28 — Prove narrower compatibility-target continuity from prior family reports
 - Exact carry-forward checking for the broader `expand:` lane belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - Continuity must compare the exact bucket-contract state map, not only a rendered `contract_key`, so partial contracts can be carried forward honestly even when preview text is truncated or older reports predate the newer fields.
+- That exact state map includes the representative `state_label`, the surfaced `candidate_status`, and the representative `bundle_count`; reusing the same state label alone is not enough to call a bucket unchanged.
 - The harness should expose that continuity through `--prior-family-report-json` on multi-bundle family summaries and report `carried_forward_exactly`, `contract_changed`, or `no_prior_contract` explicitly before another freeze or runtime-retarget decision.
 
 ## 2026-04-10 — Build smart-query as a standalone Rust retrieval engine
