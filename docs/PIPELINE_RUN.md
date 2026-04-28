@@ -12,6 +12,18 @@
   - Keep smart-query standalone and useful on its own.
   - Align it with the patched OpenClaw + OpenMem memory architecture.
 
+## Worker contract — parity convergence first
+- Treat passing and failing sibling reruns as one checked family, not as isolated wins/losses.
+- Do not retarget smart-query runtime behavior from a single attractive rerun.
+- Only retarget runtime when one mismatch survives across the checked qmd default / replay / reset family instead of branch-flipping between sibling rows.
+- When `stable surfaces (0/9)` or equivalent all-varying family reads persist, spend the next pass on classification, narrowing, or capture-lane control rather than on another descriptive report-only refinement unless that refinement is needed to make a later runtime decision possible.
+- Prefer family-level conclusions over row-level conclusions: a row is not closure if adjacent sibling rows in the same checked family disagree on the same seam.
+- Keep the active parity work split into explicit seam buckets at minimum: default order, replay order, after-reset order, query-`#2`, and later-query drift. Name which seam each pass is targeting.
+- Use one canonical capture lane whenever possible: same corpus, same command path, same reset/setup rules, same compatibility filter, and same artifact expectations.
+- Treat qmd nondeterminism as a real possible outcome. If repeated controlled reruns still branch-flip, escalate that as a compatibility-contract decision instead of repeatedly retargeting smart-query toward whichever row looked green most recently.
+- Prefer outcome-producing work over artifact churn. Good next moves are: narrowing the family, proving one persistent mismatch, proving one suspected mismatch is not persistent, or explicitly shrinking the compatibility contract.
+- Report every parity follow-through in this form: `(1) checked family, (2) targeted seam, (3) whether the mismatch persisted across siblings, (4) whether runtime retarget is justified, (5) next narrowing move`.
+
 ## Assumptions
 - Fresh 2026-04-28 00:45 UTC builder follow-through stayed on the same broader standalone `expand:` lane and kept the work runtime-conservative: the human pair report now also says when one locally green default+replay/reset-snapback row already shares maintained final order plus replay-query text while maintained reset order still stays in its own family, and that narrower maintained-reset-only residual is the right local read instead of reopening runtime work.
 - The same pass also removed one duplicated qmd expansion-signature family note from `render_human_report(...)`, so the active broader evidence stays sharper without overstating that residual surface.
