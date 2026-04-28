@@ -1,5 +1,9 @@
 # Build Quality Notes
 
+- Fresh 2026-04-28 00:45 UTC builder follow-through reinforced the same broader-`expand:` quality lesson again: even when the greener reset-snapback row is locally calm enough to share maintained final order plus replay-query family identity, that still is not closure if maintained reset order remains separate and sibling rows keep failing.
+- Quality on this seam therefore still means reading the whole checked family before touching runtime behavior: the compare/report layer now isolates maintained-reset-only local residuals and removes duplicate expansion-signature noise, but it still must not imply that the local reset row has closed the broader qmd default/replay/reset family.
+- The harness-quality rule stays explicit after this refresh too: `--require-command-capture-compatible` still yields `166` selected bundles out of `191` provided with `stable_surfaces=[]`, so command-capture compatibility remains an input-validity filter rather than a closure signal.
+
 - Fresh 2026-04-28 00:08 UTC testing/review follow-through reinforced the same broader-`expand:` quality lesson again: even after the sharper reset-drift reporting landed, the very next ignored live rerun still fell back into a failing sibling state instead of confirming a stable branch.
 - Quality on this seam therefore still means reading the whole checked family before touching runtime behavior: the fresh 00:08 rerun puts qmd default/replay on `zeta.md, epsilon.md, beta.md, ...` / `zeta.md, epsilon.md, beta.md, delta.md, ...`, while smart-query default/replay stay on different rows and maintained/query-`#2` still stays on the significance family.
 - The harness-quality rule also stays explicit after the refresh: `--require-command-capture-compatible` now yields `166` selected bundles out of `191` provided with `stable_surfaces=[]`, so command-capture compatibility remains an input-validity filter rather than a closure signal.

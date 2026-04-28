@@ -2675,6 +2675,12 @@ class RenderHumanReportTests(unittest.TestCase):
             "family note: even though the split bundle final qmd order already matches maintained run-1 and replay provenance already matches maintained replay-source family query-document-source-family-1 [run-1], the expansion signature is still its own family and replay-query text is still its own family, so exact order/provenance overlap is non-closing evidence on this comparison.",
             rendered,
         )
+        self.assertEqual(
+            rendered.count(
+                "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
+            ),
+            1,
+        )
 
     def test_render_human_report_marks_exact_qmd_replay_overlap_as_non_closing(self) -> None:
         report = {
@@ -3183,6 +3189,109 @@ class RenderHumanReportTests(unittest.TestCase):
 
         self.assertIn(
             "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch.",
+            rendered,
+        )
+
+    def test_render_human_report_reports_reset_snapback_as_maintained_reset_only_residual_when_order_and_query_text_already_match(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                "order_vs_smart_query_first_divergence": "none",
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "replay_vs_smart_query_replay_first_divergence": "none",
+                "replay_vs_smart_query_replay_shared_prefix_length": 4,
+                "query_count": 4,
+                "expansion_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "query_document_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "query_document_signature": {
+                    "run_label": "run-1",
+                    "first_divergence": "none",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-1",
+                    "first_divergence": "none",
+                    "maintained_value_preview": "vec: definition of retrieval and its importance",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                    "typed_plan_rows": [],
+                },
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {
+                    "split_reset_order_matches_any_maintained_run": False,
+                },
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_query_document_signature_matches_any_maintained_run": True,
+                "split_query_document_second_query_matches_any_maintained_run": True,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "query_document_signature": {"families": []},
+                "query_document_second_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row, qmd-after-reset already snaps back to that same split-default row, and both maintained final order and replay-query text already share a maintained family, but maintained reset order is still its own family, so the remaining reset-side residual is maintained reset-family drift rather than a local qmd-after-reset mismatch.",
             rendered,
         )
 

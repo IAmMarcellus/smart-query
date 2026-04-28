@@ -6446,6 +6446,16 @@ def render_human_report(report: dict[str, Any]) -> str:
             lines.append(
                 "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch."
             )
+        if (
+            split_reset_order
+            and first_divergence(split.get("order") or [], split_reset_order) in (None, "none")
+            and family.get("split_order_matches_any_maintained_run")
+            and family.get("split_query_document_signature_matches_any_maintained_run")
+            and not cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
+        ):
+            lines.append(
+                "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row, qmd-after-reset already snaps back to that same split-default row, and both maintained final order and replay-query text already share a maintained family, but maintained reset order is still its own family, so the remaining reset-side residual is maintained reset-family drift rather than a local qmd-after-reset mismatch."
+            )
     elif (
         split.get("smart_query_replay_order")
         and split.get("replay_order")
@@ -6497,10 +6507,6 @@ def render_human_report(report: dict[str, Any]) -> str:
                 else ""
             )
             + ", so replay-aware smart-query near-match is also non-closing evidence on this comparison."
-        )
-    if not family.get("split_expansion_signature_matches_any_maintained_run"):
-        lines.append(
-            "family note: the split bundle qmd expansion signature is currently its own family, not an exact match for any maintained run."
         )
     if not family.get("split_expansion_signature_matches_any_maintained_run"):
         lines.append(
