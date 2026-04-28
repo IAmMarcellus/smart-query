@@ -3075,6 +3075,69 @@ def summarize_branch_selector_compatibility_target_contract_bucket_map(
     return summarize_branch_selector_compatibility_target_contract_state_map(bucket_contracts)
 
 
+def summarize_branch_selector_compatibility_target_contract_entry_changed_fields(
+    previous_entry: dict[str, Any] | None,
+    current_entry: dict[str, Any] | None,
+) -> list[str]:
+    previous_entry = previous_entry or {}
+    current_entry = current_entry or {}
+
+    changed_fields: list[str] = []
+    if str(previous_entry.get("state_label") or "<none>") != str(current_entry.get("state_label") or "<none>"):
+        changed_fields.append("state_label")
+    if (
+        str(previous_entry.get("context_bucket_key") or "<none>")
+        != str(current_entry.get("context_bucket_key") or "<none>")
+        or str(previous_entry.get("context_bucket_label") or "<none>")
+        != str(current_entry.get("context_bucket_label") or "<none>")
+    ):
+        changed_fields.append("context_bucket")
+    if str(previous_entry.get("context_state_label") or "<none>") != str(current_entry.get("context_state_label") or "<none>"):
+        changed_fields.append("context_state")
+    if str(previous_entry.get("candidate_status") or "<none>") != str(current_entry.get("candidate_status") or "<none>"):
+        changed_fields.append("candidate_status")
+
+    try:
+        previous_bundle_count = int(previous_entry.get("bundle_count") or 0)
+    except (TypeError, ValueError):
+        previous_bundle_count = 0
+    try:
+        current_bundle_count = int(current_entry.get("bundle_count") or 0)
+    except (TypeError, ValueError):
+        current_bundle_count = 0
+    if previous_bundle_count != current_bundle_count:
+        changed_fields.append("bundle_count")
+
+    return changed_fields
+
+
+def render_branch_selector_compatibility_target_contract_changed_fields(changed_fields: list[str] | None) -> str:
+    field_labels = {
+        "state_label": "state label",
+        "context_bucket": "context bucket",
+        "context_state": "context state",
+        "candidate_status": "candidate status",
+        "bundle_count": "bundle count",
+    }
+    ordered_field_names = [
+        "state_label",
+        "context_bucket",
+        "context_state",
+        "candidate_status",
+        "bundle_count",
+    ]
+    normalized_fields = [str(field) for field in (changed_fields or []) if str(field)]
+    rendered = [
+        field_labels[field_name]
+        for field_name in ordered_field_names
+        if field_name in normalized_fields
+    ]
+    rendered.extend(
+        field_name for field_name in normalized_fields if field_name not in ordered_field_names
+    )
+    return render_surface_list(rendered)
+
+
 def summarize_branch_selector_compatibility_target_narrowing(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -3314,35 +3377,49 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         for bucket_key in (current_bucket_keys & previous_bucket_keys)
         if current_state_map.get(bucket_key) == previous_state_map.get(bucket_key)
     )
-    changed_bucket_details = [
-        {
-            "bucket_key": bucket_key,
-            "bucket_label": (
-                current_bucket_map.get(bucket_key, {}).get("bucket_label")
-                or previous_bucket_map.get(bucket_key, {}).get("bucket_label")
-                or bucket_key
-            ),
-            "previous_state_label": previous_state_map.get(bucket_key, {}).get("state_label", "<none>"),
-            "current_state_label": current_state_map.get(bucket_key, {}).get("state_label", "<none>"),
-            "previous_context_bucket_label": previous_state_map.get(bucket_key, {}).get(
-                "context_bucket_label", "<none>"
-            ),
-            "current_context_bucket_label": current_state_map.get(bucket_key, {}).get(
-                "context_bucket_label", "<none>"
-            ),
-            "previous_context_state_label": previous_state_map.get(bucket_key, {}).get(
-                "context_state_label", "<none>"
-            ),
-            "current_context_state_label": current_state_map.get(bucket_key, {}).get(
-                "context_state_label", "<none>"
-            ),
-            "previous_candidate_status": previous_state_map.get(bucket_key, {}).get("candidate_status", "<none>"),
-            "current_candidate_status": current_state_map.get(bucket_key, {}).get("candidate_status", "<none>"),
-            "previous_bundle_count": int(previous_state_map.get(bucket_key, {}).get("bundle_count") or 0),
-            "current_bundle_count": int(current_state_map.get(bucket_key, {}).get("bundle_count") or 0),
-        }
-        for bucket_key in changed_bucket_keys
-    ]
+    changed_bucket_details = []
+    changed_field_counts: dict[str, int] = {}
+    metadata_only_changed_bucket_keys: list[str] = []
+    representative_state_changed_bucket_keys: list[str] = []
+    for bucket_key in changed_bucket_keys:
+        previous_entry = previous_state_map.get(bucket_key, {})
+        current_entry = current_state_map.get(bucket_key, {})
+        changed_fields = summarize_branch_selector_compatibility_target_contract_entry_changed_fields(
+            previous_entry,
+            current_entry,
+        )
+        for field_name in changed_fields:
+            changed_field_counts[field_name] = changed_field_counts.get(field_name, 0) + 1
+        if changed_fields and all(field_name in {"candidate_status", "bundle_count"} for field_name in changed_fields):
+            metadata_only_changed_bucket_keys.append(bucket_key)
+        if any(field_name in {"state_label", "context_bucket", "context_state"} for field_name in changed_fields):
+            representative_state_changed_bucket_keys.append(bucket_key)
+        changed_bucket_details.append(
+            {
+                "bucket_key": bucket_key,
+                "bucket_label": (
+                    current_bucket_map.get(bucket_key, {}).get("bucket_label")
+                    or previous_bucket_map.get(bucket_key, {}).get("bucket_label")
+                    or bucket_key
+                ),
+                "previous_state_label": previous_entry.get("state_label", "<none>"),
+                "current_state_label": current_entry.get("state_label", "<none>"),
+                "previous_context_bucket_label": previous_entry.get("context_bucket_label", "<none>"),
+                "current_context_bucket_label": current_entry.get("context_bucket_label", "<none>"),
+                "previous_context_state_label": previous_entry.get("context_state_label", "<none>"),
+                "current_context_state_label": current_entry.get("context_state_label", "<none>"),
+                "previous_candidate_status": previous_entry.get("candidate_status", "<none>"),
+                "current_candidate_status": current_entry.get("candidate_status", "<none>"),
+                "previous_bundle_count": int(previous_entry.get("bundle_count") or 0),
+                "current_bundle_count": int(current_entry.get("bundle_count") or 0),
+                "changed_fields": changed_fields,
+                "changed_field_labels": render_branch_selector_compatibility_target_contract_changed_fields(
+                    changed_fields
+                ),
+                "metadata_only": bool(changed_fields)
+                and all(field_name in {"candidate_status", "bundle_count"} for field_name in changed_fields),
+            }
+        )
     added_bucket_details = [
         {
             "bucket_key": bucket_key,
@@ -3433,10 +3510,28 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         change_summary = render_surface_list(changed_parts) if changed_parts else "the surfaced narrowed contract drifted"
         status = "contract_changed"
         status_reason = "bucket_contract_drift"
-        summary = (
-            "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
-            f"{change_summary}"
+        metadata_only_change = (
+            bool(changed_bucket_keys)
+            and not added_bucket_keys
+            and not removed_bucket_keys
+            and len(metadata_only_changed_bucket_keys) == len(changed_bucket_keys)
         )
+        if metadata_only_change:
+            changed_bucket_labels = render_surface_list(
+                [detail.get("bucket_label", detail.get("bucket_key", "<none>")) for detail in changed_bucket_details]
+            )
+            changed_field_labels = render_branch_selector_compatibility_target_contract_changed_fields(
+                sorted(changed_field_counts)
+            )
+            summary = (
+                "the narrowed compatibility-target contract kept the same representative state labels, "
+                f"but exact bucket metadata drifted across {changed_bucket_labels}: {changed_field_labels}"
+            )
+        else:
+            summary = (
+                "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
+                f"{change_summary}"
+            )
         next_action = (
             "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
         )
@@ -3467,6 +3562,9 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
         "changed_bucket_keys": changed_bucket_keys,
+        "changed_field_counts": changed_field_counts,
+        "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
+        "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "added_bucket_details": added_bucket_details,
         "removed_bucket_details": removed_bucket_details,
         "changed_bucket_details": changed_bucket_details,
@@ -13217,8 +13315,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         changed_bucket_keys = compatibility_target_contract_continuity.get("changed_bucket_keys") or []
         if changed_bucket_keys:
             lines.append(f"- changed buckets: {', '.join(changed_bucket_keys)}")
+        metadata_only_changed_bucket_keys = (
+            compatibility_target_contract_continuity.get("metadata_only_changed_bucket_keys") or []
+        )
+        if metadata_only_changed_bucket_keys:
+            lines.append(
+                "- metadata-only changed buckets: "
+                f"{', '.join(metadata_only_changed_bucket_keys)}"
+            )
         changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
         for detail in changed_bucket_details:
+            changed_field_labels = str(detail.get("changed_field_labels") or "<none>")
+            changed_field_suffix = ""
+            if changed_field_labels != "<none>":
+                changed_field_suffix = f" (changed: {changed_field_labels})"
             previous_rendered_state = render_branch_selector_compatibility_target_contract_state(
                 detail.get("previous_state_label", "<none>"),
                 context_bucket_label=detail.get("previous_context_bucket_label"),
@@ -13237,6 +13347,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 " -> "
                 f"{current_rendered_state}"
                 f"{render_contract_detail_suffix(detail.get('current_candidate_status'), detail.get('current_bundle_count'))}"
+                f"{changed_field_suffix}"
             )
         added_bucket_keys = compatibility_target_contract_continuity.get("added_bucket_keys") or []
         if added_bucket_keys:

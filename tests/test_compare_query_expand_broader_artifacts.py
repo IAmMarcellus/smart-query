@@ -9191,6 +9191,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 2,
                     "current_bundle_count": 2,
+                    "changed_fields": ["state_label"],
+                    "changed_field_labels": "state label",
+                    "metadata_only": False,
                 }
             ],
         )
@@ -9250,6 +9253,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 2,
                     "current_bundle_count": 2,
+                    "changed_fields": ["context_state"],
+                    "changed_field_labels": "context state",
+                    "metadata_only": False,
                 }
             ],
         )
@@ -9294,6 +9300,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
         self.assertFalse(continuity["exact_match"])
         self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(continuity["metadata_only_changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(
+            continuity["changed_field_counts"],
+            {"candidate_status": 1, "bundle_count": 1},
+        )
+        self.assertIn("same representative state labels", continuity["summary"])
+        self.assertIn("candidate status and bundle count", continuity["summary"])
         self.assertEqual(
             continuity["changed_bucket_details"],
             [
@@ -9310,6 +9323,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 1,
                     "current_bundle_count": 2,
+                    "changed_fields": ["candidate_status", "bundle_count"],
+                    "changed_field_labels": "candidate status and bundle count",
+                    "metadata_only": True,
                 }
             ],
         )
@@ -9421,6 +9437,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 2,
                     "current_bundle_count": 3,
+                    "changed_fields": ["state_label", "bundle_count"],
+                    "changed_field_labels": "state label and bundle count",
+                    "metadata_only": False,
                 },
                 {
                     "bucket_key": "query_two",
@@ -9435,6 +9454,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 1,
                     "current_bundle_count": 2,
+                    "changed_fields": ["state_label", "bundle_count"],
+                    "changed_field_labels": "state label and bundle count",
+                    "metadata_only": False,
                 },
             ],
         )
@@ -9478,6 +9500,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "current_candidate_status": "dominant",
                             "previous_bundle_count": 2,
                             "current_bundle_count": 3,
+                            "changed_field_labels": "state label and bundle count",
                         },
                         {
                             "bucket_key": "query_two",
@@ -9488,6 +9511,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "current_candidate_status": "dominant",
                             "previous_bundle_count": 1,
                             "current_bundle_count": 2,
+                            "changed_field_labels": "state label and bundle count",
                         },
                     ],
                     "added_bucket_keys": ["after_reset_order"],
@@ -9522,13 +9546,50 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- reason: bucket_contract_drift", rendered)
         self.assertIn("- state map sources: previous=contract_state_map, current=contract_state_map", rendered)
         self.assertIn("- changed buckets: default_order, query_two", rendered)
-        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles]", rendered)
-        self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles]", rendered)
+        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (changed: state label and bundle count)", rendered)
+        self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles] (changed: state label and bundle count)", rendered)
         self.assertIn("- added buckets: after_reset_order", rendered)
         self.assertIn("  - after-reset order: missing [stable; 1 bundle]", rendered)
         self.assertIn("- removed buckets: later_query_drift", rendered)
         self.assertIn(
             "  - later-query drift: deeper split tail family (within query-#2 aligned significance branch) [dominant; 2 bundles]",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_metadata_only_changed_buckets(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "same representative state labels, but metadata drifted",
+                    "changed_bucket_keys": ["later_query_drift"],
+                    "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "previous_state_label": "query-count: 3 | request-tail: expand: importance",
+                            "current_state_label": "query-count: 3 | request-tail: expand: importance",
+                            "previous_context_bucket_label": "query-#2",
+                            "current_context_bucket_label": "query-#2",
+                            "previous_context_state_label": "aligned importance branch",
+                            "current_context_state_label": "aligned importance branch",
+                            "previous_candidate_status": "stable",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 1,
+                            "current_bundle_count": 2,
+                            "changed_field_labels": "candidate status and bundle count",
+                        }
+                    ],
+                }
+            }
+        )
+
+        self.assertIn("- metadata-only changed buckets: later_query_drift", rendered)
+        self.assertIn(
+            "  - later-query drift: query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [stable; 1 bundle] -> query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (changed: candidate status and bundle count)",
             rendered,
         )
 
