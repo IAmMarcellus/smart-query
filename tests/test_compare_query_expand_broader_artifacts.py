@@ -9179,6 +9179,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_status"], "contract_changed")
         self.assertEqual(freeze_gate["continuity_reason"], "bucket_contract_drift")
         self.assertEqual(freeze_gate["contract_change_signal"], "metadata_only")
+        self.assertEqual(freeze_gate["changed_field_profile"], "bundle_count_only")
         self.assertEqual(freeze_gate["changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(
             freeze_gate["changed_bucket_details"],
@@ -9213,7 +9214,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             freeze_gate["changed_bucket_transition_summaries"],
             ["later-query drift (bundle count: 1 -> 2)"],
         )
-        self.assertIn("exact bucket metadata changed", freeze_gate["summary"])
+        self.assertIn("carried bundle counts changed", freeze_gate["summary"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -9394,6 +9395,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(continuity["changed_bucket_count"], 1)
         self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(continuity["changed_field_profile"], "candidate_status_and_bundle_count")
         self.assertFalse(continuity["bucket_membership_changed"])
         self.assertTrue(continuity["all_changed_buckets_metadata_only"])
         self.assertEqual(continuity["metadata_only_changed_bucket_keys"], ["later_query_drift"])
@@ -9492,6 +9494,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["contract_change_signal"], "metadata_only")
         self.assertEqual(continuity["changed_bucket_keys"], ["default_order", "query_two"])
         self.assertEqual(continuity["changed_field_counts"], {"bundle_count": 2})
+        self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
             continuity["changed_bucket_transition_summaries"],
             [
@@ -9499,6 +9502,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "query-#2 (bundle count: 72 -> 73)",
             ],
         )
+        self.assertIn("exact carried bundle counts drifted", continuity["summary"])
         self.assertIn("default order (bundle count: 97 -> 98)", continuity["next_action"])
         self.assertIn("query-#2 (bundle count: 72 -> 73)", continuity["next_action"])
 
@@ -9775,6 +9779,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "changed_bucket_keys": ["later_query_drift"],
                     "changed_bucket_count": 1,
                     "contract_change_signal": "metadata_only",
+                    "changed_field_profile": "candidate_status_and_bundle_count",
                     "metadata_only_changed_bucket_keys": ["later_query_drift"],
                     "metadata_only_changed_bucket_count": 1,
                     "representative_state_changed_bucket_keys": [],
@@ -9809,6 +9814,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- metadata-only changed buckets: later_query_drift", rendered)
         self.assertIn("- changed bucket counts: total=1, metadata-only=1, representative-state=0", rendered)
         self.assertIn("- changed field counts: candidate status=1, bundle count=1", rendered)
+        self.assertIn("- changed field profile: candidate_status_and_bundle_count", rendered)
         self.assertIn(
             "- changed bucket transitions: later-query drift (candidate status: stable -> dominant; bundle count: 1 -> 2)",
             rendered,
@@ -9892,6 +9898,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "continuity_reason": "bucket_contract_drift",
                     "contract_change_signal": "metadata_only",
                     "changed_bucket_keys": ["later_query_drift"],
+                    "changed_field_profile": "bundle_count_only",
                     "changed_bucket_details": [
                         {
                             "bucket_key": "later_query_drift",
@@ -9927,6 +9934,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- metadata-only changed buckets: later_query_drift", rendered)
         self.assertIn("- changed bucket counts: total=1, metadata-only=1, representative-state=0", rendered)
         self.assertIn("- changed field counts: bundle count=1", rendered)
+        self.assertIn("- changed field profile: bundle_count_only", rendered)
         self.assertIn(
             "- changed bucket transitions: later-query drift (bundle count: 1 -> 2)",
             rendered,

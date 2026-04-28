@@ -3177,6 +3177,48 @@ def render_branch_selector_compatibility_target_contract_changed_field_counts(
     return ", ".join(rendered)
 
 
+def summarize_branch_selector_compatibility_target_contract_changed_field_profile(
+    changed_field_counts: dict[str, Any] | None,
+) -> str:
+    normalized_field_names: set[str] = set()
+    for field_name, count in (changed_field_counts or {}).items():
+        normalized_field_name = str(field_name).strip()
+        if not normalized_field_name:
+            continue
+        try:
+            normalized_count = int(count)
+        except (TypeError, ValueError):
+            continue
+        if normalized_count <= 0:
+            continue
+        normalized_field_names.add(normalized_field_name)
+    if not normalized_field_names:
+        return "<none>"
+
+    metadata_field_names = {"candidate_status", "bundle_count"}
+    representative_field_names = {"state_label", "context_bucket", "context_state"}
+
+    if normalized_field_names <= metadata_field_names:
+        if normalized_field_names == {"bundle_count"}:
+            return "bundle_count_only"
+        if normalized_field_names == {"candidate_status"}:
+            return "candidate_status_only"
+        if normalized_field_names == {"candidate_status", "bundle_count"}:
+            return "candidate_status_and_bundle_count"
+        return "metadata_only"
+
+    if normalized_field_names <= representative_field_names:
+        return "representative_state_only"
+
+    if (
+        normalized_field_names <= (representative_field_names | metadata_field_names)
+        and normalized_field_names & representative_field_names
+    ):
+        return "representative_state_and_metadata"
+
+    return "mixed_fields"
+
+
 def render_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
     changed_bucket_details: list[dict[str, Any]] | None,
 ) -> list[str]:
@@ -3633,6 +3675,9 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
     changed_bucket_count = len(changed_bucket_keys)
     metadata_only_changed_bucket_count = len(metadata_only_changed_bucket_keys)
     representative_state_changed_bucket_count = len(representative_state_changed_bucket_keys)
+    changed_field_profile = summarize_branch_selector_compatibility_target_contract_changed_field_profile(
+        changed_field_counts
+    )
     changed_bucket_transition_summaries = (
         render_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
             changed_bucket_details
@@ -3709,10 +3754,16 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             changed_field_labels = render_branch_selector_compatibility_target_contract_changed_fields(
                 sorted(changed_field_counts)
             )
-            summary = (
-                "the narrowed compatibility-target contract kept the same representative state labels, "
-                f"but exact bucket metadata drifted across {changed_bucket_labels}: {changed_field_labels}"
-            )
+            if changed_field_profile == "bundle_count_only":
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    f"but exact carried bundle counts drifted across {changed_bucket_labels}"
+                )
+            else:
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    f"but exact bucket metadata drifted across {changed_bucket_labels}: {changed_field_labels}"
+                )
         elif representative_state_changed_bucket_keys:
             representative_bucket_labels = render_surface_list(
                 [
@@ -3788,6 +3839,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "changed_bucket_keys": changed_bucket_keys,
         "changed_bucket_count": changed_bucket_count,
         "changed_field_counts": changed_field_counts,
+        "changed_field_profile": changed_field_profile,
         "changed_bucket_transition_summaries": changed_bucket_transition_summaries,
         "contract_change_signal": contract_change_signal,
         "bucket_membership_changed": bucket_membership_changed,
@@ -3853,6 +3905,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         if normalized_count <= 0:
             continue
         changed_field_counts[normalized_field_name] = normalized_count
+    changed_field_profile = str(
+        compatibility_target_contract_continuity.get("changed_field_profile")
+        or summarize_branch_selector_compatibility_target_contract_changed_field_profile(
+            changed_field_counts
+        )
+    )
     changed_bucket_details = [
         detail
         for detail in (compatibility_target_contract_continuity.get("changed_bucket_details") or [])
@@ -3924,9 +3982,14 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         allow_freeze = False
         review_as_fresh_contract = True
         if contract_change_signal == "metadata_only":
-            summary = (
-                "freeze-ready is not enough by itself because the narrowed contract's exact bucket metadata changed against the prior family summary"
-            )
+            if changed_field_profile == "bundle_count_only":
+                summary = (
+                    "freeze-ready is not enough by itself because the narrowed contract's carried bundle counts changed against the prior family summary"
+                )
+            else:
+                summary = (
+                    "freeze-ready is not enough by itself because the narrowed contract's exact bucket metadata changed against the prior family summary"
+                )
         elif contract_change_signal == "bucket_membership_changed":
             summary = (
                 "freeze-ready is not enough by itself because the narrowed contract added or removed carried buckets against the prior family summary"
@@ -3979,6 +4042,7 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "metadata_only_changed_bucket_count": metadata_only_changed_bucket_count,
         "representative_state_changed_bucket_count": representative_state_changed_bucket_count,
         "changed_field_counts": changed_field_counts,
+        "changed_field_profile": changed_field_profile,
         "current_contract_key": current_contract_key,
     }
 
@@ -13686,6 +13750,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if rendered_changed_field_counts:
             lines.append(f"- changed field counts: {rendered_changed_field_counts}")
+        changed_field_profile = str(
+            compatibility_target_contract_continuity.get("changed_field_profile") or "<none>"
+        )
+        if changed_field_profile != "<none>":
+            lines.append(f"- changed field profile: {changed_field_profile}")
         changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
         changed_bucket_transition_summaries = (
             compatibility_target_contract_continuity.get("changed_bucket_transition_summaries")
@@ -13853,6 +13922,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- changed field counts: {rendered_freeze_gate_changed_field_counts}"
             )
+        freeze_gate_changed_field_profile = str(
+            compatibility_target_freeze_gate.get("changed_field_profile") or "<none>"
+        )
+        if freeze_gate_changed_field_profile != "<none>":
+            lines.append(f"- changed field profile: {freeze_gate_changed_field_profile}")
         freeze_gate_changed_bucket_details = (
             compatibility_target_freeze_gate.get("changed_bucket_details") or []
         )
