@@ -9254,6 +9254,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_status"], "contract_changed")
         self.assertEqual(freeze_gate["continuity_reason"], "bucket_contract_drift")
         self.assertEqual(freeze_gate["contract_change_signal"], "metadata_only")
+        self.assertEqual(freeze_gate["change_classification_source"], "details")
+        self.assertTrue(freeze_gate["change_classification_detail_complete"])
         self.assertEqual(freeze_gate["changed_field_profile"], "bundle_count_only")
         self.assertEqual(freeze_gate["changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(
@@ -9385,6 +9387,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             freeze_gate["contract_change_signal"],
             "metadata_only",
         )
+        self.assertEqual(freeze_gate["change_classification_source"], "details")
+        self.assertTrue(freeze_gate["change_classification_detail_complete"])
         self.assertEqual(
             freeze_gate["changed_bucket_keys"],
             ["default_order", "replay_order"],
@@ -9435,6 +9439,48 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             freeze_gate["focus_change_review_summary"],
             "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
+        )
+
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_reports_stored_classification_source_when_details_are_partial(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
+            },
+            {
+                "status": "contract_changed",
+                "status_reason": "bucket_contract_drift",
+                "exact_match": False,
+                "changed_bucket_keys": ["later_query_drift"],
+                "changed_bucket_count": 1,
+                "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                "metadata_only_changed_bucket_count": 1,
+                "representative_state_changed_bucket_keys": [],
+                "representative_state_changed_bucket_count": 0,
+                "changed_field_counts": {"bundle_count": 1},
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_details": [
+                    {
+                        "bucket_key": "later_query_drift",
+                        "bucket_label": "later-query drift",
+                    }
+                ],
+                "next_action": "review the changed bucket contract directly",
+            },
+        )
+
+        self.assertEqual(freeze_gate["contract_change_signal"], "metadata_only")
+        self.assertEqual(freeze_gate["change_classification_source"], "stored_fields")
+        self.assertFalse(freeze_gate["change_classification_detail_complete"])
+        self.assertEqual(freeze_gate["changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(
+            freeze_gate["metadata_only_changed_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(
+            freeze_gate["representative_state_changed_bucket_keys"],
+            [],
         )
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
@@ -9616,6 +9662,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(continuity["changed_bucket_count"], 1)
         self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(continuity["change_classification_source"], "details")
+        self.assertTrue(continuity["change_classification_detail_complete"])
         self.assertEqual(continuity["changed_field_profile"], "candidate_status_and_bundle_count")
         self.assertFalse(continuity["bucket_membership_changed"])
         self.assertTrue(continuity["all_changed_buckets_metadata_only"])
@@ -10442,6 +10490,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- change classification source: details (detail-complete=yes)",
+            rendered,
+        )
+        self.assertIn(
             "- changed field counts: candidate status=1, bundle count=2",
             rendered,
         )
@@ -10544,6 +10596,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- change classification source: details (detail-complete=yes)",
+            rendered,
+        )
+        self.assertIn(
             "- changed bucket counts: total=2, metadata-only=2, representative-state=0",
             rendered,
         )
@@ -10569,6 +10625,34 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- focus change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_stored_change_classification_source_when_details_are_partial(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_freeze_gate": {
+                    "status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "continuity_status": "contract_changed",
+                    "changed_bucket_keys": ["later_query_drift"],
+                    "changed_bucket_count": 1,
+                    "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                    "metadata_only_changed_bucket_count": 1,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                        }
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- change classification source: stored_fields (detail-complete=no)",
             rendered,
         )
 
