@@ -9193,6 +9193,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_bundle_count": 2,
                     "changed_fields": ["state_label"],
                     "changed_field_labels": "state label",
+                    "changed_field_transitions": [
+                        "state label: aligned significance branch -> aligned importance branch"
+                    ],
                     "metadata_only": False,
                 }
             ],
@@ -9255,6 +9258,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_bundle_count": 2,
                     "changed_fields": ["context_state"],
                     "changed_field_labels": "context state",
+                    "changed_field_transitions": [
+                        "context state: aligned significance branch -> aligned importance branch"
+                    ],
                     "metadata_only": False,
                 }
             ],
@@ -9325,6 +9331,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_bundle_count": 2,
                     "changed_fields": ["candidate_status", "bundle_count"],
                     "changed_field_labels": "candidate status and bundle count",
+                    "changed_field_transitions": [
+                        "candidate status: stable -> dominant",
+                        "bundle count: 1 -> 2",
+                    ],
                     "metadata_only": True,
                 }
             ],
@@ -9439,6 +9449,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_bundle_count": 3,
                     "changed_fields": ["state_label", "bundle_count"],
                     "changed_field_labels": "state label and bundle count",
+                    "changed_field_transitions": [
+                        "state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md",
+                        "bundle count: 2 -> 3",
+                    ],
                     "metadata_only": False,
                 },
                 {
@@ -9456,6 +9470,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_bundle_count": 2,
                     "changed_fields": ["state_label", "bundle_count"],
                     "changed_field_labels": "state label and bundle count",
+                    "changed_field_transitions": [
+                        "state label: aligned significance branch -> aligned importance branch",
+                        "bundle count: 1 -> 2",
+                    ],
                     "metadata_only": False,
                 },
             ],
@@ -9501,6 +9519,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "previous_bundle_count": 2,
                             "current_bundle_count": 3,
                             "changed_field_labels": "state label and bundle count",
+                            "changed_field_transitions": [
+                                "state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md",
+                                "bundle count: 2 -> 3",
+                            ],
                         },
                         {
                             "bucket_key": "query_two",
@@ -9512,6 +9534,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "previous_bundle_count": 1,
                             "current_bundle_count": 2,
                             "changed_field_labels": "state label and bundle count",
+                            "changed_field_transitions": [
+                                "state label: aligned significance branch -> aligned importance branch",
+                                "bundle count: 1 -> 2",
+                            ],
                         },
                     ],
                     "added_bucket_keys": ["after_reset_order"],
@@ -9546,8 +9572,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- reason: bucket_contract_drift", rendered)
         self.assertIn("- state map sources: previous=contract_state_map, current=contract_state_map", rendered)
         self.assertIn("- changed buckets: default_order, query_two", rendered)
-        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (changed: state label and bundle count)", rendered)
-        self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles] (changed: state label and bundle count)", rendered)
+        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (changed: state label and bundle count; values: state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3)", rendered)
+        self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles] (changed: state label and bundle count; values: state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)", rendered)
         self.assertIn("- added buckets: after_reset_order", rendered)
         self.assertIn("  - after-reset order: missing [stable; 1 bundle]", rendered)
         self.assertIn("- removed buckets: later_query_drift", rendered)
@@ -9581,6 +9607,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "previous_bundle_count": 1,
                             "current_bundle_count": 2,
                             "changed_field_labels": "candidate status and bundle count",
+                            "changed_field_transitions": [
+                                "candidate status: stable -> dominant",
+                                "bundle count: 1 -> 2",
+                            ],
                         }
                     ],
                 }
@@ -9589,7 +9619,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("- metadata-only changed buckets: later_query_drift", rendered)
         self.assertIn(
-            "  - later-query drift: query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [stable; 1 bundle] -> query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (changed: candidate status and bundle count)",
+            "  - later-query drift: query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [stable; 1 bundle] -> query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (changed: candidate status and bundle count; values: candidate status: stable -> dominant; bundle count: 1 -> 2)",
             rendered,
         )
 

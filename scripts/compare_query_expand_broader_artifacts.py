@@ -3138,6 +3138,76 @@ def render_branch_selector_compatibility_target_contract_changed_fields(changed_
     return render_surface_list(rendered)
 
 
+def summarize_branch_selector_compatibility_target_contract_entry_context_bucket_value(
+    entry: dict[str, Any] | None,
+) -> str:
+    entry = entry or {}
+    context_bucket_label = str(entry.get("context_bucket_label") or "").strip()
+    if context_bucket_label:
+        return context_bucket_label
+    context_bucket_key = str(entry.get("context_bucket_key") or "").strip()
+    if context_bucket_key:
+        return context_bucket_key
+    return "<none>"
+
+
+def summarize_branch_selector_compatibility_target_contract_entry_changed_field_transitions(
+    previous_entry: dict[str, Any] | None,
+    current_entry: dict[str, Any] | None,
+    changed_fields: list[str] | None = None,
+) -> list[str]:
+    previous_entry = previous_entry or {}
+    current_entry = current_entry or {}
+    normalized_changed_fields = [
+        str(field_name)
+        for field_name in (
+            changed_fields
+            or summarize_branch_selector_compatibility_target_contract_entry_changed_fields(
+                previous_entry,
+                current_entry,
+            )
+        )
+        if str(field_name)
+    ]
+    transitions: list[str] = []
+    for field_name in normalized_changed_fields:
+        if field_name == "state_label":
+            previous_value = str(previous_entry.get("state_label") or "<none>")
+            current_value = str(current_entry.get("state_label") or "<none>")
+            transitions.append(f"state label: {previous_value} -> {current_value}")
+        elif field_name == "context_bucket":
+            previous_value = summarize_branch_selector_compatibility_target_contract_entry_context_bucket_value(
+                previous_entry
+            )
+            current_value = summarize_branch_selector_compatibility_target_contract_entry_context_bucket_value(
+                current_entry
+            )
+            transitions.append(f"context bucket: {previous_value} -> {current_value}")
+        elif field_name == "context_state":
+            previous_value = str(previous_entry.get("context_state_label") or "<none>")
+            current_value = str(current_entry.get("context_state_label") or "<none>")
+            transitions.append(f"context state: {previous_value} -> {current_value}")
+        elif field_name == "candidate_status":
+            previous_value = str(previous_entry.get("candidate_status") or "<none>")
+            current_value = str(current_entry.get("candidate_status") or "<none>")
+            transitions.append(f"candidate status: {previous_value} -> {current_value}")
+        elif field_name == "bundle_count":
+            try:
+                previous_value = int(previous_entry.get("bundle_count") or 0)
+            except (TypeError, ValueError):
+                previous_value = 0
+            try:
+                current_value = int(current_entry.get("bundle_count") or 0)
+            except (TypeError, ValueError):
+                current_value = 0
+            transitions.append(f"bundle count: {previous_value} -> {current_value}")
+        else:
+            previous_value = str(previous_entry.get(field_name) or "<none>")
+            current_value = str(current_entry.get(field_name) or "<none>")
+            transitions.append(f"{field_name}: {previous_value} -> {current_value}")
+    return transitions
+
+
 def summarize_branch_selector_compatibility_target_narrowing(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -3388,6 +3458,13 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             previous_entry,
             current_entry,
         )
+        changed_field_transitions = (
+            summarize_branch_selector_compatibility_target_contract_entry_changed_field_transitions(
+                previous_entry,
+                current_entry,
+                changed_fields,
+            )
+        )
         for field_name in changed_fields:
             changed_field_counts[field_name] = changed_field_counts.get(field_name, 0) + 1
         if changed_fields and all(field_name in {"candidate_status", "bundle_count"} for field_name in changed_fields):
@@ -3416,6 +3493,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                 "changed_field_labels": render_branch_selector_compatibility_target_contract_changed_fields(
                     changed_fields
                 ),
+                "changed_field_transitions": changed_field_transitions,
                 "metadata_only": bool(changed_fields)
                 and all(field_name in {"candidate_status", "bundle_count"} for field_name in changed_fields),
             }
@@ -13326,9 +13404,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
         for detail in changed_bucket_details:
             changed_field_labels = str(detail.get("changed_field_labels") or "<none>")
+            changed_field_transitions = [
+                str(transition)
+                for transition in (detail.get("changed_field_transitions") or [])
+                if str(transition)
+            ]
             changed_field_suffix = ""
             if changed_field_labels != "<none>":
                 changed_field_suffix = f" (changed: {changed_field_labels})"
+            if changed_field_transitions:
+                changed_field_suffix = (
+                    f"{changed_field_suffix[:-1]}; values: {'; '.join(changed_field_transitions)})"
+                    if changed_field_suffix
+                    else f" (values: {'; '.join(changed_field_transitions)})"
+                )
             previous_rendered_state = render_branch_selector_compatibility_target_contract_state(
                 detail.get("previous_state_label", "<none>"),
                 context_bucket_label=detail.get("previous_context_bucket_label"),
