@@ -3208,6 +3208,47 @@ def summarize_branch_selector_compatibility_target_contract_entry_changed_field_
     return transitions
 
 
+def summarize_branch_selector_compatibility_target_contract_change_signal(
+    *,
+    status: str,
+    added_bucket_keys: list[str] | None = None,
+    removed_bucket_keys: list[str] | None = None,
+    changed_bucket_keys: list[str] | None = None,
+    metadata_only_changed_bucket_keys: list[str] | None = None,
+    representative_state_changed_bucket_keys: list[str] | None = None,
+) -> str:
+    if status == "carried_forward_exactly":
+        return "exact_match"
+    if status == "no_prior_contract":
+        return "continuity_unverified"
+    if status != "contract_changed":
+        return "<none>"
+
+    added_bucket_keys = [str(bucket_key) for bucket_key in (added_bucket_keys or []) if str(bucket_key)]
+    removed_bucket_keys = [str(bucket_key) for bucket_key in (removed_bucket_keys or []) if str(bucket_key)]
+    changed_bucket_keys = [str(bucket_key) for bucket_key in (changed_bucket_keys or []) if str(bucket_key)]
+    metadata_only_changed_bucket_keys = [
+        str(bucket_key) for bucket_key in (metadata_only_changed_bucket_keys or []) if str(bucket_key)
+    ]
+    representative_state_changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (representative_state_changed_bucket_keys or [])
+        if str(bucket_key)
+    ]
+
+    if added_bucket_keys or removed_bucket_keys:
+        return "bucket_membership_changed"
+    if changed_bucket_keys and len(metadata_only_changed_bucket_keys) == len(changed_bucket_keys):
+        return "metadata_only"
+    if representative_state_changed_bucket_keys and metadata_only_changed_bucket_keys:
+        return "representative_and_metadata_changed"
+    if representative_state_changed_bucket_keys:
+        return "representative_state_changed"
+    if changed_bucket_keys:
+        return "other_contract_change"
+    return "<none>"
+
+
 def summarize_branch_selector_compatibility_target_narrowing(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -3530,6 +3571,14 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         }
         for bucket_key in removed_bucket_keys
     ]
+    changed_bucket_count = len(changed_bucket_keys)
+    metadata_only_changed_bucket_count = len(metadata_only_changed_bucket_keys)
+    representative_state_changed_bucket_count = len(representative_state_changed_bucket_keys)
+    bucket_membership_changed = bool(added_bucket_keys or removed_bucket_keys)
+    all_changed_buckets_metadata_only = bool(changed_bucket_keys) and (
+        metadata_only_changed_bucket_count == changed_bucket_count
+    )
+    any_representative_state_changed = bool(representative_state_changed_bucket_keys)
 
     if not previous_narrowing:
         status = "no_prior_contract"
@@ -3588,12 +3637,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         change_summary = render_surface_list(changed_parts) if changed_parts else "the surfaced narrowed contract drifted"
         status = "contract_changed"
         status_reason = "bucket_contract_drift"
-        metadata_only_change = (
-            bool(changed_bucket_keys)
-            and not added_bucket_keys
-            and not removed_bucket_keys
-            and len(metadata_only_changed_bucket_keys) == len(changed_bucket_keys)
-        )
+        metadata_only_change = all_changed_buckets_metadata_only and not bucket_membership_changed
         if metadata_only_change:
             changed_bucket_labels = render_surface_list(
                 [detail.get("bucket_label", detail.get("bucket_key", "<none>")) for detail in changed_bucket_details]
@@ -3605,6 +3649,29 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                 "the narrowed compatibility-target contract kept the same representative state labels, "
                 f"but exact bucket metadata drifted across {changed_bucket_labels}: {changed_field_labels}"
             )
+        elif representative_state_changed_bucket_keys:
+            representative_bucket_labels = render_surface_list(
+                [
+                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
+                    for detail in changed_bucket_details
+                    if str(detail.get("bucket_key") or "") in representative_state_changed_bucket_keys
+                ]
+            )
+            metadata_only_bucket_labels = render_surface_list(
+                [
+                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
+                    for detail in changed_bucket_details
+                    if str(detail.get("bucket_key") or "") in metadata_only_changed_bucket_keys
+                ]
+            )
+            summary = (
+                "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
+                f"representative state changed across {representative_bucket_labels}"
+            )
+            if bucket_membership_changed:
+                summary += f", and {change_summary}"
+            elif metadata_only_changed_bucket_keys:
+                summary += f", while exact bucket metadata also drifted across {metadata_only_bucket_labels}"
         else:
             summary = (
                 "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
@@ -3614,6 +3681,15 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
         )
         exact_match = False
+
+    contract_change_signal = summarize_branch_selector_compatibility_target_contract_change_signal(
+        status=status,
+        added_bucket_keys=added_bucket_keys,
+        removed_bucket_keys=removed_bucket_keys,
+        changed_bucket_keys=changed_bucket_keys,
+        metadata_only_changed_bucket_keys=metadata_only_changed_bucket_keys,
+        representative_state_changed_bucket_keys=representative_state_changed_bucket_keys,
+    )
 
     return {
         "status": status,
@@ -3640,9 +3716,16 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
         "changed_bucket_keys": changed_bucket_keys,
+        "changed_bucket_count": changed_bucket_count,
         "changed_field_counts": changed_field_counts,
+        "contract_change_signal": contract_change_signal,
+        "bucket_membership_changed": bucket_membership_changed,
+        "all_changed_buckets_metadata_only": all_changed_buckets_metadata_only,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
+        "metadata_only_changed_bucket_count": metadata_only_changed_bucket_count,
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
+        "representative_state_changed_bucket_count": representative_state_changed_bucket_count,
+        "any_representative_state_changed": any_representative_state_changed,
         "added_bucket_details": added_bucket_details,
         "removed_bucket_details": removed_bucket_details,
         "changed_bucket_details": changed_bucket_details,
@@ -3662,6 +3745,7 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     continuity_status = str(compatibility_target_contract_continuity.get("status") or "<none>")
     current_contract_key = compatibility_target_narrowing.get("contract_key")
     continuity_reason = str(compatibility_target_contract_continuity.get("status_reason") or "<none>")
+    contract_change_signal = str(compatibility_target_contract_continuity.get("contract_change_signal") or "<none>")
 
     if contract_status == "not_needed":
         status = "not_needed"
@@ -3697,9 +3781,22 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         status = "blocked_on_contract_change"
         allow_freeze = False
         review_as_fresh_contract = True
-        summary = (
-            "freeze-ready is not enough by itself because the narrowed contract changed against the prior family summary"
-        )
+        if contract_change_signal == "metadata_only":
+            summary = (
+                "freeze-ready is not enough by itself because the narrowed contract's exact bucket metadata changed against the prior family summary"
+            )
+        elif contract_change_signal == "bucket_membership_changed":
+            summary = (
+                "freeze-ready is not enough by itself because the narrowed contract added or removed carried buckets against the prior family summary"
+            )
+        elif contract_change_signal in {"representative_state_changed", "representative_and_metadata_changed"}:
+            summary = (
+                "freeze-ready is not enough by itself because the narrowed contract's representative bucket state changed against the prior family summary"
+            )
+        else:
+            summary = (
+                "freeze-ready is not enough by itself because the narrowed contract changed against the prior family summary"
+            )
         next_action = (
             compatibility_target_contract_continuity.get("next_action")
             or "review the changed bucket contract as a fresh narrowed target before freezing it"
@@ -3726,6 +3823,7 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "contract_status": contract_status,
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
+        "contract_change_signal": contract_change_signal,
         "current_contract_key": current_contract_key,
     }
 
@@ -13393,6 +13491,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         changed_bucket_keys = compatibility_target_contract_continuity.get("changed_bucket_keys") or []
         if changed_bucket_keys:
             lines.append(f"- changed buckets: {', '.join(changed_bucket_keys)}")
+        contract_change_signal = str(
+            compatibility_target_contract_continuity.get("contract_change_signal") or "<none>"
+        )
+        if contract_change_signal != "<none>":
+            lines.append(f"- contract change signal: {contract_change_signal}")
         metadata_only_changed_bucket_keys = (
             compatibility_target_contract_continuity.get("metadata_only_changed_bucket_keys") or []
         )
@@ -13400,6 +13503,27 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- metadata-only changed buckets: "
                 f"{', '.join(metadata_only_changed_bucket_keys)}"
+            )
+        representative_state_changed_bucket_keys = (
+            compatibility_target_contract_continuity.get("representative_state_changed_bucket_keys") or []
+        )
+        if representative_state_changed_bucket_keys:
+            lines.append(
+                "- representative-state changed buckets: "
+                f"{', '.join(representative_state_changed_bucket_keys)}"
+            )
+        changed_bucket_count = int(compatibility_target_contract_continuity.get("changed_bucket_count") or 0)
+        metadata_only_changed_bucket_count = int(
+            compatibility_target_contract_continuity.get("metadata_only_changed_bucket_count") or 0
+        )
+        representative_state_changed_bucket_count = int(
+            compatibility_target_contract_continuity.get("representative_state_changed_bucket_count") or 0
+        )
+        if changed_bucket_count or metadata_only_changed_bucket_count or representative_state_changed_bucket_count:
+            lines.append(
+                "- changed bucket counts: "
+                f"total={changed_bucket_count}, metadata-only={metadata_only_changed_bucket_count}, "
+                f"representative-state={representative_state_changed_bucket_count}"
             )
         changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
         for detail in changed_bucket_details:
@@ -13501,6 +13625,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if compatibility_target_freeze_gate.get("continuity_reason"):
             lines.append(
                 f"- continuity reason: {compatibility_target_freeze_gate.get('continuity_reason')}"
+            )
+        if compatibility_target_freeze_gate.get("contract_change_signal") not in {None, "<none>"}:
+            lines.append(
+                f"- contract change signal: {compatibility_target_freeze_gate.get('contract_change_signal')}"
             )
         if compatibility_target_freeze_gate.get("current_contract_key"):
             lines.append(

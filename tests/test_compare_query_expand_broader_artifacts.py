@@ -9128,6 +9128,31 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(freeze_gate["review_as_fresh_contract"])
         self.assertEqual(freeze_gate["continuity_status"], "carried_forward_exactly")
         self.assertEqual(freeze_gate["continuity_reason"], "<none>")
+        self.assertEqual(freeze_gate["contract_change_signal"], "<none>")
+
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_labels_metadata_only_contract_drift(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
+            },
+            {
+                "status": "contract_changed",
+                "status_reason": "bucket_contract_drift",
+                "exact_match": False,
+                "contract_change_signal": "metadata_only",
+                "next_action": "review the changed bucket contract directly",
+            },
+        )
+
+        self.assertEqual(freeze_gate["status"], "blocked_on_contract_change")
+        self.assertFalse(freeze_gate["allow_freeze"])
+        self.assertTrue(freeze_gate["review_as_fresh_contract"])
+        self.assertEqual(freeze_gate["continuity_status"], "contract_changed")
+        self.assertEqual(freeze_gate["continuity_reason"], "bucket_contract_drift")
+        self.assertEqual(freeze_gate["contract_change_signal"], "metadata_only")
+        self.assertIn("exact bucket metadata changed", freeze_gate["summary"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -9306,7 +9331,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
         self.assertFalse(continuity["exact_match"])
         self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(continuity["changed_bucket_count"], 1)
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertFalse(continuity["bucket_membership_changed"])
+        self.assertTrue(continuity["all_changed_buckets_metadata_only"])
         self.assertEqual(continuity["metadata_only_changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(continuity["metadata_only_changed_bucket_count"], 1)
+        self.assertEqual(continuity["representative_state_changed_bucket_keys"], [])
+        self.assertEqual(continuity["representative_state_changed_bucket_count"], 0)
+        self.assertFalse(continuity["any_representative_state_changed"])
         self.assertEqual(
             continuity["changed_field_counts"],
             {"candidate_status": 1, "bundle_count": 1},
@@ -9431,6 +9464,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["added_bucket_keys"], ["after_reset_order"])
         self.assertEqual(continuity["removed_bucket_keys"], [])
         self.assertEqual(continuity["changed_bucket_keys"], ["default_order", "query_two"])
+        self.assertEqual(continuity["changed_bucket_count"], 2)
+        self.assertEqual(continuity["contract_change_signal"], "bucket_membership_changed")
+        self.assertTrue(continuity["bucket_membership_changed"])
+        self.assertFalse(continuity["all_changed_buckets_metadata_only"])
+        self.assertEqual(continuity["metadata_only_changed_bucket_keys"], [])
+        self.assertEqual(continuity["metadata_only_changed_bucket_count"], 0)
+        self.assertEqual(continuity["representative_state_changed_bucket_keys"], ["default_order", "query_two"])
+        self.assertEqual(continuity["representative_state_changed_bucket_count"], 2)
+        self.assertTrue(continuity["any_representative_state_changed"])
         self.assertEqual(
             continuity["changed_bucket_details"],
             [
@@ -9508,6 +9550,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "previous_state_map_source": "contract_state_map",
                     "current_state_map_source": "contract_state_map",
                     "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_count": 2,
+                    "contract_change_signal": "bucket_membership_changed",
+                    "representative_state_changed_bucket_keys": ["default_order", "query_two"],
+                    "representative_state_changed_bucket_count": 2,
                     "changed_bucket_details": [
                         {
                             "bucket_key": "default_order",
@@ -9572,6 +9618,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- reason: bucket_contract_drift", rendered)
         self.assertIn("- state map sources: previous=contract_state_map, current=contract_state_map", rendered)
         self.assertIn("- changed buckets: default_order, query_two", rendered)
+        self.assertIn("- contract change signal: bucket_membership_changed", rendered)
+        self.assertIn("- representative-state changed buckets: default_order, query_two", rendered)
+        self.assertIn("- changed bucket counts: total=2, metadata-only=0, representative-state=2", rendered)
         self.assertIn("  - default order: zeta.md, epsilon.md, beta.md [dominant; 2 bundles] -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (changed: state label and bundle count; values: state label: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md; bundle count: 2 -> 3)", rendered)
         self.assertIn("  - query-#2: aligned significance branch [dominant; 1 bundle] -> aligned importance branch [dominant; 2 bundles] (changed: state label and bundle count; values: state label: aligned significance branch -> aligned importance branch; bundle count: 1 -> 2)", rendered)
         self.assertIn("- added buckets: after_reset_order", rendered)
@@ -9591,7 +9640,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "exact_match": False,
                     "summary": "same representative state labels, but metadata drifted",
                     "changed_bucket_keys": ["later_query_drift"],
+                    "changed_bucket_count": 1,
+                    "contract_change_signal": "metadata_only",
                     "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                    "metadata_only_changed_bucket_count": 1,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
                     "changed_bucket_details": [
                         {
                             "bucket_key": "later_query_drift",
@@ -9617,7 +9671,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             }
         )
 
+        self.assertIn("- contract change signal: metadata_only", rendered)
         self.assertIn("- metadata-only changed buckets: later_query_drift", rendered)
+        self.assertIn("- changed bucket counts: total=1, metadata-only=1, representative-state=0", rendered)
         self.assertIn(
             "  - later-query drift: query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [stable; 1 bundle] -> query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (changed: candidate status and bundle count; values: candidate status: stable -> dominant; bundle count: 1 -> 2)",
             rendered,
@@ -9684,6 +9740,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- continuity status: no_prior_contract", rendered)
         self.assertIn("- continuity reason: <none>", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_contract_change_signal(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_freeze_gate": {
+                    "status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "summary": "freeze-ready is not enough by itself because the narrowed contract's exact bucket metadata changed against the prior family summary",
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "contract_changed",
+                    "continuity_reason": "bucket_contract_drift",
+                    "contract_change_signal": "metadata_only",
+                    "next_action": "review the changed bucket contract directly",
+                }
+            }
+        )
+
+        self.assertIn("compatibility-target freeze gate: blocked_on_contract_change (allow_freeze=no)", rendered)
+        self.assertIn("- contract change signal: metadata_only", rendered)
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"
