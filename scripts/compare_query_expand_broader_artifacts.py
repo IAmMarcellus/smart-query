@@ -1829,6 +1829,21 @@ def summarize_split_value_against_maintained_families(
         ),
         None,
     )
+
+    best_match = None
+    if isinstance(split_value, list):
+        best_match = summarize_split_sequence_against_maintained_runs(
+            [str(value) for value in split_value],
+            maintained_runs,
+            value_getter=lambda run: [str(value) for value in (value_getter(run) or [])],
+        ).get("best_match")
+    elif isinstance(split_value, str):
+        best_match = summarize_split_text_against_maintained_runs(
+            split_value,
+            maintained_runs,
+            value_getter=lambda run: str(value_getter(run) or ""),
+        ).get("best_match")
+
     return {
         "maintained_families": maintained_families,
         "split_value_digest": split_value_digest,
@@ -1836,6 +1851,7 @@ def summarize_split_value_against_maintained_families(
         "split_matches_any_maintained_run": exact_family is not None,
         "exact_match_labels": exact_match_labels or None,
         "exact_family_id": exact_family.get("family_id") if exact_family else None,
+        "best_match": best_match,
     }
 
 
@@ -6085,6 +6101,12 @@ def render_human_report(report: dict[str, Any]) -> str:
     lines.append(
         f"best cache-reset typed-plan-signature match: {reset_typed_plan_best.get('run_label', '<none>')} ({reset_typed_plan_best.get('first_divergence', '<none>')})"
     )
+    reset_typed_plan_evidence = format_sequence_value_evidence(
+        split_value=typed_plan_signature_from_run(split_cache_reset),
+        best_match=reset_typed_plan_best,
+    )
+    if reset_typed_plan_evidence is not None:
+        lines.append(f"cache-reset typed-plan-signature evidence: {reset_typed_plan_evidence}")
     lines.append(
         f"best cache-reset revealed typed-query match: {reset_revealed_typed_query_best.get('run_label', '<none>')} ({reset_revealed_typed_query_best.get('first_divergence', '<none>')})"
     )

@@ -1351,6 +1351,16 @@ class CacheResetFamilySummaryTests(unittest.TestCase):
         self.assertTrue(summary["split_matches_any_maintained_run"])
         self.assertEqual(summary["exact_match_labels"], ["run-2"])
         self.assertEqual(summary["exact_family_id"], "reset-order-family-2")
+        self.assertEqual(
+            summary["best_match"],
+            {
+                "run_label": "run-2",
+                "first_divergence": "none",
+                "shared_prefix_length": 2,
+                "maintained_value_preview": "epsilon.md | beta.md",
+                "split_value_preview": "epsilon.md | beta.md",
+            },
+        )
 
     def test_split_reset_typed_plan_can_stay_own_family(self) -> None:
         summary = MODULE.summarize_split_value_against_maintained_families(
@@ -1373,6 +1383,16 @@ class CacheResetFamilySummaryTests(unittest.TestCase):
         self.assertFalse(summary["split_matches_any_maintained_run"])
         self.assertIsNone(summary["exact_match_labels"])
         self.assertIsNone(summary["exact_family_id"])
+        self.assertEqual(
+            summary["best_match"],
+            {
+                "run_label": "run-1",
+                "first_divergence": "#2: lex:importance+retrieval != vec:definition+importance+retrieval",
+                "shared_prefix_length": 1,
+                "maintained_value_preview": "lex:definition+retrieval | lex:importance+retrieval",
+                "split_value_preview": "lex:definition+retrieval | vec:definition+importance+retrieval",
+            },
+        )
 
 
 class TypedPlanVsRequestResidualNoteTests(unittest.TestCase):
@@ -4481,13 +4501,26 @@ class RenderHumanReportTests(unittest.TestCase):
                 "split": {
                     "reset_order": ["epsilon.md", "beta.md"],
                     "order_first_divergence": "#1: zeta.md != epsilon.md",
+                    "typed_plan_rows": [
+                        {
+                            "query_signature": [
+                                "lex:definition+retrieval",
+                                "vec:definition+importance+retrieval",
+                            ]
+                        }
+                    ],
                 },
                 "best_matches": {
                     "reset_order": {
                         "run_label": "run-2",
                         "first_divergence": "none",
                         "maintained_value_preview": "epsilon.md, beta.md",
-                    }
+                    },
+                    "reset_typed_plan_signature": {
+                        "run_label": "run-3",
+                        "first_divergence": "#2: vec:definition+retrieval+data != vec:definition+importance+retrieval",
+                        "maintained_value_preview": "lex:definition+retrieval | vec:definition+retrieval+data",
+                    },
                 },
                 "maintained_runs": [],
                 "maintained_family_summary": {"reset_order": {"families": []}},
@@ -4518,6 +4551,14 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("best cache-reset order match: run-2 (none)", rendered)
         self.assertIn(
             "cache-reset order evidence: split=epsilon.md | beta.md; best-maintained[run-2]=epsilon.md, beta.md",
+            rendered,
+        )
+        self.assertIn(
+            "best cache-reset typed-plan-signature match: run-3 (#2: vec:definition+retrieval+data != vec:definition+importance+retrieval)",
+            rendered,
+        )
+        self.assertIn(
+            "cache-reset typed-plan-signature evidence: split=lex:definition+retrieval | vec:definition+importance+retrieval; best-maintained[run-3]=lex:definition+retrieval | vec:definition+retrieval+data",
             rendered,
         )
 
