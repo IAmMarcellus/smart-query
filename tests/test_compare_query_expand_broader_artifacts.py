@@ -9164,6 +9164,47 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ],
         )
 
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_keeps_out_of_focus_exact_lines(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 4},
+            focus_changed_bucket_transition_lines=[
+                "default_order=default order (bundle count: 97 -> 98)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+            exact_changed_bucket_lines=[
+                "default_order=default order (bundle count: 97 -> 98)",
+                "after_reset_order=after-reset order (bundle count: 11 -> 12)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+                "later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            ],
+        )
+
+        self.assertEqual(
+            rendered,
+            "field-profile=bundle_count_only | field-counts=bundle count=4 | focus-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73) | outside-focus-lines=after_reset_order=after-reset order (bundle count: 11 -> 12) and later_query_drift=later-query drift (bundle count: 1 -> 2)",
+        )
+
+    def test_resolve_branch_selector_compatibility_target_contract_focus_change_review_summary_recomputes_stale_summary(self) -> None:
+        resolved = MODULE.resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            stored_summary="field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99)",
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 3},
+            focus_changed_bucket_transition_lines=[
+                "default_order=default order (bundle count: 98 -> 99)",
+            ],
+            exact_changed_bucket_lines=[
+                "default_order=default order (bundle count: 98 -> 99)",
+                "replay_order=replay order (bundle count: 75 -> 76)",
+                "after_reset_order=after-reset order (bundle count: 92 -> 93)",
+            ],
+        )
+
+        self.assertEqual(
+            resolved,
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76) and after_reset_order=after-reset order (bundle count: 92 -> 93)",
+        )
+
     def test_summarize_branch_selector_compatibility_target_freeze_gate_labels_metadata_only_contract_drift(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
             {
@@ -9599,6 +9640,86 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("exact carried bundle counts drifted", continuity["summary"])
         self.assertIn("focused change review summary", continuity["next_action"])
         self.assertIn(continuity["focus_change_review_summary"], continuity["next_action"])
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_focus_summary_keeps_out_of_focus_exact_lines(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "partial_contract",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | after_reset_order=epsilon.md, beta.md, zeta.md",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 98,
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "state_label": "aligned importance branch",
+                        "candidate_status": "dominant",
+                        "bundle_count": 73,
+                    },
+                    {
+                        "bucket_key": "after_reset_order",
+                        "bucket_label": "after-reset order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 12,
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | after_reset_order=epsilon.md, beta.md, zeta.md",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 97,
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "state_label": "aligned importance branch",
+                            "candidate_status": "dominant",
+                            "bundle_count": 72,
+                        },
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 11,
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73) | outside-focus-lines=after_reset_order=after-reset order (bundle count: 11 -> 12)",
+        )
+        self.assertEqual(
+            continuity["exact_changed_bucket_lines"],
+            [
+                "default_order=default order (bundle count: 97 -> 98)",
+                "after_reset_order=after-reset order (bundle count: 11 -> 12)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+        )
+        self.assertEqual(
+            continuity["focus_changed_bucket_transition_lines"],
+            [
+                "default_order=default order (bundle count: 97 -> 98)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+        )
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_requires_exact_state_map(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -10071,6 +10192,41 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "  - later-query drift: query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 1 bundle] -> query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (changed: bundle count; values: bundle count: 1 -> 2)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_focus_change_review_summary(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "same representative state labels, but metadata drifted",
+                    "changed_bucket_keys": ["default_order", "replay_order", "after_reset_order"],
+                    "changed_bucket_count": 3,
+                    "contract_change_signal": "metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "metadata_only_changed_bucket_keys": ["default_order", "replay_order", "after_reset_order"],
+                    "metadata_only_changed_bucket_count": 3,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "changed_field_counts": {"bundle_count": 3},
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 98 -> 99)",
+                        "replay_order=replay order (bundle count: 75 -> 76)",
+                        "after_reset_order=after-reset order (bundle count: 92 -> 93)",
+                    ],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=default order (bundle count: 98 -> 99)",
+                    ],
+                    "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99)",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76) and after_reset_order=after-reset order (bundle count: 92 -> 93)",
             rendered,
         )
 

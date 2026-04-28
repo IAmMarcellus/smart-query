@@ -3353,27 +3353,68 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
     if rendered_changed_field_counts:
         parts.append(f"field-counts={rendered_changed_field_counts}")
 
+    normalized_focus_changed_bucket_transition_lines = [
+        str(item).strip()
+        for item in (focus_changed_bucket_transition_lines or [])
+        if str(item).strip()
+    ]
+    normalized_exact_changed_bucket_lines = [
+        str(item).strip()
+        for item in (exact_changed_bucket_lines or [])
+        if str(item).strip()
+    ]
+
     rendered_focus_changed_bucket_transition_lines = render_surface_list(
-        [
-            str(item).strip()
-            for item in (focus_changed_bucket_transition_lines or [])
-            if str(item).strip()
-        ]
+        normalized_focus_changed_bucket_transition_lines
     )
     if rendered_focus_changed_bucket_transition_lines and rendered_focus_changed_bucket_transition_lines != "<none>":
         parts.append(f"focus-lines={rendered_focus_changed_bucket_transition_lines}")
+        focus_changed_bucket_transition_line_set = set(normalized_focus_changed_bucket_transition_lines)
+        outside_focus_exact_changed_bucket_lines = [
+            line
+            for line in normalized_exact_changed_bucket_lines
+            if line not in focus_changed_bucket_transition_line_set
+        ]
+        rendered_outside_focus_exact_changed_bucket_lines = render_surface_list(
+            outside_focus_exact_changed_bucket_lines
+        )
+        if (
+            rendered_outside_focus_exact_changed_bucket_lines
+            and rendered_outside_focus_exact_changed_bucket_lines != "<none>"
+        ):
+            parts.append(
+                "outside-focus-lines="
+                f"{rendered_outside_focus_exact_changed_bucket_lines}"
+            )
     else:
         rendered_exact_changed_bucket_lines = render_surface_list(
-            [
-                str(item).strip()
-                for item in (exact_changed_bucket_lines or [])
-                if str(item).strip()
-            ]
+            normalized_exact_changed_bucket_lines
         )
         if rendered_exact_changed_bucket_lines and rendered_exact_changed_bucket_lines != "<none>":
             parts.append(f"exact-lines={rendered_exact_changed_bucket_lines}")
 
     return " | ".join(parts) if parts else "<none>"
+
+
+def resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
+    *,
+    stored_summary: str | None,
+    changed_field_profile: str | None,
+    changed_field_counts: dict[str, Any] | None,
+    focus_changed_bucket_transition_lines: list[str] | None,
+    exact_changed_bucket_lines: list[str] | None = None,
+) -> str:
+    rendered_summary = render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+        changed_field_profile=changed_field_profile,
+        changed_field_counts=changed_field_counts,
+        focus_changed_bucket_transition_lines=focus_changed_bucket_transition_lines,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
+    )
+    if rendered_summary != "<none>":
+        return rendered_summary
+
+    normalized_stored_summary = str(stored_summary or "").strip()
+    return normalized_stored_summary or "<none>"
 
 
 def summarize_branch_selector_compatibility_target_contract_entry_context_bucket_value(
@@ -4127,14 +4168,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
             changed_bucket_transition_summaries=changed_bucket_transition_summaries,
         )
     )
-    focus_change_review_summary = str(
-        compatibility_target_contract_continuity.get("focus_change_review_summary")
-        or render_branch_selector_compatibility_target_contract_focus_change_review_summary(
-            changed_field_profile=changed_field_profile,
-            changed_field_counts=changed_field_counts,
-            focus_changed_bucket_transition_lines=focus_changed_bucket_transition_lines,
-            exact_changed_bucket_lines=exact_changed_bucket_lines,
-        )
+    focus_change_review_summary = resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
+        stored_summary=compatibility_target_contract_continuity.get("focus_change_review_summary"),
+        changed_field_profile=changed_field_profile,
+        changed_field_counts=changed_field_counts,
+        focus_changed_bucket_transition_lines=focus_changed_bucket_transition_lines,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
     )
     added_bucket_keys = [
         str(bucket_key)
@@ -14025,9 +14064,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- focus continuity lines: "
                 f"{render_surface_list(focus_changed_bucket_transition_lines)}"
             )
-        focus_change_review_summary = str(
-            compatibility_target_contract_continuity.get("focus_change_review_summary")
-            or render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+        focus_change_review_summary = (
+            resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
+                stored_summary=compatibility_target_contract_continuity.get("focus_change_review_summary"),
                 changed_field_profile=changed_field_profile,
                 changed_field_counts=changed_field_counts,
                 focus_changed_bucket_transition_lines=focus_changed_bucket_transition_lines,
@@ -14253,9 +14292,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- focus continuity lines: "
                 f"{render_surface_list(freeze_gate_focus_changed_bucket_transition_lines)}"
             )
-        freeze_gate_focus_change_review_summary = str(
-            compatibility_target_freeze_gate.get("focus_change_review_summary")
-            or render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+        freeze_gate_focus_change_review_summary = (
+            resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
+                stored_summary=compatibility_target_freeze_gate.get("focus_change_review_summary"),
                 changed_field_profile=freeze_gate_changed_field_profile,
                 changed_field_counts=freeze_gate_changed_field_counts,
                 focus_changed_bucket_transition_lines=freeze_gate_focus_changed_bucket_transition_lines,
