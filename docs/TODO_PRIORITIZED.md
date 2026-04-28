@@ -1,6 +1,11 @@
 # Prioritized TODO
 
 ## NOW
+- Fresh 12:09 UTC testing/review follow-through kept the same broader maintained-corpus `expand:` parity lane narrow, re-verified the already-dirty compare harness on the working tree, and made no smart-query runtime move.
+- Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`; all passed, with the focused compare suite now at `201` tests.
+- Fresh parity consequence: live split bundle `1777378175189537135-3772555` closed qmd default/replay/reset onto the same smart-query row again, but the required family widened to `204` provided / `185` compatible / `179` selected and the freeze-ready narrower target still did **not** carry forward exactly — continuity against 10:12 is now `contract_changed` because exact bucket metadata (`bundle_count`) drifted across all five carried buckets, so the freeze gate is explicitly `blocked_on_contract_change`.
+- Next parity move still stays runtime-conservative: keep the canonical required-command-capture-compatible lane frozen, review the changed five-bucket contract as a fresh narrowed target, and only freeze or retarget if a later family refresh restores exact continuity or one mismatch survives across the checked qmd sibling family without branch flips.
+
 - Keep one canonical broader-`expand:` parity capture lane frozen: same corpus, same command path, same reset/setup rules, the same `--require-command-capture-compatible` family filter, and the same expected artifact set.
 - Use the new explicit seam buckets in every checked family summary: default order, replay order, after-reset order, query-`#2`, and later-query drift.
 - Use the new runtime-retarget gate and family decision memo on every checked family: no smart-query behavior change unless one mismatch persists across a qmd default/replay/reset family instead of branch-flipping between sibling reruns.

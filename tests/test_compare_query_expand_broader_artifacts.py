@@ -9041,8 +9041,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["status"], "no_prior_contract")
         self.assertEqual(continuity["status_reason"], "missing_context_metadata")
         self.assertFalse(continuity["exact_match"])
+        self.assertEqual(continuity["context_sensitive_bucket_keys"], ["later_query_drift"])
+        self.assertTrue(continuity["current_context_metadata_complete"])
+        self.assertFalse(continuity["previous_context_metadata_complete"])
+        self.assertEqual(continuity["current_missing_context_metadata_bucket_keys"], [])
+        self.assertEqual(continuity["previous_missing_context_metadata_bucket_keys"], ["later_query_drift"])
         self.assertEqual(continuity["missing_context_metadata_bucket_keys"], ["later_query_drift"])
         self.assertIn("missing exact bucket-contract branch context", continuity["summary"])
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_treats_context_sensitive_bucket_without_any_context_as_no_prior_contract(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "later_query_drift",
+                        "state_label": "query-count: 3 | request-tail: expand: importance",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
+                    }
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "state_label": "query-count: 3 | request-tail: expand: importance",
+                            "candidate_status": "dominant",
+                            "bundle_count": 2,
+                        }
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "no_prior_contract")
+        self.assertEqual(continuity["status_reason"], "missing_context_metadata")
+        self.assertEqual(continuity["context_sensitive_bucket_keys"], ["later_query_drift"])
+        self.assertFalse(continuity["current_context_metadata_complete"])
+        self.assertFalse(continuity["previous_context_metadata_complete"])
+        self.assertEqual(continuity["current_missing_context_metadata_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(continuity["previous_missing_context_metadata_bucket_keys"], ["later_query_drift"])
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_blocks_freeze_ready_without_exact_continuity(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
@@ -9215,26 +9258,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
                 "contract_status": "partial_contract",
-                "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
                 "bucket_contracts": [
                     {
                         "bucket_key": "later_query_drift",
                         "state_label": "query-count: 3 | request-tail: expand: importance",
                         "candidate_status": "dominant",
                         "bundle_count": 2,
+                        "context_bucket_key": "query_two",
+                        "context_bucket_label": "query-#2",
+                        "context_state_label": "aligned importance branch",
                     }
                 ],
             },
             {
                 "compatibility_target_narrowing": {
                     "contract_status": "partial_contract",
-                    "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+                    "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
                     "bucket_contracts": [
                         {
                             "bucket_key": "later_query_drift",
                             "state_label": "query-count: 3 | request-tail: expand: importance",
                             "candidate_status": "stable",
                             "bundle_count": 1,
+                            "context_bucket_key": "query_two",
+                            "context_bucket_label": "query-#2",
+                            "context_state_label": "aligned importance branch",
                         }
                     ],
                 }
@@ -9253,10 +9302,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "later-query drift",
                     "previous_state_label": "query-count: 3 | request-tail: expand: importance",
                     "current_state_label": "query-count: 3 | request-tail: expand: importance",
-                    "previous_context_bucket_label": "<none>",
-                    "current_context_bucket_label": "<none>",
-                    "previous_context_state_label": "<none>",
-                    "current_context_state_label": "<none>",
+                    "previous_context_bucket_label": "query-#2",
+                    "current_context_bucket_label": "query-#2",
+                    "previous_context_state_label": "aligned importance branch",
+                    "current_context_state_label": "aligned importance branch",
                     "previous_candidate_status": "stable",
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 1,
@@ -9482,6 +9531,29 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "  - later-query drift: deeper split tail family (within query-#2 aligned significance branch) [dominant; 2 bundles]",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_reports_context_completeness_by_side(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "no_prior_contract",
+                    "status_reason": "missing_context_metadata",
+                    "exact_match": False,
+                    "summary": "missing exact branch context",
+                    "context_sensitive_bucket_keys": ["later_query_drift"],
+                    "previous_context_metadata_complete": False,
+                    "current_context_metadata_complete": True,
+                    "previous_missing_context_metadata_bucket_keys": ["later_query_drift"],
+                    "current_missing_context_metadata_bucket_keys": [],
+                    "missing_context_metadata_bucket_keys": ["later_query_drift"],
+                }
+            }
+        )
+
+        self.assertIn("- context-sensitive buckets: later_query_drift", rendered)
+        self.assertIn("- branch-context completeness: previous=no, current=yes", rendered)
+        self.assertIn("- previous missing context buckets: later_query_drift", rendered)
+        self.assertIn("- missing context metadata buckets: later_query_drift", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_review_posture(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(

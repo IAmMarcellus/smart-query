@@ -3021,6 +3021,30 @@ def summarize_branch_selector_compatibility_target_contract_state_map(
     return state_map
 
 
+def branch_selector_compatibility_target_contract_bucket_requires_context(bucket_key: Any) -> bool:
+    return str(bucket_key or "<none>") in {"later_query_drift"}
+
+
+def branch_selector_compatibility_target_contract_entry_has_any_context_metadata(
+    entry: dict[str, Any] | None,
+) -> bool:
+    entry = entry or {}
+    return any(
+        str(entry.get(field_name) or "<none>") != "<none>"
+        for field_name in ("context_bucket_key", "context_bucket_label", "context_state_label")
+    )
+
+
+def branch_selector_compatibility_target_contract_entry_has_exact_context_metadata(
+    entry: dict[str, Any] | None,
+) -> bool:
+    entry = entry or {}
+    return all(
+        str(entry.get(field_name) or "<none>") != "<none>"
+        for field_name in ("context_bucket_key", "context_bucket_label", "context_state_label")
+    )
+
+
 def summarize_branch_selector_compatibility_target_contract_state_map_from_narrowing(
     narrowing: dict[str, Any] | None,
 ) -> tuple[dict[str, dict[str, Any]], str]:
@@ -3252,14 +3276,31 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
     context_sensitive_bucket_keys = sorted(
         bucket_key
         for bucket_key in (current_bucket_keys | previous_bucket_keys)
-        if current_state_map.get(bucket_key, {}).get("context_state_label", "<none>") != "<none>"
-        or previous_state_map.get(bucket_key, {}).get("context_state_label", "<none>") != "<none>"
+        if branch_selector_compatibility_target_contract_bucket_requires_context(bucket_key)
+        or branch_selector_compatibility_target_contract_entry_has_any_context_metadata(
+            current_state_map.get(bucket_key)
+        )
+        or branch_selector_compatibility_target_contract_entry_has_any_context_metadata(
+            previous_state_map.get(bucket_key)
+        )
     )
-    missing_context_metadata_bucket_keys = sorted(
+    current_missing_context_metadata_bucket_keys = sorted(
         bucket_key
         for bucket_key in context_sensitive_bucket_keys
-        if current_state_map.get(bucket_key, {}).get("context_state_label", "<none>") == "<none>"
-        or previous_state_map.get(bucket_key, {}).get("context_state_label", "<none>") == "<none>"
+        if not branch_selector_compatibility_target_contract_entry_has_exact_context_metadata(
+            current_state_map.get(bucket_key)
+        )
+    )
+    previous_missing_context_metadata_bucket_keys = sorted(
+        bucket_key
+        for bucket_key in context_sensitive_bucket_keys
+        if not branch_selector_compatibility_target_contract_entry_has_exact_context_metadata(
+            previous_state_map.get(bucket_key)
+        )
+    )
+    missing_context_metadata_bucket_keys = sorted(
+        set(current_missing_context_metadata_bucket_keys)
+        | set(previous_missing_context_metadata_bucket_keys)
     )
     added_bucket_keys = sorted(current_bucket_keys - previous_bucket_keys)
     removed_bucket_keys = sorted(previous_bucket_keys - current_bucket_keys)
@@ -3417,6 +3458,11 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "previous_state_map_source": previous_state_map_source,
         "current_state_map": current_state_map,
         "previous_state_map": previous_state_map,
+        "context_sensitive_bucket_keys": context_sensitive_bucket_keys,
+        "current_context_metadata_complete": not current_missing_context_metadata_bucket_keys,
+        "previous_context_metadata_complete": not previous_missing_context_metadata_bucket_keys,
+        "current_missing_context_metadata_bucket_keys": current_missing_context_metadata_bucket_keys,
+        "previous_missing_context_metadata_bucket_keys": previous_missing_context_metadata_bucket_keys,
         "missing_context_metadata_bucket_keys": missing_context_metadata_bucket_keys,
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
@@ -13134,6 +13180,33 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- state map sources: "
                 f"previous={previous_state_map_source or '<none>'}, current={current_state_map_source or '<none>'}"
+            )
+        context_sensitive_bucket_keys = compatibility_target_contract_continuity.get("context_sensitive_bucket_keys") or []
+        if context_sensitive_bucket_keys:
+            lines.append(
+                "- context-sensitive buckets: "
+                f"{', '.join(context_sensitive_bucket_keys)}"
+            )
+            lines.append(
+                "- branch-context completeness: "
+                f"previous={'yes' if compatibility_target_contract_continuity.get('previous_context_metadata_complete') else 'no'}, "
+                f"current={'yes' if compatibility_target_contract_continuity.get('current_context_metadata_complete') else 'no'}"
+            )
+        previous_missing_context_metadata_bucket_keys = (
+            compatibility_target_contract_continuity.get("previous_missing_context_metadata_bucket_keys") or []
+        )
+        if previous_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- previous missing context buckets: "
+                f"{', '.join(previous_missing_context_metadata_bucket_keys)}"
+            )
+        current_missing_context_metadata_bucket_keys = (
+            compatibility_target_contract_continuity.get("current_missing_context_metadata_bucket_keys") or []
+        )
+        if current_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- current missing context buckets: "
+                f"{', '.join(current_missing_context_metadata_bucket_keys)}"
             )
         missing_context_metadata_bucket_keys = compatibility_target_contract_continuity.get("missing_context_metadata_bucket_keys") or []
         if missing_context_metadata_bucket_keys:
