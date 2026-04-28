@@ -1,6 +1,10 @@
 # Testing Log
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
+- Testing/review correction (2026-04-28 18:18 UTC):
+  - Folded in the previously backgrounded ignored-live rerun that completed at 18:10 UTC with failure (`Exec completed ... code 101`) before the later 18:11 foreground rerun went green.
+  - Because that async result proved the same sibling family still contains conflicting live outcomes, the temporary 18:11 docs/state summary was reverted rather than carried forward as canonical parity evidence.
+  - Durable project state therefore remains the pre-18:11 documented position: broader standalone `expand:` parity is still open, the family remains branchy, and no new runtime retarget or narrowed-target freeze claim is justified from that greener rerun alone.
 - Testing/review follow-up (2026-04-28 16:10 UTC):
   - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/docs pass already in session, and made no smart-query runtime change.
   - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; all passed, with the focused Python compare suite holding at `204` tests.
