@@ -2499,6 +2499,20 @@ def summarize_branch_selector_seam_buckets(
     ]
 
 
+COMPATIBILITY_TARGET_BUCKET_LABELS = {
+    "default_order": "default order",
+    "replay_order": "replay order",
+    "after_reset_order": "after-reset order",
+    "query_two": "query-#2",
+    "later_query_drift": "later-query drift",
+}
+
+
+def compatibility_target_bucket_label(bucket_key: str | None) -> str:
+    normalized_bucket_key = str(bucket_key or "<none>")
+    return COMPATIBILITY_TARGET_BUCKET_LABELS.get(normalized_bucket_key, normalized_bucket_key)
+
+
 def render_surface_list(items: list[str]) -> str:
     items = [str(item) for item in items if str(item)]
     if not items:
@@ -2793,7 +2807,7 @@ def summarize_branch_selector_compatibility_target_contract_bucket_map(
     bucket_map: dict[str, dict[str, str]] = {}
     for contract in bucket_contracts or []:
         bucket_key = str(contract.get("bucket_key") or "<none>")
-        bucket_label = str(contract.get("bucket_label") or bucket_key or "<none>")
+        bucket_label = str(contract.get("bucket_label") or compatibility_target_bucket_label(bucket_key))
         state_label = contract.get("state_label") or contract.get("state_label_preview")
         if isinstance(state_label, str):
             normalized_state_label = state_label.strip() or "<none>"
@@ -2988,6 +3002,8 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
     previous_bucket_map = summarize_branch_selector_compatibility_target_contract_bucket_map(previous_bucket_contracts)
     current_state_map = summarize_branch_selector_compatibility_target_contract_state_map(current_bucket_contracts)
     previous_state_map = summarize_branch_selector_compatibility_target_contract_state_map(previous_bucket_contracts)
+    current_state_map_available = bool(current_state_map)
+    previous_state_map_available = bool(previous_state_map)
 
     current_bucket_keys = set(current_state_map)
     previous_bucket_keys = set(previous_state_map)
@@ -3042,20 +3058,25 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             "pass the prior family-summary JSON on the next compatible refresh to verify whether the narrowed contract stayed identical"
         )
         exact_match = False
-    elif current_contract_key and previous_contract_key and current_contract_key == previous_contract_key:
-        status = "carried_forward_exactly"
+    elif not current_state_map_available or not previous_state_map_available:
+        status = "no_prior_contract"
         summary = (
-            "the narrowed compatibility-target contract matches the prior family summary exactly, so the frozen lane can carry it forward without reopening already-resolved buckets"
+            "a prior narrowed contract was supplied, but one side is missing the exact bucket-contract state map, so contract_key alone is not enough to prove exact carry-forward"
         )
         next_action = (
-            "keep the carried-forward contract fixed and resolve only the still-uncovered seam buckets before another runtime retarget"
+            "rerun the compared family summaries with exact bucket-contract state labels before calling the narrowed contract carried forward"
         )
-        exact_match = True
-    elif current_state_map and previous_state_map and not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
+        exact_match = False
+    elif not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
         status = "carried_forward_exactly"
-        summary = (
-            "the narrowed compatibility-target bucket contract still matches the prior family summary exactly even though one or both rendered contract keys were missing"
-        )
+        if current_contract_key and previous_contract_key and current_contract_key == previous_contract_key:
+            summary = (
+                "the narrowed compatibility-target contract matches the prior family summary exactly, so the frozen lane can carry it forward without reopening already-resolved buckets"
+            )
+        else:
+            summary = (
+                "the narrowed compatibility-target bucket contract still matches the prior family summary exactly even though one or both rendered contract keys were missing or changed"
+            )
         next_action = (
             "keep the carried-forward contract fixed and resolve only the still-uncovered seam buckets before another runtime retarget"
         )
@@ -3088,6 +3109,8 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "previous_contract_key": previous_contract_key,
         "current_contract_status": current_narrowing.get("contract_status"),
         "previous_contract_status": previous_narrowing.get("contract_status"),
+        "current_state_map_available": current_state_map_available,
+        "previous_state_map_available": previous_state_map_available,
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
         "changed_bucket_keys": changed_bucket_keys,

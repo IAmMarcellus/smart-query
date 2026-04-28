@@ -8750,6 +8750,85 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["added_bucket_keys"], [])
         self.assertEqual(continuity["removed_bucket_keys"], [])
 
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_same_key_with_changed_state_map(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "partial_contract",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "state_label": "epsilon.md, beta.md, zeta.md",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "state_label": "aligned importance branch",
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "partial_contract",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "default_order",
+                            "state_label": "epsilon.md, beta.md, zeta.md",
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "state_label": "aligned significance branch",
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertFalse(continuity["exact_match"])
+        self.assertEqual(continuity["changed_bucket_keys"], ["query_two"])
+        self.assertEqual(
+            continuity["changed_bucket_details"],
+            [
+                {
+                    "bucket_key": "query_two",
+                    "bucket_label": "query-#2",
+                    "previous_state_label": "aligned significance branch",
+                    "current_state_label": "aligned importance branch",
+                }
+            ],
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_requires_exact_state_map(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "partial_contract",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "state_label": "epsilon.md, beta.md, zeta.md",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "state_label": "aligned importance branch",
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "partial_contract",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "no_prior_contract")
+        self.assertFalse(continuity["exact_match"])
+        self.assertTrue(continuity["current_state_map_available"])
+        self.assertFalse(continuity["previous_state_map_available"])
+        self.assertIn("contract_key alone is not enough", continuity["summary"])
+
     def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_changed_buckets(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
@@ -8798,13 +8877,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [
                 {
                     "bucket_key": "default_order",
-                    "bucket_label": "default_order",
+                    "bucket_label": "default order",
                     "previous_state_label": "zeta.md, epsilon.md, beta.md",
                     "current_state_label": "epsilon.md, beta.md, zeta.md",
                 },
                 {
                     "bucket_key": "query_two",
-                    "bucket_label": "query_two",
+                    "bucket_label": "query-#2",
                     "previous_state_label": "aligned significance branch",
                     "current_state_label": "aligned importance branch",
                 },
@@ -8815,7 +8894,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [
                 {
                     "bucket_key": "after_reset_order",
-                    "bucket_label": "after_reset_order",
+                    "bucket_label": "after-reset order",
                     "current_state_label": "missing",
                 }
             ],
