@@ -2330,6 +2330,278 @@ def summarize_branch_selector_best_matches(report: dict[str, Any]) -> dict[str, 
     }
 
 
+def summarize_branch_selector_seam_buckets(
+    *,
+    surface_summaries: list[dict[str, Any]],
+    query_two_alignment: dict[str, Any],
+    replay_order_default_order_query_two_correlation: dict[str, Any],
+    default_order_query_two_correlation: dict[str, Any],
+    default_order_query_two_reset_order_correlation: dict[str, Any],
+    reset_order_default_order_query_two_correlation: dict[str, Any],
+    runtime_env_default_order_query_two_correlation: dict[str, Any],
+    query_two_later_query_fanout: dict[str, Any],
+    query_two_later_query_order_family_fanout: dict[str, Any],
+    query_two_later_query_reset_query_two_fanout: dict[str, Any],
+    query_two_later_query_reset_query_two_reset_order_fanout: dict[str, Any],
+    query_two_later_query_reset_branch_coupling: dict[str, Any],
+) -> list[dict[str, Any]]:
+    surface_summary_by_key = {
+        str(summary.get("surface_key") or "missing"): summary for summary in surface_summaries
+    }
+
+    def varying_surface_evidence(surface_key: str, label: str) -> str | None:
+        summary = surface_summary_by_key.get(surface_key) or {}
+        if not summary or summary.get("all_bundles_same_state"):
+            return None
+        state_count = int(summary.get("state_count") or len(summary.get("states") or []))
+        return f"{state_count} same-path {label} states across split bundles"
+
+    def bucket(bucket_key: str, label: str, evidence: list[str]) -> dict[str, Any]:
+        is_open = bool(evidence)
+        return {
+            "bucket_key": bucket_key,
+            "label": label,
+            "status": "open" if is_open else "closed",
+            "is_open": is_open,
+            "blocking_runtime_retarget": is_open,
+            "evidence": evidence,
+        }
+
+    default_order_evidence = [
+        evidence
+        for evidence in [
+            varying_surface_evidence("default_order", "default-order"),
+            (
+                "shared default-order state still fans out across conflicting query-#2 branches"
+                if default_order_query_two_correlation.get("shared_default_order_state_fanout_present")
+                else None
+            ),
+            (
+                "shared qmd replay-order state still spans conflicting default-order/query-#2 states"
+                if replay_order_default_order_query_two_correlation.get(
+                    "shared_replay_order_state_default_order_query_two_fanout_present"
+                )
+                else None
+            ),
+            (
+                "shared runtime-env focus still spans conflicting default-order/query-#2 states"
+                if runtime_env_default_order_query_two_correlation.get(
+                    "shared_runtime_env_state_default_order_query_two_fanout_present"
+                )
+                else None
+            ),
+        ]
+        if evidence is not None
+    ]
+
+    replay_order_evidence = [
+        evidence
+        for evidence in [
+            varying_surface_evidence("replay_order", "qmd replay-order"),
+        ]
+        if evidence is not None
+    ]
+
+    reset_order_evidence = [
+        evidence
+        for evidence in [
+            varying_surface_evidence("reset_order", "cache-reset-order"),
+            (
+                "shared cache-reset order still spans conflicting default-order/query-#2 states"
+                if reset_order_default_order_query_two_correlation.get(
+                    "shared_reset_order_state_default_order_query_two_fanout_present"
+                )
+                else None
+            ),
+            (
+                "shared default-order state still fans out across conflicting cache-reset-order states"
+                if default_order_query_two_reset_order_correlation.get(
+                    "shared_default_order_state_query_two_reset_order_fanout_present"
+                )
+                else None
+            ),
+            (
+                "aligned later-query family still keeps default/replay fixed while cache-reset order fans out"
+                if query_two_later_query_order_family_fanout.get(
+                    "shared_query_two_later_query_state_reset_only_order_fanout_present"
+                )
+                else None
+            ),
+            (
+                "aligned later-query family still keeps cache-reset query #2 fixed while cache-reset order fans out"
+                if query_two_later_query_reset_query_two_reset_order_fanout.get(
+                    "shared_query_two_later_query_reset_query_two_state_reset_order_fanout_present"
+                )
+                else None
+            ),
+            (
+                "aligned later-query family still splits into coupled cache-reset query-#2/order branches"
+                if query_two_later_query_reset_branch_coupling.get(
+                    "shared_query_two_later_query_state_reset_branch_order_coupled_present"
+                )
+                else None
+            ),
+            (
+                "aligned later-query family still fans out across cache-reset query #2 branches"
+                if query_two_later_query_reset_query_two_fanout.get(
+                    "shared_query_two_later_query_state_reset_query_two_fanout_present"
+                )
+                else None
+            ),
+        ]
+        if evidence is not None
+    ]
+
+    query_two_evidence = []
+    if not query_two_alignment.get("all_bundles_same_state"):
+        state_count = int(query_two_alignment.get("state_count") or len(query_two_alignment.get("states") or []))
+        query_two_evidence.append(
+            f"{state_count} internally aligned query-#2 states still fan out across split bundles"
+        )
+    if query_two_alignment.get("non_exact_maintained_query_two_family_state_present"):
+        query_two_evidence.append(
+            "at least one aligned query-#2 branch still only best-matches maintained query-#2 families"
+        )
+
+    later_query_evidence = [
+        evidence
+        for evidence in [
+            (
+                "shared query-#2 state still fans out across later query-count or post-query-#2 tails"
+                if query_two_later_query_fanout.get("shared_query_two_state_later_query_fanout_present")
+                else None
+            ),
+            (
+                "shared query-#2 state already splits at the first post-query-#2 query"
+                if query_two_later_query_fanout.get("shared_query_two_state_later_query_branch_fanout_present")
+                else None
+            ),
+            (
+                "shared query-#2 state keeps the first later query aligned but still drifts deeper in the tail"
+                if query_two_later_query_fanout.get("shared_query_two_state_deeper_later_query_fanout_present")
+                else None
+            ),
+            (
+                "shared query-#2 state still keeps query-count fixed while later tails drift"
+                if query_two_later_query_fanout.get("shared_query_two_state_tail_only_later_query_fanout_present")
+                else None
+            ),
+        ]
+        if evidence is not None
+    ]
+
+    return [
+        bucket("default_order", "default order", default_order_evidence),
+        bucket("replay_order", "replay order", replay_order_evidence),
+        bucket("after_reset_order", "after-reset order", reset_order_evidence),
+        bucket("query_two", "query-#2", query_two_evidence),
+        bucket("later_query_drift", "later-query drift", later_query_evidence),
+    ]
+
+
+def render_surface_list(items: list[str]) -> str:
+    items = [str(item) for item in items if str(item)]
+    if not items:
+        return "<none>"
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def summarize_branch_selector_family_decision_memo(
+    *,
+    seam_buckets: list[dict[str, Any]],
+    notes: list[str],
+) -> dict[str, Any]:
+    open_bucket_labels = [str(bucket.get("label") or "<none>") for bucket in seam_buckets if bucket.get("is_open")]
+    maintained_evidence_notes = [
+        str(note) for note in notes if isinstance(note, str) and "maintained" in note.lower()
+    ]
+    branch_fanout_present = bool(open_bucket_labels)
+    maintained_control_drift_present = bool(maintained_evidence_notes)
+
+    if branch_fanout_present and maintained_control_drift_present:
+        classification = "mixed-case"
+        summary = (
+            "same-path sibling reruns still fan out across "
+            + render_surface_list(open_bucket_labels)
+            + " while maintained-family/control drift is also still visible"
+        )
+        next_action = (
+            "freeze the canonical compatible lane and keep smart-query behavior fixed until one mismatch survives the checked qmd default/replay/reset family without sibling branch flips"
+        )
+    elif branch_fanout_present:
+        classification = "qmd-branch-fanout"
+        summary = (
+            "same-path sibling reruns still fan out across "
+            + render_surface_list(open_bucket_labels)
+            + ", so a single smart-query retarget is not yet justified"
+        )
+        next_action = (
+            "keep smart-query behavior fixed and continue narrowing the checked qmd family until one persistent mismatch remains"
+        )
+    elif maintained_control_drift_present:
+        classification = "maintained-control-drift"
+        summary = (
+            "the same-path family is now stable across the tracked branch buckets, but maintained-family/control drift is still visible in the surviving evidence"
+        )
+        next_action = (
+            "treat the maintained control as the active residual and avoid retargeting smart-query until that control-side drift is resolved or explicitly narrowed"
+        )
+    else:
+        classification = "deterministic-smart-query-bug"
+        summary = (
+            "the checked same-path family is stable across the tracked qmd default/replay/reset/query-#2/later-query buckets, so a remaining mismatch is a candidate deterministic smart-query bug"
+        )
+        next_action = (
+            "inspect the surviving persistent mismatch directly and only then consider a focused smart-query retarget"
+        )
+
+    return {
+        "classification": classification,
+        "open_bucket_labels": open_bucket_labels,
+        "maintained_control_drift_present": maintained_control_drift_present,
+        "summary": summary,
+        "next_action": next_action,
+        "evidence_notes": maintained_evidence_notes[:3],
+    }
+
+
+def summarize_branch_selector_runtime_retarget_gate(
+    *,
+    seam_buckets: list[dict[str, Any]],
+    family_decision_memo: dict[str, Any],
+) -> dict[str, Any]:
+    blocking_buckets = [bucket for bucket in seam_buckets if bucket.get("blocking_runtime_retarget")]
+    blocking_bucket_keys = [str(bucket.get("bucket_key") or "<none>") for bucket in blocking_buckets]
+    blocking_bucket_labels = [str(bucket.get("label") or "<none>") for bucket in blocking_buckets]
+    allow_runtime_retarget = not blocking_buckets
+    status = "ready_for_persistent_mismatch_review" if allow_runtime_retarget else "blocked_by_branch_fanout"
+    if allow_runtime_retarget:
+        summary = (
+            "no tracked same-path seam bucket is still branch-flipping across the checked family; a remaining mismatch may now be reviewed as a persistent retarget candidate"
+        )
+    else:
+        summary = (
+            "same-path sibling reruns still fan out across "
+            + render_surface_list(blocking_bucket_labels)
+            + ", so runtime retargeting stays blocked"
+        )
+    return {
+        "status": status,
+        "allow_runtime_retarget": allow_runtime_retarget,
+        "blocking_bucket_keys": blocking_bucket_keys,
+        "blocking_bucket_labels": blocking_bucket_labels,
+        "required_condition": (
+            "one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted"
+        ),
+        "summary": summary,
+        "family_classification": family_decision_memo.get("classification"),
+    }
+
+
 def summarize_split_sequence_against_maintained_runs(
     split_value: list[str],
     maintained_runs: list[dict[str, Any]],
@@ -5187,16 +5459,6 @@ def render_human_report(report: dict[str, Any]) -> str:
         prefix = "cache-reset " if reset else ""
         subject = "replay-query" if replay_query else ("request" if request_side else "typed-plan")
         lines.append(f"{prefix}raw {subject} query-#{position} evidence: {evidence}")
-
-    def render_surface_list(items: list[str]) -> str:
-        items = [str(item) for item in items if str(item)]
-        if not items:
-            return "<none>"
-        if len(items) == 1:
-            return items[0]
-        if len(items) == 2:
-            return f"{items[0]} and {items[1]}"
-        return ", ".join(items[:-1]) + f", and {items[-1]}"
 
     split = report["split"]
     cache_reset = report.get("cache_reset") or {}
@@ -11634,6 +11896,29 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
             "at least one internally aligned query-#2 state still keeps later-query state aligned while each cache-reset query-#2 branch carries its own reset order and only best-matches maintained query-#2 families, so even the isolated reset-branch selector is also non-closing evidence for the maintained default query-#2 seam"
         )
 
+    seam_buckets = summarize_branch_selector_seam_buckets(
+        surface_summaries=surface_summaries,
+        query_two_alignment=query_two_alignment,
+        replay_order_default_order_query_two_correlation=replay_order_default_order_query_two_correlation,
+        default_order_query_two_correlation=default_order_query_two_correlation,
+        default_order_query_two_reset_order_correlation=default_order_query_two_reset_order_correlation,
+        reset_order_default_order_query_two_correlation=reset_order_default_order_query_two_correlation,
+        runtime_env_default_order_query_two_correlation=runtime_env_default_order_query_two_correlation,
+        query_two_later_query_fanout=query_two_later_query_fanout,
+        query_two_later_query_order_family_fanout=query_two_later_query_order_family_fanout,
+        query_two_later_query_reset_query_two_fanout=query_two_later_query_reset_query_two_fanout,
+        query_two_later_query_reset_query_two_reset_order_fanout=query_two_later_query_reset_query_two_reset_order_fanout,
+        query_two_later_query_reset_branch_coupling=query_two_later_query_reset_branch_coupling,
+    )
+    family_decision_memo = summarize_branch_selector_family_decision_memo(
+        seam_buckets=seam_buckets,
+        notes=notes,
+    )
+    runtime_retarget_gate = summarize_branch_selector_runtime_retarget_gate(
+        seam_buckets=seam_buckets,
+        family_decision_memo=family_decision_memo,
+    )
+
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
         "split_bundle_dirs": [str(report.get("split_bundle_dir") or "<none>") for report in reports],
@@ -11664,6 +11949,9 @@ def summarize_split_bundle_branch_selector_reports(reports: list[dict[str, Any]]
         "varying_surfaces": varying_surfaces,
         "stable_surface_summaries": stable_surface_summaries,
         "varying_surface_summaries": varying_surface_summaries,
+        "seam_buckets": seam_buckets,
+        "family_decision_memo": family_decision_memo,
+        "runtime_retarget_gate": runtime_retarget_gate,
         "notes": notes,
     }
 
@@ -11764,6 +12052,47 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         f"varying surfaces ({varying_surface_count}/{tracked_surface_count}): "
         f"{render_surface_state_count_summaries(varying_surface_summaries, varying_surfaces)}"
     )
+
+    family_decision_memo = summary.get("family_decision_memo") or {}
+    if family_decision_memo:
+        lines.append("family decision memo:")
+        lines.append(
+            f"- classification: {family_decision_memo.get('classification', '<none>')}"
+        )
+        if family_decision_memo.get("summary"):
+            lines.append(f"- summary: {family_decision_memo.get('summary')}")
+        open_bucket_labels = family_decision_memo.get("open_bucket_labels") or []
+        if open_bucket_labels:
+            lines.append(f"- open seam buckets: {', '.join(open_bucket_labels)}")
+        for evidence_note in family_decision_memo.get("evidence_notes") or []:
+            lines.append(f"- evidence: {evidence_note}")
+        if family_decision_memo.get("next_action"):
+            lines.append(f"- next action: {family_decision_memo.get('next_action')}")
+
+    runtime_retarget_gate = summary.get("runtime_retarget_gate") or {}
+    if runtime_retarget_gate:
+        lines.append(
+            "runtime-retarget gate: "
+            f"{runtime_retarget_gate.get('status', '<none>')} "
+            f"(allow_runtime_retarget={'yes' if runtime_retarget_gate.get('allow_runtime_retarget') else 'no'})"
+        )
+        if runtime_retarget_gate.get("summary"):
+            lines.append(f"- {runtime_retarget_gate.get('summary')}")
+        blocking_bucket_labels = runtime_retarget_gate.get("blocking_bucket_labels") or []
+        if blocking_bucket_labels:
+            lines.append(f"- blocking seam buckets: {', '.join(blocking_bucket_labels)}")
+        if runtime_retarget_gate.get("required_condition"):
+            lines.append(f"- rule: {runtime_retarget_gate.get('required_condition')}")
+
+    seam_buckets = summary.get("seam_buckets") or []
+    if seam_buckets:
+        lines.append("seam buckets:")
+        for bucket in seam_buckets:
+            line = f"- {bucket.get('label', '<none>')}: {bucket.get('status', '<none>')}"
+            evidence = bucket.get("evidence") or []
+            if evidence:
+                line += f" ({'; '.join(evidence)})"
+            lines.append(line)
 
     query_two_alignment = summary.get("query_two_alignment") or {}
     if query_two_alignment:

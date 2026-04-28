@@ -8440,6 +8440,117 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ]
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_adds_runtime_retarget_gate_and_family_decision_memo(self) -> None:
+        replay_order = ["beta.md", "epsilon.md", "zeta.md"]
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=replay_order,
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=replay_order,
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+        reports[0]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [{"family_id": "query-document-second-query-family-1", "run_labels": ["run-1"], "value_preview": "vec: definition of retrieval and its significance"}],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-1"},
+            },
+            "revealed_second_typed_query": {
+                "families": [{"family_id": "revealed-second-typed-query-family-1", "run_labels": ["run-1"], "value_preview": "vec: definition of retrieval and its significance"}],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-1"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [{"family_id": "typed-plan-second-non-hyde-query-family-1", "run_labels": ["run-1"], "value_preview": "vec: definition of retrieval and its significance"}],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-1"},
+            },
+        }
+        reports[1]["maintained_family_summary"] = {
+            "query_document_second_query": {
+                "families": [{"family_id": "query-document-second-query-family-2", "run_labels": ["run-2"], "value_preview": "lex: importance of retrieval and research"}],
+                "run_to_family_id": {"run-1": "query-document-second-query-family-2"},
+            },
+            "revealed_second_typed_query": {
+                "families": [{"family_id": "revealed-second-typed-query-family-2", "run_labels": ["run-2"], "value_preview": "lex: importance of retrieval and research"}],
+                "run_to_family_id": {"run-1": "revealed-second-typed-query-family-2"},
+            },
+            "typed_plan_second_non_hyde_query": {
+                "families": [{"family_id": "typed-plan-second-non-hyde-query-family-2", "run_labels": ["run-2"], "value_preview": "lex: importance of retrieval and research"}],
+                "run_to_family_id": {"run-1": "typed-plan-second-non-hyde-query-family-2"},
+            },
+        }
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        seam_buckets = {bucket["bucket_key"]: bucket for bucket in summary["seam_buckets"]}
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertEqual(summary["family_decision_memo"]["classification"], "mixed-case")
+        self.assertEqual(summary["runtime_retarget_gate"]["status"], "blocked_by_branch_fanout")
+        self.assertFalse(summary["runtime_retarget_gate"]["allow_runtime_retarget"])
+        self.assertEqual(seam_buckets["default_order"]["status"], "open")
+        self.assertEqual(seam_buckets["query_two"]["status"], "open")
+        self.assertEqual(seam_buckets["replay_order"]["status"], "closed")
+        self.assertIn("default order", summary["runtime_retarget_gate"]["blocking_bucket_labels"])
+        self.assertIn("query-#2", summary["runtime_retarget_gate"]["blocking_bucket_labels"])
+        self.assertIn("family decision memo:", rendered)
+        self.assertIn("- classification: mixed-case", rendered)
+        self.assertIn(
+            "runtime-retarget gate: blocked_by_branch_fanout (allow_runtime_retarget=no)",
+            rendered,
+        )
+        self.assertIn("- query-#2: open", rendered)
+
+    def test_summarize_split_bundle_branch_selector_reports_classifies_later_query_drift_bucket(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_tail=["lex:later+a"],
+                revealed_tail=["lex: later a"],
+                typed_plan_tail=["lex: later a"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_tail=["lex:later+b"],
+                revealed_tail=["lex: later b"],
+                typed_plan_tail=["lex: later b"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        seam_buckets = {bucket["bucket_key"]: bucket for bucket in summary["seam_buckets"]}
+
+        self.assertEqual(summary["family_decision_memo"]["classification"], "qmd-branch-fanout")
+        self.assertEqual(seam_buckets["default_order"]["status"], "closed")
+        self.assertEqual(seam_buckets["query_two"]["status"], "closed")
+        self.assertEqual(seam_buckets["later_query_drift"]["status"], "open")
+        self.assertEqual(
+            summary["runtime_retarget_gate"]["blocking_bucket_labels"],
+            ["later-query drift"],
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
         reports = [
             self._report(

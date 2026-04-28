@@ -1,11 +1,14 @@
 # Prioritized TODO
 
 ## NOW
-- Freeze one canonical broader-`expand:` parity capture lane: same corpus, same command path, same reset/setup rules, same compatibility filter, and the same expected artifact set.
-- Classify the active broader parity failures into explicit seam buckets: default order, replay order, after-reset order, query-`#2`, and later-query drift.
-- Add and enforce a runtime-retarget gate: no smart-query behavior change unless one mismatch persists across a checked qmd default/replay/reset family instead of branch-flipping between sibling reruns.
-- Produce one family-level parity decision memo for the active broader `expand:` lane: deterministic smart-query bug, qmd branch fanout, maintained-control drift, or mixed case.
+- Keep one canonical broader-`expand:` parity capture lane frozen: same corpus, same command path, same reset/setup rules, the same `--require-command-capture-compatible` family filter, and the same expected artifact set.
+- Use the new explicit seam buckets in every checked family summary: default order, replay order, after-reset order, query-`#2`, and later-query drift.
+- Use the new runtime-retarget gate and family decision memo on every checked family: no smart-query behavior change unless one mismatch persists across a qmd default/replay/reset family instead of branch-flipping between sibling reruns.
 - If repeated controlled reruns stay branchy, explicitly narrow the compatibility target to the stable/dominant qmd family that OpenMem actually needs instead of continuing open-ended full-branch imitation.
+
+- Fresh 03:15 UTC builder follow-through stayed on the same broader maintained-corpus `expand:` lane and landed the compare-side family contract for the current parity slice: `summarize_split_bundle_branch_selector_reports(...)` now emits seam buckets, a `runtime_retarget_gate`, and a `family_decision_memo`, and `render_split_bundle_branch_selector_summary(...)` surfaces them without marking replay order open unless replay order itself actually branches.
+- Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py` plus `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; all passed, with the focused compare suite now at `181` tests.
+- Next parity move still stays runtime-conservative: feed the next required-command-capture-compatible live family refresh through the new gate/memo and only narrow the compatibility target if repeated sibling reruns still stay mixed-case / branchy under that frozen lane.
 
 - Fresh 02:05 UTC testing/review follow-through stayed parity-first on the same broader maintained-corpus `expand:` seam, made no smart-query runtime or compare-script change, and refreshed one more failing live local-qmd rerun plus pair/family compares.
 - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py` plus `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; all passed, with the focused compare suite still at `179` tests.
