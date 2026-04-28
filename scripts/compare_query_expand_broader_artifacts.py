@@ -2787,6 +2787,28 @@ def summarize_branch_selector_compatibility_target_contract_state_map(
     return state_map
 
 
+def summarize_branch_selector_compatibility_target_contract_bucket_map(
+    bucket_contracts: list[dict[str, Any]] | None,
+) -> dict[str, dict[str, str]]:
+    bucket_map: dict[str, dict[str, str]] = {}
+    for contract in bucket_contracts or []:
+        bucket_key = str(contract.get("bucket_key") or "<none>")
+        bucket_label = str(contract.get("bucket_label") or bucket_key or "<none>")
+        state_label = contract.get("state_label") or contract.get("state_label_preview")
+        if isinstance(state_label, str):
+            normalized_state_label = state_label.strip() or "<none>"
+        elif state_label is not None:
+            normalized_state_label = str(state_label).strip() or "<none>"
+        else:
+            normalized_state_label = "<none>"
+        bucket_map[bucket_key] = {
+            "bucket_key": bucket_key,
+            "bucket_label": bucket_label,
+            "state_label": normalized_state_label,
+        }
+    return bucket_map
+
+
 def summarize_branch_selector_compatibility_target_narrowing(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -2962,6 +2984,8 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
     previous_contract_key = previous_narrowing.get("contract_key")
     current_bucket_contracts = current_narrowing.get("bucket_contracts") or []
     previous_bucket_contracts = previous_narrowing.get("bucket_contracts") or []
+    current_bucket_map = summarize_branch_selector_compatibility_target_contract_bucket_map(current_bucket_contracts)
+    previous_bucket_map = summarize_branch_selector_compatibility_target_contract_bucket_map(previous_bucket_contracts)
     current_state_map = summarize_branch_selector_compatibility_target_contract_state_map(current_bucket_contracts)
     previous_state_map = summarize_branch_selector_compatibility_target_contract_state_map(previous_bucket_contracts)
 
@@ -2979,6 +3003,35 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         for bucket_key in (current_bucket_keys & previous_bucket_keys)
         if current_state_map.get(bucket_key) == previous_state_map.get(bucket_key)
     )
+    changed_bucket_details = [
+        {
+            "bucket_key": bucket_key,
+            "bucket_label": (
+                current_bucket_map.get(bucket_key, {}).get("bucket_label")
+                or previous_bucket_map.get(bucket_key, {}).get("bucket_label")
+                or bucket_key
+            ),
+            "previous_state_label": previous_state_map.get(bucket_key, "<none>"),
+            "current_state_label": current_state_map.get(bucket_key, "<none>"),
+        }
+        for bucket_key in changed_bucket_keys
+    ]
+    added_bucket_details = [
+        {
+            "bucket_key": bucket_key,
+            "bucket_label": current_bucket_map.get(bucket_key, {}).get("bucket_label") or bucket_key,
+            "current_state_label": current_state_map.get(bucket_key, "<none>"),
+        }
+        for bucket_key in added_bucket_keys
+    ]
+    removed_bucket_details = [
+        {
+            "bucket_key": bucket_key,
+            "bucket_label": previous_bucket_map.get(bucket_key, {}).get("bucket_label") or bucket_key,
+            "previous_state_label": previous_state_map.get(bucket_key, "<none>"),
+        }
+        for bucket_key in removed_bucket_keys
+    ]
 
     if not previous_narrowing:
         status = "no_prior_contract"
@@ -3038,6 +3091,9 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
         "changed_bucket_keys": changed_bucket_keys,
+        "added_bucket_details": added_bucket_details,
+        "removed_bucket_details": removed_bucket_details,
+        "changed_bucket_details": changed_bucket_details,
         "unchanged_bucket_keys": unchanged_bucket_keys,
     }
 
@@ -12623,12 +12679,34 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         changed_bucket_keys = compatibility_target_contract_continuity.get("changed_bucket_keys") or []
         if changed_bucket_keys:
             lines.append(f"- changed buckets: {', '.join(changed_bucket_keys)}")
+        changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
+        for detail in changed_bucket_details:
+            lines.append(
+                "  - "
+                f"{detail.get('bucket_label', detail.get('bucket_key', '<none>'))}: "
+                f"{detail.get('previous_state_label', '<none>')} -> "
+                f"{detail.get('current_state_label', '<none>')}"
+            )
         added_bucket_keys = compatibility_target_contract_continuity.get("added_bucket_keys") or []
         if added_bucket_keys:
             lines.append(f"- added buckets: {', '.join(added_bucket_keys)}")
+        added_bucket_details = compatibility_target_contract_continuity.get("added_bucket_details") or []
+        for detail in added_bucket_details:
+            lines.append(
+                "  - "
+                f"{detail.get('bucket_label', detail.get('bucket_key', '<none>'))}: "
+                f"{detail.get('current_state_label', '<none>')}"
+            )
         removed_bucket_keys = compatibility_target_contract_continuity.get("removed_bucket_keys") or []
         if removed_bucket_keys:
             lines.append(f"- removed buckets: {', '.join(removed_bucket_keys)}")
+        removed_bucket_details = compatibility_target_contract_continuity.get("removed_bucket_details") or []
+        for detail in removed_bucket_details:
+            lines.append(
+                "  - "
+                f"{detail.get('bucket_label', detail.get('bucket_key', '<none>'))}: "
+                f"{detail.get('previous_state_label', '<none>')}"
+            )
         if compatibility_target_contract_continuity.get("previous_contract_key"):
             lines.append(
                 f"- previous contract key: {compatibility_target_contract_continuity.get('previous_contract_key')}"

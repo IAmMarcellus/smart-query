@@ -8793,7 +8793,90 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["added_bucket_keys"], ["after_reset_order"])
         self.assertEqual(continuity["removed_bucket_keys"], [])
         self.assertEqual(continuity["changed_bucket_keys"], ["default_order", "query_two"])
+        self.assertEqual(
+            continuity["changed_bucket_details"],
+            [
+                {
+                    "bucket_key": "default_order",
+                    "bucket_label": "default_order",
+                    "previous_state_label": "zeta.md, epsilon.md, beta.md",
+                    "current_state_label": "epsilon.md, beta.md, zeta.md",
+                },
+                {
+                    "bucket_key": "query_two",
+                    "bucket_label": "query_two",
+                    "previous_state_label": "aligned significance branch",
+                    "current_state_label": "aligned importance branch",
+                },
+            ],
+        )
+        self.assertEqual(
+            continuity["added_bucket_details"],
+            [
+                {
+                    "bucket_key": "after_reset_order",
+                    "bucket_label": "after_reset_order",
+                    "current_state_label": "missing",
+                }
+            ],
+        )
+        self.assertEqual(continuity["removed_bucket_details"], [])
         self.assertEqual(continuity["unchanged_bucket_keys"], [])
+
+    def test_render_split_bundle_branch_selector_summary_reports_contract_continuity_bucket_details(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "exact_match": False,
+                    "summary": "the narrowed compatibility-target contract changed",
+                    "previous_contract_status": "partial_contract",
+                    "current_contract_status": "ready_to_freeze",
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "zeta.md, epsilon.md, beta.md",
+                            "current_state_label": "epsilon.md, beta.md, zeta.md",
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "previous_state_label": "aligned significance branch",
+                            "current_state_label": "aligned importance branch",
+                        },
+                    ],
+                    "added_bucket_keys": ["after_reset_order"],
+                    "added_bucket_details": [
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "current_state_label": "missing",
+                        }
+                    ],
+                    "removed_bucket_keys": ["later_query_drift"],
+                    "removed_bucket_details": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "previous_state_label": "deeper split tail family",
+                        }
+                    ],
+                    "previous_contract_key": "default_order=zeta.md, epsilon.md, beta.md",
+                    "next_action": "review the changed bucket contract directly",
+                }
+            }
+        )
+
+        self.assertIn("compatibility-target continuity:", rendered)
+        self.assertIn("- changed buckets: default_order, query_two", rendered)
+        self.assertIn("  - default order: zeta.md, epsilon.md, beta.md -> epsilon.md, beta.md, zeta.md", rendered)
+        self.assertIn("  - query-#2: aligned significance branch -> aligned importance branch", rendered)
+        self.assertIn("- added buckets: after_reset_order", rendered)
+        self.assertIn("  - after-reset order: missing", rendered)
+        self.assertIn("- removed buckets: later_query_drift", rendered)
+        self.assertIn("  - later-query drift: deeper split tail family", rendered)
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"
