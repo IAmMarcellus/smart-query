@@ -8788,12 +8788,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(narrowing["freeze_ready"])
         self.assertEqual(narrowing["contract_status"], "ready_to_freeze")
         self.assertIn(
-            "later_query_drift=query-count: 3 | request-tail: expand: importance",
+            "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
             narrowing["contract_key"],
         )
         self.assertEqual(
             [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
             [("default_order", "dominant", 3), ("query_two", "dominant", 3), ("later_query_drift", "dominant", 2)],
+        )
+        self.assertEqual(
+            narrowing["bucket_contracts"][2]["context_state_label"],
+            "aligned importance branch",
         )
 
     def test_later_query_narrowing_candidate_waits_for_query_two_resolution(self) -> None:
@@ -8832,6 +8836,38 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(candidate["status"], "needs_query_two_resolution")
         self.assertIsNone(candidate["state_label"])
         self.assertIn("needs one stable/dominant query-#2 branch first", candidate["summary"])
+
+    def test_later_query_narrowing_candidate_keeps_selected_query_two_branch_context(self) -> None:
+        candidate = MODULE.summarize_branch_selector_compatibility_target_narrowing_candidate_from_later_query_fanout(
+            {
+                "states": [
+                    {
+                        "state_id": "aligned:importance",
+                        "state_label": "aligned importance branch",
+                        "bundle_labels": ["split-a", "split-b"],
+                    }
+                ]
+            },
+            {
+                "states": [
+                    {
+                        "query_two_state_id": "aligned:importance",
+                        "later_query_states": [
+                            {
+                                "state_id": "later:importance",
+                                "state_label": "query-count: 3 | request-tail: expand: importance",
+                                "bundle_labels": ["split-a", "split-b"],
+                            }
+                        ],
+                    }
+                ]
+            },
+        )
+
+        self.assertEqual(candidate["status"], "stable")
+        self.assertEqual(candidate["context_bucket_key"], "query_two")
+        self.assertEqual(candidate["context_bucket_label"], "query-#2")
+        self.assertEqual(candidate["context_state_label"], "aligned importance branch")
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_exact_carry_forward(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -8934,6 +8970,68 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "query-#2",
                     "previous_state_label": "aligned significance branch",
                     "current_state_label": "aligned importance branch",
+                    "previous_context_bucket_label": "<none>",
+                    "current_context_bucket_label": "<none>",
+                    "previous_context_state_label": "<none>",
+                    "current_context_state_label": "<none>",
+                    "previous_candidate_status": "dominant",
+                    "current_candidate_status": "dominant",
+                    "previous_bundle_count": 2,
+                    "current_bundle_count": 2,
+                }
+            ],
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_flags_later_query_branch_context_drift(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "partial_contract",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "later_query_drift",
+                        "state_label": "query-count: 3 | request-tail: expand: importance",
+                        "candidate_status": "dominant",
+                        "bundle_count": 2,
+                        "context_bucket_key": "query_two",
+                        "context_bucket_label": "query-#2",
+                        "context_state_label": "aligned importance branch",
+                    }
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "partial_contract",
+                    "contract_key": "later_query_drift[query_two=aligned significance branch]=query-count: 3 | request-tail: expand: importance",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "later_query_drift",
+                            "state_label": "query-count: 3 | request-tail: expand: importance",
+                            "candidate_status": "dominant",
+                            "bundle_count": 2,
+                            "context_bucket_key": "query_two",
+                            "context_bucket_label": "query-#2",
+                            "context_state_label": "aligned significance branch",
+                        }
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(
+            continuity["changed_bucket_details"],
+            [
+                {
+                    "bucket_key": "later_query_drift",
+                    "bucket_label": "later-query drift",
+                    "previous_state_label": "query-count: 3 | request-tail: expand: importance",
+                    "current_state_label": "query-count: 3 | request-tail: expand: importance",
+                    "previous_context_bucket_label": "query-#2",
+                    "current_context_bucket_label": "query-#2",
+                    "previous_context_state_label": "aligned significance branch",
+                    "current_context_state_label": "aligned importance branch",
                     "previous_candidate_status": "dominant",
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 2,
@@ -8983,6 +9081,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "later-query drift",
                     "previous_state_label": "query-count: 3 | request-tail: expand: importance",
                     "current_state_label": "query-count: 3 | request-tail: expand: importance",
+                    "previous_context_bucket_label": "<none>",
+                    "current_context_bucket_label": "<none>",
+                    "previous_context_state_label": "<none>",
+                    "current_context_state_label": "<none>",
                     "previous_candidate_status": "stable",
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 1,
@@ -9086,6 +9188,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "default order",
                     "previous_state_label": "zeta.md, epsilon.md, beta.md",
                     "current_state_label": "epsilon.md, beta.md, zeta.md",
+                    "previous_context_bucket_label": "<none>",
+                    "current_context_bucket_label": "<none>",
+                    "previous_context_state_label": "<none>",
+                    "current_context_state_label": "<none>",
                     "previous_candidate_status": "dominant",
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 2,
@@ -9096,6 +9202,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_label": "query-#2",
                     "previous_state_label": "aligned significance branch",
                     "current_state_label": "aligned importance branch",
+                    "previous_context_bucket_label": "<none>",
+                    "current_context_bucket_label": "<none>",
+                    "previous_context_state_label": "<none>",
+                    "current_context_state_label": "<none>",
                     "previous_candidate_status": "dominant",
                     "current_candidate_status": "dominant",
                     "previous_bundle_count": 1,
@@ -9110,6 +9220,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_key": "after_reset_order",
                     "bucket_label": "after-reset order",
                     "current_state_label": "missing",
+                    "current_context_bucket_label": "<none>",
+                    "current_context_state_label": "<none>",
                     "current_candidate_status": "stable",
                     "current_bundle_count": 1,
                 }
@@ -9166,6 +9278,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                             "bucket_key": "later_query_drift",
                             "bucket_label": "later-query drift",
                             "previous_state_label": "deeper split tail family",
+                            "previous_context_bucket_label": "query-#2",
+                            "previous_context_state_label": "aligned significance branch",
                             "previous_candidate_status": "dominant",
                             "previous_bundle_count": 2,
                         }
@@ -9183,7 +9297,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- added buckets: after_reset_order", rendered)
         self.assertIn("  - after-reset order: missing [stable; 1 bundle]", rendered)
         self.assertIn("- removed buckets: later_query_drift", rendered)
-        self.assertIn("  - later-query drift: deeper split tail family [dominant; 2 bundles]", rendered)
+        self.assertIn(
+            "  - later-query drift: deeper split tail family (within query-#2 aligned significance branch) [dominant; 2 bundles]",
+            rendered,
+        )
 
     def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
         full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"

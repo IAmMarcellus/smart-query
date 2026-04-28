@@ -2815,6 +2815,12 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
     selected_query_two_state_id = str(selected_query_two_state.get("state_id") or "missing")
     selected_query_two_state_label = str(selected_query_two_state.get("state_label") or "<none>")
     selected_query_two_state_preview = preview_text(selected_query_two_state_label, limit=96) or selected_query_two_state_label
+    context_fields = {
+        "context_bucket_key": "query_two",
+        "context_bucket_label": "query-#2",
+        "context_state_label": selected_query_two_state_label,
+        "context_state_label_preview": selected_query_two_state_preview,
+    }
 
     grouped_states = list((query_two_later_query_fanout or {}).get("states") or [])
     matching_state = next(
@@ -2832,6 +2838,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "state_label": None,
             "state_label_preview": None,
             "bundle_count": 0,
+            **context_fields,
             "summary": (
                 "later-query drift has no surfaced later-query states yet for the chosen query-#2 branch "
                 f"{selected_query_two_state_preview}"
@@ -2846,6 +2853,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "state_label": None,
             "state_label_preview": None,
             "bundle_count": 0,
+            **context_fields,
             "summary": (
                 "later-query drift has no surfaced later-query states yet for the chosen query-#2 branch "
                 f"{selected_query_two_state_preview}"
@@ -2871,6 +2879,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "state_label": state_label,
             "state_label_preview": state_label_preview,
             "bundle_count": len(later_query_states[0].get("bundle_labels") or []),
+            **context_fields,
             "summary": (
                 "later-query drift is already stable within query-#2 branch "
                 f"{selected_query_two_state_preview} on {state_label_preview}"
@@ -2886,6 +2895,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "state_label": state_label,
             "state_label_preview": state_label_preview,
             "bundle_count": top_later_query_bundle_count,
+            **context_fields,
             "summary": (
                 "later-query drift already has a unique dominant state within query-#2 branch "
                 f"{selected_query_two_state_preview}: {state_label_preview}"
@@ -2900,6 +2910,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
         "state_label": None,
         "state_label_preview": None,
         "bundle_count": top_later_query_bundle_count,
+        **context_fields,
         "summary": (
             "later-query drift is still tied within query-#2 branch "
             f"{selected_query_two_state_preview} across {len(top_later_query_states)} top {state_label} "
@@ -2908,20 +2919,56 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
     }
 
 
+def normalize_branch_selector_compatibility_target_contract_label(value: Any) -> str:
+    if isinstance(value, str):
+        return value.strip() or "<none>"
+    if value is not None:
+        return str(value).strip() or "<none>"
+    return "<none>"
+
+
+def render_branch_selector_compatibility_target_contract_state(
+    state_label: Any,
+    *,
+    context_bucket_label: Any = None,
+    context_state_label: Any = None,
+) -> str:
+    normalized_state_label = normalize_branch_selector_compatibility_target_contract_label(state_label)
+    normalized_context_state_label = normalize_branch_selector_compatibility_target_contract_label(
+        context_state_label
+    )
+    if normalized_context_state_label == "<none>":
+        return normalized_state_label
+    normalized_context_bucket_label = normalize_branch_selector_compatibility_target_contract_label(
+        context_bucket_label
+    )
+    return (
+        f"{normalized_state_label} "
+        f"(within {normalized_context_bucket_label} {normalized_context_state_label})"
+    )
+
+
 def summarize_branch_selector_compatibility_target_contract_key(
     bucket_contracts: list[dict[str, Any]] | None,
 ) -> str | None:
     normalized_parts: list[str] = []
     for contract in bucket_contracts or []:
         bucket_key = str(contract.get("bucket_key") or "<none>")
-        state_label = contract.get("state_label") or contract.get("state_label_preview")
-        if isinstance(state_label, str):
-            state_label = state_label.strip() or "<none>"
-        elif state_label is not None:
-            state_label = str(state_label).strip() or "<none>"
+        state_label = normalize_branch_selector_compatibility_target_contract_label(
+            contract.get("state_label") or contract.get("state_label_preview")
+        )
+        context_state_label = normalize_branch_selector_compatibility_target_contract_label(
+            contract.get("context_state_label") or contract.get("context_state_label_preview")
+        )
+        if context_state_label != "<none>":
+            context_bucket_key = normalize_branch_selector_compatibility_target_contract_label(
+                contract.get("context_bucket_key")
+            )
+            normalized_parts.append(
+                f"{bucket_key}[{context_bucket_key}={context_state_label}]={state_label}"
+            )
         else:
-            state_label = "<none>"
-        normalized_parts.append(f"{bucket_key}={state_label}")
+            normalized_parts.append(f"{bucket_key}={state_label}")
     return " | ".join(normalized_parts) if normalized_parts else None
 
 
@@ -2932,13 +2979,18 @@ def summarize_branch_selector_compatibility_target_contract_state_map(
     for contract in bucket_contracts or []:
         bucket_key = str(contract.get("bucket_key") or "<none>")
         bucket_label = str(contract.get("bucket_label") or compatibility_target_bucket_label(bucket_key))
-        state_label = contract.get("state_label") or contract.get("state_label_preview")
-        if isinstance(state_label, str):
-            normalized_state_label = state_label.strip() or "<none>"
-        elif state_label is not None:
-            normalized_state_label = str(state_label).strip() or "<none>"
-        else:
-            normalized_state_label = "<none>"
+        normalized_state_label = normalize_branch_selector_compatibility_target_contract_label(
+            contract.get("state_label") or contract.get("state_label_preview")
+        )
+        normalized_context_bucket_key = normalize_branch_selector_compatibility_target_contract_label(
+            contract.get("context_bucket_key")
+        )
+        normalized_context_bucket_label = normalize_branch_selector_compatibility_target_contract_label(
+            contract.get("context_bucket_label")
+        )
+        normalized_context_state_label = normalize_branch_selector_compatibility_target_contract_label(
+            contract.get("context_state_label") or contract.get("context_state_label_preview")
+        )
         candidate_status = str(contract.get("candidate_status") or "<none>")
         try:
             bundle_count = int(contract.get("bundle_count") or 0)
@@ -2950,6 +3002,9 @@ def summarize_branch_selector_compatibility_target_contract_state_map(
             "state_label": normalized_state_label,
             "candidate_status": candidate_status,
             "bundle_count": bundle_count,
+            "context_bucket_key": normalized_context_bucket_key,
+            "context_bucket_label": normalized_context_bucket_label,
+            "context_state_label": normalized_context_state_label,
         }
     return state_map
 
@@ -3046,6 +3101,10 @@ def summarize_branch_selector_compatibility_target_narrowing(
             "state_label": candidate.get("state_label"),
             "state_label_preview": candidate.get("state_label_preview"),
             "bundle_count": int(candidate.get("bundle_count") or 0),
+            "context_bucket_key": candidate.get("context_bucket_key"),
+            "context_bucket_label": candidate.get("context_bucket_label"),
+            "context_state_label": candidate.get("context_state_label"),
+            "context_state_label_preview": candidate.get("context_state_label_preview"),
         }
         for candidate in bucket_candidates
         if candidate.get("status") in {"stable", "dominant"}
@@ -3150,6 +3209,18 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
 
     current_bucket_keys = set(current_state_map)
     previous_bucket_keys = set(previous_state_map)
+    context_sensitive_bucket_keys = sorted(
+        bucket_key
+        for bucket_key in (current_bucket_keys | previous_bucket_keys)
+        if current_state_map.get(bucket_key, {}).get("context_state_label", "<none>") != "<none>"
+        or previous_state_map.get(bucket_key, {}).get("context_state_label", "<none>") != "<none>"
+    )
+    missing_context_metadata_bucket_keys = sorted(
+        bucket_key
+        for bucket_key in context_sensitive_bucket_keys
+        if current_state_map.get(bucket_key, {}).get("context_state_label", "<none>") == "<none>"
+        or previous_state_map.get(bucket_key, {}).get("context_state_label", "<none>") == "<none>"
+    )
     added_bucket_keys = sorted(current_bucket_keys - previous_bucket_keys)
     removed_bucket_keys = sorted(previous_bucket_keys - current_bucket_keys)
     changed_bucket_keys = sorted(
@@ -3172,6 +3243,18 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             ),
             "previous_state_label": previous_state_map.get(bucket_key, {}).get("state_label", "<none>"),
             "current_state_label": current_state_map.get(bucket_key, {}).get("state_label", "<none>"),
+            "previous_context_bucket_label": previous_state_map.get(bucket_key, {}).get(
+                "context_bucket_label", "<none>"
+            ),
+            "current_context_bucket_label": current_state_map.get(bucket_key, {}).get(
+                "context_bucket_label", "<none>"
+            ),
+            "previous_context_state_label": previous_state_map.get(bucket_key, {}).get(
+                "context_state_label", "<none>"
+            ),
+            "current_context_state_label": current_state_map.get(bucket_key, {}).get(
+                "context_state_label", "<none>"
+            ),
             "previous_candidate_status": previous_state_map.get(bucket_key, {}).get("candidate_status", "<none>"),
             "current_candidate_status": current_state_map.get(bucket_key, {}).get("candidate_status", "<none>"),
             "previous_bundle_count": int(previous_state_map.get(bucket_key, {}).get("bundle_count") or 0),
@@ -3184,6 +3267,12 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             "bucket_key": bucket_key,
             "bucket_label": current_bucket_map.get(bucket_key, {}).get("bucket_label") or bucket_key,
             "current_state_label": current_state_map.get(bucket_key, {}).get("state_label", "<none>"),
+            "current_context_bucket_label": current_state_map.get(bucket_key, {}).get(
+                "context_bucket_label", "<none>"
+            ),
+            "current_context_state_label": current_state_map.get(bucket_key, {}).get(
+                "context_state_label", "<none>"
+            ),
             "current_candidate_status": current_state_map.get(bucket_key, {}).get("candidate_status", "<none>"),
             "current_bundle_count": int(current_state_map.get(bucket_key, {}).get("bundle_count") or 0),
         }
@@ -3194,6 +3283,12 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             "bucket_key": bucket_key,
             "bucket_label": previous_bucket_map.get(bucket_key, {}).get("bucket_label") or bucket_key,
             "previous_state_label": previous_state_map.get(bucket_key, {}).get("state_label", "<none>"),
+            "previous_context_bucket_label": previous_state_map.get(bucket_key, {}).get(
+                "context_bucket_label", "<none>"
+            ),
+            "previous_context_state_label": previous_state_map.get(bucket_key, {}).get(
+                "context_state_label", "<none>"
+            ),
             "previous_candidate_status": previous_state_map.get(bucket_key, {}).get("candidate_status", "<none>"),
             "previous_bundle_count": int(previous_state_map.get(bucket_key, {}).get("bundle_count") or 0),
         }
@@ -3216,6 +3311,16 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         )
         next_action = (
             "rerun the compared family summaries with exact bucket-contract state labels before calling the narrowed contract carried forward"
+        )
+        exact_match = False
+    elif missing_context_metadata_bucket_keys:
+        status = "no_prior_contract"
+        summary = (
+            "a prior narrowed contract was supplied, but one side is missing exact bucket-contract branch context for "
+            f"{render_surface_list(missing_context_metadata_bucket_keys)}, so the carried contract cannot be treated as exact yet"
+        )
+        next_action = (
+            "rerun the compared family summaries with exact branch-context metadata before calling the narrowed contract carried forward"
         )
         exact_match = False
     elif not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
@@ -3262,6 +3367,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "previous_contract_status": previous_narrowing.get("contract_status"),
         "current_state_map_available": current_state_map_available,
         "previous_state_map_available": previous_state_map_available,
+        "missing_context_metadata_bucket_keys": missing_context_metadata_bucket_keys,
         "added_bucket_keys": added_bucket_keys,
         "removed_bucket_keys": removed_bucket_keys,
         "changed_bucket_keys": changed_bucket_keys,
@@ -12819,9 +12925,15 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append("- proposed target contract:")
             for contract in bucket_contracts:
                 bundle_count = int(contract.get("bundle_count") or 0)
+                rendered_state = render_branch_selector_compatibility_target_contract_state(
+                    contract.get("state_label_preview") or contract.get("state_label") or "<none>",
+                    context_bucket_label=contract.get("context_bucket_label"),
+                    context_state_label=contract.get("context_state_label_preview")
+                    or contract.get("context_state_label"),
+                )
                 contract_line = (
                     f"  - {contract.get('bucket_label', '<none>')} => "
-                    f"{contract.get('state_label_preview') or '<none>'} "
+                    f"{rendered_state} "
                     f"[{contract.get('candidate_status', '<none>')}"
                 )
                 if bundle_count > 0:
@@ -12836,8 +12948,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             if candidate.get("state_label_preview") and int(candidate.get("bundle_count") or 0) > 0:
                 bundle_count = int(candidate.get("bundle_count") or 0)
                 bundle_label = "bundle" if bundle_count == 1 else "bundles"
+                rendered_state = render_branch_selector_compatibility_target_contract_state(
+                    candidate.get("state_label_preview"),
+                    context_bucket_label=candidate.get("context_bucket_label"),
+                    context_state_label=candidate.get("context_state_label_preview")
+                    or candidate.get("context_state_label"),
+                )
                 candidate_line += (
-                    f" -> {candidate.get('state_label_preview')} "
+                    f" -> {rendered_state} "
                     f"[{bundle_count} {bundle_label}]"
                 )
             if candidate.get("summary"):
@@ -12871,13 +12989,23 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- changed buckets: {', '.join(changed_bucket_keys)}")
         changed_bucket_details = compatibility_target_contract_continuity.get("changed_bucket_details") or []
         for detail in changed_bucket_details:
+            previous_rendered_state = render_branch_selector_compatibility_target_contract_state(
+                detail.get("previous_state_label", "<none>"),
+                context_bucket_label=detail.get("previous_context_bucket_label"),
+                context_state_label=detail.get("previous_context_state_label"),
+            )
+            current_rendered_state = render_branch_selector_compatibility_target_contract_state(
+                detail.get("current_state_label", "<none>"),
+                context_bucket_label=detail.get("current_context_bucket_label"),
+                context_state_label=detail.get("current_context_state_label"),
+            )
             lines.append(
                 "  - "
                 f"{detail.get('bucket_label', detail.get('bucket_key', '<none>'))}: "
-                f"{detail.get('previous_state_label', '<none>')}"
+                f"{previous_rendered_state}"
                 f"{render_contract_detail_suffix(detail.get('previous_candidate_status'), detail.get('previous_bundle_count'))}"
                 " -> "
-                f"{detail.get('current_state_label', '<none>')}"
+                f"{current_rendered_state}"
                 f"{render_contract_detail_suffix(detail.get('current_candidate_status'), detail.get('current_bundle_count'))}"
             )
         added_bucket_keys = compatibility_target_contract_continuity.get("added_bucket_keys") or []
@@ -12885,10 +13013,15 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- added buckets: {', '.join(added_bucket_keys)}")
         added_bucket_details = compatibility_target_contract_continuity.get("added_bucket_details") or []
         for detail in added_bucket_details:
+            current_rendered_state = render_branch_selector_compatibility_target_contract_state(
+                detail.get("current_state_label", "<none>"),
+                context_bucket_label=detail.get("current_context_bucket_label"),
+                context_state_label=detail.get("current_context_state_label"),
+            )
             lines.append(
                 "  - "
                 f"{detail.get('bucket_label', detail.get('bucket_key', '<none>'))}: "
-                f"{detail.get('current_state_label', '<none>')}"
+                f"{current_rendered_state}"
                 f"{render_contract_detail_suffix(detail.get('current_candidate_status'), detail.get('current_bundle_count'))}"
             )
         removed_bucket_keys = compatibility_target_contract_continuity.get("removed_bucket_keys") or []
@@ -12896,10 +13029,15 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- removed buckets: {', '.join(removed_bucket_keys)}")
         removed_bucket_details = compatibility_target_contract_continuity.get("removed_bucket_details") or []
         for detail in removed_bucket_details:
+            previous_rendered_state = render_branch_selector_compatibility_target_contract_state(
+                detail.get("previous_state_label", "<none>"),
+                context_bucket_label=detail.get("previous_context_bucket_label"),
+                context_state_label=detail.get("previous_context_state_label"),
+            )
             lines.append(
                 "  - "
                 f"{detail.get('bucket_label', detail.get('bucket_key', '<none>'))}: "
-                f"{detail.get('previous_state_label', '<none>')}"
+                f"{previous_rendered_state}"
                 f"{render_contract_detail_suffix(detail.get('previous_candidate_status'), detail.get('previous_bundle_count'))}"
             )
         if compatibility_target_contract_continuity.get("previous_contract_key"):
