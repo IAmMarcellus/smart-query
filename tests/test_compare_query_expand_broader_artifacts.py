@@ -8627,6 +8627,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(narrowing["freeze_ready"])
         self.assertEqual(narrowing["contract_status"], "ready_to_freeze")
         self.assertEqual(
+            [(contract["bucket_key"], contract["state_label"]) for contract in narrowing["bucket_contracts"]],
+            [
+                ("default_order", "best run-1 (none) :: epsilon.md, beta.md, zeta.md"),
+                ("after_reset_order", "missing"),
+                (
+                    "query_two",
+                    "aligned vec:definition+importance+retrieval :: request=vec:definition+importance+retrieval; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance",
+                ),
+            ],
+        )
+        self.assertIn("default_order=best run-1 (none) :: epsilon.md, beta.md, zeta.md", narrowing["contract_key"])
+        self.assertIn("after_reset_order=missing", narrowing["contract_key"])
+        self.assertIn("query_two=aligned vec:definition+importance+retrieval", narrowing["contract_key"])
+        self.assertEqual(
             [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
             [("default_order", "dominant", 2), ("after_reset_order", "stable", 3), ("query_two", "dominant", 2)],
         )
@@ -8640,6 +8654,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- bucket coverage: 3/3 open buckets", rendered)
         self.assertIn("- freeze-ready: yes", rendered)
         self.assertIn("- contract status: ready_to_freeze", rendered)
+        self.assertIn("- contract key: default_order=best run-1 (none) :: epsilon.md, beta.md, zeta.md", rendered)
         self.assertIn("- proposed target contract:", rendered)
         self.assertIn("  - default order =>", rendered)
         self.assertIn("  - after-reset order =>", rendered)
@@ -8660,6 +8675,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "surface_key": "default_order",
                     "label": "default order",
                     "state_count": 2,
+                    "dominant_state_label": "epsilon.md, beta.md, zeta.md",
                     "dominant_state_label_preview": "epsilon.md, beta.md, zeta.md",
                     "dominant_state_bundle_count": 3,
                     "top_state_bundle_count": 3,
@@ -8684,9 +8700,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(narrowing["freeze_ready"])
         self.assertEqual(narrowing["contract_status"], "partial_contract")
         self.assertEqual(
+            narrowing["contract_key"],
+            "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+        )
+        self.assertEqual(
             [(contract["bucket_key"], contract["candidate_status"], contract["bundle_count"]) for contract in narrowing["bucket_contracts"]],
             [("default_order", "dominant", 3), ("query_two", "dominant", 2)],
         )
+
+    def test_compatibility_target_narrowing_candidate_keeps_full_state_label_when_preview_truncates(self) -> None:
+        full_state_label = "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md, importance.md, significance.md, replay.md, reset.md"
+
+        candidate = MODULE.summarize_branch_selector_compatibility_target_narrowing_candidate_from_surface_summary(
+            {
+                "label": "default order",
+                "state_count": 2,
+                "dominant_state_label": full_state_label,
+                "dominant_state_label_preview": MODULE.preview_text(full_state_label, limit=48),
+                "dominant_state_bundle_count": 2,
+                "top_state_bundle_count": 2,
+                "top_state_tie_count": 1,
+            }
+        )
+
+        self.assertEqual(candidate["status"], "dominant")
+        self.assertEqual(candidate["state_label"], full_state_label)
+        self.assertNotEqual(candidate["state_label_preview"], full_state_label)
 
     def test_render_split_bundle_branch_selector_summary_reports_query_two_lockstep_note(self) -> None:
         reports = [

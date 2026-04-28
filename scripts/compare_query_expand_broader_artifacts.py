@@ -2608,6 +2608,13 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
     summary = summary or {}
     label = str(summary.get("label") or "<none>")
     state_count = int(summary.get("state_count") or len(summary.get("states") or []))
+    dominant_state_label = summary.get("dominant_state_label")
+    if isinstance(dominant_state_label, str):
+        dominant_state_label = dominant_state_label.strip() or None
+    elif dominant_state_label is not None:
+        dominant_state_label = str(dominant_state_label).strip() or None
+    else:
+        dominant_state_label = None
     dominant_state_label_preview = summary.get("dominant_state_label_preview")
     if isinstance(dominant_state_label_preview, str):
         dominant_state_label_preview = dominant_state_label_preview.strip() or None
@@ -2622,6 +2629,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
         return {
             "bucket_label": label,
             "status": "unavailable",
+            "state_label": None,
             "state_label_preview": None,
             "bundle_count": 0,
             "summary": f"{label} has no surfaced bundle states yet",
@@ -2629,21 +2637,29 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
 
     if state_count == 1:
         state = states[0] if states else {}
-        state_label = str(state.get("state_label") or dominant_state_label_preview or "<none>")
+        state_label = str(
+            state.get("state_label")
+            or dominant_state_label
+            or dominant_state_label_preview
+            or "<none>"
+        )
         bundle_count = len(state.get("bundle_labels") or []) or dominant_state_bundle_count or top_state_bundle_count
         state_label_preview = preview_text(state_label, limit=96) or state_label
         return {
             "bucket_label": label,
             "status": "stable",
+            "state_label": state_label,
             "state_label_preview": state_label_preview,
             "bundle_count": bundle_count,
             "summary": f"{label} is already stable on {state_label_preview}",
         }
 
-    if dominant_state_label_preview and dominant_state_bundle_count > 0:
+    if (dominant_state_label or dominant_state_label_preview) and dominant_state_bundle_count > 0:
+        state_label = dominant_state_label or dominant_state_label_preview or "<none>"
         return {
             "bucket_label": label,
             "status": "dominant",
+            "state_label": state_label,
             "state_label_preview": dominant_state_label_preview,
             "bundle_count": dominant_state_bundle_count,
             "summary": f"{label} already has a unique dominant state {dominant_state_label_preview}",
@@ -2655,6 +2671,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
         return {
             "bucket_label": label,
             "status": "tied",
+            "state_label": None,
             "state_label_preview": None,
             "bundle_count": top_state_bundle_count,
             "summary": (
@@ -2666,6 +2683,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
     return {
         "bucket_label": label,
         "status": "unresolved",
+        "state_label": None,
         "state_label_preview": None,
         "bundle_count": 0,
         "summary": f"{label} still varies without one surfaced representative state",
@@ -2680,6 +2698,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
         return {
             "bucket_label": "query-#2",
             "status": "unavailable",
+            "state_label": None,
             "state_label_preview": None,
             "bundle_count": 0,
             "summary": "query-#2 has no surfaced internally aligned bundle states yet",
@@ -2701,6 +2720,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
         return {
             "bucket_label": "query-#2",
             "status": "stable",
+            "state_label": state_label,
             "state_label_preview": state_label_preview,
             "bundle_count": len(states[0].get("bundle_labels") or []),
             "summary": f"query-#2 is already stable on {state_label_preview}",
@@ -2712,6 +2732,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
         return {
             "bucket_label": "query-#2",
             "status": "dominant",
+            "state_label": state_label,
             "state_label_preview": state_label_preview,
             "bundle_count": top_state_bundle_count,
             "summary": f"query-#2 already has a unique dominant aligned branch {state_label_preview}",
@@ -2722,6 +2743,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
     return {
         "bucket_label": "query-#2",
         "status": "tied",
+        "state_label": None,
         "state_label_preview": None,
         "bundle_count": top_state_bundle_count,
         "summary": (
@@ -2729,6 +2751,23 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
             f"at {top_state_bundle_count} {bundle_label} each"
         ),
     }
+
+
+def summarize_branch_selector_compatibility_target_contract_key(
+    bucket_contracts: list[dict[str, Any]] | None,
+) -> str | None:
+    normalized_parts: list[str] = []
+    for contract in bucket_contracts or []:
+        bucket_key = str(contract.get("bucket_key") or "<none>")
+        state_label = contract.get("state_label") or contract.get("state_label_preview")
+        if isinstance(state_label, str):
+            state_label = state_label.strip() or "<none>"
+        elif state_label is not None:
+            state_label = str(state_label).strip() or "<none>"
+        else:
+            state_label = "<none>"
+        normalized_parts.append(f"{bucket_key}={state_label}")
+    return " | ".join(normalized_parts) if normalized_parts else None
 
 
 def summarize_branch_selector_compatibility_target_narrowing(
@@ -2808,12 +2847,14 @@ def summarize_branch_selector_compatibility_target_narrowing(
             "bucket_key": str(candidate.get("bucket_key") or "<none>"),
             "bucket_label": str(candidate.get("bucket_label") or "<none>"),
             "candidate_status": str(candidate.get("status") or "<none>"),
+            "state_label": candidate.get("state_label"),
             "state_label_preview": candidate.get("state_label_preview"),
             "bundle_count": int(candidate.get("bundle_count") or 0),
         }
         for candidate in bucket_candidates
         if candidate.get("status") in {"stable", "dominant"}
     ]
+    contract_key = summarize_branch_selector_compatibility_target_contract_key(bucket_contracts)
     open_bucket_count = len(open_buckets)
     ready_bucket_count = len(bucket_contracts)
     freeze_ready = bool(open_buckets) and not unresolved_bucket_labels
@@ -2883,6 +2924,7 @@ def summarize_branch_selector_compatibility_target_narrowing(
         "contract_status": contract_status,
         "contract_summary": contract_summary,
         "contract_next_action": contract_next_action,
+        "contract_key": contract_key,
         "bucket_contracts": bucket_contracts,
         "family_classification": family_decision_memo.get("classification"),
         "next_action": next_action,
@@ -12405,6 +12447,8 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(f"- contract status: {contract_status}")
         if compatibility_target_narrowing.get("contract_summary"):
             lines.append(f"- contract summary: {compatibility_target_narrowing.get('contract_summary')}")
+        if compatibility_target_narrowing.get("contract_key"):
+            lines.append(f"- contract key: {compatibility_target_narrowing.get('contract_key')}")
         bucket_contracts = compatibility_target_narrowing.get("bucket_contracts") or []
         if bucket_contracts:
             lines.append("- proposed target contract:")
