@@ -9591,6 +9591,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["replay order"],
         )
         self.assertEqual(
+            decision["runtime_only_blocking_missing_candidate_bucket_review_lines"],
+            [
+                "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+            ],
+        )
+        self.assertEqual(
             decision["runtime_only_blocking_missing_candidate_bucket_next_actions"],
             [
                 "replay_order=replay order: refresh narrowed-candidate status on the next family report"
@@ -11192,6 +11198,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     ],
                     "runtime_only_blocking_missing_candidate_bucket_keys": ["replay_order"],
                     "runtime_only_blocking_missing_candidate_bucket_labels": ["replay order"],
+                    "runtime_only_blocking_missing_candidate_bucket_review_lines": [
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+                    ],
                     "runtime_only_blocking_missing_candidate_bucket_next_actions": [
                         "replay_order=replay order: refresh narrowed-candidate status on the next family report"
                     ],
@@ -11210,6 +11219,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- runtime-only missing-candidate bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only missing-candidate bucket review lines: replay_order=replay order (missing narrowed-candidate coverage in this report)",
             rendered,
         )
         self.assertIn(
