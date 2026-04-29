@@ -2538,6 +2538,21 @@ def order_compatibility_target_bucket_keys(bucket_keys: Iterable[str] | None) ->
     )
 
 
+def summarize_compatibility_target_bucket_key_overlap(
+    bucket_keys: Iterable[str] | None,
+    other_bucket_keys: Iterable[str] | None,
+) -> list[str]:
+    normalized_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys)
+    other_bucket_key_set = {
+        str(bucket_key or "").strip()
+        for bucket_key in (other_bucket_keys or [])
+        if str(bucket_key or "").strip()
+    }
+    return [
+        bucket_key for bucket_key in normalized_bucket_keys if bucket_key in other_bucket_key_set
+    ]
+
+
 def render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
     changed_bucket_transition_summary_map: dict[str, str] | None,
     *,
@@ -4825,15 +4840,42 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     review_as_fresh_contract = bool(
         compatibility_target_freeze_gate.get("review_as_fresh_contract")
     )
+    family_classification = str(runtime_retarget_gate.get("family_classification") or "<none>")
+    required_condition = str(runtime_retarget_gate.get("required_condition") or "<none>")
+    blocking_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (runtime_retarget_gate.get("blocking_bucket_keys") or [])
+        if bucket_key is not None
+    ]
     blocking_bucket_labels = [
         str(label)
         for label in (runtime_retarget_gate.get("blocking_bucket_labels") or [])
+        if label is not None
+    ]
+    open_bucket_count = int(compatibility_target_narrowing.get("open_bucket_count") or 0)
+    ready_bucket_count = int(compatibility_target_narrowing.get("ready_bucket_count") or 0)
+    candidate_bucket_labels = [
+        str(label)
+        for label in (compatibility_target_narrowing.get("candidate_bucket_labels") or [])
+        if label is not None
+    ]
+    unresolved_bucket_labels = [
+        str(label)
+        for label in (compatibility_target_narrowing.get("unresolved_bucket_labels") or [])
         if label is not None
     ]
     changed_bucket_keys = [
         str(bucket_key)
         for bucket_key in (compatibility_target_freeze_gate.get("changed_bucket_keys") or [])
         if bucket_key is not None
+    ]
+    runtime_blocking_changed_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        changed_bucket_keys,
+        blocking_bucket_keys,
+    )
+    runtime_blocking_changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_blocking_changed_bucket_keys
     ]
     metadata_only_changed_bucket_keys = [
         str(bucket_key)
@@ -4955,6 +4997,13 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "previous_contract_key": previous_contract_key,
         "runtime_retarget_status": runtime_retarget_status,
         "freeze_gate_status": freeze_gate_status,
+        "family_classification": family_classification,
+        "required_condition": required_condition,
+        "blocking_bucket_keys": blocking_bucket_keys,
+        "open_bucket_count": open_bucket_count,
+        "ready_bucket_count": ready_bucket_count,
+        "candidate_bucket_labels": candidate_bucket_labels,
+        "unresolved_bucket_labels": unresolved_bucket_labels,
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
         "context_sensitive_bucket_keys": context_sensitive_bucket_keys,
@@ -4971,6 +5020,8 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "review_as_fresh_contract": review_as_fresh_contract,
         "blocking_bucket_labels": blocking_bucket_labels,
         "changed_bucket_keys": changed_bucket_keys,
+        "runtime_blocking_changed_bucket_keys": runtime_blocking_changed_bucket_keys,
+        "runtime_blocking_changed_bucket_labels": runtime_blocking_changed_bucket_labels,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "changed_field_counts": changed_field_counts,
@@ -15292,11 +15343,40 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- current contract key: {freeze_vs_runtime_decision.get('current_contract_key')}"
             )
+        family_classification = str(
+            freeze_vs_runtime_decision.get("family_classification") or "<none>"
+        )
+        if family_classification != "<none>":
+            lines.append(f"- family classification: {family_classification}")
         blocking_bucket_labels = freeze_vs_runtime_decision.get("blocking_bucket_labels") or []
         if blocking_bucket_labels:
             lines.append(
                 f"- runtime blocking buckets: {', '.join(str(label) for label in blocking_bucket_labels)}"
             )
+        blocking_bucket_keys = freeze_vs_runtime_decision.get("blocking_bucket_keys") or []
+        if blocking_bucket_keys:
+            lines.append(
+                f"- runtime blocking bucket keys: {', '.join(str(bucket_key) for bucket_key in blocking_bucket_keys)}"
+            )
+        open_bucket_count = int(freeze_vs_runtime_decision.get("open_bucket_count") or 0)
+        ready_bucket_count = int(freeze_vs_runtime_decision.get("ready_bucket_count") or 0)
+        if open_bucket_count > 0:
+            lines.append(
+                f"- narrowed target bucket coverage: {ready_bucket_count}/{open_bucket_count} open buckets ready"
+            )
+        candidate_bucket_labels = freeze_vs_runtime_decision.get("candidate_bucket_labels") or []
+        if candidate_bucket_labels:
+            lines.append(
+                f"- freeze-ready buckets: {', '.join(str(label) for label in candidate_bucket_labels)}"
+            )
+        unresolved_bucket_labels = freeze_vs_runtime_decision.get("unresolved_bucket_labels") or []
+        if unresolved_bucket_labels:
+            lines.append(
+                f"- still-unresolved buckets: {', '.join(str(label) for label in unresolved_bucket_labels)}"
+            )
+        required_condition = str(freeze_vs_runtime_decision.get("required_condition") or "<none>")
+        if required_condition != "<none>":
+            lines.append(f"- runtime rule: {required_condition}")
         continuity_status = str(freeze_vs_runtime_decision.get("continuity_status") or "<none>")
         if continuity_status != "<none>":
             lines.append(f"- continuity status: {continuity_status}")
@@ -15367,6 +15447,22 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if changed_bucket_keys:
             lines.append(
                 f"- changed buckets: {', '.join(str(bucket_key) for bucket_key in changed_bucket_keys)}"
+            )
+        runtime_blocking_changed_bucket_labels = (
+            freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_labels") or []
+        )
+        if runtime_blocking_changed_bucket_labels:
+            lines.append(
+                "- changed buckets still blocking runtime retarget: "
+                f"{', '.join(str(label) for label in runtime_blocking_changed_bucket_labels)}"
+            )
+        runtime_blocking_changed_bucket_keys = (
+            freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_keys") or []
+        )
+        if runtime_blocking_changed_bucket_keys:
+            lines.append(
+                "- changed/runtime-blocking bucket keys: "
+                f"{', '.join(str(bucket_key) for bucket_key in runtime_blocking_changed_bucket_keys)}"
             )
         metadata_only_changed_bucket_keys = (
             freeze_vs_runtime_decision.get("metadata_only_changed_bucket_keys") or []

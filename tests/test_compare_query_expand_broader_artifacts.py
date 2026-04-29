@@ -9200,11 +9200,18 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             {
                 "status": "blocked_by_branch_fanout",
                 "allow_runtime_retarget": False,
+                "family_classification": "mixed-case",
+                "required_condition": "one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted",
+                "blocking_bucket_keys": ["default_order", "query_two"],
                 "blocking_bucket_labels": ["default order", "query-#2"],
             },
             {
                 "freeze_ready": True,
                 "contract_status": "ready_to_freeze",
+                "open_bucket_count": 5,
+                "ready_bucket_count": 1,
+                "candidate_bucket_labels": ["default order"],
+                "unresolved_bucket_labels": ["after-reset order", "query-#2", "later-query drift"],
             },
             {
                 "status": "blocked_on_contract_change",
@@ -9256,8 +9263,23 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["previous_state_map_source"], "contract_state_map")
         self.assertEqual(decision["current_state_map_source"], "contract_state_map")
         self.assertEqual(decision["contract_change_signal"], "metadata_only")
+        self.assertEqual(decision["family_classification"], "mixed-case")
+        self.assertEqual(
+            decision["required_condition"],
+            "one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted",
+        )
+        self.assertEqual(decision["blocking_bucket_keys"], ["default_order", "query_two"])
         self.assertEqual(decision["blocking_bucket_labels"], ["default order", "query-#2"])
+        self.assertEqual(decision["open_bucket_count"], 5)
+        self.assertEqual(decision["ready_bucket_count"], 1)
+        self.assertEqual(decision["candidate_bucket_labels"], ["default order"])
+        self.assertEqual(
+            decision["unresolved_bucket_labels"],
+            ["after-reset order", "query-#2", "later-query drift"],
+        )
         self.assertEqual(decision["changed_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(decision["runtime_blocking_changed_bucket_keys"], [])
+        self.assertEqual(decision["runtime_blocking_changed_bucket_labels"], [])
         self.assertEqual(decision["metadata_only_changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
         self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
@@ -9281,6 +9303,35 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["change_classification_source"], "details")
         self.assertTrue(decision["change_classification_detail_complete"])
         self.assertIn("after_reset_order=after-reset order", decision["focus_change_review_summary"])
+
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_overlap_between_changed_and_runtime_blocking_buckets(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["query_two", "default_order"],
+                "blocking_bucket_labels": ["query-#2", "default order"],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "continuity_status": "contract_changed",
+                "changed_bucket_keys": ["later_query_drift", "default_order", "query_two"],
+            },
+        )
+
+        self.assertEqual(
+            decision["runtime_blocking_changed_bucket_keys"],
+            ["default_order", "query_two"],
+        )
+        self.assertEqual(
+            decision["runtime_blocking_changed_bucket_labels"],
+            ["default order", "query-#2"],
+        )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -10637,6 +10688,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "freeze_gate_status": "blocked_on_contract_change",
                     "allow_freeze": False,
                     "contract_status": "ready_to_freeze",
+                    "family_classification": "mixed-case",
+                    "required_condition": "one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted",
                     "previous_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
                     "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
                     "continuity_status": "contract_changed",
@@ -10646,7 +10699,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "previous_state_map_source": "contract_state_map",
                     "current_state_map_source": "missing",
                     "contract_change_signal": "metadata_only",
+                    "blocking_bucket_keys": ["default_order", "query_two"],
                     "blocking_bucket_labels": ["default order", "query-#2"],
+                    "open_bucket_count": 5,
+                    "ready_bucket_count": 1,
+                    "candidate_bucket_labels": ["default order"],
+                    "unresolved_bucket_labels": ["after-reset order", "query-#2", "later-query drift"],
                     "changed_bucket_keys": ["after_reset_order"],
                     "metadata_only_changed_bucket_keys": ["after_reset_order"],
                     "representative_state_changed_bucket_keys": [],
@@ -10671,8 +10729,26 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             }
         )
 
+        self.assertIn("- family classification: mixed-case", rendered)
         self.assertIn(
             "- runtime blocking buckets: default order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime blocking bucket keys: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- narrowed target bucket coverage: 1/5 open buckets ready",
+            rendered,
+        )
+        self.assertIn("- freeze-ready buckets: default order", rendered)
+        self.assertIn(
+            "- still-unresolved buckets: after-reset order, query-#2, later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime rule: one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted",
             rendered,
         )
         self.assertIn("- continuity status: contract_changed", rendered)
@@ -10721,6 +10797,35 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- review posture: treat the narrowed target as a fresh contract before freezing it",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_overlap_between_changed_and_runtime_blocking_buckets(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "carried drift and sibling fanout still block the next move",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "query_two"],
+                    "blocking_bucket_labels": ["default order", "query-#2"],
+                    "changed_bucket_keys": ["default_order", "later_query_drift", "query_two"],
+                    "runtime_blocking_changed_bucket_keys": ["default_order", "query_two"],
+                    "runtime_blocking_changed_bucket_labels": ["default order", "query-#2"],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- changed buckets still blocking runtime retarget: default order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime-blocking bucket keys: default_order, query_two",
             rendered,
         )
 
