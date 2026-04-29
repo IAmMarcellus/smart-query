@@ -9179,6 +9179,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "representative_state_changed_bucket_keys": [],
                 "changed_field_counts": {"bundle_count": 1},
                 "changed_field_profile": "bundle_count_only",
+                "change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=after-reset order (bundle count: 93 -> 94)",
+                "changed_bucket_transition_summaries": [
+                    "after-reset order (bundle count: 93 -> 94)"
+                ],
+                "exact_changed_bucket_lines": [
+                    "after_reset_order=after-reset order (bundle count: 93 -> 94)"
+                ],
+                "focus_changed_bucket_transition_lines": [
+                    "after_reset_order=after-reset order (bundle count: 93 -> 94)"
+                ],
                 "change_classification_source": "details",
                 "change_classification_detail_complete": True,
                 "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
@@ -9195,6 +9205,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
         self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
         self.assertEqual(decision["changed_field_profile"], "bundle_count_only")
+        self.assertEqual(
+            decision["change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=after-reset order (bundle count: 93 -> 94)",
+        )
+        self.assertEqual(
+            decision["changed_bucket_transition_summaries"],
+            ["after-reset order (bundle count: 93 -> 94)"],
+        )
+        self.assertEqual(
+            decision["exact_changed_bucket_lines"],
+            ["after_reset_order=after-reset order (bundle count: 93 -> 94)"],
+        )
+        self.assertEqual(
+            decision["focus_changed_bucket_transition_lines"],
+            ["after_reset_order=after-reset order (bundle count: 93 -> 94)"],
+        )
         self.assertEqual(decision["change_classification_source"], "details")
         self.assertTrue(decision["change_classification_detail_complete"])
         self.assertIn("after_reset_order=after-reset order", decision["focus_change_review_summary"])
@@ -10494,6 +10520,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "representative_state_changed_bucket_keys": [],
                     "changed_field_counts": {"bundle_count": 1},
                     "changed_field_profile": "bundle_count_only",
+                    "change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=after-reset order (bundle count: 93 -> 94)",
+                    "changed_bucket_transition_summaries": [
+                        "after-reset order (bundle count: 93 -> 94)"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "after_reset_order=after-reset order (bundle count: 93 -> 94)"
+                    ],
+                    "focus_changed_bucket_transition_lines": [
+                        "after_reset_order=after-reset order (bundle count: 93 -> 94)"
+                    ],
                     "change_classification_source": "details",
                     "change_classification_detail_complete": True,
                     "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
@@ -10514,6 +10550,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- metadata-only changed buckets: after_reset_order", rendered)
         self.assertIn("- changed field counts: bundle count=1", rendered)
         self.assertIn("- changed field profile: bundle_count_only", rendered)
+        self.assertIn(
+            "- change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=after-reset order (bundle count: 93 -> 94)",
+            rendered,
+        )
+        self.assertIn(
+            "- changed bucket transitions: after-reset order (bundle count: 93 -> 94)",
+            rendered,
+        )
+        self.assertIn(
+            "- exact changed bucket lines: after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus continuity lines: after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            rendered,
+        )
         self.assertIn(
             "- change classification source: details (detail-complete=yes)",
             rendered,

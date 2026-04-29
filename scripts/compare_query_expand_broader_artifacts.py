@@ -4762,6 +4762,26 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     change_classification_detail_complete = bool(
         compatibility_target_freeze_gate.get("change_classification_detail_complete")
     )
+    change_review_summary = str(
+        compatibility_target_freeze_gate.get("change_review_summary") or ""
+    )
+    changed_bucket_transition_summaries = [
+        str(summary)
+        for summary in (compatibility_target_freeze_gate.get("changed_bucket_transition_summaries") or [])
+        if str(summary)
+    ]
+    exact_changed_bucket_lines = [
+        str(line)
+        for line in (compatibility_target_freeze_gate.get("exact_changed_bucket_lines") or [])
+        if str(line)
+    ]
+    focus_changed_bucket_transition_lines = [
+        str(line)
+        for line in (
+            compatibility_target_freeze_gate.get("focus_changed_bucket_transition_lines") or []
+        )
+        if str(line)
+    ]
     focus_change_review_summary = str(
         compatibility_target_freeze_gate.get("focus_change_review_summary") or ""
     )
@@ -4845,6 +4865,10 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "changed_field_profile": changed_field_profile,
         "change_classification_source": change_classification_source,
         "change_classification_detail_complete": change_classification_detail_complete,
+        "change_review_summary": change_review_summary,
+        "changed_bucket_transition_summaries": changed_bucket_transition_summaries,
+        "exact_changed_bucket_lines": exact_changed_bucket_lines,
+        "focus_changed_bucket_transition_lines": focus_changed_bucket_transition_lines,
         "focus_change_review_summary": focus_change_review_summary,
     }
 
@@ -15153,6 +15177,33 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if changed_field_profile != "<none>":
             lines.append(f"- changed field profile: {changed_field_profile}")
+        change_review_summary = str(
+            freeze_vs_runtime_decision.get("change_review_summary") or ""
+        )
+        if change_review_summary:
+            lines.append(f"- change review summary: {change_review_summary}")
+        changed_bucket_transition_summaries = (
+            freeze_vs_runtime_decision.get("changed_bucket_transition_summaries") or []
+        )
+        if changed_bucket_transition_summaries:
+            lines.append(
+                "- changed bucket transitions: "
+                f"{render_surface_list(changed_bucket_transition_summaries)}"
+            )
+        exact_changed_bucket_lines = freeze_vs_runtime_decision.get("exact_changed_bucket_lines") or []
+        if exact_changed_bucket_lines:
+            lines.append(
+                "- exact changed bucket lines: "
+                f"{render_surface_list(exact_changed_bucket_lines)}"
+            )
+        focus_changed_bucket_transition_lines = (
+            freeze_vs_runtime_decision.get("focus_changed_bucket_transition_lines") or []
+        )
+        if focus_changed_bucket_transition_lines:
+            lines.append(
+                "- focus continuity lines: "
+                f"{render_surface_list(focus_changed_bucket_transition_lines)}"
+            )
         change_classification_source = str(
             freeze_vs_runtime_decision.get("change_classification_source") or "<none>"
         )
