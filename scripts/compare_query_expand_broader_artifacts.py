@@ -2553,6 +2553,23 @@ def summarize_compatibility_target_bucket_key_overlap(
     ]
 
 
+def summarize_compatibility_target_bucket_key_difference(
+    bucket_keys: Iterable[str] | None,
+    excluded_bucket_keys: Iterable[str] | None,
+) -> list[str]:
+    normalized_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys)
+    excluded_bucket_key_set = {
+        str(bucket_key or "").strip()
+        for bucket_key in (excluded_bucket_keys or [])
+        if str(bucket_key or "").strip()
+    }
+    return [
+        bucket_key
+        for bucket_key in normalized_bucket_keys
+        if bucket_key not in excluded_bucket_key_set
+    ]
+
+
 def render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
     changed_bucket_transition_summary_map: dict[str, str] | None,
     *,
@@ -4877,6 +4894,22 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in runtime_blocking_changed_bucket_keys
     ]
+    freeze_only_changed_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        changed_bucket_keys,
+        runtime_blocking_changed_bucket_keys,
+    )
+    freeze_only_changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in freeze_only_changed_bucket_keys
+    ]
+    runtime_only_blocking_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        blocking_bucket_keys,
+        runtime_blocking_changed_bucket_keys,
+    )
+    runtime_only_blocking_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_only_blocking_bucket_keys
+    ]
     metadata_only_changed_bucket_keys = [
         str(bucket_key)
         for bucket_key in (
@@ -5022,6 +5055,10 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "changed_bucket_keys": changed_bucket_keys,
         "runtime_blocking_changed_bucket_keys": runtime_blocking_changed_bucket_keys,
         "runtime_blocking_changed_bucket_labels": runtime_blocking_changed_bucket_labels,
+        "freeze_only_changed_bucket_keys": freeze_only_changed_bucket_keys,
+        "freeze_only_changed_bucket_labels": freeze_only_changed_bucket_labels,
+        "runtime_only_blocking_bucket_keys": runtime_only_blocking_bucket_keys,
+        "runtime_only_blocking_bucket_labels": runtime_only_blocking_bucket_labels,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "changed_field_counts": changed_field_counts,
@@ -15463,6 +15500,58 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- changed/runtime-blocking bucket keys: "
                 f"{', '.join(str(bucket_key) for bucket_key in runtime_blocking_changed_bucket_keys)}"
+            )
+        freeze_only_changed_bucket_keys = (
+            freeze_vs_runtime_decision.get("freeze_only_changed_bucket_keys") or []
+        )
+        if not freeze_only_changed_bucket_keys and changed_bucket_keys:
+            freeze_only_changed_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+                changed_bucket_keys,
+                runtime_blocking_changed_bucket_keys,
+            )
+        freeze_only_changed_bucket_labels = (
+            freeze_vs_runtime_decision.get("freeze_only_changed_bucket_labels") or []
+        )
+        if not freeze_only_changed_bucket_labels and freeze_only_changed_bucket_keys:
+            freeze_only_changed_bucket_labels = [
+                compatibility_target_bucket_label(str(bucket_key))
+                for bucket_key in freeze_only_changed_bucket_keys
+            ]
+        if freeze_only_changed_bucket_labels:
+            lines.append(
+                "- changed buckets outside runtime blockers: "
+                f"{', '.join(str(label) for label in freeze_only_changed_bucket_labels)}"
+            )
+        if freeze_only_changed_bucket_keys:
+            lines.append(
+                "- freeze-only changed bucket keys: "
+                f"{', '.join(str(bucket_key) for bucket_key in freeze_only_changed_bucket_keys)}"
+            )
+        runtime_only_blocking_bucket_keys = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_bucket_keys") or []
+        )
+        if not runtime_only_blocking_bucket_keys and blocking_bucket_keys:
+            runtime_only_blocking_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+                blocking_bucket_keys,
+                runtime_blocking_changed_bucket_keys,
+            )
+        runtime_only_blocking_bucket_labels = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_bucket_labels") or []
+        )
+        if not runtime_only_blocking_bucket_labels and runtime_only_blocking_bucket_keys:
+            runtime_only_blocking_bucket_labels = [
+                compatibility_target_bucket_label(str(bucket_key))
+                for bucket_key in runtime_only_blocking_bucket_keys
+            ]
+        if runtime_only_blocking_bucket_labels:
+            lines.append(
+                "- runtime blockers outside narrowed drift: "
+                f"{', '.join(str(label) for label in runtime_only_blocking_bucket_labels)}"
+            )
+        if runtime_only_blocking_bucket_keys:
+            lines.append(
+                "- runtime-only blocking bucket keys: "
+                f"{', '.join(str(bucket_key) for bucket_key in runtime_only_blocking_bucket_keys)}"
             )
         metadata_only_changed_bucket_keys = (
             freeze_vs_runtime_decision.get("metadata_only_changed_bucket_keys") or []

@@ -9280,6 +9280,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["runtime_blocking_changed_bucket_keys"], [])
         self.assertEqual(decision["runtime_blocking_changed_bucket_labels"], [])
+        self.assertEqual(decision["freeze_only_changed_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(decision["freeze_only_changed_bucket_labels"], ["after-reset order"])
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_keys"], ["default_order", "query_two"]
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_labels"], ["default order", "query-#2"]
+        )
         self.assertEqual(decision["metadata_only_changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
         self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
@@ -9332,6 +9340,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             decision["runtime_blocking_changed_bucket_labels"],
             ["default order", "query-#2"],
         )
+        self.assertEqual(decision["freeze_only_changed_bucket_keys"], ["later_query_drift"])
+        self.assertEqual(decision["freeze_only_changed_bucket_labels"], ["later-query drift"])
+        self.assertEqual(decision["runtime_only_blocking_bucket_keys"], [])
+        self.assertEqual(decision["runtime_only_blocking_bucket_labels"], [])
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -10768,6 +10780,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- contract change signal: metadata_only", rendered)
         self.assertIn("- changed buckets: after_reset_order", rendered)
+        self.assertIn(
+            "- runtime blockers outside narrowed drift: default order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocking bucket keys: default_order, query_two",
+            rendered,
+        )
         self.assertIn("- metadata-only changed buckets: after_reset_order", rendered)
         self.assertIn("- changed field counts: bundle count=1", rendered)
         self.assertIn("- changed field profile: bundle_count_only", rendered)
@@ -10826,6 +10846,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- changed/runtime-blocking bucket keys: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- changed buckets outside runtime blockers: later-query drift",
+            rendered,
+        )
+        self.assertNotIn("- runtime-only blocking bucket keys:", rendered)
+        self.assertNotIn("- runtime blockers outside narrowed drift:", rendered)
+        self.assertIn(
+            "- freeze-only changed bucket keys: later_query_drift",
             rendered,
         )
 
