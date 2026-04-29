@@ -4702,6 +4702,96 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     }
 
 
+def summarize_branch_selector_freeze_vs_runtime_decision(
+    runtime_retarget_gate: dict[str, Any] | None,
+    compatibility_target_narrowing: dict[str, Any] | None,
+    compatibility_target_freeze_gate: dict[str, Any] | None,
+) -> dict[str, Any]:
+    runtime_retarget_gate = runtime_retarget_gate or {}
+    compatibility_target_narrowing = compatibility_target_narrowing or {}
+    compatibility_target_freeze_gate = compatibility_target_freeze_gate or {}
+
+    allow_runtime_retarget = bool(runtime_retarget_gate.get("allow_runtime_retarget"))
+    allow_freeze = bool(compatibility_target_freeze_gate.get("allow_freeze"))
+    freeze_ready = bool(compatibility_target_narrowing.get("freeze_ready"))
+    contract_status = str(compatibility_target_narrowing.get("contract_status") or "<none>")
+    runtime_retarget_status = str(runtime_retarget_gate.get("status") or "<none>")
+    freeze_gate_status = str(compatibility_target_freeze_gate.get("status") or "<none>")
+    review_as_fresh_contract = bool(
+        compatibility_target_freeze_gate.get("review_as_fresh_contract")
+    )
+
+    if allow_runtime_retarget:
+        status = "runtime_retarget_ready"
+        summary = (
+            "the checked family is stable enough for direct persistent-mismatch runtime review, so no narrower compatibility-target freeze decision needs to come first"
+        )
+        next_action = (
+            runtime_retarget_gate.get("next_action")
+            or "review the surviving persistent mismatch directly instead of freezing a narrower sibling family first"
+        )
+    elif allow_freeze:
+        status = "freeze_narrower_target_runtime_blocked"
+        summary = (
+            "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget"
+        )
+        next_action = (
+            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+        )
+    elif freeze_ready:
+        status = "freeze_candidate_runtime_blocked"
+        if freeze_gate_status == "blocked_on_contract_change":
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+            )
+        elif freeze_gate_status == "blocked_on_continuity":
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but exact continuity proof still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+            )
+        else:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but freezing it is still blocked and sibling branch fanout still blocks runtime retarget"
+            )
+        next_action = (
+            compatibility_target_freeze_gate.get("next_action")
+            or compatibility_target_narrowing.get("contract_next_action")
+            or "finish narrowed-target review before freezing it, and keep runtime fixed until one mismatch survives across siblings"
+        )
+    elif contract_status == "partial_contract":
+        status = "partial_target_runtime_blocked"
+        summary = (
+            "part of the narrower compatibility target is already explicit, but unresolved seam buckets still block freezing it and sibling branch fanout still blocks runtime retarget"
+        )
+        next_action = (
+            compatibility_target_narrowing.get("contract_next_action")
+            or compatibility_target_narrowing.get("next_action")
+            or "carry the partial narrowed target forward and resolve the remaining seam buckets before freezing or retargeting anything"
+        )
+    else:
+        status = "runtime_blocked_waiting_on_narrowing"
+        summary = (
+            "runtime retarget stays blocked by sibling branch fanout, and no freezeable narrower compatibility target is ready yet"
+        )
+        next_action = (
+            compatibility_target_narrowing.get("next_action")
+            or runtime_retarget_gate.get("required_condition")
+            or "wait for a clearer sibling-family contract before freezing a narrower target or retargeting runtime"
+        )
+
+    return {
+        "status": status,
+        "summary": summary,
+        "next_action": next_action,
+        "allow_runtime_retarget": allow_runtime_retarget,
+        "allow_freeze": allow_freeze,
+        "freeze_ready": freeze_ready,
+        "contract_status": contract_status,
+        "runtime_retarget_status": runtime_retarget_status,
+        "freeze_gate_status": freeze_gate_status,
+        "review_as_fresh_contract": review_as_fresh_contract,
+    }
+
+
 def summarize_split_sequence_against_maintained_runs(
     split_value: list[str],
     maintained_runs: list[dict[str, Any]],
@@ -14043,6 +14133,11 @@ def summarize_split_bundle_branch_selector_reports(
         compatibility_target_narrowing,
         compatibility_target_contract_continuity,
     )
+    freeze_vs_runtime_decision = summarize_branch_selector_freeze_vs_runtime_decision(
+        runtime_retarget_gate,
+        compatibility_target_narrowing,
+        compatibility_target_freeze_gate,
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -14080,6 +14175,7 @@ def summarize_split_bundle_branch_selector_reports(
         "compatibility_target_narrowing": compatibility_target_narrowing,
         "compatibility_target_contract_continuity": compatibility_target_contract_continuity,
         "compatibility_target_freeze_gate": compatibility_target_freeze_gate,
+        "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
         "notes": notes,
     }
 
@@ -14931,6 +15027,33 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             )
         if compatibility_target_freeze_gate.get("next_action"):
             lines.append(f"- next action: {compatibility_target_freeze_gate.get('next_action')}")
+
+    freeze_vs_runtime_decision = summary.get("freeze_vs_runtime_decision") or {}
+    if freeze_vs_runtime_decision:
+        lines.append("freeze-vs-runtime decision:")
+        lines.append(f"- status: {freeze_vs_runtime_decision.get('status', '<none>')}")
+        if freeze_vs_runtime_decision.get("summary"):
+            lines.append(f"- summary: {freeze_vs_runtime_decision.get('summary')}")
+        lines.append(
+            "- runtime retarget: "
+            f"{freeze_vs_runtime_decision.get('runtime_retarget_status', '<none>')} "
+            f"(allow={'yes' if freeze_vs_runtime_decision.get('allow_runtime_retarget') else 'no'})"
+        )
+        lines.append(
+            "- freeze gate: "
+            f"{freeze_vs_runtime_decision.get('freeze_gate_status', '<none>')} "
+            f"(allow={'yes' if freeze_vs_runtime_decision.get('allow_freeze') else 'no'})"
+        )
+        if freeze_vs_runtime_decision.get("contract_status"):
+            lines.append(
+                f"- contract status: {freeze_vs_runtime_decision.get('contract_status')}"
+            )
+        if freeze_vs_runtime_decision.get("review_as_fresh_contract"):
+            lines.append(
+                "- review posture: treat the narrowed target as a fresh contract before freezing it"
+            )
+        if freeze_vs_runtime_decision.get("next_action"):
+            lines.append(f"- next action: {freeze_vs_runtime_decision.get('next_action')}")
 
     seam_buckets = summary.get("seam_buckets") or []
     if seam_buckets:

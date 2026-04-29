@@ -9130,6 +9130,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_reason"], "<none>")
         self.assertEqual(freeze_gate["contract_change_signal"], "<none>")
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_separates_freeze_from_runtime_retarget(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+            },
+            {
+                "status": "ready_to_freeze",
+                "allow_freeze": True,
+                "review_as_fresh_contract": False,
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_narrower_target_runtime_blocked")
+        self.assertFalse(decision["allow_runtime_retarget"])
+        self.assertTrue(decision["allow_freeze"])
+        self.assertEqual(decision["runtime_retarget_status"], "blocked_by_branch_fanout")
+        self.assertEqual(decision["freeze_gate_status"], "ready_to_freeze")
+        self.assertEqual(decision["contract_status"], "ready_to_freeze")
+        self.assertIn("can be frozen if needed", decision["summary"])
+        self.assertIn("still blocks any smart-query runtime retarget", decision["summary"])
+
     def test_render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines_preserves_seam_order(self) -> None:
         rendered = MODULE.render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
             {
@@ -10371,6 +10397,39 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "  - later-query drift: query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 1 bundle] -> query-count: 3 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (changed: bundle count; values: bundle count: 1 -> 2)",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_decision(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "summary": "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "review_as_fresh_contract": False,
+                    "next_action": "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
+                }
+            }
+        )
+
+        self.assertIn("freeze-vs-runtime decision:", rendered)
+        self.assertIn("- status: freeze_narrower_target_runtime_blocked", rendered)
+        self.assertIn(
+            "- summary: the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime retarget: blocked_by_branch_fanout (allow=no)",
+            rendered,
+        )
+        self.assertIn(
+            "- freeze gate: ready_to_freeze (allow=yes)",
+            rendered,
+        )
+        self.assertIn("- contract status: ready_to_freeze", rendered)
 
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_focus_change_review_summary(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
