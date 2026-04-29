@@ -3764,6 +3764,8 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         )
         == runtime_only_blocking_bucket_keys
     )
+    supplemental_ready_bucket_keys: list[str] = []
+    supplemental_unresolved_bucket_keys: list[str] = []
 
     if candidate_line_records:
         ready_bucket_keys = order_compatibility_target_bucket_keys(
@@ -3780,6 +3782,40 @@ def resolve_freeze_vs_runtime_decision_render_fields(
                 if bucket_key is not None
             ]
         )
+        if key_array_candidate_partition_complete:
+            line_backed_candidate_bucket_keys = order_compatibility_target_bucket_keys(
+                [
+                    str(bucket_key)
+                    for bucket_key in candidate_line_records
+                    if bucket_key is not None
+                ]
+            )
+            key_array_only_candidate_bucket_keys = (
+                summarize_compatibility_target_bucket_key_difference(
+                    runtime_only_blocking_bucket_keys,
+                    line_backed_candidate_bucket_keys,
+                )
+            )
+            supplemental_ready_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+                key_array_only_candidate_bucket_keys,
+                stored_ready_bucket_keys,
+            )
+            supplemental_unresolved_bucket_keys = (
+                summarize_compatibility_target_bucket_key_overlap(
+                    key_array_only_candidate_bucket_keys,
+                    stored_unresolved_bucket_keys,
+                )
+            )
+            ready_bucket_keys = order_compatibility_target_bucket_keys(
+                list(dict.fromkeys(ready_bucket_keys + supplemental_ready_bucket_keys))
+            )
+            unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+                list(
+                    dict.fromkeys(
+                        unresolved_bucket_keys + supplemental_unresolved_bucket_keys
+                    )
+                )
+            )
     elif key_array_candidate_partition_complete:
         ready_bucket_keys = stored_ready_bucket_keys
         unresolved_bucket_keys = stored_unresolved_bucket_keys
@@ -3844,6 +3880,20 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             for bucket_key in unresolved_bucket_keys
             if bucket_key in candidate_line_records
         ]
+        runtime_only_blocking_ready_bucket_review_lines.extend(
+            [
+                ready_review_line_map[bucket_key]
+                for bucket_key in supplemental_ready_bucket_keys
+                if bucket_key in ready_review_line_map
+            ]
+        )
+        runtime_only_blocking_unresolved_bucket_review_lines.extend(
+            [
+                unresolved_review_line_map[bucket_key]
+                for bucket_key in supplemental_unresolved_bucket_keys
+                if bucket_key in unresolved_review_line_map
+            ]
+        )
     else:
         runtime_only_blocking_ready_bucket_review_lines = filter_bucket_surface_lines(
             ready_bucket_keys,
