@@ -2570,6 +2570,77 @@ def summarize_compatibility_target_bucket_key_difference(
     ]
 
 
+def normalize_runtime_blocking_bucket_details(
+    details: Iterable[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    normalized_details: list[dict[str, Any]] = []
+    seen_bucket_keys: set[str] = set()
+    for detail in details or []:
+        if not isinstance(detail, dict):
+            continue
+        bucket_key = str(detail.get("bucket_key") or "").strip()
+        if not bucket_key or bucket_key in seen_bucket_keys:
+            continue
+        seen_bucket_keys.add(bucket_key)
+        evidence = [
+            str(item).strip()
+            for item in (detail.get("evidence") or [])
+            if str(item).strip()
+        ]
+        normalized_details.append(
+            {
+                "bucket_key": bucket_key,
+                "label": str(
+                    detail.get("label")
+                    or detail.get("bucket_label")
+                    or compatibility_target_bucket_label(bucket_key)
+                ),
+                "evidence": evidence,
+            }
+        )
+
+    order_index = {
+        bucket_key: index for index, bucket_key in enumerate(COMPATIBILITY_TARGET_BUCKET_ORDER)
+    }
+    return sorted(
+        normalized_details,
+        key=lambda detail: (
+            order_index.get(str(detail.get("bucket_key") or ""), len(order_index)),
+            str(detail.get("bucket_key") or ""),
+        ),
+    )
+
+
+def render_runtime_blocking_bucket_review_lines(
+    details: Iterable[dict[str, Any]] | None,
+    *,
+    bucket_keys: Iterable[str] | None = None,
+) -> list[str]:
+    normalized_details = normalize_runtime_blocking_bucket_details(details)
+    detail_by_bucket_key = {
+        str(detail.get("bucket_key") or ""): detail for detail in normalized_details
+    }
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(
+        bucket_keys if bucket_keys is not None else detail_by_bucket_key
+    )
+    rendered_lines: list[str] = []
+    for bucket_key in ordered_bucket_keys:
+        detail = detail_by_bucket_key.get(bucket_key)
+        if not detail:
+            continue
+        label = str(detail.get("label") or compatibility_target_bucket_label(bucket_key)).strip()
+        evidence = [
+            str(item).strip()
+            for item in (detail.get("evidence") or [])
+            if str(item).strip()
+        ]
+        if evidence:
+            rendered_lines.append(f"{bucket_key}={label} ({'; '.join(evidence)})")
+        else:
+            rendered_lines.append(f"{bucket_key}={label}")
+    return rendered_lines
+
+
 def render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
     changed_bucket_transition_summary_map: dict[str, str] | None,
     *,
@@ -2666,6 +2737,17 @@ def summarize_branch_selector_runtime_retarget_gate(
     blocking_buckets = [bucket for bucket in seam_buckets if bucket.get("blocking_runtime_retarget")]
     blocking_bucket_keys = [str(bucket.get("bucket_key") or "<none>") for bucket in blocking_buckets]
     blocking_bucket_labels = [str(bucket.get("label") or "<none>") for bucket in blocking_buckets]
+    blocking_bucket_details = normalize_runtime_blocking_bucket_details(
+        {
+            "bucket_key": bucket.get("bucket_key"),
+            "label": bucket.get("label"),
+            "evidence": bucket.get("evidence") or [],
+        }
+        for bucket in blocking_buckets
+    )
+    blocking_bucket_review_lines = render_runtime_blocking_bucket_review_lines(
+        blocking_bucket_details
+    )
     allow_runtime_retarget = not blocking_buckets
     status = "ready_for_persistent_mismatch_review" if allow_runtime_retarget else "blocked_by_branch_fanout"
     if allow_runtime_retarget:
@@ -2683,6 +2765,8 @@ def summarize_branch_selector_runtime_retarget_gate(
         "allow_runtime_retarget": allow_runtime_retarget,
         "blocking_bucket_keys": blocking_bucket_keys,
         "blocking_bucket_labels": blocking_bucket_labels,
+        "blocking_bucket_details": blocking_bucket_details,
+        "blocking_bucket_review_lines": blocking_bucket_review_lines,
         "required_condition": (
             "one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted"
         ),
@@ -4869,6 +4953,13 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         for label in (runtime_retarget_gate.get("blocking_bucket_labels") or [])
         if label is not None
     ]
+    blocking_bucket_details = normalize_runtime_blocking_bucket_details(
+        runtime_retarget_gate.get("blocking_bucket_details") or []
+    )
+    blocking_bucket_review_lines = render_runtime_blocking_bucket_review_lines(
+        blocking_bucket_details,
+        bucket_keys=blocking_bucket_keys,
+    )
     open_bucket_count = int(compatibility_target_narrowing.get("open_bucket_count") or 0)
     ready_bucket_count = int(compatibility_target_narrowing.get("ready_bucket_count") or 0)
     candidate_bucket_labels = [
@@ -4910,6 +5001,51 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in runtime_only_blocking_bucket_keys
     ]
+    runtime_blocking_changed_bucket_review_lines = render_runtime_blocking_bucket_review_lines(
+        blocking_bucket_details,
+        bucket_keys=runtime_blocking_changed_bucket_keys,
+    )
+    runtime_only_blocking_bucket_review_lines = render_runtime_blocking_bucket_review_lines(
+        blocking_bucket_details,
+        bucket_keys=runtime_only_blocking_bucket_keys,
+    )
+    changed_bucket_count = len(changed_bucket_keys)
+    runtime_blocking_changed_bucket_count = len(runtime_blocking_changed_bucket_keys)
+    freeze_only_changed_bucket_count = len(freeze_only_changed_bucket_keys)
+    runtime_only_blocking_bucket_count = len(runtime_only_blocking_bucket_keys)
+    if changed_bucket_count == 0 and not blocking_bucket_keys:
+        changed_runtime_overlap_status = "no_changed_or_runtime_blocking_buckets"
+        changed_runtime_overlap_summary = (
+            "the carried contract does not drift and the checked family does not currently report runtime-blocking seam buckets"
+        )
+    elif changed_bucket_count == 0:
+        changed_runtime_overlap_status = "runtime_only"
+        changed_runtime_overlap_summary = (
+            "the carried contract does not drift, and every remaining blocker belongs only to runtime retarget review"
+        )
+    elif not blocking_bucket_keys:
+        changed_runtime_overlap_status = "freeze_only"
+        changed_runtime_overlap_summary = (
+            "the carried contract drifts, but none of that drift is currently blocking runtime retarget"
+        )
+    elif runtime_blocking_changed_bucket_count == 0:
+        changed_runtime_overlap_status = "disjoint"
+        changed_runtime_overlap_summary = (
+            "the carried contract drift is fully separate from the seam buckets still blocking runtime retarget"
+        )
+    elif (
+        runtime_blocking_changed_bucket_count == changed_bucket_count
+        and runtime_only_blocking_bucket_count == 0
+    ):
+        changed_runtime_overlap_status = "identical"
+        changed_runtime_overlap_summary = (
+            "every carried drift bucket is still one of the seam buckets blocking runtime retarget"
+        )
+    else:
+        changed_runtime_overlap_status = "partial_overlap"
+        changed_runtime_overlap_summary = (
+            "some carried drift buckets still block runtime retarget, while others belong only to freeze review or only to runtime review"
+        )
     metadata_only_changed_bucket_keys = [
         str(bucket_key)
         for bucket_key in (
@@ -5052,13 +5188,23 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "contract_change_signal": contract_change_signal,
         "review_as_fresh_contract": review_as_fresh_contract,
         "blocking_bucket_labels": blocking_bucket_labels,
+        "blocking_bucket_details": blocking_bucket_details,
+        "blocking_bucket_review_lines": blocking_bucket_review_lines,
         "changed_bucket_keys": changed_bucket_keys,
+        "changed_bucket_count": changed_bucket_count,
         "runtime_blocking_changed_bucket_keys": runtime_blocking_changed_bucket_keys,
         "runtime_blocking_changed_bucket_labels": runtime_blocking_changed_bucket_labels,
+        "runtime_blocking_changed_bucket_review_lines": runtime_blocking_changed_bucket_review_lines,
+        "runtime_blocking_changed_bucket_count": runtime_blocking_changed_bucket_count,
         "freeze_only_changed_bucket_keys": freeze_only_changed_bucket_keys,
         "freeze_only_changed_bucket_labels": freeze_only_changed_bucket_labels,
+        "freeze_only_changed_bucket_count": freeze_only_changed_bucket_count,
         "runtime_only_blocking_bucket_keys": runtime_only_blocking_bucket_keys,
         "runtime_only_blocking_bucket_labels": runtime_only_blocking_bucket_labels,
+        "runtime_only_blocking_bucket_review_lines": runtime_only_blocking_bucket_review_lines,
+        "runtime_only_blocking_bucket_count": runtime_only_blocking_bucket_count,
+        "changed_runtime_overlap_status": changed_runtime_overlap_status,
+        "changed_runtime_overlap_summary": changed_runtime_overlap_summary,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "changed_field_counts": changed_field_counts,
@@ -14595,6 +14741,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         blocking_bucket_labels = runtime_retarget_gate.get("blocking_bucket_labels") or []
         if blocking_bucket_labels:
             lines.append(f"- blocking seam buckets: {', '.join(blocking_bucket_labels)}")
+        blocking_bucket_review_lines = runtime_retarget_gate.get("blocking_bucket_review_lines") or []
+        if blocking_bucket_review_lines:
+            lines.append(
+                "- blocking seam review lines: "
+                f"{render_surface_list([str(line) for line in blocking_bucket_review_lines])}"
+            )
         if runtime_retarget_gate.get("required_condition"):
             lines.append(f"- rule: {runtime_retarget_gate.get('required_condition')}")
 
@@ -15395,6 +15547,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- runtime blocking bucket keys: {', '.join(str(bucket_key) for bucket_key in blocking_bucket_keys)}"
             )
+        blocking_bucket_review_lines = (
+            freeze_vs_runtime_decision.get("blocking_bucket_review_lines") or []
+        )
+        if blocking_bucket_review_lines:
+            lines.append(
+                "- runtime blocking review lines: "
+                f"{render_surface_list([str(line) for line in blocking_bucket_review_lines])}"
+            )
         open_bucket_count = int(freeze_vs_runtime_decision.get("open_bucket_count") or 0)
         ready_bucket_count = int(freeze_vs_runtime_decision.get("ready_bucket_count") or 0)
         if open_bucket_count > 0:
@@ -15485,6 +15645,16 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- changed buckets: {', '.join(str(bucket_key) for bucket_key in changed_bucket_keys)}"
             )
+        changed_runtime_overlap_status = str(
+            freeze_vs_runtime_decision.get("changed_runtime_overlap_status") or "<none>"
+        )
+        changed_runtime_overlap_summary = str(
+            freeze_vs_runtime_decision.get("changed_runtime_overlap_summary") or ""
+        )
+        if changed_runtime_overlap_status != "<none>":
+            lines.append(f"- changed/runtime relation: {changed_runtime_overlap_status}")
+        if changed_runtime_overlap_summary:
+            lines.append(f"- changed/runtime summary: {changed_runtime_overlap_summary}")
         runtime_blocking_changed_bucket_labels = (
             freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_labels") or []
         )
@@ -15500,6 +15670,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- changed/runtime-blocking bucket keys: "
                 f"{', '.join(str(bucket_key) for bucket_key in runtime_blocking_changed_bucket_keys)}"
+            )
+        runtime_blocking_changed_bucket_review_lines = (
+            freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_review_lines") or []
+        )
+        if runtime_blocking_changed_bucket_review_lines:
+            lines.append(
+                "- shared changed/runtime review lines: "
+                f"{render_surface_list([str(line) for line in runtime_blocking_changed_bucket_review_lines])}"
             )
         freeze_only_changed_bucket_keys = (
             freeze_vs_runtime_decision.get("freeze_only_changed_bucket_keys") or []
@@ -15552,6 +15730,37 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- runtime-only blocking bucket keys: "
                 f"{', '.join(str(bucket_key) for bucket_key in runtime_only_blocking_bucket_keys)}"
+            )
+        runtime_only_blocking_bucket_review_lines = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_bucket_review_lines") or []
+        )
+        if runtime_only_blocking_bucket_review_lines:
+            lines.append(
+                "- runtime-only blocker review lines: "
+                f"{render_surface_list([str(line) for line in runtime_only_blocking_bucket_review_lines])}"
+            )
+        changed_bucket_count = int(freeze_vs_runtime_decision.get("changed_bucket_count") or 0)
+        runtime_blocking_changed_bucket_count = int(
+            freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_count") or 0
+        )
+        freeze_only_changed_bucket_count = int(
+            freeze_vs_runtime_decision.get("freeze_only_changed_bucket_count") or 0
+        )
+        runtime_only_blocking_bucket_count = int(
+            freeze_vs_runtime_decision.get("runtime_only_blocking_bucket_count") or 0
+        )
+        if (
+            changed_bucket_count > 0
+            or runtime_blocking_changed_bucket_count > 0
+            or freeze_only_changed_bucket_count > 0
+            or runtime_only_blocking_bucket_count > 0
+        ):
+            lines.append(
+                "- changed/runtime counts: "
+                f"changed={changed_bucket_count}, "
+                f"shared={runtime_blocking_changed_bucket_count}, "
+                f"freeze-only={freeze_only_changed_bucket_count}, "
+                f"runtime-only={runtime_only_blocking_bucket_count}"
             )
         metadata_only_changed_bucket_keys = (
             freeze_vs_runtime_decision.get("metadata_only_changed_bucket_keys") or []

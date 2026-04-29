@@ -8503,10 +8503,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(seam_buckets["replay_order"]["status"], "closed")
         self.assertIn("default order", summary["runtime_retarget_gate"]["blocking_bucket_labels"])
         self.assertIn("query-#2", summary["runtime_retarget_gate"]["blocking_bucket_labels"])
+        self.assertEqual(
+            summary["runtime_retarget_gate"]["blocking_bucket_review_lines"],
+            [
+                "default_order=default order (2 same-path default-order states across split bundles; shared qmd replay-order state still spans conflicting default-order/query-#2 states; shared runtime-env focus still spans conflicting default-order/query-#2 states)",
+                "after_reset_order=after-reset order (shared cache-reset order still spans conflicting default-order/query-#2 states)",
+                "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles; at least one aligned query-#2 branch still only best-matches maintained query-#2 families)",
+            ],
+        )
         self.assertIn("family decision memo:", rendered)
         self.assertIn("- classification: mixed-case", rendered)
         self.assertIn(
             "runtime-retarget gate: blocked_by_branch_fanout (allow_runtime_retarget=no)",
+            rendered,
+        )
+        self.assertIn(
+            "- blocking seam review lines: default_order=default order (2 same-path default-order states across split bundles; shared qmd replay-order state still spans conflicting default-order/query-#2 states; shared runtime-env focus still spans conflicting default-order/query-#2 states), after_reset_order=after-reset order (shared cache-reset order still spans conflicting default-order/query-#2 states), and query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles; at least one aligned query-#2 branch still only best-matches maintained query-#2 families)",
             rendered,
         )
         self.assertIn("- query-#2: open", rendered)
@@ -9204,6 +9216,23 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "required_condition": "one mismatch must survive the checked qmd default/replay/reset family without sibling branch flips before smart-query behavior is retargeted",
                 "blocking_bucket_keys": ["default_order", "query_two"],
                 "blocking_bucket_labels": ["default order", "query-#2"],
+                "blocking_bucket_details": [
+                    {
+                        "bucket_key": "default_order",
+                        "label": "default order",
+                        "evidence": [
+                            "3 same-path default-order states across split bundles",
+                            "shared default-order state still fans out across conflicting query-#2 branches",
+                        ],
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "label": "query-#2",
+                        "evidence": [
+                            "2 internally aligned query-#2 states still fan out across split bundles",
+                        ],
+                    },
+                ],
             },
             {
                 "freeze_ready": True,
@@ -9270,6 +9299,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(decision["blocking_bucket_keys"], ["default_order", "query_two"])
         self.assertEqual(decision["blocking_bucket_labels"], ["default order", "query-#2"])
+        self.assertEqual(
+            decision["blocking_bucket_review_lines"],
+            [
+                "default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches)",
+                "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+            ],
+        )
         self.assertEqual(decision["open_bucket_count"], 5)
         self.assertEqual(decision["ready_bucket_count"], 1)
         self.assertEqual(decision["candidate_bucket_labels"], ["default order"])
@@ -9278,16 +9314,33 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["after-reset order", "query-#2", "later-query drift"],
         )
         self.assertEqual(decision["changed_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(decision["changed_bucket_count"], 1)
+        self.assertEqual(decision["changed_runtime_overlap_status"], "disjoint")
+        self.assertIn(
+            "fully separate from the seam buckets still blocking runtime retarget",
+            decision["changed_runtime_overlap_summary"],
+        )
         self.assertEqual(decision["runtime_blocking_changed_bucket_keys"], [])
         self.assertEqual(decision["runtime_blocking_changed_bucket_labels"], [])
+        self.assertEqual(decision["runtime_blocking_changed_bucket_review_lines"], [])
+        self.assertEqual(decision["runtime_blocking_changed_bucket_count"], 0)
         self.assertEqual(decision["freeze_only_changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["freeze_only_changed_bucket_labels"], ["after-reset order"])
+        self.assertEqual(decision["freeze_only_changed_bucket_count"], 1)
         self.assertEqual(
             decision["runtime_only_blocking_bucket_keys"], ["default_order", "query_two"]
         )
         self.assertEqual(
             decision["runtime_only_blocking_bucket_labels"], ["default order", "query-#2"]
         )
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_review_lines"],
+            [
+                "default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches)",
+                "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+            ],
+        )
+        self.assertEqual(decision["runtime_only_blocking_bucket_count"], 2)
         self.assertEqual(decision["metadata_only_changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
         self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
@@ -9340,10 +9393,18 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             decision["runtime_blocking_changed_bucket_labels"],
             ["default order", "query-#2"],
         )
+        self.assertEqual(decision["runtime_blocking_changed_bucket_count"], 2)
         self.assertEqual(decision["freeze_only_changed_bucket_keys"], ["later_query_drift"])
         self.assertEqual(decision["freeze_only_changed_bucket_labels"], ["later-query drift"])
+        self.assertEqual(decision["freeze_only_changed_bucket_count"], 1)
         self.assertEqual(decision["runtime_only_blocking_bucket_keys"], [])
         self.assertEqual(decision["runtime_only_blocking_bucket_labels"], [])
+        self.assertEqual(decision["runtime_only_blocking_bucket_count"], 0)
+        self.assertEqual(decision["changed_runtime_overlap_status"], "partial_overlap")
+        self.assertIn(
+            "some carried drift buckets still block runtime retarget",
+            decision["changed_runtime_overlap_summary"],
+        )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -10713,11 +10774,27 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "contract_change_signal": "metadata_only",
                     "blocking_bucket_keys": ["default_order", "query_two"],
                     "blocking_bucket_labels": ["default order", "query-#2"],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches)",
+                        "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+                    ],
                     "open_bucket_count": 5,
                     "ready_bucket_count": 1,
                     "candidate_bucket_labels": ["default order"],
                     "unresolved_bucket_labels": ["after-reset order", "query-#2", "later-query drift"],
                     "changed_bucket_keys": ["after_reset_order"],
+                    "changed_runtime_overlap_status": "disjoint",
+                    "changed_runtime_overlap_summary": "the carried contract drift is fully separate from the seam buckets still blocking runtime retarget",
+                    "runtime_only_blocking_bucket_keys": ["default_order", "query_two"],
+                    "runtime_only_blocking_bucket_labels": ["default order", "query-#2"],
+                    "runtime_only_blocking_bucket_review_lines": [
+                        "default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches)",
+                        "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+                    ],
+                    "changed_bucket_count": 1,
+                    "runtime_blocking_changed_bucket_count": 0,
+                    "freeze_only_changed_bucket_count": 1,
+                    "runtime_only_blocking_bucket_count": 2,
                     "metadata_only_changed_bucket_keys": ["after_reset_order"],
                     "representative_state_changed_bucket_keys": [],
                     "changed_field_counts": {"bundle_count": 1},
@@ -10751,6 +10828,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- runtime blocking review lines: default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches) and query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+            rendered,
+        )
+        self.assertIn(
             "- narrowed target bucket coverage: 1/5 open buckets ready",
             rendered,
         )
@@ -10780,12 +10861,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- contract change signal: metadata_only", rendered)
         self.assertIn("- changed buckets: after_reset_order", rendered)
+        self.assertIn("- changed/runtime relation: disjoint", rendered)
+        self.assertIn(
+            "- changed/runtime summary: the carried contract drift is fully separate from the seam buckets still blocking runtime retarget",
+            rendered,
+        )
         self.assertIn(
             "- runtime blockers outside narrowed drift: default order, query-#2",
             rendered,
         )
         self.assertIn(
             "- runtime-only blocking bucket keys: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker review lines: default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches) and query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime counts: changed=1, shared=0, freeze-only=1, runtime-only=2",
             rendered,
         )
         self.assertIn("- metadata-only changed buckets: after_reset_order", rendered)
@@ -10834,12 +10928,30 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "blocking_bucket_keys": ["default_order", "query_two"],
                     "blocking_bucket_labels": ["default order", "query-#2"],
                     "changed_bucket_keys": ["default_order", "later_query_drift", "query_two"],
+                    "changed_runtime_overlap_status": "partial_overlap",
+                    "changed_runtime_overlap_summary": "some carried drift buckets still block runtime retarget, while others belong only to freeze review or only to runtime review",
                     "runtime_blocking_changed_bucket_keys": ["default_order", "query_two"],
                     "runtime_blocking_changed_bucket_labels": ["default order", "query-#2"],
+                    "runtime_blocking_changed_bucket_review_lines": [
+                        "default_order=default order (shared default-order state still fans out across conflicting query-#2 branches)",
+                        "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+                    ],
+                    "changed_bucket_count": 3,
+                    "runtime_blocking_changed_bucket_count": 2,
+                    "freeze_only_changed_bucket_count": 1,
+                    "runtime_only_blocking_bucket_count": 0,
                 }
             }
         )
 
+        self.assertIn(
+            "- changed/runtime relation: partial_overlap",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime summary: some carried drift buckets still block runtime retarget, while others belong only to freeze review or only to runtime review",
+            rendered,
+        )
         self.assertIn(
             "- changed buckets still blocking runtime retarget: default order, query-#2",
             rendered,
@@ -10849,7 +10961,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- shared changed/runtime review lines: default_order=default order (shared default-order state still fans out across conflicting query-#2 branches) and query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+            rendered,
+        )
+        self.assertIn(
             "- changed buckets outside runtime blockers: later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime counts: changed=3, shared=2, freeze-only=1, runtime-only=0",
             rendered,
         )
         self.assertNotIn("- runtime-only blocking bucket keys:", rendered)
