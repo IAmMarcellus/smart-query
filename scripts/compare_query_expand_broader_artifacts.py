@@ -3272,6 +3272,59 @@ def render_runtime_only_missing_candidate_bucket_review_lines(
     return rendered_lines
 
 
+def render_runtime_only_missing_candidate_bucket_next_actions(
+    bucket_keys: Iterable[str] | None,
+) -> list[str]:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys or [])
+    return [
+        (
+            f"{bucket_key}={compatibility_target_bucket_label(bucket_key)}: "
+            "refresh narrowed-candidate status on the next family report"
+        )
+        for bucket_key in ordered_bucket_keys
+    ]
+
+
+def summarize_bucket_key_prefixed_surface_line_map(
+    lines: Iterable[str] | None,
+) -> dict[str, str]:
+    line_map: dict[str, str] = {}
+    for raw_line in lines or []:
+        line = str(raw_line).strip()
+        if not line:
+            continue
+        bucket_key, separator, _ = line.partition("=")
+        bucket_key = bucket_key.strip()
+        if not separator or not bucket_key or bucket_key in line_map:
+            continue
+        line_map[bucket_key] = line
+    return line_map
+
+
+def summarize_runtime_only_candidate_review_line_records(
+    lines: Iterable[str] | None,
+) -> dict[str, dict[str, Any]]:
+    records: dict[str, dict[str, Any]] = {}
+    for bucket_key, line in summarize_bucket_key_prefixed_surface_line_map(lines).items():
+        candidate_status_match = re.search(r"\[([a-z_]+);", line)
+        candidate_status = candidate_status_match.group(1) if candidate_status_match else None
+        if "missing narrowed-candidate coverage in this report" in line:
+            coverage_kind = "missing"
+        elif candidate_status in COMPATIBILITY_TARGET_READY_CANDIDATE_STATUSES:
+            coverage_kind = "ready"
+        elif candidate_status is not None:
+            coverage_kind = "unresolved"
+        else:
+            coverage_kind = "covered"
+        records[bucket_key] = {
+            "bucket_key": bucket_key,
+            "line": line,
+            "candidate_status": candidate_status,
+            "coverage_kind": coverage_kind,
+        }
+    return records
+
+
 def render_runtime_only_blocking_bucket_coverage_lines(
     bucket_keys: Iterable[str] | None,
     bucket_candidate_details: Iterable[dict[str, Any]] | None,
@@ -3297,6 +3350,498 @@ def render_runtime_only_blocking_bucket_coverage_lines(
             render_runtime_only_missing_candidate_bucket_review_lines([bucket_key])
         )
     return rendered_lines
+
+
+def resolve_freeze_vs_runtime_decision_render_fields(
+    freeze_vs_runtime_decision: dict[str, Any] | None,
+) -> dict[str, Any]:
+    decision = dict(freeze_vs_runtime_decision or {})
+
+    blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("blocking_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("changed_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    stored_runtime_blocking_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("runtime_blocking_changed_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    stored_freeze_only_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("freeze_only_changed_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    stored_runtime_only_blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("runtime_only_blocking_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+
+    if blocking_bucket_keys or changed_bucket_keys:
+        runtime_blocking_changed_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+            changed_bucket_keys,
+            blocking_bucket_keys,
+        )
+        freeze_only_changed_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+            changed_bucket_keys,
+            runtime_blocking_changed_bucket_keys,
+        )
+        runtime_only_blocking_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+            blocking_bucket_keys,
+            runtime_blocking_changed_bucket_keys,
+        )
+    else:
+        runtime_blocking_changed_bucket_keys = stored_runtime_blocking_changed_bucket_keys
+        freeze_only_changed_bucket_keys = stored_freeze_only_changed_bucket_keys
+        runtime_only_blocking_bucket_keys = stored_runtime_only_blocking_bucket_keys
+
+    blocking_bucket_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        decision.get("blocking_bucket_review_lines") or []
+    )
+    runtime_blocking_changed_bucket_review_lines = [
+        blocking_bucket_line_map[bucket_key]
+        for bucket_key in runtime_blocking_changed_bucket_keys
+        if bucket_key in blocking_bucket_line_map
+    ] or [
+        str(line)
+        for line in (decision.get("runtime_blocking_changed_bucket_review_lines") or [])
+        if str(line).strip()
+    ]
+    runtime_only_blocking_bucket_review_lines = [
+        blocking_bucket_line_map[bucket_key]
+        for bucket_key in runtime_only_blocking_bucket_keys
+        if bucket_key in blocking_bucket_line_map
+    ] or [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_bucket_review_lines") or [])
+        if str(line).strip()
+    ]
+
+    ready_review_lines = [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_ready_bucket_review_lines") or [])
+        if str(line).strip()
+    ]
+    unresolved_review_lines = [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_unresolved_bucket_review_lines") or [])
+        if str(line).strip()
+    ]
+    missing_review_lines = [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_missing_candidate_bucket_review_lines") or [])
+        if str(line).strip()
+    ]
+    coverage_lines = [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_bucket_coverage_lines") or [])
+        if str(line).strip()
+    ]
+    ready_line_records = summarize_runtime_only_candidate_review_line_records(ready_review_lines)
+    unresolved_line_records = summarize_runtime_only_candidate_review_line_records(
+        unresolved_review_lines
+    )
+    missing_line_records = summarize_runtime_only_candidate_review_line_records(
+        missing_review_lines
+    )
+    coverage_line_records = summarize_runtime_only_candidate_review_line_records(coverage_lines)
+    candidate_line_records = {
+        **coverage_line_records,
+        **missing_line_records,
+        **unresolved_line_records,
+        **ready_line_records,
+    }
+
+    ready_bucket_keys_from_lines = [
+        bucket_key
+        for bucket_key, record in candidate_line_records.items()
+        if record.get("coverage_kind") == "ready"
+    ]
+    unresolved_bucket_keys_from_lines = [
+        bucket_key
+        for bucket_key, record in candidate_line_records.items()
+        if record.get("coverage_kind") == "unresolved"
+    ]
+    missing_bucket_keys_from_lines = [
+        bucket_key
+        for bucket_key, record in candidate_line_records.items()
+        if record.get("coverage_kind") == "missing"
+    ]
+
+    ready_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_ready_bucket_keys")
+                or ready_bucket_keys_from_lines
+            )
+            if bucket_key is not None
+        ]
+    )
+    unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_unresolved_bucket_keys")
+                or unresolved_bucket_keys_from_lines
+            )
+            if bucket_key is not None
+        ]
+    )
+    stored_missing_candidate_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_missing_candidate_bucket_keys")
+                or missing_bucket_keys_from_lines
+            )
+            if bucket_key is not None
+        ]
+    )
+
+    candidate_evidence_present = bool(
+        ready_bucket_keys
+        or unresolved_bucket_keys
+        or stored_missing_candidate_bucket_keys
+        or candidate_line_records
+    )
+    if runtime_only_blocking_bucket_keys and candidate_evidence_present:
+        ready_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+            runtime_only_blocking_bucket_keys,
+            ready_bucket_keys,
+        )
+        unresolved_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+            summarize_compatibility_target_bucket_key_overlap(
+                runtime_only_blocking_bucket_keys,
+                unresolved_bucket_keys,
+            ),
+            ready_bucket_keys,
+        )
+        covered_bucket_keys = list(dict.fromkeys(ready_bucket_keys + unresolved_bucket_keys))
+        missing_candidate_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+            runtime_only_blocking_bucket_keys,
+            covered_bucket_keys,
+        )
+    else:
+        ready_bucket_keys = []
+        unresolved_bucket_keys = []
+        missing_candidate_bucket_keys = stored_missing_candidate_bucket_keys
+
+    runtime_only_blocking_ready_bucket_review_lines = [
+        candidate_line_records[bucket_key]["line"]
+        for bucket_key in ready_bucket_keys
+        if bucket_key in candidate_line_records
+    ] or ready_review_lines
+    runtime_only_blocking_unresolved_bucket_review_lines = [
+        candidate_line_records[bucket_key]["line"]
+        for bucket_key in unresolved_bucket_keys
+        if bucket_key in candidate_line_records
+    ] or unresolved_review_lines
+    runtime_only_blocking_missing_candidate_bucket_review_lines = [
+        candidate_line_records[bucket_key]["line"]
+        for bucket_key in missing_candidate_bucket_keys
+        if candidate_line_records.get(bucket_key, {}).get("coverage_kind") == "missing"
+    ]
+    if not runtime_only_blocking_missing_candidate_bucket_review_lines and missing_candidate_bucket_keys:
+        runtime_only_blocking_missing_candidate_bucket_review_lines = (
+            render_runtime_only_missing_candidate_bucket_review_lines(
+                missing_candidate_bucket_keys
+            )
+        )
+    runtime_only_blocking_bucket_coverage_lines: list[str] = []
+    if candidate_evidence_present:
+        for bucket_key in runtime_only_blocking_bucket_keys:
+            record = candidate_line_records.get(bucket_key)
+            if record:
+                runtime_only_blocking_bucket_coverage_lines.append(str(record.get("line") or ""))
+            else:
+                runtime_only_blocking_bucket_coverage_lines.extend(
+                    render_runtime_only_missing_candidate_bucket_review_lines([bucket_key])
+                )
+
+    runtime_only_blocking_missing_candidate_bucket_next_actions = (
+        render_runtime_only_missing_candidate_bucket_next_actions(
+            missing_candidate_bucket_keys if candidate_evidence_present else []
+        )
+    )
+    runtime_only_blocking_unresolved_bucket_next_actions = [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_unresolved_bucket_next_actions") or [])
+        if str(line).strip()
+    ]
+    runtime_only_blocking_ready_bucket_next_actions = [
+        str(line)
+        for line in (decision.get("runtime_only_blocking_ready_bucket_next_actions") or [])
+        if str(line).strip()
+    ]
+
+    runtime_only_blocking_bucket_count = len(runtime_only_blocking_bucket_keys)
+    runtime_only_blocking_ready_bucket_count = len(ready_bucket_keys)
+    runtime_only_blocking_unresolved_bucket_count = len(unresolved_bucket_keys)
+    runtime_only_blocking_missing_candidate_bucket_count = len(
+        missing_candidate_bucket_keys
+    )
+
+    if not runtime_only_blocking_bucket_keys:
+        runtime_only_blocking_candidate_coverage_status = "no_runtime_only_blockers"
+        runtime_only_blocking_candidate_coverage_summary = (
+            "no runtime-only seam blockers sit outside the carried drift"
+        )
+    elif not candidate_evidence_present:
+        runtime_only_blocking_candidate_coverage_status = "candidate_status_unavailable"
+        runtime_only_blocking_candidate_coverage_summary = (
+            "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
+        )
+    elif runtime_only_blocking_missing_candidate_bucket_count == 0:
+        runtime_only_blocking_candidate_coverage_status = "complete"
+        runtime_only_blocking_candidate_coverage_summary = (
+            "every runtime-only seam blocker outside the carried drift has narrowed-candidate coverage in this report"
+        )
+    elif runtime_only_blocking_missing_candidate_bucket_count == runtime_only_blocking_bucket_count:
+        runtime_only_blocking_candidate_coverage_status = "none_covered"
+        runtime_only_blocking_candidate_coverage_summary = (
+            "runtime-only seam blockers exist outside the carried drift, but none of them carries narrowed-candidate coverage in this report yet"
+        )
+    else:
+        runtime_only_blocking_candidate_coverage_status = "incomplete"
+        runtime_only_blocking_candidate_coverage_summary = (
+            "some runtime-only seam blockers outside the carried drift still lack narrowed-candidate coverage in this report"
+        )
+
+    if not runtime_only_blocking_bucket_keys:
+        runtime_only_blocking_narrowing_status = "no_runtime_only_blockers"
+        runtime_only_blocking_narrowing_summary = (
+            "no runtime-only seam blockers sit outside the carried contract drift"
+        )
+        runtime_only_blocking_next_action = (
+            "no separate runtime-only narrowing move is needed outside the carried contract drift"
+        )
+    elif not candidate_evidence_present:
+        runtime_only_blocking_narrowing_status = "candidate_status_unavailable"
+        runtime_only_blocking_narrowing_summary = (
+            "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
+        )
+        runtime_only_blocking_next_action = (
+            "refresh narrowed-candidate status for the runtime-only seam blockers on the next family report"
+        )
+    elif runtime_only_blocking_missing_candidate_bucket_count == runtime_only_blocking_bucket_count:
+        runtime_only_blocking_narrowing_status = "runtime_only_blockers_missing_candidate_status"
+        runtime_only_blocking_narrowing_summary = (
+            "runtime-only seam blockers exist outside the carried drift, but none of them carries narrowed-candidate coverage in this report yet"
+        )
+        runtime_only_blocking_next_action = render_surface_list(
+            runtime_only_blocking_missing_candidate_bucket_next_actions
+        )
+    elif runtime_only_blocking_ready_bucket_count == runtime_only_blocking_bucket_count:
+        runtime_only_blocking_narrowing_status = "all_runtime_only_blockers_ready"
+        runtime_only_blocking_narrowing_summary = (
+            "every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative"
+        )
+        runtime_only_blocking_next_action = (
+            "runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift or the surviving family mismatch instead"
+        )
+    elif runtime_only_blocking_missing_candidate_bucket_count > 0:
+        runtime_only_blocking_narrowing_status = "runtime_only_blockers_incomplete_candidate_coverage"
+        if (
+            runtime_only_blocking_ready_bucket_count > 0
+            and runtime_only_blocking_unresolved_bucket_count > 0
+        ):
+            runtime_only_blocking_narrowing_summary = (
+                "some runtime-only seam blockers outside the carried drift already have narrowed-target representatives, some still need more review, and some still lack narrowed-candidate coverage in this report"
+            )
+        elif runtime_only_blocking_ready_bucket_count > 0:
+            runtime_only_blocking_narrowing_summary = (
+                "some runtime-only seam blockers outside the carried drift already have narrowed-target representatives, while others still lack narrowed-candidate coverage in this report"
+            )
+        elif runtime_only_blocking_unresolved_bucket_count > 0:
+            runtime_only_blocking_narrowing_summary = (
+                "some runtime-only seam blockers outside the carried drift still need more narrowed-target review, while others still lack narrowed-candidate coverage in this report"
+            )
+        else:
+            runtime_only_blocking_narrowing_summary = (
+                "runtime-only seam blockers outside the carried drift still lack narrowed-candidate coverage in this report"
+            )
+        runtime_only_blocking_next_action_lines = list(
+            dict.fromkeys(
+                runtime_only_blocking_missing_candidate_bucket_next_actions
+                + runtime_only_blocking_unresolved_bucket_next_actions
+            )
+        )
+        runtime_only_blocking_next_action = (
+            render_surface_list(runtime_only_blocking_next_action_lines)
+            if runtime_only_blocking_next_action_lines
+            else "refresh or complete narrowed-candidate coverage for the runtime-only seam blockers before narrowing this family"
+        )
+    elif runtime_only_blocking_ready_bucket_count == 0:
+        runtime_only_blocking_narrowing_status = "runtime_only_blockers_unresolved"
+        runtime_only_blocking_narrowing_summary = (
+            "every runtime-only seam blocker outside the carried drift still needs more narrowed-target review"
+        )
+        runtime_only_blocking_next_action = (
+            render_surface_list(runtime_only_blocking_unresolved_bucket_next_actions)
+            if runtime_only_blocking_unresolved_bucket_next_actions
+            else "resolve the runtime-only seam blockers directly before narrowing this family"
+        )
+    else:
+        runtime_only_blocking_narrowing_status = "runtime_only_blockers_mixed_readiness"
+        runtime_only_blocking_narrowing_summary = (
+            "some runtime-only seam blockers outside the carried drift already have narrowed-target representatives, while others still need more review"
+        )
+        runtime_only_blocking_next_action = (
+            render_surface_list(runtime_only_blocking_unresolved_bucket_next_actions)
+            if runtime_only_blocking_unresolved_bucket_next_actions
+            else "finish the unresolved runtime-only seam blockers before treating the runtime-only lane as fully narrowed"
+        )
+
+    runtime_blocking_changed_bucket_count = len(runtime_blocking_changed_bucket_keys)
+    freeze_only_changed_bucket_count = len(freeze_only_changed_bucket_keys)
+    changed_bucket_count = len(changed_bucket_keys)
+    if not changed_bucket_keys and not blocking_bucket_keys:
+        changed_runtime_overlap_status = "no_changed_or_runtime_blocking_buckets"
+        changed_runtime_overlap_summary = (
+            "the carried contract does not drift and the checked family does not currently report runtime-blocking seam buckets"
+        )
+    elif not changed_bucket_keys:
+        changed_runtime_overlap_status = "runtime_only"
+        changed_runtime_overlap_summary = (
+            "the carried contract does not drift, and every remaining blocker belongs only to runtime retarget review"
+        )
+    elif not blocking_bucket_keys:
+        changed_runtime_overlap_status = "freeze_only"
+        changed_runtime_overlap_summary = (
+            "the carried contract drifts, but none of that drift is currently blocking runtime retarget"
+        )
+    elif runtime_blocking_changed_bucket_count == 0:
+        changed_runtime_overlap_status = "disjoint"
+        changed_runtime_overlap_summary = (
+            "the carried contract drift is fully separate from the seam buckets still blocking runtime retarget"
+        )
+    elif (
+        runtime_blocking_changed_bucket_count == changed_bucket_count
+        and runtime_only_blocking_bucket_count == 0
+    ):
+        changed_runtime_overlap_status = "identical"
+        changed_runtime_overlap_summary = (
+            "every carried drift bucket is still one of the seam buckets blocking runtime retarget"
+        )
+    else:
+        changed_runtime_overlap_status = "partial_overlap"
+        changed_runtime_overlap_summary = (
+            "some carried drift buckets still block runtime retarget, while others belong only to freeze review or only to runtime review"
+        )
+
+    decision["blocking_bucket_keys"] = blocking_bucket_keys
+    if blocking_bucket_keys:
+        decision["blocking_bucket_labels"] = [
+            compatibility_target_bucket_label(bucket_key) for bucket_key in blocking_bucket_keys
+        ]
+    decision["runtime_blocking_changed_bucket_keys"] = runtime_blocking_changed_bucket_keys
+    decision["runtime_blocking_changed_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_blocking_changed_bucket_keys
+    ]
+    decision["runtime_blocking_changed_bucket_review_lines"] = (
+        runtime_blocking_changed_bucket_review_lines
+    )
+    decision["freeze_only_changed_bucket_keys"] = freeze_only_changed_bucket_keys
+    decision["freeze_only_changed_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in freeze_only_changed_bucket_keys
+    ]
+    decision["runtime_only_blocking_bucket_keys"] = runtime_only_blocking_bucket_keys
+    decision["runtime_only_blocking_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_only_blocking_bucket_keys
+    ]
+    decision["runtime_only_blocking_bucket_review_lines"] = (
+        runtime_only_blocking_bucket_review_lines
+    )
+    decision["runtime_only_blocking_ready_bucket_keys"] = ready_bucket_keys
+    decision["runtime_only_blocking_ready_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in ready_bucket_keys
+    ]
+    decision["runtime_only_blocking_ready_bucket_review_lines"] = (
+        runtime_only_blocking_ready_bucket_review_lines
+    )
+    decision["runtime_only_blocking_ready_bucket_next_actions"] = (
+        runtime_only_blocking_ready_bucket_next_actions
+    )
+    decision["runtime_only_blocking_unresolved_bucket_keys"] = unresolved_bucket_keys
+    decision["runtime_only_blocking_unresolved_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in unresolved_bucket_keys
+    ]
+    decision["runtime_only_blocking_unresolved_bucket_review_lines"] = (
+        runtime_only_blocking_unresolved_bucket_review_lines
+    )
+    decision["runtime_only_blocking_unresolved_bucket_next_actions"] = (
+        runtime_only_blocking_unresolved_bucket_next_actions
+    )
+    decision["runtime_only_blocking_missing_candidate_bucket_keys"] = (
+        missing_candidate_bucket_keys if candidate_evidence_present else []
+    )
+    decision["runtime_only_blocking_missing_candidate_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in (missing_candidate_bucket_keys if candidate_evidence_present else [])
+    ]
+    decision["runtime_only_blocking_missing_candidate_bucket_review_lines"] = (
+        runtime_only_blocking_missing_candidate_bucket_review_lines
+        if candidate_evidence_present
+        else []
+    )
+    decision["runtime_only_blocking_missing_candidate_bucket_next_actions"] = (
+        runtime_only_blocking_missing_candidate_bucket_next_actions
+        if candidate_evidence_present
+        else []
+    )
+    decision["runtime_only_blocking_bucket_coverage_lines"] = (
+        runtime_only_blocking_bucket_coverage_lines if candidate_evidence_present else []
+    )
+    decision["runtime_only_blocking_bucket_count"] = runtime_only_blocking_bucket_count
+    decision["runtime_only_blocking_ready_bucket_count"] = (
+        runtime_only_blocking_ready_bucket_count
+    )
+    decision["runtime_only_blocking_unresolved_bucket_count"] = (
+        runtime_only_blocking_unresolved_bucket_count
+    )
+    decision["runtime_only_blocking_missing_candidate_bucket_count"] = (
+        runtime_only_blocking_missing_candidate_bucket_count if candidate_evidence_present else 0
+    )
+    decision["runtime_only_blocking_candidate_coverage_status"] = (
+        runtime_only_blocking_candidate_coverage_status
+    )
+    decision["runtime_only_blocking_candidate_coverage_summary"] = (
+        runtime_only_blocking_candidate_coverage_summary
+    )
+    decision["runtime_only_blocking_narrowing_status"] = runtime_only_blocking_narrowing_status
+    decision["runtime_only_blocking_narrowing_summary"] = (
+        runtime_only_blocking_narrowing_summary
+    )
+    decision["runtime_only_blocking_next_action"] = runtime_only_blocking_next_action
+    decision["changed_bucket_keys"] = changed_bucket_keys
+    decision["changed_bucket_count"] = changed_bucket_count
+    decision["runtime_blocking_changed_bucket_count"] = (
+        runtime_blocking_changed_bucket_count
+    )
+    decision["freeze_only_changed_bucket_count"] = freeze_only_changed_bucket_count
+    decision["changed_runtime_overlap_status"] = changed_runtime_overlap_status
+    decision["changed_runtime_overlap_summary"] = changed_runtime_overlap_summary
+    return decision
 
 
 def summarize_branch_selector_compatibility_target_contract_key(
@@ -5278,13 +5823,11 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
             bucket_keys=runtime_only_blocking_unresolved_bucket_keys,
         )
     )
-    runtime_only_blocking_missing_candidate_bucket_next_actions = [
-        (
-            f"{bucket_key}={compatibility_target_bucket_label(bucket_key)}: "
-            "refresh narrowed-candidate status on the next family report"
+    runtime_only_blocking_missing_candidate_bucket_next_actions = (
+        render_runtime_only_missing_candidate_bucket_next_actions(
+            runtime_only_blocking_missing_candidate_bucket_keys
         )
-        for bucket_key in runtime_only_blocking_missing_candidate_bucket_keys
-    ]
+    )
     changed_bucket_count = len(changed_bucket_keys)
     runtime_blocking_changed_bucket_count = len(runtime_blocking_changed_bucket_keys)
     freeze_only_changed_bucket_count = len(freeze_only_changed_bucket_keys)
@@ -15912,7 +16455,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if compatibility_target_freeze_gate.get("next_action"):
             lines.append(f"- next action: {compatibility_target_freeze_gate.get('next_action')}")
 
-    freeze_vs_runtime_decision = summary.get("freeze_vs_runtime_decision") or {}
+    freeze_vs_runtime_decision = resolve_freeze_vs_runtime_decision_render_fields(
+        summary.get("freeze_vs_runtime_decision") or {}
+    )
     if freeze_vs_runtime_decision:
         lines.append("freeze-vs-runtime decision:")
         lines.append(f"- status: {freeze_vs_runtime_decision.get('status', '<none>')}")
