@@ -11981,6 +11981,70 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reuses_stored_runtime_only_review_lines_when_top_level_blockers_are_key_array_only(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stored runtime-only review lines should survive key-array-only reports when line-backed blocker evidence is absent",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_review_lines": [
+                        "replay_order=replay order (stored runtime-only replay blocker)",
+                        "query_two=query-#2 (stored runtime-only query-two blocker)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["query_two"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (stored query-two narrowed representative)",
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["replay_order"],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "replay_order=replay order -> beta.md, epsilon.md, zeta.md [needs_deeper_review; 2 bundles] (stored replay-order narrowed candidate)",
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order -> beta.md, epsilon.md, zeta.md [needs_deeper_review; 2 bundles] (stored replay-order narrowed candidate)",
+                        "query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (stored query-two narrowed representative)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "query_two=query-#2: carry the dominant query-#2 branch forward",
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "replay_order=replay order: review the remaining replay-order branch split before narrowing it",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker review lines: replay_order=replay order (stored runtime-only replay blocker) and query_two=query-#2 (stored runtime-only query-two blocker)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket review lines: query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (stored query-two narrowed representative)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket review lines: replay_order=replay order -> beta.md, epsilon.md, zeta.md [needs_deeper_review; 2 bundles] (stored replay-order narrowed candidate)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: complete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker narrowing status: runtime_only_blockers_mixed_readiness",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: replay_order=replay order: review the remaining replay-order branch split before narrowing it",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_review_lines_when_overlap_empties_runtime_only_side_without_coverage_lines(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
