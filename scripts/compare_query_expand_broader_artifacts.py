@@ -4450,6 +4450,40 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     current_contract_key = compatibility_target_narrowing.get("contract_key")
     previous_contract_key = compatibility_target_contract_continuity.get("previous_contract_key")
     continuity_reason = str(compatibility_target_contract_continuity.get("status_reason") or "<none>")
+    context_sensitive_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (compatibility_target_contract_continuity.get("context_sensitive_bucket_keys") or [])
+        if bucket_key is not None
+    ]
+    current_context_metadata_complete = bool(
+        compatibility_target_contract_continuity.get("current_context_metadata_complete")
+    )
+    previous_context_metadata_complete = bool(
+        compatibility_target_contract_continuity.get("previous_context_metadata_complete")
+    )
+    current_missing_context_metadata_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_contract_continuity.get("current_missing_context_metadata_bucket_keys")
+            or []
+        )
+        if bucket_key is not None
+    ]
+    previous_missing_context_metadata_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_contract_continuity.get("previous_missing_context_metadata_bucket_keys")
+            or []
+        )
+        if bucket_key is not None
+    ]
+    missing_context_metadata_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_contract_continuity.get("missing_context_metadata_bucket_keys") or []
+        )
+        if bucket_key is not None
+    ]
     changed_bucket_details = [
         detail
         for detail in (compatibility_target_contract_continuity.get("changed_bucket_details") or [])
@@ -4677,6 +4711,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "contract_status": contract_status,
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
+        "context_sensitive_bucket_keys": context_sensitive_bucket_keys,
+        "current_context_metadata_complete": current_context_metadata_complete,
+        "previous_context_metadata_complete": previous_context_metadata_complete,
+        "current_missing_context_metadata_bucket_keys": current_missing_context_metadata_bucket_keys,
+        "previous_missing_context_metadata_bucket_keys": previous_missing_context_metadata_bucket_keys,
+        "missing_context_metadata_bucket_keys": missing_context_metadata_bucket_keys,
         "contract_change_signal": contract_change_signal,
         "change_classification_source": change_classification_source,
         "change_classification_detail_complete": change_classification_detail_complete,
@@ -4735,6 +4775,38 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     freeze_gate_status = str(compatibility_target_freeze_gate.get("status") or "<none>")
     continuity_status = str(compatibility_target_freeze_gate.get("continuity_status") or "<none>")
     continuity_reason = str(compatibility_target_freeze_gate.get("continuity_reason") or "<none>")
+    context_sensitive_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (compatibility_target_freeze_gate.get("context_sensitive_bucket_keys") or [])
+        if bucket_key is not None
+    ]
+    current_context_metadata_complete = bool(
+        compatibility_target_freeze_gate.get("current_context_metadata_complete")
+    )
+    previous_context_metadata_complete = bool(
+        compatibility_target_freeze_gate.get("previous_context_metadata_complete")
+    )
+    current_missing_context_metadata_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_freeze_gate.get("current_missing_context_metadata_bucket_keys") or []
+        )
+        if bucket_key is not None
+    ]
+    previous_missing_context_metadata_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_freeze_gate.get("previous_missing_context_metadata_bucket_keys") or []
+        )
+        if bucket_key is not None
+    ]
+    missing_context_metadata_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_freeze_gate.get("missing_context_metadata_bucket_keys") or []
+        )
+        if bucket_key is not None
+    ]
     current_state_map_available = bool(
         compatibility_target_freeze_gate.get("current_state_map_available")
     )
@@ -4885,6 +4957,12 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "freeze_gate_status": freeze_gate_status,
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
+        "context_sensitive_bucket_keys": context_sensitive_bucket_keys,
+        "current_context_metadata_complete": current_context_metadata_complete,
+        "previous_context_metadata_complete": previous_context_metadata_complete,
+        "current_missing_context_metadata_bucket_keys": current_missing_context_metadata_bucket_keys,
+        "previous_missing_context_metadata_bucket_keys": previous_missing_context_metadata_bucket_keys,
+        "missing_context_metadata_bucket_keys": missing_context_metadata_bucket_keys,
         "current_state_map_available": current_state_map_available,
         "previous_state_map_available": previous_state_map_available,
         "current_state_map_source": current_state_map_source,
@@ -14865,6 +14943,45 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- continuity reason: {compatibility_target_freeze_gate.get('continuity_reason')}"
             )
+        freeze_gate_context_sensitive_bucket_keys = (
+            compatibility_target_freeze_gate.get("context_sensitive_bucket_keys") or []
+        )
+        if freeze_gate_context_sensitive_bucket_keys:
+            lines.append(
+                "- context-sensitive buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in freeze_gate_context_sensitive_bucket_keys)}"
+            )
+            lines.append(
+                "- branch-context completeness: "
+                f"previous={'yes' if compatibility_target_freeze_gate.get('previous_context_metadata_complete') else 'no'}, "
+                f"current={'yes' if compatibility_target_freeze_gate.get('current_context_metadata_complete') else 'no'}"
+            )
+        freeze_gate_previous_missing_context_metadata_bucket_keys = (
+            compatibility_target_freeze_gate.get("previous_missing_context_metadata_bucket_keys")
+            or []
+        )
+        if freeze_gate_previous_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- previous missing context buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in freeze_gate_previous_missing_context_metadata_bucket_keys)}"
+            )
+        freeze_gate_current_missing_context_metadata_bucket_keys = (
+            compatibility_target_freeze_gate.get("current_missing_context_metadata_bucket_keys")
+            or []
+        )
+        if freeze_gate_current_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- current missing context buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in freeze_gate_current_missing_context_metadata_bucket_keys)}"
+            )
+        freeze_gate_missing_context_metadata_bucket_keys = (
+            compatibility_target_freeze_gate.get("missing_context_metadata_bucket_keys") or []
+        )
+        if freeze_gate_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- missing context metadata buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in freeze_gate_missing_context_metadata_bucket_keys)}"
+            )
         freeze_gate_changed_bucket_details = [
             detail
             for detail in (compatibility_target_freeze_gate.get("changed_bucket_details") or [])
@@ -15186,6 +15303,45 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         continuity_reason = str(freeze_vs_runtime_decision.get("continuity_reason") or "<none>")
         if continuity_reason != "<none>":
             lines.append(f"- continuity reason: {continuity_reason}")
+        decision_context_sensitive_bucket_keys = (
+            freeze_vs_runtime_decision.get("context_sensitive_bucket_keys") or []
+        )
+        if decision_context_sensitive_bucket_keys:
+            lines.append(
+                "- context-sensitive buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in decision_context_sensitive_bucket_keys)}"
+            )
+            lines.append(
+                "- branch-context completeness: "
+                f"previous={'yes' if freeze_vs_runtime_decision.get('previous_context_metadata_complete') else 'no'}, "
+                f"current={'yes' if freeze_vs_runtime_decision.get('current_context_metadata_complete') else 'no'}"
+            )
+        decision_previous_missing_context_metadata_bucket_keys = (
+            freeze_vs_runtime_decision.get("previous_missing_context_metadata_bucket_keys")
+            or []
+        )
+        if decision_previous_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- previous missing context buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in decision_previous_missing_context_metadata_bucket_keys)}"
+            )
+        decision_current_missing_context_metadata_bucket_keys = (
+            freeze_vs_runtime_decision.get("current_missing_context_metadata_bucket_keys")
+            or []
+        )
+        if decision_current_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- current missing context buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in decision_current_missing_context_metadata_bucket_keys)}"
+            )
+        decision_missing_context_metadata_bucket_keys = (
+            freeze_vs_runtime_decision.get("missing_context_metadata_bucket_keys") or []
+        )
+        if decision_missing_context_metadata_bucket_keys:
+            lines.append(
+                "- missing context metadata buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in decision_missing_context_metadata_bucket_keys)}"
+            )
         current_state_map_source = str(
             freeze_vs_runtime_decision.get("current_state_map_source") or "<none>"
         )

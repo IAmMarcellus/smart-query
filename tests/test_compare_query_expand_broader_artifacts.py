@@ -9110,6 +9110,36 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_reason"], "missing_prior_narrowing")
         self.assertIn("freeze-ready is not enough by itself", freeze_gate["summary"])
 
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_carries_context_metadata_review_inputs(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift=query-count: 3 | request-tail: expand: importance",
+            },
+            {
+                "status": "no_prior_contract",
+                "status_reason": "missing_context_metadata",
+                "exact_match": False,
+                "context_sensitive_bucket_keys": ["later_query_drift"],
+                "previous_context_metadata_complete": False,
+                "current_context_metadata_complete": True,
+                "previous_missing_context_metadata_bucket_keys": ["later_query_drift"],
+                "current_missing_context_metadata_bucket_keys": [],
+                "missing_context_metadata_bucket_keys": ["later_query_drift"],
+            },
+        )
+
+        self.assertEqual(freeze_gate["context_sensitive_bucket_keys"], ["later_query_drift"])
+        self.assertFalse(freeze_gate["previous_context_metadata_complete"])
+        self.assertTrue(freeze_gate["current_context_metadata_complete"])
+        self.assertEqual(
+            freeze_gate["previous_missing_context_metadata_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(freeze_gate["current_missing_context_metadata_bucket_keys"], [])
+        self.assertEqual(freeze_gate["missing_context_metadata_bucket_keys"], ["later_query_drift"])
+
     def test_summarize_branch_selector_compatibility_target_freeze_gate_allows_exact_carry_forward(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
             {
@@ -9251,6 +9281,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["change_classification_source"], "details")
         self.assertTrue(decision["change_classification_detail_complete"])
         self.assertIn("after_reset_order=after-reset order", decision["focus_change_review_summary"])
+
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+            },
+            {
+                "status": "blocked_on_continuity",
+                "allow_freeze": False,
+                "continuity_status": "no_prior_contract",
+                "continuity_reason": "missing_context_metadata",
+                "context_sensitive_bucket_keys": ["later_query_drift"],
+                "previous_context_metadata_complete": False,
+                "current_context_metadata_complete": True,
+                "previous_missing_context_metadata_bucket_keys": ["later_query_drift"],
+                "current_missing_context_metadata_bucket_keys": [],
+                "missing_context_metadata_bucket_keys": ["later_query_drift"],
+            },
+        )
+
+        self.assertEqual(decision["context_sensitive_bucket_keys"], ["later_query_drift"])
+        self.assertFalse(decision["previous_context_metadata_complete"])
+        self.assertTrue(decision["current_context_metadata_complete"])
+        self.assertEqual(
+            decision["previous_missing_context_metadata_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(decision["current_missing_context_metadata_bucket_keys"], [])
+        self.assertEqual(decision["missing_context_metadata_bucket_keys"], ["later_query_drift"])
 
     def test_render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines_preserves_seam_order(self) -> None:
         rendered = MODULE.render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
@@ -10424,6 +10488,31 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- continuity status: no_prior_contract", rendered)
         self.assertIn("- continuity reason: <none>", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_context_completeness_by_side(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_freeze_gate": {
+                    "status": "blocked_on_continuity",
+                    "allow_freeze": False,
+                    "summary": "freeze-ready still needs exact branch context",
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "no_prior_contract",
+                    "continuity_reason": "missing_context_metadata",
+                    "context_sensitive_bucket_keys": ["later_query_drift"],
+                    "previous_context_metadata_complete": False,
+                    "current_context_metadata_complete": True,
+                    "previous_missing_context_metadata_bucket_keys": ["later_query_drift"],
+                    "current_missing_context_metadata_bucket_keys": [],
+                    "missing_context_metadata_bucket_keys": ["later_query_drift"],
+                }
+            }
+        )
+
+        self.assertIn("- context-sensitive buckets: later_query_drift", rendered)
+        self.assertIn("- branch-context completeness: previous=no, current=yes", rendered)
+        self.assertIn("- previous missing context buckets: later_query_drift", rendered)
+        self.assertIn("- missing context metadata buckets: later_query_drift", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_contract_change_signal(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -10634,6 +10723,34 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- review posture: treat the narrowed target as a fresh contract before freezing it",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_context_completeness_by_side(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "freeze-ready still needs exact branch context while runtime retarget stays blocked",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_continuity",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "no_prior_contract",
+                    "continuity_reason": "missing_context_metadata",
+                    "context_sensitive_bucket_keys": ["later_query_drift"],
+                    "previous_context_metadata_complete": False,
+                    "current_context_metadata_complete": True,
+                    "previous_missing_context_metadata_bucket_keys": ["later_query_drift"],
+                    "current_missing_context_metadata_bucket_keys": [],
+                    "missing_context_metadata_bucket_keys": ["later_query_drift"],
+                }
+            }
+        )
+
+        self.assertIn("- context-sensitive buckets: later_query_drift", rendered)
+        self.assertIn("- branch-context completeness: previous=no, current=yes", rendered)
+        self.assertIn("- previous missing context buckets: later_query_drift", rendered)
+        self.assertIn("- missing context metadata buckets: later_query_drift", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_decision_stored_change_classification_source(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
