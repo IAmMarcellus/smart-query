@@ -9179,6 +9179,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "representative_state_changed_bucket_keys": [],
                 "changed_field_counts": {"bundle_count": 1},
                 "changed_field_profile": "bundle_count_only",
+                "change_classification_source": "details",
+                "change_classification_detail_complete": True,
                 "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
             },
         )
@@ -9193,6 +9195,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
         self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
         self.assertEqual(decision["changed_field_profile"], "bundle_count_only")
+        self.assertEqual(decision["change_classification_source"], "details")
+        self.assertTrue(decision["change_classification_detail_complete"])
         self.assertIn("after_reset_order=after-reset order", decision["focus_change_review_summary"])
 
     def test_render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines_preserves_seam_order(self) -> None:
@@ -10490,6 +10494,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "representative_state_changed_bucket_keys": [],
                     "changed_field_counts": {"bundle_count": 1},
                     "changed_field_profile": "bundle_count_only",
+                    "change_classification_source": "details",
+                    "change_classification_detail_complete": True,
                     "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
                     "review_as_fresh_contract": True,
                     "next_action": "review the changed bucket contract as a fresh narrowed target before freezing it",
@@ -10509,11 +10515,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- changed field counts: bundle count=1", rendered)
         self.assertIn("- changed field profile: bundle_count_only", rendered)
         self.assertIn(
+            "- change classification source: details (detail-complete=yes)",
+            rendered,
+        )
+        self.assertIn(
             "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
             rendered,
         )
         self.assertIn(
             "- review posture: treat the narrowed target as a fresh contract before freezing it",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_decision_stored_change_classification_source(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and sibling branch fanout still blocks runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "contract_changed",
+                    "continuity_reason": "bucket_contract_drift",
+                    "contract_change_signal": "metadata_only",
+                    "changed_bucket_keys": ["later_query_drift"],
+                    "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                    "representative_state_changed_bucket_keys": [],
+                    "change_classification_source": "stored_fields",
+                    "change_classification_detail_complete": False,
+                }
+            }
+        )
+
+        self.assertIn(
+            "- change classification source: stored_fields (detail-complete=no)",
             rendered,
         )
 

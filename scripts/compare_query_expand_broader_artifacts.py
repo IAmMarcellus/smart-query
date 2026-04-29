@@ -4756,6 +4756,12 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     changed_field_profile = str(
         compatibility_target_freeze_gate.get("changed_field_profile") or "<none>"
     )
+    change_classification_source = str(
+        compatibility_target_freeze_gate.get("change_classification_source") or "<none>"
+    )
+    change_classification_detail_complete = bool(
+        compatibility_target_freeze_gate.get("change_classification_detail_complete")
+    )
     focus_change_review_summary = str(
         compatibility_target_freeze_gate.get("focus_change_review_summary") or ""
     )
@@ -4837,6 +4843,8 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "changed_field_counts": changed_field_counts,
         "changed_field_profile": changed_field_profile,
+        "change_classification_source": change_classification_source,
+        "change_classification_detail_complete": change_classification_detail_complete,
         "focus_change_review_summary": focus_change_review_summary,
     }
 
@@ -15145,6 +15153,18 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if changed_field_profile != "<none>":
             lines.append(f"- changed field profile: {changed_field_profile}")
+        change_classification_source = str(
+            freeze_vs_runtime_decision.get("change_classification_source") or "<none>"
+        )
+        change_classification_detail_complete = bool(
+            freeze_vs_runtime_decision.get("change_classification_detail_complete")
+        )
+        if change_classification_source != "<none>" or changed_bucket_keys:
+            lines.append(
+                "- change classification source: "
+                f"{change_classification_source} "
+                f"(detail-complete={'yes' if change_classification_detail_complete else 'no'})"
+            )
         focus_change_review_summary = str(
             freeze_vs_runtime_decision.get("focus_change_review_summary") or ""
         )
