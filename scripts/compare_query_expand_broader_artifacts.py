@@ -3439,14 +3439,23 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     blocking_bucket_line_map = summarize_bucket_key_prefixed_surface_line_map(
         blocking_bucket_review_lines
     )
+    exact_changed_bucket_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        exact_changed_bucket_lines
+    )
     line_backed_overlap_inputs_present = bool(
         blocking_bucket_review_lines or exact_changed_bucket_lines
     )
-    derived_runtime_blocking_changed_bucket_review_lines = [
-        blocking_bucket_line_map[bucket_key]
-        for bucket_key in runtime_blocking_changed_bucket_keys
-        if bucket_key in blocking_bucket_line_map
-    ]
+    derived_runtime_blocking_changed_bucket_review_lines: list[str] = []
+    for bucket_key in runtime_blocking_changed_bucket_keys:
+        if bucket_key in blocking_bucket_line_map:
+            derived_runtime_blocking_changed_bucket_review_lines.append(
+                blocking_bucket_line_map[bucket_key]
+            )
+            continue
+        if bucket_key in exact_changed_bucket_line_map:
+            derived_runtime_blocking_changed_bucket_review_lines.append(
+                exact_changed_bucket_line_map[bucket_key]
+            )
     if line_backed_overlap_inputs_present:
         runtime_blocking_changed_bucket_review_lines = (
             derived_runtime_blocking_changed_bucket_review_lines
@@ -3646,23 +3655,26 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     ready_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
         stored_runtime_only_blocking_ready_bucket_next_actions
     )
-    runtime_only_blocking_unresolved_bucket_next_actions = (
-        [
-            unresolved_next_action_line_map[bucket_key]
-            for bucket_key in unresolved_bucket_keys
-            if bucket_key in unresolved_next_action_line_map
-        ]
-        if candidate_line_records
-        else stored_runtime_only_blocking_unresolved_bucket_next_actions
+    def filter_bucket_next_action_lines(
+        bucket_keys: list[str],
+        line_map: dict[str, str],
+        stored_lines: list[str],
+    ) -> list[str]:
+        if not bucket_keys:
+            return []
+        if line_map:
+            return [line_map[bucket_key] for bucket_key in bucket_keys if bucket_key in line_map]
+        return stored_lines
+
+    runtime_only_blocking_unresolved_bucket_next_actions = filter_bucket_next_action_lines(
+        unresolved_bucket_keys,
+        unresolved_next_action_line_map,
+        stored_runtime_only_blocking_unresolved_bucket_next_actions,
     )
-    runtime_only_blocking_ready_bucket_next_actions = (
-        [
-            ready_next_action_line_map[bucket_key]
-            for bucket_key in ready_bucket_keys
-            if bucket_key in ready_next_action_line_map
-        ]
-        if candidate_line_records
-        else stored_runtime_only_blocking_ready_bucket_next_actions
+    runtime_only_blocking_ready_bucket_next_actions = filter_bucket_next_action_lines(
+        ready_bucket_keys,
+        ready_next_action_line_map,
+        stored_runtime_only_blocking_ready_bucket_next_actions,
     )
 
     runtime_only_blocking_bucket_count = len(runtime_only_blocking_bucket_keys)
@@ -3821,10 +3833,9 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         )
 
     decision["blocking_bucket_keys"] = blocking_bucket_keys
-    if blocking_bucket_keys:
-        decision["blocking_bucket_labels"] = [
-            compatibility_target_bucket_label(bucket_key) for bucket_key in blocking_bucket_keys
-        ]
+    decision["blocking_bucket_labels"] = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in blocking_bucket_keys
+    ]
     decision["runtime_blocking_changed_bucket_keys"] = runtime_blocking_changed_bucket_keys
     decision["runtime_blocking_changed_bucket_labels"] = [
         compatibility_target_bucket_label(bucket_key)

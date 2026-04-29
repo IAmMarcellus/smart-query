@@ -11767,6 +11767,39 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_falls_back_to_exact_changed_lines_for_shared_review_when_blocker_lines_are_missing(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "shared overlap should still stay visible when only the drift side carries the live line-backed review text",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order"],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (live drift review line should backfill the shared side)"
+                    ],
+                    "runtime_blocking_changed_bucket_review_lines": [
+                        "default_order=stale shared review line should disappear when the exact drift line is available"
+                    ],
+                }
+            }
+        )
+
+        self.assertIn("- changed/runtime relation: identical", rendered)
+        self.assertIn(
+            "- shared changed/runtime review lines: default_order=default order (live drift review line should backfill the shared side)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale shared review line should disappear when the exact drift line is available",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_review_lines_when_line_backed_side_is_empty(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -11888,6 +11921,63 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- runtime-only missing-candidate next actions: replay_order=replay order: refresh narrowed-candidate status on the next family report",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_next_actions_when_overlap_empties_runtime_only_side_without_coverage_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "overlap-derived empty runtime-only side should also clear stale key-array-only next actions",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order"],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order (live blocker review line)",
+                    ],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (live drift review line)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "default_order=default order: stale ready action should disappear when the overlap empties the runtime-only side"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "default_order=default order: stale unresolved action should disappear when the overlap empties the runtime-only side"
+                    ],
+                }
+            }
+        )
+
+        self.assertIn("- changed/runtime relation: identical", rendered)
+        self.assertIn(
+            "- runtime-only blocker narrowing status: no_runtime_only_blockers",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: no separate runtime-only narrowing move is needed outside the carried contract drift",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale ready action should disappear when the overlap empties the runtime-only side",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale unresolved action should disappear when the overlap empties the runtime-only side",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket next actions:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only unresolved bucket next actions:",
             rendered,
         )
 
@@ -12041,6 +12131,28 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- freeze-only changed bucket keys: later_query_drift",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_blocking_labels_when_blocking_side_is_empty(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stale blocking labels should not survive once the blocking side is empty",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": [],
+                    "blocking_bucket_labels": ["default order"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                }
+            }
+        )
+
+        self.assertNotIn("- runtime blocking buckets:", rendered)
+        self.assertNotIn("default order", rendered)
+        self.assertIn("- changed buckets: after_reset_order", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_context_completeness_by_side(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
