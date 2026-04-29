@@ -4717,8 +4717,47 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     contract_status = str(compatibility_target_narrowing.get("contract_status") or "<none>")
     runtime_retarget_status = str(runtime_retarget_gate.get("status") or "<none>")
     freeze_gate_status = str(compatibility_target_freeze_gate.get("status") or "<none>")
+    continuity_status = str(compatibility_target_freeze_gate.get("continuity_status") or "<none>")
+    continuity_reason = str(compatibility_target_freeze_gate.get("continuity_reason") or "<none>")
+    contract_change_signal = str(
+        compatibility_target_freeze_gate.get("contract_change_signal") or "<none>"
+    )
     review_as_fresh_contract = bool(
         compatibility_target_freeze_gate.get("review_as_fresh_contract")
+    )
+    blocking_bucket_labels = [
+        str(label)
+        for label in (runtime_retarget_gate.get("blocking_bucket_labels") or [])
+        if label is not None
+    ]
+    changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (compatibility_target_freeze_gate.get("changed_bucket_keys") or [])
+        if bucket_key is not None
+    ]
+    metadata_only_changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_freeze_gate.get("metadata_only_changed_bucket_keys") or []
+        )
+        if bucket_key is not None
+    ]
+    representative_state_changed_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (
+            compatibility_target_freeze_gate.get("representative_state_changed_bucket_keys")
+            or []
+        )
+        if bucket_key is not None
+    ]
+    changed_field_counts = dict(
+        compatibility_target_freeze_gate.get("changed_field_counts") or {}
+    )
+    changed_field_profile = str(
+        compatibility_target_freeze_gate.get("changed_field_profile") or "<none>"
+    )
+    focus_change_review_summary = str(
+        compatibility_target_freeze_gate.get("focus_change_review_summary") or ""
     )
 
     if allow_runtime_retarget:
@@ -4788,7 +4827,17 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "contract_status": contract_status,
         "runtime_retarget_status": runtime_retarget_status,
         "freeze_gate_status": freeze_gate_status,
+        "continuity_status": continuity_status,
+        "continuity_reason": continuity_reason,
+        "contract_change_signal": contract_change_signal,
         "review_as_fresh_contract": review_as_fresh_contract,
+        "blocking_bucket_labels": blocking_bucket_labels,
+        "changed_bucket_keys": changed_bucket_keys,
+        "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
+        "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
+        "changed_field_counts": changed_field_counts,
+        "changed_field_profile": changed_field_profile,
+        "focus_change_review_summary": focus_change_review_summary,
     }
 
 
@@ -15047,6 +15096,61 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if freeze_vs_runtime_decision.get("contract_status"):
             lines.append(
                 f"- contract status: {freeze_vs_runtime_decision.get('contract_status')}"
+            )
+        blocking_bucket_labels = freeze_vs_runtime_decision.get("blocking_bucket_labels") or []
+        if blocking_bucket_labels:
+            lines.append(
+                f"- runtime blocking buckets: {', '.join(str(label) for label in blocking_bucket_labels)}"
+            )
+        continuity_status = str(freeze_vs_runtime_decision.get("continuity_status") or "<none>")
+        if continuity_status != "<none>":
+            lines.append(f"- continuity status: {continuity_status}")
+        continuity_reason = str(freeze_vs_runtime_decision.get("continuity_reason") or "<none>")
+        if continuity_reason != "<none>":
+            lines.append(f"- continuity reason: {continuity_reason}")
+        contract_change_signal = str(
+            freeze_vs_runtime_decision.get("contract_change_signal") or "<none>"
+        )
+        if contract_change_signal != "<none>":
+            lines.append(f"- contract change signal: {contract_change_signal}")
+        changed_bucket_keys = freeze_vs_runtime_decision.get("changed_bucket_keys") or []
+        if changed_bucket_keys:
+            lines.append(
+                f"- changed buckets: {', '.join(str(bucket_key) for bucket_key in changed_bucket_keys)}"
+            )
+        metadata_only_changed_bucket_keys = (
+            freeze_vs_runtime_decision.get("metadata_only_changed_bucket_keys") or []
+        )
+        if metadata_only_changed_bucket_keys:
+            lines.append(
+                "- metadata-only changed buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in metadata_only_changed_bucket_keys)}"
+            )
+        representative_state_changed_bucket_keys = (
+            freeze_vs_runtime_decision.get("representative_state_changed_bucket_keys") or []
+        )
+        if representative_state_changed_bucket_keys:
+            lines.append(
+                "- representative-state changed buckets: "
+                f"{', '.join(str(bucket_key) for bucket_key in representative_state_changed_bucket_keys)}"
+            )
+        changed_field_counts = freeze_vs_runtime_decision.get("changed_field_counts") or {}
+        if changed_field_counts:
+            lines.append(
+                "- changed field counts: "
+                f"{render_branch_selector_compatibility_target_contract_changed_field_counts(changed_field_counts)}"
+            )
+        changed_field_profile = str(
+            freeze_vs_runtime_decision.get("changed_field_profile") or "<none>"
+        )
+        if changed_field_profile != "<none>":
+            lines.append(f"- changed field profile: {changed_field_profile}")
+        focus_change_review_summary = str(
+            freeze_vs_runtime_decision.get("focus_change_review_summary") or ""
+        )
+        if focus_change_review_summary:
+            lines.append(
+                f"- focus change review summary: {focus_change_review_summary}"
             )
         if freeze_vs_runtime_decision.get("review_as_fresh_contract"):
             lines.append(

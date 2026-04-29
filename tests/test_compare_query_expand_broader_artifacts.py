@@ -9156,6 +9156,45 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("can be frozen if needed", decision["summary"])
         self.assertIn("still blocks any smart-query runtime retarget", decision["summary"])
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_runtime_and_freeze_review_inputs(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_labels": ["default order", "query-#2"],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "continuity_status": "contract_changed",
+                "continuity_reason": "bucket_contract_drift",
+                "contract_change_signal": "metadata_only",
+                "review_as_fresh_contract": True,
+                "changed_bucket_keys": ["after_reset_order"],
+                "metadata_only_changed_bucket_keys": ["after_reset_order"],
+                "representative_state_changed_bucket_keys": [],
+                "changed_field_counts": {"bundle_count": 1},
+                "changed_field_profile": "bundle_count_only",
+                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(decision["continuity_status"], "contract_changed")
+        self.assertEqual(decision["continuity_reason"], "bucket_contract_drift")
+        self.assertEqual(decision["contract_change_signal"], "metadata_only")
+        self.assertEqual(decision["blocking_bucket_labels"], ["default order", "query-#2"])
+        self.assertEqual(decision["changed_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(decision["metadata_only_changed_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
+        self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
+        self.assertEqual(decision["changed_field_profile"], "bundle_count_only")
+        self.assertIn("after_reset_order=after-reset order", decision["focus_change_review_summary"])
+
     def test_render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines_preserves_seam_order(self) -> None:
         rendered = MODULE.render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
             {
@@ -10430,6 +10469,53 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn("- contract status: ready_to_freeze", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_decision_inputs(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and sibling branch fanout still blocks runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "contract_changed",
+                    "continuity_reason": "bucket_contract_drift",
+                    "contract_change_signal": "metadata_only",
+                    "blocking_bucket_labels": ["default order", "query-#2"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "metadata_only_changed_bucket_keys": ["after_reset_order"],
+                    "representative_state_changed_bucket_keys": [],
+                    "changed_field_counts": {"bundle_count": 1},
+                    "changed_field_profile": "bundle_count_only",
+                    "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+                    "review_as_fresh_contract": True,
+                    "next_action": "review the changed bucket contract as a fresh narrowed target before freezing it",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime blocking buckets: default order, query-#2",
+            rendered,
+        )
+        self.assertIn("- continuity status: contract_changed", rendered)
+        self.assertIn("- continuity reason: bucket_contract_drift", rendered)
+        self.assertIn("- contract change signal: metadata_only", rendered)
+        self.assertIn("- changed buckets: after_reset_order", rendered)
+        self.assertIn("- metadata-only changed buckets: after_reset_order", rendered)
+        self.assertIn("- changed field counts: bundle count=1", rendered)
+        self.assertIn("- changed field profile: bundle_count_only", rendered)
+        self.assertIn(
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            rendered,
+        )
+        self.assertIn(
+            "- review posture: treat the narrowed target as a fresh contract before freezing it",
+            rendered,
+        )
 
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_focus_change_review_summary(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
