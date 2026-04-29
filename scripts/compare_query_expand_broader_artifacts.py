@@ -3756,18 +3756,48 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             )
         )
     )
-    key_array_candidate_partition_complete = bool(
+    line_backed_candidate_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in candidate_line_records
+            if bucket_key is not None
+        ]
+    )
+    combined_candidate_bucket_keys = order_compatibility_target_bucket_keys(
+        list(
+            dict.fromkeys(
+                line_backed_candidate_bucket_keys + stored_candidate_bucket_keys
+            )
+        )
+    )
+    line_backed_runtime_only_blocking_bucket_keys = (
+        summarize_bucket_keys_from_prefixed_surface_lines(
+            derived_runtime_only_blocking_bucket_review_lines
+        )
+    )
+    line_backed_runtime_only_blocker_partition_complete = bool(
         runtime_only_blocking_bucket_keys
         and summarize_compatibility_target_bucket_key_overlap(
             runtime_only_blocking_bucket_keys,
-            stored_candidate_bucket_keys,
+            line_backed_runtime_only_blocking_bucket_keys,
+        )
+        == runtime_only_blocking_bucket_keys
+    )
+    candidate_partition_complete = bool(
+        runtime_only_blocking_bucket_keys
+        and summarize_compatibility_target_bucket_key_overlap(
+            runtime_only_blocking_bucket_keys,
+            combined_candidate_bucket_keys,
         )
         == runtime_only_blocking_bucket_keys
     )
     supplemental_ready_bucket_keys: list[str] = []
     supplemental_unresolved_bucket_keys: list[str] = []
 
-    if candidate_line_records:
+    if candidate_line_records and (
+        candidate_partition_complete
+        or line_backed_runtime_only_blocker_partition_complete
+    ):
         ready_bucket_keys = order_compatibility_target_bucket_keys(
             [
                 str(bucket_key)
@@ -3782,23 +3812,18 @@ def resolve_freeze_vs_runtime_decision_render_fields(
                 if bucket_key is not None
             ]
         )
-        if key_array_candidate_partition_complete:
-            line_backed_candidate_bucket_keys = order_compatibility_target_bucket_keys(
-                [
-                    str(bucket_key)
-                    for bucket_key in candidate_line_records
-                    if bucket_key is not None
-                ]
-            )
+        if candidate_partition_complete:
             key_array_only_candidate_bucket_keys = (
                 summarize_compatibility_target_bucket_key_difference(
                     runtime_only_blocking_bucket_keys,
                     line_backed_candidate_bucket_keys,
                 )
             )
-            supplemental_ready_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
-                key_array_only_candidate_bucket_keys,
-                stored_ready_bucket_keys,
+            supplemental_ready_bucket_keys = (
+                summarize_compatibility_target_bucket_key_overlap(
+                    key_array_only_candidate_bucket_keys,
+                    stored_ready_bucket_keys,
+                )
             )
             supplemental_unresolved_bucket_keys = (
                 summarize_compatibility_target_bucket_key_overlap(
@@ -3816,7 +3841,7 @@ def resolve_freeze_vs_runtime_decision_render_fields(
                     )
                 )
             )
-    elif key_array_candidate_partition_complete:
+    elif candidate_partition_complete:
         ready_bucket_keys = stored_ready_bucket_keys
         unresolved_bucket_keys = stored_unresolved_bucket_keys
     else:
@@ -3825,7 +3850,10 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         stored_missing_candidate_bucket_keys = []
 
     candidate_evidence_present = bool(
-        candidate_line_records or key_array_candidate_partition_complete
+        candidate_partition_complete
+        or (
+            candidate_line_records and line_backed_runtime_only_blocker_partition_complete
+        )
     )
     if runtime_only_blocking_bucket_keys and candidate_evidence_present:
         ready_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
@@ -3847,7 +3875,7 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     elif runtime_only_blocking_bucket_keys:
         ready_bucket_keys = []
         unresolved_bucket_keys = []
-        missing_candidate_bucket_keys = stored_missing_candidate_bucket_keys
+        missing_candidate_bucket_keys = []
     else:
         ready_bucket_keys = []
         unresolved_bucket_keys = []
