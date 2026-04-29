@@ -3580,10 +3580,14 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             runtime_only_blocking_bucket_keys,
             covered_bucket_keys,
         )
-    else:
+    elif runtime_only_blocking_bucket_keys:
         ready_bucket_keys = []
         unresolved_bucket_keys = []
         missing_candidate_bucket_keys = stored_missing_candidate_bucket_keys
+    else:
+        ready_bucket_keys = []
+        unresolved_bucket_keys = []
+        missing_candidate_bucket_keys = []
 
     if candidate_line_records:
         runtime_only_blocking_ready_bucket_review_lines = [

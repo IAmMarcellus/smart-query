@@ -11891,6 +11891,92 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_missing_candidate_fields_when_line_backed_side_is_empty(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "line-backed overlap evidence should be allowed to empty the runtime-only side including stale missing-candidate carry fields",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order"],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order (live blocker review line)",
+                    ],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (live drift review line)",
+                    ],
+                    "runtime_only_blocking_missing_candidate_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_missing_candidate_bucket_labels": ["default order"],
+                    "runtime_only_blocking_missing_candidate_bucket_review_lines": [
+                        "default_order=stale missing-candidate review line should disappear when no runtime-only blockers remain",
+                    ],
+                    "runtime_only_blocking_missing_candidate_bucket_next_actions": [
+                        "default_order=default order: stale missing-candidate action should disappear when no runtime-only blockers remain",
+                    ],
+                    "runtime_only_blocking_missing_candidate_bucket_count": 1,
+                    "runtime_only_blocking_bucket_count": 1,
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "default_order=stale coverage line should disappear when no runtime-only blockers remain",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn("- changed/runtime relation: identical", rendered)
+        self.assertIn(
+            "- runtime-only blocker narrowing status: no_runtime_only_blockers",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: no_runtime_only_blockers",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: no separate runtime-only narrowing move is needed outside the carried contract drift",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale missing-candidate review line should disappear when no runtime-only blockers remain",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale missing-candidate action should disappear when no runtime-only blockers remain",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale coverage line should disappear when no runtime-only blockers remain",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only blockers missing narrowed-candidate coverage:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate bucket keys:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate bucket review lines:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only candidate coverage lines:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate next actions:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only narrowing counts:",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_overlap_between_changed_and_runtime_blocking_buckets(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
