@@ -4448,6 +4448,7 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     contract_status = str(compatibility_target_narrowing.get("contract_status") or "<none>")
     continuity_status = str(compatibility_target_contract_continuity.get("status") or "<none>")
     current_contract_key = compatibility_target_narrowing.get("contract_key")
+    previous_contract_key = compatibility_target_contract_continuity.get("previous_contract_key")
     continuity_reason = str(compatibility_target_contract_continuity.get("status_reason") or "<none>")
     changed_bucket_details = [
         detail
@@ -4699,6 +4700,7 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "change_review_summary": change_review_summary,
         "focus_change_review_summary": focus_change_review_summary,
         "current_contract_key": current_contract_key,
+        "previous_contract_key": previous_contract_key,
     }
 
 
@@ -4715,6 +4717,8 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     allow_freeze = bool(compatibility_target_freeze_gate.get("allow_freeze"))
     freeze_ready = bool(compatibility_target_narrowing.get("freeze_ready"))
     contract_status = str(compatibility_target_narrowing.get("contract_status") or "<none>")
+    current_contract_key = compatibility_target_freeze_gate.get("current_contract_key")
+    previous_contract_key = compatibility_target_freeze_gate.get("previous_contract_key")
     runtime_retarget_status = str(runtime_retarget_gate.get("status") or "<none>")
     freeze_gate_status = str(compatibility_target_freeze_gate.get("status") or "<none>")
     continuity_status = str(compatibility_target_freeze_gate.get("continuity_status") or "<none>")
@@ -4851,6 +4855,8 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "allow_freeze": allow_freeze,
         "freeze_ready": freeze_ready,
         "contract_status": contract_status,
+        "current_contract_key": current_contract_key,
+        "previous_contract_key": previous_contract_key,
         "runtime_retarget_status": runtime_retarget_status,
         "freeze_gate_status": freeze_gate_status,
         "continuity_status": continuity_status,
@@ -15102,6 +15108,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"{previous_rendered_state}"
                 f"{render_contract_detail_suffix(detail.get('previous_candidate_status'), detail.get('previous_bundle_count'))}"
             )
+        if compatibility_target_freeze_gate.get("previous_contract_key"):
+            lines.append(
+                f"- previous contract key: {compatibility_target_freeze_gate.get('previous_contract_key')}"
+            )
         if compatibility_target_freeze_gate.get("current_contract_key"):
             lines.append(
                 f"- current contract key: {compatibility_target_freeze_gate.get('current_contract_key')}"
@@ -15128,6 +15138,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if freeze_vs_runtime_decision.get("contract_status"):
             lines.append(
                 f"- contract status: {freeze_vs_runtime_decision.get('contract_status')}"
+            )
+        if freeze_vs_runtime_decision.get("previous_contract_key"):
+            lines.append(
+                f"- previous contract key: {freeze_vs_runtime_decision.get('previous_contract_key')}"
+            )
+        if freeze_vs_runtime_decision.get("current_contract_key"):
+            lines.append(
+                f"- current contract key: {freeze_vs_runtime_decision.get('current_contract_key')}"
             )
         blocking_bucket_labels = freeze_vs_runtime_decision.get("blocking_bucket_labels") or []
         if blocking_bucket_labels:

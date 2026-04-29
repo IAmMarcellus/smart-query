@@ -9120,6 +9120,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             {
                 "status": "carried_forward_exactly",
                 "exact_match": True,
+                "previous_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
             },
         )
 
@@ -9129,6 +9130,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["continuity_status"], "carried_forward_exactly")
         self.assertEqual(freeze_gate["continuity_reason"], "<none>")
         self.assertEqual(freeze_gate["contract_change_signal"], "<none>")
+        self.assertEqual(
+            freeze_gate["previous_contract_key"],
+            "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+        )
+        self.assertEqual(
+            freeze_gate["current_contract_key"],
+            "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+        )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_separates_freeze_from_runtime_retarget(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -9170,6 +9179,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             {
                 "status": "blocked_on_contract_change",
                 "allow_freeze": False,
+                "previous_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
                 "continuity_status": "contract_changed",
                 "continuity_reason": "bucket_contract_drift",
                 "contract_change_signal": "metadata_only",
@@ -9196,6 +9207,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(
+            decision["previous_contract_key"],
+            "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+        )
+        self.assertEqual(
+            decision["current_contract_key"],
+            "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+        )
         self.assertEqual(decision["continuity_status"], "contract_changed")
         self.assertEqual(decision["continuity_reason"], "bucket_contract_drift")
         self.assertEqual(decision["contract_change_signal"], "metadata_only")
@@ -10473,13 +10492,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "freeze_vs_runtime_decision": {
                     "status": "freeze_narrower_target_runtime_blocked",
                     "summary": "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget",
-                    "runtime_retarget_status": "blocked_by_branch_fanout",
-                    "allow_runtime_retarget": False,
-                    "freeze_gate_status": "ready_to_freeze",
-                    "allow_freeze": True,
-                    "contract_status": "ready_to_freeze",
-                    "review_as_fresh_contract": False,
-                    "next_action": "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
+                "runtime_retarget_status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "freeze_gate_status": "ready_to_freeze",
+                "allow_freeze": True,
+                "contract_status": "ready_to_freeze",
+                "previous_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                "review_as_fresh_contract": False,
+                "next_action": "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
                 }
             }
         )
@@ -10499,6 +10520,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn("- contract status: ready_to_freeze", rendered)
+        self.assertIn(
+            "- previous contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            rendered,
+        )
+        self.assertIn(
+            "- current contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            rendered,
+        )
 
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_decision_inputs(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
@@ -10511,6 +10540,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "freeze_gate_status": "blocked_on_contract_change",
                     "allow_freeze": False,
                     "contract_status": "ready_to_freeze",
+                    "previous_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                    "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
                     "continuity_status": "contract_changed",
                     "continuity_reason": "bucket_contract_drift",
                     "contract_change_signal": "metadata_only",
@@ -10545,6 +10576,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- continuity status: contract_changed", rendered)
         self.assertIn("- continuity reason: bucket_contract_drift", rendered)
+        self.assertIn(
+            "- previous contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            rendered,
+        )
+        self.assertIn(
+            "- current contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            rendered,
+        )
         self.assertIn("- contract change signal: metadata_only", rendered)
         self.assertIn("- changed buckets: after_reset_order", rendered)
         self.assertIn("- metadata-only changed buckets: after_reset_order", rendered)
@@ -10888,6 +10927,28 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- change classification source: stored_fields (detail-complete=no)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_contract_keys(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_freeze_gate": {
+                    "status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "summary": "freeze-ready is backed by exact contract continuity",
+                    "previous_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                    "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- previous contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            rendered,
+        )
+        self.assertIn(
+            "- current contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
             rendered,
         )
 
