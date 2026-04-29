@@ -9513,6 +9513,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(
+            decision["runtime_only_blocking_candidate_coverage_status"],
+            "complete",
+        )
+        self.assertIn(
+            "has narrowed-candidate coverage in this report",
+            decision["runtime_only_blocking_candidate_coverage_summary"],
+        )
+        self.assertEqual(
             decision["runtime_only_blocking_narrowing_status"],
             "runtime_only_blockers_mixed_readiness",
         )
@@ -9597,6 +9605,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
+            decision["runtime_only_blocking_bucket_coverage_lines"],
+            [
+                "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            ],
+        )
+        self.assertEqual(
             decision["runtime_only_blocking_missing_candidate_bucket_next_actions"],
             [
                 "replay_order=replay order: refresh narrowed-candidate status on the next family report"
@@ -9605,6 +9620,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(decision["runtime_only_blocking_ready_bucket_count"], 0)
         self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_count"], 1)
         self.assertEqual(decision["runtime_only_blocking_missing_candidate_bucket_count"], 1)
+        self.assertEqual(
+            decision["runtime_only_blocking_candidate_coverage_status"],
+            "incomplete",
+        )
+        self.assertIn(
+            "still lack narrowed-candidate coverage in this report",
+            decision["runtime_only_blocking_candidate_coverage_summary"],
+        )
         self.assertEqual(
             decision["runtime_only_blocking_narrowing_status"],
             "runtime_only_blockers_incomplete_candidate_coverage",
@@ -9616,6 +9639,52 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             decision["runtime_only_blocking_next_action"],
             "replay_order=replay order: refresh narrowed-candidate status on the next family report and query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+        )
+
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_ordered_runtime_only_candidate_coverage_lines(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                "blocking_bucket_labels": ["default order", "replay order", "query-#2"],
+            },
+            {
+                "freeze_ready": False,
+                "contract_status": "partial_contract",
+                "bucket_candidates": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "status": "dominant",
+                        "state_label_preview": "epsilon.md, beta.md, zeta.md",
+                        "bundle_count": 3,
+                        "summary": "default order already has one dominant representative state",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "status": "needs_deeper_review",
+                        "state_label_preview": "aligned importance branch",
+                        "bundle_count": 2,
+                        "summary": "query-#2 still fans out across sibling branches",
+                    },
+                ],
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "changed_bucket_keys": ["after_reset_order"],
+            },
+        )
+
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_coverage_lines"],
+            [
+                "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            ],
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
@@ -11003,6 +11072,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         "default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches)",
                         "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
                     ],
+                    "runtime_only_blocking_candidate_coverage_status": "complete",
+                    "runtime_only_blocking_candidate_coverage_summary": "every runtime-only seam blocker outside the carried drift has narrowed-candidate coverage in this report",
                     "runtime_only_blocking_narrowing_status": "all_runtime_only_blockers_ready",
                     "runtime_only_blocking_narrowing_summary": "every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative",
                     "runtime_only_blocking_ready_bucket_keys": ["default_order", "query_two"],
@@ -11114,6 +11185,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- runtime-only candidate coverage status: complete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage summary: every runtime-only seam blocker outside the carried drift has narrowed-candidate coverage in this report",
+            rendered,
+        )
+        self.assertIn(
             "- runtime-only blockers already represented in narrowed target: default order, query-#2",
             rendered,
         )
@@ -11186,6 +11265,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "contract_status": "partial_contract",
                     "runtime_only_blocking_bucket_keys": ["replay_order", "query_two"],
                     "runtime_only_blocking_bucket_labels": ["replay order", "query-#2"],
+                    "runtime_only_blocking_candidate_coverage_status": "incomplete",
+                    "runtime_only_blocking_candidate_coverage_summary": "some runtime-only seam blockers outside the carried drift still lack narrowed-candidate coverage in this report",
                     "runtime_only_blocking_narrowing_status": "runtime_only_blockers_incomplete_candidate_coverage",
                     "runtime_only_blocking_narrowing_summary": "some runtime-only seam blockers outside the carried drift still need more narrowed-target review, while others still lack narrowed-candidate coverage in this report",
                     "runtime_only_blocking_unresolved_bucket_keys": ["query_two"],
@@ -11200,6 +11281,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "runtime_only_blocking_missing_candidate_bucket_labels": ["replay order"],
                     "runtime_only_blocking_missing_candidate_bucket_review_lines": [
                         "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
                     ],
                     "runtime_only_blocking_missing_candidate_bucket_next_actions": [
                         "replay_order=replay order: refresh narrowed-candidate status on the next family report"
@@ -11223,6 +11308,18 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- runtime-only missing-candidate bucket review lines: replay_order=replay order (missing narrowed-candidate coverage in this report)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage lines: replay_order=replay order (missing narrowed-candidate coverage in this report) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: incomplete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage summary: some runtime-only seam blockers outside the carried drift still lack narrowed-candidate coverage in this report",
             rendered,
         )
         self.assertIn(
