@@ -2512,6 +2512,7 @@ COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS = (
     "default_order",
     "query_two",
 )
+COMPATIBILITY_TARGET_READY_CANDIDATE_STATUSES = {"stable", "dominant"}
 
 
 def compatibility_target_bucket_label(bucket_key: str | None) -> str:
@@ -3105,6 +3106,100 @@ def render_branch_selector_compatibility_target_contract_state(
         f"{normalized_state_label} "
         f"(within {normalized_context_bucket_label} {normalized_context_state_label})"
     )
+
+
+def normalize_branch_selector_compatibility_target_bucket_candidate_details(
+    candidates: Iterable[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    normalized_details: list[dict[str, Any]] = []
+    seen_bucket_keys: set[str] = set()
+    for candidate in candidates or []:
+        if not isinstance(candidate, dict):
+            continue
+        bucket_key = str(candidate.get("bucket_key") or "").strip()
+        if not bucket_key or bucket_key in seen_bucket_keys:
+            continue
+        seen_bucket_keys.add(bucket_key)
+        try:
+            bundle_count = int(candidate.get("bundle_count") or 0)
+        except (TypeError, ValueError):
+            bundle_count = 0
+        normalized_details.append(
+            {
+                "bucket_key": bucket_key,
+                "bucket_label": str(
+                    candidate.get("bucket_label") or compatibility_target_bucket_label(bucket_key)
+                ),
+                "status": str(candidate.get("status") or candidate.get("candidate_status") or "<none>"),
+                "state_label": normalize_branch_selector_compatibility_target_contract_label(
+                    candidate.get("state_label") or candidate.get("state_label_preview")
+                ),
+                "context_bucket_label": normalize_branch_selector_compatibility_target_contract_label(
+                    candidate.get("context_bucket_label")
+                ),
+                "context_state_label": normalize_branch_selector_compatibility_target_contract_label(
+                    candidate.get("context_state_label") or candidate.get("context_state_label_preview")
+                ),
+                "bundle_count": bundle_count,
+                "summary": str(candidate.get("summary") or "").strip(),
+            }
+        )
+
+    order_index = {
+        bucket_key: index for index, bucket_key in enumerate(COMPATIBILITY_TARGET_BUCKET_ORDER)
+    }
+    return sorted(
+        normalized_details,
+        key=lambda detail: (
+            order_index.get(str(detail.get("bucket_key") or ""), len(order_index)),
+            str(detail.get("bucket_key") or ""),
+        ),
+    )
+
+
+def render_branch_selector_compatibility_target_bucket_candidate_review_lines(
+    details: Iterable[dict[str, Any]] | None,
+    *,
+    bucket_keys: Iterable[str] | None = None,
+) -> list[str]:
+    normalized_details = normalize_branch_selector_compatibility_target_bucket_candidate_details(details)
+    detail_by_bucket_key = {
+        str(detail.get("bucket_key") or ""): detail for detail in normalized_details
+    }
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(
+        bucket_keys if bucket_keys is not None else detail_by_bucket_key
+    )
+    rendered_lines: list[str] = []
+    for bucket_key in ordered_bucket_keys:
+        detail = detail_by_bucket_key.get(bucket_key)
+        if not detail:
+            continue
+        label = str(detail.get("bucket_label") or compatibility_target_bucket_label(bucket_key)).strip()
+        status = str(detail.get("status") or "<none>").strip() or "<none>"
+        state_label = normalize_branch_selector_compatibility_target_contract_label(
+            detail.get("state_label")
+        )
+        line = f"{bucket_key}={label}"
+        if state_label != "<none>":
+            line += (
+                " -> "
+                + render_branch_selector_compatibility_target_contract_state(
+                    state_label,
+                    context_bucket_label=detail.get("context_bucket_label"),
+                    context_state_label=detail.get("context_state_label"),
+                )
+            )
+        line += f" [{status}"
+        bundle_count = int(detail.get("bundle_count") or 0)
+        if bundle_count > 0:
+            bundle_label = "bundle" if bundle_count == 1 else "bundles"
+            line += f"; {bundle_count} {bundle_label}"
+        line += "]"
+        summary = str(detail.get("summary") or "").strip()
+        if summary:
+            line += f" ({summary})"
+        rendered_lines.append(line)
+    return rendered_lines
 
 
 def summarize_branch_selector_compatibility_target_contract_key(
@@ -5009,10 +5104,75 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         blocking_bucket_details,
         bucket_keys=runtime_only_blocking_bucket_keys,
     )
+    bucket_candidate_details = normalize_branch_selector_compatibility_target_bucket_candidate_details(
+        compatibility_target_narrowing.get("bucket_candidates") or []
+    )
+    bucket_candidate_detail_by_key = {
+        str(detail.get("bucket_key") or ""): detail for detail in bucket_candidate_details
+    }
+    runtime_only_blocking_ready_bucket_keys = [
+        bucket_key
+        for bucket_key in runtime_only_blocking_bucket_keys
+        if str(
+            (bucket_candidate_detail_by_key.get(bucket_key) or {}).get("status") or "<none>"
+        )
+        in COMPATIBILITY_TARGET_READY_CANDIDATE_STATUSES
+    ]
+    runtime_only_blocking_ready_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_only_blocking_ready_bucket_keys
+    ]
+    runtime_only_blocking_ready_bucket_review_lines = (
+        render_branch_selector_compatibility_target_bucket_candidate_review_lines(
+            bucket_candidate_details,
+            bucket_keys=runtime_only_blocking_ready_bucket_keys,
+        )
+    )
+    runtime_only_blocking_unresolved_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        runtime_only_blocking_bucket_keys,
+        runtime_only_blocking_ready_bucket_keys,
+    )
+    runtime_only_blocking_unresolved_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_only_blocking_unresolved_bucket_keys
+    ]
+    runtime_only_blocking_unresolved_bucket_review_lines = (
+        render_branch_selector_compatibility_target_bucket_candidate_review_lines(
+            bucket_candidate_details,
+            bucket_keys=runtime_only_blocking_unresolved_bucket_keys,
+        )
+    )
     changed_bucket_count = len(changed_bucket_keys)
     runtime_blocking_changed_bucket_count = len(runtime_blocking_changed_bucket_keys)
     freeze_only_changed_bucket_count = len(freeze_only_changed_bucket_keys)
     runtime_only_blocking_bucket_count = len(runtime_only_blocking_bucket_keys)
+    runtime_only_blocking_ready_bucket_count = len(runtime_only_blocking_ready_bucket_keys)
+    runtime_only_blocking_unresolved_bucket_count = len(runtime_only_blocking_unresolved_bucket_keys)
+    if not runtime_only_blocking_bucket_keys:
+        runtime_only_blocking_narrowing_status = "no_runtime_only_blockers"
+        runtime_only_blocking_narrowing_summary = (
+            "no runtime-only seam blockers sit outside the carried contract drift"
+        )
+    elif not bucket_candidate_details:
+        runtime_only_blocking_narrowing_status = "candidate_status_unavailable"
+        runtime_only_blocking_narrowing_summary = (
+            "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
+        )
+    elif runtime_only_blocking_ready_bucket_count == runtime_only_blocking_bucket_count:
+        runtime_only_blocking_narrowing_status = "all_runtime_only_blockers_ready"
+        runtime_only_blocking_narrowing_summary = (
+            "every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative"
+        )
+    elif runtime_only_blocking_ready_bucket_count == 0:
+        runtime_only_blocking_narrowing_status = "runtime_only_blockers_unresolved"
+        runtime_only_blocking_narrowing_summary = (
+            "every runtime-only seam blocker outside the carried drift still needs more narrowed-target review"
+        )
+    else:
+        runtime_only_blocking_narrowing_status = "runtime_only_blockers_mixed_readiness"
+        runtime_only_blocking_narrowing_summary = (
+            "some runtime-only seam blockers outside the carried drift already have narrowed-target representatives, while others still need more review"
+        )
     if changed_bucket_count == 0 and not blocking_bucket_keys:
         changed_runtime_overlap_status = "no_changed_or_runtime_blocking_buckets"
         changed_runtime_overlap_summary = (
@@ -5203,6 +5363,16 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "runtime_only_blocking_bucket_labels": runtime_only_blocking_bucket_labels,
         "runtime_only_blocking_bucket_review_lines": runtime_only_blocking_bucket_review_lines,
         "runtime_only_blocking_bucket_count": runtime_only_blocking_bucket_count,
+        "runtime_only_blocking_narrowing_status": runtime_only_blocking_narrowing_status,
+        "runtime_only_blocking_narrowing_summary": runtime_only_blocking_narrowing_summary,
+        "runtime_only_blocking_ready_bucket_keys": runtime_only_blocking_ready_bucket_keys,
+        "runtime_only_blocking_ready_bucket_labels": runtime_only_blocking_ready_bucket_labels,
+        "runtime_only_blocking_ready_bucket_review_lines": runtime_only_blocking_ready_bucket_review_lines,
+        "runtime_only_blocking_ready_bucket_count": runtime_only_blocking_ready_bucket_count,
+        "runtime_only_blocking_unresolved_bucket_keys": runtime_only_blocking_unresolved_bucket_keys,
+        "runtime_only_blocking_unresolved_bucket_labels": runtime_only_blocking_unresolved_bucket_labels,
+        "runtime_only_blocking_unresolved_bucket_review_lines": runtime_only_blocking_unresolved_bucket_review_lines,
+        "runtime_only_blocking_unresolved_bucket_count": runtime_only_blocking_unresolved_bucket_count,
         "changed_runtime_overlap_status": changed_runtime_overlap_status,
         "changed_runtime_overlap_summary": changed_runtime_overlap_summary,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
@@ -15739,6 +15909,68 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- runtime-only blocker review lines: "
                 f"{render_surface_list([str(line) for line in runtime_only_blocking_bucket_review_lines])}"
             )
+        runtime_only_blocking_narrowing_status = str(
+            freeze_vs_runtime_decision.get("runtime_only_blocking_narrowing_status") or "<none>"
+        )
+        runtime_only_blocking_narrowing_summary = str(
+            freeze_vs_runtime_decision.get("runtime_only_blocking_narrowing_summary") or ""
+        )
+        if runtime_only_blocking_narrowing_status != "<none>":
+            lines.append(
+                f"- runtime-only blocker narrowing status: {runtime_only_blocking_narrowing_status}"
+            )
+        if runtime_only_blocking_narrowing_summary:
+            lines.append(
+                f"- runtime-only blocker narrowing summary: {runtime_only_blocking_narrowing_summary}"
+            )
+        runtime_only_blocking_ready_bucket_labels = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_ready_bucket_labels") or []
+        )
+        if runtime_only_blocking_ready_bucket_labels:
+            lines.append(
+                "- runtime-only blockers already represented in narrowed target: "
+                f"{', '.join(str(label) for label in runtime_only_blocking_ready_bucket_labels)}"
+            )
+        runtime_only_blocking_ready_bucket_keys = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_ready_bucket_keys") or []
+        )
+        if runtime_only_blocking_ready_bucket_keys:
+            lines.append(
+                "- runtime-only ready bucket keys: "
+                f"{', '.join(str(bucket_key) for bucket_key in runtime_only_blocking_ready_bucket_keys)}"
+            )
+        runtime_only_blocking_ready_bucket_review_lines = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_ready_bucket_review_lines") or []
+        )
+        if runtime_only_blocking_ready_bucket_review_lines:
+            lines.append(
+                "- runtime-only ready bucket review lines: "
+                f"{render_surface_list([str(line) for line in runtime_only_blocking_ready_bucket_review_lines])}"
+            )
+        runtime_only_blocking_unresolved_bucket_labels = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_unresolved_bucket_labels") or []
+        )
+        if runtime_only_blocking_unresolved_bucket_labels:
+            lines.append(
+                "- runtime-only blockers still unresolved in narrowing: "
+                f"{', '.join(str(label) for label in runtime_only_blocking_unresolved_bucket_labels)}"
+            )
+        runtime_only_blocking_unresolved_bucket_keys = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_unresolved_bucket_keys") or []
+        )
+        if runtime_only_blocking_unresolved_bucket_keys:
+            lines.append(
+                "- runtime-only unresolved bucket keys: "
+                f"{', '.join(str(bucket_key) for bucket_key in runtime_only_blocking_unresolved_bucket_keys)}"
+            )
+        runtime_only_blocking_unresolved_bucket_review_lines = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_unresolved_bucket_review_lines") or []
+        )
+        if runtime_only_blocking_unresolved_bucket_review_lines:
+            lines.append(
+                "- runtime-only unresolved bucket review lines: "
+                f"{render_surface_list([str(line) for line in runtime_only_blocking_unresolved_bucket_review_lines])}"
+            )
         changed_bucket_count = int(freeze_vs_runtime_decision.get("changed_bucket_count") or 0)
         runtime_blocking_changed_bucket_count = int(
             freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_count") or 0
@@ -15748,6 +15980,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         runtime_only_blocking_bucket_count = int(
             freeze_vs_runtime_decision.get("runtime_only_blocking_bucket_count") or 0
+        )
+        runtime_only_blocking_ready_bucket_count = int(
+            freeze_vs_runtime_decision.get("runtime_only_blocking_ready_bucket_count") or 0
+        )
+        runtime_only_blocking_unresolved_bucket_count = int(
+            freeze_vs_runtime_decision.get("runtime_only_blocking_unresolved_bucket_count") or 0
         )
         if (
             changed_bucket_count > 0
@@ -15761,6 +15999,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"shared={runtime_blocking_changed_bucket_count}, "
                 f"freeze-only={freeze_only_changed_bucket_count}, "
                 f"runtime-only={runtime_only_blocking_bucket_count}"
+            )
+        if runtime_only_blocking_ready_bucket_count or runtime_only_blocking_unresolved_bucket_count:
+            lines.append(
+                "- runtime-only narrowing counts: "
+                f"ready={runtime_only_blocking_ready_bucket_count}, "
+                f"unresolved={runtime_only_blocking_unresolved_bucket_count}"
             )
         metadata_only_changed_bucket_keys = (
             freeze_vs_runtime_decision.get("metadata_only_changed_bucket_keys") or []

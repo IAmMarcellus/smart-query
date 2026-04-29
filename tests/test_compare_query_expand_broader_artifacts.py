@@ -9241,6 +9241,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "ready_bucket_count": 1,
                 "candidate_bucket_labels": ["default order"],
                 "unresolved_bucket_labels": ["after-reset order", "query-#2", "later-query drift"],
+                "bucket_candidates": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "status": "dominant",
+                        "state_label_preview": "epsilon.md, beta.md, zeta.md",
+                        "bundle_count": 3,
+                        "summary": "default order already has one dominant representative state",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "status": "dominant",
+                        "state_label_preview": "aligned importance branch",
+                        "bundle_count": 2,
+                        "summary": "query-#2 already has one dominant aligned branch",
+                    },
+                ],
             },
             {
                 "status": "blocked_on_contract_change",
@@ -9341,6 +9359,34 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ],
         )
         self.assertEqual(decision["runtime_only_blocking_bucket_count"], 2)
+        self.assertEqual(
+            decision["runtime_only_blocking_narrowing_status"],
+            "all_runtime_only_blockers_ready",
+        )
+        self.assertIn(
+            "already has a stable or dominant narrowed-target representative",
+            decision["runtime_only_blocking_narrowing_summary"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_ready_bucket_keys"],
+            ["default_order", "query_two"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_ready_bucket_labels"],
+            ["default order", "query-#2"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_ready_bucket_review_lines"],
+            [
+                "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                "query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (query-#2 already has one dominant aligned branch)",
+            ],
+        )
+        self.assertEqual(decision["runtime_only_blocking_ready_bucket_count"], 2)
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_keys"], [])
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_labels"], [])
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_review_lines"], [])
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_count"], 0)
         self.assertEqual(decision["metadata_only_changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["representative_state_changed_bucket_keys"], [])
         self.assertEqual(decision["changed_field_counts"], {"bundle_count": 1})
@@ -9405,6 +9451,74 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "some carried drift buckets still block runtime retarget",
             decision["changed_runtime_overlap_summary"],
         )
+
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_runtime_only_blocker_narrowing_readiness(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["default_order", "query_two", "later_query_drift"],
+                "blocking_bucket_labels": ["default order", "query-#2", "later-query drift"],
+            },
+            {
+                "freeze_ready": False,
+                "contract_status": "partial_contract",
+                "bucket_candidates": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "status": "dominant",
+                        "state_label_preview": "epsilon.md, beta.md, zeta.md",
+                        "bundle_count": 3,
+                        "summary": "default order already has one dominant representative state",
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "status": "dominant",
+                        "state_label_preview": "aligned importance branch",
+                        "bundle_count": 2,
+                        "summary": "query-#2 already has one dominant aligned branch",
+                    },
+                    {
+                        "bucket_key": "later_query_drift",
+                        "bucket_label": "later-query drift",
+                        "status": "needs_query_two_resolution",
+                        "summary": "later-query drift cannot narrow until query-#2 settles",
+                    },
+                ],
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "changed_bucket_keys": ["after_reset_order"],
+            },
+        )
+
+        self.assertEqual(
+            decision["runtime_only_blocking_narrowing_status"],
+            "runtime_only_blockers_mixed_readiness",
+        )
+        self.assertIn(
+            "some runtime-only seam blockers outside the carried drift already have narrowed-target representatives",
+            decision["runtime_only_blocking_narrowing_summary"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_ready_bucket_keys"],
+            ["default_order", "query_two"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_unresolved_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_unresolved_bucket_review_lines"],
+            [
+                "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+            ],
+        )
+        self.assertEqual(decision["runtime_only_blocking_ready_bucket_count"], 2)
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_count"], 1)
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -10791,10 +10905,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         "default_order=default order (3 same-path default-order states across split bundles; shared default-order state still fans out across conflicting query-#2 branches)",
                         "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
                     ],
+                    "runtime_only_blocking_narrowing_status": "all_runtime_only_blockers_ready",
+                    "runtime_only_blocking_narrowing_summary": "every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative",
+                    "runtime_only_blocking_ready_bucket_keys": ["default_order", "query_two"],
+                    "runtime_only_blocking_ready_bucket_labels": ["default order", "query-#2"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (query-#2 already has one dominant aligned branch)",
+                    ],
                     "changed_bucket_count": 1,
                     "runtime_blocking_changed_bucket_count": 0,
                     "freeze_only_changed_bucket_count": 1,
                     "runtime_only_blocking_bucket_count": 2,
+                    "runtime_only_blocking_ready_bucket_count": 2,
+                    "runtime_only_blocking_unresolved_bucket_count": 0,
                     "metadata_only_changed_bucket_keys": ["after_reset_order"],
                     "representative_state_changed_bucket_keys": [],
                     "changed_field_counts": {"bundle_count": 1},
@@ -10879,7 +11003,31 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- runtime-only blocker narrowing status: all_runtime_only_blockers_ready",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker narrowing summary: every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blockers already represented in narrowed target: default order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket keys: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket review lines: default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state) and query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (query-#2 already has one dominant aligned branch)",
+            rendered,
+        )
+        self.assertIn(
             "- changed/runtime counts: changed=1, shared=0, freeze-only=1, runtime-only=2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only narrowing counts: ready=2, unresolved=0",
             rendered,
         )
         self.assertIn("- metadata-only changed buckets: after_reset_order", rendered)
