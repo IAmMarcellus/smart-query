@@ -12191,6 +12191,57 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_drops_partial_key_array_only_runtime_only_candidate_status_as_unavailable(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stored key arrays without carried review lines should not invent missing candidate status for unmentioned runtime-only blockers",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["replay_order"],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker narrowing status: candidate_status_unavailable",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: candidate_status_unavailable",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: refresh narrowed-candidate status for the runtime-only seam blockers on the next family report",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket keys:",
+            rendered,
+        )
+        self.assertNotIn(
+            "missing narrowed-candidate coverage in this report",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only candidate coverage lines:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only blockers missing narrowed-candidate coverage:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate bucket keys:",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_missing_candidate_fields_when_line_backed_side_is_empty(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

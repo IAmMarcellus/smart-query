@@ -3722,42 +3722,74 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         if record.get("coverage_kind") == "missing"
     ]
 
-    if candidate_line_records:
-        ready_bucket_key_source = ready_bucket_keys_from_lines
-        unresolved_bucket_key_source = unresolved_bucket_keys_from_lines
-        missing_candidate_bucket_key_source = missing_bucket_keys_from_lines
-    else:
-        ready_bucket_key_source = decision.get("runtime_only_blocking_ready_bucket_keys") or []
-        unresolved_bucket_key_source = (
-            decision.get("runtime_only_blocking_unresolved_bucket_keys") or []
-        )
-        missing_candidate_bucket_key_source = (
-            decision.get("runtime_only_blocking_missing_candidate_bucket_keys") or []
-        )
-
-    ready_bucket_keys = order_compatibility_target_bucket_keys(
-        [str(bucket_key) for bucket_key in ready_bucket_key_source if bucket_key is not None]
-    )
-    unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+    stored_ready_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
-            for bucket_key in unresolved_bucket_key_source
+            for bucket_key in (decision.get("runtime_only_blocking_ready_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    stored_unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_unresolved_bucket_keys") or []
+            )
             if bucket_key is not None
         ]
     )
     stored_missing_candidate_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
-            for bucket_key in missing_candidate_bucket_key_source
+            for bucket_key in (
+                decision.get("runtime_only_blocking_missing_candidate_bucket_keys") or []
+            )
             if bucket_key is not None
         ]
     )
+    stored_candidate_bucket_keys = order_compatibility_target_bucket_keys(
+        list(
+            dict.fromkeys(
+                stored_ready_bucket_keys
+                + stored_unresolved_bucket_keys
+                + stored_missing_candidate_bucket_keys
+            )
+        )
+    )
+    key_array_candidate_partition_complete = bool(
+        runtime_only_blocking_bucket_keys
+        and summarize_compatibility_target_bucket_key_overlap(
+            runtime_only_blocking_bucket_keys,
+            stored_candidate_bucket_keys,
+        )
+        == runtime_only_blocking_bucket_keys
+    )
+
+    if candidate_line_records:
+        ready_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in ready_bucket_keys_from_lines
+                if bucket_key is not None
+            ]
+        )
+        unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in unresolved_bucket_keys_from_lines
+                if bucket_key is not None
+            ]
+        )
+    elif key_array_candidate_partition_complete:
+        ready_bucket_keys = stored_ready_bucket_keys
+        unresolved_bucket_keys = stored_unresolved_bucket_keys
+    else:
+        ready_bucket_keys = []
+        unresolved_bucket_keys = []
+        stored_missing_candidate_bucket_keys = []
 
     candidate_evidence_present = bool(
-        ready_bucket_keys
-        or unresolved_bucket_keys
-        or stored_missing_candidate_bucket_keys
-        or candidate_line_records
+        candidate_line_records or key_array_candidate_partition_complete
     )
     if runtime_only_blocking_bucket_keys and candidate_evidence_present:
         ready_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
