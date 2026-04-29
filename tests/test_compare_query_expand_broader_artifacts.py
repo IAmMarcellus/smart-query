@@ -9547,6 +9547,71 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
         )
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["replay_order", "query_two"],
+                "blocking_bucket_labels": ["qmd replay order", "query-#2"],
+            },
+            {
+                "freeze_ready": False,
+                "contract_status": "partial_contract",
+                "bucket_candidates": [
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "status": "needs_deeper_review",
+                        "state_label_preview": "aligned importance branch",
+                        "bundle_count": 2,
+                        "summary": "query-#2 still fans out across sibling branches",
+                        "next_action": "review the remaining query-#2 branch split before narrowing it",
+                    },
+                ],
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "changed_bucket_keys": ["after_reset_order"],
+            },
+        )
+
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_keys"], ["replay_order", "query_two"]
+        )
+        self.assertEqual(decision["runtime_only_blocking_ready_bucket_keys"], [])
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_keys"], ["query_two"])
+        self.assertEqual(
+            decision["runtime_only_blocking_missing_candidate_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_missing_candidate_bucket_labels"],
+            ["replay order"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_missing_candidate_bucket_next_actions"],
+            [
+                "replay_order=replay order: refresh narrowed-candidate status on the next family report"
+            ],
+        )
+        self.assertEqual(decision["runtime_only_blocking_ready_bucket_count"], 0)
+        self.assertEqual(decision["runtime_only_blocking_unresolved_bucket_count"], 1)
+        self.assertEqual(decision["runtime_only_blocking_missing_candidate_bucket_count"], 1)
+        self.assertEqual(
+            decision["runtime_only_blocking_narrowing_status"],
+            "runtime_only_blockers_incomplete_candidate_coverage",
+        )
+        self.assertIn(
+            "still need more narrowed-target review, while others still lack narrowed-candidate coverage",
+            decision["runtime_only_blocking_narrowing_summary"],
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_next_action"],
+            "replay_order=replay order: refresh narrowed-candidate status on the next family report and query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_context_metadata_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -11099,6 +11164,64 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- review posture: treat the narrowed target as a fresh contract before freezing it",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_missing_runtime_only_candidate_coverage(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family still needs more runtime-only narrowing review before any freeze or runtime move",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "partial_contract",
+                    "runtime_only_blocking_bucket_keys": ["replay_order", "query_two"],
+                    "runtime_only_blocking_bucket_labels": ["replay order", "query-#2"],
+                    "runtime_only_blocking_narrowing_status": "runtime_only_blockers_incomplete_candidate_coverage",
+                    "runtime_only_blocking_narrowing_summary": "some runtime-only seam blockers outside the carried drift still need more narrowed-target review, while others still lack narrowed-candidate coverage in this report",
+                    "runtime_only_blocking_unresolved_bucket_keys": ["query_two"],
+                    "runtime_only_blocking_unresolved_bucket_labels": ["query-#2"],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "query_two=query-#2: review the remaining query-#2 branch split before narrowing it"
+                    ],
+                    "runtime_only_blocking_missing_candidate_bucket_keys": ["replay_order"],
+                    "runtime_only_blocking_missing_candidate_bucket_labels": ["replay order"],
+                    "runtime_only_blocking_missing_candidate_bucket_next_actions": [
+                        "replay_order=replay order: refresh narrowed-candidate status on the next family report"
+                    ],
+                    "runtime_only_blocking_bucket_count": 2,
+                    "runtime_only_blocking_ready_bucket_count": 0,
+                    "runtime_only_blocking_unresolved_bucket_count": 1,
+                    "runtime_only_blocking_missing_candidate_bucket_count": 1,
+                    "runtime_only_blocking_next_action": "replay_order=replay order: refresh narrowed-candidate status on the next family report and query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blockers missing narrowed-candidate coverage: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only missing-candidate bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only missing-candidate next actions: replay_order=replay order: refresh narrowed-candidate status on the next family report",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only narrowing counts: ready=0, unresolved=1, missing-candidate=1",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: replay_order=replay order: refresh narrowed-candidate status on the next family report and query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
             rendered,
         )
 
