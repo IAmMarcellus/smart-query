@@ -11676,6 +11676,105 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_filters_stale_runtime_only_next_action_arrays_from_line_backed_split(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "line-backed narrowing evidence should override stale next-action arrays too",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "default_order=default order: carry default order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                        "replay_order=replay order: stale replay-order ready action should disappear",
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+                        "replay_order=replay order: stale replay-order unresolved action should disappear",
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only ready bucket next actions: default_order=default order: carry default order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale replay-order ready action should disappear",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket next actions: query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale replay-order unresolved action should disappear",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only missing-candidate next actions: replay_order=replay order: refresh narrowed-candidate status on the next family report",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: replay_order=replay order: refresh narrowed-candidate status on the next family report and query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_next_actions_when_line_backed_side_is_empty(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "line-backed narrowing evidence should be allowed to empty one side entirely",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "replay_order=replay order: stale replay-order ready action should disappear when no ready blockers remain"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "query_two=query-#2: review the remaining query-#2 branch split before narrowing it"
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                }
+            }
+        )
+
+        self.assertNotIn(
+            "stale replay-order ready action should disappear when no ready blockers remain",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket next actions:",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket next actions: query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only missing-candidate next actions: replay_order=replay order: refresh narrowed-candidate status on the next family report",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_overlap_between_changed_and_runtime_blocking_buckets(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

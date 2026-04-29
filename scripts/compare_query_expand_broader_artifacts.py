@@ -3607,16 +3607,40 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             missing_candidate_bucket_keys if candidate_evidence_present else []
         )
     )
-    runtime_only_blocking_unresolved_bucket_next_actions = [
+    stored_runtime_only_blocking_unresolved_bucket_next_actions = [
         str(line)
         for line in (decision.get("runtime_only_blocking_unresolved_bucket_next_actions") or [])
         if str(line).strip()
     ]
-    runtime_only_blocking_ready_bucket_next_actions = [
+    stored_runtime_only_blocking_ready_bucket_next_actions = [
         str(line)
         for line in (decision.get("runtime_only_blocking_ready_bucket_next_actions") or [])
         if str(line).strip()
     ]
+    unresolved_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        stored_runtime_only_blocking_unresolved_bucket_next_actions
+    )
+    ready_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        stored_runtime_only_blocking_ready_bucket_next_actions
+    )
+    runtime_only_blocking_unresolved_bucket_next_actions = (
+        [
+            unresolved_next_action_line_map[bucket_key]
+            for bucket_key in unresolved_bucket_keys
+            if bucket_key in unresolved_next_action_line_map
+        ]
+        if candidate_line_records
+        else stored_runtime_only_blocking_unresolved_bucket_next_actions
+    )
+    runtime_only_blocking_ready_bucket_next_actions = (
+        [
+            ready_next_action_line_map[bucket_key]
+            for bucket_key in ready_bucket_keys
+            if bucket_key in ready_next_action_line_map
+        ]
+        if candidate_line_records
+        else stored_runtime_only_blocking_ready_bucket_next_actions
+    )
 
     runtime_only_blocking_bucket_count = len(runtime_only_blocking_bucket_keys)
     runtime_only_blocking_ready_bucket_count = len(ready_bucket_keys)
