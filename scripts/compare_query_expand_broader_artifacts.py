@@ -3462,11 +3462,13 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     )
     coverage_line_records = summarize_runtime_only_candidate_review_line_records(coverage_lines)
     candidate_line_records = {
-        **coverage_line_records,
         **missing_line_records,
         **unresolved_line_records,
         **ready_line_records,
     }
+    for bucket_key, record in coverage_line_records.items():
+        if record.get("coverage_kind") != "covered" or bucket_key not in candidate_line_records:
+            candidate_line_records[bucket_key] = record
 
     ready_bucket_keys_from_lines = [
         bucket_key
@@ -3484,33 +3486,33 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         if record.get("coverage_kind") == "missing"
     ]
 
+    if candidate_line_records:
+        ready_bucket_key_source = ready_bucket_keys_from_lines
+        unresolved_bucket_key_source = unresolved_bucket_keys_from_lines
+        missing_candidate_bucket_key_source = missing_bucket_keys_from_lines
+    else:
+        ready_bucket_key_source = decision.get("runtime_only_blocking_ready_bucket_keys") or []
+        unresolved_bucket_key_source = (
+            decision.get("runtime_only_blocking_unresolved_bucket_keys") or []
+        )
+        missing_candidate_bucket_key_source = (
+            decision.get("runtime_only_blocking_missing_candidate_bucket_keys") or []
+        )
+
     ready_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (
-                decision.get("runtime_only_blocking_ready_bucket_keys")
-                or ready_bucket_keys_from_lines
-            )
-            if bucket_key is not None
-        ]
+        [str(bucket_key) for bucket_key in ready_bucket_key_source if bucket_key is not None]
     )
     unresolved_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
-            for bucket_key in (
-                decision.get("runtime_only_blocking_unresolved_bucket_keys")
-                or unresolved_bucket_keys_from_lines
-            )
+            for bucket_key in unresolved_bucket_key_source
             if bucket_key is not None
         ]
     )
     stored_missing_candidate_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
-            for bucket_key in (
-                decision.get("runtime_only_blocking_missing_candidate_bucket_keys")
-                or missing_bucket_keys_from_lines
-            )
+            for bucket_key in missing_candidate_bucket_key_source
             if bucket_key is not None
         ]
     )
@@ -10223,7 +10225,24 @@ def render_human_report(report: dict[str, Any]) -> str:
             replay_overlap_non_closing_surfaces.append("the maintained replay/query #2 seam is still open")
         elif not family.get("split_query_document_signature_matches_any_maintained_run"):
             replay_overlap_non_closing_surfaces.append("replay-query text is still its own family")
-        if replay_overlap_non_closing_surfaces:
+        if (
+            split.get("order_vs_smart_query_first_divergence") == "none"
+            and split_reset_order
+            and first_divergence(split.get("order") or [], split_reset_order) in (None, "none")
+            and split.get("smart_query_replay_order")
+            and smart_query_replay_divergence not in (None, "none")
+        ):
+            lines.append(
+                "family note: the split bundle qmd default, qmd replay, qmd-after-reset, and smart-query default already all exact-match on this checked row, but smart-query replay still diverges at "
+                f"{smart_query_replay_divergence}"
+                + (
+                    "; " + render_surface_list(replay_overlap_non_closing_surfaces)
+                    if replay_overlap_non_closing_surfaces
+                    else ""
+                )
+                + ", so this row narrows the active local mismatch to smart-query replay rather than closing the checked family."
+            )
+        elif replay_overlap_non_closing_surfaces:
             lines.append(
                 "family note: the split bundle final qmd order already exact-matches qmd replay, but "
                 + render_surface_list(replay_overlap_non_closing_surfaces)

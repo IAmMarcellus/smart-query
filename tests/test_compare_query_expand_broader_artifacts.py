@@ -2797,6 +2797,108 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_human_report_marks_qmd_default_replay_reset_collapse_with_isolated_smart_query_replay_drift(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                "order_vs_smart_query_first_divergence": "none",
+                "replay_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                "order_vs_replay_first_divergence": "none",
+                "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "replay_vs_smart_query_replay_shared_prefix_length": 0,
+                "query_count": 4,
+                "expansion_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "query_document_signature": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                ],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {
+                "order": {"run_label": "run-1", "order_first_divergence": "none"},
+                "query_document_signature": {
+                    "run_label": "run-2",
+                    "first_divergence": "#2: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                },
+                "query_document_second_query": {
+                    "run_label": "run-2",
+                    "first_divergence": "#1: vec: definition of retrieval and its significance != vec: definition of retrieval and its importance",
+                    "maintained_value_preview": "vec: definition of retrieval and its significance",
+                },
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "typed_plan_rows": [],
+                    "reset_order": ["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                    "order_first_divergence": "none",
+                },
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {},
+            },
+            "family_summary": {
+                "split_order_matches_any_maintained_run": True,
+                "split_query_document_signature_matches_any_maintained_run": False,
+                "split_query_document_second_query_matches_any_maintained_run": False,
+                "split_revealed_typed_query_matches_any_maintained_run": False,
+                "split_revealed_first_typed_query_matches_any_maintained_run": False,
+                "split_typed_plan_non_hyde_query_matches_any_maintained_run": False,
+                "split_typed_plan_first_non_hyde_query_matches_any_maintained_run": False,
+                "pre_vector_index_semantics": {},
+                "post_vector_index_semantics": {},
+                "semantic_command_context": {},
+            },
+            "maintained_family_summary": {
+                "order": {"families": []},
+                "query_document_signature": {"families": []},
+                "query_document_second_query": {"families": []},
+                "revealed_typed_query": {"families": []},
+                "revealed_first_typed_query": {"families": []},
+            },
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "family note: the split bundle qmd default, qmd replay, qmd-after-reset, and smart-query default already all exact-match on this checked row, but smart-query replay still diverges at #1: epsilon.md != beta.md; the maintained replay/query #2 seam is still open, so this row narrows the active local mismatch to smart-query replay rather than closing the checked family.",
+            rendered,
+        )
+
     def test_render_human_report_marks_smart_query_replay_near_match_as_non_closing(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",
@@ -11417,6 +11519,67 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- runtime-only blocker next action: replay_order=replay order: refresh narrowed-candidate status on the next family report and query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_prefers_line_backed_runtime_only_split_over_stale_key_arrays(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family still needs more runtime-only narrowing review before any freeze or runtime move",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["default_order", "replay_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (stale replay-order representative)",
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["query_two"],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)"
+                    ],
+                    "runtime_only_blocking_missing_candidate_bucket_keys": [],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only candidate coverage status: incomplete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blockers already represented in narrowed target: default order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket keys: default_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blockers missing narrowed-candidate coverage: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only missing-candidate bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only narrowing counts: ready=1, unresolved=1, missing-candidate=1",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket keys: default_order, replay_order",
             rendered,
         )
 
