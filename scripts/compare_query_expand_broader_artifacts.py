@@ -2807,6 +2807,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
             "state_label_preview": None,
             "bundle_count": 0,
             "summary": f"{label} has no surfaced bundle states yet",
+            "next_action": f"refresh surfaced {label} bundle states before narrowing this seam",
         }
 
     if state_count == 1:
@@ -2826,6 +2827,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
             "state_label_preview": state_label_preview,
             "bundle_count": bundle_count,
             "summary": f"{label} is already stable on {state_label_preview}",
+            "next_action": f"carry {label} forward on its stable representative state {state_label_preview}",
         }
 
     if (dominant_state_label or dominant_state_label_preview) and dominant_state_bundle_count > 0:
@@ -2837,6 +2839,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
             "state_label_preview": dominant_state_label_preview,
             "bundle_count": dominant_state_bundle_count,
             "summary": f"{label} already has a unique dominant state {dominant_state_label_preview}",
+            "next_action": f"carry {label} forward on its dominant representative state {dominant_state_label_preview}",
         }
 
     if top_state_tie_count > 1 and top_state_bundle_count > 0:
@@ -2852,6 +2855,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
                 f"{label} is still tied across {top_state_tie_count} top {state_label} "
                 f"at {top_state_bundle_count} {bundle_label} each"
             ),
+            "next_action": f"wait for one dominant {label} state to emerge before narrowing this seam",
         }
 
     return {
@@ -2861,6 +2865,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_surf
         "state_label_preview": None,
         "bundle_count": 0,
         "summary": f"{label} still varies without one surfaced representative state",
+        "next_action": f"review {label} branch fanout directly before narrowing this seam",
     }
 
 
@@ -2876,6 +2881,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
             "state_label_preview": None,
             "bundle_count": 0,
             "summary": "query-#2 has no surfaced internally aligned bundle states yet",
+            "next_action": "refresh surfaced query-#2 aligned states before narrowing this seam",
         }
 
     top_state_bundle_count = 0
@@ -2898,6 +2904,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
             "state_label_preview": state_label_preview,
             "bundle_count": len(states[0].get("bundle_labels") or []),
             "summary": f"query-#2 is already stable on {state_label_preview}",
+            "next_action": f"carry query-#2 forward on its stable aligned branch {state_label_preview}",
         }
 
     if len(top_states) == 1 and top_state_bundle_count > 0:
@@ -2910,6 +2917,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
             "state_label_preview": state_label_preview,
             "bundle_count": top_state_bundle_count,
             "summary": f"query-#2 already has a unique dominant aligned branch {state_label_preview}",
+            "next_action": f"carry query-#2 forward on its dominant aligned branch {state_label_preview}",
         }
 
     state_label = "state" if len(top_states) == 1 else "states"
@@ -2924,6 +2932,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_quer
             f"query-#2 is still tied across {len(top_states)} top {state_label} "
             f"at {top_state_bundle_count} {bundle_label} each"
         ),
+        "next_action": "resolve the query-#2 branch tie before narrowing this seam",
     }
 
 
@@ -2940,6 +2949,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "state_label_preview": None,
             "bundle_count": 0,
             "summary": "later-query drift has no surfaced query-#2 branch context yet",
+            "next_action": "refresh query-#2 branch context before narrowing later-query drift",
         }
 
     top_query_two_bundle_count = 0
@@ -2970,6 +2980,7 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
                 f"query-#2 is tied across {len(top_query_two_states)} top {state_label} "
                 f"at {top_query_two_bundle_count} {bundle_label} each"
             ),
+            "next_action": "resolve query-#2 first, then narrow later-query drift within the chosen branch",
         }
 
     selected_query_two_state_id = str(selected_query_two_state.get("state_id") or "missing")
@@ -3003,6 +3014,10 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
                 "later-query drift has no surfaced later-query states yet for the chosen query-#2 branch "
                 f"{selected_query_two_state_preview}"
             ),
+            "next_action": (
+                "refresh later-query states for the chosen query-#2 branch "
+                f"{selected_query_two_state_preview} before narrowing this seam"
+            ),
         }
 
     later_query_states = list(matching_state.get("later_query_states") or [])
@@ -3017,6 +3032,10 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "summary": (
                 "later-query drift has no surfaced later-query states yet for the chosen query-#2 branch "
                 f"{selected_query_two_state_preview}"
+            ),
+            "next_action": (
+                "refresh later-query states for the chosen query-#2 branch "
+                f"{selected_query_two_state_preview} before narrowing this seam"
             ),
         }
 
@@ -3044,6 +3063,10 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
                 "later-query drift is already stable within query-#2 branch "
                 f"{selected_query_two_state_preview} on {state_label_preview}"
             ),
+            "next_action": (
+                "carry later-query drift forward within query-#2 branch "
+                f"{selected_query_two_state_preview} on stable state {state_label_preview}"
+            ),
         }
 
     if len(top_later_query_states) == 1 and top_later_query_bundle_count > 0:
@@ -3060,6 +3083,10 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
                 "later-query drift already has a unique dominant state within query-#2 branch "
                 f"{selected_query_two_state_preview}: {state_label_preview}"
             ),
+            "next_action": (
+                "carry later-query drift forward within query-#2 branch "
+                f"{selected_query_two_state_preview} on dominant state {state_label_preview}"
+            ),
         }
 
     state_label = "state" if len(top_later_query_states) == 1 else "states"
@@ -3075,6 +3102,10 @@ def summarize_branch_selector_compatibility_target_narrowing_candidate_from_late
             "later-query drift is still tied within query-#2 branch "
             f"{selected_query_two_state_preview} across {len(top_later_query_states)} top {state_label} "
             f"at {top_later_query_bundle_count} {bundle_label} each"
+        ),
+        "next_action": (
+            "wait for one dominant later-query state within query-#2 branch "
+            f"{selected_query_two_state_preview} before narrowing this seam"
         ),
     }
 
@@ -3142,6 +3173,7 @@ def normalize_branch_selector_compatibility_target_bucket_candidate_details(
                 ),
                 "bundle_count": bundle_count,
                 "summary": str(candidate.get("summary") or "").strip(),
+                "next_action": str(candidate.get("next_action") or "").strip(),
             }
         )
 
@@ -3200,6 +3232,31 @@ def render_branch_selector_compatibility_target_bucket_candidate_review_lines(
             line += f" ({summary})"
         rendered_lines.append(line)
     return rendered_lines
+
+
+def summarize_branch_selector_compatibility_target_bucket_candidate_next_actions(
+    details: Iterable[dict[str, Any]] | None,
+    *,
+    bucket_keys: Iterable[str] | None = None,
+) -> list[str]:
+    normalized_details = normalize_branch_selector_compatibility_target_bucket_candidate_details(details)
+    detail_by_bucket_key = {
+        str(detail.get("bucket_key") or ""): detail for detail in normalized_details
+    }
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(
+        bucket_keys if bucket_keys is not None else detail_by_bucket_key
+    )
+    rendered_actions: list[str] = []
+    for bucket_key in ordered_bucket_keys:
+        detail = detail_by_bucket_key.get(bucket_key)
+        if not detail:
+            continue
+        next_action = str(detail.get("next_action") or "").strip()
+        if not next_action:
+            continue
+        label = str(detail.get("bucket_label") or compatibility_target_bucket_label(bucket_key)).strip()
+        rendered_actions.append(f"{bucket_key}={label}: {next_action}")
+    return rendered_actions
 
 
 def summarize_branch_selector_compatibility_target_contract_key(
@@ -5142,6 +5199,18 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
             bucket_keys=runtime_only_blocking_unresolved_bucket_keys,
         )
     )
+    runtime_only_blocking_ready_bucket_next_actions = (
+        summarize_branch_selector_compatibility_target_bucket_candidate_next_actions(
+            bucket_candidate_details,
+            bucket_keys=runtime_only_blocking_ready_bucket_keys,
+        )
+    )
+    runtime_only_blocking_unresolved_bucket_next_actions = (
+        summarize_branch_selector_compatibility_target_bucket_candidate_next_actions(
+            bucket_candidate_details,
+            bucket_keys=runtime_only_blocking_unresolved_bucket_keys,
+        )
+    )
     changed_bucket_count = len(changed_bucket_keys)
     runtime_blocking_changed_bucket_count = len(runtime_blocking_changed_bucket_keys)
     freeze_only_changed_bucket_count = len(freeze_only_changed_bucket_keys)
@@ -5153,25 +5222,44 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         runtime_only_blocking_narrowing_summary = (
             "no runtime-only seam blockers sit outside the carried contract drift"
         )
+        runtime_only_blocking_next_action = (
+            "no separate runtime-only narrowing move is needed outside the carried contract drift"
+        )
     elif not bucket_candidate_details:
         runtime_only_blocking_narrowing_status = "candidate_status_unavailable"
         runtime_only_blocking_narrowing_summary = (
             "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
+        )
+        runtime_only_blocking_next_action = (
+            "refresh narrowed-candidate status for the runtime-only seam blockers on the next family report"
         )
     elif runtime_only_blocking_ready_bucket_count == runtime_only_blocking_bucket_count:
         runtime_only_blocking_narrowing_status = "all_runtime_only_blockers_ready"
         runtime_only_blocking_narrowing_summary = (
             "every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative"
         )
+        runtime_only_blocking_next_action = (
+            "runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift or the surviving family mismatch instead"
+        )
     elif runtime_only_blocking_ready_bucket_count == 0:
         runtime_only_blocking_narrowing_status = "runtime_only_blockers_unresolved"
         runtime_only_blocking_narrowing_summary = (
             "every runtime-only seam blocker outside the carried drift still needs more narrowed-target review"
         )
+        runtime_only_blocking_next_action = (
+            render_surface_list(runtime_only_blocking_unresolved_bucket_next_actions)
+            if runtime_only_blocking_unresolved_bucket_next_actions
+            else "resolve the runtime-only seam blockers directly before narrowing this family"
+        )
     else:
         runtime_only_blocking_narrowing_status = "runtime_only_blockers_mixed_readiness"
         runtime_only_blocking_narrowing_summary = (
             "some runtime-only seam blockers outside the carried drift already have narrowed-target representatives, while others still need more review"
+        )
+        runtime_only_blocking_next_action = (
+            render_surface_list(runtime_only_blocking_unresolved_bucket_next_actions)
+            if runtime_only_blocking_unresolved_bucket_next_actions
+            else "finish the unresolved runtime-only seam blockers before treating the runtime-only lane as fully narrowed"
         )
     if changed_bucket_count == 0 and not blocking_bucket_keys:
         changed_runtime_overlap_status = "no_changed_or_runtime_blocking_buckets"
@@ -5368,11 +5456,14 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "runtime_only_blocking_ready_bucket_keys": runtime_only_blocking_ready_bucket_keys,
         "runtime_only_blocking_ready_bucket_labels": runtime_only_blocking_ready_bucket_labels,
         "runtime_only_blocking_ready_bucket_review_lines": runtime_only_blocking_ready_bucket_review_lines,
+        "runtime_only_blocking_ready_bucket_next_actions": runtime_only_blocking_ready_bucket_next_actions,
         "runtime_only_blocking_ready_bucket_count": runtime_only_blocking_ready_bucket_count,
         "runtime_only_blocking_unresolved_bucket_keys": runtime_only_blocking_unresolved_bucket_keys,
         "runtime_only_blocking_unresolved_bucket_labels": runtime_only_blocking_unresolved_bucket_labels,
         "runtime_only_blocking_unresolved_bucket_review_lines": runtime_only_blocking_unresolved_bucket_review_lines,
+        "runtime_only_blocking_unresolved_bucket_next_actions": runtime_only_blocking_unresolved_bucket_next_actions,
         "runtime_only_blocking_unresolved_bucket_count": runtime_only_blocking_unresolved_bucket_count,
+        "runtime_only_blocking_next_action": runtime_only_blocking_next_action,
         "changed_runtime_overlap_status": changed_runtime_overlap_status,
         "changed_runtime_overlap_summary": changed_runtime_overlap_summary,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
@@ -15947,6 +16038,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- runtime-only ready bucket review lines: "
                 f"{render_surface_list([str(line) for line in runtime_only_blocking_ready_bucket_review_lines])}"
             )
+        runtime_only_blocking_ready_bucket_next_actions = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_ready_bucket_next_actions") or []
+        )
+        if runtime_only_blocking_ready_bucket_next_actions:
+            lines.append(
+                "- runtime-only ready bucket next actions: "
+                f"{render_surface_list([str(line) for line in runtime_only_blocking_ready_bucket_next_actions])}"
+            )
         runtime_only_blocking_unresolved_bucket_labels = (
             freeze_vs_runtime_decision.get("runtime_only_blocking_unresolved_bucket_labels") or []
         )
@@ -15970,6 +16069,21 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- runtime-only unresolved bucket review lines: "
                 f"{render_surface_list([str(line) for line in runtime_only_blocking_unresolved_bucket_review_lines])}"
+            )
+        runtime_only_blocking_unresolved_bucket_next_actions = (
+            freeze_vs_runtime_decision.get("runtime_only_blocking_unresolved_bucket_next_actions") or []
+        )
+        if runtime_only_blocking_unresolved_bucket_next_actions:
+            lines.append(
+                "- runtime-only unresolved bucket next actions: "
+                f"{render_surface_list([str(line) for line in runtime_only_blocking_unresolved_bucket_next_actions])}"
+            )
+        runtime_only_blocking_next_action = str(
+            freeze_vs_runtime_decision.get("runtime_only_blocking_next_action") or ""
+        )
+        if runtime_only_blocking_next_action:
+            lines.append(
+                f"- runtime-only blocker next action: {runtime_only_blocking_next_action}"
             )
         changed_bucket_count = int(freeze_vs_runtime_decision.get("changed_bucket_count") or 0)
         runtime_blocking_changed_bucket_count = int(
