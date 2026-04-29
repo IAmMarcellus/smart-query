@@ -3301,6 +3301,14 @@ def summarize_bucket_key_prefixed_surface_line_map(
     return line_map
 
 
+def summarize_bucket_keys_from_prefixed_surface_lines(
+    lines: Iterable[str] | None,
+) -> list[str]:
+    return order_compatibility_target_bucket_keys(
+        summarize_bucket_key_prefixed_surface_line_map(lines).keys()
+    )
+
+
 def summarize_runtime_only_candidate_review_line_records(
     lines: Iterable[str] | None,
 ) -> dict[str, dict[str, Any]]:
@@ -3357,19 +3365,36 @@ def resolve_freeze_vs_runtime_decision_render_fields(
 ) -> dict[str, Any]:
     decision = dict(freeze_vs_runtime_decision or {})
 
-    blocking_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (decision.get("blocking_bucket_keys") or [])
-            if bucket_key is not None
-        ]
+    blocking_bucket_review_lines = decision.get("blocking_bucket_review_lines") or []
+    line_backed_blocking_bucket_keys = summarize_bucket_keys_from_prefixed_surface_lines(
+        blocking_bucket_review_lines
     )
-    changed_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (decision.get("changed_bucket_keys") or [])
-            if bucket_key is not None
-        ]
+    exact_changed_bucket_lines = decision.get("exact_changed_bucket_lines") or []
+    line_backed_changed_bucket_keys = summarize_bucket_keys_from_prefixed_surface_lines(
+        exact_changed_bucket_lines
+    )
+
+    blocking_bucket_keys = (
+        line_backed_blocking_bucket_keys
+        if line_backed_blocking_bucket_keys
+        else order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (decision.get("blocking_bucket_keys") or [])
+                if bucket_key is not None
+            ]
+        )
+    )
+    changed_bucket_keys = (
+        line_backed_changed_bucket_keys
+        if line_backed_changed_bucket_keys
+        else order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (decision.get("changed_bucket_keys") or [])
+                if bucket_key is not None
+            ]
+        )
     )
     stored_runtime_blocking_changed_bucket_keys = order_compatibility_target_bucket_keys(
         [
@@ -3412,7 +3437,7 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         runtime_only_blocking_bucket_keys = stored_runtime_only_blocking_bucket_keys
 
     blocking_bucket_line_map = summarize_bucket_key_prefixed_surface_line_map(
-        decision.get("blocking_bucket_review_lines") or []
+        blocking_bucket_review_lines
     )
     runtime_blocking_changed_bucket_review_lines = [
         blocking_bucket_line_map[bucket_key]

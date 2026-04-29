@@ -11583,6 +11583,99 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_prefers_line_backed_blocking_and_changed_bucket_keys_over_stale_top_level_arrays(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "line-backed blocker and drift evidence should override stale stored bucket arrays",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order"],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order (shared default-order state still fans out across conflicting query-#2 branches)",
+                        "replay_order=replay order (replay order still splits across sibling bundles)",
+                        "query_two=query-#2 (2 internally aligned query-#2 states still fan out across split bundles)",
+                    ],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "after_reset_order=after-reset order (bundle count: 100 -> 101)"
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["default_order", "replay_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (stale replay-order representative)",
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": [],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                    "runtime_only_blocking_bucket_count": 1,
+                    "runtime_only_blocking_ready_bucket_count": 2,
+                    "runtime_only_blocking_unresolved_bucket_count": 0,
+                    "runtime_only_blocking_missing_candidate_bucket_count": 0,
+                }
+            }
+        )
+
+        self.assertIn(
+            "- changed buckets: after_reset_order",
+            rendered,
+        )
+        self.assertNotIn(
+            "- changed buckets: default_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime blocking buckets: default order, replay order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime blocking bucket keys: default_order, replay_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime relation: disjoint",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime blockers outside narrowed drift: default order, replay order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocking bucket keys: default_order, replay_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blockers already represented in narrowed target: default order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blockers missing narrowed-candidate coverage: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blockers still unresolved in narrowing: query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime counts: changed=1, shared=0, freeze-only=1, runtime-only=3",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only narrowing counts: ready=1, unresolved=1, missing-candidate=1",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket keys: default_order, replay_order",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_overlap_between_changed_and_runtime_blocking_buckets(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
