@@ -12135,6 +12135,62 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_does_not_invent_missing_coverage_lines_from_key_array_only_ready_unresolved_split(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stored ready/unresolved key arrays without carried review lines should stay coverage-complete without inventing missing-candidate lines",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["replay_order"],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["query_two"],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only candidate coverage status: complete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage summary: every runtime-only seam blocker outside the carried drift has narrowed-candidate coverage in this report",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket keys: query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only narrowing counts: ready=1, unresolved=1, missing-candidate=0",
+            rendered,
+        )
+        self.assertNotIn(
+            "missing narrowed-candidate coverage in this report",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only candidate coverage lines:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only blockers missing narrowed-candidate coverage:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate bucket keys:",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_missing_candidate_fields_when_line_backed_side_is_empty(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -12703,6 +12759,124 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- change classification source: stored_fields (detail-complete=no)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_freeze_vs_runtime_change_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and sibling branch fanout still blocks runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "contract_changed",
+                    "continuity_reason": "bucket_contract_drift",
+                    "contract_change_signal": "representative_state_changed",
+                    "changed_bucket_keys": ["default_order"],
+                    "changed_bucket_count": 1,
+                    "metadata_only_changed_bucket_keys": [],
+                    "metadata_only_changed_bucket_count": 0,
+                    "representative_state_changed_bucket_keys": ["default_order"],
+                    "representative_state_changed_bucket_count": 1,
+                    "changed_field_counts": {"bundle_count": 99},
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_bucket_transition_summaries": ["stale transition"],
+                    "changed_bucket_transition_summary_map": {
+                        "default_order": "stale default order",
+                    },
+                    "exact_changed_bucket_lines": ["default_order=stale default order"],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=stale default order"
+                    ],
+                    "change_review_summary": "stale change review summary",
+                    "focus_change_review_summary": "stale focus review summary",
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "epsilon.md, beta.md, zeta.md",
+                            "current_state_label": "epsilon.md, beta.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "stable",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 97,
+                            "current_bundle_count": 98,
+                            "changed_fields": ["candidate_status", "bundle_count"],
+                            "changed_field_labels": "candidate status and bundle count",
+                            "changed_field_transitions": [
+                                "candidate status: stable -> dominant",
+                                "bundle count: 97 -> 98",
+                            ],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "previous_state_label": "beta.md, epsilon.md, zeta.md",
+                            "current_state_label": "beta.md, epsilon.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 75,
+                            "current_bundle_count": 76,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 75 -> 76"],
+                            "metadata_only": True,
+                        },
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- contract change signal: metadata_only",
+            rendered,
+        )
+        self.assertIn(
+            "- changed buckets: default_order, replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- changed/runtime counts: changed=2, shared=0, freeze-only=2, runtime-only=0",
+            rendered,
+        )
+        self.assertIn(
+            "- change classification source: details (detail-complete=yes)",
+            rendered,
+        )
+        self.assertIn(
+            "- changed field counts: candidate status=1, bundle count=2",
+            rendered,
+        )
+        self.assertIn(
+            "- changed field profile: candidate_status_and_bundle_count",
+            rendered,
+        )
+        self.assertIn(
+            "- change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | transitions=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) and replay order (bundle count: 75 -> 76)",
+            rendered,
+        )
+        self.assertIn(
+            "- exact changed bucket lines: default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) and replay_order=replay order (bundle count: 75 -> 76)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus continuity lines: default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
             rendered,
         )
 

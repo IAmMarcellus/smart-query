@@ -3378,13 +3378,26 @@ def resolve_freeze_vs_runtime_decision_render_fields(
 ) -> dict[str, Any]:
     decision = dict(freeze_vs_runtime_decision or {})
 
-    blocking_bucket_review_lines = decision.get("blocking_bucket_review_lines") or []
+    changed_bucket_details = [
+        detail
+        for detail in (decision.get("changed_bucket_details") or [])
+        if isinstance(detail, dict)
+    ]
+    blocking_bucket_review_lines = [
+        str(line)
+        for line in (decision.get("blocking_bucket_review_lines") or [])
+        if str(line).strip()
+    ]
     line_backed_blocking_bucket_keys = summarize_bucket_keys_from_prefixed_surface_lines(
         blocking_bucket_review_lines
     )
-    exact_changed_bucket_lines = decision.get("exact_changed_bucket_lines") or []
-    line_backed_changed_bucket_keys = summarize_bucket_keys_from_prefixed_surface_lines(
-        exact_changed_bucket_lines
+    stored_exact_changed_bucket_lines = [
+        str(line)
+        for line in (decision.get("exact_changed_bucket_lines") or [])
+        if str(line).strip()
+    ]
+    stored_line_backed_changed_bucket_keys = summarize_bucket_keys_from_prefixed_surface_lines(
+        stored_exact_changed_bucket_lines
     )
 
     blocking_bucket_keys = (
@@ -3398,17 +3411,150 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             ]
         )
     )
-    changed_bucket_keys = (
-        line_backed_changed_bucket_keys
-        if line_backed_changed_bucket_keys
-        else order_compatibility_target_bucket_keys(
+    changed_bucket_keys = resolve_branch_selector_compatibility_target_contract_bucket_keys(
+        stored_keys=(
+            stored_line_backed_changed_bucket_keys
+            if stored_line_backed_changed_bucket_keys
+            else decision.get("changed_bucket_keys")
+        ),
+        bucket_details=changed_bucket_details,
+    )
+    if changed_bucket_details:
+        changed_bucket_transition_summaries = (
+            resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summaries(
+                stored_summaries=decision.get("changed_bucket_transition_summaries"),
+                changed_bucket_details=changed_bucket_details,
+            )
+        )
+        changed_bucket_transition_summary_map = (
+            resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(
+                stored_summary_map=decision.get("changed_bucket_transition_summary_map"),
+                changed_bucket_details=changed_bucket_details,
+            )
+        )
+        exact_changed_bucket_lines = resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+            stored_lines=stored_exact_changed_bucket_lines,
+            changed_bucket_transition_summary_map=changed_bucket_transition_summary_map,
+            bucket_keys=changed_bucket_keys,
+        )
+        focus_changed_bucket_transition_lines = (
+            resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
+                stored_lines=decision.get("focus_changed_bucket_transition_lines"),
+                changed_bucket_transition_summary_map=changed_bucket_transition_summary_map,
+                bucket_keys=COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+            )
+        )
+        changed_field_counts = resolve_branch_selector_compatibility_target_contract_changed_field_counts(
+            stored_counts=decision.get("changed_field_counts"),
+            changed_bucket_details=changed_bucket_details,
+        )
+        changed_field_profile = resolve_branch_selector_compatibility_target_contract_changed_field_profile(
+            stored_profile=decision.get("changed_field_profile"),
+            changed_field_counts=changed_field_counts,
+        )
+        metadata_only_changed_bucket_keys = resolve_branch_selector_compatibility_target_contract_metadata_only_changed_bucket_keys(
+            stored_keys=decision.get("metadata_only_changed_bucket_keys"),
+            changed_bucket_details=changed_bucket_details,
+        )
+        representative_state_changed_bucket_keys = resolve_branch_selector_compatibility_target_contract_representative_state_changed_bucket_keys(
+            stored_keys=decision.get("representative_state_changed_bucket_keys"),
+            changed_bucket_details=changed_bucket_details,
+        )
+    else:
+        changed_bucket_transition_summaries = [
+            str(summary)
+            for summary in (decision.get("changed_bucket_transition_summaries") or [])
+            if str(summary).strip()
+        ]
+        changed_bucket_transition_summary_map = {
+            str(bucket_key).strip(): str(summary).strip()
+            for bucket_key, summary in (
+                decision.get("changed_bucket_transition_summary_map") or {}
+            ).items()
+            if str(bucket_key).strip() and str(summary).strip()
+        }
+        exact_changed_bucket_lines = stored_exact_changed_bucket_lines
+        focus_changed_bucket_transition_lines = [
+            str(line)
+            for line in (decision.get("focus_changed_bucket_transition_lines") or [])
+            if str(line).strip()
+        ]
+        changed_field_counts = {
+            str(field_name).strip(): int(count)
+            for field_name, count in (decision.get("changed_field_counts") or {}).items()
+            if str(field_name).strip() and str(count).strip().lstrip("-").isdigit() and int(count) > 0
+        }
+        changed_field_profile = str(decision.get("changed_field_profile") or "<none>")
+        metadata_only_changed_bucket_keys = order_compatibility_target_bucket_keys(
             [
                 str(bucket_key)
-                for bucket_key in (decision.get("changed_bucket_keys") or [])
+                for bucket_key in (decision.get("metadata_only_changed_bucket_keys") or [])
                 if bucket_key is not None
             ]
         )
-    )
+        representative_state_changed_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (
+                    decision.get("representative_state_changed_bucket_keys") or []
+                )
+                if bucket_key is not None
+            ]
+        )
+    if changed_bucket_details:
+        change_classification_detail_complete = (
+            summarize_branch_selector_compatibility_target_contract_change_classification_detail_complete(
+                changed_bucket_details
+            )
+        )
+        change_classification_source = (
+            resolve_branch_selector_compatibility_target_contract_change_classification_source(
+                changed_bucket_details=changed_bucket_details,
+                stored_metadata_only_changed_bucket_keys=decision.get(
+                    "metadata_only_changed_bucket_keys"
+                ),
+                stored_representative_state_changed_bucket_keys=decision.get(
+                    "representative_state_changed_bucket_keys"
+                ),
+            )
+        )
+    else:
+        change_classification_detail_complete = bool(
+            decision.get("change_classification_detail_complete")
+        )
+        change_classification_source = str(
+            decision.get("change_classification_source") or "<none>"
+        )
+    if changed_bucket_details:
+        change_review_summary = resolve_branch_selector_compatibility_target_contract_change_review_summary(
+            stored_summary=decision.get("change_review_summary"),
+            changed_field_profile=changed_field_profile,
+            changed_field_counts=changed_field_counts,
+            changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+        )
+        focus_change_review_summary = (
+            resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
+                stored_summary=decision.get("focus_change_review_summary"),
+                changed_field_profile=changed_field_profile,
+                changed_field_counts=changed_field_counts,
+                focus_changed_bucket_transition_lines=focus_changed_bucket_transition_lines,
+                exact_changed_bucket_lines=exact_changed_bucket_lines,
+            )
+        )
+    else:
+        change_review_summary = str(decision.get("change_review_summary") or "<none>")
+        focus_change_review_summary = str(
+            decision.get("focus_change_review_summary") or "<none>"
+        )
+    if change_classification_source == "details":
+        contract_change_signal = summarize_branch_selector_compatibility_target_contract_change_signal(
+            status=str(decision.get("continuity_status") or "<none>"),
+            changed_bucket_keys=changed_bucket_keys,
+            metadata_only_changed_bucket_keys=metadata_only_changed_bucket_keys,
+            representative_state_changed_bucket_keys=representative_state_changed_bucket_keys,
+        )
+    else:
+        contract_change_signal = str(decision.get("contract_change_signal") or "<none>")
     stored_runtime_blocking_changed_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
@@ -3690,11 +3836,21 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         )
     runtime_only_blocking_bucket_coverage_lines: list[str] = []
     if candidate_evidence_present:
+        resolved_coverage_line_map = summarize_bucket_key_prefixed_surface_line_map(
+            runtime_only_blocking_ready_bucket_review_lines
+            + runtime_only_blocking_unresolved_bucket_review_lines
+            + runtime_only_blocking_missing_candidate_bucket_review_lines
+        )
         for bucket_key in runtime_only_blocking_bucket_keys:
             record = candidate_line_records.get(bucket_key)
             if record:
                 runtime_only_blocking_bucket_coverage_lines.append(str(record.get("line") or ""))
-            else:
+                continue
+            resolved_line = resolved_coverage_line_map.get(bucket_key)
+            if resolved_line:
+                runtime_only_blocking_bucket_coverage_lines.append(resolved_line)
+                continue
+            if bucket_key in missing_candidate_bucket_keys:
                 runtime_only_blocking_bucket_coverage_lines.extend(
                     render_runtime_only_missing_candidate_bucket_review_lines([bucket_key])
                 )
@@ -3978,6 +4134,28 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     decision["runtime_only_blocking_next_action"] = runtime_only_blocking_next_action
     decision["changed_bucket_keys"] = changed_bucket_keys
     decision["changed_bucket_count"] = changed_bucket_count
+    decision["changed_bucket_transition_summaries"] = changed_bucket_transition_summaries
+    decision["exact_changed_bucket_lines"] = exact_changed_bucket_lines
+    decision["focus_changed_bucket_transition_lines"] = (
+        focus_changed_bucket_transition_lines
+    )
+    decision["changed_field_counts"] = changed_field_counts
+    decision["changed_field_profile"] = changed_field_profile
+    decision["metadata_only_changed_bucket_keys"] = metadata_only_changed_bucket_keys
+    decision["metadata_only_changed_bucket_count"] = len(metadata_only_changed_bucket_keys)
+    decision["representative_state_changed_bucket_keys"] = (
+        representative_state_changed_bucket_keys
+    )
+    decision["representative_state_changed_bucket_count"] = len(
+        representative_state_changed_bucket_keys
+    )
+    decision["change_classification_source"] = change_classification_source
+    decision["change_classification_detail_complete"] = (
+        change_classification_detail_complete
+    )
+    decision["change_review_summary"] = change_review_summary
+    decision["focus_change_review_summary"] = focus_change_review_summary
+    decision["contract_change_signal"] = contract_change_signal
     decision["runtime_blocking_changed_bucket_count"] = (
         runtime_blocking_changed_bucket_count
     )
