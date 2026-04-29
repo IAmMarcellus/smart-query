@@ -3598,6 +3598,22 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         unresolved_bucket_keys = []
         missing_candidate_bucket_keys = []
 
+    ready_review_line_map = summarize_bucket_key_prefixed_surface_line_map(ready_review_lines)
+    unresolved_review_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        unresolved_review_lines
+    )
+
+    def filter_bucket_surface_lines(
+        bucket_keys: list[str],
+        line_map: dict[str, str],
+        stored_lines: list[str],
+    ) -> list[str]:
+        if not bucket_keys:
+            return []
+        if line_map:
+            return [line_map[bucket_key] for bucket_key in bucket_keys if bucket_key in line_map]
+        return stored_lines
+
     if candidate_line_records:
         runtime_only_blocking_ready_bucket_review_lines = [
             candidate_line_records[bucket_key]["line"]
@@ -3610,8 +3626,16 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             if bucket_key in candidate_line_records
         ]
     else:
-        runtime_only_blocking_ready_bucket_review_lines = ready_review_lines
-        runtime_only_blocking_unresolved_bucket_review_lines = unresolved_review_lines
+        runtime_only_blocking_ready_bucket_review_lines = filter_bucket_surface_lines(
+            ready_bucket_keys,
+            ready_review_line_map,
+            ready_review_lines,
+        )
+        runtime_only_blocking_unresolved_bucket_review_lines = filter_bucket_surface_lines(
+            unresolved_bucket_keys,
+            unresolved_review_line_map,
+            unresolved_review_lines,
+        )
     runtime_only_blocking_missing_candidate_bucket_review_lines = [
         candidate_line_records[bucket_key]["line"]
         for bucket_key in missing_candidate_bucket_keys
@@ -3655,23 +3679,12 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     ready_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
         stored_runtime_only_blocking_ready_bucket_next_actions
     )
-    def filter_bucket_next_action_lines(
-        bucket_keys: list[str],
-        line_map: dict[str, str],
-        stored_lines: list[str],
-    ) -> list[str]:
-        if not bucket_keys:
-            return []
-        if line_map:
-            return [line_map[bucket_key] for bucket_key in bucket_keys if bucket_key in line_map]
-        return stored_lines
-
-    runtime_only_blocking_unresolved_bucket_next_actions = filter_bucket_next_action_lines(
+    runtime_only_blocking_unresolved_bucket_next_actions = filter_bucket_surface_lines(
         unresolved_bucket_keys,
         unresolved_next_action_line_map,
         stored_runtime_only_blocking_unresolved_bucket_next_actions,
     )
-    runtime_only_blocking_ready_bucket_next_actions = filter_bucket_next_action_lines(
+    runtime_only_blocking_ready_bucket_next_actions = filter_bucket_surface_lines(
         ready_bucket_keys,
         ready_next_action_line_map,
         stored_runtime_only_blocking_ready_bucket_next_actions,

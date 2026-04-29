@@ -11981,6 +11981,99 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_review_lines_when_overlap_empties_runtime_only_side_without_coverage_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "overlap-derived empty runtime-only side should also clear stale key-array-only review lines",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order"],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order (live blocker review line)",
+                    ],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (live drift review line)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "default_order=default order: stale ready review line should disappear when the overlap empties the runtime-only side"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "default_order=default order: stale unresolved review line should disappear when the overlap empties the runtime-only side"
+                    ],
+                }
+            }
+        )
+
+        self.assertIn("- changed/runtime relation: identical", rendered)
+        self.assertIn(
+            "- runtime-only blocker narrowing status: no_runtime_only_blockers",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale ready review line should disappear when the overlap empties the runtime-only side",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale unresolved review line should disappear when the overlap empties the runtime-only side",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket review lines:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only unresolved bucket review lines:",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_filters_stale_runtime_only_review_line_arrays_without_coverage_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stored key-array narrowing evidence should also filter stale review lines when no coverage lines were carried",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["default_order", "replay_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 2 bundles] (replay order should stay on the ready side)",
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["query_two", "replay_order"],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                        "replay_order=replay order -> stale replay-order unresolved review line should disappear after the ready/unresolved split is re-applied",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only ready bucket review lines: default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state) and replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 2 bundles] (replay order should stay on the ready side)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket review lines: query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale replay-order unresolved review line should disappear after the ready/unresolved split is re-applied",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_missing_candidate_fields_when_line_backed_side_is_empty(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
