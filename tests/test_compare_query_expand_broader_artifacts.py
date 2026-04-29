@@ -12074,6 +12074,67 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_filters_stale_shared_review_lines_from_key_arrays_without_overlap_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stored key arrays should still filter stale shared review lines when no live overlap lines were carried",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_keys": ["default_order", "after_reset_order"],
+                    "runtime_blocking_changed_bucket_review_lines": [
+                        "default_order=default order (shared default-order line should stay)",
+                        "query_two=query-#2 (stale shared query-#2 line should disappear after the key-array overlap is re-applied)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- shared changed/runtime review lines: default_order=default order (shared default-order line should stay)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale shared query-#2 line should disappear after the key-array overlap is re-applied",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_filters_stale_runtime_only_blocker_review_lines_from_key_arrays_without_overlap_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stored key arrays should still filter stale runtime-only blocker review lines when no live overlap lines were carried",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["default_order", "after_reset_order"],
+                    "runtime_only_blocking_bucket_review_lines": [
+                        "replay_order=replay order (live replay-order runtime-only line should stay)",
+                        "query_two=query-#2 (live query-#2 runtime-only line should stay)",
+                        "default_order=default order (stale default-order runtime-only line should disappear after the key-array split is re-applied)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker review lines: replay_order=replay order (live replay-order runtime-only line should stay) and query_two=query-#2 (live query-#2 runtime-only line should stay)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale default-order runtime-only line should disappear after the key-array split is re-applied",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_drops_stale_runtime_only_missing_candidate_fields_when_line_backed_side_is_empty(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -12157,6 +12218,64 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn(
             "- runtime-only narrowing counts:",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_treats_statusless_runtime_only_coverage_lines_as_unresolved_not_missing(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "statusless live coverage should stay on the unresolved side instead of being downgraded into missing coverage",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (live carried coverage line without candidate status)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker narrowing status: runtime_only_blockers_unresolved",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: complete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket keys: replay_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket review lines: replay_order=replay order (live carried coverage line without candidate status) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket next actions: replay_order=replay order: review the remaining replay order branch fanout before narrowing this seam and query_two=query-#2: review the remaining query-#2 branch fanout before narrowing this seam",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: replay_order=replay order: review the remaining replay order branch fanout before narrowing this seam and query_two=query-#2: review the remaining query-#2 branch fanout before narrowing this seam",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only blockers missing narrowed-candidate coverage:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate bucket keys:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only missing-candidate next actions:",
             rendered,
         )
 
