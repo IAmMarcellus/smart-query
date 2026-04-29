@@ -3439,24 +3439,39 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     blocking_bucket_line_map = summarize_bucket_key_prefixed_surface_line_map(
         blocking_bucket_review_lines
     )
-    runtime_blocking_changed_bucket_review_lines = [
+    line_backed_overlap_inputs_present = bool(
+        blocking_bucket_review_lines or exact_changed_bucket_lines
+    )
+    derived_runtime_blocking_changed_bucket_review_lines = [
         blocking_bucket_line_map[bucket_key]
         for bucket_key in runtime_blocking_changed_bucket_keys
         if bucket_key in blocking_bucket_line_map
-    ] or [
-        str(line)
-        for line in (decision.get("runtime_blocking_changed_bucket_review_lines") or [])
-        if str(line).strip()
     ]
-    runtime_only_blocking_bucket_review_lines = [
+    if line_backed_overlap_inputs_present:
+        runtime_blocking_changed_bucket_review_lines = (
+            derived_runtime_blocking_changed_bucket_review_lines
+        )
+    else:
+        runtime_blocking_changed_bucket_review_lines = [
+            str(line)
+            for line in (decision.get("runtime_blocking_changed_bucket_review_lines") or [])
+            if str(line).strip()
+        ]
+    derived_runtime_only_blocking_bucket_review_lines = [
         blocking_bucket_line_map[bucket_key]
         for bucket_key in runtime_only_blocking_bucket_keys
         if bucket_key in blocking_bucket_line_map
-    ] or [
-        str(line)
-        for line in (decision.get("runtime_only_blocking_bucket_review_lines") or [])
-        if str(line).strip()
     ]
+    if line_backed_overlap_inputs_present:
+        runtime_only_blocking_bucket_review_lines = (
+            derived_runtime_only_blocking_bucket_review_lines
+        )
+    else:
+        runtime_only_blocking_bucket_review_lines = [
+            str(line)
+            for line in (decision.get("runtime_only_blocking_bucket_review_lines") or [])
+            if str(line).strip()
+        ]
 
     ready_review_lines = [
         str(line)
@@ -3570,16 +3585,20 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         unresolved_bucket_keys = []
         missing_candidate_bucket_keys = stored_missing_candidate_bucket_keys
 
-    runtime_only_blocking_ready_bucket_review_lines = [
-        candidate_line_records[bucket_key]["line"]
-        for bucket_key in ready_bucket_keys
-        if bucket_key in candidate_line_records
-    ] or ready_review_lines
-    runtime_only_blocking_unresolved_bucket_review_lines = [
-        candidate_line_records[bucket_key]["line"]
-        for bucket_key in unresolved_bucket_keys
-        if bucket_key in candidate_line_records
-    ] or unresolved_review_lines
+    if candidate_line_records:
+        runtime_only_blocking_ready_bucket_review_lines = [
+            candidate_line_records[bucket_key]["line"]
+            for bucket_key in ready_bucket_keys
+            if bucket_key in candidate_line_records
+        ]
+        runtime_only_blocking_unresolved_bucket_review_lines = [
+            candidate_line_records[bucket_key]["line"]
+            for bucket_key in unresolved_bucket_keys
+            if bucket_key in candidate_line_records
+        ]
+    else:
+        runtime_only_blocking_ready_bucket_review_lines = ready_review_lines
+        runtime_only_blocking_unresolved_bucket_review_lines = unresolved_review_lines
     runtime_only_blocking_missing_candidate_bucket_review_lines = [
         candidate_line_records[bucket_key]["line"]
         for bucket_key in missing_candidate_bucket_keys
