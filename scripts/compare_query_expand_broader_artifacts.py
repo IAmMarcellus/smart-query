@@ -4701,6 +4701,18 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "focus_change_review_summary": focus_change_review_summary,
         "current_contract_key": current_contract_key,
         "previous_contract_key": previous_contract_key,
+        "current_state_map_available": bool(
+            compatibility_target_contract_continuity.get("current_state_map_available")
+        ),
+        "previous_state_map_available": bool(
+            compatibility_target_contract_continuity.get("previous_state_map_available")
+        ),
+        "current_state_map_source": compatibility_target_contract_continuity.get(
+            "current_state_map_source"
+        ),
+        "previous_state_map_source": compatibility_target_contract_continuity.get(
+            "previous_state_map_source"
+        ),
     }
 
 
@@ -4723,6 +4735,18 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     freeze_gate_status = str(compatibility_target_freeze_gate.get("status") or "<none>")
     continuity_status = str(compatibility_target_freeze_gate.get("continuity_status") or "<none>")
     continuity_reason = str(compatibility_target_freeze_gate.get("continuity_reason") or "<none>")
+    current_state_map_available = bool(
+        compatibility_target_freeze_gate.get("current_state_map_available")
+    )
+    previous_state_map_available = bool(
+        compatibility_target_freeze_gate.get("previous_state_map_available")
+    )
+    current_state_map_source = str(
+        compatibility_target_freeze_gate.get("current_state_map_source") or "<none>"
+    )
+    previous_state_map_source = str(
+        compatibility_target_freeze_gate.get("previous_state_map_source") or "<none>"
+    )
     contract_change_signal = str(
         compatibility_target_freeze_gate.get("contract_change_signal") or "<none>"
     )
@@ -4861,6 +4885,10 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "freeze_gate_status": freeze_gate_status,
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
+        "current_state_map_available": current_state_map_available,
+        "previous_state_map_available": previous_state_map_available,
+        "current_state_map_source": current_state_map_source,
+        "previous_state_map_source": previous_state_map_source,
         "contract_change_signal": contract_change_signal,
         "review_as_fresh_contract": review_as_fresh_contract,
         "blocking_bucket_labels": blocking_bucket_labels,
@@ -15158,6 +15186,22 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         continuity_reason = str(freeze_vs_runtime_decision.get("continuity_reason") or "<none>")
         if continuity_reason != "<none>":
             lines.append(f"- continuity reason: {continuity_reason}")
+        current_state_map_source = str(
+            freeze_vs_runtime_decision.get("current_state_map_source") or "<none>"
+        )
+        previous_state_map_source = str(
+            freeze_vs_runtime_decision.get("previous_state_map_source") or "<none>"
+        )
+        if current_state_map_source != "<none>" or previous_state_map_source != "<none>":
+            lines.append(
+                "- state map availability: "
+                f"previous={'yes' if freeze_vs_runtime_decision.get('previous_state_map_available') else 'no'}, "
+                f"current={'yes' if freeze_vs_runtime_decision.get('current_state_map_available') else 'no'}"
+            )
+            lines.append(
+                "- state map sources: "
+                f"previous={previous_state_map_source}, current={current_state_map_source}"
+            )
         contract_change_signal = str(
             freeze_vs_runtime_decision.get("contract_change_signal") or "<none>"
         )

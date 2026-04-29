@@ -9183,6 +9183,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
                 "continuity_status": "contract_changed",
                 "continuity_reason": "bucket_contract_drift",
+                "previous_state_map_available": True,
+                "current_state_map_available": True,
+                "previous_state_map_source": "contract_state_map",
+                "current_state_map_source": "contract_state_map",
                 "contract_change_signal": "metadata_only",
                 "review_as_fresh_contract": True,
                 "changed_bucket_keys": ["after_reset_order"],
@@ -9217,6 +9221,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(decision["continuity_status"], "contract_changed")
         self.assertEqual(decision["continuity_reason"], "bucket_contract_drift")
+        self.assertTrue(decision["previous_state_map_available"])
+        self.assertTrue(decision["current_state_map_available"])
+        self.assertEqual(decision["previous_state_map_source"], "contract_state_map")
+        self.assertEqual(decision["current_state_map_source"], "contract_state_map")
         self.assertEqual(decision["contract_change_signal"], "metadata_only")
         self.assertEqual(decision["blocking_bucket_labels"], ["default order", "query-#2"])
         self.assertEqual(decision["changed_bucket_keys"], ["after_reset_order"])
@@ -10544,6 +10552,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
                     "continuity_status": "contract_changed",
                     "continuity_reason": "bucket_contract_drift",
+                    "previous_state_map_available": True,
+                    "current_state_map_available": False,
+                    "previous_state_map_source": "contract_state_map",
+                    "current_state_map_source": "missing",
                     "contract_change_signal": "metadata_only",
                     "blocking_bucket_labels": ["default order", "query-#2"],
                     "changed_bucket_keys": ["after_reset_order"],
@@ -10576,6 +10588,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- continuity status: contract_changed", rendered)
         self.assertIn("- continuity reason: bucket_contract_drift", rendered)
+        self.assertIn("- state map availability: previous=yes, current=no", rendered)
+        self.assertIn(
+            "- state map sources: previous=contract_state_map, current=missing",
+            rendered,
+        )
         self.assertIn(
             "- previous contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
             rendered,
