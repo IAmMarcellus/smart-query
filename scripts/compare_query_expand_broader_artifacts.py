@@ -11658,6 +11658,20 @@ def summarize_latest_local_smart_query_red_anchor(
         for line in (anchor.get("reopened_local_review_lines") or [])
         if str(line).strip()
     ]
+    local_qmd_internal_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (anchor.get("qmd_internal_bucket_keys") or [])
+        if str(bucket_key).strip()
+    ]
+    local_qmd_internal_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in local_qmd_internal_bucket_keys
+    ]
+    local_qmd_internal_review_lines = [
+        str(line)
+        for line in (anchor.get("qmd_internal_review_lines") or [])
+        if str(line).strip()
+    ]
     local_qmd_default_order = [
         str(item) for item in (anchor.get("default_order") or []) if str(item).strip()
     ]
@@ -11692,6 +11706,9 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_red_anchor_bucket_keys: list[str] = []
     previous_locally_red_anchor_bucket_labels: list[str] = []
     previous_locally_red_anchor_review_lines: list[str] = []
+    previous_locally_red_anchor_qmd_internal_bucket_keys: list[str] = []
+    previous_locally_red_anchor_qmd_internal_bucket_labels: list[str] = []
+    previous_locally_red_anchor_qmd_internal_review_lines: list[str] = []
     previous_locally_red_anchor_qmd_order_summary = ""
     previous_locally_red_anchor_smart_query_order_summary = ""
     earlier_local_green_signature_examples: list[dict[str, Any]] = []
@@ -11703,6 +11720,13 @@ def summarize_latest_local_smart_query_red_anchor(
     locally_resolved_since_previous_red_anchor_bucket_labels: list[str] = []
     newly_reopened_since_previous_red_anchor_bucket_keys: list[str] = []
     newly_reopened_since_previous_red_anchor_bucket_labels: list[str] = []
+    shared_qmd_internal_bucket_keys: list[str] = []
+    shared_qmd_internal_bucket_labels: list[str] = []
+    qmd_internal_resolved_since_previous_red_anchor_bucket_keys: list[str] = []
+    qmd_internal_resolved_since_previous_red_anchor_bucket_labels: list[str] = []
+    newly_reopened_qmd_internal_bucket_keys: list[str] = []
+    newly_reopened_qmd_internal_bucket_labels: list[str] = []
+    previous_locally_red_anchor_qmd_internal_summary = None
     earlier_local_green_signature_example_by_key: dict[str, dict[str, Any]] = {}
     earlier_local_red_signature_example_by_key: dict[str, dict[str, Any]] = {}
 
@@ -11714,21 +11738,9 @@ def summarize_latest_local_smart_query_red_anchor(
             "bucket_keys": reopened_local_bucket_keys,
             "bucket_labels": reopened_local_bucket_labels,
             "review_lines": reopened_local_review_lines,
-            "qmd_internal_bucket_keys": [
-                str(bucket_key)
-                for bucket_key in (anchor.get("qmd_internal_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ],
-            "qmd_internal_bucket_labels": [
-                compatibility_target_bucket_label(bucket_key)
-                for bucket_key in (anchor.get("qmd_internal_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ],
-            "qmd_internal_review_lines": [
-                str(line)
-                for line in (anchor.get("qmd_internal_review_lines") or [])
-                if str(line).strip()
-            ],
+            "qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
+            "qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
+            "qmd_internal_review_lines": local_qmd_internal_review_lines,
             "qmd_order_summary": local_qmd_order_summary,
             "smart_query_order_summary": local_smart_query_order_summary,
         }
@@ -11870,6 +11882,24 @@ def summarize_latest_local_smart_query_red_anchor(
             )
             if str(line).strip()
         ]
+        previous_locally_red_anchor_qmd_internal_bucket_keys = [
+            str(bucket_key)
+            for bucket_key in (
+                previous_locally_red_anchor.get("qmd_internal_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+        previous_locally_red_anchor_qmd_internal_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in previous_locally_red_anchor_qmd_internal_bucket_keys
+        ]
+        previous_locally_red_anchor_qmd_internal_review_lines = [
+            str(line)
+            for line in (
+                previous_locally_red_anchor.get("qmd_internal_review_lines") or []
+            )
+            if str(line).strip()
+        ]
         (
             previous_locally_red_anchor_qmd_order_summary,
             previous_locally_red_anchor_smart_query_order_summary,
@@ -11934,6 +11964,33 @@ def summarize_latest_local_smart_query_red_anchor(
             compatibility_target_bucket_label(bucket_key)
             for bucket_key in newly_reopened_since_previous_red_anchor_bucket_keys
         ]
+        shared_qmd_internal_bucket_keys = [
+            bucket_key
+            for bucket_key in local_qmd_internal_bucket_keys
+            if bucket_key in previous_locally_red_anchor_qmd_internal_bucket_keys
+        ]
+        shared_qmd_internal_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in shared_qmd_internal_bucket_keys
+        ]
+        qmd_internal_resolved_since_previous_red_anchor_bucket_keys = [
+            bucket_key
+            for bucket_key in previous_locally_red_anchor_qmd_internal_bucket_keys
+            if bucket_key not in local_qmd_internal_bucket_keys
+        ]
+        qmd_internal_resolved_since_previous_red_anchor_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in qmd_internal_resolved_since_previous_red_anchor_bucket_keys
+        ]
+        newly_reopened_qmd_internal_bucket_keys = [
+            bucket_key
+            for bucket_key in local_qmd_internal_bucket_keys
+            if bucket_key not in previous_locally_red_anchor_qmd_internal_bucket_keys
+        ]
+        newly_reopened_qmd_internal_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in newly_reopened_qmd_internal_bucket_keys
+        ]
 
         anchor_transition_parts: list[str] = []
         if shared_reopened_local_bucket_labels:
@@ -11958,6 +12015,29 @@ def summarize_latest_local_smart_query_red_anchor(
             )
             summary += (
                 f" and supersedes earlier locally red anchor {previous_locally_red_anchor_bundle_label}"
+            )
+
+        qmd_internal_transition_parts: list[str] = []
+        if shared_qmd_internal_bucket_labels:
+            qmd_internal_transition_parts.append(
+                "same-row qmd-only seams still include "
+                + ", ".join(shared_qmd_internal_bucket_labels)
+            )
+        if qmd_internal_resolved_since_previous_red_anchor_bucket_labels:
+            qmd_internal_transition_parts.append(
+                "same-row qmd-only seams no longer include "
+                + ", ".join(qmd_internal_resolved_since_previous_red_anchor_bucket_labels)
+            )
+        if newly_reopened_qmd_internal_bucket_labels:
+            qmd_internal_transition_parts.append(
+                "same-row qmd-only seams newly include "
+                + ", ".join(newly_reopened_qmd_internal_bucket_labels)
+            )
+        if qmd_internal_transition_parts:
+            previous_locally_red_anchor_qmd_internal_summary = (
+                f"newest locally red sibling {anchor.get('bundle_label', '<none>')} versus earlier locally red anchor "
+                f"{previous_locally_red_anchor_bundle_label}: "
+                + "; ".join(qmd_internal_transition_parts)
             )
 
     status = "newer_local_red_bundle_overrides_earlier_green_siblings"
@@ -12061,6 +12141,9 @@ def summarize_latest_local_smart_query_red_anchor(
         "reopened_local_bucket_keys": reopened_local_bucket_keys,
         "reopened_local_bucket_labels": reopened_local_bucket_labels,
         "reopened_local_review_lines": reopened_local_review_lines,
+        "local_qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
+        "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
+        "local_qmd_internal_review_lines": local_qmd_internal_review_lines,
         "local_qmd_default_order": local_qmd_default_order,
         "local_smart_query_default_order": local_smart_query_default_order,
         "local_qmd_replay_order": local_qmd_replay_order,
@@ -12072,6 +12155,9 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_bucket_keys": previous_locally_red_anchor_bucket_keys,
         "previous_locally_red_anchor_bucket_labels": previous_locally_red_anchor_bucket_labels,
         "previous_locally_red_anchor_review_lines": previous_locally_red_anchor_review_lines,
+        "previous_locally_red_anchor_qmd_internal_bucket_keys": previous_locally_red_anchor_qmd_internal_bucket_keys,
+        "previous_locally_red_anchor_qmd_internal_bucket_labels": previous_locally_red_anchor_qmd_internal_bucket_labels,
+        "previous_locally_red_anchor_qmd_internal_review_lines": previous_locally_red_anchor_qmd_internal_review_lines,
         "previous_locally_red_anchor_qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
         "earlier_local_green_signature_examples": earlier_local_green_signature_examples,
@@ -12083,7 +12169,14 @@ def summarize_latest_local_smart_query_red_anchor(
         "locally_resolved_since_previous_red_anchor_bucket_labels": locally_resolved_since_previous_red_anchor_bucket_labels,
         "newly_reopened_since_previous_red_anchor_bucket_keys": newly_reopened_since_previous_red_anchor_bucket_keys,
         "newly_reopened_since_previous_red_anchor_bucket_labels": newly_reopened_since_previous_red_anchor_bucket_labels,
+        "shared_qmd_internal_bucket_keys": shared_qmd_internal_bucket_keys,
+        "shared_qmd_internal_bucket_labels": shared_qmd_internal_bucket_labels,
+        "qmd_internal_resolved_since_previous_red_anchor_bucket_keys": qmd_internal_resolved_since_previous_red_anchor_bucket_keys,
+        "qmd_internal_resolved_since_previous_red_anchor_bucket_labels": qmd_internal_resolved_since_previous_red_anchor_bucket_labels,
+        "newly_reopened_qmd_internal_bucket_keys": newly_reopened_qmd_internal_bucket_keys,
+        "newly_reopened_qmd_internal_bucket_labels": newly_reopened_qmd_internal_bucket_labels,
         "previous_locally_red_anchor_summary": previous_locally_red_anchor_summary,
+        "previous_locally_red_anchor_qmd_internal_summary": previous_locally_red_anchor_qmd_internal_summary,
         "summary": summary,
         "authority_note": (
             "treat this newer locally red sibling as the current comparison anchor before any "
@@ -17330,6 +17423,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         ).strip()
         if local_qmd_order_summary:
             lines.append(f"- same-row qmd orders: {local_qmd_order_summary}")
+        local_qmd_internal_bucket_labels = (
+            latest_local_smart_query_red_anchor.get("local_qmd_internal_bucket_labels") or []
+        )
+        if local_qmd_internal_bucket_labels:
+            lines.append(
+                "- same-row qmd-only seams on current anchor: "
+                f"{render_surface_list([str(label) for label in local_qmd_internal_bucket_labels])}"
+            )
         local_smart_query_order_summary = str(
             latest_local_smart_query_red_anchor.get("local_smart_query_order_summary")
             or ""
@@ -17357,6 +17458,17 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- previous red-anchor qmd orders: "
                 f"{previous_locally_red_anchor_qmd_order_summary}"
+            )
+        previous_locally_red_anchor_qmd_internal_bucket_labels = (
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_red_anchor_qmd_internal_bucket_labels"
+            )
+            or []
+        )
+        if previous_locally_red_anchor_qmd_internal_bucket_labels:
+            lines.append(
+                "- previous red-anchor same-row qmd-only seams: "
+                f"{render_surface_list([str(label) for label in previous_locally_red_anchor_qmd_internal_bucket_labels])}"
             )
         previous_locally_red_anchor_smart_query_order_summary = str(
             latest_local_smart_query_red_anchor.get(
@@ -17400,10 +17512,46 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- newly reopened since previous red anchor: "
                 f"{render_surface_list([str(label) for label in newly_reopened_since_previous_red_anchor_bucket_labels])}"
             )
+        shared_qmd_internal_bucket_labels = (
+            latest_local_smart_query_red_anchor.get("shared_qmd_internal_bucket_labels")
+            or []
+        )
+        if shared_qmd_internal_bucket_labels:
+            lines.append(
+                "- same-row qmd-only seams still present since previous red anchor: "
+                f"{render_surface_list([str(label) for label in shared_qmd_internal_bucket_labels])}"
+            )
+        qmd_internal_resolved_since_previous_red_anchor_bucket_labels = (
+            latest_local_smart_query_red_anchor.get(
+                "qmd_internal_resolved_since_previous_red_anchor_bucket_labels"
+            )
+            or []
+        )
+        if qmd_internal_resolved_since_previous_red_anchor_bucket_labels:
+            lines.append(
+                "- same-row qmd-only seams resolved since previous red anchor: "
+                f"{render_surface_list([str(label) for label in qmd_internal_resolved_since_previous_red_anchor_bucket_labels])}"
+            )
+        newly_reopened_qmd_internal_bucket_labels = (
+            latest_local_smart_query_red_anchor.get(
+                "newly_reopened_qmd_internal_bucket_labels"
+            )
+            or []
+        )
+        if newly_reopened_qmd_internal_bucket_labels:
+            lines.append(
+                "- same-row qmd-only seams newly reopened since previous red anchor: "
+                f"{render_surface_list([str(label) for label in newly_reopened_qmd_internal_bucket_labels])}"
+            )
         if latest_local_smart_query_red_anchor.get("previous_locally_red_anchor_summary"):
             lines.append(
                 "- previous red-anchor transition: "
                 f"{latest_local_smart_query_red_anchor.get('previous_locally_red_anchor_summary')}"
+            )
+        if latest_local_smart_query_red_anchor.get("previous_locally_red_anchor_qmd_internal_summary"):
+            lines.append(
+                "- previous red-anchor qmd-only transition: "
+                f"{latest_local_smart_query_red_anchor.get('previous_locally_red_anchor_qmd_internal_summary')}"
             )
         if latest_local_smart_query_red_anchor.get("summary"):
             lines.append(

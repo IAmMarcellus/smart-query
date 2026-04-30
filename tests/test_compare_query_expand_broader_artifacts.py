@@ -8964,6 +8964,108 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_tracks_previous_local_red_anchor_qmd_only_transition(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-red-qmd-replay-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-qmd-after-reset-later",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_qmd_internal_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_qmd_internal_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["shared_qmd_internal_bucket_keys"],
+            [],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["qmd_internal_resolved_since_previous_red_anchor_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["newly_reopened_qmd_internal_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_qmd_internal_summary"],
+            "newest locally red sibling split-red-qmd-after-reset-later versus earlier locally red anchor split-red-qmd-replay-earlier: same-row qmd-only seams no longer include replay order; same-row qmd-only seams newly include after-reset order",
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_previous_local_red_anchor_qmd_only_transition(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-red-qmd-replay-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-qmd-after-reset-later",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn(
+            "- same-row qmd-only seams on current anchor: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor same-row qmd-only seams: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- same-row qmd-only seams resolved since previous red anchor: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- same-row qmd-only seams newly reopened since previous red anchor: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor qmd-only transition: newest locally red sibling split-red-qmd-after-reset-later versus earlier locally red anchor split-red-qmd-replay-earlier: same-row qmd-only seams no longer include replay order; same-row qmd-only seams newly include after-reset order",
+            rendered,
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_tracks_earlier_local_red_signature_examples(self) -> None:
         reports = [
             self._report(
