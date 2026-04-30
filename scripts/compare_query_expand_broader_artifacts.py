@@ -3272,6 +3272,24 @@ def render_runtime_only_missing_candidate_bucket_review_lines(
     return rendered_lines
 
 
+def render_runtime_only_inferred_candidate_bucket_review_line(
+    bucket_key: str,
+    coverage_kind: str,
+) -> str | None:
+    label = compatibility_target_bucket_label(bucket_key)
+    if coverage_kind == "ready":
+        return (
+            f"{bucket_key}={label} "
+            "(carried narrowed-candidate coverage says this runtime-only blocker is already represented in the narrowed target, but the detailed representative review line is unavailable in this report)"
+        )
+    if coverage_kind == "unresolved":
+        return (
+            f"{bucket_key}={label} "
+            "(carried narrowed-candidate coverage says this runtime-only blocker still needs more narrowed-target review, but the detailed review line is unavailable in this report)"
+        )
+    return None
+
+
 def render_runtime_only_missing_candidate_bucket_next_actions(
     bucket_keys: Iterable[str] | None,
 ) -> list[str]:
@@ -3976,6 +3994,26 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             bucket_keys=detail_unresolved_bucket_keys,
         )
     )
+    statusless_key_only_conflicting_runtime_only_candidate_bucket_keys = (
+        order_compatibility_target_bucket_keys(
+            [
+                bucket_key
+                for bucket_key, record in coverage_line_records.items()
+                if str((record or {}).get("coverage_kind") or "").strip() == "covered"
+                and bucket_key in stored_ready_bucket_keys
+                and bucket_key in stored_unresolved_bucket_keys
+                and bucket_key not in ready_review_line_map
+                and bucket_key not in unresolved_review_line_map
+                and bucket_key not in detail_ready_review_line_map
+                and bucket_key not in detail_unresolved_review_line_map
+            ]
+        )
+    )
+    if statusless_key_only_conflicting_runtime_only_candidate_bucket_keys:
+        candidate_evidence_present = False
+        ready_bucket_keys = []
+        unresolved_bucket_keys = []
+        missing_candidate_bucket_keys = []
 
     def filter_bucket_surface_lines(
         bucket_keys: list[str],
@@ -4049,6 +4087,12 @@ def resolve_freeze_vs_runtime_decision_render_fields(
                 ) or unresolved_line_map.get(bucket_key)
             if preferred_line:
                 return preferred_line
+            inferred_line = render_runtime_only_inferred_candidate_bucket_review_line(
+                bucket_key,
+                resolved_coverage_kind,
+            )
+            if inferred_line:
+                return inferred_line
         line = str((record or {}).get("line") or "").strip()
         return line or None
 
@@ -4229,9 +4273,14 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         )
     elif not candidate_evidence_present:
         runtime_only_blocking_candidate_coverage_status = "candidate_status_unavailable"
-        runtime_only_blocking_candidate_coverage_summary = (
-            "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
-        )
+        if statusless_key_only_conflicting_runtime_only_candidate_bucket_keys:
+            runtime_only_blocking_candidate_coverage_summary = (
+                "runtime-only seam blockers exist, but at least one statusless carried coverage line still conflicts between ready and unresolved narrowed-candidate carry"
+            )
+        else:
+            runtime_only_blocking_candidate_coverage_summary = (
+                "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
+            )
     elif runtime_only_blocking_missing_candidate_bucket_count == 0:
         runtime_only_blocking_candidate_coverage_status = "complete"
         runtime_only_blocking_candidate_coverage_summary = (
@@ -4258,12 +4307,20 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         )
     elif not candidate_evidence_present:
         runtime_only_blocking_narrowing_status = "candidate_status_unavailable"
-        runtime_only_blocking_narrowing_summary = (
-            "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
-        )
-        runtime_only_blocking_next_action = (
-            "refresh narrowed-candidate status for the runtime-only seam blockers on the next family report"
-        )
+        if statusless_key_only_conflicting_runtime_only_candidate_bucket_keys:
+            runtime_only_blocking_narrowing_summary = (
+                "runtime-only seam blockers exist, but at least one statusless carried coverage line still conflicts between ready and unresolved narrowed-candidate carry"
+            )
+            runtime_only_blocking_next_action = (
+                "refresh a non-statusless narrowed-candidate review line for the conflicting runtime-only seam blockers on the next family report"
+            )
+        else:
+            runtime_only_blocking_narrowing_summary = (
+                "runtime-only seam blockers exist, but this report does not carry narrowed-candidate status for them yet"
+            )
+            runtime_only_blocking_next_action = (
+                "refresh narrowed-candidate status for the runtime-only seam blockers on the next family report"
+            )
     elif runtime_only_blocking_missing_candidate_bucket_count == runtime_only_blocking_bucket_count:
         runtime_only_blocking_narrowing_status = "runtime_only_blockers_missing_candidate_status"
         runtime_only_blocking_narrowing_summary = (

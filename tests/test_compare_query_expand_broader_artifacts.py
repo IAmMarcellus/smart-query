@@ -12740,7 +12740,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- runtime-only unresolved bucket review lines: replay_order=replay order (live carried coverage line without candidate status) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            "- runtime-only unresolved bucket review lines: replay_order=replay order (carried narrowed-candidate coverage says this runtime-only blocker still needs more narrowed-target review, but the detailed review line is unavailable in this report) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage lines: replay_order=replay order (carried narrowed-candidate coverage says this runtime-only blocker still needs more narrowed-target review, but the detailed review line is unavailable in this report) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
             rendered,
         )
         self.assertIn(
@@ -12749,6 +12753,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- runtime-only blocker next action: replay_order=replay order: review the remaining replay order branch fanout before narrowing this seam and query_two=query-#2: review the remaining query-#2 branch fanout before narrowing this seam",
+            rendered,
+        )
+        self.assertNotIn(
+            "live carried coverage line without candidate status",
             rendered,
         )
         self.assertNotIn(
@@ -12815,6 +12823,105 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn(
             "live carried coverage line without candidate status",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_infers_ready_runtime_only_candidate_when_statusless_coverage_only_has_key_carry(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "statusless carried coverage should still surface an explicit ready classification when only the key-level carry survives",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (live carried coverage line without candidate status)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["replay_order"],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker narrowing status: runtime_only_blockers_mixed_readiness",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket review lines: replay_order=replay order (carried narrowed-candidate coverage says this runtime-only blocker is already represented in the narrowed target, but the detailed representative review line is unavailable in this report)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage lines: replay_order=replay order (carried narrowed-candidate coverage says this runtime-only blocker is already represented in the narrowed target, but the detailed representative review line is unavailable in this report) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertNotIn(
+            "live carried coverage line without candidate status",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_drops_statusless_runtime_only_candidate_status_to_unavailable_when_key_only_carry_conflicts(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "statusless carried coverage should not pick a side when ready and unresolved key-only carry conflict",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (live carried coverage line without candidate status)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["replay_order"],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["replay_order"],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker narrowing status: candidate_status_unavailable",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: candidate_status_unavailable",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: refresh a non-statusless narrowed-candidate review line for the conflicting runtime-only seam blockers on the next family report",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only ready bucket keys:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only unresolved bucket keys:",
+            rendered,
+        )
+        self.assertNotIn(
+            "live carried coverage line without candidate status",
+            rendered,
+        )
+        self.assertNotIn(
+            "already represented in the narrowed target",
+            rendered,
+        )
+        self.assertNotIn(
+            "still needs more narrowed-target review",
             rendered,
         )
 
