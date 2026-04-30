@@ -8718,6 +8718,100 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_tracks_earlier_local_green_signature_examples(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-default-replay-same",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-green-default-vs-replay-older",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-green-default-vs-replay-newer",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-anchor",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["earlier_local_green_signature_examples"],
+            [
+                {
+                    "bundle_label": "split-green-default-vs-replay-newer",
+                    "signature_key": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md|default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+                    "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+                    "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+                },
+                {
+                    "bundle_label": "split-green-default-replay-same",
+                    "signature_key": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md|default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+                    "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+                    "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+                },
+            ],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_earlier_local_green_signature_examples(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-default-vs-replay",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-anchor",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn("- earlier locally greener sibling rows:", rendered)
+        self.assertIn(
+            "  - split-green-default-vs-replay | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            rendered,
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_tracks_previous_local_red_anchor_transition(self) -> None:
         reports = [
             self._report(

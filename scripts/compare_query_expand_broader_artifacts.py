@@ -11594,10 +11594,12 @@ def summarize_latest_local_smart_query_red_anchor(
         return {}
 
     anchor = max(locally_red_reports, key=lambda report: report.get("sort_key"))
+    earlier_locally_green_reports = [
+        report for report in locally_green_reports if report.get("sort_key") < anchor.get("sort_key")
+    ]
     earlier_locally_green_bundle_labels = [
         str(report.get("bundle_label") or "<none>")
-        for report in locally_green_reports
-        if report.get("sort_key") < anchor.get("sort_key")
+        for report in earlier_locally_green_reports
     ]
     previous_locally_red_reports = [
         report
@@ -11662,6 +11664,7 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_red_anchor_review_lines: list[str] = []
     previous_locally_red_anchor_qmd_order_summary = ""
     previous_locally_red_anchor_smart_query_order_summary = ""
+    earlier_local_green_signature_examples: list[dict[str, Any]] = []
     earlier_local_red_signature_examples: list[dict[str, Any]] = []
     shared_reopened_local_bucket_keys: list[str] = []
     shared_reopened_local_bucket_labels: list[str] = []
@@ -11669,7 +11672,48 @@ def summarize_latest_local_smart_query_red_anchor(
     locally_resolved_since_previous_red_anchor_bucket_labels: list[str] = []
     newly_reopened_since_previous_red_anchor_bucket_keys: list[str] = []
     newly_reopened_since_previous_red_anchor_bucket_labels: list[str] = []
+    earlier_local_green_signature_example_by_key: dict[str, dict[str, Any]] = {}
     earlier_local_red_signature_example_by_key: dict[str, dict[str, Any]] = {}
+    for earlier_green_report in earlier_locally_green_reports:
+        (
+            signature_qmd_order_summary,
+            signature_smart_query_order_summary,
+        ) = render_local_order_summaries(earlier_green_report)
+        signature_key = "|".join(
+            part
+            for part in [
+                signature_qmd_order_summary,
+                signature_smart_query_order_summary,
+            ]
+            if part
+        )
+        if not signature_key:
+            continue
+        existing_signature_report = earlier_local_green_signature_example_by_key.get(
+            signature_key
+        )
+        if existing_signature_report is None or (
+            earlier_green_report.get("sort_key") or ()
+        ) > (existing_signature_report.get("sort_key") or ()): 
+            earlier_local_green_signature_example_by_key[signature_key] = earlier_green_report
+
+    for signature_key, signature_report in sorted(
+        earlier_local_green_signature_example_by_key.items(),
+        key=lambda item: item[1].get("sort_key") or (),
+        reverse=True,
+    ):
+        signature_qmd_order_summary, signature_smart_query_order_summary = (
+            render_local_order_summaries(signature_report)
+        )
+        earlier_local_green_signature_examples.append(
+            {
+                "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
+                "signature_key": signature_key,
+                "qmd_order_summary": signature_qmd_order_summary,
+                "smart_query_order_summary": signature_smart_query_order_summary,
+            }
+        )
+
     for earlier_red_report in previous_locally_red_reports:
         signature_bucket_keys = [
             str(bucket_key)
@@ -11822,6 +11866,7 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_review_lines": previous_locally_red_anchor_review_lines,
         "previous_locally_red_anchor_qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+        "earlier_local_green_signature_examples": earlier_local_green_signature_examples,
         "earlier_local_red_signature_examples": earlier_local_red_signature_examples,
         "shared_reopened_local_bucket_keys": shared_reopened_local_bucket_keys,
         "shared_reopened_local_bucket_labels": shared_reopened_local_bucket_labels,
@@ -16989,6 +17034,24 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- earlier locally greener siblings: "
                 f"{', '.join(str(label) for label in earlier_locally_green_bundle_labels)}"
             )
+        earlier_local_green_signature_examples = (
+            latest_local_smart_query_red_anchor.get("earlier_local_green_signature_examples")
+            or []
+        )
+        if earlier_local_green_signature_examples:
+            lines.append("- earlier locally greener sibling rows:")
+            for example in earlier_local_green_signature_examples:
+                bundle_label = str(example.get("bundle_label") or "<none>")
+                qmd_order_summary = str(example.get("qmd_order_summary") or "").strip()
+                smart_query_order_summary = str(
+                    example.get("smart_query_order_summary") or ""
+                ).strip()
+                detail_parts = [bundle_label]
+                if qmd_order_summary:
+                    detail_parts.append(f"qmd {qmd_order_summary}")
+                if smart_query_order_summary:
+                    detail_parts.append(f"smart-query {smart_query_order_summary}")
+                lines.append("  - " + " | ".join(detail_parts))
         earlier_local_red_signature_examples = (
             latest_local_smart_query_red_anchor.get("earlier_local_red_signature_examples")
             or []
