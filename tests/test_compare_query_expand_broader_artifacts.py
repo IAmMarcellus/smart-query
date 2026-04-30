@@ -12764,6 +12764,60 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_preserves_stored_ready_runtime_only_candidate_when_coverage_line_is_statusless(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "statusless carried coverage should not downgrade a stored ready runtime-only blocker",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["replay_order", "query_two"],
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (live carried coverage line without candidate status)",
+                        "query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["replay_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (replay order already has one dominant representative state)"
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker narrowing status: runtime_only_blockers_mixed_readiness",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage status: complete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket keys: query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket review lines: replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (replay order already has one dominant representative state)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only candidate coverage lines: replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (replay order already has one dominant representative state) and query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertNotIn(
+            "live carried coverage line without candidate status",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_overlap_between_changed_and_runtime_blocking_buckets(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

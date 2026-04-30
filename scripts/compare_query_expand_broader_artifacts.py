@@ -3346,6 +3346,27 @@ def summarize_runtime_only_candidate_review_line_records(
     return records
 
 
+def resolve_runtime_only_candidate_record_coverage_kind(
+    bucket_key: str,
+    record: dict[str, Any] | None,
+    *,
+    ready_bucket_keys: Iterable[str] | None = None,
+    unresolved_bucket_keys: Iterable[str] | None = None,
+) -> str:
+    coverage_kind = str((record or {}).get("coverage_kind") or "").strip()
+    if coverage_kind != "covered":
+        return coverage_kind
+    ready_bucket_key_set = {str(item) for item in (ready_bucket_keys or []) if item is not None}
+    if bucket_key in ready_bucket_key_set:
+        return "ready"
+    unresolved_bucket_key_set = {
+        str(item) for item in (unresolved_bucket_keys or []) if item is not None
+    }
+    if bucket_key in unresolved_bucket_key_set:
+        return "unresolved"
+    return "unresolved"
+
+
 def render_runtime_only_blocking_bucket_coverage_lines(
     bucket_keys: Iterable[str] | None,
     bucket_candidate_details: Iterable[dict[str, Any]] | None,
@@ -3711,22 +3732,6 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         if record.get("coverage_kind") != "covered" or bucket_key not in candidate_line_records:
             candidate_line_records[bucket_key] = record
 
-    ready_bucket_keys_from_lines = [
-        bucket_key
-        for bucket_key, record in candidate_line_records.items()
-        if record.get("coverage_kind") == "ready"
-    ]
-    unresolved_bucket_keys_from_lines = [
-        bucket_key
-        for bucket_key, record in candidate_line_records.items()
-        if record.get("coverage_kind") in {"unresolved", "covered"}
-    ]
-    missing_bucket_keys_from_lines = [
-        bucket_key
-        for bucket_key, record in candidate_line_records.items()
-        if record.get("coverage_kind") == "missing"
-    ]
-
     stored_ready_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
@@ -3795,6 +3800,39 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     merged_stored_unresolved_bucket_keys = order_compatibility_target_bucket_keys(
         list(dict.fromkeys(detail_unresolved_bucket_keys + stored_unresolved_bucket_keys))
     )
+    ready_bucket_keys_from_lines = [
+        bucket_key
+        for bucket_key, record in candidate_line_records.items()
+        if resolve_runtime_only_candidate_record_coverage_kind(
+            bucket_key,
+            record,
+            ready_bucket_keys=merged_stored_ready_bucket_keys,
+            unresolved_bucket_keys=merged_stored_unresolved_bucket_keys,
+        )
+        == "ready"
+    ]
+    unresolved_bucket_keys_from_lines = [
+        bucket_key
+        for bucket_key, record in candidate_line_records.items()
+        if resolve_runtime_only_candidate_record_coverage_kind(
+            bucket_key,
+            record,
+            ready_bucket_keys=merged_stored_ready_bucket_keys,
+            unresolved_bucket_keys=merged_stored_unresolved_bucket_keys,
+        )
+        == "unresolved"
+    ]
+    missing_bucket_keys_from_lines = [
+        bucket_key
+        for bucket_key, record in candidate_line_records.items()
+        if resolve_runtime_only_candidate_record_coverage_kind(
+            bucket_key,
+            record,
+            ready_bucket_keys=merged_stored_ready_bucket_keys,
+            unresolved_bucket_keys=merged_stored_unresolved_bucket_keys,
+        )
+        == "missing"
+    ]
     line_backed_candidate_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
@@ -3982,16 +4020,72 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             ]
         return stored_lines
 
+    def resolve_runtime_only_candidate_review_line(
+        bucket_key: str,
+        record: dict[str, Any] | None,
+        *,
+        ready_line_map: dict[str, str],
+        unresolved_line_map: dict[str, str],
+        detail_ready_line_map: dict[str, str],
+        detail_unresolved_line_map: dict[str, str],
+    ) -> str | None:
+        if not record:
+            return None
+        resolved_coverage_kind = resolve_runtime_only_candidate_record_coverage_kind(
+            bucket_key,
+            record,
+            ready_bucket_keys=merged_stored_ready_bucket_keys,
+            unresolved_bucket_keys=merged_stored_unresolved_bucket_keys,
+        )
+        if str((record or {}).get("coverage_kind") or "").strip() == "covered":
+            preferred_line = None
+            if resolved_coverage_kind == "ready":
+                preferred_line = detail_ready_line_map.get(bucket_key) or ready_line_map.get(
+                    bucket_key
+                )
+            elif resolved_coverage_kind == "unresolved":
+                preferred_line = detail_unresolved_line_map.get(
+                    bucket_key
+                ) or unresolved_line_map.get(bucket_key)
+            if preferred_line:
+                return preferred_line
+        line = str((record or {}).get("line") or "").strip()
+        return line or None
+
     if candidate_line_records:
         runtime_only_blocking_ready_bucket_review_lines = [
-            candidate_line_records[bucket_key]["line"]
+            resolve_runtime_only_candidate_review_line(
+                bucket_key,
+                candidate_line_records[bucket_key],
+                ready_line_map=ready_review_line_map,
+                unresolved_line_map=unresolved_review_line_map,
+                detail_ready_line_map=detail_ready_review_line_map,
+                detail_unresolved_line_map=detail_unresolved_review_line_map,
+            )
             for bucket_key in ready_bucket_keys
             if bucket_key in candidate_line_records
         ]
         runtime_only_blocking_unresolved_bucket_review_lines = [
-            candidate_line_records[bucket_key]["line"]
+            resolve_runtime_only_candidate_review_line(
+                bucket_key,
+                candidate_line_records[bucket_key],
+                ready_line_map=ready_review_line_map,
+                unresolved_line_map=unresolved_review_line_map,
+                detail_ready_line_map=detail_ready_review_line_map,
+                detail_unresolved_line_map=detail_unresolved_review_line_map,
+            )
             for bucket_key in unresolved_bucket_keys
             if bucket_key in candidate_line_records
+        ]
+        runtime_only_blocking_ready_bucket_review_lines = [
+            str(line)
+            for line in runtime_only_blocking_ready_bucket_review_lines
+            if str(line).strip()
+        ]
+        runtime_only_blocking_unresolved_bucket_review_lines = [
+            str(line)
+            for line in runtime_only_blocking_unresolved_bucket_review_lines
+            if str(line).strip()
         ]
         runtime_only_blocking_ready_bucket_review_lines.extend(
             [
@@ -4043,7 +4137,16 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         for bucket_key in runtime_only_blocking_bucket_keys:
             record = candidate_line_records.get(bucket_key)
             if record:
-                runtime_only_blocking_bucket_coverage_lines.append(str(record.get("line") or ""))
+                resolved_line = resolve_runtime_only_candidate_review_line(
+                    bucket_key,
+                    record,
+                    ready_line_map=ready_review_line_map,
+                    unresolved_line_map=unresolved_review_line_map,
+                    detail_ready_line_map=detail_ready_review_line_map,
+                    detail_unresolved_line_map=detail_unresolved_review_line_map,
+                )
+                if resolved_line:
+                    runtime_only_blocking_bucket_coverage_lines.append(resolved_line)
                 continue
             resolved_line = resolved_coverage_line_map.get(bucket_key)
             if resolved_line:
