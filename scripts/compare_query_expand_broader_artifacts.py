@@ -11160,6 +11160,11 @@ def render_human_report(report: dict[str, Any]) -> str:
         and smart_query_replay_divergence == "none"
     ):
         exact_local_default_and_replay_lockstep_non_closing_surfaces: list[str] = []
+        if split.get("order_vs_replay_first_divergence") not in (None, "none"):
+            exact_local_default_and_replay_lockstep_non_closing_surfaces.append(
+                "qmd default and qmd replay still split on this checked row at "
+                + str(split.get("order_vs_replay_first_divergence"))
+            )
         if split_reset_order and first_divergence(split.get("smart_query_replay_order") or [], split_reset_order) not in (
             None,
             "none",
@@ -11183,14 +11188,14 @@ def render_human_report(report: dict[str, Any]) -> str:
             lines.append(
                 "family note: the split bundle qmd default already exact-matches smart-query default and qmd replay already exact-matches smart-query replay on this checked row, but "
                 + render_surface_list(exact_local_default_and_replay_lockstep_non_closing_surfaces)
-                + ", so even that local default/replay lockstep is non-closing evidence on this comparison."
+                + ", so even that local smart-query/qmd default+replay alignment is non-closing evidence on this comparison."
             )
         if split_reset_order and first_divergence(split.get("smart_query_replay_order") or [], split_reset_order) not in (
             None,
             "none",
         ) and not family.get("split_query_document_second_query_matches_any_maintained_run"):
             lines.append(
-                "family note: because the split bundle already closes local smart-query/qmd default+replay on this checked row, the remaining active residual has narrowed past deterministic smart-query replay loss to qmd-after-reset order fanout plus the maintained replay/query #2 seam."
+                "family note: because the split bundle already aligns qmd default with smart-query default and qmd replay with smart-query replay on this checked row, the remaining active residual has narrowed past deterministic smart-query replay loss to qmd-after-reset order fanout plus the maintained replay/query #2 seam."
             )
         if (
             split_reset_order
@@ -11199,7 +11204,7 @@ def render_human_report(report: dict[str, Any]) -> str:
             and not family.get("split_query_document_second_query_matches_any_maintained_run")
         ):
             lines.append(
-                "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch."
+                "family note: the split bundle already aligns qmd default with smart-query default and qmd replay with smart-query replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch."
             )
         if (
             split_reset_order
@@ -11209,7 +11214,7 @@ def render_human_report(report: dict[str, Any]) -> str:
             and not cache_reset_family_summary.get("split_reset_order_matches_any_maintained_run")
         ):
             lines.append(
-                "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row, qmd-after-reset already snaps back to that same split-default row, and both maintained final order and replay-query text already share a maintained family, but maintained reset order is still its own family, so the remaining reset-side residual is maintained reset-family drift rather than a local qmd-after-reset mismatch."
+                "family note: the split bundle already aligns qmd default with smart-query default and qmd replay with smart-query replay on this checked row, qmd-after-reset already snaps back to that same split-default row, and both maintained final order and replay-query text already share a maintained family, but maintained reset order is still its own family, so the remaining reset-side residual is maintained reset-family drift rather than a local qmd-after-reset mismatch."
             )
     elif (
         split.get("smart_query_replay_order")
@@ -11457,6 +11462,129 @@ def split_bundle_label_from_report(report: dict[str, Any]) -> str:
     value = str(report.get("split_bundle_dir") or "<none>")
     name = pathlib.Path(value).name
     return name or value
+
+
+def split_bundle_chronology_sort_key(bundle_label: str, fallback_index: int) -> tuple[int, int, int, int, str]:
+    normalized_label = pathlib.Path(str(bundle_label or "<none>")).name or str(bundle_label or "<none>")
+    match = re.match(r"^(\d+)(?:-(\d+))?", normalized_label)
+    if not match:
+        return (0, 0, 0, fallback_index, normalized_label)
+    primary = int(match.group(1))
+    secondary = int(match.group(2) or 0)
+    return (1, primary, secondary, fallback_index, normalized_label)
+
+
+def summarize_latest_local_smart_query_red_anchor(
+    reports: list[dict[str, Any]],
+) -> dict[str, Any]:
+    if len(reports) < 2:
+        return {}
+
+    evaluated_reports: list[dict[str, Any]] = []
+    for fallback_index, report in enumerate(reports):
+        bundle_label = split_bundle_label_from_report(report)
+        split = report.get("split") or {}
+        cache_reset_split = (report.get("cache_reset") or {}).get("split") or {}
+
+        default_order = [str(item) for item in (split.get("order") or [])]
+        smart_query_order = [str(item) for item in (split.get("smart_query_order") or [])]
+        replay_order = [str(item) for item in (split.get("replay_order") or [])]
+        smart_query_replay_order = [
+            str(item) for item in (split.get("smart_query_replay_order") or [])
+        ]
+        reset_order = [str(item) for item in (cache_reset_split.get("reset_order") or [])]
+
+        default_divergence = first_divergence(default_order, smart_query_order)
+        replay_divergence = first_divergence(replay_order, smart_query_replay_order)
+        reset_divergence = first_divergence(reset_order, smart_query_order) if reset_order else None
+
+        reopened_local_review_lines: list[str] = []
+        reopened_local_bucket_keys: list[str] = []
+        if default_divergence != "none":
+            reopened_local_bucket_keys.append("default_order")
+            reopened_local_review_lines.append(
+                f"default_order=default order ({default_divergence})"
+            )
+        if replay_divergence != "none":
+            reopened_local_bucket_keys.append("replay_order")
+            reopened_local_review_lines.append(
+                f"replay_order=replay order ({replay_divergence})"
+            )
+        if reset_divergence not in (None, "none"):
+            reopened_local_bucket_keys.append("after_reset_order")
+            reopened_local_review_lines.append(
+                f"after_reset_order=after-reset order ({reset_divergence})"
+            )
+
+        evaluated_reports.append(
+            {
+                "bundle_label": bundle_label,
+                "split_bundle_dir": str(report.get("split_bundle_dir") or "<none>"),
+                "sort_key": split_bundle_chronology_sort_key(bundle_label, fallback_index),
+                "local_smart_query_green": (
+                    default_divergence == "none" and replay_divergence == "none"
+                ),
+                "reopened_local_bucket_keys": reopened_local_bucket_keys,
+                "reopened_local_review_lines": reopened_local_review_lines,
+            }
+        )
+
+    locally_green_reports = [
+        report for report in evaluated_reports if report.get("local_smart_query_green")
+    ]
+    locally_red_reports = [
+        report for report in evaluated_reports if report.get("reopened_local_bucket_keys")
+    ]
+    if not locally_green_reports or not locally_red_reports:
+        return {}
+
+    anchor = max(locally_red_reports, key=lambda report: report.get("sort_key"))
+    earlier_locally_green_bundle_labels = [
+        str(report.get("bundle_label") or "<none>")
+        for report in locally_green_reports
+        if report.get("sort_key") < anchor.get("sort_key")
+    ]
+    if not earlier_locally_green_bundle_labels:
+        return {}
+
+    reopened_local_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (anchor.get("reopened_local_bucket_keys") or [])
+        if str(bucket_key).strip()
+    ]
+    reopened_local_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in reopened_local_bucket_keys
+    ]
+    reopened_local_review_lines = [
+        str(line)
+        for line in (anchor.get("reopened_local_review_lines") or [])
+        if str(line).strip()
+    ]
+    reopened_local_bucket_phrase = ", ".join(reopened_local_bucket_labels) or "local smart-query seams"
+
+    summary = (
+        f"newest locally red sibling {anchor.get('bundle_label', '<none>')} reopens "
+        f"{reopened_local_bucket_phrase} after earlier locally greener sibling"
+    )
+    if len(earlier_locally_green_bundle_labels) != 1:
+        summary += "s"
+    summary += f" {', '.join(earlier_locally_green_bundle_labels)}"
+
+    return {
+        "status": "newer_local_red_bundle_overrides_earlier_green_siblings",
+        "bundle_label": anchor.get("bundle_label") or "<none>",
+        "split_bundle_dir": anchor.get("split_bundle_dir") or "<none>",
+        "earlier_locally_green_bundle_labels": earlier_locally_green_bundle_labels,
+        "reopened_local_bucket_keys": reopened_local_bucket_keys,
+        "reopened_local_bucket_labels": reopened_local_bucket_labels,
+        "reopened_local_review_lines": reopened_local_review_lines,
+        "summary": summary,
+        "authority_note": (
+            "treat this newer locally red sibling as the current comparison anchor before any "
+            "freeze or runtime move"
+        ),
+    }
 
 
 def branch_selector_entry_for_surface(report: dict[str, Any], surface: str) -> dict[str, Any] | None:
@@ -16456,6 +16584,9 @@ def summarize_split_bundle_branch_selector_reports(
         compatibility_target_narrowing,
         compatibility_target_freeze_gate,
     )
+    latest_local_smart_query_red_anchor = summarize_latest_local_smart_query_red_anchor(
+        reports
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -16494,6 +16625,7 @@ def summarize_split_bundle_branch_selector_reports(
         "compatibility_target_contract_continuity": compatibility_target_contract_continuity,
         "compatibility_target_freeze_gate": compatibility_target_freeze_gate,
         "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
+        "latest_local_smart_query_red_anchor": latest_local_smart_query_red_anchor,
         "notes": notes,
     }
 
@@ -16587,6 +16719,41 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     f"{rendered_command_capture_incompatible}"
                 )
         lines.append(line)
+
+    latest_local_smart_query_red_anchor = summary.get("latest_local_smart_query_red_anchor") or {}
+    if latest_local_smart_query_red_anchor:
+        lines.append("latest local smart-query-red anchor:")
+        lines.append(
+            f"- status: {latest_local_smart_query_red_anchor.get('status', '<none>')}"
+        )
+        lines.append(
+            f"- bundle: {latest_local_smart_query_red_anchor.get('bundle_label', '<none>')}"
+        )
+        earlier_locally_green_bundle_labels = (
+            latest_local_smart_query_red_anchor.get("earlier_locally_green_bundle_labels")
+            or []
+        )
+        if earlier_locally_green_bundle_labels:
+            lines.append(
+                "- earlier locally greener siblings: "
+                f"{', '.join(str(label) for label in earlier_locally_green_bundle_labels)}"
+            )
+        reopened_local_review_lines = (
+            latest_local_smart_query_red_anchor.get("reopened_local_review_lines") or []
+        )
+        if reopened_local_review_lines:
+            lines.append(
+                "- reopened local smart-query seams: "
+                f"{render_surface_list([str(line) for line in reopened_local_review_lines])}"
+            )
+        if latest_local_smart_query_red_anchor.get("summary"):
+            lines.append(
+                f"- summary: {latest_local_smart_query_red_anchor.get('summary')}"
+            )
+        if latest_local_smart_query_red_anchor.get("authority_note"):
+            lines.append(
+                f"- authority note: {latest_local_smart_query_red_anchor.get('authority_note')}"
+            )
 
     stable_surfaces = summary.get("stable_surfaces") or []
     varying_surfaces = summary.get("varying_surfaces") or []

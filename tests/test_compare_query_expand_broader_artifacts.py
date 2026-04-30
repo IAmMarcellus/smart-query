@@ -3203,11 +3203,11 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn(
-            "family note: the split bundle qmd default already exact-matches smart-query default and qmd replay already exact-matches smart-query replay on this checked row, but qmd-after-reset order still diverges, maintained final order still diverges, and the maintained replay/query #2 seam is still open, so even that local default/replay lockstep is non-closing evidence on this comparison.",
+            "family note: the split bundle qmd default already exact-matches smart-query default and qmd replay already exact-matches smart-query replay on this checked row, but qmd default and qmd replay still split on this checked row at #1: epsilon.md != beta.md, qmd-after-reset order still diverges, maintained final order still diverges, and the maintained replay/query #2 seam is still open, so even that local smart-query/qmd default+replay alignment is non-closing evidence on this comparison.",
             rendered,
         )
         self.assertIn(
-            "family note: because the split bundle already closes local smart-query/qmd default+replay on this checked row, the remaining active residual has narrowed past deterministic smart-query replay loss to qmd-after-reset order fanout plus the maintained replay/query #2 seam.",
+            "family note: because the split bundle already aligns qmd default with smart-query default and qmd replay with smart-query replay on this checked row, the remaining active residual has narrowed past deterministic smart-query replay loss to qmd-after-reset order fanout plus the maintained replay/query #2 seam.",
             rendered,
         )
 
@@ -3310,7 +3310,7 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn(
-            "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch.",
+            "family note: the split bundle already aligns qmd default with smart-query default and qmd replay with smart-query replay on this checked row and qmd-after-reset already snaps back to that same split-default row, but maintained reset order is still its own family and the maintained replay/query #2 seam is still open, so the remaining active residual has narrowed further to maintained-branch selection rather than a local smart-query or local qmd reset mismatch.",
             rendered,
         )
 
@@ -3413,7 +3413,7 @@ class RenderHumanReportTests(unittest.TestCase):
         rendered = MODULE.render_human_report(report)
 
         self.assertIn(
-            "family note: the split bundle already closes local smart-query/qmd default+replay on this checked row, qmd-after-reset already snaps back to that same split-default row, and both maintained final order and replay-query text already share a maintained family, but maintained reset order is still its own family, so the remaining reset-side residual is maintained reset-family drift rather than a local qmd-after-reset mismatch.",
+            "family note: the split bundle already aligns qmd default with smart-query default and qmd replay with smart-query replay on this checked row, qmd-after-reset already snaps back to that same split-default row, and both maintained final order and replay-query text already share a maintained family, but maintained reset order is still its own family, so the remaining reset-side residual is maintained reset-family drift rather than a local qmd-after-reset mismatch.",
             rendered,
         )
 
@@ -8624,6 +8624,99 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn("- query-#2: open", rendered)
+
+    def test_summarize_split_bundle_branch_selector_reports_marks_newer_local_red_sibling_as_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["status"],
+            "newer_local_red_bundle_overrides_earlier_green_siblings",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["bundle_label"],
+            "1777551016467431498-36416",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["earlier_locally_green_bundle_labels"],
+            ["1777550821074210373-30846"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["reopened_local_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["reopened_local_review_lines"],
+            [
+                "default_order=default order (#1: zeta.md != epsilon.md)",
+                "replay_order=replay order (#2: epsilon.md != beta.md)",
+            ],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_latest_local_smart_query_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn("latest local smart-query-red anchor:", rendered)
+        self.assertIn("- bundle: 1777551016467431498-36416", rendered)
+        self.assertIn(
+            "- earlier locally greener siblings: 1777550821074210373-30846",
+            rendered,
+        )
+        self.assertIn(
+            "- reopened local smart-query seams: default_order=default order (#1: zeta.md != epsilon.md) and replay_order=replay order (#2: epsilon.md != beta.md)",
+            rendered,
+        )
+        self.assertIn(
+            "- authority note: treat this newer locally red sibling as the current comparison anchor before any freeze or runtime move",
+            rendered,
+        )
 
     def test_summarize_split_bundle_branch_selector_reports_classifies_later_query_drift_bucket(self) -> None:
         reports = [
