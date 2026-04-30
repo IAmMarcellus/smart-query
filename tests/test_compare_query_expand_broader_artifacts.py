@@ -9435,6 +9435,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             decision["unresolved_bucket_labels"],
             ["after-reset order", "query-#2", "later-query drift"],
         )
+        self.assertEqual(
+            [(candidate["bucket_key"], candidate["status"]) for candidate in decision["bucket_candidates"]],
+            [("default_order", "dominant"), ("query_two", "dominant")],
+        )
         self.assertEqual(decision["changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(decision["changed_bucket_count"], 1)
         self.assertEqual(decision["changed_runtime_overlap_status"], "disjoint")
@@ -12435,6 +12439,79 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn(
             "- runtime-only missing-candidate bucket keys:",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_blends_partial_line_backed_runtime_only_candidate_status_with_carried_bucket_candidates(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "partial line-backed candidate evidence should still reuse carried bucket candidates when older key arrays were not preserved",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "replay_order=replay order -> dominant replay branch [dominant; 1 bundle] (replay order already has a stable narrowed target)"
+                    ],
+                    "bucket_candidates": [
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "status": "dominant",
+                            "state_label_preview": "dominant replay branch",
+                            "bundle_count": 1,
+                            "summary": "replay order already has a stable narrowed target",
+                            "next_action": "carry replay order forward on its dominant representative state dominant replay branch",
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "status": "needs_deeper_review",
+                            "state_label_preview": "aligned importance branch",
+                            "bundle_count": 2,
+                            "summary": "query-#2 still fans out across sibling branches",
+                            "next_action": "review the remaining query-#2 branch split before narrowing it",
+                        },
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only candidate coverage status: complete",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker narrowing status: runtime_only_blockers_mixed_readiness",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only ready bucket keys: replay_order",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket keys: query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket review lines: query_two=query-#2 -> aligned importance branch [needs_deeper_review; 2 bundles] (query-#2 still fans out across sibling branches)",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only unresolved bucket next actions: query_two=query-#2: review the remaining query-#2 branch split before narrowing it",
+            rendered,
+        )
+        self.assertNotIn(
+            "candidate_status_unavailable",
+            rendered,
+        )
+        self.assertNotIn(
+            "missing narrowed-candidate coverage in this report",
             rendered,
         )
 

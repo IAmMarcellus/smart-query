@@ -3734,6 +3734,34 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             if bucket_key is not None
         ]
     )
+    stored_bucket_candidate_details = (
+        normalize_branch_selector_compatibility_target_bucket_candidate_details(
+            decision.get("bucket_candidates") or []
+        )
+    )
+    stored_bucket_candidate_detail_by_key = {
+        str(detail.get("bucket_key") or ""): detail
+        for detail in stored_bucket_candidate_details
+    }
+    detail_backed_candidate_bucket_keys = (
+        summarize_compatibility_target_bucket_key_overlap(
+            runtime_only_blocking_bucket_keys,
+            stored_bucket_candidate_detail_by_key,
+        )
+    )
+    detail_ready_bucket_keys = [
+        bucket_key
+        for bucket_key in detail_backed_candidate_bucket_keys
+        if str(
+            (stored_bucket_candidate_detail_by_key.get(bucket_key) or {}).get("status")
+            or "<none>"
+        )
+        in COMPATIBILITY_TARGET_READY_CANDIDATE_STATUSES
+    ]
+    detail_unresolved_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        detail_backed_candidate_bucket_keys,
+        detail_ready_bucket_keys,
+    )
     stored_unresolved_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
@@ -3761,6 +3789,12 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             )
         )
     )
+    merged_stored_ready_bucket_keys = order_compatibility_target_bucket_keys(
+        list(dict.fromkeys(detail_ready_bucket_keys + stored_ready_bucket_keys))
+    )
+    merged_stored_unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+        list(dict.fromkeys(detail_unresolved_bucket_keys + stored_unresolved_bucket_keys))
+    )
     line_backed_candidate_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
@@ -3771,7 +3805,9 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     combined_candidate_bucket_keys = order_compatibility_target_bucket_keys(
         list(
             dict.fromkeys(
-                line_backed_candidate_bucket_keys + stored_candidate_bucket_keys
+                line_backed_candidate_bucket_keys
+                + detail_backed_candidate_bucket_keys
+                + stored_candidate_bucket_keys
             )
         )
     )
@@ -3827,13 +3863,13 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             supplemental_ready_bucket_keys = (
                 summarize_compatibility_target_bucket_key_overlap(
                     key_array_only_candidate_bucket_keys,
-                    stored_ready_bucket_keys,
+                    merged_stored_ready_bucket_keys,
                 )
             )
             supplemental_unresolved_bucket_keys = (
                 summarize_compatibility_target_bucket_key_overlap(
                     key_array_only_candidate_bucket_keys,
-                    stored_unresolved_bucket_keys,
+                    merged_stored_unresolved_bucket_keys,
                 )
             )
             ready_bucket_keys = order_compatibility_target_bucket_keys(
@@ -3847,8 +3883,8 @@ def resolve_freeze_vs_runtime_decision_render_fields(
                 )
             )
     elif candidate_partition_complete:
-        ready_bucket_keys = stored_ready_bucket_keys
-        unresolved_bucket_keys = stored_unresolved_bucket_keys
+        ready_bucket_keys = merged_stored_ready_bucket_keys
+        unresolved_bucket_keys = merged_stored_unresolved_bucket_keys
     else:
         ready_bucket_keys = []
         unresolved_bucket_keys = []
@@ -3890,6 +3926,18 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     unresolved_review_line_map = summarize_bucket_key_prefixed_surface_line_map(
         unresolved_review_lines
     )
+    detail_ready_review_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        render_branch_selector_compatibility_target_bucket_candidate_review_lines(
+            stored_bucket_candidate_details,
+            bucket_keys=detail_ready_bucket_keys,
+        )
+    )
+    detail_unresolved_review_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        render_branch_selector_compatibility_target_bucket_candidate_review_lines(
+            stored_bucket_candidate_details,
+            bucket_keys=detail_unresolved_bucket_keys,
+        )
+    )
 
     def filter_bucket_surface_lines(
         bucket_keys: list[str],
@@ -3900,6 +3948,38 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             return []
         if line_map:
             return [line_map[bucket_key] for bucket_key in bucket_keys if bucket_key in line_map]
+        return stored_lines
+
+    def blend_bucket_surface_lines(
+        bucket_keys: list[str],
+        line_maps: list[dict[str, str]],
+        stored_lines: list[str],
+    ) -> list[str]:
+        if not bucket_keys:
+            return []
+        stored_line_map = summarize_bucket_key_prefixed_surface_line_map(stored_lines)
+        resolved_lines: list[str] = []
+        for bucket_key in bucket_keys:
+            line = next(
+                (
+                    line_map[bucket_key]
+                    for line_map in line_maps
+                    if bucket_key in line_map
+                ),
+                None,
+            )
+            if line is None:
+                line = stored_line_map.get(bucket_key)
+            if line is not None:
+                resolved_lines.append(line)
+        if resolved_lines:
+            return resolved_lines
+        if stored_line_map:
+            return [
+                stored_line_map[bucket_key]
+                for bucket_key in bucket_keys
+                if bucket_key in stored_line_map
+            ]
         return stored_lines
 
     if candidate_line_records:
@@ -3915,27 +3995,31 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         ]
         runtime_only_blocking_ready_bucket_review_lines.extend(
             [
-                ready_review_line_map[bucket_key]
+                detail_ready_review_line_map.get(bucket_key)
+                or ready_review_line_map[bucket_key]
                 for bucket_key in supplemental_ready_bucket_keys
-                if bucket_key in ready_review_line_map
+                if bucket_key in detail_ready_review_line_map
+                or bucket_key in ready_review_line_map
             ]
         )
         runtime_only_blocking_unresolved_bucket_review_lines.extend(
             [
-                unresolved_review_line_map[bucket_key]
+                detail_unresolved_review_line_map.get(bucket_key)
+                or unresolved_review_line_map[bucket_key]
                 for bucket_key in supplemental_unresolved_bucket_keys
-                if bucket_key in unresolved_review_line_map
+                if bucket_key in detail_unresolved_review_line_map
+                or bucket_key in unresolved_review_line_map
             ]
         )
     else:
-        runtime_only_blocking_ready_bucket_review_lines = filter_bucket_surface_lines(
+        runtime_only_blocking_ready_bucket_review_lines = blend_bucket_surface_lines(
             ready_bucket_keys,
-            ready_review_line_map,
+            [detail_ready_review_line_map, ready_review_line_map],
             ready_review_lines,
         )
-        runtime_only_blocking_unresolved_bucket_review_lines = filter_bucket_surface_lines(
+        runtime_only_blocking_unresolved_bucket_review_lines = blend_bucket_surface_lines(
             unresolved_bucket_keys,
-            unresolved_review_line_map,
+            [detail_unresolved_review_line_map, unresolved_review_line_map],
             unresolved_review_lines,
         )
     runtime_only_blocking_missing_candidate_bucket_review_lines = [
@@ -3991,18 +4075,40 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     ready_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
         stored_runtime_only_blocking_ready_bucket_next_actions
     )
-    runtime_only_blocking_unresolved_bucket_next_actions = filter_bucket_surface_lines(
+    detail_unresolved_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        summarize_branch_selector_compatibility_target_bucket_candidate_next_actions(
+            stored_bucket_candidate_details,
+            bucket_keys=detail_unresolved_bucket_keys,
+        )
+    )
+    detail_ready_next_action_line_map = summarize_bucket_key_prefixed_surface_line_map(
+        summarize_branch_selector_compatibility_target_bucket_candidate_next_actions(
+            stored_bucket_candidate_details,
+            bucket_keys=detail_ready_bucket_keys,
+        )
+    )
+    runtime_only_blocking_unresolved_bucket_next_actions = blend_bucket_surface_lines(
         unresolved_bucket_keys,
-        unresolved_next_action_line_map,
+        [detail_unresolved_next_action_line_map, unresolved_next_action_line_map],
         stored_runtime_only_blocking_unresolved_bucket_next_actions,
     )
-    if not runtime_only_blocking_unresolved_bucket_next_actions and unresolved_bucket_keys:
-        runtime_only_blocking_unresolved_bucket_next_actions = (
-            render_runtime_only_unresolved_bucket_next_actions(unresolved_bucket_keys)
+    unresolved_bucket_keys_missing_next_actions = (
+        summarize_compatibility_target_bucket_key_difference(
+            unresolved_bucket_keys,
+            summarize_bucket_keys_from_prefixed_surface_lines(
+                runtime_only_blocking_unresolved_bucket_next_actions
+            ),
         )
-    runtime_only_blocking_ready_bucket_next_actions = filter_bucket_surface_lines(
+    )
+    if unresolved_bucket_keys_missing_next_actions:
+        runtime_only_blocking_unresolved_bucket_next_actions.extend(
+            render_runtime_only_unresolved_bucket_next_actions(
+                unresolved_bucket_keys_missing_next_actions
+            )
+        )
+    runtime_only_blocking_ready_bucket_next_actions = blend_bucket_surface_lines(
         ready_bucket_keys,
-        ready_next_action_line_map,
+        [detail_ready_next_action_line_map, ready_next_action_line_map],
         stored_runtime_only_blocking_ready_bucket_next_actions,
     )
 
@@ -6722,6 +6828,7 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "ready_bucket_count": ready_bucket_count,
         "candidate_bucket_labels": candidate_bucket_labels,
         "unresolved_bucket_labels": unresolved_bucket_labels,
+        "bucket_candidates": bucket_candidate_details,
         "continuity_status": continuity_status,
         "continuity_reason": continuity_reason,
         "context_sensitive_bucket_keys": context_sensitive_bucket_keys,
