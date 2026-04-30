@@ -11745,8 +11745,8 @@ def summarize_latest_local_smart_query_red_anchor(
     newly_reopened_qmd_internal_bucket_keys_since_previous_green_sibling: list[str] = []
     newly_reopened_qmd_internal_bucket_labels_since_previous_green_sibling: list[str] = []
     previous_locally_green_sibling_qmd_internal_summary = None
-    earlier_local_green_signature_example_by_key: dict[str, dict[str, Any]] = {}
-    earlier_local_red_signature_example_by_key: dict[str, dict[str, Any]] = {}
+    earlier_local_green_signature_reports_by_key: dict[str, list[dict[str, Any]]] = {}
+    earlier_local_red_signature_reports_by_key: dict[str, list[dict[str, Any]]] = {}
 
     lineage_review_examples.append(
         {
@@ -11779,45 +11779,55 @@ def summarize_latest_local_smart_query_red_anchor(
         )
         if not signature_key:
             continue
-        existing_signature_report = earlier_local_green_signature_example_by_key.get(
-            signature_key
+        earlier_local_green_signature_reports_by_key.setdefault(signature_key, []).append(
+            earlier_green_report
         )
-        if existing_signature_report is None or (
-            earlier_green_report.get("sort_key") or ()
-        ) > (existing_signature_report.get("sort_key") or ()): 
-            earlier_local_green_signature_example_by_key[signature_key] = earlier_green_report
 
-    for signature_key, signature_report in sorted(
-        earlier_local_green_signature_example_by_key.items(),
-        key=lambda item: item[1].get("sort_key") or (),
+    for signature_key, signature_reports in sorted(
+        earlier_local_green_signature_reports_by_key.items(),
+        key=lambda item: max(
+            ((report.get("sort_key") or ()) for report in item[1]),
+            default=(),
+        ),
         reverse=True,
     ):
+        sorted_signature_reports = sorted(
+            signature_reports,
+            key=lambda report: report.get("sort_key") or (),
+            reverse=True,
+        )
+        signature_report = sorted_signature_reports[0]
         signature_qmd_order_summary, signature_smart_query_order_summary = (
             render_local_order_summaries(signature_report)
         )
-        earlier_local_green_signature_examples.append(
-            {
-                "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
-                "signature_key": signature_key,
-                "qmd_internal_bucket_keys": [
-                    str(bucket_key)
-                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                    if str(bucket_key).strip()
-                ],
-                "qmd_internal_bucket_labels": [
-                    compatibility_target_bucket_label(bucket_key)
-                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                    if str(bucket_key).strip()
-                ],
-                "qmd_internal_review_lines": [
-                    str(line)
-                    for line in (signature_report.get("qmd_internal_review_lines") or [])
-                    if str(line).strip()
-                ],
-                "qmd_order_summary": signature_qmd_order_summary,
-                "smart_query_order_summary": signature_smart_query_order_summary,
-            }
-        )
+        green_signature_example = {
+            "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
+            "signature_key": signature_key,
+            "qmd_internal_bucket_keys": [
+                str(bucket_key)
+                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ],
+            "qmd_internal_bucket_labels": [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ],
+            "qmd_internal_review_lines": [
+                str(line)
+                for line in (signature_report.get("qmd_internal_review_lines") or [])
+                if str(line).strip()
+            ],
+            "qmd_order_summary": signature_qmd_order_summary,
+            "smart_query_order_summary": signature_smart_query_order_summary,
+        }
+        related_bundle_labels = [
+            str(report.get("bundle_label") or "<none>")
+            for report in sorted_signature_reports[1:]
+        ]
+        if related_bundle_labels:
+            green_signature_example["related_bundle_labels"] = related_bundle_labels
+        earlier_local_green_signature_examples.append(green_signature_example)
 
     for earlier_red_report in previous_locally_red_reports:
         signature_bucket_keys = [
@@ -11828,17 +11838,24 @@ def summarize_latest_local_smart_query_red_anchor(
         signature_key = "|".join(signature_bucket_keys)
         if not signature_key:
             continue
-        existing_signature_report = earlier_local_red_signature_example_by_key.get(signature_key)
-        if existing_signature_report is None or (
-            earlier_red_report.get("sort_key") or ()
-        ) > (existing_signature_report.get("sort_key") or ()):
-            earlier_local_red_signature_example_by_key[signature_key] = earlier_red_report
+        earlier_local_red_signature_reports_by_key.setdefault(signature_key, []).append(
+            earlier_red_report
+        )
 
-    for signature_key, signature_report in sorted(
-        earlier_local_red_signature_example_by_key.items(),
-        key=lambda item: item[1].get("sort_key") or (),
+    for signature_key, signature_reports in sorted(
+        earlier_local_red_signature_reports_by_key.items(),
+        key=lambda item: max(
+            ((report.get("sort_key") or ()) for report in item[1]),
+            default=(),
+        ),
         reverse=True,
     ):
+        sorted_signature_reports = sorted(
+            signature_reports,
+            key=lambda report: report.get("sort_key") or (),
+            reverse=True,
+        )
+        signature_report = sorted_signature_reports[0]
         signature_bucket_keys = [
             str(bucket_key)
             for bucket_key in (signature_report.get("reopened_local_bucket_keys") or [])
@@ -11851,32 +11868,37 @@ def summarize_latest_local_smart_query_red_anchor(
         signature_qmd_order_summary, signature_smart_query_order_summary = (
             render_local_order_summaries(signature_report)
         )
-        earlier_local_red_signature_examples.append(
-            {
-                "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
-                "bucket_keys": signature_bucket_keys,
-                "bucket_labels": signature_bucket_labels,
-                "signature_key": signature_key,
-                "summary": render_surface_list(signature_bucket_labels),
-                "qmd_internal_bucket_keys": [
-                    str(bucket_key)
-                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                    if str(bucket_key).strip()
-                ],
-                "qmd_internal_bucket_labels": [
-                    compatibility_target_bucket_label(bucket_key)
-                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                    if str(bucket_key).strip()
-                ],
-                "qmd_internal_review_lines": [
-                    str(line)
-                    for line in (signature_report.get("qmd_internal_review_lines") or [])
-                    if str(line).strip()
-                ],
-                "qmd_order_summary": signature_qmd_order_summary,
-                "smart_query_order_summary": signature_smart_query_order_summary,
-            }
-        )
+        red_signature_example = {
+            "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
+            "bucket_keys": signature_bucket_keys,
+            "bucket_labels": signature_bucket_labels,
+            "signature_key": signature_key,
+            "summary": render_surface_list(signature_bucket_labels),
+            "qmd_internal_bucket_keys": [
+                str(bucket_key)
+                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ],
+            "qmd_internal_bucket_labels": [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ],
+            "qmd_internal_review_lines": [
+                str(line)
+                for line in (signature_report.get("qmd_internal_review_lines") or [])
+                if str(line).strip()
+            ],
+            "qmd_order_summary": signature_qmd_order_summary,
+            "smart_query_order_summary": signature_smart_query_order_summary,
+        }
+        related_bundle_labels = [
+            str(report.get("bundle_label") or "<none>")
+            for report in sorted_signature_reports[1:]
+        ]
+        if related_bundle_labels:
+            red_signature_example["related_bundle_labels"] = related_bundle_labels
+        earlier_local_red_signature_examples.append(red_signature_example)
 
     if previous_locally_red_anchor is not None:
         previous_locally_red_anchor_bundle_label = str(
@@ -12191,6 +12213,20 @@ def summarize_latest_local_smart_query_red_anchor(
                 "smart_query_order_summary": str(
                     example.get("smart_query_order_summary") or ""
                 ).strip(),
+                **(
+                    {
+                        "related_bundle_labels": [
+                            str(label)
+                            for label in (example.get("related_bundle_labels") or [])
+                            if str(label).strip()
+                        ]
+                    }
+                    if any(
+                        str(label).strip()
+                        for label in (example.get("related_bundle_labels") or [])
+                    )
+                    else {}
+                ),
             }
         )
         lineage_seen_bundle_labels.add(bundle_label)
@@ -12228,6 +12264,20 @@ def summarize_latest_local_smart_query_red_anchor(
                 "smart_query_order_summary": str(
                     example.get("smart_query_order_summary") or ""
                 ).strip(),
+                **(
+                    {
+                        "related_bundle_labels": [
+                            str(label)
+                            for label in (example.get("related_bundle_labels") or [])
+                            if str(label).strip()
+                        ]
+                    }
+                    if any(
+                        str(label).strip()
+                        for label in (example.get("related_bundle_labels") or [])
+                    )
+                    else {}
+                ),
             }
         )
         lineage_seen_bundle_labels.add(bundle_label)
@@ -17456,11 +17506,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append("- earlier locally greener sibling rows:")
             for example in earlier_local_green_signature_examples:
                 bundle_label = str(example.get("bundle_label") or "<none>")
+                related_bundle_labels = [
+                    str(label)
+                    for label in (example.get("related_bundle_labels") or [])
+                    if str(label).strip()
+                ]
                 qmd_order_summary = str(example.get("qmd_order_summary") or "").strip()
                 smart_query_order_summary = str(
                     example.get("smart_query_order_summary") or ""
                 ).strip()
                 detail_parts = [bundle_label]
+                if related_bundle_labels:
+                    detail_parts.append(
+                        "also seen on " + ", ".join(related_bundle_labels)
+                    )
                 if qmd_order_summary:
                     detail_parts.append(f"qmd {qmd_order_summary}")
                 if smart_query_order_summary:
@@ -17474,12 +17533,21 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append("- earlier local seam-signature anchors:")
             for example in earlier_local_red_signature_examples:
                 bundle_label = str(example.get("bundle_label") or "<none>")
+                related_bundle_labels = [
+                    str(label)
+                    for label in (example.get("related_bundle_labels") or [])
+                    if str(label).strip()
+                ]
                 signature_summary = str(example.get("summary") or "<none>").strip()
                 qmd_order_summary = str(example.get("qmd_order_summary") or "").strip()
                 smart_query_order_summary = str(
                     example.get("smart_query_order_summary") or ""
                 ).strip()
                 detail_parts = [f"{bundle_label}: {signature_summary}"]
+                if related_bundle_labels:
+                    detail_parts.append(
+                        "also seen on " + ", ".join(related_bundle_labels)
+                    )
                 if qmd_order_summary:
                     detail_parts.append(f"qmd {qmd_order_summary}")
                 if smart_query_order_summary:
@@ -17503,11 +17571,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     for bucket_label in (example.get("qmd_internal_bucket_labels") or [])
                     if str(bucket_label).strip()
                 ]
+                related_bundle_labels = [
+                    str(label)
+                    for label in (example.get("related_bundle_labels") or [])
+                    if str(label).strip()
+                ]
                 qmd_order_summary = str(example.get("qmd_order_summary") or "").strip()
                 smart_query_order_summary = str(
                     example.get("smart_query_order_summary") or ""
                 ).strip()
                 detail_parts = [f"{bundle_label}: {role_label}"]
+                if related_bundle_labels:
+                    detail_parts.append(
+                        "also seen on " + ", ".join(related_bundle_labels)
+                    )
                 if bucket_labels:
                     detail_parts.append(
                         f"seams {render_surface_list(bucket_labels)}"
