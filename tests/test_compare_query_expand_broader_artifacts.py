@@ -8718,6 +8718,126 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_tracks_previous_local_red_anchor_transition(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="1777558313888753908-231020",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["bundle_label"],
+            "1777558313888753908-231020",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_bundle_label"],
+            "1777551016467431498-36416",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["shared_reopened_local_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["locally_resolved_since_previous_red_anchor_bucket_keys"],
+            ["default_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["newly_reopened_since_previous_red_anchor_bucket_keys"],
+            [],
+        )
+        self.assertIn(
+            "supersedes earlier locally red anchor 1777551016467431498-36416",
+            summary["latest_local_smart_query_red_anchor"]["summary"],
+        )
+        self.assertIn(
+            "still reopens replay order; no longer reopens default order",
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_summary"],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_previous_local_red_anchor_transition(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="1777558313888753908-231020",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn(
+            "- previous locally red anchor: 1777551016467431498-36416",
+            rendered,
+        )
+        self.assertIn(
+            "- still reopened since previous red anchor: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- locally resolved since previous red anchor: default order",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor transition: newest locally red sibling 1777558313888753908-231020 supersedes earlier locally red anchor 1777551016467431498-36416: still reopens replay order; no longer reopens default order",
+            rendered,
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_classifies_later_query_drift_bucket(self) -> None:
         reports = [
             self._report(

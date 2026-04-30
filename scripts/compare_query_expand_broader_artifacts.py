@@ -11535,7 +11535,7 @@ def summarize_latest_local_smart_query_red_anchor(
     locally_red_reports = [
         report for report in evaluated_reports if report.get("reopened_local_bucket_keys")
     ]
-    if not locally_green_reports or not locally_red_reports:
+    if not locally_red_reports:
         return {}
 
     anchor = max(locally_red_reports, key=lambda report: report.get("sort_key"))
@@ -11544,7 +11544,17 @@ def summarize_latest_local_smart_query_red_anchor(
         for report in locally_green_reports
         if report.get("sort_key") < anchor.get("sort_key")
     ]
-    if not earlier_locally_green_bundle_labels:
+    previous_locally_red_reports = [
+        report
+        for report in locally_red_reports
+        if report.get("sort_key") < anchor.get("sort_key")
+    ]
+    previous_locally_red_anchor = (
+        max(previous_locally_red_reports, key=lambda report: report.get("sort_key"))
+        if previous_locally_red_reports
+        else None
+    )
+    if not earlier_locally_green_bundle_labels and previous_locally_red_anchor is None:
         return {}
 
     reopened_local_bucket_keys = [
@@ -11563,13 +11573,98 @@ def summarize_latest_local_smart_query_red_anchor(
     ]
     reopened_local_bucket_phrase = ", ".join(reopened_local_bucket_labels) or "local smart-query seams"
 
-    summary = (
-        f"newest locally red sibling {anchor.get('bundle_label', '<none>')} reopens "
-        f"{reopened_local_bucket_phrase} after earlier locally greener sibling"
-    )
-    if len(earlier_locally_green_bundle_labels) != 1:
-        summary += "s"
-    summary += f" {', '.join(earlier_locally_green_bundle_labels)}"
+    summary = f"newest locally red sibling {anchor.get('bundle_label', '<none>')} reopens {reopened_local_bucket_phrase}"
+    if earlier_locally_green_bundle_labels:
+        summary += " after earlier locally greener sibling"
+        if len(earlier_locally_green_bundle_labels) != 1:
+            summary += "s"
+        summary += f" {', '.join(earlier_locally_green_bundle_labels)}"
+
+    previous_locally_red_anchor_summary = None
+    previous_locally_red_anchor_bundle_label = None
+    previous_locally_red_anchor_bucket_keys: list[str] = []
+    previous_locally_red_anchor_bucket_labels: list[str] = []
+    previous_locally_red_anchor_review_lines: list[str] = []
+    shared_reopened_local_bucket_keys: list[str] = []
+    shared_reopened_local_bucket_labels: list[str] = []
+    locally_resolved_since_previous_red_anchor_bucket_keys: list[str] = []
+    locally_resolved_since_previous_red_anchor_bucket_labels: list[str] = []
+    newly_reopened_since_previous_red_anchor_bucket_keys: list[str] = []
+    newly_reopened_since_previous_red_anchor_bucket_labels: list[str] = []
+    if previous_locally_red_anchor is not None:
+        previous_locally_red_anchor_bundle_label = str(
+            previous_locally_red_anchor.get("bundle_label") or "<none>"
+        )
+        previous_locally_red_anchor_bucket_keys = [
+            str(bucket_key)
+            for bucket_key in (
+                previous_locally_red_anchor.get("reopened_local_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+        previous_locally_red_anchor_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in previous_locally_red_anchor_bucket_keys
+        ]
+        previous_locally_red_anchor_review_lines = [
+            str(line)
+            for line in (
+                previous_locally_red_anchor.get("reopened_local_review_lines") or []
+            )
+            if str(line).strip()
+        ]
+        shared_reopened_local_bucket_keys = [
+            bucket_key
+            for bucket_key in reopened_local_bucket_keys
+            if bucket_key in previous_locally_red_anchor_bucket_keys
+        ]
+        shared_reopened_local_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in shared_reopened_local_bucket_keys
+        ]
+        locally_resolved_since_previous_red_anchor_bucket_keys = [
+            bucket_key
+            for bucket_key in previous_locally_red_anchor_bucket_keys
+            if bucket_key not in reopened_local_bucket_keys
+        ]
+        locally_resolved_since_previous_red_anchor_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in locally_resolved_since_previous_red_anchor_bucket_keys
+        ]
+        newly_reopened_since_previous_red_anchor_bucket_keys = [
+            bucket_key
+            for bucket_key in reopened_local_bucket_keys
+            if bucket_key not in previous_locally_red_anchor_bucket_keys
+        ]
+        newly_reopened_since_previous_red_anchor_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in newly_reopened_since_previous_red_anchor_bucket_keys
+        ]
+
+        anchor_transition_parts: list[str] = []
+        if shared_reopened_local_bucket_labels:
+            anchor_transition_parts.append(
+                "still reopens " + ", ".join(shared_reopened_local_bucket_labels)
+            )
+        if locally_resolved_since_previous_red_anchor_bucket_labels:
+            anchor_transition_parts.append(
+                "no longer reopens "
+                + ", ".join(locally_resolved_since_previous_red_anchor_bucket_labels)
+            )
+        if newly_reopened_since_previous_red_anchor_bucket_labels:
+            anchor_transition_parts.append(
+                "newly reopens "
+                + ", ".join(newly_reopened_since_previous_red_anchor_bucket_labels)
+            )
+        if anchor_transition_parts:
+            previous_locally_red_anchor_summary = (
+                f"newest locally red sibling {anchor.get('bundle_label', '<none>')} supersedes earlier locally red anchor "
+                f"{previous_locally_red_anchor_bundle_label}: "
+                + "; ".join(anchor_transition_parts)
+            )
+            summary += (
+                f" and supersedes earlier locally red anchor {previous_locally_red_anchor_bundle_label}"
+            )
 
     return {
         "status": "newer_local_red_bundle_overrides_earlier_green_siblings",
@@ -11579,6 +11674,17 @@ def summarize_latest_local_smart_query_red_anchor(
         "reopened_local_bucket_keys": reopened_local_bucket_keys,
         "reopened_local_bucket_labels": reopened_local_bucket_labels,
         "reopened_local_review_lines": reopened_local_review_lines,
+        "previous_locally_red_anchor_bundle_label": previous_locally_red_anchor_bundle_label,
+        "previous_locally_red_anchor_bucket_keys": previous_locally_red_anchor_bucket_keys,
+        "previous_locally_red_anchor_bucket_labels": previous_locally_red_anchor_bucket_labels,
+        "previous_locally_red_anchor_review_lines": previous_locally_red_anchor_review_lines,
+        "shared_reopened_local_bucket_keys": shared_reopened_local_bucket_keys,
+        "shared_reopened_local_bucket_labels": shared_reopened_local_bucket_labels,
+        "locally_resolved_since_previous_red_anchor_bucket_keys": locally_resolved_since_previous_red_anchor_bucket_keys,
+        "locally_resolved_since_previous_red_anchor_bucket_labels": locally_resolved_since_previous_red_anchor_bucket_labels,
+        "newly_reopened_since_previous_red_anchor_bucket_keys": newly_reopened_since_previous_red_anchor_bucket_keys,
+        "newly_reopened_since_previous_red_anchor_bucket_labels": newly_reopened_since_previous_red_anchor_bucket_labels,
+        "previous_locally_red_anchor_summary": previous_locally_red_anchor_summary,
         "summary": summary,
         "authority_note": (
             "treat this newer locally red sibling as the current comparison anchor before any "
@@ -16745,6 +16851,51 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- reopened local smart-query seams: "
                 f"{render_surface_list([str(line) for line in reopened_local_review_lines])}"
+            )
+        previous_locally_red_anchor_bundle_label = str(
+            latest_local_smart_query_red_anchor.get("previous_locally_red_anchor_bundle_label")
+            or ""
+        ).strip()
+        if previous_locally_red_anchor_bundle_label:
+            lines.append(
+                "- previous locally red anchor: "
+                f"{previous_locally_red_anchor_bundle_label}"
+            )
+        shared_reopened_local_bucket_labels = (
+            latest_local_smart_query_red_anchor.get("shared_reopened_local_bucket_labels")
+            or []
+        )
+        if shared_reopened_local_bucket_labels:
+            lines.append(
+                "- still reopened since previous red anchor: "
+                f"{render_surface_list([str(label) for label in shared_reopened_local_bucket_labels])}"
+            )
+        locally_resolved_since_previous_red_anchor_bucket_labels = (
+            latest_local_smart_query_red_anchor.get(
+                "locally_resolved_since_previous_red_anchor_bucket_labels"
+            )
+            or []
+        )
+        if locally_resolved_since_previous_red_anchor_bucket_labels:
+            lines.append(
+                "- locally resolved since previous red anchor: "
+                f"{render_surface_list([str(label) for label in locally_resolved_since_previous_red_anchor_bucket_labels])}"
+            )
+        newly_reopened_since_previous_red_anchor_bucket_labels = (
+            latest_local_smart_query_red_anchor.get(
+                "newly_reopened_since_previous_red_anchor_bucket_labels"
+            )
+            or []
+        )
+        if newly_reopened_since_previous_red_anchor_bucket_labels:
+            lines.append(
+                "- newly reopened since previous red anchor: "
+                f"{render_surface_list([str(label) for label in newly_reopened_since_previous_red_anchor_bucket_labels])}"
+            )
+        if latest_local_smart_query_red_anchor.get("previous_locally_red_anchor_summary"):
+            lines.append(
+                "- previous red-anchor transition: "
+                f"{latest_local_smart_query_red_anchor.get('previous_locally_red_anchor_summary')}"
             )
         if latest_local_smart_query_red_anchor.get("summary"):
             lines.append(
