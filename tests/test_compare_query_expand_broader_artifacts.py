@@ -8767,6 +8767,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "1777551016467431498-36416",
         )
         self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_qmd_order_summary"],
+            "default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_smart_query_order_summary"],
+            "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+        )
+        self.assertEqual(
             summary["latest_local_smart_query_red_anchor"]["shared_reopened_local_bucket_keys"],
             ["replay_order"],
         )
@@ -8834,6 +8842,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- previous red-anchor qmd orders: default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor smart-query orders: default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+            rendered,
+        )
+        self.assertIn(
             "- still reopened since previous red anchor: replay order",
             rendered,
         )
@@ -8862,8 +8878,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             self._report(
                 bundle_label="split-red-later",
                 default_order=["epsilon.md", "beta.md", "zeta.md"],
-                replay_order=["epsilon.md", "beta.md", "zeta.md"],
-                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
                 request_query_two="vec:definition+importance+retrieval",
                 revealed_query_two="vec: definition of retrieval and its importance",
                 typed_plan_query_two="vec: definition of retrieval and its importance",
@@ -8882,14 +8898,62 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "split-red-earlier",
         )
         self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_qmd_order_summary"],
+            "default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_smart_query_order_summary"],
+            "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+        )
+        self.assertEqual(
             summary["latest_local_smart_query_red_anchor"]["earlier_locally_green_bundle_labels"],
             [],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["reopened_local_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_qmd_default_order"],
+            ["epsilon.md", "beta.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_qmd_replay_order"],
+            ["beta.md", "epsilon.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_qmd_after_reset_order"],
+            ["zeta.md", "epsilon.md", "beta.md"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_smart_query_order_summary"],
+            "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_qmd_order_summary"],
+            "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
         )
 
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
         self.assertIn(
             "- status: newer_local_red_bundle_supersedes_earlier_red_anchor",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor qmd orders: default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor smart-query orders: default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+            rendered,
+        )
+        self.assertIn(
+            "- same-row qmd orders: default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
+            rendered,
+        )
+        self.assertIn(
+            "- same-row smart-query orders: default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
