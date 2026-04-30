@@ -11658,6 +11658,23 @@ def summarize_latest_local_smart_query_red_anchor(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in reopened_local_bucket_keys
     ]
+    anchor_related_bundle_labels = [
+        str(report.get("bundle_label") or "<none>")
+        for report in sorted(
+            [
+                report
+                for report in previous_locally_red_reports
+                if [
+                    str(bucket_key)
+                    for bucket_key in (report.get("reopened_local_bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ]
+                == reopened_local_bucket_keys
+            ],
+            key=lambda report: report.get("sort_key") or (),
+            reverse=True,
+        )
+    ]
     reopened_local_review_lines = [
         str(line)
         for line in (anchor.get("reopened_local_review_lines") or [])
@@ -11761,6 +11778,11 @@ def summarize_latest_local_smart_query_red_anchor(
             "qmd_internal_review_lines": local_qmd_internal_review_lines,
             "qmd_order_summary": local_qmd_order_summary,
             "smart_query_order_summary": local_smart_query_order_summary,
+            **(
+                {"related_bundle_labels": anchor_related_bundle_labels}
+                if anchor_related_bundle_labels
+                else {}
+            ),
         }
     )
 
@@ -12286,6 +12308,7 @@ def summarize_latest_local_smart_query_red_anchor(
         "status": status,
         "bundle_label": anchor.get("bundle_label") or "<none>",
         "split_bundle_dir": anchor.get("split_bundle_dir") or "<none>",
+        "related_bundle_labels": anchor_related_bundle_labels,
         "earlier_locally_green_bundle_labels": earlier_locally_green_bundle_labels,
         "reopened_local_bucket_keys": reopened_local_bucket_keys,
         "reopened_local_bucket_labels": reopened_local_bucket_labels,
@@ -17489,6 +17512,16 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         lines.append(
             f"- bundle: {latest_local_smart_query_red_anchor.get('bundle_label', '<none>')}"
         )
+        related_bundle_labels = [
+            str(label)
+            for label in (latest_local_smart_query_red_anchor.get("related_bundle_labels") or [])
+            if str(label).strip()
+        ]
+        if related_bundle_labels:
+            lines.append(
+                "- same seam-signature corroborating bundles: "
+                + ", ".join(related_bundle_labels)
+            )
         earlier_locally_green_bundle_labels = (
             latest_local_smart_query_red_anchor.get("earlier_locally_green_bundle_labels")
             or []
