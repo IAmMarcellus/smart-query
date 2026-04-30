@@ -12168,6 +12168,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_blends_partial_live_shared_review_lines_with_stored_overlap_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "partial live shared overlap lines should backfill the remaining current buckets from stored overlap lines",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_details": [
+                        {"bucket_key": "default_order"},
+                        {"bucket_key": "query_two"},
+                        {"bucket_key": "after_reset_order"},
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (live shared default-order line should stay)",
+                    ],
+                    "runtime_blocking_changed_bucket_review_lines": [
+                        "default_order=default order (stale default-order shared line should be replaced by the live drift line)",
+                        "query_two=query-#2 (stored shared query-#2 line should backfill the missing live overlap line)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- shared changed/runtime review lines: default_order=default order (live shared default-order line should stay) and query_two=query-#2 (stored shared query-#2 line should backfill the missing live overlap line)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale default-order shared line should be replaced by the live drift line",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_filters_stale_runtime_only_blocker_review_lines_from_key_arrays_without_overlap_lines(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -12196,6 +12233,39 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn(
             "stale default-order runtime-only line should disappear after the key-array split is re-applied",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_keeps_stored_runtime_only_review_lines_when_only_exact_changed_lines_are_live(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "exact changed lines alone should not erase stored runtime-only blocker review lines when the blocker side is still key-array-only",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "blocking_bucket_keys": ["default_order", "replay_order", "query_two"],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (live drift review line should stay on the shared side only)",
+                    ],
+                    "runtime_only_blocking_bucket_review_lines": [
+                        "replay_order=replay order (stored replay-order runtime-only line should stay)",
+                        "query_two=query-#2 (stored query-#2 runtime-only line should stay)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime-only blocker review lines: replay_order=replay order (stored replay-order runtime-only line should stay) and query_two=query-#2 (stored query-#2 runtime-only line should stay)",
+            rendered,
+        )
+        self.assertNotIn(
+            "- runtime-only blocker review lines: default_order=",
             rendered,
         )
 
@@ -13041,6 +13111,71 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- change classification source: stored_fields (detail-complete=no)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_preserves_stored_exact_changed_bucket_lines_for_uncovered_partial_detail_buckets(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "partial live detail coverage should not drop stored current changed-bucket lines",
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_count": 2,
+                    "contract_change_signal": "representative_state_changed",
+                    "metadata_only_changed_bucket_keys": [],
+                    "metadata_only_changed_bucket_count": 0,
+                    "representative_state_changed_bucket_keys": ["default_order", "query_two"],
+                    "representative_state_changed_bucket_count": 2,
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (state label: epsilon.md, beta.md, zeta.md -> beta.md, epsilon.md, zeta.md)",
+                        "query_two=query-#2 (state label: vec: definition of retrieval in data processing -> vec: definition of retrieval and its importance)",
+                    ],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=default order (state label: epsilon.md, beta.md, zeta.md -> beta.md, epsilon.md, zeta.md)",
+                    ],
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "epsilon.md, beta.md, zeta.md",
+                            "current_state_label": "beta.md, epsilon.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "stable",
+                            "current_candidate_status": "stable",
+                            "previous_bundle_count": 3,
+                            "current_bundle_count": 3,
+                            "changed_fields": ["state_label"],
+                            "changed_field_labels": "state label",
+                            "changed_field_transitions": [
+                                "state label: epsilon.md, beta.md, zeta.md -> beta.md, epsilon.md, zeta.md",
+                            ],
+                            "metadata_only": False,
+                        }
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- changed buckets: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- representative-state changed buckets: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- exact changed bucket lines: default_order=default order (state label: epsilon.md, beta.md, zeta.md -> beta.md, epsilon.md, zeta.md) and query_two=query-#2 (state label: vec: definition of retrieval in data processing -> vec: definition of retrieval and its importance)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: field-profile=representative_state_only | field-counts=state label=1 | focus-lines=default_order=default order (state label: epsilon.md, beta.md, zeta.md -> beta.md, epsilon.md, zeta.md) | outside-focus-lines=query_two=query-#2 (state label: vec: definition of retrieval in data processing -> vec: definition of retrieval and its importance)",
             rendered,
         )
 
