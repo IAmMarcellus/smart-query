@@ -8755,6 +8755,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
 
         self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["status"],
+            "newer_local_red_bundle_overrides_earlier_green_siblings_and_supersedes_earlier_red_anchor",
+        )
+        self.assertEqual(
             summary["latest_local_smart_query_red_anchor"]["bundle_label"],
             "1777558313888753908-231020",
         )
@@ -8822,6 +8826,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
+            "- status: newer_local_red_bundle_overrides_earlier_green_siblings_and_supersedes_earlier_red_anchor",
+            rendered,
+        )
+        self.assertIn(
             "- previous locally red anchor: 1777551016467431498-36416",
             rendered,
         )
@@ -8835,6 +8843,53 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- previous red-anchor transition: newest locally red sibling 1777558313888753908-231020 supersedes earlier locally red anchor 1777551016467431498-36416: still reopens replay order; no longer reopens default order",
+            rendered,
+        )
+
+    def test_summarize_split_bundle_branch_selector_reports_marks_new_red_anchor_without_earlier_green(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-red-earlier",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="split-red-later",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["status"],
+            "newer_local_red_bundle_supersedes_earlier_red_anchor",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_red_anchor_bundle_label"],
+            "split-red-earlier",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["earlier_locally_green_bundle_labels"],
+            [],
+        )
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn(
+            "- status: newer_local_red_bundle_supersedes_earlier_red_anchor",
             rendered,
         )
 

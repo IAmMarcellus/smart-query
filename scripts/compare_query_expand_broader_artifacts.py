@@ -11666,8 +11666,16 @@ def summarize_latest_local_smart_query_red_anchor(
                 f" and supersedes earlier locally red anchor {previous_locally_red_anchor_bundle_label}"
             )
 
+    status = "newer_local_red_bundle_overrides_earlier_green_siblings"
+    if previous_locally_red_anchor is not None and earlier_locally_green_bundle_labels:
+        status = (
+            "newer_local_red_bundle_overrides_earlier_green_siblings_and_supersedes_earlier_red_anchor"
+        )
+    elif previous_locally_red_anchor is not None:
+        status = "newer_local_red_bundle_supersedes_earlier_red_anchor"
+
     return {
-        "status": "newer_local_red_bundle_overrides_earlier_green_siblings",
+        "status": status,
         "bundle_label": anchor.get("bundle_label") or "<none>",
         "split_bundle_dir": anchor.get("split_bundle_dir") or "<none>",
         "earlier_locally_green_bundle_labels": earlier_locally_green_bundle_labels,
