@@ -11485,6 +11485,51 @@ def summarize_latest_local_smart_query_red_anchor(
     if len(reports) < 2:
         return {}
 
+    def render_local_order_summaries(local_report: dict[str, Any] | None) -> tuple[str, str]:
+        if not local_report:
+            return "", ""
+
+        qmd_default_order = [
+            str(item) for item in (local_report.get("default_order") or []) if str(item).strip()
+        ]
+        qmd_replay_order = [
+            str(item) for item in (local_report.get("replay_order") or []) if str(item).strip()
+        ]
+        qmd_after_reset_order = [
+            str(item) for item in (local_report.get("reset_order") or []) if str(item).strip()
+        ]
+        smart_query_default_order = [
+            str(item)
+            for item in (local_report.get("smart_query_order") or [])
+            if str(item).strip()
+        ]
+        smart_query_replay_order = [
+            str(item)
+            for item in (local_report.get("smart_query_replay_order") or [])
+            if str(item).strip()
+        ]
+
+        qmd_order_summary = "; ".join(
+            part
+            for part in [
+                f"default={render_split_order_sequence(qmd_default_order)}",
+                f"replay={render_split_order_sequence(qmd_replay_order)}",
+                (
+                    f"after-reset={render_split_order_sequence(qmd_after_reset_order)}"
+                    if qmd_after_reset_order
+                    else ""
+                ),
+            ]
+            if part
+        )
+        smart_query_order_summary = "; ".join(
+            [
+                f"default={render_split_order_sequence(smart_query_default_order)}",
+                f"replay={render_split_order_sequence(smart_query_replay_order)}",
+            ]
+        )
+        return qmd_order_summary, smart_query_order_summary
+
     evaluated_reports: list[dict[str, Any]] = []
     for fallback_index, report in enumerate(reports):
         bundle_label = split_bundle_label_from_report(report)
@@ -11598,24 +11643,8 @@ def summarize_latest_local_smart_query_red_anchor(
     local_qmd_after_reset_order = [
         str(item) for item in (anchor.get("reset_order") or []) if str(item).strip()
     ]
-    local_qmd_order_summary = "; ".join(
-        part
-        for part in [
-            f"default={render_split_order_sequence(local_qmd_default_order)}",
-            f"replay={render_split_order_sequence(local_qmd_replay_order)}",
-            (
-                f"after-reset={render_split_order_sequence(local_qmd_after_reset_order)}"
-                if local_qmd_after_reset_order
-                else ""
-            ),
-        ]
-        if part
-    )
-    local_smart_query_order_summary = "; ".join(
-        [
-            f"default={render_split_order_sequence(local_smart_query_default_order)}",
-            f"replay={render_split_order_sequence(local_smart_query_replay_order)}",
-        ]
+    local_qmd_order_summary, local_smart_query_order_summary = render_local_order_summaries(
+        anchor
     )
     reopened_local_bucket_phrase = ", ".join(reopened_local_bucket_labels) or "local smart-query seams"
 
@@ -11633,12 +11662,58 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_red_anchor_review_lines: list[str] = []
     previous_locally_red_anchor_qmd_order_summary = ""
     previous_locally_red_anchor_smart_query_order_summary = ""
+    earlier_local_red_signature_examples: list[dict[str, Any]] = []
     shared_reopened_local_bucket_keys: list[str] = []
     shared_reopened_local_bucket_labels: list[str] = []
     locally_resolved_since_previous_red_anchor_bucket_keys: list[str] = []
     locally_resolved_since_previous_red_anchor_bucket_labels: list[str] = []
     newly_reopened_since_previous_red_anchor_bucket_keys: list[str] = []
     newly_reopened_since_previous_red_anchor_bucket_labels: list[str] = []
+    earlier_local_red_signature_example_by_key: dict[str, dict[str, Any]] = {}
+    for earlier_red_report in previous_locally_red_reports:
+        signature_bucket_keys = [
+            str(bucket_key)
+            for bucket_key in (earlier_red_report.get("reopened_local_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+        signature_key = "|".join(signature_bucket_keys)
+        if not signature_key:
+            continue
+        existing_signature_report = earlier_local_red_signature_example_by_key.get(signature_key)
+        if existing_signature_report is None or (
+            earlier_red_report.get("sort_key") or ()
+        ) > (existing_signature_report.get("sort_key") or ()):
+            earlier_local_red_signature_example_by_key[signature_key] = earlier_red_report
+
+    for signature_key, signature_report in sorted(
+        earlier_local_red_signature_example_by_key.items(),
+        key=lambda item: item[1].get("sort_key") or (),
+        reverse=True,
+    ):
+        signature_bucket_keys = [
+            str(bucket_key)
+            for bucket_key in (signature_report.get("reopened_local_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+        signature_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in signature_bucket_keys
+        ]
+        signature_qmd_order_summary, signature_smart_query_order_summary = (
+            render_local_order_summaries(signature_report)
+        )
+        earlier_local_red_signature_examples.append(
+            {
+                "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
+                "bucket_keys": signature_bucket_keys,
+                "bucket_labels": signature_bucket_labels,
+                "signature_key": signature_key,
+                "summary": render_surface_list(signature_bucket_labels),
+                "qmd_order_summary": signature_qmd_order_summary,
+                "smart_query_order_summary": signature_smart_query_order_summary,
+            }
+        )
+
     if previous_locally_red_anchor is not None:
         previous_locally_red_anchor_bundle_label = str(
             previous_locally_red_anchor.get("bundle_label") or "<none>"
@@ -11661,74 +11736,10 @@ def summarize_latest_local_smart_query_red_anchor(
             )
             if str(line).strip()
         ]
-        previous_locally_red_anchor_qmd_order_summary = "; ".join(
-            part
-            for part in [
-                (
-                    "default="
-                    + render_split_order_sequence(
-                        [
-                            str(item)
-                            for item in (
-                                previous_locally_red_anchor.get("default_order") or []
-                            )
-                            if str(item).strip()
-                        ]
-                    )
-                ),
-                (
-                    "replay="
-                    + render_split_order_sequence(
-                        [
-                            str(item)
-                            for item in (
-                                previous_locally_red_anchor.get("replay_order") or []
-                            )
-                            if str(item).strip()
-                        ]
-                    )
-                ),
-                (
-                    "after-reset="
-                    + render_split_order_sequence(
-                        [
-                            str(item)
-                            for item in (
-                                previous_locally_red_anchor.get("reset_order") or []
-                            )
-                            if str(item).strip()
-                        ]
-                    )
-                    if previous_locally_red_anchor.get("reset_order")
-                    else ""
-                ),
-            ]
-            if part
-        )
-        previous_locally_red_anchor_smart_query_order_summary = "; ".join(
-            [
-                "default="
-                + render_split_order_sequence(
-                    [
-                        str(item)
-                        for item in (
-                            previous_locally_red_anchor.get("smart_query_order") or []
-                        )
-                        if str(item).strip()
-                    ]
-                ),
-                "replay="
-                + render_split_order_sequence(
-                    [
-                        str(item)
-                        for item in (
-                            previous_locally_red_anchor.get("smart_query_replay_order") or []
-                        )
-                        if str(item).strip()
-                    ]
-                ),
-            ]
-        )
+        (
+            previous_locally_red_anchor_qmd_order_summary,
+            previous_locally_red_anchor_smart_query_order_summary,
+        ) = render_local_order_summaries(previous_locally_red_anchor)
         shared_reopened_local_bucket_keys = [
             bucket_key
             for bucket_key in reopened_local_bucket_keys
@@ -11811,6 +11822,7 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_review_lines": previous_locally_red_anchor_review_lines,
         "previous_locally_red_anchor_qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+        "earlier_local_red_signature_examples": earlier_local_red_signature_examples,
         "shared_reopened_local_bucket_keys": shared_reopened_local_bucket_keys,
         "shared_reopened_local_bucket_labels": shared_reopened_local_bucket_labels,
         "locally_resolved_since_previous_red_anchor_bucket_keys": locally_resolved_since_previous_red_anchor_bucket_keys,
@@ -16977,6 +16989,25 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- earlier locally greener siblings: "
                 f"{', '.join(str(label) for label in earlier_locally_green_bundle_labels)}"
             )
+        earlier_local_red_signature_examples = (
+            latest_local_smart_query_red_anchor.get("earlier_local_red_signature_examples")
+            or []
+        )
+        if earlier_local_red_signature_examples:
+            lines.append("- earlier local seam-signature anchors:")
+            for example in earlier_local_red_signature_examples:
+                bundle_label = str(example.get("bundle_label") or "<none>")
+                signature_summary = str(example.get("summary") or "<none>").strip()
+                qmd_order_summary = str(example.get("qmd_order_summary") or "").strip()
+                smart_query_order_summary = str(
+                    example.get("smart_query_order_summary") or ""
+                ).strip()
+                detail_parts = [f"{bundle_label}: {signature_summary}"]
+                if qmd_order_summary:
+                    detail_parts.append(f"qmd {qmd_order_summary}")
+                if smart_query_order_summary:
+                    detail_parts.append(f"smart-query {smart_query_order_summary}")
+                lines.append("  - " + " | ".join(detail_parts))
         reopened_local_review_lines = (
             latest_local_smart_query_red_anchor.get("reopened_local_review_lines") or []
         )
