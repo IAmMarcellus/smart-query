@@ -8767,12 +8767,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 {
                     "bundle_label": "split-green-default-vs-replay-newer",
                     "signature_key": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md|default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+                    "qmd_internal_bucket_keys": ["replay_order"],
+                    "qmd_internal_bucket_labels": ["replay order"],
+                    "qmd_internal_review_lines": [
+                        "replay_order=qmd replay vs default (#1: beta.md != epsilon.md)"
+                    ],
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 },
                 {
                     "bundle_label": "split-green-default-replay-same",
                     "signature_key": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md|default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+                    "qmd_internal_bucket_keys": [],
+                    "qmd_internal_bucket_labels": [],
+                    "qmd_internal_review_lines": [],
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                 },
@@ -9011,6 +9019,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_labels": ["after-reset order"],
                     "signature_key": "after_reset_order",
                     "summary": "after-reset order",
+                    "qmd_internal_bucket_keys": ["replay_order", "after_reset_order"],
+                    "qmd_internal_bucket_labels": ["replay order", "after-reset order"],
+                    "qmd_internal_review_lines": [
+                        "replay_order=qmd replay vs default (#1: beta.md != epsilon.md)",
+                        "after_reset_order=qmd after-reset vs default (#1: zeta.md != epsilon.md)",
+                    ],
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 },
@@ -9020,6 +9034,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_labels": ["default order", "replay order"],
                     "signature_key": "default_order|replay_order",
                     "summary": "default order and replay order",
+                    "qmd_internal_bucket_keys": [],
+                    "qmd_internal_bucket_labels": [],
+                    "qmd_internal_review_lines": [],
                     "qmd_order_summary": "default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
                 },
@@ -9140,6 +9157,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_keys": ["replay_order"],
                     "bucket_labels": ["replay order"],
                     "review_lines": ["replay_order=replay order (#1: epsilon.md != beta.md)"],
+                    "qmd_internal_bucket_keys": [],
+                    "qmd_internal_bucket_labels": [],
+                    "qmd_internal_review_lines": [],
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 },
@@ -9150,6 +9170,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_keys": ["after_reset_order"],
                     "bucket_labels": ["after-reset order"],
                     "review_lines": ["after_reset_order=after-reset order (#1: zeta.md != epsilon.md)"],
+                    "qmd_internal_bucket_keys": ["replay_order", "after_reset_order"],
+                    "qmd_internal_bucket_labels": ["replay order", "after-reset order"],
+                    "qmd_internal_review_lines": [
+                        "replay_order=qmd replay vs default (#1: beta.md != epsilon.md)",
+                        "after_reset_order=qmd after-reset vs default (#1: zeta.md != epsilon.md)",
+                    ],
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 },
@@ -9160,6 +9186,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_keys": ["default_order", "replay_order"],
                     "bucket_labels": ["default order", "replay order"],
                     "review_lines": [],
+                    "qmd_internal_bucket_keys": [],
+                    "qmd_internal_bucket_labels": [],
+                    "qmd_internal_review_lines": [],
                     "qmd_order_summary": "default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
                 },
@@ -9170,6 +9199,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bucket_keys": [],
                     "bucket_labels": [],
                     "review_lines": [],
+                    "qmd_internal_bucket_keys": [],
+                    "qmd_internal_bucket_labels": [],
+                    "qmd_internal_review_lines": [],
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                 },
@@ -9230,7 +9262,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-red-after-reset: previous local red anchor | seams after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-after-reset: previous local red anchor | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
@@ -9239,6 +9271,39 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "  - split-green-earlier: earlier locally greener sibling row | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_same_row_qmd_only_seams_in_lineage_rows(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-qmd-replay-split",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-replay-anchor",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn(
+            "  - split-green-qmd-replay-split: earlier locally greener sibling row | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
