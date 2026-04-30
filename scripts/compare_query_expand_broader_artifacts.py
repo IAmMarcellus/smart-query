@@ -11485,6 +11485,17 @@ def summarize_latest_local_smart_query_red_anchor(
     if len(reports) < 2:
         return {}
 
+    def lineage_role_label(role: str) -> str:
+        if role == "current_local_red_anchor":
+            return "current local red anchor"
+        if role == "previous_local_red_anchor":
+            return "previous local red anchor"
+        if role == "earlier_local_red_signature_example":
+            return "earlier local seam-signature anchor"
+        if role == "earlier_local_green_signature_example":
+            return "earlier locally greener sibling row"
+        return role.replace("_", " ")
+
     def render_local_order_summaries(local_report: dict[str, Any] | None) -> tuple[str, str]:
         if not local_report:
             return "", ""
@@ -11666,6 +11677,7 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_red_anchor_smart_query_order_summary = ""
     earlier_local_green_signature_examples: list[dict[str, Any]] = []
     earlier_local_red_signature_examples: list[dict[str, Any]] = []
+    lineage_review_examples: list[dict[str, Any]] = []
     shared_reopened_local_bucket_keys: list[str] = []
     shared_reopened_local_bucket_labels: list[str] = []
     locally_resolved_since_previous_red_anchor_bucket_keys: list[str] = []
@@ -11674,6 +11686,20 @@ def summarize_latest_local_smart_query_red_anchor(
     newly_reopened_since_previous_red_anchor_bucket_labels: list[str] = []
     earlier_local_green_signature_example_by_key: dict[str, dict[str, Any]] = {}
     earlier_local_red_signature_example_by_key: dict[str, dict[str, Any]] = {}
+
+    lineage_review_examples.append(
+        {
+            "bundle_label": str(anchor.get("bundle_label") or "<none>"),
+            "role": "current_local_red_anchor",
+            "role_label": lineage_role_label("current_local_red_anchor"),
+            "bucket_keys": reopened_local_bucket_keys,
+            "bucket_labels": reopened_local_bucket_labels,
+            "review_lines": reopened_local_review_lines,
+            "qmd_order_summary": local_qmd_order_summary,
+            "smart_query_order_summary": local_smart_query_order_summary,
+        }
+    )
+
     for earlier_green_report in earlier_locally_green_reports:
         (
             signature_qmd_order_summary,
@@ -11784,6 +11810,18 @@ def summarize_latest_local_smart_query_red_anchor(
             previous_locally_red_anchor_qmd_order_summary,
             previous_locally_red_anchor_smart_query_order_summary,
         ) = render_local_order_summaries(previous_locally_red_anchor)
+        lineage_review_examples.append(
+            {
+                "bundle_label": previous_locally_red_anchor_bundle_label,
+                "role": "previous_local_red_anchor",
+                "role_label": lineage_role_label("previous_local_red_anchor"),
+                "bucket_keys": previous_locally_red_anchor_bucket_keys,
+                "bucket_labels": previous_locally_red_anchor_bucket_labels,
+                "review_lines": previous_locally_red_anchor_review_lines,
+                "qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
+                "smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+            }
+        )
         shared_reopened_local_bucket_keys = [
             bucket_key
             for bucket_key in reopened_local_bucket_keys
@@ -11845,6 +11883,61 @@ def summarize_latest_local_smart_query_red_anchor(
     elif previous_locally_red_anchor is not None:
         status = "newer_local_red_bundle_supersedes_earlier_red_anchor"
 
+    lineage_seen_bundle_labels = {
+        str(example.get("bundle_label") or "<none>") for example in lineage_review_examples
+    }
+    for example in earlier_local_red_signature_examples:
+        bundle_label = str(example.get("bundle_label") or "<none>")
+        if bundle_label in lineage_seen_bundle_labels:
+            continue
+        lineage_review_examples.append(
+            {
+                "bundle_label": bundle_label,
+                "role": "earlier_local_red_signature_example",
+                "role_label": lineage_role_label(
+                    "earlier_local_red_signature_example"
+                ),
+                "bucket_keys": [
+                    str(bucket_key)
+                    for bucket_key in (example.get("bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ],
+                "bucket_labels": [
+                    str(bucket_label)
+                    for bucket_label in (example.get("bucket_labels") or [])
+                    if str(bucket_label).strip()
+                ],
+                "review_lines": [],
+                "qmd_order_summary": str(example.get("qmd_order_summary") or "").strip(),
+                "smart_query_order_summary": str(
+                    example.get("smart_query_order_summary") or ""
+                ).strip(),
+            }
+        )
+        lineage_seen_bundle_labels.add(bundle_label)
+
+    for example in earlier_local_green_signature_examples:
+        bundle_label = str(example.get("bundle_label") or "<none>")
+        if bundle_label in lineage_seen_bundle_labels:
+            continue
+        lineage_review_examples.append(
+            {
+                "bundle_label": bundle_label,
+                "role": "earlier_local_green_signature_example",
+                "role_label": lineage_role_label(
+                    "earlier_local_green_signature_example"
+                ),
+                "bucket_keys": [],
+                "bucket_labels": [],
+                "review_lines": [],
+                "qmd_order_summary": str(example.get("qmd_order_summary") or "").strip(),
+                "smart_query_order_summary": str(
+                    example.get("smart_query_order_summary") or ""
+                ).strip(),
+            }
+        )
+        lineage_seen_bundle_labels.add(bundle_label)
+
     return {
         "status": status,
         "bundle_label": anchor.get("bundle_label") or "<none>",
@@ -11868,6 +11961,7 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
         "earlier_local_green_signature_examples": earlier_local_green_signature_examples,
         "earlier_local_red_signature_examples": earlier_local_red_signature_examples,
+        "lineage_review_examples": lineage_review_examples,
         "shared_reopened_local_bucket_keys": shared_reopened_local_bucket_keys,
         "shared_reopened_local_bucket_labels": shared_reopened_local_bucket_labels,
         "locally_resolved_since_previous_red_anchor_bucket_keys": locally_resolved_since_previous_red_anchor_bucket_keys,
@@ -17066,6 +17160,33 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     example.get("smart_query_order_summary") or ""
                 ).strip()
                 detail_parts = [f"{bundle_label}: {signature_summary}"]
+                if qmd_order_summary:
+                    detail_parts.append(f"qmd {qmd_order_summary}")
+                if smart_query_order_summary:
+                    detail_parts.append(f"smart-query {smart_query_order_summary}")
+                lines.append("  - " + " | ".join(detail_parts))
+        lineage_review_examples = (
+            latest_local_smart_query_red_anchor.get("lineage_review_examples") or []
+        )
+        if lineage_review_examples:
+            lines.append("- local anchor lineage review rows:")
+            for example in lineage_review_examples:
+                bundle_label = str(example.get("bundle_label") or "<none>")
+                role_label = str(example.get("role_label") or "<none>").strip()
+                bucket_labels = [
+                    str(bucket_label)
+                    for bucket_label in (example.get("bucket_labels") or [])
+                    if str(bucket_label).strip()
+                ]
+                qmd_order_summary = str(example.get("qmd_order_summary") or "").strip()
+                smart_query_order_summary = str(
+                    example.get("smart_query_order_summary") or ""
+                ).strip()
+                detail_parts = [f"{bundle_label}: {role_label}"]
+                if bucket_labels:
+                    detail_parts.append(
+                        f"seams {render_surface_list(bucket_labels)}"
+                    )
                 if qmd_order_summary:
                     detail_parts.append(f"qmd {qmd_order_summary}")
                 if smart_query_order_summary:
