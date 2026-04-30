@@ -47,10 +47,9 @@
   ],
   "summary": "At 06:15 UTC, smart-query stayed on the broader six-doc expand parity lane without a runtime change, re-ran the 263-test compare suite plus the exact and ignored cargo guards, reviewed split bundles 1777529555674016529-3656260 and 1777529730724840647-3661568 through same-row pair/family compares, and kept the broader non-closure explicit because the same pass itself traded default-order parity for replay parity while the required family still stayed mixed-case and blocked_by_branch_fanout.",
   "next_steps": [
-    "After any green rerun of query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set, immediately refresh and read the split/family compares plus any earlier same-pass sibling bundle, because that ignored guard only covers default-order / hit-set parity and sibling rows can still reopen default or replay.",
-    "On the next live required-family refresh, compare the checked split row against smart-query default, smart-query replay, qmd-after-reset, and maintained query-#2 continuity before reading the wider family outcome.",
-    "Keep running required-command-capture-compatible live family refreshes through --prior-family-report-json so exact continuity for the narrower target and branch-fanout for the broader family stay separately evidenced.",
-    "Only freeze a narrower OpenMem target when exact continuity survives a comparable family refresh and OpenMem explicitly needs that sibling family; do not treat a locally greener row, a green rerun, or ready_to_freeze alone as a smart-query runtime signal."
+    "On the next implementation-capable pass, either land one new compare-harness honesty slice beyond the already-committed default-vs-replay sibling note or run a fresh ignored-live broader rerun and refresh the same-row pair/family compare artifacts.",
+    "When reading the next live family, keep pairing the checked row with earlier same-pass siblings so default closure, replay closure, and reset/query-#2 continuity are judged as one family rather than as isolated rows.",
+    "Do not freeze or retarget runtime unless exact continuity survives a comparable required-command-capture-compatible family refresh or one mismatch persists across the checked qmd default/replay/reset family without sibling flips."
   ],
   "blocked": [
     "A safe broader closure claim is still premature because the fresh 06:15 same-pass split/family review on bundles 1777529555674016529-3656260 and 1777529730724840647-3661568 traded surfaces instead of converging: the earlier sibling lost default-order parity, the later green sibling lost replay parity, and the required command-capture-compatible family still remained mixed-case with blocked_by_branch_fanout.",
@@ -162,8 +161,8 @@
     "Keep running required-command-capture-compatible live family refreshes through --prior-family-report-json so exact continuity for the narrower target and branch-fanout for the broader family stay separately evidenced.",
     "Only freeze a narrower OpenMem target when exact continuity survives a comparable family refresh and OpenMem explicitly needs that sibling family; do not treat a locally greener row or a single red row as a smart-query runtime signal."
   ],
-  "last_updated": "2026-04-30T05:15:00Z",
-  "current_focus": "Broader standalone expand parity still centers on one unstable live qmd sibling family; the fresh 05:15 UTC builder pass kept smart-query runtime fixed, verified the 263-test compare/cargo gate, and tightened one more report-carry seam so statusless runtime-only coverage now falls back to `candidate_status_unavailable` when the only surviving carried ready/unresolved split still conflicts, while the 04:09 live family read still leaves the required command-capture-compatible lane mixed-case and blocked.",
+  "last_updated": "2026-04-30T09:24:00Z",
+  "current_focus": "Broader standalone expand parity remains blocked by sibling branch fanout; the 09:24 UTC follow-through verified the already-landed same-family default-vs-replay branch-selector reporting slice and kept runtime fixed because the latest canonical live family still reopens default order, replay order, after-reset order, query-#2, and later-query continuity across siblings.",
   "status": "in_progress",
   "notes": "Broader expand parity remains open after the 05:15 UTC builder follow-through: this pass tightened one more freeze-vs-runtime stale-carry path, re-verified the compare suite plus the exact revealed-replay cargo guard on the current tree, and left the required family mixed-case with blocked_by_branch_fanout.",
   "recentProgress": [
@@ -196,9 +195,9 @@
     "Do not retarget runtime behavior until one mismatch survives across the checked qmd default / replay / reset family without sibling flips."
   ],
   "blockers": [
-    "Broader expand closure is still blocked by sibling fanout: the latest live row is red at qmd default #1, while earlier siblings split default closure and replay closure across different rows.",
-    "Maintained query-#2 and later-query continuity still reopen whenever the wider family is refreshed, so no single checked row is a safe runtime target.",
-    "runtime_retarget_gate.status=blocked_by_branch_fanout still holds for the required command-capture-compatible lane."
+    "Broader expand closure is still blocked by sibling fanout across default order, replay order, after-reset order, query-#2, and later-query drift; no single checked row is a safe runtime target.",
+    "The latest canonical family read remains mixed-case with runtime_retarget_gate.status=blocked_by_branch_fanout and compatibility_target_freeze_gate.status=blocked_on_contract_change.",
+    "This cron pass produced no new code diff because the active reporting slice was already present in the tree and green under the focused verification gate."
   ],
   "recentWork": [
     "Re-verified py_compile + focused pytest (264) + targeted cargo test for revealed typed replay filters.",
