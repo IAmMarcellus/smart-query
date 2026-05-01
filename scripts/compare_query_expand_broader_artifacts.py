@@ -12954,6 +12954,17 @@ def summarize_latest_local_smart_query_red_anchor(
         )
         lineage_seen_bundle_labels.add(bundle_label)
 
+    current_vs_previous_red_anchor_query_family_transition = summarize_query_family_transition(
+        anchor.get("_lineage_query_family_summary") or local_query_family_summary(anchor),
+        (previous_locally_red_anchor or {}).get("_lineage_query_family_summary")
+        or local_query_family_summary(previous_locally_red_anchor),
+    )
+    current_vs_previous_green_sibling_query_family_transition = summarize_query_family_transition(
+        anchor.get("_lineage_query_family_summary") or local_query_family_summary(anchor),
+        (previous_locally_green_sibling or {}).get("_lineage_query_family_summary")
+        or local_query_family_summary(previous_locally_green_sibling),
+    )
+
     return {
         "status": status,
         "bundle_label": anchor.get("bundle_label") or "<none>",
@@ -12973,6 +12984,10 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_qmd_after_reset_order": local_qmd_after_reset_order,
         "local_qmd_order_summary": local_qmd_order_summary,
         "local_smart_query_order_summary": local_smart_query_order_summary,
+        "local_query_family_summary": (
+            anchor.get("_lineage_query_family_summary")
+            or local_query_family_summary(anchor)
+        ),
         "previous_locally_red_anchor_bundle_label": previous_locally_red_anchor_bundle_label,
         "previous_locally_red_anchor_bucket_keys": previous_locally_red_anchor_bucket_keys,
         "previous_locally_red_anchor_bucket_labels": previous_locally_red_anchor_bucket_labels,
@@ -12983,8 +12998,18 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
         "previous_locally_red_anchor_related_bundle_labels": previous_locally_red_anchor_related_bundle_labels,
+        "previous_locally_red_anchor_query_family_summary": (
+            (previous_locally_red_anchor or {}).get("_lineage_query_family_summary")
+            or local_query_family_summary(previous_locally_red_anchor)
+        ),
+        "current_vs_previous_red_anchor_query_family_transition": current_vs_previous_red_anchor_query_family_transition,
         "previous_locally_green_sibling_bundle_label": previous_locally_green_sibling_bundle_label,
         "previous_locally_green_sibling_related_bundle_labels": previous_locally_green_sibling_related_bundle_labels,
+        "previous_locally_green_sibling_query_family_summary": (
+            (previous_locally_green_sibling or {}).get("_lineage_query_family_summary")
+            or local_query_family_summary(previous_locally_green_sibling)
+        ),
+        "current_vs_previous_green_sibling_query_family_transition": current_vs_previous_green_sibling_query_family_transition,
         "previous_locally_green_sibling_qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
         "previous_locally_green_sibling_qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
         "previous_locally_green_sibling_qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
@@ -18065,6 +18090,96 @@ def summarize_split_bundle_branch_selector_reports(
     }
 
 
+def render_query_family_summary(summary: dict[str, Any] | None) -> str:
+    if not isinstance(summary, dict):
+        return ""
+
+    parts: list[str] = []
+    query_count = summary.get("query_count")
+    if isinstance(query_count, int):
+        parts.append(f"query-count {query_count}")
+
+    query_document_source = str(summary.get("query_document_source") or "").strip()
+    if query_document_source:
+        parts.append(f"replay-source {query_document_source}")
+
+    for key, label in (
+        ("query_document_signature", "request-signature"),
+        ("revealed_typed_query_signature", "revealed-signature"),
+        ("typed_plan_signature", "typed-plan-signature"),
+        ("reset_query_document_signature", "reset-request-signature"),
+        ("reset_revealed_typed_query_signature", "reset-revealed-signature"),
+        ("reset_typed_plan_signature", "reset-typed-plan-signature"),
+    ):
+        values = [
+            str(value)
+            for value in (summary.get(key) or [])
+            if str(value).strip()
+        ]
+        if values:
+            parts.append(f"{label} {' -> '.join(values)}")
+
+    return " | ".join(parts)
+
+
+def summarize_query_family_transition(
+    current: dict[str, Any] | None,
+    previous: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(current, dict):
+        current = {}
+    if not isinstance(previous, dict) or not previous:
+        return {}
+
+    def normalized_value(value: Any) -> Any:
+        if isinstance(value, list):
+            normalized_items = [str(item).strip() for item in value if str(item).strip()]
+            return normalized_items or None
+        if isinstance(value, int):
+            return value
+        text = str(value or "").strip()
+        return text or None
+
+    changed_fields: list[str] = []
+    changed_field_transitions: list[str] = []
+    for key, label in (
+        ("query_count", "query-count"),
+        ("query_document_source", "replay-source"),
+        ("query_document_signature", "request-signature"),
+        ("revealed_typed_query_signature", "revealed-signature"),
+        ("typed_plan_signature", "typed-plan-signature"),
+        ("reset_query_document_signature", "reset-request-signature"),
+        ("reset_revealed_typed_query_signature", "reset-revealed-signature"),
+        ("reset_typed_plan_signature", "reset-typed-plan-signature"),
+    ):
+        current_value = normalized_value(current.get(key))
+        previous_value = normalized_value(previous.get(key))
+        if current_value == previous_value:
+            continue
+        changed_fields.append(label)
+        if current_value is None:
+            changed_field_transitions.append(f"{label} cleared")
+        elif previous_value is None:
+            changed_field_transitions.append(f"{label} introduced")
+        elif isinstance(current_value, int) and isinstance(previous_value, int):
+            changed_field_transitions.append(
+                f"{label} {previous_value} -> {current_value}"
+            )
+        elif isinstance(current_value, str) and isinstance(previous_value, str):
+            changed_field_transitions.append(
+                f"{label} {previous_value} -> {current_value}"
+            )
+        else:
+            changed_field_transitions.append(f"{label} changed")
+
+    return {
+        "status": "changed" if changed_fields else "same_query_family",
+        "changed_fields": changed_fields,
+        "changed_field_transitions": changed_field_transitions,
+        "summary": "; ".join(changed_field_transitions) if changed_field_transitions else "same query family",
+    }
+
+
 def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     lines = [
         "same-path split bundle branch-selector summary",
@@ -18164,6 +18279,13 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         lines.append(
             f"- bundle: {latest_local_smart_query_red_anchor.get('bundle_label', '<none>')}"
         )
+        current_anchor_query_family_summary = render_query_family_summary(
+            latest_local_smart_query_red_anchor.get("local_query_family_summary")
+        )
+        if current_anchor_query_family_summary:
+            lines.append(
+                f"- current anchor query family: {current_anchor_query_family_summary}"
+            )
         related_bundle_labels = [
             str(label)
             for label in (latest_local_smart_query_red_anchor.get("related_bundle_labels") or [])
@@ -18398,6 +18520,30 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- previous red-anchor same-signature corroborating bundles: "
                 + ", ".join(previous_locally_red_anchor_related_bundle_labels)
             )
+        previous_locally_red_anchor_query_family_summary = render_query_family_summary(
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_red_anchor_query_family_summary"
+            )
+        )
+        if previous_locally_red_anchor_query_family_summary:
+            lines.append(
+                "- previous red-anchor query family: "
+                f"{previous_locally_red_anchor_query_family_summary}"
+            )
+        previous_red_anchor_query_family_transition = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "current_vs_previous_red_anchor_query_family_transition"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if previous_red_anchor_query_family_transition:
+            lines.append(
+                "- current-vs-previous red query-family transition: "
+                f"{previous_red_anchor_query_family_transition}"
+            )
         previous_locally_red_anchor_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
                 "previous_locally_red_anchor_qmd_order_summary"
@@ -18456,6 +18602,30 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- previous green-sibling same-signature corroborating bundles: "
                 + ", ".join(previous_locally_green_sibling_related_bundle_labels)
+            )
+        previous_locally_green_sibling_query_family_summary = render_query_family_summary(
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_green_sibling_query_family_summary"
+            )
+        )
+        if previous_locally_green_sibling_query_family_summary:
+            lines.append(
+                "- previous green-sibling query family: "
+                f"{previous_locally_green_sibling_query_family_summary}"
+            )
+        previous_green_sibling_query_family_transition = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "current_vs_previous_green_sibling_query_family_transition"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if previous_green_sibling_query_family_transition:
+            lines.append(
+                "- current-vs-previous green query-family transition: "
+                f"{previous_green_sibling_query_family_transition}"
             )
         previous_locally_green_sibling_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(

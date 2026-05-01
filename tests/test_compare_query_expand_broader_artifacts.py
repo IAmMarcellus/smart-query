@@ -10266,6 +10266,262 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_anchor_and_lineage_query_families(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_tail=["lex:earlier+tail"],
+                revealed_tail=["lex: earlier tail"],
+                typed_plan_tail=["lex: earlier tail"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-earlier",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_tail=["lex:red+tail"],
+                revealed_tail=["lex: red tail"],
+                typed_plan_tail=["lex: red tail"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="split-red-current",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_tail=["lex:anchor+tail", "vec:anchor+tail"],
+                revealed_tail=["lex: anchor tail", "vec: anchor tail"],
+                typed_plan_tail=["lex: anchor tail", "vec: anchor tail"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                reset_request_query_two="vec:reset+anchor",
+                reset_revealed_query_two="vec: reset anchor",
+                reset_typed_plan_query_two="vec: reset anchor",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+
+        self.assertEqual(
+            anchor_summary["local_query_family_summary"],
+            {
+                "query_count": 4,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                    "lex:anchor+tail",
+                    "vec:anchor+tail",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                    "lex:other",
+                    "vec:other",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                    "lex:anchor+tail",
+                    "vec:anchor+tail",
+                ],
+                "reset_query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+                "reset_revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:other",
+                ],
+                "reset_typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+            },
+        )
+        self.assertEqual(
+            anchor_summary["previous_locally_red_anchor_query_family_summary"],
+            {
+                "query_count": 3,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+significance",
+                    "lex:red+tail",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+significance",
+                    "lex:other",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+significance",
+                    "lex:red+tail",
+                ],
+            },
+        )
+        self.assertEqual(
+            anchor_summary["previous_locally_green_sibling_query_family_summary"],
+            {
+                "query_count": 3,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                    "lex:earlier+tail",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                    "lex:other",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                    "lex:earlier+tail",
+                ],
+            },
+        )
+        self.assertEqual(
+            anchor_summary["current_vs_previous_red_anchor_query_family_transition"],
+            {
+                "status": "changed",
+                "changed_fields": [
+                    "query-count",
+                    "request-signature",
+                    "revealed-signature",
+                    "typed-plan-signature",
+                    "reset-request-signature",
+                    "reset-revealed-signature",
+                    "reset-typed-plan-signature",
+                ],
+                "changed_field_transitions": [
+                    "query-count 3 -> 4",
+                    "request-signature changed",
+                    "revealed-signature changed",
+                    "typed-plan-signature changed",
+                    "reset-request-signature introduced",
+                    "reset-revealed-signature introduced",
+                    "reset-typed-plan-signature introduced",
+                ],
+                "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            },
+        )
+        self.assertEqual(
+            anchor_summary["current_vs_previous_green_sibling_query_family_transition"],
+            {
+                "status": "changed",
+                "changed_fields": [
+                    "query-count",
+                    "request-signature",
+                    "revealed-signature",
+                    "typed-plan-signature",
+                    "reset-request-signature",
+                    "reset-revealed-signature",
+                    "reset-typed-plan-signature",
+                ],
+                "changed_field_transitions": [
+                    "query-count 3 -> 4",
+                    "request-signature changed",
+                    "revealed-signature changed",
+                    "typed-plan-signature changed",
+                    "reset-request-signature introduced",
+                    "reset-revealed-signature introduced",
+                    "reset-typed-plan-signature introduced",
+                ],
+                "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            },
+        )
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn(
+            "- current anchor query family: query-count 4 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+data -> lex:anchor+tail -> vec:anchor+tail | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+data -> lex:other -> vec:other | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+data -> lex:anchor+tail -> vec:anchor+tail | reset-request-signature lex:definition+retrieval -> vec:reset+anchor | reset-revealed-signature lex:definition+retrieval -> vec:other | reset-typed-plan-signature lex:definition+retrieval -> vec:reset+anchor",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor query family: query-count 3 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance -> lex:red+tail | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance -> lex:other | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance -> lex:red+tail",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            rendered,
+        )
+        self.assertIn(
+            "- previous green-sibling query family: query-count 3 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:earlier+tail | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:other | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:earlier+tail",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            rendered,
+        )
+
+    def test_summarize_split_bundle_branch_selector_reports_marks_same_query_family_transition_when_branch_persists(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=3,
+                request_tail=["lex:stable+tail"],
+                revealed_tail=["lex: stable tail"],
+                typed_plan_tail=["lex: stable tail"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-current",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=3,
+                request_tail=["lex:stable+tail"],
+                revealed_tail=["lex: stable tail"],
+                typed_plan_tail=["lex: stable tail"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+
+        self.assertEqual(
+            anchor_summary["current_vs_previous_green_sibling_query_family_transition"],
+            {
+                "status": "same_query_family",
+                "changed_fields": [],
+                "changed_field_transitions": [],
+                "summary": "same query family",
+            },
+        )
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn(
+            "- current-vs-previous green query-family transition: same query family",
+            rendered,
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_classifies_later_query_drift_bucket(self) -> None:
         reports = [
             self._report(
