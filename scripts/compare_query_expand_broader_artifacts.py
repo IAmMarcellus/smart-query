@@ -13199,10 +13199,30 @@ def summarize_latest_local_smart_query_red_anchor(
         (previous_locally_red_anchor or {}).get("_lineage_query_family_summary")
         or local_query_family_summary(previous_locally_red_anchor),
     )
+    current_vs_previous_red_anchor_query_two_maintained_family_transition = (
+        summarize_query_two_maintained_family_state_transition(
+            anchor.get("_lineage_query_two_maintained_family_state")
+            or local_query_two_maintained_family_state(anchor),
+            (previous_locally_red_anchor or {}).get(
+                "_lineage_query_two_maintained_family_state"
+            )
+            or local_query_two_maintained_family_state(previous_locally_red_anchor),
+        )
+    )
     current_vs_previous_green_sibling_query_family_transition = summarize_query_family_transition(
         anchor.get("_lineage_query_family_summary") or local_query_family_summary(anchor),
         (previous_locally_green_sibling or {}).get("_lineage_query_family_summary")
         or local_query_family_summary(previous_locally_green_sibling),
+    )
+    current_vs_previous_green_sibling_query_two_maintained_family_transition = (
+        summarize_query_two_maintained_family_state_transition(
+            anchor.get("_lineage_query_two_maintained_family_state")
+            or local_query_two_maintained_family_state(anchor),
+            (previous_locally_green_sibling or {}).get(
+                "_lineage_query_two_maintained_family_state"
+            )
+            or local_query_two_maintained_family_state(previous_locally_green_sibling),
+        )
     )
 
     return {
@@ -13259,6 +13279,7 @@ def summarize_latest_local_smart_query_red_anchor(
             or local_query_two_maintained_family_state(previous_locally_red_anchor)
         ),
         "current_vs_previous_red_anchor_query_family_transition": current_vs_previous_red_anchor_query_family_transition,
+        "current_vs_previous_red_anchor_query_two_maintained_family_transition": current_vs_previous_red_anchor_query_two_maintained_family_transition,
         "previous_locally_green_sibling_bundle_label": previous_locally_green_sibling_bundle_label,
         "previous_locally_green_sibling_related_bundle_labels": previous_locally_green_sibling_related_bundle_labels,
         "previous_locally_green_sibling_bucket_keys": previous_locally_green_sibling_bucket_keys,
@@ -13275,6 +13296,7 @@ def summarize_latest_local_smart_query_red_anchor(
             or local_query_two_maintained_family_state(previous_locally_green_sibling)
         ),
         "current_vs_previous_green_sibling_query_family_transition": current_vs_previous_green_sibling_query_family_transition,
+        "current_vs_previous_green_sibling_query_two_maintained_family_transition": current_vs_previous_green_sibling_query_two_maintained_family_transition,
         "previous_locally_green_sibling_qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
         "previous_locally_green_sibling_qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
         "previous_locally_green_sibling_qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
@@ -18464,6 +18486,99 @@ def summarize_query_family_transition(
     }
 
 
+def summarize_query_two_maintained_family_state_transition(
+    current: dict[str, Any] | None,
+    previous: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(current, dict):
+        current = {}
+    if not isinstance(previous, dict):
+        previous = {}
+
+    current_has_any_surface = bool(current.get("has_any_surface"))
+    previous_has_any_surface = bool(previous.get("has_any_surface"))
+    if not current_has_any_surface and not previous_has_any_surface:
+        return {}
+
+    current_state_label = render_query_two_maintained_family_state_summary(current)
+    previous_state_label = render_query_two_maintained_family_state_summary(previous)
+    current_all_surfaces_exact = bool(current.get("all_surfaces_exact"))
+    previous_all_surfaces_exact = bool(previous.get("all_surfaces_exact"))
+
+    if current_has_any_surface and not previous_has_any_surface:
+        return {
+            "status": "introduced",
+            "current_has_any_surface": current_has_any_surface,
+            "previous_has_any_surface": previous_has_any_surface,
+            "current_all_surfaces_exact": current_all_surfaces_exact,
+            "previous_all_surfaces_exact": previous_all_surfaces_exact,
+            "current_state_label": current_state_label,
+            "previous_state_label": previous_state_label,
+            "summary": (
+                "maintained query-#2 family introduced"
+                + (f": {current_state_label}" if current_state_label else "")
+            ),
+        }
+    if previous_has_any_surface and not current_has_any_surface:
+        return {
+            "status": "cleared",
+            "current_has_any_surface": current_has_any_surface,
+            "previous_has_any_surface": previous_has_any_surface,
+            "current_all_surfaces_exact": current_all_surfaces_exact,
+            "previous_all_surfaces_exact": previous_all_surfaces_exact,
+            "current_state_label": current_state_label,
+            "previous_state_label": previous_state_label,
+            "summary": "maintained query-#2 family cleared",
+        }
+
+    if current_state_label == previous_state_label:
+        return {
+            "status": "same_maintained_query_two_family_state",
+            "current_has_any_surface": current_has_any_surface,
+            "previous_has_any_surface": previous_has_any_surface,
+            "current_all_surfaces_exact": current_all_surfaces_exact,
+            "previous_all_surfaces_exact": previous_all_surfaces_exact,
+            "current_state_label": current_state_label,
+            "previous_state_label": previous_state_label,
+            "summary": "same maintained query-#2 family state",
+        }
+
+    exactness_transition = "state_changed"
+    transition_parts: list[str] = []
+    if current_all_surfaces_exact != previous_all_surfaces_exact:
+        if current_all_surfaces_exact:
+            exactness_transition = "exact_carry_gained"
+            transition_parts.append("exact carry gained")
+        else:
+            exactness_transition = "exact_carry_lost"
+            transition_parts.append("exact carry lost")
+    elif current_all_surfaces_exact:
+        exactness_transition = "exact_carry_changed"
+        transition_parts.append("exact carry changed")
+    else:
+        exactness_transition = "best_match_state_changed"
+        transition_parts.append("best-match state changed")
+
+    if previous_state_label and current_state_label:
+        transition_parts.append(f"{previous_state_label} -> {current_state_label}")
+    elif current_state_label:
+        transition_parts.append(f"current {current_state_label}")
+    elif previous_state_label:
+        transition_parts.append(f"previous {previous_state_label}")
+
+    return {
+        "status": "changed",
+        "exactness_transition": exactness_transition,
+        "current_has_any_surface": current_has_any_surface,
+        "previous_has_any_surface": previous_has_any_surface,
+        "current_all_surfaces_exact": current_all_surfaces_exact,
+        "previous_all_surfaces_exact": previous_all_surfaces_exact,
+        "current_state_label": current_state_label,
+        "previous_state_label": previous_state_label,
+        "summary": "; ".join(transition_parts),
+    }
+
+
 def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     lines = [
         "same-path split bundle branch-selector summary",
@@ -18909,6 +19024,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- current-vs-previous red query-family transition: "
                 f"{previous_red_anchor_query_family_transition}"
             )
+        previous_red_anchor_query_two_maintained_family_transition = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "current_vs_previous_red_anchor_query_two_maintained_family_transition"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if previous_red_anchor_query_two_maintained_family_transition:
+            lines.append(
+                "- current-vs-previous red maintained query-#2 transition: "
+                f"{previous_red_anchor_query_two_maintained_family_transition}"
+            )
         previous_locally_red_anchor_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
                 "previous_locally_red_anchor_qmd_order_summary"
@@ -19025,6 +19154,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- current-vs-previous green query-family transition: "
                 f"{previous_green_sibling_query_family_transition}"
+            )
+        previous_green_sibling_query_two_maintained_family_transition = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "current_vs_previous_green_sibling_query_two_maintained_family_transition"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if previous_green_sibling_query_two_maintained_family_transition:
+            lines.append(
+                "- current-vs-previous green maintained query-#2 transition: "
+                f"{previous_green_sibling_query_two_maintained_family_transition}"
             )
         previous_locally_green_sibling_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
