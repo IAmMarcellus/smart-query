@@ -10242,6 +10242,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             summary["latest_local_smart_query_red_anchor"]["local_qmd_order_summary"],
             "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
         )
+        self.assertTrue(
+            summary["latest_local_smart_query_red_anchor"]["local_replay_exact_match"]
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_replay_alignment_summary"],
+            "smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on after-reset order",
+        )
 
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
@@ -10263,6 +10270,58 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- same-row smart-query orders: default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay alignment: smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on after-reset order",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_qmd_only_replay_on_current_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-current",
+                default_order=["beta.md", "epsilon.md", "alpha.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                reset_order=["beta.md", "epsilon.md", "alpha.md", "zeta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="#1: epsilon.md != beta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertTrue(anchor_summary["local_replay_exact_match"])
+        self.assertEqual(
+            anchor_summary["reopened_local_bucket_keys"],
+            ["default_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            anchor_summary["local_qmd_internal_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_summary"],
+            "smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on default order and after-reset order",
+        )
+        self.assertIn(
+            "- anchor replay alignment: smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on default order and after-reset order",
             rendered,
         )
 

@@ -12197,6 +12197,36 @@ def summarize_latest_local_smart_query_red_anchor(
     local_qmd_order_summary, local_smart_query_order_summary = render_local_order_summaries(
         anchor
     )
+    local_replay_alignment_summary = ""
+    local_replay_exact_match = bool(local_qmd_replay_order) and bool(
+        local_smart_query_replay_order
+    ) and first_divergence(local_qmd_replay_order, local_smart_query_replay_order) in (
+        None,
+        "none",
+    )
+    if local_replay_exact_match:
+        remaining_local_replay_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in reopened_local_bucket_keys
+            if bucket_key != "replay_order"
+        ]
+        if "replay_order" in local_qmd_internal_bucket_keys:
+            local_replay_alignment_summary = (
+                "smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam"
+            )
+            if remaining_local_replay_bucket_labels:
+                local_replay_alignment_summary += (
+                    " while local smart-query seams stay on "
+                    + render_surface_list(remaining_local_replay_bucket_labels)
+                )
+            else:
+                local_replay_alignment_summary += (
+                    " and no local smart-query seam remains on replay order"
+                )
+        else:
+            local_replay_alignment_summary = (
+                "smart-query replay already exact-matches qmd replay on this anchor"
+            )
     reopened_local_bucket_phrase = ", ".join(reopened_local_bucket_labels) or "local smart-query seams"
 
     summary = f"newest locally red sibling {anchor.get('bundle_label', '<none>')} reopens {reopened_local_bucket_phrase}"
@@ -12984,6 +13014,8 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_qmd_after_reset_order": local_qmd_after_reset_order,
         "local_qmd_order_summary": local_qmd_order_summary,
         "local_smart_query_order_summary": local_smart_query_order_summary,
+        "local_replay_exact_match": local_replay_exact_match,
+        "local_replay_alignment_summary": local_replay_alignment_summary,
         "local_query_family_summary": (
             anchor.get("_lineage_query_family_summary")
             or local_query_family_summary(anchor)
@@ -18495,6 +18527,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if local_smart_query_order_summary:
             lines.append(
                 f"- same-row smart-query orders: {local_smart_query_order_summary}"
+            )
+        local_replay_alignment_summary = str(
+            latest_local_smart_query_red_anchor.get("local_replay_alignment_summary")
+            or ""
+        ).strip()
+        if local_replay_alignment_summary:
+            lines.append(
+                f"- anchor replay alignment: {local_replay_alignment_summary}"
             )
         previous_locally_red_anchor_bundle_label = str(
             latest_local_smart_query_red_anchor.get("previous_locally_red_anchor_bundle_label")
