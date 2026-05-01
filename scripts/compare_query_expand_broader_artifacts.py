@@ -11490,6 +11490,8 @@ def summarize_latest_local_smart_query_red_anchor(
             return "current local red anchor"
         if role == "previous_local_red_anchor":
             return "previous local red anchor"
+        if role == "previous_local_green_sibling":
+            return "previous locally greener sibling"
         if role == "earlier_local_red_signature_example":
             return "earlier local seam-signature anchor"
         if role == "earlier_local_green_signature_example":
@@ -11733,6 +11735,7 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_red_anchor_qmd_internal_review_lines: list[str] = []
     previous_locally_red_anchor_qmd_order_summary = ""
     previous_locally_red_anchor_smart_query_order_summary = ""
+    previous_locally_red_anchor_related_bundle_labels: list[str] = []
     earlier_local_green_signature_examples: list[dict[str, Any]] = []
     earlier_local_red_signature_examples: list[dict[str, Any]] = []
     lineage_review_examples: list[dict[str, Any]] = []
@@ -11750,6 +11753,7 @@ def summarize_latest_local_smart_query_red_anchor(
     newly_reopened_qmd_internal_bucket_labels: list[str] = []
     previous_locally_red_anchor_qmd_internal_summary = None
     previous_locally_green_sibling_bundle_label = ""
+    previous_locally_green_sibling_related_bundle_labels: list[str] = []
     previous_locally_green_sibling_qmd_internal_bucket_keys: list[str] = []
     previous_locally_green_sibling_qmd_internal_bucket_labels: list[str] = []
     previous_locally_green_sibling_qmd_internal_review_lines: list[str] = []
@@ -11966,6 +11970,25 @@ def summarize_latest_local_smart_query_red_anchor(
             previous_locally_red_anchor_qmd_order_summary,
             previous_locally_red_anchor_smart_query_order_summary,
         ) = render_local_order_summaries(previous_locally_red_anchor)
+        previous_locally_red_anchor_related_bundle_labels = [
+            str(report.get("bundle_label") or "<none>")
+            for report in sorted(
+                [
+                    report
+                    for report in previous_locally_red_reports
+                    if str(report.get("bundle_label") or "<none>")
+                    != previous_locally_red_anchor_bundle_label
+                    and [
+                        str(bucket_key)
+                        for bucket_key in (report.get("reopened_local_bucket_keys") or [])
+                        if str(bucket_key).strip()
+                    ]
+                    == previous_locally_red_anchor_bucket_keys
+                ],
+                key=lambda report: report.get("sort_key") or (),
+                reverse=True,
+            )
+        ]
         lineage_review_examples.append(
             {
                 "bundle_label": previous_locally_red_anchor_bundle_label,
@@ -11997,6 +12020,11 @@ def summarize_latest_local_smart_query_red_anchor(
                 ],
                 "qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
                 "smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+                **(
+                    {"related_bundle_labels": previous_locally_red_anchor_related_bundle_labels}
+                    if previous_locally_red_anchor_related_bundle_labels
+                    else {}
+                ),
             }
         )
         shared_reopened_local_bucket_keys = [
@@ -12128,6 +12156,33 @@ def summarize_latest_local_smart_query_red_anchor(
             previous_locally_green_sibling_qmd_order_summary,
             previous_locally_green_sibling_smart_query_order_summary,
         ) = render_local_order_summaries(previous_locally_green_sibling)
+        previous_locally_green_sibling_signature_key = "|".join(
+            part
+            for part in [
+                previous_locally_green_sibling_qmd_order_summary,
+                previous_locally_green_sibling_smart_query_order_summary,
+            ]
+            if part
+        )
+        previous_locally_green_sibling_related_bundle_labels = [
+            str(report.get("bundle_label") or "<none>")
+            for report in sorted(
+                [
+                    report
+                    for report in earlier_locally_green_reports
+                    if str(report.get("bundle_label") or "<none>")
+                    != previous_locally_green_sibling_bundle_label
+                    and "|".join(
+                        part
+                        for part in render_local_order_summaries(report)
+                        if part
+                    )
+                    == previous_locally_green_sibling_signature_key
+                ],
+                key=lambda report: report.get("sort_key") or (),
+                reverse=True,
+            )
+        ]
         shared_qmd_internal_bucket_keys_since_previous_green_sibling = [
             bucket_key
             for bucket_key in local_qmd_internal_bucket_keys
@@ -12181,6 +12236,33 @@ def summarize_latest_local_smart_query_red_anchor(
                 f"newest locally red sibling {anchor.get('bundle_label', '<none>')} versus earlier locally greener sibling "
                 f"{previous_locally_green_sibling_bundle_label}: "
                 + "; ".join(previous_green_qmd_internal_transition_parts)
+            )
+        if all(
+            str(example.get("bundle_label") or "<none>")
+            != previous_locally_green_sibling_bundle_label
+            for example in lineage_review_examples
+        ):
+            lineage_review_examples.append(
+                {
+                    "bundle_label": previous_locally_green_sibling_bundle_label,
+                    "role": "previous_local_green_sibling",
+                    "role_label": lineage_role_label("previous_local_green_sibling"),
+                    "bucket_keys": [],
+                    "bucket_labels": [],
+                    "review_lines": [],
+                    "qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
+                    "qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
+                    "qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
+                    "qmd_order_summary": previous_locally_green_sibling_qmd_order_summary,
+                    "smart_query_order_summary": previous_locally_green_sibling_smart_query_order_summary,
+                    **(
+                        {
+                            "related_bundle_labels": previous_locally_green_sibling_related_bundle_labels
+                        }
+                        if previous_locally_green_sibling_related_bundle_labels
+                        else {}
+                    ),
+                }
             )
 
     status = "newer_local_red_bundle_overrides_earlier_green_siblings"
@@ -12332,7 +12414,9 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_qmd_internal_review_lines": previous_locally_red_anchor_qmd_internal_review_lines,
         "previous_locally_red_anchor_qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+        "previous_locally_red_anchor_related_bundle_labels": previous_locally_red_anchor_related_bundle_labels,
         "previous_locally_green_sibling_bundle_label": previous_locally_green_sibling_bundle_label,
+        "previous_locally_green_sibling_related_bundle_labels": previous_locally_green_sibling_related_bundle_labels,
         "previous_locally_green_sibling_qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
         "previous_locally_green_sibling_qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
         "previous_locally_green_sibling_qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
@@ -17670,6 +17754,21 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- previous locally red anchor: "
                 f"{previous_locally_red_anchor_bundle_label}"
             )
+        previous_locally_red_anchor_related_bundle_labels = [
+            str(label)
+            for label in (
+                latest_local_smart_query_red_anchor.get(
+                    "previous_locally_red_anchor_related_bundle_labels"
+                )
+                or []
+            )
+            if str(label).strip()
+        ]
+        if previous_locally_red_anchor_related_bundle_labels:
+            lines.append(
+                "- previous red-anchor same-signature corroborating bundles: "
+                + ", ".join(previous_locally_red_anchor_related_bundle_labels)
+            )
         previous_locally_red_anchor_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
                 "previous_locally_red_anchor_qmd_order_summary"
@@ -17713,6 +17812,21 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- previous locally greener sibling: "
                 f"{previous_locally_green_sibling_bundle_label}"
+            )
+        previous_locally_green_sibling_related_bundle_labels = [
+            str(label)
+            for label in (
+                latest_local_smart_query_red_anchor.get(
+                    "previous_locally_green_sibling_related_bundle_labels"
+                )
+                or []
+            )
+            if str(label).strip()
+        ]
+        if previous_locally_green_sibling_related_bundle_labels:
+            lines.append(
+                "- previous green-sibling same-signature corroborating bundles: "
+                + ", ".join(previous_locally_green_sibling_related_bundle_labels)
             )
         previous_locally_green_sibling_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
