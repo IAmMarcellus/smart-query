@@ -10420,6 +10420,56 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("compatibility-target continuity:", rendered)
         self.assertIn("- status: no_prior_contract", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_reports_continuity_bundle_count_drift_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "exact_match": False,
+                    "status_reason": "bucket_contract_drift",
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "epsilon.md, beta.md, zeta.md",
+                            "current_state_label": "epsilon.md, beta.md, zeta.md",
+                            "previous_bundle_count": 131,
+                            "current_bundle_count": 132,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 131 -> 132"],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "previous_state_label": "query-count: 5 | request-tail: expand: retrieval",
+                            "current_state_label": "query-count: 5 | request-tail: expand: retrieval",
+                            "previous_context_bucket_label": "query-#2",
+                            "current_context_bucket_label": "query-#2",
+                            "previous_context_state_label": "aligned importance branch",
+                            "current_context_state_label": "aligned importance branch",
+                            "previous_bundle_count": 21,
+                            "current_bundle_count": 22,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 21 -> 22"],
+                            "metadata_only": True,
+                        },
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- bundle-count drift lines: default_order=default order (bundle count: 131 -> 132) and later_query_drift=later-query drift (bundle count: 21 -> 22)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus bundle-count drift lines: default_order=default order (bundle count: 131 -> 132)",
+            rendered,
+        )
+
     def test_summarize_branch_selector_compatibility_target_narrowing_tracks_partial_contract_coverage(self) -> None:
         narrowing = MODULE.summarize_branch_selector_compatibility_target_narrowing(
             seam_buckets=[
@@ -11165,9 +11215,18 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["after_reset_order=after-reset order (bundle count: 93 -> 94)"],
         )
         self.assertEqual(
+            decision["bundle_count_changed_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            decision["bundle_count_drift_lines"],
+            ["after_reset_order=after-reset order (bundle count: 93 -> 94)"],
+        )
+        self.assertEqual(
             decision["focus_changed_bucket_transition_lines"],
             ["after_reset_order=after-reset order (bundle count: 93 -> 94)"],
         )
+        self.assertEqual(decision["focus_bundle_count_drift_lines"], [])
         self.assertEqual(decision["change_classification_source"], "details")
         self.assertTrue(decision["change_classification_detail_complete"])
         self.assertIn("after_reset_order=after-reset order", decision["focus_change_review_summary"])
@@ -11641,7 +11700,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             freeze_gate["exact_changed_bucket_lines"],
             ["later_query_drift=later-query drift (bundle count: 1 -> 2)"],
         )
+        self.assertEqual(
+            freeze_gate["bundle_count_changed_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(
+            freeze_gate["bundle_count_drift_lines"],
+            ["later_query_drift=later-query drift (bundle count: 1 -> 2)"],
+        )
         self.assertEqual(freeze_gate["focus_changed_bucket_transition_lines"], [])
+        self.assertEqual(freeze_gate["focus_bundle_count_drift_lines"], [])
         self.assertEqual(
             freeze_gate["focus_change_review_summary"],
             "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
@@ -11766,6 +11834,23 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             freeze_gate["focus_changed_bucket_transition_lines"],
+            [
+                "default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+            ],
+        )
+        self.assertEqual(
+            freeze_gate["bundle_count_changed_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            freeze_gate["bundle_count_drift_lines"],
+            [
+                "default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+                "replay_order=replay order (bundle count: 75 -> 76)",
+            ],
+        )
+        self.assertEqual(
+            freeze_gate["focus_bundle_count_drift_lines"],
             [
                 "default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
             ],
@@ -12727,6 +12812,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- bundle-count drift lines: later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            rendered,
+        )
+        self.assertIn(
             "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
             rendered,
         )
@@ -12980,6 +13069,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- exact changed bucket lines: after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            rendered,
+        )
+        self.assertIn(
+            "- bundle-count drift lines: after_reset_order=after-reset order (bundle count: 93 -> 94)",
             rendered,
         )
         self.assertIn(
@@ -13318,6 +13411,41 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn(
             "- runtime-only ready bucket keys: default_order, replay_order",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_freeze_vs_runtime_focus_bundle_count_drift_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "focus-bucket bundle-count drift should stay visible in the freeze-vs-runtime section",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "ready_to_freeze",
+                    "changed_bucket_keys": ["default_order"],
+                    "changed_field_counts": {"bundle_count": 1},
+                    "changed_field_profile": "bundle_count_only",
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 131 -> 132)"
+                    ],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=default order (bundle count: 131 -> 132)"
+                    ],
+                    "change_classification_source": "details",
+                    "change_classification_detail_complete": True,
+                }
+            }
+        )
+
+        self.assertIn(
+            "- bundle-count drift lines: default_order=default order (bundle count: 131 -> 132)",
+            rendered,
+        )
+        self.assertIn(
+            "- focus bundle-count drift lines: default_order=default order (bundle count: 131 -> 132)",
             rendered,
         )
 

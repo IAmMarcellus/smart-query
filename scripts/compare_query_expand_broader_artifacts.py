@@ -3439,6 +3439,11 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         for line in (decision.get("exact_changed_bucket_lines") or [])
         if str(line).strip()
     ]
+    stored_bundle_count_drift_lines = [
+        str(line)
+        for line in (decision.get("bundle_count_drift_lines") or [])
+        if str(line).strip()
+    ]
 
     blocking_bucket_keys = (
         line_backed_blocking_bucket_keys
@@ -3594,6 +3599,29 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         focus_change_review_summary = str(
             decision.get("focus_change_review_summary") or "<none>"
         )
+    bundle_count_changed_bucket_keys = (
+        resolve_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys(
+            stored_keys=decision.get("bundle_count_changed_bucket_keys"),
+            stored_lines=stored_bundle_count_drift_lines or stored_exact_changed_bucket_lines,
+            changed_bucket_details=changed_bucket_details,
+            prefer_stored_backfill=not changed_bucket_detail_coverage_complete,
+        )
+    )
+    bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=bundle_count_changed_bucket_keys,
+        )
+    )
+    focus_bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=summarize_compatibility_target_bucket_key_overlap(
+                bundle_count_changed_bucket_keys,
+                COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+            ),
+        )
+    )
     if change_classification_source == "details":
         contract_change_signal = summarize_branch_selector_compatibility_target_contract_change_signal(
             status=str(decision.get("continuity_status") or "<none>"),
@@ -4524,6 +4552,9 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     decision["focus_changed_bucket_transition_lines"] = (
         focus_changed_bucket_transition_lines
     )
+    decision["bundle_count_changed_bucket_keys"] = bundle_count_changed_bucket_keys
+    decision["bundle_count_drift_lines"] = bundle_count_drift_lines
+    decision["focus_bundle_count_drift_lines"] = focus_bundle_count_drift_lines
     decision["changed_field_counts"] = changed_field_counts
     decision["changed_field_profile"] = changed_field_profile
     decision["metadata_only_changed_bucket_keys"] = metadata_only_changed_bucket_keys
@@ -5060,6 +5091,38 @@ def summarize_branch_selector_compatibility_target_contract_detail_is_metadata_o
     )
 
 
+def branch_selector_compatibility_target_contract_detail_supports_bundle_count_change_classification(
+    detail: dict[str, Any] | None,
+) -> bool:
+    detail = detail or {}
+    changed_fields = summarize_branch_selector_compatibility_target_contract_detail_changed_fields(
+        detail
+    )
+    if changed_fields:
+        return True
+    return any(
+        detail.get(field_name) is not None
+        for field_name in ["previous_bundle_count", "current_bundle_count"]
+    )
+
+
+def summarize_branch_selector_compatibility_target_contract_detail_has_bundle_count_change(
+    detail: dict[str, Any] | None,
+) -> bool:
+    detail = detail or {}
+    changed_fields = summarize_branch_selector_compatibility_target_contract_detail_changed_fields(
+        detail
+    )
+    if changed_fields:
+        return "bundle_count" in changed_fields
+
+    previous_bundle_count = detail.get("previous_bundle_count")
+    current_bundle_count = detail.get("current_bundle_count")
+    if previous_bundle_count is None and current_bundle_count is None:
+        return False
+    return previous_bundle_count != current_bundle_count
+
+
 def summarize_branch_selector_compatibility_target_contract_metadata_only_changed_bucket_keys_from_details(
     changed_bucket_details: list[dict[str, Any]] | None,
 ) -> list[str]:
@@ -5069,6 +5132,75 @@ def summarize_branch_selector_compatibility_target_contract_metadata_only_change
         if isinstance(detail, dict)
         and summarize_branch_selector_compatibility_target_contract_detail_is_metadata_only(detail)
     )
+
+
+def summarize_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys_from_details(
+    changed_bucket_details: list[dict[str, Any]] | None,
+) -> list[str]:
+    return order_compatibility_target_bucket_keys(
+        str(detail.get("bucket_key") or "").strip()
+        for detail in (changed_bucket_details or [])
+        if isinstance(detail, dict)
+        and summarize_branch_selector_compatibility_target_contract_detail_has_bundle_count_change(
+            detail
+        )
+    )
+
+
+def summarize_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys_from_lines(
+    lines: list[str] | None,
+) -> list[str]:
+    line_map = summarize_bucket_key_prefixed_surface_line_map(lines or [])
+    return order_compatibility_target_bucket_keys(
+        bucket_key
+        for bucket_key, line in line_map.items()
+        if "bundle count:" in str(line).partition("=")[2].lower()
+    )
+
+
+def resolve_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys(
+    *,
+    stored_keys: list[str] | None,
+    stored_lines: list[str] | None,
+    changed_bucket_details: list[dict[str, Any]] | None,
+    prefer_stored_backfill: bool = False,
+) -> list[str]:
+    detail_classification_complete = bool(changed_bucket_details) and all(
+        isinstance(detail, dict)
+        and branch_selector_compatibility_target_contract_detail_supports_bundle_count_change_classification(
+            detail
+        )
+        for detail in (changed_bucket_details or [])
+    )
+    detail_keys = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys_from_details(
+            changed_bucket_details
+        )
+    )
+    line_backed_keys = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys_from_lines(
+            stored_lines
+        )
+    )
+    stored_keys = order_compatibility_target_bucket_keys(stored_keys)
+    stored_backfill_keys = order_compatibility_target_bucket_keys(
+        list(dict.fromkeys(line_backed_keys + stored_keys))
+    )
+
+    if detail_classification_complete:
+        if prefer_stored_backfill and stored_backfill_keys:
+            return order_compatibility_target_bucket_keys(
+                list(dict.fromkeys(detail_keys + stored_backfill_keys))
+            )
+        return detail_keys
+
+    if detail_keys and stored_backfill_keys:
+        return order_compatibility_target_bucket_keys(
+            list(dict.fromkeys(detail_keys + stored_backfill_keys))
+        )
+    if detail_keys:
+        return detail_keys
+    return stored_backfill_keys
 
 
 def resolve_branch_selector_compatibility_target_contract_metadata_only_changed_bucket_keys(
@@ -5497,6 +5629,32 @@ def resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_l
             return resolved_lines
 
     return [str(item).strip() for item in (stored_lines or []) if str(item).strip()]
+
+
+def summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+    exact_changed_bucket_lines: list[str] | None,
+    *,
+    bucket_keys: list[str] | None = None,
+) -> list[str]:
+    line_map = summarize_bucket_key_prefixed_surface_line_map(exact_changed_bucket_lines or [])
+    if not line_map:
+        return []
+
+    selected_bucket_keys = (
+        order_compatibility_target_bucket_keys(bucket_keys)
+        if bucket_keys is not None
+        else order_compatibility_target_bucket_keys(
+            bucket_key
+            for bucket_key, line in line_map.items()
+            if "bundle count:" in str(line).partition("=")[2].lower()
+        )
+    )
+    return [
+        line_map[bucket_key]
+        for bucket_key in selected_bucket_keys
+        if bucket_key in line_map
+        and "bundle count:" in str(line_map[bucket_key]).partition("=")[2].lower()
+    ]
 
 
 def summarize_branch_selector_compatibility_target_contract_entry_context_bucket_value(
@@ -5957,6 +6115,26 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             bucket_keys=COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
         )
     )
+    bundle_count_changed_bucket_keys = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys_from_details(
+            changed_bucket_details
+        )
+    )
+    bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=bundle_count_changed_bucket_keys,
+        )
+    )
+    focus_bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=summarize_compatibility_target_bucket_key_overlap(
+                bundle_count_changed_bucket_keys,
+                COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+            ),
+        )
+    )
     change_review_summary = render_branch_selector_compatibility_target_contract_change_review_summary(
         changed_field_profile=changed_field_profile,
         changed_field_counts=changed_field_counts,
@@ -6144,6 +6322,9 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "changed_bucket_transition_summary_map": changed_bucket_transition_summary_map,
         "exact_changed_bucket_lines": exact_changed_bucket_lines,
         "focus_changed_bucket_transition_lines": focus_changed_bucket_transition_lines,
+        "bundle_count_changed_bucket_keys": bundle_count_changed_bucket_keys,
+        "bundle_count_drift_lines": bundle_count_drift_lines,
+        "focus_bundle_count_drift_lines": focus_bundle_count_drift_lines,
         "change_review_summary": change_review_summary,
         "focus_change_review_summary": focus_change_review_summary,
         "contract_change_signal": contract_change_signal,
@@ -6327,6 +6508,34 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
             bucket_keys=COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
         )
     )
+    bundle_count_changed_bucket_keys = (
+        resolve_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys(
+            stored_keys=compatibility_target_contract_continuity.get(
+                "bundle_count_changed_bucket_keys"
+            ),
+            stored_lines=compatibility_target_contract_continuity.get(
+                "bundle_count_drift_lines"
+            )
+            or stored_exact_changed_bucket_lines,
+            changed_bucket_details=changed_bucket_details,
+            prefer_stored_backfill=not changed_bucket_detail_coverage_complete,
+        )
+    )
+    bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=bundle_count_changed_bucket_keys,
+        )
+    )
+    focus_bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=summarize_compatibility_target_bucket_key_overlap(
+                bundle_count_changed_bucket_keys,
+                COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+            ),
+        )
+    )
     change_review_summary = resolve_branch_selector_compatibility_target_contract_change_review_summary(
         stored_summary=compatibility_target_contract_continuity.get("change_review_summary"),
         changed_field_profile=changed_field_profile,
@@ -6468,6 +6677,9 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "changed_bucket_transition_summary_map": changed_bucket_transition_summary_map,
         "exact_changed_bucket_lines": exact_changed_bucket_lines,
         "focus_changed_bucket_transition_lines": focus_changed_bucket_transition_lines,
+        "bundle_count_changed_bucket_keys": bundle_count_changed_bucket_keys,
+        "bundle_count_drift_lines": bundle_count_drift_lines,
+        "focus_bundle_count_drift_lines": focus_bundle_count_drift_lines,
         "added_bucket_keys": added_bucket_keys,
         "added_bucket_details": added_bucket_details,
         "removed_bucket_keys": removed_bucket_keys,
@@ -6912,6 +7124,35 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         )
         if str(line)
     ]
+    bundle_count_changed_bucket_keys = (
+        resolve_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys(
+            stored_keys=compatibility_target_freeze_gate.get(
+                "bundle_count_changed_bucket_keys"
+            ),
+            stored_lines=compatibility_target_freeze_gate.get("bundle_count_drift_lines")
+            or exact_changed_bucket_lines,
+            changed_bucket_details=compatibility_target_freeze_gate.get(
+                "changed_bucket_details"
+            )
+            or [],
+            prefer_stored_backfill=not change_classification_detail_complete,
+        )
+    )
+    bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=bundle_count_changed_bucket_keys,
+        )
+    )
+    focus_bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=summarize_compatibility_target_bucket_key_overlap(
+                bundle_count_changed_bucket_keys,
+                COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+            ),
+        )
+    )
     focus_change_review_summary = str(
         compatibility_target_freeze_gate.get("focus_change_review_summary") or ""
     )
@@ -7056,6 +7297,9 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "changed_bucket_transition_summaries": changed_bucket_transition_summaries,
         "exact_changed_bucket_lines": exact_changed_bucket_lines,
         "focus_changed_bucket_transition_lines": focus_changed_bucket_transition_lines,
+        "bundle_count_changed_bucket_keys": bundle_count_changed_bucket_keys,
+        "bundle_count_drift_lines": bundle_count_drift_lines,
+        "focus_bundle_count_drift_lines": focus_bundle_count_drift_lines,
         "focus_change_review_summary": focus_change_review_summary,
     }
 
@@ -18594,6 +18838,30 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- exact changed bucket lines: "
                 f"{render_surface_list(exact_changed_bucket_lines)}"
             )
+        continuity_bundle_count_changed_bucket_keys = (
+            resolve_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys(
+                stored_keys=compatibility_target_contract_continuity.get(
+                    "bundle_count_changed_bucket_keys"
+                ),
+                stored_lines=compatibility_target_contract_continuity.get(
+                    "bundle_count_drift_lines"
+                )
+                or stored_exact_changed_bucket_lines,
+                changed_bucket_details=changed_bucket_details,
+                prefer_stored_backfill=not changed_bucket_detail_coverage_complete,
+            )
+        )
+        continuity_bundle_count_drift_lines = (
+            summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+                exact_changed_bucket_lines,
+                bucket_keys=continuity_bundle_count_changed_bucket_keys,
+            )
+        )
+        if continuity_bundle_count_drift_lines:
+            lines.append(
+                "- bundle-count drift lines: "
+                f"{render_surface_list(continuity_bundle_count_drift_lines)}"
+            )
         focus_changed_bucket_transition_lines = (
             resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
                 stored_lines=compatibility_target_contract_continuity.get(
@@ -18607,6 +18875,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- focus continuity lines: "
                 f"{render_surface_list(focus_changed_bucket_transition_lines)}"
+            )
+        continuity_focus_bundle_count_drift_lines = (
+            summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+                exact_changed_bucket_lines,
+                bucket_keys=summarize_compatibility_target_bucket_key_overlap(
+                    continuity_bundle_count_changed_bucket_keys,
+                    COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+                ),
+            )
+        )
+        if continuity_focus_bundle_count_drift_lines:
+            lines.append(
+                "- focus bundle-count drift lines: "
+                f"{render_surface_list(continuity_focus_bundle_count_drift_lines)}"
             )
         focus_change_review_summary = (
             resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
@@ -18942,6 +19224,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- exact changed bucket lines: "
                 f"{render_surface_list(freeze_gate_exact_changed_bucket_lines)}"
             )
+        freeze_gate_bundle_count_changed_bucket_keys = (
+            resolve_branch_selector_compatibility_target_contract_bundle_count_changed_bucket_keys(
+                stored_keys=compatibility_target_freeze_gate.get(
+                    "bundle_count_changed_bucket_keys"
+                ),
+                stored_lines=compatibility_target_freeze_gate.get("bundle_count_drift_lines")
+                or freeze_gate_stored_exact_changed_bucket_lines,
+                changed_bucket_details=freeze_gate_changed_bucket_details,
+                prefer_stored_backfill=not freeze_gate_change_classification_detail_complete,
+            )
+        )
+        freeze_gate_bundle_count_drift_lines = (
+            summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+                freeze_gate_exact_changed_bucket_lines,
+                bucket_keys=freeze_gate_bundle_count_changed_bucket_keys,
+            )
+        )
+        if freeze_gate_bundle_count_drift_lines:
+            lines.append(
+                "- bundle-count drift lines: "
+                f"{render_surface_list(freeze_gate_bundle_count_drift_lines)}"
+            )
         freeze_gate_focus_changed_bucket_transition_lines = (
             resolve_branch_selector_compatibility_target_contract_exact_changed_bucket_lines(
                 stored_lines=compatibility_target_freeze_gate.get(
@@ -18955,6 +19259,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- focus continuity lines: "
                 f"{render_surface_list(freeze_gate_focus_changed_bucket_transition_lines)}"
+            )
+        freeze_gate_focus_bundle_count_drift_lines = (
+            summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+                freeze_gate_exact_changed_bucket_lines,
+                bucket_keys=summarize_compatibility_target_bucket_key_overlap(
+                    freeze_gate_bundle_count_changed_bucket_keys,
+                    COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS,
+                ),
+            )
+        )
+        if freeze_gate_focus_bundle_count_drift_lines:
+            lines.append(
+                "- focus bundle-count drift lines: "
+                f"{render_surface_list(freeze_gate_focus_bundle_count_drift_lines)}"
             )
         freeze_gate_focus_change_review_summary = (
             resolve_branch_selector_compatibility_target_contract_focus_change_review_summary(
@@ -19524,6 +19842,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- exact changed bucket lines: "
                 f"{render_surface_list(exact_changed_bucket_lines)}"
             )
+        decision_bundle_count_drift_lines = (
+            freeze_vs_runtime_decision.get("bundle_count_drift_lines") or []
+        )
+        if decision_bundle_count_drift_lines:
+            lines.append(
+                "- bundle-count drift lines: "
+                f"{render_surface_list([str(line) for line in decision_bundle_count_drift_lines])}"
+            )
         focus_changed_bucket_transition_lines = (
             freeze_vs_runtime_decision.get("focus_changed_bucket_transition_lines") or []
         )
@@ -19531,6 +19857,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- focus continuity lines: "
                 f"{render_surface_list(focus_changed_bucket_transition_lines)}"
+            )
+        decision_focus_bundle_count_drift_lines = (
+            freeze_vs_runtime_decision.get("focus_bundle_count_drift_lines") or []
+        )
+        if decision_focus_bundle_count_drift_lines:
+            lines.append(
+                "- focus bundle-count drift lines: "
+                f"{render_surface_list([str(line) for line in decision_focus_bundle_count_drift_lines])}"
             )
         change_classification_source = str(
             freeze_vs_runtime_decision.get("change_classification_source") or "<none>"
