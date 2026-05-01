@@ -9164,7 +9164,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-red-after-reset-recent: previous local red anchor | also seen on split-red-after-reset-old | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-after-reset-recent: previous local red anchor | also seen on split-red-after-reset-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -9429,7 +9429,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-green-qmd-replay-recent: previous locally greener sibling | also seen on split-green-qmd-replay-old | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-qmd-replay-recent: previous locally greener sibling | also seen on split-green-qmd-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -9786,11 +9786,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-green-new: earlier locally greener sibling row | also seen on split-green-old | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-new: earlier locally greener sibling row | also seen on split-green-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
-            "  - split-red-default-replay-new: earlier local seam-signature anchor | also seen on split-red-default-replay-old | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+            "  - split-red-default-replay-new: earlier local seam-signature anchor | also seen on split-red-default-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
             rendered,
         )
 
@@ -9898,7 +9898,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-red-replay-new: current local red anchor | also seen on split-red-replay-old | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-replay-new: current local red anchor | also seen on split-red-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -10062,19 +10062,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("- local anchor lineage review rows:", rendered)
         self.assertIn(
-            "  - split-red-replay-anchor: current local red anchor | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-replay-anchor: current local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
-            "  - split-red-after-reset: previous local red anchor | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-after-reset: previous local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
-            "  - split-red-default-replay: earlier local seam-signature anchor | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+            "  - split-red-default-replay: earlier local seam-signature anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
             rendered,
         )
         self.assertIn(
-            "  - split-green-earlier: earlier locally greener sibling row | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+            "  - split-green-earlier: earlier locally greener sibling row | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
             rendered,
         )
         self.assertNotIn(
@@ -10191,7 +10191,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "  - split-green-qmd-replay-split: previous locally greener sibling | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-qmd-replay-split: previous locally greener sibling | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 

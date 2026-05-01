@@ -18687,6 +18687,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     detail_parts.append(
                         "also seen on " + ", ".join(related_bundle_labels)
                     )
+                query_family_summary = render_query_family_summary(example)
+                if query_family_summary:
+                    detail_parts.append(f"query-family: {query_family_summary}")
                 if bucket_labels:
                     detail_parts.append(
                         f"seams {render_surface_list(bucket_labels)}"
