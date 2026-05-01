@@ -4684,6 +4684,24 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     decision["post_continuity_checkpoint_summary"] = post_continuity_checkpoint.get(
         "summary", ""
     )
+    decision["post_continuity_checkpoint_blocking_bucket_keys"] = (
+        post_continuity_checkpoint.get("blocking_bucket_keys") or []
+    )
+    decision["post_continuity_checkpoint_blocking_bucket_labels"] = (
+        post_continuity_checkpoint.get("blocking_bucket_labels") or []
+    )
+    decision["post_continuity_checkpoint_runtime_blocking_changed_bucket_keys"] = (
+        post_continuity_checkpoint.get("runtime_blocking_changed_bucket_keys") or []
+    )
+    decision["post_continuity_checkpoint_runtime_blocking_changed_bucket_labels"] = (
+        post_continuity_checkpoint.get("runtime_blocking_changed_bucket_labels") or []
+    )
+    decision["post_continuity_checkpoint_runtime_only_blocking_bucket_keys"] = (
+        post_continuity_checkpoint.get("runtime_only_blocking_bucket_keys") or []
+    )
+    decision["post_continuity_checkpoint_runtime_only_blocking_bucket_labels"] = (
+        post_continuity_checkpoint.get("runtime_only_blocking_bucket_labels") or []
+    )
     return decision
 
 
@@ -7403,6 +7421,24 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "changed_runtime_overlap_summary": changed_runtime_overlap_summary,
         "post_continuity_checkpoint_status": post_continuity_checkpoint.get("status"),
         "post_continuity_checkpoint_summary": post_continuity_checkpoint.get("summary"),
+        "post_continuity_checkpoint_blocking_bucket_keys": post_continuity_checkpoint.get(
+            "blocking_bucket_keys"
+        ),
+        "post_continuity_checkpoint_blocking_bucket_labels": post_continuity_checkpoint.get(
+            "blocking_bucket_labels"
+        ),
+        "post_continuity_checkpoint_runtime_blocking_changed_bucket_keys": post_continuity_checkpoint.get(
+            "runtime_blocking_changed_bucket_keys"
+        ),
+        "post_continuity_checkpoint_runtime_blocking_changed_bucket_labels": post_continuity_checkpoint.get(
+            "runtime_blocking_changed_bucket_labels"
+        ),
+        "post_continuity_checkpoint_runtime_only_blocking_bucket_keys": post_continuity_checkpoint.get(
+            "runtime_only_blocking_bucket_keys"
+        ),
+        "post_continuity_checkpoint_runtime_only_blocking_bucket_labels": post_continuity_checkpoint.get(
+            "runtime_only_blocking_bucket_labels"
+        ),
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "changed_field_counts": changed_field_counts,
@@ -19580,6 +19616,42 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if post_continuity_checkpoint_summary:
             lines.append(
                 f"- post-continuity summary: {post_continuity_checkpoint_summary}"
+            )
+        post_continuity_checkpoint_runtime_blocking_changed_bucket_labels = (
+            freeze_vs_runtime_decision.get(
+                "post_continuity_checkpoint_runtime_blocking_changed_bucket_labels"
+            )
+            or []
+        )
+        if (
+            not post_continuity_checkpoint_runtime_blocking_changed_bucket_labels
+            and post_continuity_checkpoint_status != "not_applicable"
+        ):
+            post_continuity_checkpoint_runtime_blocking_changed_bucket_labels = (
+                freeze_vs_runtime_decision.get("runtime_blocking_changed_bucket_labels") or []
+            )
+        if post_continuity_checkpoint_runtime_blocking_changed_bucket_labels:
+            lines.append(
+                "- post-continuity shared-drift blockers: "
+                f"{', '.join(str(label) for label in post_continuity_checkpoint_runtime_blocking_changed_bucket_labels)}"
+            )
+        post_continuity_checkpoint_runtime_only_blocking_bucket_labels = (
+            freeze_vs_runtime_decision.get(
+                "post_continuity_checkpoint_runtime_only_blocking_bucket_labels"
+            )
+            or []
+        )
+        if (
+            not post_continuity_checkpoint_runtime_only_blocking_bucket_labels
+            and post_continuity_checkpoint_status != "not_applicable"
+        ):
+            post_continuity_checkpoint_runtime_only_blocking_bucket_labels = (
+                freeze_vs_runtime_decision.get("runtime_only_blocking_bucket_labels") or []
+            )
+        if post_continuity_checkpoint_runtime_only_blocking_bucket_labels:
+            lines.append(
+                "- post-continuity runtime-only blockers: "
+                f"{', '.join(str(label) for label in post_continuity_checkpoint_runtime_only_blocking_bucket_labels)}"
             )
         decision_context_sensitive_bucket_keys = (
             freeze_vs_runtime_decision.get("context_sensitive_bucket_keys") or []

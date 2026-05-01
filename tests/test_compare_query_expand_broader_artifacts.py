@@ -11051,8 +11051,54 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside the carried drift",
             decision["post_continuity_checkpoint_summary"],
         )
+        self.assertEqual(
+            decision["post_continuity_checkpoint_runtime_only_blocking_bucket_labels"],
+            [
+                "default order",
+                "replay order",
+                "after-reset order",
+                "query-#2",
+                "later-query drift",
+            ],
+        )
         self.assertIn("default order", decision["post_continuity_checkpoint_summary"])
         self.assertIn("later-query drift", decision["post_continuity_checkpoint_summary"])
+
+    def test_summarize_freeze_vs_runtime_post_continuity_checkpoint_reports_runtime_clear(self) -> None:
+        checkpoint = MODULE.summarize_freeze_vs_runtime_post_continuity_checkpoint(
+            allow_freeze=True,
+            continuity_status="carried_forward_exactly",
+            blocking_bucket_keys=[],
+            runtime_blocking_changed_bucket_keys=[],
+            runtime_only_blocking_bucket_keys=[],
+        )
+
+        self.assertEqual(checkpoint["status"], "exact_carry_runtime_clear")
+        self.assertEqual(checkpoint["blocking_bucket_keys"], [])
+        self.assertEqual(checkpoint["runtime_blocking_changed_bucket_keys"], [])
+        self.assertEqual(checkpoint["runtime_only_blocking_bucket_keys"], [])
+        self.assertIn("is not currently reporting any runtime blocker buckets", checkpoint["summary"])
+
+    def test_summarize_freeze_vs_runtime_post_continuity_checkpoint_reports_shared_runtime_blockers(self) -> None:
+        checkpoint = MODULE.summarize_freeze_vs_runtime_post_continuity_checkpoint(
+            allow_freeze=True,
+            continuity_status="carried_forward_exactly",
+            blocking_bucket_keys=["default_order"],
+            runtime_blocking_changed_bucket_keys=["default_order"],
+            runtime_only_blocking_bucket_keys=[],
+        )
+
+        self.assertEqual(
+            checkpoint["status"],
+            "exact_carry_shared_runtime_blocked",
+        )
+        self.assertEqual(
+            checkpoint["runtime_blocking_changed_bucket_labels"],
+            ["default order"],
+        )
+        self.assertEqual(checkpoint["runtime_only_blocking_bucket_labels"], [])
+        self.assertIn("blocked entirely by seam buckets that still sit inside the carried drift", checkpoint["summary"])
+        self.assertIn("default order", checkpoint["summary"])
 
     def test_summarize_freeze_vs_runtime_post_continuity_checkpoint_reports_mixed_runtime_blockers(self) -> None:
         checkpoint = MODULE.summarize_freeze_vs_runtime_post_continuity_checkpoint(
@@ -13010,6 +13056,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- post-continuity summary: the carried-forward narrowed target is freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside the carried drift: default order, replay order, after-reset order, query-#2, and later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- post-continuity runtime-only blockers: default order, replay order, after-reset order, query-#2, later-query drift",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_post_continuity_shared_drift_blockers(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "summary": "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_exactly",
+                    "blocking_bucket_keys": ["default_order"],
+                    "blocking_bucket_labels": ["default order"],
+                    "changed_bucket_keys": ["default_order"],
+                    "runtime_blocking_changed_bucket_keys": ["default_order"],
+                    "runtime_only_blocking_bucket_keys": [],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- post-continuity checkpoint: exact_carry_shared_runtime_blocked",
+            rendered,
+        )
+        self.assertIn(
+            "- post-continuity shared-drift blockers: default order",
             rendered,
         )
 
