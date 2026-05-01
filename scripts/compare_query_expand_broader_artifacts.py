@@ -11879,6 +11879,60 @@ def render_split_order_sequence(order: list[str] | None) -> str:
     return ", ".join(items) if items else "<none>"
 
 
+def render_local_alignment_shape_summary(
+    *,
+    default_divergence: str | None,
+    replay_divergence: str | None,
+    reset_divergence: str | None,
+) -> str:
+    parts: list[str] = []
+    if default_divergence is not None:
+        if default_divergence == "none":
+            parts.append("default matches smart-query")
+        else:
+            parts.append(
+                f"default diverges from smart-query ({default_divergence})"
+            )
+    if replay_divergence is not None:
+        if replay_divergence == "none":
+            parts.append("smart-query replay matches qmd replay")
+        else:
+            parts.append(
+                f"smart-query replay diverges from qmd replay ({replay_divergence})"
+            )
+    if reset_divergence is not None:
+        if reset_divergence == "none":
+            parts.append("after-reset matches smart-query default")
+        else:
+            parts.append(
+                f"after-reset diverges from smart-query default ({reset_divergence})"
+            )
+    return "; ".join(parts)
+
+
+def render_qmd_internal_shape_summary(
+    *,
+    qmd_replay_divergence: str | None,
+    qmd_after_reset_divergence: str | None,
+) -> str:
+    parts: list[str] = []
+    if qmd_replay_divergence is not None:
+        if qmd_replay_divergence == "none":
+            parts.append("qmd replay matches qmd default")
+        else:
+            parts.append(
+                f"qmd replay diverges from qmd default ({qmd_replay_divergence})"
+            )
+    if qmd_after_reset_divergence is not None:
+        if qmd_after_reset_divergence == "none":
+            parts.append("qmd after-reset matches qmd default")
+        else:
+            parts.append(
+                f"qmd after-reset diverges from qmd default ({qmd_after_reset_divergence})"
+            )
+    return "; ".join(parts)
+
+
 def summarize_latest_local_smart_query_red_anchor(
     reports: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -12085,6 +12139,20 @@ def summarize_latest_local_smart_query_red_anchor(
             "replay_order": replay_order,
             "smart_query_replay_order": smart_query_replay_order,
             "reset_order": reset_order,
+            "default_divergence": default_divergence,
+            "replay_divergence": replay_divergence,
+            "reset_divergence": reset_divergence,
+            "qmd_replay_divergence": qmd_replay_divergence,
+            "qmd_after_reset_divergence": qmd_after_reset_divergence,
+            "local_shape_summary": render_local_alignment_shape_summary(
+                default_divergence=default_divergence,
+                replay_divergence=replay_divergence,
+                reset_divergence=reset_divergence,
+            ),
+            "qmd_internal_shape_summary": render_qmd_internal_shape_summary(
+                qmd_replay_divergence=qmd_replay_divergence,
+                qmd_after_reset_divergence=qmd_after_reset_divergence,
+            ),
             "local_smart_query_green": (
                 default_divergence == "none" and replay_divergence == "none"
             ),
@@ -12197,6 +12265,10 @@ def summarize_latest_local_smart_query_red_anchor(
     local_qmd_order_summary, local_smart_query_order_summary = render_local_order_summaries(
         anchor
     )
+    local_shape_summary = str(anchor.get("local_shape_summary") or "").strip()
+    local_qmd_internal_shape_summary = str(
+        anchor.get("qmd_internal_shape_summary") or ""
+    ).strip()
     local_replay_alignment_summary = ""
     local_replay_exact_match = bool(local_qmd_replay_order) and bool(
         local_smart_query_replay_order
@@ -12246,6 +12318,8 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_red_anchor_qmd_internal_review_lines: list[str] = []
     previous_locally_red_anchor_qmd_order_summary = ""
     previous_locally_red_anchor_smart_query_order_summary = ""
+    previous_locally_red_anchor_local_shape_summary = ""
+    previous_locally_red_anchor_qmd_internal_shape_summary = ""
     previous_locally_red_anchor_related_bundle_labels: list[str] = []
     earlier_local_green_signature_examples: list[dict[str, Any]] = []
     earlier_local_red_signature_examples: list[dict[str, Any]] = []
@@ -12270,6 +12344,8 @@ def summarize_latest_local_smart_query_red_anchor(
     previous_locally_green_sibling_qmd_internal_review_lines: list[str] = []
     previous_locally_green_sibling_qmd_order_summary = ""
     previous_locally_green_sibling_smart_query_order_summary = ""
+    previous_locally_green_sibling_local_shape_summary = ""
+    previous_locally_green_sibling_qmd_internal_shape_summary = ""
     shared_qmd_internal_bucket_keys_since_previous_green_sibling: list[str] = []
     shared_qmd_internal_bucket_labels_since_previous_green_sibling: list[str] = []
     qmd_internal_resolved_since_previous_green_sibling_bucket_keys: list[str] = []
@@ -12486,6 +12562,12 @@ def summarize_latest_local_smart_query_red_anchor(
             previous_locally_red_anchor_qmd_order_summary,
             previous_locally_red_anchor_smart_query_order_summary,
         ) = render_local_order_summaries(previous_locally_red_anchor)
+        previous_locally_red_anchor_local_shape_summary = str(
+            previous_locally_red_anchor.get("local_shape_summary") or ""
+        ).strip()
+        previous_locally_red_anchor_qmd_internal_shape_summary = str(
+            previous_locally_red_anchor.get("qmd_internal_shape_summary") or ""
+        ).strip()
         previous_locally_red_anchor_related_bundle_labels = [
             str(report.get("bundle_label") or "<none>")
             for report in sorted(
@@ -12675,6 +12757,12 @@ def summarize_latest_local_smart_query_red_anchor(
             previous_locally_green_sibling_qmd_order_summary,
             previous_locally_green_sibling_smart_query_order_summary,
         ) = render_local_order_summaries(previous_locally_green_sibling)
+        previous_locally_green_sibling_local_shape_summary = str(
+            previous_locally_green_sibling.get("local_shape_summary") or ""
+        ).strip()
+        previous_locally_green_sibling_qmd_internal_shape_summary = str(
+            previous_locally_green_sibling.get("qmd_internal_shape_summary") or ""
+        ).strip()
         previous_locally_green_sibling_signature_key = "|".join(
             part
             for part in [
@@ -13014,6 +13102,8 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_qmd_after_reset_order": local_qmd_after_reset_order,
         "local_qmd_order_summary": local_qmd_order_summary,
         "local_smart_query_order_summary": local_smart_query_order_summary,
+        "local_shape_summary": local_shape_summary,
+        "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
         "local_replay_exact_match": local_replay_exact_match,
         "local_replay_alignment_summary": local_replay_alignment_summary,
         "local_query_family_summary": (
@@ -13029,6 +13119,8 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_red_anchor_qmd_internal_review_lines": previous_locally_red_anchor_qmd_internal_review_lines,
         "previous_locally_red_anchor_qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
         "previous_locally_red_anchor_smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+        "previous_locally_red_anchor_local_shape_summary": previous_locally_red_anchor_local_shape_summary,
+        "previous_locally_red_anchor_qmd_internal_shape_summary": previous_locally_red_anchor_qmd_internal_shape_summary,
         "previous_locally_red_anchor_related_bundle_labels": previous_locally_red_anchor_related_bundle_labels,
         "previous_locally_red_anchor_query_family_summary": (
             (previous_locally_red_anchor or {}).get("_lineage_query_family_summary")
@@ -13047,6 +13139,8 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_green_sibling_qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
         "previous_locally_green_sibling_qmd_order_summary": previous_locally_green_sibling_qmd_order_summary,
         "previous_locally_green_sibling_smart_query_order_summary": previous_locally_green_sibling_smart_query_order_summary,
+        "previous_locally_green_sibling_local_shape_summary": previous_locally_green_sibling_local_shape_summary,
+        "previous_locally_green_sibling_qmd_internal_shape_summary": previous_locally_green_sibling_qmd_internal_shape_summary,
         "earlier_local_green_signature_examples": earlier_local_green_signature_examples,
         "earlier_local_red_signature_examples": earlier_local_red_signature_examples,
         "lineage_review_examples": lineage_review_examples,
@@ -18318,6 +18412,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- current anchor query family: {current_anchor_query_family_summary}"
             )
+        local_shape_summary = str(
+            latest_local_smart_query_red_anchor.get("local_shape_summary") or ""
+        ).strip()
+        if local_shape_summary:
+            lines.append(f"- current anchor local shape: {local_shape_summary}")
+        local_qmd_internal_shape_summary = str(
+            latest_local_smart_query_red_anchor.get("local_qmd_internal_shape_summary")
+            or ""
+        ).strip()
+        if local_qmd_internal_shape_summary:
+            lines.append(
+                "- current anchor qmd-only shape: "
+                f"{local_qmd_internal_shape_summary}"
+            )
         related_bundle_labels = [
             str(label)
             for label in (latest_local_smart_query_red_anchor.get("related_bundle_labels") or [])
@@ -18570,6 +18678,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- previous red-anchor query family: "
                 f"{previous_locally_red_anchor_query_family_summary}"
             )
+        previous_locally_red_anchor_local_shape_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_red_anchor_local_shape_summary"
+            )
+            or ""
+        ).strip()
+        if previous_locally_red_anchor_local_shape_summary:
+            lines.append(
+                "- previous red-anchor local shape: "
+                f"{previous_locally_red_anchor_local_shape_summary}"
+            )
+        previous_locally_red_anchor_qmd_internal_shape_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_red_anchor_qmd_internal_shape_summary"
+            )
+            or ""
+        ).strip()
+        if previous_locally_red_anchor_qmd_internal_shape_summary:
+            lines.append(
+                "- previous red-anchor qmd-only shape: "
+                f"{previous_locally_red_anchor_qmd_internal_shape_summary}"
+            )
         previous_red_anchor_query_family_transition = str(
             (
                 latest_local_smart_query_red_anchor.get(
@@ -18652,6 +18782,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- previous green-sibling query family: "
                 f"{previous_locally_green_sibling_query_family_summary}"
+            )
+        previous_locally_green_sibling_local_shape_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_green_sibling_local_shape_summary"
+            )
+            or ""
+        ).strip()
+        if previous_locally_green_sibling_local_shape_summary:
+            lines.append(
+                "- previous green-sibling local shape: "
+                f"{previous_locally_green_sibling_local_shape_summary}"
+            )
+        previous_locally_green_sibling_qmd_internal_shape_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "previous_locally_green_sibling_qmd_internal_shape_summary"
+            )
+            or ""
+        ).strip()
+        if previous_locally_green_sibling_qmd_internal_shape_summary:
+            lines.append(
+                "- previous green-sibling qmd-only shape: "
+                f"{previous_locally_green_sibling_qmd_internal_shape_summary}"
             )
         previous_green_sibling_query_family_transition = str(
             (

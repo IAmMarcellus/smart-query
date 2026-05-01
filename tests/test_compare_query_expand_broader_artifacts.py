@@ -10457,6 +10457,30 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             },
         )
         self.assertEqual(
+            anchor_summary["local_shape_summary"],
+            "default matches smart-query; smart-query replay matches qmd replay; after-reset diverges from smart-query default (#1: zeta.md != epsilon.md)",
+        )
+        self.assertEqual(
+            anchor_summary["local_qmd_internal_shape_summary"],
+            "qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset diverges from qmd default (#1: zeta.md != epsilon.md)",
+        )
+        self.assertEqual(
+            anchor_summary["previous_locally_red_anchor_local_shape_summary"],
+            "default diverges from smart-query (#1: zeta.md != epsilon.md); smart-query replay diverges from qmd replay (#2: epsilon.md != beta.md)",
+        )
+        self.assertEqual(
+            anchor_summary["previous_locally_red_anchor_qmd_internal_shape_summary"],
+            "qmd replay matches qmd default",
+        )
+        self.assertEqual(
+            anchor_summary["previous_locally_green_sibling_local_shape_summary"],
+            "default matches smart-query; smart-query replay matches qmd replay",
+        )
+        self.assertEqual(
+            anchor_summary["previous_locally_green_sibling_qmd_internal_shape_summary"],
+            "qmd replay diverges from qmd default (#1: beta.md != epsilon.md)",
+        )
+        self.assertEqual(
             anchor_summary["current_vs_previous_red_anchor_query_family_transition"],
             {
                 "status": "changed",
@@ -10514,7 +10538,23 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- current anchor local shape: default matches smart-query; smart-query replay matches qmd replay; after-reset diverges from smart-query default (#1: zeta.md != epsilon.md)",
+            rendered,
+        )
+        self.assertIn(
+            "- current anchor qmd-only shape: qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset diverges from qmd default (#1: zeta.md != epsilon.md)",
+            rendered,
+        )
+        self.assertIn(
             "- previous red-anchor query family: query-count 3 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance -> lex:red+tail | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance -> lex:other | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance -> lex:red+tail",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor local shape: default diverges from smart-query (#1: zeta.md != epsilon.md); smart-query replay diverges from qmd replay (#2: epsilon.md != beta.md)",
+            rendered,
+        )
+        self.assertIn(
+            "- previous red-anchor qmd-only shape: qmd replay matches qmd default",
             rendered,
         )
         self.assertIn(
@@ -10523,6 +10563,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- previous green-sibling query family: query-count 3 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:earlier+tail | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:other | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:earlier+tail",
+            rendered,
+        )
+        self.assertIn(
+            "- previous green-sibling local shape: default matches smart-query; smart-query replay matches qmd replay",
+            rendered,
+        )
+        self.assertIn(
+            "- previous green-sibling qmd-only shape: qmd replay diverges from qmd default (#1: beta.md != epsilon.md)",
             rendered,
         )
         self.assertIn(
