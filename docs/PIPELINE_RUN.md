@@ -700,3 +700,7 @@ DenzBot
 
 ## Deadline
 None yet
+
+- Fresh 2026-05-01 20:55 UTC builder follow-through kept the broader maintained-corpus `expand:` lane runtime-conservative and tightened the compare harness instead of reopening smart-query behavior: `scripts/compare_query_expand_broader_artifacts.py` now carries maintained query-`#2` family state onto the latest local red anchor, previous anchor/sibling summaries, and rendered lineage review rows, while `tests/test_compare_query_expand_broader_artifacts.py` locks both the summary and render paths for that new evidence surface.
+- Fresh verification for that slice is green: `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py` passed with `303` focused Python compare tests.
+- Next command stays the same live broader rerun: `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set`, then refresh pair/family comparison against the active maintained bundle and use the new maintained-query-two-family anchor rows to judge whether the current exact-carry-but-red local row persists.

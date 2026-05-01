@@ -12070,11 +12070,43 @@ def summarize_latest_local_smart_query_red_anchor(
             summary["reset_typed_plan_signature"] = reset_typed_plan_signature
         return summary
 
+    def local_query_two_maintained_family_state(
+        local_report: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        if not isinstance(local_report, dict):
+            return {}
+
+        for key in (
+            "_lineage_query_two_maintained_family_state",
+            "query_two_maintained_family_state",
+        ):
+            value = local_report.get(key)
+            if isinstance(value, dict) and (
+                value.get("has_any_surface")
+                or str(value.get("state_label") or "").strip()
+            ):
+                return value
+
+        if any(
+            isinstance(local_report.get(key), dict)
+            for key in ("family_summary", "maintained_family_summary", "best_matches")
+        ):
+            value = summarize_split_bundle_query_two_maintained_family_state(local_report)
+            if value.get("has_any_surface"):
+                return value
+
+        return {}
+
     def augment_lineage_example_with_query_family(example: dict[str, Any], local_report: dict[str, Any] | None) -> dict[str, Any]:
         lineage_query_family_summary = {}
         if local_report:
             lineage_query_family_summary = local_report.get("_lineage_query_family_summary") or {}
         example.update(lineage_query_family_summary or local_query_family_summary(local_report))
+        query_two_maintained_family_state = local_query_two_maintained_family_state(
+            local_report
+        )
+        if query_two_maintained_family_state:
+            example["query_two_maintained_family_state"] = query_two_maintained_family_state
         return example
 
     evaluated_reports: list[dict[str, Any]] = []
@@ -12160,9 +12192,15 @@ def summarize_latest_local_smart_query_red_anchor(
             "qmd_internal_review_lines": qmd_internal_review_lines,
             "reopened_local_bucket_keys": reopened_local_bucket_keys,
             "reopened_local_review_lines": reopened_local_review_lines,
+            "query_two_maintained_family_state": summarize_split_bundle_query_two_maintained_family_state(
+                report
+            ),
         }
         evaluated_report.update(local_query_family_summary(split))
         evaluated_report["_lineage_query_family_summary"] = local_query_family_summary(report)
+        evaluated_report["_lineage_query_two_maintained_family_state"] = (
+            local_query_two_maintained_family_state(report)
+        )
         evaluated_reports.append(evaluated_report)
 
     locally_green_reports = [
@@ -13194,6 +13232,10 @@ def summarize_latest_local_smart_query_red_anchor(
             anchor.get("_lineage_query_family_summary")
             or local_query_family_summary(anchor)
         ),
+        "local_query_two_maintained_family_state": (
+            anchor.get("_lineage_query_two_maintained_family_state")
+            or local_query_two_maintained_family_state(anchor)
+        ),
         "previous_locally_red_anchor_bundle_label": previous_locally_red_anchor_bundle_label,
         "previous_locally_red_anchor_bucket_keys": previous_locally_red_anchor_bucket_keys,
         "previous_locally_red_anchor_bucket_labels": previous_locally_red_anchor_bucket_labels,
@@ -13210,6 +13252,12 @@ def summarize_latest_local_smart_query_red_anchor(
             (previous_locally_red_anchor or {}).get("_lineage_query_family_summary")
             or local_query_family_summary(previous_locally_red_anchor)
         ),
+        "previous_locally_red_anchor_query_two_maintained_family_state": (
+            (previous_locally_red_anchor or {}).get(
+                "_lineage_query_two_maintained_family_state"
+            )
+            or local_query_two_maintained_family_state(previous_locally_red_anchor)
+        ),
         "current_vs_previous_red_anchor_query_family_transition": current_vs_previous_red_anchor_query_family_transition,
         "previous_locally_green_sibling_bundle_label": previous_locally_green_sibling_bundle_label,
         "previous_locally_green_sibling_related_bundle_labels": previous_locally_green_sibling_related_bundle_labels,
@@ -13219,6 +13267,12 @@ def summarize_latest_local_smart_query_red_anchor(
         "previous_locally_green_sibling_query_family_summary": (
             (previous_locally_green_sibling or {}).get("_lineage_query_family_summary")
             or local_query_family_summary(previous_locally_green_sibling)
+        ),
+        "previous_locally_green_sibling_query_two_maintained_family_state": (
+            (previous_locally_green_sibling or {}).get(
+                "_lineage_query_two_maintained_family_state"
+            )
+            or local_query_two_maintained_family_state(previous_locally_green_sibling)
         ),
         "current_vs_previous_green_sibling_query_family_transition": current_vs_previous_green_sibling_query_family_transition,
         "previous_locally_green_sibling_qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
@@ -18342,6 +18396,16 @@ def render_query_family_summary(summary: dict[str, Any] | None) -> str:
     return " | ".join(parts)
 
 
+def render_query_two_maintained_family_state_summary(
+    state: dict[str, Any] | None,
+) -> str:
+    if not isinstance(state, dict):
+        return ""
+    if not state.get("has_any_surface"):
+        return ""
+    return str(state.get("state_label") or "").strip()
+
+
 def summarize_query_family_transition(
     current: dict[str, Any] | None,
     previous: dict[str, Any] | None,
@@ -18505,6 +18569,18 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if current_anchor_query_family_summary:
             lines.append(
                 f"- current anchor query family: {current_anchor_query_family_summary}"
+            )
+        current_anchor_query_two_maintained_family_state = (
+            render_query_two_maintained_family_state_summary(
+                latest_local_smart_query_red_anchor.get(
+                    "local_query_two_maintained_family_state"
+                )
+            )
+        )
+        if current_anchor_query_two_maintained_family_state:
+            lines.append(
+                "- current anchor maintained query-#2 family: "
+                f"{current_anchor_query_two_maintained_family_state}"
             )
         local_shape_summary = str(
             latest_local_smart_query_red_anchor.get("local_shape_summary") or ""
@@ -18690,6 +18766,16 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 query_family_summary = render_query_family_summary(example)
                 if query_family_summary:
                     detail_parts.append(f"query-family: {query_family_summary}")
+                query_two_maintained_family_state = (
+                    render_query_two_maintained_family_state_summary(
+                        example.get("query_two_maintained_family_state")
+                    )
+                )
+                if query_two_maintained_family_state:
+                    detail_parts.append(
+                        "maintained-query-#2 "
+                        f"{query_two_maintained_family_state}"
+                    )
                 if bucket_labels:
                     detail_parts.append(
                         f"seams {render_surface_list(bucket_labels)}"
@@ -18774,6 +18860,18 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- previous red-anchor query family: "
                 f"{previous_locally_red_anchor_query_family_summary}"
+            )
+        previous_red_anchor_query_two_maintained_family_state = (
+            render_query_two_maintained_family_state_summary(
+                latest_local_smart_query_red_anchor.get(
+                    "previous_locally_red_anchor_query_two_maintained_family_state"
+                )
+            )
+        )
+        if previous_red_anchor_query_two_maintained_family_state:
+            lines.append(
+                "- previous red-anchor maintained query-#2 family: "
+                f"{previous_red_anchor_query_two_maintained_family_state}"
             )
         previous_locally_red_anchor_local_shape_summary = str(
             latest_local_smart_query_red_anchor.get(
@@ -18879,6 +18977,18 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- previous green-sibling query family: "
                 f"{previous_locally_green_sibling_query_family_summary}"
+            )
+        previous_green_sibling_query_two_maintained_family_state = (
+            render_query_two_maintained_family_state_summary(
+                latest_local_smart_query_red_anchor.get(
+                    "previous_locally_green_sibling_query_two_maintained_family_state"
+                )
+            )
+        )
+        if previous_green_sibling_query_two_maintained_family_state:
+            lines.append(
+                "- previous green-sibling maintained query-#2 family: "
+                f"{previous_green_sibling_query_two_maintained_family_state}"
             )
         previous_locally_green_sibling_local_shape_summary = str(
             latest_local_smart_query_red_anchor.get(
