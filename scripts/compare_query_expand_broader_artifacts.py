@@ -3416,6 +3416,83 @@ def render_runtime_only_blocking_bucket_coverage_lines(
     return rendered_lines
 
 
+def summarize_freeze_vs_runtime_post_continuity_checkpoint(
+    *,
+    allow_freeze: bool,
+    continuity_status: str,
+    blocking_bucket_keys: Iterable[str] | None,
+    runtime_blocking_changed_bucket_keys: Iterable[str] | None,
+    runtime_only_blocking_bucket_keys: Iterable[str] | None,
+) -> dict[str, Any]:
+    blocking_bucket_keys = order_compatibility_target_bucket_keys(blocking_bucket_keys or [])
+    runtime_blocking_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        runtime_blocking_changed_bucket_keys or []
+    )
+    runtime_only_blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        runtime_only_blocking_bucket_keys or []
+    )
+
+    if not allow_freeze or continuity_status != "carried_forward_exactly":
+        return {
+            "status": "not_applicable",
+            "summary": "",
+            "blocking_bucket_keys": [],
+            "blocking_bucket_labels": [],
+            "runtime_blocking_changed_bucket_keys": [],
+            "runtime_blocking_changed_bucket_labels": [],
+            "runtime_only_blocking_bucket_keys": [],
+            "runtime_only_blocking_bucket_labels": [],
+        }
+
+    blocking_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in blocking_bucket_keys
+    ]
+    runtime_blocking_changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_blocking_changed_bucket_keys
+    ]
+    runtime_only_blocking_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in runtime_only_blocking_bucket_keys
+    ]
+
+    if not blocking_bucket_keys:
+        status = "exact_carry_runtime_clear"
+        summary = (
+            "the carried-forward narrowed target is freeze-ready and the checked family is not currently reporting any runtime blocker buckets"
+        )
+    elif runtime_only_blocking_bucket_keys and not runtime_blocking_changed_bucket_keys:
+        status = "exact_carry_runtime_only_blocked"
+        summary = (
+            "the carried-forward narrowed target is freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside the carried drift: "
+            f"{render_surface_list(runtime_only_blocking_bucket_labels)}"
+        )
+    elif runtime_blocking_changed_bucket_keys and not runtime_only_blocking_bucket_keys:
+        status = "exact_carry_shared_runtime_blocked"
+        summary = (
+            "the carried-forward narrowed target is freeze-ready, but runtime stays blocked entirely by seam buckets that still sit inside the carried drift: "
+            f"{render_surface_list(runtime_blocking_changed_bucket_labels)}"
+        )
+    else:
+        status = "exact_carry_mixed_runtime_blocked"
+        summary = (
+            "the carried-forward narrowed target is freeze-ready, but runtime stays blocked by both shared drift buckets "
+            f"({render_surface_list(runtime_blocking_changed_bucket_labels)}) and runtime-only seam buckets outside the carried drift "
+            f"({render_surface_list(runtime_only_blocking_bucket_labels)})"
+        )
+
+    return {
+        "status": status,
+        "summary": summary,
+        "blocking_bucket_keys": blocking_bucket_keys,
+        "blocking_bucket_labels": blocking_bucket_labels,
+        "runtime_blocking_changed_bucket_keys": runtime_blocking_changed_bucket_keys,
+        "runtime_blocking_changed_bucket_labels": runtime_blocking_changed_bucket_labels,
+        "runtime_only_blocking_bucket_keys": runtime_only_blocking_bucket_keys,
+        "runtime_only_blocking_bucket_labels": runtime_only_blocking_bucket_labels,
+    }
+
+
 def resolve_freeze_vs_runtime_decision_render_fields(
     freeze_vs_runtime_decision: dict[str, Any] | None,
 ) -> dict[str, Any]:
@@ -4578,6 +4655,19 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     decision["freeze_only_changed_bucket_count"] = freeze_only_changed_bucket_count
     decision["changed_runtime_overlap_status"] = changed_runtime_overlap_status
     decision["changed_runtime_overlap_summary"] = changed_runtime_overlap_summary
+    post_continuity_checkpoint = summarize_freeze_vs_runtime_post_continuity_checkpoint(
+        allow_freeze=bool(decision.get("allow_freeze")),
+        continuity_status=str(decision.get("continuity_status") or "<none>"),
+        blocking_bucket_keys=blocking_bucket_keys,
+        runtime_blocking_changed_bucket_keys=runtime_blocking_changed_bucket_keys,
+        runtime_only_blocking_bucket_keys=runtime_only_blocking_bucket_keys,
+    )
+    decision["post_continuity_checkpoint_status"] = post_continuity_checkpoint.get(
+        "status", "not_applicable"
+    )
+    decision["post_continuity_checkpoint_summary"] = post_continuity_checkpoint.get(
+        "summary", ""
+    )
     return decision
 
 
@@ -7214,6 +7304,14 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
             or "wait for a clearer sibling-family contract before freezing a narrower target or retargeting runtime"
         )
 
+    post_continuity_checkpoint = summarize_freeze_vs_runtime_post_continuity_checkpoint(
+        allow_freeze=allow_freeze,
+        continuity_status=continuity_status,
+        blocking_bucket_keys=blocking_bucket_keys,
+        runtime_blocking_changed_bucket_keys=runtime_blocking_changed_bucket_keys,
+        runtime_only_blocking_bucket_keys=runtime_only_blocking_bucket_keys,
+    )
+
     return {
         "status": status,
         "summary": summary,
@@ -7287,6 +7385,8 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "runtime_only_blocking_next_action": runtime_only_blocking_next_action,
         "changed_runtime_overlap_status": changed_runtime_overlap_status,
         "changed_runtime_overlap_summary": changed_runtime_overlap_summary,
+        "post_continuity_checkpoint_status": post_continuity_checkpoint.get("status"),
+        "post_continuity_checkpoint_summary": post_continuity_checkpoint.get("summary"),
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
         "representative_state_changed_bucket_keys": representative_state_changed_bucket_keys,
         "changed_field_counts": changed_field_counts,
@@ -19448,6 +19548,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         continuity_reason = str(freeze_vs_runtime_decision.get("continuity_reason") or "<none>")
         if continuity_reason != "<none>":
             lines.append(f"- continuity reason: {continuity_reason}")
+        post_continuity_checkpoint_status = str(
+            freeze_vs_runtime_decision.get("post_continuity_checkpoint_status") or "not_applicable"
+        )
+        post_continuity_checkpoint_summary = str(
+            freeze_vs_runtime_decision.get("post_continuity_checkpoint_summary") or ""
+        )
+        if post_continuity_checkpoint_status != "not_applicable":
+            lines.append(
+                f"- post-continuity checkpoint: {post_continuity_checkpoint_status}"
+            )
+        if post_continuity_checkpoint_summary:
+            lines.append(
+                f"- post-continuity summary: {post_continuity_checkpoint_summary}"
+            )
         decision_context_sensitive_bucket_keys = (
             freeze_vs_runtime_decision.get("context_sensitive_bucket_keys") or []
         )

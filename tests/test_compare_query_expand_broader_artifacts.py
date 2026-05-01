@@ -11000,6 +11000,85 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("can be frozen if needed", decision["summary"])
         self.assertIn("still blocks any smart-query runtime retarget", decision["summary"])
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_exact_carry_runtime_only_checkpoint(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "blocking_bucket_labels": [
+                    "default order",
+                    "replay order",
+                    "after-reset order",
+                    "query-#2",
+                    "later-query drift",
+                ],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+            },
+            {
+                "status": "ready_to_freeze",
+                "allow_freeze": True,
+                "continuity_status": "carried_forward_exactly",
+                "changed_bucket_keys": [],
+            },
+        )
+
+        self.assertEqual(
+            decision["post_continuity_checkpoint_status"],
+            "exact_carry_runtime_only_blocked",
+        )
+        self.assertEqual(decision["runtime_blocking_changed_bucket_keys"], [])
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_keys"],
+            [
+                "default_order",
+                "replay_order",
+                "after_reset_order",
+                "query_two",
+                "later_query_drift",
+            ],
+        )
+        self.assertIn(
+            "freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside the carried drift",
+            decision["post_continuity_checkpoint_summary"],
+        )
+        self.assertIn("default order", decision["post_continuity_checkpoint_summary"])
+        self.assertIn("later-query drift", decision["post_continuity_checkpoint_summary"])
+
+    def test_summarize_freeze_vs_runtime_post_continuity_checkpoint_reports_mixed_runtime_blockers(self) -> None:
+        checkpoint = MODULE.summarize_freeze_vs_runtime_post_continuity_checkpoint(
+            allow_freeze=True,
+            continuity_status="carried_forward_exactly",
+            blocking_bucket_keys=["default_order", "replay_order"],
+            runtime_blocking_changed_bucket_keys=["default_order"],
+            runtime_only_blocking_bucket_keys=["replay_order"],
+        )
+
+        self.assertEqual(
+            checkpoint["status"],
+            "exact_carry_mixed_runtime_blocked",
+        )
+        self.assertEqual(
+            checkpoint["runtime_blocking_changed_bucket_labels"],
+            ["default order"],
+        )
+        self.assertEqual(
+            checkpoint["runtime_only_blocking_bucket_labels"],
+            ["replay order"],
+        )
+        self.assertIn("both shared drift buckets", checkpoint["summary"])
+        self.assertIn("default order", checkpoint["summary"])
+        self.assertIn("replay order", checkpoint["summary"])
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_runtime_and_freeze_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -12864,6 +12943,53 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- current contract key: default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_post_continuity_runtime_only_checkpoint(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "summary": "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_exactly",
+                    "blocking_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "blocking_bucket_labels": [
+                        "default order",
+                        "replay order",
+                        "after-reset order",
+                        "query-#2",
+                        "later-query drift",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "runtime_only_blocking_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- post-continuity checkpoint: exact_carry_runtime_only_blocked",
+            rendered,
+        )
+        self.assertIn(
+            "- post-continuity summary: the carried-forward narrowed target is freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside the carried drift: default order, replay order, after-reset order, query-#2, and later-query drift",
             rendered,
         )
 
