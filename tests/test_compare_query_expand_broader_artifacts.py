@@ -9214,6 +9214,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["replay_order"],
         )
         self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["shared_reopened_local_bucket_keys_since_previous_green_sibling"],
+            [],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["locally_resolved_since_previous_green_sibling_bucket_keys"],
+            [],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["newly_reopened_since_previous_green_sibling_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["previous_locally_green_sibling_summary"],
+            "newest locally red sibling split-red-after-reset-later versus earlier locally greener sibling split-green-qmd-replay-earlier: newly reopens after-reset order",
+        )
+        self.assertEqual(
             summary["latest_local_smart_query_red_anchor"]["shared_qmd_internal_bucket_keys_since_previous_green_sibling"],
             [],
         )
@@ -9286,11 +9302,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- local smart-query seams newly reopened since previous green sibling: after-reset order",
+            rendered,
+        )
+        self.assertIn(
             "- same-row qmd-only seams resolved since previous green sibling: replay order",
             rendered,
         )
         self.assertIn(
             "- same-row qmd-only seams newly reopened since previous green sibling: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- previous green-sibling local transition: newest locally red sibling split-red-after-reset-later versus earlier locally greener sibling split-green-qmd-replay-earlier: newly reopens after-reset order",
             rendered,
         )
         self.assertIn(
