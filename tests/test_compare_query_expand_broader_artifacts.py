@@ -11079,6 +11079,26 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("default order", checkpoint["summary"])
         self.assertIn("replay order", checkpoint["summary"])
 
+    def test_summarize_freeze_vs_runtime_post_continuity_checkpoint_reports_not_applicable_reason(self) -> None:
+        checkpoint = MODULE.summarize_freeze_vs_runtime_post_continuity_checkpoint(
+            allow_freeze=False,
+            continuity_status="contract_changed",
+            blocking_bucket_keys=["default_order"],
+            runtime_blocking_changed_bucket_keys=["default_order"],
+            runtime_only_blocking_bucket_keys=[],
+        )
+
+        self.assertEqual(checkpoint["status"], "not_applicable")
+        self.assertEqual(checkpoint["blocking_bucket_keys"], [])
+        self.assertIn(
+            "the narrowed target still cannot be frozen on this family report",
+            checkpoint["summary"],
+        )
+        self.assertIn(
+            "continuity is contract_changed instead of carried_forward_exactly",
+            checkpoint["summary"],
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_carries_runtime_and_freeze_review_inputs(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -13106,6 +13126,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- continuity status: contract_changed", rendered)
         self.assertIn("- continuity reason: bucket_contract_drift", rendered)
+        self.assertIn("- post-continuity checkpoint: not_applicable", rendered)
+        self.assertIn(
+            "- post-continuity summary: post-continuity checkpoint is not applicable because the narrowed target still cannot be frozen on this family report and continuity is contract_changed instead of carried_forward_exactly",
+            rendered,
+        )
         self.assertIn("- state map availability: previous=yes, current=no", rendered)
         self.assertIn(
             "- state map sources: previous=contract_state_map, current=missing",

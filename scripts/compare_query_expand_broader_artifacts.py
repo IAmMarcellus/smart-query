@@ -3433,9 +3433,25 @@ def summarize_freeze_vs_runtime_post_continuity_checkpoint(
     )
 
     if not allow_freeze or continuity_status != "carried_forward_exactly":
+        summary_reasons: list[str] = []
+        if not allow_freeze:
+            summary_reasons.append(
+                "the narrowed target still cannot be frozen on this family report"
+            )
+        if continuity_status != "carried_forward_exactly":
+            summary_reasons.append(
+                "continuity is "
+                f"{continuity_status} instead of carried_forward_exactly"
+            )
+        summary = (
+            "post-continuity checkpoint is not applicable because "
+            f"{' and '.join(summary_reasons)}"
+            if summary_reasons
+            else ""
+        )
         return {
             "status": "not_applicable",
-            "summary": "",
+            "summary": summary,
             "blocking_bucket_keys": [],
             "blocking_bucket_labels": [],
             "runtime_blocking_changed_bucket_keys": [],
@@ -19554,7 +19570,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         post_continuity_checkpoint_summary = str(
             freeze_vs_runtime_decision.get("post_continuity_checkpoint_summary") or ""
         )
-        if post_continuity_checkpoint_status != "not_applicable":
+        if (
+            post_continuity_checkpoint_status != "not_applicable"
+            or post_continuity_checkpoint_summary
+        ):
             lines.append(
                 f"- post-continuity checkpoint: {post_continuity_checkpoint_status}"
             )
