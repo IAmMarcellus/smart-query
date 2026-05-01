@@ -6339,6 +6339,11 @@ class RenderHumanReportTests(unittest.TestCase):
 
 
 class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
+
+
+    def assertDictContains(self, actual: dict[str, object], expected_subset: dict[str, object]) -> None:
+        for key, value in expected_subset.items():
+            self.assertEqual(actual.get(key), value, key)
     def _report(
         self,
         *,
@@ -8761,8 +8766,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
 
-        self.assertEqual(
-            summary["latest_local_smart_query_red_anchor"]["earlier_local_green_signature_examples"],
+        actual_examples = summary["latest_local_smart_query_red_anchor"]["earlier_local_green_signature_examples"]
+        self.assertEqual(len(actual_examples), 2)
+        for actual, expected in zip(
+            actual_examples,
             [
                 {
                     "bundle_label": "split-green-default-vs-replay-newer",
@@ -8786,7 +8793,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                 },
             ],
-        )
+        ):
+            self.assertDictContains(actual, expected)
 
     def test_render_split_bundle_branch_selector_summary_reports_earlier_local_green_signature_examples(self) -> None:
         reports = [
@@ -9333,7 +9341,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             anchor_summary["previous_locally_green_sibling_related_bundle_labels"],
             ["split-green-qmd-replay-old"],
         )
-        self.assertEqual(
+        self.assertDictContains(
             anchor_summary["lineage_review_examples"][1],
             {
                 "bundle_label": "split-green-qmd-replay-recent",
@@ -9447,8 +9455,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
 
-        self.assertEqual(
-            summary["latest_local_smart_query_red_anchor"]["earlier_local_red_signature_examples"],
+        actual_examples = summary["latest_local_smart_query_red_anchor"]["earlier_local_red_signature_examples"]
+        self.assertEqual(len(actual_examples), 2)
+        for actual, expected in zip(
+            actual_examples,
             [
                 {
                     "bundle_label": "split-red-after-reset",
@@ -9478,7 +9488,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
                 },
             ],
-        )
+        ):
+            self.assertDictContains(actual, expected)
 
     def test_render_split_bundle_branch_selector_summary_reports_earlier_local_red_signature_examples(self) -> None:
         reports = [
@@ -9625,7 +9636,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             red_signature_example["related_bundle_labels"],
             ["split-red-default-replay-old"],
         )
-        self.assertIn(
+        green_lineage = next(
+            example
+            for example in anchor_summary["lineage_review_examples"]
+            if example["bundle_label"] == "split-green-new"
+        )
+        self.assertDictContains(
+            green_lineage,
             {
                 "bundle_label": "split-green-new",
                 "role": "earlier_local_green_signature_example",
@@ -9642,9 +9659,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 "related_bundle_labels": ["split-green-old"],
             },
-            anchor_summary["lineage_review_examples"],
         )
-        self.assertIn(
+        red_lineage = next(
+            example
+            for example in anchor_summary["lineage_review_examples"]
+            if example["bundle_label"] == "split-red-default-replay-new"
+        )
+        self.assertDictContains(
+            red_lineage,
             {
                 "bundle_label": "split-red-default-replay-new",
                 "role": "earlier_local_red_signature_example",
@@ -9659,7 +9681,6 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
                 "related_bundle_labels": ["split-red-default-replay-old"],
             },
-            anchor_summary["lineage_review_examples"],
         )
 
     def test_render_split_bundle_branch_selector_summary_reports_related_bundle_labels_for_signature_examples(self) -> None:
@@ -9733,7 +9754,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "  - split-green-new | also seen on split-green-old | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-new | also seen on split-green-old | query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
@@ -9791,7 +9812,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             anchor_summary["related_bundle_labels"],
             ["split-red-replay-old"],
         )
-        self.assertEqual(
+        self.assertDictContains(
             anchor_summary["lineage_review_examples"][0],
             {
                 "bundle_label": "split-red-replay-new",
@@ -9903,8 +9924,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
 
-        self.assertEqual(
-            summary["latest_local_smart_query_red_anchor"]["lineage_review_examples"],
+        actual_examples = summary["latest_local_smart_query_red_anchor"]["lineage_review_examples"]
+        self.assertEqual(len(actual_examples), 4)
+        for actual, expected in zip(
+            actual_examples,
             [
                 {
                     "bundle_label": "split-red-replay-anchor",
@@ -9962,7 +9985,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                 },
             ],
-        )
+        ):
+            self.assertDictContains(actual, expected)
 
     def test_render_split_bundle_branch_selector_summary_reports_local_anchor_lineage_review_rows(self) -> None:
         reports = [
@@ -10028,6 +10052,90 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn(
             "  - split-green-earlier: earlier locally greener sibling row | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
             rendered,
+        )
+        self.assertNotIn(
+            "  - split-green-earlier: previous locally greener sibling",
+            rendered,
+        )
+
+    def test_summarize_split_bundle_branch_selector_reports_carries_query_family_fingerprint_into_lineage_rows(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                query_count=4,
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-replay-anchor",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=28,
+                request_tail=[
+                    "vec:definition+retrieval+data",
+                    "intent:compare+retrieval+systems",
+                ],
+                revealed_tail=[
+                    "vec: definition of retrieval in data processing",
+                    "intent: compare retrieval systems",
+                ],
+                typed_plan_tail=[
+                    "vec: definition of retrieval in data processing",
+                    "intent: compare retrieval systems",
+                ],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        lineage = summary["latest_local_smart_query_red_anchor"]["lineage_review_examples"]
+        current = next(row for row in lineage if row["bundle_label"] == "split-red-replay-anchor")
+        earlier_green = next(row for row in lineage if row["bundle_label"] == "split-green-earlier")
+
+        self.assertEqual(current["query_count"], 28)
+        self.assertEqual(current["query_document_source"], "qmd-state-typed-plan")
+        self.assertEqual(
+            current["query_document_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+                "vec:definition+retrieval+data",
+                "intent:compare+retrieval+systems",
+            ],
+        )
+        self.assertEqual(
+            current["revealed_typed_query_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+                "vec:definition+retrieval+data",
+                "intent:compare+retrieval+systems",
+            ],
+        )
+        self.assertEqual(
+            current["typed_plan_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+                "vec:definition+retrieval+data",
+                "intent:compare+retrieval+systems",
+            ],
+        )
+        self.assertEqual(earlier_green["query_count"], 4)
+        self.assertEqual(
+            earlier_green["query_document_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+            ],
         )
 
     def test_render_split_bundle_branch_selector_summary_reports_same_row_qmd_only_seams_in_lineage_rows(self) -> None:

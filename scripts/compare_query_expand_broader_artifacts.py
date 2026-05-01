@@ -56,6 +56,8 @@ def normalize_expansion_step(step: str) -> str:
         markers.append("definition")
     if "importance" in tokens:
         markers.append("importance")
+    if "compare" in tokens or "comparison" in tokens:
+        markers.append("compare")
     if "retrieval" in tokens:
         markers.append("retrieval")
     if "research" in tokens:
@@ -64,6 +66,8 @@ def normalize_expansion_step(step: str) -> str:
         markers.append("contexts")
     if "data" in tokens or "processing" in tokens:
         markers.append("data")
+    if "system" in tokens or "systems" in tokens:
+        markers.append("systems")
     if "application" in tokens or "applications" in tokens:
         markers.append("applications")
     if "significance" in tokens:
@@ -11543,6 +11547,86 @@ def summarize_latest_local_smart_query_red_anchor(
         )
         return qmd_order_summary, smart_query_order_summary
 
+    def local_query_family_summary(local_report: dict[str, Any] | None) -> dict[str, Any]:
+        if not local_report:
+            return {}
+
+        split_report = local_report.get("split") if isinstance(local_report.get("split"), dict) else local_report
+        cache_reset_split = (
+            ((local_report.get("cache_reset") or {}).get("split") or {})
+            if isinstance(local_report.get("cache_reset"), dict)
+            else {}
+        )
+
+        def preserved_signature_list(key: str) -> list[str]:
+            value = local_report.get(key)
+            if not isinstance(value, list):
+                return []
+            return [str(item).strip() for item in value if str(item).strip()]
+
+        query_count = split_report.get("query_count")
+        query_document_source = str(split_report.get("query_document_source") or local_report.get("query_document_source") or "").strip()
+        query_document_signature = query_document_signature_from_run(split_report)
+        revealed_typed_query_signature = normalize_expansion_signature(
+            [
+                str(value)
+                for value in (split_report.get("revealed_typed_query") or [])
+                if str(value).strip()
+            ]
+        )
+        typed_plan_signature = typed_plan_signature_from_run(split_report)
+        reset_query_document_signature = query_document_signature_from_run(cache_reset_split)
+        reset_revealed_typed_query_signature = normalize_expansion_signature(
+            [
+                str(value)
+                for value in (cache_reset_split.get("reset_revealed_typed_query") or [])
+                if str(value).strip()
+            ]
+        )
+        reset_typed_plan_signature = typed_plan_signature_from_run(
+            cache_reset_split
+            | {"typed_plan_rows": (cache_reset_split.get("typed_plan_rows") or [])}
+        )
+
+        if not query_document_signature:
+            query_document_signature = preserved_signature_list("query_document_signature")
+        if not revealed_typed_query_signature:
+            revealed_typed_query_signature = preserved_signature_list("revealed_typed_query_signature")
+        if not typed_plan_signature:
+            typed_plan_signature = preserved_signature_list("typed_plan_signature")
+        if not reset_query_document_signature:
+            reset_query_document_signature = preserved_signature_list("reset_query_document_signature")
+        if not reset_revealed_typed_query_signature:
+            reset_revealed_typed_query_signature = preserved_signature_list("reset_revealed_typed_query_signature")
+        if not reset_typed_plan_signature:
+            reset_typed_plan_signature = preserved_signature_list("reset_typed_plan_signature")
+
+        summary: dict[str, Any] = {}
+        if isinstance(query_count, int):
+            summary["query_count"] = query_count
+        if query_document_source:
+            summary["query_document_source"] = query_document_source
+        if query_document_signature:
+            summary["query_document_signature"] = query_document_signature
+        if revealed_typed_query_signature:
+            summary["revealed_typed_query_signature"] = revealed_typed_query_signature
+        if typed_plan_signature:
+            summary["typed_plan_signature"] = typed_plan_signature
+        if reset_query_document_signature:
+            summary["reset_query_document_signature"] = reset_query_document_signature
+        if reset_revealed_typed_query_signature:
+            summary["reset_revealed_typed_query_signature"] = reset_revealed_typed_query_signature
+        if reset_typed_plan_signature:
+            summary["reset_typed_plan_signature"] = reset_typed_plan_signature
+        return summary
+
+    def augment_lineage_example_with_query_family(example: dict[str, Any], local_report: dict[str, Any] | None) -> dict[str, Any]:
+        lineage_query_family_summary = {}
+        if local_report:
+            lineage_query_family_summary = local_report.get("_lineage_query_family_summary") or {}
+        example.update(lineage_query_family_summary or local_query_family_summary(local_report))
+        return example
+
     evaluated_reports: list[dict[str, Any]] = []
     for fallback_index, report in enumerate(reports):
         bundle_label = split_bundle_label_from_report(report)
@@ -11596,25 +11680,26 @@ def summarize_latest_local_smart_query_red_anchor(
                 f"after_reset_order=qmd after-reset vs default ({qmd_after_reset_divergence})"
             )
 
-        evaluated_reports.append(
-            {
-                "bundle_label": bundle_label,
-                "split_bundle_dir": str(report.get("split_bundle_dir") or "<none>"),
-                "sort_key": split_bundle_chronology_sort_key(bundle_label, fallback_index),
-                "default_order": default_order,
-                "smart_query_order": smart_query_order,
-                "replay_order": replay_order,
-                "smart_query_replay_order": smart_query_replay_order,
-                "reset_order": reset_order,
-                "local_smart_query_green": (
-                    default_divergence == "none" and replay_divergence == "none"
-                ),
-                "qmd_internal_bucket_keys": qmd_internal_bucket_keys,
-                "qmd_internal_review_lines": qmd_internal_review_lines,
-                "reopened_local_bucket_keys": reopened_local_bucket_keys,
-                "reopened_local_review_lines": reopened_local_review_lines,
-            }
-        )
+        evaluated_report = {
+            "bundle_label": bundle_label,
+            "split_bundle_dir": str(report.get("split_bundle_dir") or "<none>"),
+            "sort_key": split_bundle_chronology_sort_key(bundle_label, fallback_index),
+            "default_order": default_order,
+            "smart_query_order": smart_query_order,
+            "replay_order": replay_order,
+            "smart_query_replay_order": smart_query_replay_order,
+            "reset_order": reset_order,
+            "local_smart_query_green": (
+                default_divergence == "none" and replay_divergence == "none"
+            ),
+            "qmd_internal_bucket_keys": qmd_internal_bucket_keys,
+            "qmd_internal_review_lines": qmd_internal_review_lines,
+            "reopened_local_bucket_keys": reopened_local_bucket_keys,
+            "reopened_local_review_lines": reopened_local_review_lines,
+        }
+        evaluated_report.update(local_query_family_summary(split))
+        evaluated_report["_lineage_query_family_summary"] = local_query_family_summary(report)
+        evaluated_reports.append(evaluated_report)
 
     locally_green_reports = [
         report for report in evaluated_reports if report.get("local_smart_query_green")
@@ -11770,24 +11855,27 @@ def summarize_latest_local_smart_query_red_anchor(
     earlier_local_red_signature_reports_by_key: dict[str, list[dict[str, Any]]] = {}
 
     lineage_review_examples.append(
-        {
-            "bundle_label": str(anchor.get("bundle_label") or "<none>"),
-            "role": "current_local_red_anchor",
-            "role_label": lineage_role_label("current_local_red_anchor"),
-            "bucket_keys": reopened_local_bucket_keys,
-            "bucket_labels": reopened_local_bucket_labels,
-            "review_lines": reopened_local_review_lines,
-            "qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
-            "qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
-            "qmd_internal_review_lines": local_qmd_internal_review_lines,
-            "qmd_order_summary": local_qmd_order_summary,
-            "smart_query_order_summary": local_smart_query_order_summary,
-            **(
-                {"related_bundle_labels": anchor_related_bundle_labels}
-                if anchor_related_bundle_labels
-                else {}
-            ),
-        }
+        augment_lineage_example_with_query_family(
+            {
+                "bundle_label": str(anchor.get("bundle_label") or "<none>"),
+                "role": "current_local_red_anchor",
+                "role_label": lineage_role_label("current_local_red_anchor"),
+                "bucket_keys": reopened_local_bucket_keys,
+                "bucket_labels": reopened_local_bucket_labels,
+                "review_lines": reopened_local_review_lines,
+                "qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
+                "qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
+                "qmd_internal_review_lines": local_qmd_internal_review_lines,
+                "qmd_order_summary": local_qmd_order_summary,
+                "smart_query_order_summary": local_smart_query_order_summary,
+                **(
+                    {"related_bundle_labels": anchor_related_bundle_labels}
+                    if anchor_related_bundle_labels
+                    else {}
+                ),
+            },
+            anchor,
+        )
     )
 
     for earlier_green_report in earlier_locally_green_reports:
@@ -11846,6 +11934,7 @@ def summarize_latest_local_smart_query_red_anchor(
             ],
             "qmd_order_summary": signature_qmd_order_summary,
             "smart_query_order_summary": signature_smart_query_order_summary,
+            **local_query_family_summary(signature_report),
         }
         related_bundle_labels = [
             str(report.get("bundle_label") or "<none>")
@@ -11917,6 +12006,7 @@ def summarize_latest_local_smart_query_red_anchor(
             ],
             "qmd_order_summary": signature_qmd_order_summary,
             "smart_query_order_summary": signature_smart_query_order_summary,
+            **local_query_family_summary(signature_report),
         }
         related_bundle_labels = [
             str(report.get("bundle_label") or "<none>")
@@ -11990,42 +12080,45 @@ def summarize_latest_local_smart_query_red_anchor(
             )
         ]
         lineage_review_examples.append(
-            {
-                "bundle_label": previous_locally_red_anchor_bundle_label,
-                "role": "previous_local_red_anchor",
-                "role_label": lineage_role_label("previous_local_red_anchor"),
-                "bucket_keys": previous_locally_red_anchor_bucket_keys,
-                "bucket_labels": previous_locally_red_anchor_bucket_labels,
-                "review_lines": previous_locally_red_anchor_review_lines,
-                "qmd_internal_bucket_keys": [
-                    str(bucket_key)
-                    for bucket_key in (
-                        previous_locally_red_anchor.get("qmd_internal_bucket_keys") or []
-                    )
-                    if str(bucket_key).strip()
-                ],
-                "qmd_internal_bucket_labels": [
-                    compatibility_target_bucket_label(bucket_key)
-                    for bucket_key in (
-                        previous_locally_red_anchor.get("qmd_internal_bucket_keys") or []
-                    )
-                    if str(bucket_key).strip()
-                ],
-                "qmd_internal_review_lines": [
-                    str(line)
-                    for line in (
-                        previous_locally_red_anchor.get("qmd_internal_review_lines") or []
-                    )
-                    if str(line).strip()
-                ],
-                "qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
-                "smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
-                **(
-                    {"related_bundle_labels": previous_locally_red_anchor_related_bundle_labels}
-                    if previous_locally_red_anchor_related_bundle_labels
-                    else {}
-                ),
-            }
+            augment_lineage_example_with_query_family(
+                {
+                    "bundle_label": previous_locally_red_anchor_bundle_label,
+                    "role": "previous_local_red_anchor",
+                    "role_label": lineage_role_label("previous_local_red_anchor"),
+                    "bucket_keys": previous_locally_red_anchor_bucket_keys,
+                    "bucket_labels": previous_locally_red_anchor_bucket_labels,
+                    "review_lines": previous_locally_red_anchor_review_lines,
+                    "qmd_internal_bucket_keys": [
+                        str(bucket_key)
+                        for bucket_key in (
+                            previous_locally_red_anchor.get("qmd_internal_bucket_keys") or []
+                        )
+                        if str(bucket_key).strip()
+                    ],
+                    "qmd_internal_bucket_labels": [
+                        compatibility_target_bucket_label(bucket_key)
+                        for bucket_key in (
+                            previous_locally_red_anchor.get("qmd_internal_bucket_keys") or []
+                        )
+                        if str(bucket_key).strip()
+                    ],
+                    "qmd_internal_review_lines": [
+                        str(line)
+                        for line in (
+                            previous_locally_red_anchor.get("qmd_internal_review_lines") or []
+                        )
+                        if str(line).strip()
+                    ],
+                    "qmd_order_summary": previous_locally_red_anchor_qmd_order_summary,
+                    "smart_query_order_summary": previous_locally_red_anchor_smart_query_order_summary,
+                    **(
+                        {"related_bundle_labels": previous_locally_red_anchor_related_bundle_labels}
+                        if previous_locally_red_anchor_related_bundle_labels
+                        else {}
+                    ),
+                },
+                previous_locally_red_anchor,
+            )
         )
         shared_reopened_local_bucket_keys = [
             bucket_key
@@ -12243,26 +12336,29 @@ def summarize_latest_local_smart_query_red_anchor(
             for example in lineage_review_examples
         ):
             lineage_review_examples.append(
-                {
-                    "bundle_label": previous_locally_green_sibling_bundle_label,
-                    "role": "previous_local_green_sibling",
-                    "role_label": lineage_role_label("previous_local_green_sibling"),
-                    "bucket_keys": [],
-                    "bucket_labels": [],
-                    "review_lines": [],
-                    "qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
-                    "qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
-                    "qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
-                    "qmd_order_summary": previous_locally_green_sibling_qmd_order_summary,
-                    "smart_query_order_summary": previous_locally_green_sibling_smart_query_order_summary,
-                    **(
-                        {
-                            "related_bundle_labels": previous_locally_green_sibling_related_bundle_labels
-                        }
-                        if previous_locally_green_sibling_related_bundle_labels
-                        else {}
-                    ),
-                }
+                augment_lineage_example_with_query_family(
+                    {
+                        "bundle_label": previous_locally_green_sibling_bundle_label,
+                        "role": "previous_local_green_sibling",
+                        "role_label": lineage_role_label("previous_local_green_sibling"),
+                        "bucket_keys": [],
+                        "bucket_labels": [],
+                        "review_lines": [],
+                        "qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
+                        "qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
+                        "qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
+                        "qmd_order_summary": previous_locally_green_sibling_qmd_order_summary,
+                        "smart_query_order_summary": previous_locally_green_sibling_smart_query_order_summary,
+                        **(
+                            {
+                                "related_bundle_labels": previous_locally_green_sibling_related_bundle_labels
+                            }
+                            if previous_locally_green_sibling_related_bundle_labels
+                            else {}
+                        ),
+                    },
+                    previous_locally_green_sibling,
+                )
             )
 
     status = "newer_local_red_bundle_overrides_earlier_green_siblings"
@@ -12317,6 +12413,44 @@ def summarize_latest_local_smart_query_red_anchor(
                 "smart_query_order_summary": str(
                     example.get("smart_query_order_summary") or ""
                 ).strip(),
+                **{
+                    key: value
+                    for key, value in {
+                        "query_count": example.get("query_count"),
+                        "query_document_source": str(example.get("query_document_source") or "").strip() or None,
+                        "query_document_signature": [
+                            str(value)
+                            for value in (example.get("query_document_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "revealed_typed_query_signature": [
+                            str(value)
+                            for value in (example.get("revealed_typed_query_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "typed_plan_signature": [
+                            str(value)
+                            for value in (example.get("typed_plan_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "reset_query_document_signature": [
+                            str(value)
+                            for value in (example.get("reset_query_document_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "reset_revealed_typed_query_signature": [
+                            str(value)
+                            for value in (example.get("reset_revealed_typed_query_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "reset_typed_plan_signature": [
+                            str(value)
+                            for value in (example.get("reset_typed_plan_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                    }.items()
+                    if value not in (None, [], "")
+                },
                 **(
                     {
                         "related_bundle_labels": [
@@ -12368,6 +12502,44 @@ def summarize_latest_local_smart_query_red_anchor(
                 "smart_query_order_summary": str(
                     example.get("smart_query_order_summary") or ""
                 ).strip(),
+                **{
+                    key: value
+                    for key, value in {
+                        "query_count": example.get("query_count"),
+                        "query_document_source": str(example.get("query_document_source") or "").strip() or None,
+                        "query_document_signature": [
+                            str(value)
+                            for value in (example.get("query_document_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "revealed_typed_query_signature": [
+                            str(value)
+                            for value in (example.get("revealed_typed_query_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "typed_plan_signature": [
+                            str(value)
+                            for value in (example.get("typed_plan_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "reset_query_document_signature": [
+                            str(value)
+                            for value in (example.get("reset_query_document_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "reset_revealed_typed_query_signature": [
+                            str(value)
+                            for value in (example.get("reset_revealed_typed_query_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                        "reset_typed_plan_signature": [
+                            str(value)
+                            for value in (example.get("reset_typed_plan_signature") or [])
+                            if str(value).strip()
+                        ] or None,
+                    }.items()
+                    if value not in (None, [], "")
+                },
                 **(
                     {
                         "related_bundle_labels": [
@@ -17636,6 +17808,67 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 if related_bundle_labels:
                     detail_parts.append(
                         "also seen on " + ", ".join(related_bundle_labels)
+                    )
+                query_count = example.get("query_count")
+                query_document_source = str(example.get("query_document_source") or "").strip()
+                query_document_signature = [
+                    str(value)
+                    for value in (example.get("query_document_signature") or [])
+                    if str(value).strip()
+                ]
+                revealed_typed_query_signature = [
+                    str(value)
+                    for value in (example.get("revealed_typed_query_signature") or [])
+                    if str(value).strip()
+                ]
+                typed_plan_signature = [
+                    str(value)
+                    for value in (example.get("typed_plan_signature") or [])
+                    if str(value).strip()
+                ]
+                reset_query_document_signature = [
+                    str(value)
+                    for value in (example.get("reset_query_document_signature") or [])
+                    if str(value).strip()
+                ]
+                reset_revealed_typed_query_signature = [
+                    str(value)
+                    for value in (example.get("reset_revealed_typed_query_signature") or [])
+                    if str(value).strip()
+                ]
+                reset_typed_plan_signature = [
+                    str(value)
+                    for value in (example.get("reset_typed_plan_signature") or [])
+                    if str(value).strip()
+                ]
+                include_query_family_details = bool(related_bundle_labels)
+                if include_query_family_details and isinstance(query_count, int):
+                    detail_parts.append(f"query-count {query_count}")
+                if include_query_family_details and query_document_source:
+                    detail_parts.append(f"replay-source {query_document_source}")
+                if include_query_family_details and query_document_signature:
+                    detail_parts.append(
+                        "request-signature " + " -> ".join(query_document_signature)
+                    )
+                if include_query_family_details and revealed_typed_query_signature:
+                    detail_parts.append(
+                        "revealed-signature " + " -> ".join(revealed_typed_query_signature)
+                    )
+                if include_query_family_details and typed_plan_signature:
+                    detail_parts.append(
+                        "typed-plan-signature " + " -> ".join(typed_plan_signature)
+                    )
+                if include_query_family_details and reset_query_document_signature:
+                    detail_parts.append(
+                        "reset-request-signature " + " -> ".join(reset_query_document_signature)
+                    )
+                if include_query_family_details and reset_revealed_typed_query_signature:
+                    detail_parts.append(
+                        "reset-revealed-signature " + " -> ".join(reset_revealed_typed_query_signature)
+                    )
+                if include_query_family_details and reset_typed_plan_signature:
+                    detail_parts.append(
+                        "reset-typed-plan-signature " + " -> ".join(reset_typed_plan_signature)
                     )
                 if qmd_order_summary:
                     detail_parts.append(f"qmd {qmd_order_summary}")
