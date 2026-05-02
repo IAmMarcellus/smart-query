@@ -12678,6 +12678,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "anchor_changed_bucket_labels": [],
                 "anchor_changed_bucket_review_lines": [],
                 "anchor_changed_bundle_count_drift_lines": [],
+                "carried_drift_relation_status": "family_only",
+                "carried_drift_relation_summary": "carried drift remains only on the family side outside latest local red anchor split-red-current: after-reset order",
                 "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
                 "anchor_runtime_only_bucket_labels": ["default order", "replay order"],
                 "anchor_runtime_only_ready_bucket_keys": [],
@@ -12784,6 +12786,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ],
         )
         self.assertEqual(relation["status"], "mixed_carried_drift_and_runtime_only")
+        self.assertEqual(
+            relation["carried_drift_relation_status"],
+            "split_between_anchor_and_family",
+        )
+        self.assertEqual(
+            relation["carried_drift_relation_summary"],
+            "carried drift splits between latest local red anchor split-red-current (default order) and family-only remainder (after-reset order and query-#2)",
+        )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_classifies_anchor_runtime_only_coverage(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
@@ -14893,6 +14903,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- latest local anchor carried-drift relation: family_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift summary: carried drift remains only on the family side outside latest local red anchor split-red-current: after-reset order",
+            rendered,
+        )
+        self.assertIn(
             "- carried drift not reopened on latest local anchor: after-reset order",
             rendered,
         )
@@ -14959,6 +14977,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             }
         )
 
+        self.assertIn(
+            "- latest local anchor carried-drift relation: split_between_anchor_and_family",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift summary: carried drift splits between latest local red anchor split-red-current (default order) and family-only remainder (after-reset order)",
+            rendered,
+        )
         self.assertIn(
             "- latest local anchor carried-drift seams: default order",
             rendered,

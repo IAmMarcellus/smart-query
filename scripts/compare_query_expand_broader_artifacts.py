@@ -13969,6 +13969,31 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     anchor_bundle_label = str(
         latest_local_smart_query_red_anchor.get("bundle_label") or "<none>"
     )
+    if not changed_bucket_keys:
+        carried_drift_relation_status = "no_carried_drift"
+        carried_drift_relation_summary = (
+            "the current family carries no contract drift across the checked seam buckets"
+        )
+    elif anchor_changed_bucket_keys and remaining_changed_bucket_keys:
+        carried_drift_relation_status = "split_between_anchor_and_family"
+        carried_drift_relation_summary = (
+            f"carried drift splits between latest local red anchor {anchor_bundle_label} "
+            f"({render_surface_list(anchor_changed_bucket_labels)}) and family-only remainder "
+            f"({render_surface_list(remaining_changed_bucket_labels)})"
+        )
+    elif anchor_changed_bucket_keys:
+        carried_drift_relation_status = "anchor_only"
+        carried_drift_relation_summary = (
+            f"every carried-drift seam reopens on latest local red anchor {anchor_bundle_label}: "
+            f"{render_surface_list(anchor_changed_bucket_labels)}"
+        )
+    else:
+        carried_drift_relation_status = "family_only"
+        carried_drift_relation_summary = (
+            f"carried drift remains only on the family side outside latest local red anchor {anchor_bundle_label}: "
+            f"{render_surface_list(remaining_changed_bucket_labels)}"
+        )
+
     if anchor_changed_bucket_keys and anchor_runtime_only_bucket_keys:
         status = "mixed_carried_drift_and_runtime_only"
         summary = (
@@ -14019,6 +14044,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "anchor_changed_bucket_labels": anchor_changed_bucket_labels,
         "anchor_changed_bucket_review_lines": anchor_changed_bucket_review_lines,
         "anchor_changed_bundle_count_drift_lines": anchor_changed_bundle_count_drift_lines,
+        "carried_drift_relation_status": carried_drift_relation_status,
+        "carried_drift_relation_summary": carried_drift_relation_summary,
         "anchor_runtime_only_bucket_keys": anchor_runtime_only_bucket_keys,
         "anchor_runtime_only_bucket_labels": anchor_runtime_only_bucket_labels,
         "anchor_runtime_only_ready_bucket_keys": anchor_runtime_only_ready_bucket_keys,
@@ -21571,6 +21598,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             )
             or []
         )
+        latest_local_anchor_carried_drift_relation_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "carried_drift_relation_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_carried_drift_relation_status:
+            lines.append(
+                "- latest local anchor carried-drift relation: "
+                f"{latest_local_anchor_carried_drift_relation_status}"
+            )
+        latest_local_anchor_carried_drift_relation_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "carried_drift_relation_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_carried_drift_relation_summary:
+            lines.append(
+                "- latest local anchor carried-drift summary: "
+                f"{latest_local_anchor_carried_drift_relation_summary}"
+            )
         if latest_local_anchor_changed_bucket_labels:
             lines.append(
                 "- latest local anchor carried-drift seams: "
