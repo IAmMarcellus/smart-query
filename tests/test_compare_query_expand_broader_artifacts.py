@@ -12684,8 +12684,122 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "remaining_changed_bucket_labels": ["after-reset order"],
                 "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
                 "remaining_runtime_only_bucket_labels": ["query-#2", "later-query drift"],
+                "remaining_runtime_only_ready_bucket_keys": [],
+                "remaining_runtime_only_ready_bucket_labels": [],
+                "remaining_runtime_only_ready_bucket_review_lines": [],
+                "remaining_runtime_only_ready_bucket_next_actions": [],
+                "remaining_runtime_only_unresolved_bucket_keys": [],
+                "remaining_runtime_only_unresolved_bucket_labels": [],
+                "remaining_runtime_only_unresolved_bucket_review_lines": [],
+                "remaining_runtime_only_unresolved_bucket_next_actions": [],
+                "remaining_runtime_only_missing_candidate_bucket_keys": [],
+                "remaining_runtime_only_missing_candidate_bucket_labels": [],
+                "remaining_runtime_only_missing_candidate_bucket_review_lines": [],
+                "remaining_runtime_only_missing_candidate_bucket_next_actions": [],
+                "remaining_runtime_only_bucket_coverage_lines": [],
+                "remaining_runtime_only_next_action": "refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family",
                 "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             },
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_family_only_runtime_blocker_coverage(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["default_order", "replay_order"],
+            },
+            {
+                "changed_bucket_keys": ["after_reset_order"],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_keys": ["query_two"],
+                "runtime_only_blocking_unresolved_bucket_keys": ["later_query_drift"],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)"
+                ],
+                "runtime_only_blocking_unresolved_bucket_review_lines": [
+                    "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)"
+                ],
+                "runtime_only_blocking_unresolved_bucket_next_actions": [
+                    "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch"
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "default_order=default order (missing narrowed-candidate coverage in this report)",
+                    "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                    "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["remaining_runtime_only_bucket_coverage_lines"],
+            [
+                "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+            ],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_ready_bucket_keys"],
+            ["query_two"],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_ready_bucket_labels"],
+            ["query-#2"],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_ready_bucket_review_lines"],
+            [
+                "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)"
+            ],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_unresolved_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_unresolved_bucket_labels"],
+            ["later-query drift"],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_unresolved_bucket_review_lines"],
+            [
+                "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)"
+            ],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_missing_candidate_bucket_keys"],
+            [],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_missing_candidate_bucket_labels"],
+            [],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_missing_candidate_bucket_review_lines"],
+            [],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_ready_bucket_next_actions"],
+            [],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_unresolved_bucket_next_actions"],
+            [
+                "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch"
+            ],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_missing_candidate_bucket_next_actions"],
+            [],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_next_action"],
+            "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
@@ -14532,6 +14646,23 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         "query-#2",
                         "later-query drift",
                     ],
+                    "runtime_only_blocking_ready_bucket_keys": ["query_two"],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch"
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "default_order=default order (missing narrowed-candidate coverage in this report)",
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                        "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+                    ],
                 },
             }
         )
@@ -14550,6 +14681,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- family-only runtime blockers outside latest local anchor: query-#2, later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- family-only runtime blockers already represented in narrowed target: query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- family-only runtime blockers still unresolved in narrowing: later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- family-only runtime blocker coverage outside latest local anchor: query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch) and later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+            rendered,
+        )
+        self.assertIn(
+            "- family-only runtime blocker next action outside latest local anchor: later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
             rendered,
         )
         self.assertIn(
