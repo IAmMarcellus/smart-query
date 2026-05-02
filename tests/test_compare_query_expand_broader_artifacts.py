@@ -12676,6 +12676,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "anchor_bucket_labels": ["default order", "replay order"],
                 "anchor_changed_bucket_keys": [],
                 "anchor_changed_bucket_labels": [],
+                "anchor_changed_bucket_review_lines": [],
+                "anchor_changed_bundle_count_drift_lines": [],
                 "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
                 "anchor_runtime_only_bucket_labels": ["default order", "replay order"],
                 "anchor_runtime_only_ready_bucket_keys": [],
@@ -12704,6 +12706,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "anchor_unclassified_bucket_labels": [],
                 "remaining_changed_bucket_keys": ["after_reset_order"],
                 "remaining_changed_bucket_labels": ["after-reset order"],
+                "remaining_changed_bucket_review_lines": [],
+                "remaining_changed_bundle_count_drift_lines": [],
                 "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
                 "remaining_runtime_only_bucket_labels": ["query-#2", "later-query drift"],
                 "remaining_runtime_only_ready_bucket_keys": [],
@@ -12731,6 +12735,55 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             },
         )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_carried_drift_review_lines(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["default_order", "replay_order"],
+            },
+            {
+                "changed_bucket_keys": [
+                    "default_order",
+                    "after_reset_order",
+                    "query_two",
+                ],
+                "runtime_only_blocking_bucket_keys": [
+                    "replay_order",
+                    "later_query_drift",
+                ],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (representative state: epsilon.md, beta.md, zeta.md -> zeta.md, epsilon.md, beta.md)",
+                    "after_reset_order=after-reset order (bundle count: 132 -> 133)",
+                    "query_two=query-#2 (representative state: aligned importance branch -> aligned data branch)",
+                ],
+                "bundle_count_drift_lines": [
+                    "after_reset_order=after-reset order (bundle count: 132 -> 133)"
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["anchor_changed_bucket_review_lines"],
+            [
+                "default_order=default order (representative state: epsilon.md, beta.md, zeta.md -> zeta.md, epsilon.md, beta.md)"
+            ],
+        )
+        self.assertEqual(relation["anchor_changed_bundle_count_drift_lines"], [])
+        self.assertEqual(
+            relation["remaining_changed_bucket_review_lines"],
+            [
+                "after_reset_order=after-reset order (bundle count: 132 -> 133)",
+                "query_two=query-#2 (representative state: aligned importance branch -> aligned data branch)",
+            ],
+        )
+        self.assertEqual(
+            relation["remaining_changed_bundle_count_drift_lines"],
+            [
+                "after_reset_order=after-reset order (bundle count: 132 -> 133)"
+            ],
+        )
+        self.assertEqual(relation["status"], "mixed_carried_drift_and_runtime_only")
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_classifies_anchor_runtime_only_coverage(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
@@ -14865,6 +14918,65 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor drift summary: latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_carried_drift_review_lines(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "split-red-current",
+                    "reopened_local_bucket_keys": ["default_order", "replay_order"],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family still needs more review before any freeze or runtime move",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "changed_bucket_keys": ["default_order", "after_reset_order"],
+                    "runtime_only_blocking_bucket_keys": ["replay_order", "later_query_drift"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (representative state: epsilon.md, beta.md, zeta.md -> zeta.md, epsilon.md, beta.md)",
+                        "after_reset_order=after-reset order (bundle count: 132 -> 133)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "after_reset_order=after-reset order (bundle count: 132 -> 133)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch"
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor carried-drift seams: default order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift review lines: default_order=default order (representative state: epsilon.md, beta.md, zeta.md -> zeta.md, epsilon.md, beta.md)",
+            rendered,
+        )
+        self.assertIn(
+            "- carried drift not reopened on latest local anchor: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- carried-drift review lines not reopened on latest local anchor: after_reset_order=after-reset order (bundle count: 132 -> 133)",
+            rendered,
+        )
+        self.assertIn(
+            "- carried bundle-count drift not reopened on latest local anchor: after_reset_order=after-reset order (bundle count: 132 -> 133)",
             rendered,
         )
 

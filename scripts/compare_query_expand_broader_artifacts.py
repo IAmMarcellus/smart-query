@@ -13522,6 +13522,54 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         for bucket_key in remaining_runtime_only_missing_candidate_bucket_keys
     ]
 
+    def filter_bucket_prefixed_review_lines(
+        bucket_keys: list[str],
+        *line_groups: Iterable[str] | None,
+    ) -> list[str]:
+        if not bucket_keys:
+            return []
+        line_maps = [
+            summarize_bucket_key_prefixed_surface_line_map(lines)
+            for lines in line_groups
+            if lines is not None
+        ]
+        filtered_lines: list[str] = []
+        for bucket_key in bucket_keys:
+            line = next(
+                (line_map[bucket_key] for line_map in line_maps if bucket_key in line_map),
+                None,
+            )
+            if line is not None:
+                filtered_lines.append(line)
+        return filtered_lines
+
+    changed_bucket_review_lines = filter_bucket_prefixed_review_lines(
+        changed_bucket_keys,
+        decision.get("exact_changed_bucket_lines") or [],
+        decision.get("runtime_blocking_changed_bucket_review_lines") or [],
+    )
+    bundle_count_drift_lines = filter_bucket_prefixed_review_lines(
+        changed_bucket_keys,
+        decision.get("focus_bundle_count_drift_lines") or [],
+        decision.get("bundle_count_drift_lines") or [],
+    )
+    anchor_changed_bucket_review_lines = filter_bucket_prefixed_review_lines(
+        anchor_changed_bucket_keys,
+        changed_bucket_review_lines,
+    )
+    remaining_changed_bucket_review_lines = filter_bucket_prefixed_review_lines(
+        remaining_changed_bucket_keys,
+        changed_bucket_review_lines,
+    )
+    anchor_changed_bundle_count_drift_lines = filter_bucket_prefixed_review_lines(
+        anchor_changed_bucket_keys,
+        bundle_count_drift_lines,
+    )
+    remaining_changed_bundle_count_drift_lines = filter_bucket_prefixed_review_lines(
+        remaining_changed_bucket_keys,
+        bundle_count_drift_lines,
+    )
+
     ready_line_records = summarize_runtime_only_candidate_review_line_records(
         decision.get("runtime_only_blocking_ready_bucket_review_lines") or []
     )
@@ -13969,6 +14017,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "anchor_bucket_labels": anchor_bucket_labels,
         "anchor_changed_bucket_keys": anchor_changed_bucket_keys,
         "anchor_changed_bucket_labels": anchor_changed_bucket_labels,
+        "anchor_changed_bucket_review_lines": anchor_changed_bucket_review_lines,
+        "anchor_changed_bundle_count_drift_lines": anchor_changed_bundle_count_drift_lines,
         "anchor_runtime_only_bucket_keys": anchor_runtime_only_bucket_keys,
         "anchor_runtime_only_bucket_labels": anchor_runtime_only_bucket_labels,
         "anchor_runtime_only_ready_bucket_keys": anchor_runtime_only_ready_bucket_keys,
@@ -13997,6 +14047,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "anchor_unclassified_bucket_labels": anchor_unclassified_bucket_labels,
         "remaining_changed_bucket_keys": remaining_changed_bucket_keys,
         "remaining_changed_bucket_labels": remaining_changed_bucket_labels,
+        "remaining_changed_bucket_review_lines": remaining_changed_bucket_review_lines,
+        "remaining_changed_bundle_count_drift_lines": remaining_changed_bundle_count_drift_lines,
         "remaining_runtime_only_bucket_keys": remaining_runtime_only_bucket_keys,
         "remaining_runtime_only_bucket_labels": remaining_runtime_only_bucket_labels,
         "remaining_runtime_only_ready_bucket_keys": remaining_runtime_only_ready_bucket_keys,
@@ -21524,6 +21576,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor carried-drift seams: "
                 f"{', '.join(str(label) for label in latest_local_anchor_changed_bucket_labels)}"
             )
+        latest_local_anchor_changed_bucket_review_lines = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_changed_bucket_review_lines"
+            )
+            or []
+        )
+        if latest_local_anchor_changed_bucket_review_lines:
+            lines.append(
+                "- latest local anchor carried-drift review lines: "
+                f"{render_surface_list([str(line) for line in latest_local_anchor_changed_bucket_review_lines])}"
+            )
+        latest_local_anchor_changed_bundle_count_drift_lines = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_changed_bundle_count_drift_lines"
+            )
+            or []
+        )
+        if latest_local_anchor_changed_bundle_count_drift_lines:
+            lines.append(
+                "- latest local anchor carried bundle-count drift: "
+                f"{render_surface_list([str(line) for line in latest_local_anchor_changed_bundle_count_drift_lines])}"
+            )
         latest_local_anchor_remaining_changed_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(
                 "remaining_changed_bucket_labels"
@@ -21534,6 +21608,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- carried drift not reopened on latest local anchor: "
                 f"{', '.join(str(label) for label in latest_local_anchor_remaining_changed_bucket_labels)}"
+            )
+        latest_local_anchor_remaining_changed_bucket_review_lines = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_changed_bucket_review_lines"
+            )
+            or []
+        )
+        if latest_local_anchor_remaining_changed_bucket_review_lines:
+            lines.append(
+                "- carried-drift review lines not reopened on latest local anchor: "
+                f"{render_surface_list([str(line) for line in latest_local_anchor_remaining_changed_bucket_review_lines])}"
+            )
+        latest_local_anchor_remaining_changed_bundle_count_drift_lines = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_changed_bundle_count_drift_lines"
+            )
+            or []
+        )
+        if latest_local_anchor_remaining_changed_bundle_count_drift_lines:
+            lines.append(
+                "- carried bundle-count drift not reopened on latest local anchor: "
+                f"{render_surface_list([str(line) for line in latest_local_anchor_remaining_changed_bundle_count_drift_lines])}"
             )
         latest_local_anchor_remaining_runtime_only_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(
