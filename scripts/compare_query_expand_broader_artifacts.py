@@ -5733,12 +5733,17 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
 ) -> dict[str, Any]:
     ordered_changed_bucket_keys = order_compatibility_target_bucket_keys(changed_bucket_keys)
     decision_bucket_keys: list[str] = []
+    decision_scope = "<none>"
     if metadata_only_change and changed_field_profile == "bundle_count_only":
         for bucket_group in COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS:
             ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
             if ordered_changed_bucket_keys == ordered_bucket_group:
                 decision_bucket_keys = ordered_bucket_group
+                decision_scope = "exact_supported_group"
                 break
+        if not decision_bucket_keys and len(ordered_changed_bucket_keys) > 1:
+            decision_bucket_keys = ordered_changed_bucket_keys
+            decision_scope = "broader_multi_bucket_group"
 
     accepted_by_policy = False
     if decision_bucket_keys:
@@ -5770,6 +5775,7 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
 
     return {
         "active": bool(decision_bucket_keys),
+        "scope": decision_scope,
         "accepted_by_policy": accepted_by_policy,
         "bucket_keys": decision_bucket_keys,
         "bucket_labels": decision_bucket_labels,

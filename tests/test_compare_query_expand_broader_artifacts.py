@@ -13495,6 +13495,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "make an explicit accept/reject contract decision on whether query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (query_two=query-#2 (bundle count: 114 -> 115)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_prompts_explicit_broader_multi_bucket_bundle_count_contract_decision(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "after_reset_order=beta.md, epsilon.md, zeta.md | default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | replay_order=beta.md, epsilon.md, zeta.md",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "contract_change_signal": "metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": ["default_order", "replay_order", "after_reset_order", "query_two"],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 149 -> 152)",
+                    "replay_order=replay order (bundle count: 104 -> 106)",
+                    "after_reset_order=after-reset order (bundle count: 137 -> 138)",
+                    "query_two=query-#2 (bundle count: 115 -> 116)",
+                ],
+                "next_action": "make an explicit accept/reject contract decision on whether default order, replay order, after-reset order, and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), after_reset_order=after-reset order (bundle count: 137 -> 138), and query_two=query-#2 (bundle count: 115 -> 116)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(
+            decision["summary"],
+            "the family already has a freeze-ready narrower target candidate, but default order, replay order, after-reset order, and query-#2 bundle-count-only contract review still blocks freezing it and sibling branch fanout still blocks runtime retarget",
+        )
+        self.assertEqual(
+            decision["next_action"],
+            "make an explicit accept/reject contract decision on whether default order, replay order, after-reset order, and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), after_reset_order=after-reset order (bundle count: 137 -> 138), and query_two=query-#2 (bundle count: 115 -> 116)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_accepted_default_and_replay_bundle_count_contract(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -13713,6 +13750,47 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
         )
         self.assertIn("carried bundle counts changed", freeze_gate["summary"])
+
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_prompts_explicit_broader_multi_bucket_bundle_count_contract_decision(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "after_reset_order=beta.md, epsilon.md, zeta.md | default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | replay_order=beta.md, epsilon.md, zeta.md",
+            },
+            {
+                "status": "contract_changed",
+                "status_reason": "bucket_contract_drift",
+                "next_action": "make an explicit accept/reject contract decision on whether default order, replay order, after-reset order, and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), after_reset_order=after-reset order (bundle count: 137 -> 138), and query_two=query-#2 (bundle count: 115 -> 116)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+                "changed_bucket_keys": ["default_order", "replay_order", "after_reset_order", "query_two"],
+                "changed_bucket_count": 4,
+                "metadata_only_changed_bucket_keys": ["default_order", "replay_order", "after_reset_order", "query_two"],
+                "metadata_only_changed_bucket_count": 4,
+                "representative_state_changed_bucket_keys": [],
+                "representative_state_changed_bucket_count": 0,
+                "changed_field_counts": {"bundle_count": 4},
+                "changed_field_profile": "bundle_count_only",
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 149 -> 152)",
+                    "replay_order=replay order (bundle count: 104 -> 106)",
+                    "after_reset_order=after-reset order (bundle count: 137 -> 138)",
+                    "query_two=query-#2 (bundle count: 115 -> 116)",
+                ],
+                "contract_change_signal": "metadata_only",
+                "change_classification_source": "details",
+                "change_classification_detail_complete": True,
+            },
+        )
+
+        self.assertEqual(freeze_gate["status"], "blocked_on_contract_change")
+        self.assertEqual(
+            freeze_gate["summary"],
+            "freeze-ready is not enough by itself because default order, replay order, after-reset order, and query-#2 bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
+        self.assertEqual(
+            freeze_gate["next_action"],
+            "make an explicit accept/reject contract decision on whether default order, replay order, after-reset order, and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), after_reset_order=after-reset order (bundle count: 137 -> 138), and query_two=query-#2 (bundle count: 115 -> 116)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_prompts_explicit_query_two_bundle_count_contract_decision(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
@@ -14427,9 +14505,103 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             continuity["focus_change_review_summary"],
             "field-profile=bundle_count_only | field-counts=bundle count=2 | focus-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73)",
         )
-        self.assertIn("exact carried bundle counts drifted", continuity["summary"])
-        self.assertIn("focused change review summary", continuity["next_action"])
-        self.assertIn(continuity["focus_change_review_summary"], continuity["next_action"])
+        self.assertEqual(
+            continuity["summary"],
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order and query-#2 bundle count metadata",
+        )
+        self.assertEqual(
+            continuity["next_action"],
+            "make an explicit accept/reject contract decision on whether default order and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_prompts_explicit_broader_multi_bucket_bundle_count_contract_decision(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "after_reset_order=beta.md, epsilon.md, zeta.md | default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | replay_order=beta.md, epsilon.md, zeta.md",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "after_reset_order",
+                        "bucket_label": "after-reset order",
+                        "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 138,
+                    },
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 152,
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "state_label": "aligned importance branch",
+                        "candidate_status": "dominant",
+                        "bundle_count": 116,
+                    },
+                    {
+                        "bucket_key": "replay_order",
+                        "bucket_label": "replay order",
+                        "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 106,
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "after_reset_order=beta.md, epsilon.md, zeta.md | default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch | replay_order=beta.md, epsilon.md, zeta.md",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 137,
+                        },
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 149,
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "state_label": "aligned importance branch",
+                            "candidate_status": "dominant",
+                            "bundle_count": 115,
+                        },
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 104,
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            continuity["changed_bucket_keys"],
+            ["after_reset_order", "default_order", "query_two", "replay_order"],
+        )
+        self.assertEqual(
+            continuity["summary"],
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, after-reset order, and query-#2 bundle count metadata",
+        )
+        self.assertEqual(
+            continuity["next_action"],
+            "make an explicit accept/reject contract decision on whether default order, replay order, after-reset order, and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), after_reset_order=after-reset order (bundle count: 137 -> 138), and query_two=query-#2 (bundle count: 115 -> 116)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_focus_summary_keeps_out_of_focus_exact_lines(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
