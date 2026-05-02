@@ -14239,6 +14239,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "removed_anchor_bucket_labels": [],
         "anchor_bundle_changed": False,
         "anchor_bucket_set_changed": False,
+        "anchor_seam_overlap_status": "",
+        "anchor_seam_overlap_summary": "",
         "anchor_seam_transition_summary": "",
     }
 
@@ -14298,6 +14300,50 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     anchor_bundle_changed = previous_anchor_bundle_label != current_anchor_bundle_label
     anchor_bucket_set_changed = previous_anchor_bucket_keys != current_anchor_bucket_keys
 
+    anchor_seam_overlap_status = ""
+    anchor_seam_overlap_summary = ""
+    if previous_anchor_bucket_keys == current_anchor_bucket_keys:
+        if current_anchor_bucket_keys:
+            anchor_seam_overlap_status = "same_seams"
+            anchor_seam_overlap_summary = (
+                "the latest local anchor kept the same reopened seam set across comparable family reports"
+            )
+        else:
+            anchor_seam_overlap_status = "no_anchor_seams"
+            anchor_seam_overlap_summary = (
+                "neither comparable family report carried reopened seams on the latest local anchor"
+            )
+    elif not previous_anchor_bucket_keys:
+        anchor_seam_overlap_status = "new_seams_only"
+        anchor_seam_overlap_summary = (
+            "the previous family report carried no reopened seams on the latest local anchor, but the current report does"
+        )
+    elif not current_anchor_bucket_keys:
+        anchor_seam_overlap_status = "prior_seams_cleared"
+        anchor_seam_overlap_summary = (
+            "the previous family report carried reopened seams on the latest local anchor, but the current report no longer does"
+        )
+    elif shared_anchor_bucket_labels and added_anchor_bucket_labels and removed_anchor_bucket_labels:
+        anchor_seam_overlap_status = "partial_overlap"
+        anchor_seam_overlap_summary = (
+            "the latest local anchor kept some reopened seams, dropped others, and reopened new ones"
+        )
+    elif shared_anchor_bucket_labels and added_anchor_bucket_labels:
+        anchor_seam_overlap_status = "expanded_from_shared_subset"
+        anchor_seam_overlap_summary = (
+            "the latest local anchor kept a shared subset of reopened seams and also reopened new ones"
+        )
+    elif shared_anchor_bucket_labels and removed_anchor_bucket_labels:
+        anchor_seam_overlap_status = "narrowed_to_shared_subset"
+        anchor_seam_overlap_summary = (
+            "the latest local anchor kept only a shared subset of the previously reopened seams"
+        )
+    else:
+        anchor_seam_overlap_status = "disjoint"
+        anchor_seam_overlap_summary = (
+            "the latest local anchor now reopens a completely different seam set than the previous family report"
+        )
+
     anchor_seam_transition_summary_parts: list[str] = []
     if shared_anchor_bucket_labels:
         if added_anchor_bucket_labels or removed_anchor_bucket_labels:
@@ -14336,6 +14382,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             "removed_anchor_bucket_labels": removed_anchor_bucket_labels,
             "anchor_bundle_changed": anchor_bundle_changed,
             "anchor_bucket_set_changed": anchor_bucket_set_changed,
+            "anchor_seam_overlap_status": anchor_seam_overlap_status,
+            "anchor_seam_overlap_summary": anchor_seam_overlap_summary,
             "anchor_seam_transition_summary": anchor_seam_transition_summary,
         }
     )
@@ -21840,6 +21888,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor bundle transition: "
                 f"previous={latest_local_anchor_transition_previous_bundle or '<none>'}, "
                 f"current={latest_local_anchor_transition_current_bundle or '<none>'}"
+            )
+        latest_local_anchor_transition_seam_overlap_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "anchor_seam_overlap_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_seam_overlap_status:
+            lines.append(
+                "- latest local anchor seam overlap status: "
+                f"{latest_local_anchor_transition_seam_overlap_status}"
+            )
+        latest_local_anchor_transition_seam_overlap_summary = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "anchor_seam_overlap_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_seam_overlap_summary:
+            lines.append(
+                "- latest local anchor seam overlap summary: "
+                f"{latest_local_anchor_transition_seam_overlap_summary}"
             )
         latest_local_anchor_transition_shared_labels = (
             latest_local_anchor_freeze_vs_runtime_transition.get(

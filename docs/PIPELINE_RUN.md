@@ -21,7 +21,7 @@
 ## Current state
 
 - Latest authoritative family refresh: **2026-05-02 08:26 UTC**.
-- Latest builder follow-through: **2026-05-02 09:15 UTC**.
+- Latest builder follow-through: **2026-05-02 09:45 UTC**.
 - Active family reference: `/tmp/sq-family-20260502T0826Z.json`.
 - Active local red anchor: `1777709923743611118-95512`.
 - Family posture is still **mixed-case** with `runtime_retarget_gate.status=blocked_by_branch_fanout` and `stable_surface_count=0`.
@@ -30,8 +30,8 @@
   - runtime-only seams on the local anchor: `default_order`, `replay_order`, `after_reset_order`
   - carried drift in the family remainder: `query_two`
   - family-only runtime drift in the remainder: `later_query_drift`
-- New compare-layer capability: `latest_local_anchor_freeze_vs_runtime_transition` now compares the latest local anchor relation against the prior family report and also spells out shared-vs-new reopened seams when that relation flips, so the next sibling/family refresh can say directly whether this runtime-only-only anchor persisted, shifted anchors, or changed seam composition.
-- Supplemental same-evidence rebuild on current code: `/tmp/sq-family-20260502T0915Z.json` confirms that the 08:26 anchor kept shared seam `after_reset_order` while newly reopening `default_order` plus `replay_order` when the relation flipped away from `carried_drift_only`.
+- New compare-layer capability: `latest_local_anchor_freeze_vs_runtime_transition` now also classifies seam-overlap shape directly (`same_seams`, `expanded_from_shared_subset`, `narrowed_to_shared_subset`, `partial_overlap`, `disjoint`) in addition to the existing shared/new/removed seam detail, so the next sibling/family refresh can say directly whether this runtime-only-only anchor persisted unchanged, expanded from a shared subset, narrowed, or turned into a fully different seam handoff.
+- Supplemental same-evidence rebuild on current code: `/tmp/sq-family-20260502T0945Z.json` confirms that the 08:26 relation flip classifies as `expanded_from_shared_subset`, meaning the active anchor kept shared seam `after_reset_order` while newly reopening `default_order` plus `replay_order`.
 - No freeze or runtime move is justified yet.
 
 ## Verified gates
@@ -39,7 +39,7 @@
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
-- Current result: **green**, with the focused compare suite at **318 tests** and the targeted Rust guard passing.
+- Current result: **green**, with the focused compare suite at **319 tests** and the targeted Rust guard passing.
 
 ## Operating rules
 
@@ -58,7 +58,7 @@
 
 - Keep the canonical required-command-capture-compatible lane frozen.
 - Keep passing the prior family report through `--prior-family-report-json` on the next comparable sibling/family refresh.
-- Use `latest_local_anchor_freeze_vs_runtime_transition` first on that next refresh to decide whether the same runtime-only-only anchor shape actually persisted, shifted to a newer anchor with the same seams, or changed seam sets again — including whether any relation flip still preserved a shared subset like `after_reset_order` versus reopening genuinely new seams.
+- Use `latest_local_anchor_freeze_vs_runtime_transition` first on that next refresh to decide whether the same runtime-only-only anchor shape actually persisted, shifted to a newer anchor with the same seams, or changed seam sets again — now checking `anchor_seam_overlap_status` directly in addition to the shared/new/removed seam lines.
 - Do not narrow the contract, freeze, or retarget runtime until that next comparable refresh either proves a persistent seam or flips again strongly enough to justify an explicit compatibility-contract decision.
 
 ## Why the lane is still blocked

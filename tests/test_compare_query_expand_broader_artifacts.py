@@ -13183,6 +13183,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(transition["anchor_bundle_changed"])
         self.assertFalse(transition["anchor_bucket_set_changed"])
         self.assertEqual(
+            transition["anchor_seam_overlap_status"],
+            "same_seams",
+        )
+        self.assertEqual(
+            transition["anchor_seam_overlap_summary"],
+            "the latest local anchor kept the same reopened seam set across comparable family reports",
+        )
+        self.assertEqual(
             transition["anchor_seam_transition_summary"],
             "same seams stayed reopened: default order and replay order",
         )
@@ -13222,12 +13230,56 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(transition["removed_anchor_bucket_keys"], [])
         self.assertEqual(
+            transition["anchor_seam_overlap_status"],
+            "expanded_from_shared_subset",
+        )
+        self.assertEqual(
+            transition["anchor_seam_overlap_summary"],
+            "the latest local anchor kept a shared subset of reopened seams and also reopened new ones",
+        )
+        self.assertEqual(
             transition["anchor_seam_transition_summary"],
             "shared seams still reopened: after-reset order; newly reopened seams: default order and replay order",
         )
         self.assertEqual(
             transition["summary"],
             "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read carried_drift_only: default order, replay order, and after-reset order (shared seams still reopened: after-reset order; newly reopened seams: default order and replay order)",
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_disjoint_seam_handoff(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["replay_order"],
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": ["default_order"],
+                }
+            },
+        )
+
+        self.assertEqual(
+            transition["status"],
+            "runtime_only_persists_new_anchor_changed_seams",
+        )
+        self.assertEqual(
+            transition["anchor_seam_overlap_status"],
+            "disjoint",
+        )
+        self.assertEqual(
+            transition["anchor_seam_overlap_summary"],
+            "the latest local anchor now reopens a completely different seam set than the previous family report",
+        )
+        self.assertEqual(transition["shared_anchor_bucket_keys"], [])
+        self.assertEqual(transition["added_anchor_bucket_keys"], ["replay_order"])
+        self.assertEqual(transition["removed_anchor_bucket_keys"], ["default_order"])
+        self.assertEqual(
+            transition["anchor_seam_transition_summary"],
+            "newly reopened seams: replay order; seams no longer reopened: default order",
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
@@ -15179,6 +15231,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_relation_status": "runtime_only_only",
                     "previous_anchor_bundle_label": "split-red-prior",
                     "current_anchor_bundle_label": "split-red-current",
+                    "anchor_seam_overlap_status": "same_seams",
+                    "anchor_seam_overlap_summary": "the latest local anchor kept the same reopened seam set across comparable family reports",
                     "shared_anchor_bucket_labels": ["default order", "replay order"],
                     "added_anchor_bucket_labels": [],
                     "removed_anchor_bucket_labels": [],
@@ -15197,6 +15251,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor bundle transition: previous=split-red-prior, current=split-red-current",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor seam overlap status: same_seams",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor seam overlap summary: the latest local anchor kept the same reopened seam set across comparable family reports",
             rendered,
         )
         self.assertIn(
