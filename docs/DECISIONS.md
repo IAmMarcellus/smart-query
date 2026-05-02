@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-02 — Keep explicit bundle-count contract decisions scoped to real carry groups, not continuity focus expansion
+- The broader `expand:` bundle-count accept/reject decision belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When metadata-only continuity drift narrows to either lone `query_two` or the exact carried `default_order` + `replay_order` pair, `compatibility_target_contract_continuity`, `compatibility_target_freeze_gate`, and `freeze_vs_runtime_decision` should all phrase the next move as one explicit accept/reject contract decision.
+- Do **not** widen `COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS` just to make that wording possible; `replay_order` stays outside the general continuity-focus summary unless the actual carried contract-decision grouping itself is under review.
+
 ## 2026-04-28 — Let later-query drift join the narrowing contract only after query-#2 settles
 - Later-query drift narrowing belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - The harness may carry a later-query-drift representative inside the partial/freeze-ready compatibility target only when one query-`#2` branch is already stable or uniquely dominant for the checked family.

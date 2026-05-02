@@ -20,27 +20,26 @@
 
 ## Current state
 
-- Latest authoritative family refresh: **2026-05-02 10:15 UTC**.
-- Latest builder follow-through: **2026-05-02 13:22 UTC**.
-- Active family reference: `/tmp/sq-family-20260502T1015Z.json`.
-- Active local red anchor: `1777716903196626104-283103`.
+- Latest authoritative family refresh: **2026-05-02 14:11 UTC**.
+- Latest builder follow-through: **2026-05-02 14:37 UTC**.
+- Active family reference: `/tmp/sq-family-20260502T1411Z.json`.
+- Active local red anchor: `1777731237227394814-665513`.
 - Family posture is still **mixed-case** with `runtime_retarget_gate.status=blocked_by_branch_fanout` and `stable_surface_count=0`.
 - The active local anchor still reads `latest_local_anchor_freeze_vs_runtime_relation=runtime_only_only`, while the broader family remains non-closing.
 - Current split:
-  - runtime-only seams on the local anchor: `default_order`, `replay_order`, `after_reset_order`
-  - carried drift in the family remainder: `query_two`
-  - family-only runtime drift in the remainder: `later_query_drift`
-- Current compare-layer capability: when the remaining carry narrows to lone `query_two` bundle-count metadata against a prior family report, `compatibility_target_contract_continuity`, `compatibility_target_freeze_gate`, and `freeze_vs_runtime_decision` now all phrase the next move as one explicit accept/reject contract decision instead of a generic review note.
-- Supplemental same-evidence rebuilds on current code: `/tmp/sq-family-20260502T1322-vs0945.json` now keeps the 09:45 carry on `query_two=query-#2 (bundle count: 114 -> 115)` but renders the shared contract-decision next action explicitly, while `/tmp/sq-family-20260502T1322-vs1015.json` still carries the same family forward exactly with `ready_to_freeze` / `freeze_narrower_target_runtime_blocked` unchanged.
+  - runtime-only seams on the local anchor: `after_reset_order`
+  - carried drift in the family remainder: `default_order`, `replay_order`
+  - family-only runtime drift in the remainder: `query_two`, `later_query_drift`
+- Current compare-layer capability: when the remaining carry is either lone `query_two` bundle-count metadata or the exact `default_order` + `replay_order` bundle-count-only pair against a prior family report, `compatibility_target_contract_continuity`, `compatibility_target_freeze_gate`, and `freeze_vs_runtime_decision` now all phrase the next move as one explicit accept/reject contract decision instead of a generic review note, without widening continuity focus onto `replay_order` generally.
+- Supplemental same-evidence rebuilds on current code: `/tmp/sq-family-20260502T1437Z-vs1015.json` keeps the 14:11 selected family on the same mixed-case / `freeze_candidate_runtime_blocked` posture but now renders the shared contract-decision next action explicitly for `default_order=default order (bundle count: 148 -> 149)` plus `replay_order=replay order (bundle count: 103 -> 104)` against `/tmp/sq-family-20260502T1015Z.json`.
 - No freeze or runtime move is justified yet.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'compatibility_target_contract_continuity or carries_context_metadata_review_inputs or focus_bundle_count_drift_lines or freeze_vs_runtime_decision_carries_runtime_and_freeze_review_inputs or runtime_only_persists_new_anchor_same_seams or latest_local_anchor_freeze_vs_runtime_transition'`
-- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260502T1322-vs0945.json --prior-family-report-json /tmp/sq-family-20260502T0945Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
-- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260502T1322-vs1015.json --prior-family-report-json /tmp/sq-family-20260502T1015Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
-- Current result: **green**, with the focused compare slice at **19 tests** and the same-family rereads producing the expected `contract_changed`-vs-`carried_forward_exactly` split.
+- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260502T1437Z-vs1015.json --prior-family-report-json /tmp/sq-family-20260502T1015Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
+- Current result: **green**, with the focused compare slice at **20 tests** and the same-family reread producing the expected explicit `default_order` + `replay_order` contract-decision wording against the unchanged selected family.
 
 ## Operating rules
 
@@ -59,18 +58,24 @@
 
 - Keep the canonical required-command-capture-compatible lane frozen.
 - Keep passing the prior family report through `--prior-family-report-json` on the next comparable sibling/family refresh.
-- Use the now-explicit accept/reject contract wording on the next implementation-capable pass to decide whether `query_two` bundle-count-only drift belongs inside the narrowed compatibility target.
+- Use the now-generalized accept/reject contract wording on the next implementation-capable pass to decide whether carried `default_order` + `replay_order` bundle-count-only drift belongs inside the narrowed compatibility target.
 - Do not add another compare-harness field or retarget runtime unless new evidence changes the family read.
 
 ## Why the lane is still blocked
 
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
-- the active local runtime-only-only read has not yet survived one more comparable sibling/family refresh
-- comparable siblings are still capable of moving the same seam between anchor-local runtime-only and family-carried interpretations
+- the active local row still reopens `after_reset_order` even though default and replay now close locally
+- comparable siblings are still capable of moving carried metadata-only drift between `query_two` and the default/replay order pair across family refreshes
 - no seam has yet stayed cleanly persistent across comparable siblings long enough to justify a runtime retarget
 
 ## Latest evidence snapshot
+
+### 2026-05-02 14:37 UTC — explicit contract-decision wording generalized to the active default/replay carry
+- Re-ran the focused compare-harness contract slice; `py_compile` passed and the targeted pytest selection passed at `20` tests.
+- Re-read the same required-command-capture-compatible family on current code as `/tmp/sq-family-20260502T1437Z-vs1015.json` against `/tmp/sq-family-20260502T1015Z.json`.
+- Against that prior family, current code still keeps the selected family mixed-case / `blocked_by_branch_fanout` and the newest local anchor runtime-only on `after_reset_order` only, but the continuity / freeze-gate / freeze-vs-runtime summaries now all carry the same explicit accept/reject contract decision for `default_order.bundle_count: 148 -> 149` plus `replay_order.bundle_count: 103 -> 104`.
+- This means the compare layer is no longer the blocker on the active carry shape either: the next real move is the product-level contract decision on default/replay metadata carry, not another reporting refinement.
 
 ### 2026-05-02 13:22 UTC — explicit contract-decision wording landed, runtime still fixed
 - Re-ran the focused compare-harness contract slice; `py_compile` passed and the targeted pytest selection passed at `19` tests.
