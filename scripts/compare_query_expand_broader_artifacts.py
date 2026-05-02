@@ -12097,11 +12097,29 @@ def summarize_latest_local_smart_query_red_anchor(
 
         return {}
 
+    def local_lineage_shape_summary(local_report: dict[str, Any] | None) -> dict[str, Any]:
+        if not isinstance(local_report, dict):
+            return {}
+
+        summary: dict[str, Any] = {}
+        local_shape_summary = str(local_report.get("local_shape_summary") or "").strip()
+        if local_shape_summary:
+            summary["local_shape_summary"] = local_shape_summary
+        qmd_internal_shape_summary = str(
+            local_report.get("qmd_internal_shape_summary")
+            or local_report.get("local_qmd_internal_shape_summary")
+            or ""
+        ).strip()
+        if qmd_internal_shape_summary:
+            summary["qmd_internal_shape_summary"] = qmd_internal_shape_summary
+        return summary
+
     def augment_lineage_example_with_query_family(example: dict[str, Any], local_report: dict[str, Any] | None) -> dict[str, Any]:
         lineage_query_family_summary = {}
         if local_report:
             lineage_query_family_summary = local_report.get("_lineage_query_family_summary") or {}
         example.update(lineage_query_family_summary or local_query_family_summary(local_report))
+        example.update(local_lineage_shape_summary(local_report))
         query_two_maintained_family_state = local_query_two_maintained_family_state(
             local_report
         )
@@ -12464,28 +12482,30 @@ def summarize_latest_local_smart_query_red_anchor(
         signature_qmd_order_summary, signature_smart_query_order_summary = (
             render_local_order_summaries(signature_report)
         )
-        green_signature_example = {
-            "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
-            "signature_key": signature_key,
-            "qmd_internal_bucket_keys": [
-                str(bucket_key)
-                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ],
-            "qmd_internal_bucket_labels": [
-                compatibility_target_bucket_label(bucket_key)
-                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ],
-            "qmd_internal_review_lines": [
-                str(line)
-                for line in (signature_report.get("qmd_internal_review_lines") or [])
-                if str(line).strip()
-            ],
-            "qmd_order_summary": signature_qmd_order_summary,
-            "smart_query_order_summary": signature_smart_query_order_summary,
-            **local_query_family_summary(signature_report),
-        }
+        green_signature_example = augment_lineage_example_with_query_family(
+            {
+                "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
+                "signature_key": signature_key,
+                "qmd_internal_bucket_keys": [
+                    str(bucket_key)
+                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ],
+                "qmd_internal_bucket_labels": [
+                    compatibility_target_bucket_label(bucket_key)
+                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ],
+                "qmd_internal_review_lines": [
+                    str(line)
+                    for line in (signature_report.get("qmd_internal_review_lines") or [])
+                    if str(line).strip()
+                ],
+                "qmd_order_summary": signature_qmd_order_summary,
+                "smart_query_order_summary": signature_smart_query_order_summary,
+            },
+            signature_report,
+        )
         related_bundle_labels = [
             str(report.get("bundle_label") or "<none>")
             for report in sorted_signature_reports[1:]
@@ -12533,31 +12553,33 @@ def summarize_latest_local_smart_query_red_anchor(
         signature_qmd_order_summary, signature_smart_query_order_summary = (
             render_local_order_summaries(signature_report)
         )
-        red_signature_example = {
-            "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
-            "bucket_keys": signature_bucket_keys,
-            "bucket_labels": signature_bucket_labels,
-            "signature_key": signature_key,
-            "summary": render_surface_list(signature_bucket_labels),
-            "qmd_internal_bucket_keys": [
-                str(bucket_key)
-                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ],
-            "qmd_internal_bucket_labels": [
-                compatibility_target_bucket_label(bucket_key)
-                for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ],
-            "qmd_internal_review_lines": [
-                str(line)
-                for line in (signature_report.get("qmd_internal_review_lines") or [])
-                if str(line).strip()
-            ],
-            "qmd_order_summary": signature_qmd_order_summary,
-            "smart_query_order_summary": signature_smart_query_order_summary,
-            **local_query_family_summary(signature_report),
-        }
+        red_signature_example = augment_lineage_example_with_query_family(
+            {
+                "bundle_label": str(signature_report.get("bundle_label") or "<none>"),
+                "bucket_keys": signature_bucket_keys,
+                "bucket_labels": signature_bucket_labels,
+                "signature_key": signature_key,
+                "summary": render_surface_list(signature_bucket_labels),
+                "qmd_internal_bucket_keys": [
+                    str(bucket_key)
+                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ],
+                "qmd_internal_bucket_labels": [
+                    compatibility_target_bucket_label(bucket_key)
+                    for bucket_key in (signature_report.get("qmd_internal_bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ],
+                "qmd_internal_review_lines": [
+                    str(line)
+                    for line in (signature_report.get("qmd_internal_review_lines") or [])
+                    if str(line).strip()
+                ],
+                "qmd_order_summary": signature_qmd_order_summary,
+                "smart_query_order_summary": signature_smart_query_order_summary,
+            },
+            signature_report,
+        )
         related_bundle_labels = [
             str(report.get("bundle_label") or "<none>")
             for report in sorted_signature_reports[1:]
@@ -13052,6 +13074,17 @@ def summarize_latest_local_smart_query_red_anchor(
                 **{
                     key: value
                     for key, value in {
+                        "local_shape_summary": str(example.get("local_shape_summary") or "").strip() or None,
+                        "qmd_internal_shape_summary": str(
+                            example.get("qmd_internal_shape_summary") or ""
+                        ).strip()
+                        or None,
+                    }.items()
+                    if value not in (None, "")
+                },
+                **{
+                    key: value
+                    for key, value in {
                         "query_count": example.get("query_count"),
                         "query_document_source": str(example.get("query_document_source") or "").strip() or None,
                         "query_document_signature": [
@@ -13138,6 +13171,17 @@ def summarize_latest_local_smart_query_red_anchor(
                 "smart_query_order_summary": str(
                     example.get("smart_query_order_summary") or ""
                 ).strip(),
+                **{
+                    key: value
+                    for key, value in {
+                        "local_shape_summary": str(example.get("local_shape_summary") or "").strip() or None,
+                        "qmd_internal_shape_summary": str(
+                            example.get("qmd_internal_shape_summary") or ""
+                        ).strip()
+                        or None,
+                    }.items()
+                    if value not in (None, "")
+                },
                 **{
                     key: value
                     for key, value in {
@@ -18448,15 +18492,21 @@ def summarize_query_family_transition(
 
     changed_fields: list[str] = []
     changed_field_transitions: list[str] = []
-    for key, label in (
-        ("query_count", "query-count"),
-        ("query_document_source", "replay-source"),
-        ("query_document_signature", "request-signature"),
-        ("revealed_typed_query_signature", "revealed-signature"),
-        ("typed_plan_signature", "typed-plan-signature"),
-        ("reset_query_document_signature", "reset-request-signature"),
-        ("reset_revealed_typed_query_signature", "reset-revealed-signature"),
-        ("reset_typed_plan_signature", "reset-typed-plan-signature"),
+    request_side_changed_fields: list[str] = []
+    request_side_changed_field_transitions: list[str] = []
+    reset_side_changed_fields: list[str] = []
+    reset_side_changed_field_transitions: list[str] = []
+    change_scope = "same_query_family"
+
+    for key, label, scope in (
+        ("query_count", "query-count", "request"),
+        ("query_document_source", "replay-source", "request"),
+        ("query_document_signature", "request-signature", "request"),
+        ("revealed_typed_query_signature", "revealed-signature", "request"),
+        ("typed_plan_signature", "typed-plan-signature", "request"),
+        ("reset_query_document_signature", "reset-request-signature", "reset"),
+        ("reset_revealed_typed_query_signature", "reset-revealed-signature", "reset"),
+        ("reset_typed_plan_signature", "reset-typed-plan-signature", "reset"),
     ):
         current_value = normalized_value(current.get(key))
         previous_value = normalized_value(previous.get(key))
@@ -18464,24 +18514,61 @@ def summarize_query_family_transition(
             continue
         changed_fields.append(label)
         if current_value is None:
-            changed_field_transitions.append(f"{label} cleared")
+            transition = f"{label} cleared"
         elif previous_value is None:
-            changed_field_transitions.append(f"{label} introduced")
+            transition = f"{label} introduced"
         elif isinstance(current_value, int) and isinstance(previous_value, int):
-            changed_field_transitions.append(
-                f"{label} {previous_value} -> {current_value}"
-            )
+            transition = f"{label} {previous_value} -> {current_value}"
         elif isinstance(current_value, str) and isinstance(previous_value, str):
-            changed_field_transitions.append(
-                f"{label} {previous_value} -> {current_value}"
-            )
+            transition = f"{label} {previous_value} -> {current_value}"
         else:
-            changed_field_transitions.append(f"{label} changed")
+            transition = f"{label} changed"
+        changed_field_transitions.append(transition)
+        if scope == "request":
+            request_side_changed_fields.append(label)
+            request_side_changed_field_transitions.append(transition)
+        else:
+            reset_side_changed_fields.append(label)
+            reset_side_changed_field_transitions.append(transition)
+
+    if changed_fields:
+        if request_side_changed_fields and reset_side_changed_fields:
+            change_scope = "mixed"
+        elif request_side_changed_fields:
+            change_scope = "request_only"
+        elif reset_side_changed_fields:
+            change_scope = "reset_only"
+        else:
+            change_scope = "changed"
+
+    request_side_summary = (
+        "; ".join(request_side_changed_field_transitions)
+        if request_side_changed_field_transitions
+        else "same request-side query family"
+    )
+    reset_side_summary = (
+        "; ".join(reset_side_changed_field_transitions)
+        if reset_side_changed_field_transitions
+        else "same reset-side query family"
+    )
 
     return {
         "status": "changed" if changed_fields else "same_query_family",
+        "change_scope": change_scope,
         "changed_fields": changed_fields,
         "changed_field_transitions": changed_field_transitions,
+        "request_side_changed_fields": request_side_changed_fields,
+        "request_side_changed_field_transitions": request_side_changed_field_transitions,
+        "request_side_status": (
+            "changed" if request_side_changed_fields else "same_request_side_query_family"
+        ),
+        "request_side_summary": request_side_summary,
+        "reset_side_changed_fields": reset_side_changed_fields,
+        "reset_side_changed_field_transitions": reset_side_changed_field_transitions,
+        "reset_side_status": (
+            "changed" if reset_side_changed_fields else "same_reset_side_query_family"
+        ),
+        "reset_side_summary": reset_side_summary,
         "summary": "; ".join(changed_field_transitions) if changed_field_transitions else "same query family",
     }
 
@@ -18891,6 +18978,16 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                         "maintained-query-#2 "
                         f"{query_two_maintained_family_state}"
                     )
+                local_shape_summary = str(example.get("local_shape_summary") or "").strip()
+                if local_shape_summary:
+                    detail_parts.append(f"local-shape {local_shape_summary}")
+                qmd_internal_shape_summary = str(
+                    example.get("qmd_internal_shape_summary") or ""
+                ).strip()
+                if qmd_internal_shape_summary:
+                    detail_parts.append(
+                        f"qmd-only-shape {qmd_internal_shape_summary}"
+                    )
                 if bucket_labels:
                     detail_parts.append(
                         f"seams {render_surface_list(bucket_labels)}"
@@ -19010,19 +19107,41 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- previous red-anchor qmd-only shape: "
                 f"{previous_locally_red_anchor_qmd_internal_shape_summary}"
             )
+        previous_red_anchor_query_family_transition_data = (
+            latest_local_smart_query_red_anchor.get(
+                "current_vs_previous_red_anchor_query_family_transition"
+            )
+            or {}
+        )
         previous_red_anchor_query_family_transition = str(
-            (
-                latest_local_smart_query_red_anchor.get(
-                    "current_vs_previous_red_anchor_query_family_transition"
-                )
-                or {}
-            ).get("summary")
-            or ""
+            previous_red_anchor_query_family_transition_data.get("summary") or ""
         ).strip()
         if previous_red_anchor_query_family_transition:
             lines.append(
                 "- current-vs-previous red query-family transition: "
                 f"{previous_red_anchor_query_family_transition}"
+            )
+        previous_red_anchor_request_side_query_family_transition = str(
+            previous_red_anchor_query_family_transition_data.get("request_side_summary")
+            or ""
+        ).strip()
+        if previous_red_anchor_request_side_query_family_transition and previous_red_anchor_query_family_transition_data.get(
+            "request_side_status"
+        ) == "changed":
+            lines.append(
+                "- current-vs-previous red request-side query-family transition: "
+                f"{previous_red_anchor_request_side_query_family_transition}"
+            )
+        previous_red_anchor_reset_side_query_family_transition = str(
+            previous_red_anchor_query_family_transition_data.get("reset_side_summary")
+            or ""
+        ).strip()
+        if previous_red_anchor_reset_side_query_family_transition and previous_red_anchor_query_family_transition_data.get(
+            "reset_side_status"
+        ) == "changed":
+            lines.append(
+                "- current-vs-previous red reset-side query-family transition: "
+                f"{previous_red_anchor_reset_side_query_family_transition}"
             )
         previous_red_anchor_query_two_maintained_family_transition = str(
             (
@@ -19141,19 +19260,45 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- previous green-sibling qmd-only shape: "
                 f"{previous_locally_green_sibling_qmd_internal_shape_summary}"
             )
+        previous_green_sibling_query_family_transition_data = (
+            latest_local_smart_query_red_anchor.get(
+                "current_vs_previous_green_sibling_query_family_transition"
+            )
+            or {}
+        )
         previous_green_sibling_query_family_transition = str(
-            (
-                latest_local_smart_query_red_anchor.get(
-                    "current_vs_previous_green_sibling_query_family_transition"
-                )
-                or {}
-            ).get("summary")
-            or ""
+            previous_green_sibling_query_family_transition_data.get("summary") or ""
         ).strip()
         if previous_green_sibling_query_family_transition:
             lines.append(
                 "- current-vs-previous green query-family transition: "
                 f"{previous_green_sibling_query_family_transition}"
+            )
+        previous_green_sibling_request_side_query_family_transition = str(
+            previous_green_sibling_query_family_transition_data.get(
+                "request_side_summary"
+            )
+            or ""
+        ).strip()
+        if previous_green_sibling_request_side_query_family_transition and previous_green_sibling_query_family_transition_data.get(
+            "request_side_status"
+        ) == "changed":
+            lines.append(
+                "- current-vs-previous green request-side query-family transition: "
+                f"{previous_green_sibling_request_side_query_family_transition}"
+            )
+        previous_green_sibling_reset_side_query_family_transition = str(
+            previous_green_sibling_query_family_transition_data.get(
+                "reset_side_summary"
+            )
+            or ""
+        ).strip()
+        if previous_green_sibling_reset_side_query_family_transition and previous_green_sibling_query_family_transition_data.get(
+            "reset_side_status"
+        ) == "changed":
+            lines.append(
+                "- current-vs-previous green reset-side query-family transition: "
+                f"{previous_green_sibling_reset_side_query_family_transition}"
             )
         previous_green_sibling_query_two_maintained_family_transition = str(
             (

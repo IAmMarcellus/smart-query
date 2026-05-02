@@ -9239,7 +9239,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-red-after-reset-recent: previous local red anchor | also seen on split-red-after-reset-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-after-reset-recent: previous local red anchor | also seen on split-red-after-reset-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay matches qmd replay; after-reset diverges from smart-query default (#1: zeta.md != epsilon.md) | qmd-only-shape qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset diverges from qmd default (#1: zeta.md != epsilon.md) | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -9504,7 +9504,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-green-qmd-replay-recent: previous locally greener sibling | also seen on split-green-qmd-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-qmd-replay-recent: previous locally greener sibling | also seen on split-green-qmd-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay matches qmd replay | qmd-only-shape qmd replay diverges from qmd default (#1: beta.md != epsilon.md) | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -9861,11 +9861,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-green-new: earlier locally greener sibling row | also seen on split-green-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-new: earlier locally greener sibling row | also seen on split-green-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay matches qmd replay | qmd-only-shape qmd replay diverges from qmd default (#1: beta.md != epsilon.md) | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
-            "  - split-red-default-replay-new: earlier local seam-signature anchor | also seen on split-red-default-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+            "  - split-red-default-replay-new: earlier local seam-signature anchor | also seen on split-red-default-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance | local-shape default diverges from smart-query (#1: zeta.md != epsilon.md); smart-query replay diverges from qmd replay (#2: epsilon.md != beta.md) | qmd-only-shape qmd replay matches qmd default | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
             rendered,
         )
 
@@ -9973,7 +9973,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-red-replay-new: current local red anchor | also seen on split-red-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-replay-new: current local red anchor | also seen on split-red-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay diverges from qmd replay (#1: epsilon.md != beta.md) | qmd-only-shape qmd replay matches qmd default | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -10038,6 +10038,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "qmd_internal_bucket_keys": [],
                     "qmd_internal_bucket_labels": [],
                     "qmd_internal_review_lines": [],
+                    "local_shape_summary": "default matches smart-query; smart-query replay diverges from qmd replay (#1: epsilon.md != beta.md)",
+                    "qmd_internal_shape_summary": "qmd replay matches qmd default",
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 },
@@ -10054,6 +10056,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         "replay_order=qmd replay vs default (#1: beta.md != epsilon.md)",
                         "after_reset_order=qmd after-reset vs default (#1: zeta.md != epsilon.md)",
                     ],
+                    "local_shape_summary": "default matches smart-query; smart-query replay matches qmd replay; after-reset diverges from smart-query default (#1: zeta.md != epsilon.md)",
+                    "qmd_internal_shape_summary": "qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset diverges from qmd default (#1: zeta.md != epsilon.md)",
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
                 },
@@ -10067,6 +10071,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "qmd_internal_bucket_keys": [],
                     "qmd_internal_bucket_labels": [],
                     "qmd_internal_review_lines": [],
+                    "local_shape_summary": "default diverges from smart-query (#1: zeta.md != epsilon.md); smart-query replay diverges from qmd replay (#2: epsilon.md != beta.md)",
+                    "qmd_internal_shape_summary": "qmd replay matches qmd default",
                     "qmd_order_summary": "default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
                 },
@@ -10080,6 +10086,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "qmd_internal_bucket_keys": [],
                     "qmd_internal_bucket_labels": [],
                     "qmd_internal_review_lines": [],
+                    "local_shape_summary": "default matches smart-query; smart-query replay matches qmd replay",
+                    "qmd_internal_shape_summary": "qmd replay matches qmd default",
                     "qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                     "smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
                 },
@@ -10137,19 +10145,19 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("- local anchor lineage review rows:", rendered)
         self.assertIn(
-            "  - split-red-replay-anchor: current local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-replay-anchor: current local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay diverges from qmd replay (#1: epsilon.md != beta.md) | qmd-only-shape qmd replay matches qmd default | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
-            "  - split-red-after-reset: previous local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-after-reset: previous local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay matches qmd replay; after-reset diverges from smart-query default (#1: zeta.md != epsilon.md) | qmd-only-shape qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset diverges from qmd default (#1: zeta.md != epsilon.md) | seams after-reset order | same-row qmd-only seams replay order and after-reset order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
         self.assertIn(
-            "  - split-red-default-replay: earlier local seam-signature anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
+            "  - split-red-default-replay: earlier local seam-signature anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+significance | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+significance | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+significance | local-shape default diverges from smart-query (#1: zeta.md != epsilon.md); smart-query replay diverges from qmd replay (#2: epsilon.md != beta.md) | qmd-only-shape qmd replay matches qmd default | seams default order and replay order | qmd default=zeta.md, epsilon.md, beta.md; replay=zeta.md, epsilon.md, beta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=zeta.md, beta.md, epsilon.md",
             rendered,
         )
         self.assertIn(
-            "  - split-green-earlier: earlier locally greener sibling row | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+            "  - split-green-earlier: earlier locally greener sibling row | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay matches qmd replay | qmd-only-shape qmd replay matches qmd default | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
             rendered,
         )
         self.assertNotIn(
@@ -10391,7 +10399,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "  - split-red-replay-anchor: current local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+data | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+data | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+data | maintained-query-#2 request=exact query-document-second-query-family-1 [run-1] :: vec:definition+retrieval+significance; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-3 [run-3] (#1: ...) :: vec: definition of retrieval and its significance | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-red-replay-anchor: current local red anchor | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+retrieval+data | revealed-signature lex:definition+retrieval -> vec:definition+retrieval+data | typed-plan-signature lex:definition+retrieval -> vec:definition+retrieval+data | maintained-query-#2 request=exact query-document-second-query-family-1 [run-1] :: vec:definition+retrieval+significance; revealed=best revealed-second-typed-query-family-2 [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-3 [run-3] (#1: ...) :: vec: definition of retrieval and its significance | local-shape default matches smart-query; smart-query replay diverges from qmd replay (#1: epsilon.md != beta.md) | qmd-only-shape qmd replay matches qmd default | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -10424,7 +10432,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "  - split-green-qmd-replay-split: previous locally greener sibling | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "  - split-green-qmd-replay-split: previous locally greener sibling | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay matches qmd replay | qmd-only-shape qmd replay diverges from qmd default (#1: beta.md != epsilon.md) | same-row qmd-only seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             rendered,
         )
 
@@ -10741,6 +10749,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             anchor_summary["current_vs_previous_red_anchor_query_family_transition"],
             {
                 "status": "changed",
+                "change_scope": "mixed",
                 "changed_fields": [
                     "query-count",
                     "request-signature",
@@ -10759,6 +10768,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "reset-revealed-signature introduced",
                     "reset-typed-plan-signature introduced",
                 ],
+                "request_side_changed_fields": [
+                    "query-count",
+                    "request-signature",
+                    "revealed-signature",
+                    "typed-plan-signature",
+                ],
+                "request_side_changed_field_transitions": [
+                    "query-count 3 -> 4",
+                    "request-signature changed",
+                    "revealed-signature changed",
+                    "typed-plan-signature changed",
+                ],
+                "request_side_status": "changed",
+                "request_side_summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+                "reset_side_changed_fields": [
+                    "reset-request-signature",
+                    "reset-revealed-signature",
+                    "reset-typed-plan-signature",
+                ],
+                "reset_side_changed_field_transitions": [
+                    "reset-request-signature introduced",
+                    "reset-revealed-signature introduced",
+                    "reset-typed-plan-signature introduced",
+                ],
+                "reset_side_status": "changed",
+                "reset_side_summary": "reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
                 "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
             },
         )
@@ -10766,6 +10801,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             anchor_summary["current_vs_previous_green_sibling_query_family_transition"],
             {
                 "status": "changed",
+                "change_scope": "mixed",
                 "changed_fields": [
                     "query-count",
                     "request-signature",
@@ -10784,6 +10820,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "reset-revealed-signature introduced",
                     "reset-typed-plan-signature introduced",
                 ],
+                "request_side_changed_fields": [
+                    "query-count",
+                    "request-signature",
+                    "revealed-signature",
+                    "typed-plan-signature",
+                ],
+                "request_side_changed_field_transitions": [
+                    "query-count 3 -> 4",
+                    "request-signature changed",
+                    "revealed-signature changed",
+                    "typed-plan-signature changed",
+                ],
+                "request_side_status": "changed",
+                "request_side_summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+                "reset_side_changed_fields": [
+                    "reset-request-signature",
+                    "reset-revealed-signature",
+                    "reset-typed-plan-signature",
+                ],
+                "reset_side_changed_field_transitions": [
+                    "reset-request-signature introduced",
+                    "reset-revealed-signature introduced",
+                    "reset-typed-plan-signature introduced",
+                ],
+                "reset_side_status": "changed",
+                "reset_side_summary": "reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
                 "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
             },
         )
@@ -10819,6 +10881,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- current-vs-previous red request-side query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red reset-side query-family transition: reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            rendered,
+        )
+        self.assertIn(
             "- previous green-sibling query family: query-count 3 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:earlier+tail | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:other | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval -> lex:earlier+tail",
             rendered,
         )
@@ -10832,6 +10902,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- current-vs-previous green query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green request-side query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green reset-side query-family transition: reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
             rendered,
         )
 
@@ -10873,8 +10951,17 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             anchor_summary["current_vs_previous_green_sibling_query_family_transition"],
             {
                 "status": "same_query_family",
+                "change_scope": "same_query_family",
                 "changed_fields": [],
                 "changed_field_transitions": [],
+                "request_side_changed_fields": [],
+                "request_side_changed_field_transitions": [],
+                "request_side_status": "same_request_side_query_family",
+                "request_side_summary": "same request-side query family",
+                "reset_side_changed_fields": [],
+                "reset_side_changed_field_transitions": [],
+                "reset_side_status": "same_reset_side_query_family",
+                "reset_side_summary": "same reset-side query family",
                 "summary": "same query family",
             },
         )
@@ -10884,6 +10971,200 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn(
             "- current-vs-previous green query-family transition: same query family",
             rendered,
+        )
+
+    def test_summarize_query_family_transition_classifies_request_only_changes(self) -> None:
+        transition = MODULE.summarize_query_family_transition(
+            {
+                "query_count": 4,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "reset_query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+                "reset_revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:other",
+                ],
+                "reset_typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+            },
+            {
+                "query_count": 3,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                ],
+                "reset_query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+                "reset_revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:other",
+                ],
+                "reset_typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            transition,
+            {
+                "status": "changed",
+                "change_scope": "request_only",
+                "changed_fields": [
+                    "query-count",
+                    "request-signature",
+                    "revealed-signature",
+                    "typed-plan-signature",
+                ],
+                "changed_field_transitions": [
+                    "query-count 3 -> 4",
+                    "request-signature changed",
+                    "revealed-signature changed",
+                    "typed-plan-signature changed",
+                ],
+                "request_side_changed_fields": [
+                    "query-count",
+                    "request-signature",
+                    "revealed-signature",
+                    "typed-plan-signature",
+                ],
+                "request_side_changed_field_transitions": [
+                    "query-count 3 -> 4",
+                    "request-signature changed",
+                    "revealed-signature changed",
+                    "typed-plan-signature changed",
+                ],
+                "request_side_status": "changed",
+                "request_side_summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+                "reset_side_changed_fields": [],
+                "reset_side_changed_field_transitions": [],
+                "reset_side_status": "same_reset_side_query_family",
+                "reset_side_summary": "same reset-side query family",
+                "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+            },
+        )
+
+    def test_summarize_query_family_transition_classifies_reset_only_changes(self) -> None:
+        transition = MODULE.summarize_query_family_transition(
+            {
+                "query_count": 4,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "reset_query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+                "reset_revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:other",
+                ],
+                "reset_typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+anchor",
+                ],
+            },
+            {
+                "query_count": 4,
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+retrieval+data",
+                ],
+                "reset_query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+earlier",
+                ],
+                "reset_revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:earlier",
+                ],
+                "reset_typed_plan_signature": [
+                    "lex:definition+retrieval",
+                    "vec:reset+earlier",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            transition,
+            {
+                "status": "changed",
+                "change_scope": "reset_only",
+                "changed_fields": [
+                    "reset-request-signature",
+                    "reset-revealed-signature",
+                    "reset-typed-plan-signature",
+                ],
+                "changed_field_transitions": [
+                    "reset-request-signature changed",
+                    "reset-revealed-signature changed",
+                    "reset-typed-plan-signature changed",
+                ],
+                "request_side_changed_fields": [],
+                "request_side_changed_field_transitions": [],
+                "request_side_status": "same_request_side_query_family",
+                "request_side_summary": "same request-side query family",
+                "reset_side_changed_fields": [
+                    "reset-request-signature",
+                    "reset-revealed-signature",
+                    "reset-typed-plan-signature",
+                ],
+                "reset_side_changed_field_transitions": [
+                    "reset-request-signature changed",
+                    "reset-revealed-signature changed",
+                    "reset-typed-plan-signature changed",
+                ],
+                "reset_side_status": "changed",
+                "reset_side_summary": "reset-request-signature changed; reset-revealed-signature changed; reset-typed-plan-signature changed",
+                "summary": "reset-request-signature changed; reset-revealed-signature changed; reset-typed-plan-signature changed",
+            },
         )
 
     def test_summarize_split_bundle_branch_selector_reports_tracks_maintained_query_two_family_transitions(self) -> None:
