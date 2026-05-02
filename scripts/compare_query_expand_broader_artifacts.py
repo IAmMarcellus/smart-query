@@ -13534,36 +13534,13 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     coverage_line_records = summarize_runtime_only_candidate_review_line_records(
         decision.get("runtime_only_blocking_bucket_coverage_lines") or []
     )
-    remaining_runtime_only_candidate_records = {
+    runtime_only_candidate_records = {
         **missing_line_records,
         **unresolved_line_records,
         **ready_line_records,
     }
     for bucket_key, record in coverage_line_records.items():
-        remaining_runtime_only_candidate_records[bucket_key] = record
-
-    remaining_runtime_only_ready_bucket_review_lines: list[str] = []
-    remaining_runtime_only_unresolved_bucket_review_lines: list[str] = []
-    remaining_runtime_only_missing_candidate_bucket_review_lines: list[str] = []
-    remaining_runtime_only_bucket_coverage_lines: list[str] = []
-    for bucket_key in remaining_runtime_only_bucket_keys:
-        record = remaining_runtime_only_candidate_records.get(bucket_key) or {}
-        line = str(record.get("line") or "").strip()
-        if not line:
-            continue
-        coverage_kind = resolve_runtime_only_candidate_record_coverage_kind(
-            bucket_key,
-            record,
-            ready_bucket_keys=remaining_runtime_only_ready_bucket_keys,
-            unresolved_bucket_keys=remaining_runtime_only_unresolved_bucket_keys,
-        )
-        remaining_runtime_only_bucket_coverage_lines.append(line)
-        if coverage_kind == "ready":
-            remaining_runtime_only_ready_bucket_review_lines.append(line)
-        elif coverage_kind == "missing":
-            remaining_runtime_only_missing_candidate_bucket_review_lines.append(line)
-        else:
-            remaining_runtime_only_unresolved_bucket_review_lines.append(line)
+        runtime_only_candidate_records[bucket_key] = record
 
     ready_next_action_map = summarize_bucket_key_prefixed_surface_line_map(
         decision.get("runtime_only_blocking_ready_bucket_next_actions") or []
@@ -13574,75 +13551,372 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     missing_next_action_map = summarize_bucket_key_prefixed_surface_line_map(
         decision.get("runtime_only_blocking_missing_candidate_bucket_next_actions") or []
     )
-    remaining_runtime_only_ready_bucket_next_actions = [
-        ready_next_action_map[bucket_key]
-        for bucket_key in remaining_runtime_only_ready_bucket_keys
-        if bucket_key in ready_next_action_map
-    ]
-    remaining_runtime_only_unresolved_bucket_next_actions = [
-        unresolved_next_action_map[bucket_key]
-        for bucket_key in remaining_runtime_only_unresolved_bucket_keys
-        if bucket_key in unresolved_next_action_map
-    ]
-    remaining_runtime_only_missing_candidate_bucket_next_actions = [
-        missing_next_action_map[bucket_key]
-        for bucket_key in remaining_runtime_only_missing_candidate_bucket_keys
-        if bucket_key in missing_next_action_map
-    ]
-    remaining_runtime_only_ready_bucket_count = len(remaining_runtime_only_ready_bucket_keys)
-    remaining_runtime_only_unresolved_bucket_count = len(
-        remaining_runtime_only_unresolved_bucket_keys
-    )
-    remaining_runtime_only_missing_candidate_bucket_count = len(
-        remaining_runtime_only_missing_candidate_bucket_keys
-    )
-    has_remaining_runtime_only_classification = any(
-        (
-            remaining_runtime_only_ready_bucket_count,
-            remaining_runtime_only_unresolved_bucket_count,
-            remaining_runtime_only_missing_candidate_bucket_count,
-            len(remaining_runtime_only_bucket_coverage_lines),
-            len(remaining_runtime_only_ready_bucket_next_actions),
-            len(remaining_runtime_only_unresolved_bucket_next_actions),
-            len(remaining_runtime_only_missing_candidate_bucket_next_actions),
+
+    def summarize_runtime_only_subset(
+        bucket_keys: list[str],
+        *,
+        no_bucket_next_action: str,
+        missing_coverage_next_action: str,
+        all_ready_next_action: str,
+        unresolved_only_fallback_next_action: str,
+        mixed_fallback_next_action: str,
+    ) -> dict[str, Any]:
+        ready_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+            bucket_keys,
+            decision.get("runtime_only_blocking_ready_bucket_keys") or [],
         )
-    )
-    if not remaining_runtime_only_bucket_keys:
-        remaining_runtime_only_next_action = (
-            "no separate family-only runtime narrowing move remains outside the latest local anchor"
+        unresolved_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+            bucket_keys,
+            decision.get("runtime_only_blocking_unresolved_bucket_keys") or [],
         )
-    elif not has_remaining_runtime_only_classification:
-        remaining_runtime_only_next_action = (
-            "refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family"
+        missing_candidate_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+            bucket_keys,
+            decision.get("runtime_only_blocking_missing_candidate_bucket_keys") or [],
         )
-    elif remaining_runtime_only_missing_candidate_bucket_count > 0:
-        next_action_lines = list(
-            dict.fromkeys(
-                remaining_runtime_only_missing_candidate_bucket_next_actions
-                + remaining_runtime_only_unresolved_bucket_next_actions
+
+        ready_bucket_review_lines: list[str] = []
+        unresolved_bucket_review_lines: list[str] = []
+        missing_candidate_bucket_review_lines: list[str] = []
+        bucket_coverage_lines: list[str] = []
+        for bucket_key in bucket_keys:
+            record = runtime_only_candidate_records.get(bucket_key) or {}
+            line = str(record.get("line") or "").strip()
+            if not line:
+                continue
+            coverage_kind = resolve_runtime_only_candidate_record_coverage_kind(
+                bucket_key,
+                record,
+                ready_bucket_keys=ready_bucket_keys,
+                unresolved_bucket_keys=unresolved_bucket_keys,
+            )
+            if coverage_kind == "ready" and bucket_key not in ready_bucket_keys:
+                ready_bucket_keys.append(bucket_key)
+            elif coverage_kind == "missing" and bucket_key not in missing_candidate_bucket_keys:
+                missing_candidate_bucket_keys.append(bucket_key)
+            elif (
+                coverage_kind == "unresolved"
+                and bucket_key not in unresolved_bucket_keys
+                and bucket_key not in ready_bucket_keys
+                and bucket_key not in missing_candidate_bucket_keys
+            ):
+                unresolved_bucket_keys.append(bucket_key)
+
+            bucket_coverage_lines.append(line)
+            if coverage_kind == "ready":
+                ready_bucket_review_lines.append(line)
+            elif coverage_kind == "missing":
+                missing_candidate_bucket_review_lines.append(line)
+            else:
+                unresolved_bucket_review_lines.append(line)
+
+        ready_bucket_keys = order_compatibility_target_bucket_keys(ready_bucket_keys)
+        unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+            summarize_compatibility_target_bucket_key_difference(
+                unresolved_bucket_keys,
+                ready_bucket_keys + missing_candidate_bucket_keys,
             )
         )
-        remaining_runtime_only_next_action = (
-            render_surface_list(next_action_lines)
-            if next_action_lines
-            else "refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family"
+        missing_candidate_bucket_keys = order_compatibility_target_bucket_keys(
+            summarize_compatibility_target_bucket_key_difference(
+                missing_candidate_bucket_keys,
+                ready_bucket_keys,
+            )
         )
-    elif remaining_runtime_only_unresolved_bucket_count == 0:
-        remaining_runtime_only_next_action = (
-            "remaining family-only runtime blockers already have narrowed-target representatives, so focus next review on carried drift or the surviving local mismatch instead"
+
+        ready_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key) for bucket_key in ready_bucket_keys
+        ]
+        unresolved_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in unresolved_bucket_keys
+        ]
+        missing_candidate_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in missing_candidate_bucket_keys
+        ]
+
+        ready_bucket_next_actions = [
+            ready_next_action_map[bucket_key]
+            for bucket_key in ready_bucket_keys
+            if bucket_key in ready_next_action_map
+        ]
+        unresolved_bucket_next_actions = [
+            unresolved_next_action_map[bucket_key]
+            for bucket_key in unresolved_bucket_keys
+            if bucket_key in unresolved_next_action_map
+        ]
+        missing_candidate_bucket_next_actions = [
+            missing_next_action_map[bucket_key]
+            for bucket_key in missing_candidate_bucket_keys
+            if bucket_key in missing_next_action_map
+        ]
+
+        ready_bucket_count = len(ready_bucket_keys)
+        unresolved_bucket_count = len(unresolved_bucket_keys)
+        missing_candidate_bucket_count = len(missing_candidate_bucket_keys)
+        has_classification = any(
+            (
+                ready_bucket_count,
+                unresolved_bucket_count,
+                missing_candidate_bucket_count,
+                len(bucket_coverage_lines),
+                len(ready_bucket_next_actions),
+                len(unresolved_bucket_next_actions),
+                len(missing_candidate_bucket_next_actions),
+            )
         )
-    elif remaining_runtime_only_ready_bucket_count == 0:
-        remaining_runtime_only_next_action = (
-            render_surface_list(remaining_runtime_only_unresolved_bucket_next_actions)
-            if remaining_runtime_only_unresolved_bucket_next_actions
-            else "resolve the family-only runtime blockers outside the latest local anchor directly before narrowing this family"
-        )
-    else:
-        remaining_runtime_only_next_action = (
-            render_surface_list(remaining_runtime_only_unresolved_bucket_next_actions)
-            if remaining_runtime_only_unresolved_bucket_next_actions
-            else "finish the unresolved family-only runtime blockers outside the latest local anchor before treating that family-only lane as fully narrowed"
-        )
+        if not bucket_keys:
+            candidate_coverage_status = "no_runtime_only_blockers"
+            candidate_coverage_summary = "no runtime-only seams remain in this subset"
+        elif not has_classification:
+            candidate_coverage_status = "candidate_status_unavailable"
+            candidate_coverage_summary = (
+                "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet"
+            )
+        elif missing_candidate_bucket_count == 0:
+            candidate_coverage_status = "complete"
+            candidate_coverage_summary = (
+                "every runtime-only seam in this subset has narrowed-candidate coverage in this report"
+            )
+        elif missing_candidate_bucket_count == len(bucket_keys):
+            candidate_coverage_status = "none_covered"
+            candidate_coverage_summary = (
+                "runtime-only seams exist in this subset, but none of them carries narrowed-candidate coverage in this report yet"
+            )
+        else:
+            candidate_coverage_status = "incomplete"
+            candidate_coverage_summary = (
+                "some runtime-only seams in this subset still lack narrowed-candidate coverage in this report"
+            )
+
+        if not bucket_keys:
+            narrowing_status = "no_runtime_only_blockers"
+            narrowing_summary = "no runtime-only seams remain in this subset"
+            next_action = no_bucket_next_action
+        elif not has_classification:
+            narrowing_status = "candidate_status_unavailable"
+            narrowing_summary = (
+                "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet"
+            )
+            next_action = missing_coverage_next_action
+        elif missing_candidate_bucket_count > 0:
+            narrowing_status = "runtime_only_blockers_incomplete_candidate_coverage"
+            if ready_bucket_count > 0 and unresolved_bucket_count > 0:
+                narrowing_summary = (
+                    "some runtime-only seams in this subset already have narrowed-target representatives, some still need more review, and some still lack narrowed-candidate coverage in this report"
+                )
+            elif ready_bucket_count > 0:
+                narrowing_summary = (
+                    "some runtime-only seams in this subset already have narrowed-target representatives, while others still lack narrowed-candidate coverage in this report"
+                )
+            elif unresolved_bucket_count > 0:
+                narrowing_summary = (
+                    "some runtime-only seams in this subset still need more narrowed-target review, while others still lack narrowed-candidate coverage in this report"
+                )
+            else:
+                narrowing_summary = (
+                    "runtime-only seams in this subset still lack narrowed-candidate coverage in this report"
+                )
+            next_action_lines = list(
+                dict.fromkeys(
+                    missing_candidate_bucket_next_actions + unresolved_bucket_next_actions
+                )
+            )
+            next_action = (
+                render_surface_list(next_action_lines)
+                if next_action_lines
+                else missing_coverage_next_action
+            )
+        elif unresolved_bucket_count == 0:
+            narrowing_status = "all_runtime_only_blockers_ready"
+            narrowing_summary = (
+                "every runtime-only seam in this subset already has a stable or dominant narrowed-target representative"
+            )
+            next_action = all_ready_next_action
+        elif ready_bucket_count == 0:
+            narrowing_status = "runtime_only_blockers_unresolved"
+            narrowing_summary = (
+                "every runtime-only seam in this subset still needs more narrowed-target review"
+            )
+            next_action = (
+                render_surface_list(unresolved_bucket_next_actions)
+                if unresolved_bucket_next_actions
+                else unresolved_only_fallback_next_action
+            )
+        else:
+            narrowing_status = "runtime_only_blockers_mixed_readiness"
+            narrowing_summary = (
+                "some runtime-only seams in this subset already have narrowed-target representatives, while others still need more review"
+            )
+            next_action = (
+                render_surface_list(unresolved_bucket_next_actions)
+                if unresolved_bucket_next_actions
+                else mixed_fallback_next_action
+            )
+
+        return {
+            "ready_bucket_keys": ready_bucket_keys,
+            "ready_bucket_labels": ready_bucket_labels,
+            "ready_bucket_review_lines": ready_bucket_review_lines,
+            "ready_bucket_next_actions": ready_bucket_next_actions,
+            "unresolved_bucket_keys": unresolved_bucket_keys,
+            "unresolved_bucket_labels": unresolved_bucket_labels,
+            "unresolved_bucket_review_lines": unresolved_bucket_review_lines,
+            "unresolved_bucket_next_actions": unresolved_bucket_next_actions,
+            "missing_candidate_bucket_keys": missing_candidate_bucket_keys,
+            "missing_candidate_bucket_labels": missing_candidate_bucket_labels,
+            "missing_candidate_bucket_review_lines": missing_candidate_bucket_review_lines,
+            "missing_candidate_bucket_next_actions": missing_candidate_bucket_next_actions,
+            "bucket_coverage_lines": bucket_coverage_lines,
+            "bucket_count": len(bucket_keys),
+            "ready_bucket_count": ready_bucket_count,
+            "unresolved_bucket_count": unresolved_bucket_count,
+            "missing_candidate_bucket_count": missing_candidate_bucket_count,
+            "candidate_coverage_status": candidate_coverage_status,
+            "candidate_coverage_summary": candidate_coverage_summary,
+            "narrowing_status": narrowing_status,
+            "narrowing_summary": narrowing_summary,
+            "next_action": next_action,
+        }
+
+    anchor_runtime_only_summary = summarize_runtime_only_subset(
+        anchor_runtime_only_bucket_keys,
+        no_bucket_next_action="no separate latest-local-anchor runtime-only narrowing move remains on the current anchor",
+        missing_coverage_next_action="refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal",
+        all_ready_next_action="latest-local-anchor runtime-only seams already have narrowed-target representatives, so focus next review on whether this local reopen persists rather than on candidate coverage",
+        unresolved_only_fallback_next_action="resolve the latest-local-anchor runtime-only seams directly before treating this local reopen as persistent",
+        mixed_fallback_next_action="finish the unresolved latest-local-anchor runtime-only seams before treating this local reopen as fully narrowed",
+    )
+    remaining_runtime_only_summary = summarize_runtime_only_subset(
+        remaining_runtime_only_bucket_keys,
+        no_bucket_next_action="no separate family-only runtime narrowing move remains outside the latest local anchor",
+        missing_coverage_next_action="refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family",
+        all_ready_next_action="remaining family-only runtime blockers already have narrowed-target representatives, so focus next review on carried drift or the surviving local mismatch instead",
+        unresolved_only_fallback_next_action="resolve the family-only runtime blockers outside the latest local anchor directly before narrowing this family",
+        mixed_fallback_next_action="finish the unresolved family-only runtime blockers outside the latest local anchor before treating that family-only lane as fully narrowed",
+    )
+
+    anchor_runtime_only_ready_bucket_keys = anchor_runtime_only_summary["ready_bucket_keys"]
+    anchor_runtime_only_ready_bucket_labels = anchor_runtime_only_summary["ready_bucket_labels"]
+    anchor_runtime_only_ready_bucket_review_lines = anchor_runtime_only_summary[
+        "ready_bucket_review_lines"
+    ]
+    anchor_runtime_only_ready_bucket_next_actions = anchor_runtime_only_summary[
+        "ready_bucket_next_actions"
+    ]
+    anchor_runtime_only_unresolved_bucket_keys = anchor_runtime_only_summary[
+        "unresolved_bucket_keys"
+    ]
+    anchor_runtime_only_unresolved_bucket_labels = anchor_runtime_only_summary[
+        "unresolved_bucket_labels"
+    ]
+    anchor_runtime_only_unresolved_bucket_review_lines = anchor_runtime_only_summary[
+        "unresolved_bucket_review_lines"
+    ]
+    anchor_runtime_only_unresolved_bucket_next_actions = anchor_runtime_only_summary[
+        "unresolved_bucket_next_actions"
+    ]
+    anchor_runtime_only_missing_candidate_bucket_keys = anchor_runtime_only_summary[
+        "missing_candidate_bucket_keys"
+    ]
+    anchor_runtime_only_missing_candidate_bucket_labels = anchor_runtime_only_summary[
+        "missing_candidate_bucket_labels"
+    ]
+    anchor_runtime_only_missing_candidate_bucket_review_lines = anchor_runtime_only_summary[
+        "missing_candidate_bucket_review_lines"
+    ]
+    anchor_runtime_only_missing_candidate_bucket_next_actions = (
+        anchor_runtime_only_summary["missing_candidate_bucket_next_actions"]
+    )
+    anchor_runtime_only_bucket_coverage_lines = anchor_runtime_only_summary[
+        "bucket_coverage_lines"
+    ]
+    anchor_runtime_only_bucket_count = anchor_runtime_only_summary["bucket_count"]
+    anchor_runtime_only_ready_bucket_count = anchor_runtime_only_summary[
+        "ready_bucket_count"
+    ]
+    anchor_runtime_only_unresolved_bucket_count = anchor_runtime_only_summary[
+        "unresolved_bucket_count"
+    ]
+    anchor_runtime_only_missing_candidate_bucket_count = anchor_runtime_only_summary[
+        "missing_candidate_bucket_count"
+    ]
+    anchor_runtime_only_candidate_coverage_status = anchor_runtime_only_summary[
+        "candidate_coverage_status"
+    ]
+    anchor_runtime_only_candidate_coverage_summary = anchor_runtime_only_summary[
+        "candidate_coverage_summary"
+    ]
+    anchor_runtime_only_narrowing_status = anchor_runtime_only_summary[
+        "narrowing_status"
+    ]
+    anchor_runtime_only_narrowing_summary = anchor_runtime_only_summary[
+        "narrowing_summary"
+    ]
+    anchor_runtime_only_next_action = anchor_runtime_only_summary["next_action"]
+
+    remaining_runtime_only_ready_bucket_keys = remaining_runtime_only_summary[
+        "ready_bucket_keys"
+    ]
+    remaining_runtime_only_ready_bucket_labels = remaining_runtime_only_summary[
+        "ready_bucket_labels"
+    ]
+    remaining_runtime_only_ready_bucket_review_lines = remaining_runtime_only_summary[
+        "ready_bucket_review_lines"
+    ]
+    remaining_runtime_only_ready_bucket_next_actions = remaining_runtime_only_summary[
+        "ready_bucket_next_actions"
+    ]
+    remaining_runtime_only_unresolved_bucket_keys = remaining_runtime_only_summary[
+        "unresolved_bucket_keys"
+    ]
+    remaining_runtime_only_unresolved_bucket_labels = remaining_runtime_only_summary[
+        "unresolved_bucket_labels"
+    ]
+    remaining_runtime_only_unresolved_bucket_review_lines = remaining_runtime_only_summary[
+        "unresolved_bucket_review_lines"
+    ]
+    remaining_runtime_only_unresolved_bucket_next_actions = remaining_runtime_only_summary[
+        "unresolved_bucket_next_actions"
+    ]
+    remaining_runtime_only_missing_candidate_bucket_keys = remaining_runtime_only_summary[
+        "missing_candidate_bucket_keys"
+    ]
+    remaining_runtime_only_missing_candidate_bucket_labels = remaining_runtime_only_summary[
+        "missing_candidate_bucket_labels"
+    ]
+    remaining_runtime_only_missing_candidate_bucket_review_lines = (
+        remaining_runtime_only_summary["missing_candidate_bucket_review_lines"]
+    )
+    remaining_runtime_only_missing_candidate_bucket_next_actions = (
+        remaining_runtime_only_summary["missing_candidate_bucket_next_actions"]
+    )
+    remaining_runtime_only_bucket_coverage_lines = remaining_runtime_only_summary[
+        "bucket_coverage_lines"
+    ]
+    remaining_runtime_only_bucket_count = remaining_runtime_only_summary["bucket_count"]
+    remaining_runtime_only_ready_bucket_count = remaining_runtime_only_summary[
+        "ready_bucket_count"
+    ]
+    remaining_runtime_only_unresolved_bucket_count = remaining_runtime_only_summary[
+        "unresolved_bucket_count"
+    ]
+    remaining_runtime_only_missing_candidate_bucket_count = (
+        remaining_runtime_only_summary["missing_candidate_bucket_count"]
+    )
+    remaining_runtime_only_candidate_coverage_status = remaining_runtime_only_summary[
+        "candidate_coverage_status"
+    ]
+    remaining_runtime_only_candidate_coverage_summary = remaining_runtime_only_summary[
+        "candidate_coverage_summary"
+    ]
+    remaining_runtime_only_narrowing_status = remaining_runtime_only_summary[
+        "narrowing_status"
+    ]
+    remaining_runtime_only_narrowing_summary = remaining_runtime_only_summary[
+        "narrowing_summary"
+    ]
+    remaining_runtime_only_next_action = remaining_runtime_only_summary["next_action"]
 
     anchor_bundle_label = str(
         latest_local_smart_query_red_anchor.get("bundle_label") or "<none>"
@@ -13697,6 +13971,28 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "anchor_changed_bucket_labels": anchor_changed_bucket_labels,
         "anchor_runtime_only_bucket_keys": anchor_runtime_only_bucket_keys,
         "anchor_runtime_only_bucket_labels": anchor_runtime_only_bucket_labels,
+        "anchor_runtime_only_ready_bucket_keys": anchor_runtime_only_ready_bucket_keys,
+        "anchor_runtime_only_ready_bucket_labels": anchor_runtime_only_ready_bucket_labels,
+        "anchor_runtime_only_ready_bucket_review_lines": anchor_runtime_only_ready_bucket_review_lines,
+        "anchor_runtime_only_ready_bucket_next_actions": anchor_runtime_only_ready_bucket_next_actions,
+        "anchor_runtime_only_unresolved_bucket_keys": anchor_runtime_only_unresolved_bucket_keys,
+        "anchor_runtime_only_unresolved_bucket_labels": anchor_runtime_only_unresolved_bucket_labels,
+        "anchor_runtime_only_unresolved_bucket_review_lines": anchor_runtime_only_unresolved_bucket_review_lines,
+        "anchor_runtime_only_unresolved_bucket_next_actions": anchor_runtime_only_unresolved_bucket_next_actions,
+        "anchor_runtime_only_missing_candidate_bucket_keys": anchor_runtime_only_missing_candidate_bucket_keys,
+        "anchor_runtime_only_missing_candidate_bucket_labels": anchor_runtime_only_missing_candidate_bucket_labels,
+        "anchor_runtime_only_missing_candidate_bucket_review_lines": anchor_runtime_only_missing_candidate_bucket_review_lines,
+        "anchor_runtime_only_missing_candidate_bucket_next_actions": anchor_runtime_only_missing_candidate_bucket_next_actions,
+        "anchor_runtime_only_bucket_coverage_lines": anchor_runtime_only_bucket_coverage_lines,
+        "anchor_runtime_only_bucket_count": anchor_runtime_only_bucket_count,
+        "anchor_runtime_only_ready_bucket_count": anchor_runtime_only_ready_bucket_count,
+        "anchor_runtime_only_unresolved_bucket_count": anchor_runtime_only_unresolved_bucket_count,
+        "anchor_runtime_only_missing_candidate_bucket_count": anchor_runtime_only_missing_candidate_bucket_count,
+        "anchor_runtime_only_candidate_coverage_status": anchor_runtime_only_candidate_coverage_status,
+        "anchor_runtime_only_candidate_coverage_summary": anchor_runtime_only_candidate_coverage_summary,
+        "anchor_runtime_only_narrowing_status": anchor_runtime_only_narrowing_status,
+        "anchor_runtime_only_narrowing_summary": anchor_runtime_only_narrowing_summary,
+        "anchor_runtime_only_next_action": anchor_runtime_only_next_action,
         "anchor_unclassified_bucket_keys": anchor_unclassified_bucket_keys,
         "anchor_unclassified_bucket_labels": anchor_unclassified_bucket_labels,
         "remaining_changed_bucket_keys": remaining_changed_bucket_keys,
@@ -13716,6 +14012,14 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "remaining_runtime_only_missing_candidate_bucket_review_lines": remaining_runtime_only_missing_candidate_bucket_review_lines,
         "remaining_runtime_only_missing_candidate_bucket_next_actions": remaining_runtime_only_missing_candidate_bucket_next_actions,
         "remaining_runtime_only_bucket_coverage_lines": remaining_runtime_only_bucket_coverage_lines,
+        "remaining_runtime_only_bucket_count": remaining_runtime_only_bucket_count,
+        "remaining_runtime_only_ready_bucket_count": remaining_runtime_only_ready_bucket_count,
+        "remaining_runtime_only_unresolved_bucket_count": remaining_runtime_only_unresolved_bucket_count,
+        "remaining_runtime_only_missing_candidate_bucket_count": remaining_runtime_only_missing_candidate_bucket_count,
+        "remaining_runtime_only_candidate_coverage_status": remaining_runtime_only_candidate_coverage_status,
+        "remaining_runtime_only_candidate_coverage_summary": remaining_runtime_only_candidate_coverage_summary,
+        "remaining_runtime_only_narrowing_status": remaining_runtime_only_narrowing_status,
+        "remaining_runtime_only_narrowing_summary": remaining_runtime_only_narrowing_summary,
         "remaining_runtime_only_next_action": remaining_runtime_only_next_action,
         "summary": summary,
     }
@@ -21110,6 +21414,105 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor runtime-only seams: "
                 f"{', '.join(str(label) for label in latest_local_anchor_runtime_only_bucket_labels)}"
             )
+        latest_local_anchor_runtime_only_candidate_coverage_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_candidate_coverage_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_candidate_coverage_status:
+            lines.append(
+                "- latest local anchor runtime-only seam coverage status: "
+                f"{latest_local_anchor_runtime_only_candidate_coverage_status}"
+            )
+        latest_local_anchor_runtime_only_candidate_coverage_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_candidate_coverage_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_candidate_coverage_summary:
+            lines.append(
+                "- latest local anchor runtime-only seam coverage summary: "
+                f"{latest_local_anchor_runtime_only_candidate_coverage_summary}"
+            )
+        latest_local_anchor_runtime_only_narrowing_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_narrowing_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_narrowing_status:
+            lines.append(
+                "- latest local anchor runtime-only seam narrowing status: "
+                f"{latest_local_anchor_runtime_only_narrowing_status}"
+            )
+        latest_local_anchor_runtime_only_narrowing_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_narrowing_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_narrowing_summary:
+            lines.append(
+                "- latest local anchor runtime-only seam narrowing summary: "
+                f"{latest_local_anchor_runtime_only_narrowing_summary}"
+            )
+        latest_local_anchor_runtime_only_ready_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_ready_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_runtime_only_ready_bucket_labels:
+            lines.append(
+                "- latest local anchor runtime-only seams already represented in narrowed target: "
+                f"{', '.join(str(label) for label in latest_local_anchor_runtime_only_ready_bucket_labels)}"
+            )
+        latest_local_anchor_runtime_only_unresolved_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_unresolved_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_runtime_only_unresolved_bucket_labels:
+            lines.append(
+                "- latest local anchor runtime-only seams still unresolved in narrowing: "
+                f"{', '.join(str(label) for label in latest_local_anchor_runtime_only_unresolved_bucket_labels)}"
+            )
+        latest_local_anchor_runtime_only_missing_candidate_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_missing_candidate_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_runtime_only_missing_candidate_bucket_labels:
+            lines.append(
+                "- latest local anchor runtime-only seams missing narrowed-candidate coverage: "
+                f"{', '.join(str(label) for label in latest_local_anchor_runtime_only_missing_candidate_bucket_labels)}"
+            )
+        latest_local_anchor_runtime_only_bucket_coverage_lines = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_bucket_coverage_lines"
+            )
+            or []
+        )
+        if latest_local_anchor_runtime_only_bucket_coverage_lines:
+            lines.append(
+                "- latest local anchor runtime-only seam coverage: "
+                f"{render_surface_list([str(line) for line in latest_local_anchor_runtime_only_bucket_coverage_lines])}"
+            )
+        latest_local_anchor_runtime_only_next_action = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_next_action"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_next_action:
+            lines.append(
+                "- latest local anchor runtime-only seam next action: "
+                f"{latest_local_anchor_runtime_only_next_action}"
+            )
         latest_local_anchor_changed_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(
                 "anchor_changed_bucket_labels"
@@ -21142,6 +21545,50 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- family-only runtime blockers outside latest local anchor: "
                 f"{', '.join(str(label) for label in latest_local_anchor_remaining_runtime_only_bucket_labels)}"
+            )
+        latest_local_anchor_remaining_runtime_only_candidate_coverage_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_runtime_only_candidate_coverage_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_remaining_runtime_only_candidate_coverage_status:
+            lines.append(
+                "- family-only runtime blocker coverage status outside latest local anchor: "
+                f"{latest_local_anchor_remaining_runtime_only_candidate_coverage_status}"
+            )
+        latest_local_anchor_remaining_runtime_only_candidate_coverage_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_runtime_only_candidate_coverage_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_remaining_runtime_only_candidate_coverage_summary:
+            lines.append(
+                "- family-only runtime blocker coverage summary outside latest local anchor: "
+                f"{latest_local_anchor_remaining_runtime_only_candidate_coverage_summary}"
+            )
+        latest_local_anchor_remaining_runtime_only_narrowing_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_runtime_only_narrowing_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_remaining_runtime_only_narrowing_status:
+            lines.append(
+                "- family-only runtime blocker narrowing status outside latest local anchor: "
+                f"{latest_local_anchor_remaining_runtime_only_narrowing_status}"
+            )
+        latest_local_anchor_remaining_runtime_only_narrowing_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_runtime_only_narrowing_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_remaining_runtime_only_narrowing_summary:
+            lines.append(
+                "- family-only runtime blocker narrowing summary outside latest local anchor: "
+                f"{latest_local_anchor_remaining_runtime_only_narrowing_summary}"
             )
         latest_local_anchor_remaining_runtime_only_ready_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(

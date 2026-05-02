@@ -12678,6 +12678,28 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "anchor_changed_bucket_labels": [],
                 "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
                 "anchor_runtime_only_bucket_labels": ["default order", "replay order"],
+                "anchor_runtime_only_ready_bucket_keys": [],
+                "anchor_runtime_only_ready_bucket_labels": [],
+                "anchor_runtime_only_ready_bucket_review_lines": [],
+                "anchor_runtime_only_ready_bucket_next_actions": [],
+                "anchor_runtime_only_unresolved_bucket_keys": [],
+                "anchor_runtime_only_unresolved_bucket_labels": [],
+                "anchor_runtime_only_unresolved_bucket_review_lines": [],
+                "anchor_runtime_only_unresolved_bucket_next_actions": [],
+                "anchor_runtime_only_missing_candidate_bucket_keys": [],
+                "anchor_runtime_only_missing_candidate_bucket_labels": [],
+                "anchor_runtime_only_missing_candidate_bucket_review_lines": [],
+                "anchor_runtime_only_missing_candidate_bucket_next_actions": [],
+                "anchor_runtime_only_bucket_coverage_lines": [],
+                "anchor_runtime_only_bucket_count": 2,
+                "anchor_runtime_only_ready_bucket_count": 0,
+                "anchor_runtime_only_unresolved_bucket_count": 0,
+                "anchor_runtime_only_missing_candidate_bucket_count": 0,
+                "anchor_runtime_only_candidate_coverage_status": "candidate_status_unavailable",
+                "anchor_runtime_only_candidate_coverage_summary": "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet",
+                "anchor_runtime_only_narrowing_status": "candidate_status_unavailable",
+                "anchor_runtime_only_narrowing_summary": "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet",
+                "anchor_runtime_only_next_action": "refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal",
                 "anchor_unclassified_bucket_keys": [],
                 "anchor_unclassified_bucket_labels": [],
                 "remaining_changed_bucket_keys": ["after_reset_order"],
@@ -12697,9 +12719,116 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "remaining_runtime_only_missing_candidate_bucket_review_lines": [],
                 "remaining_runtime_only_missing_candidate_bucket_next_actions": [],
                 "remaining_runtime_only_bucket_coverage_lines": [],
+                "remaining_runtime_only_bucket_count": 2,
+                "remaining_runtime_only_ready_bucket_count": 0,
+                "remaining_runtime_only_unresolved_bucket_count": 0,
+                "remaining_runtime_only_missing_candidate_bucket_count": 0,
+                "remaining_runtime_only_candidate_coverage_status": "candidate_status_unavailable",
+                "remaining_runtime_only_candidate_coverage_summary": "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet",
+                "remaining_runtime_only_narrowing_status": "candidate_status_unavailable",
+                "remaining_runtime_only_narrowing_summary": "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet",
                 "remaining_runtime_only_next_action": "refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family",
                 "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             },
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_classifies_anchor_runtime_only_coverage(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["default_order", "replay_order"],
+            },
+            {
+                "changed_bucket_keys": ["after_reset_order"],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "query_two",
+                ],
+                "runtime_only_blocking_ready_bucket_keys": ["default_order", "query_two"],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                ],
+                "runtime_only_blocking_ready_bucket_next_actions": [
+                    "default_order=default order: carry default order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                ],
+                "runtime_only_blocking_missing_candidate_bucket_keys": ["replay_order"],
+                "runtime_only_blocking_missing_candidate_bucket_review_lines": [
+                    "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+                ],
+                "runtime_only_blocking_missing_candidate_bucket_next_actions": [
+                    "replay_order=replay order: refresh narrowed-candidate status on the next family report"
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                    "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["anchor_runtime_only_ready_bucket_keys"],
+            ["default_order"],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_ready_bucket_labels"],
+            ["default order"],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_ready_bucket_review_lines"],
+            [
+                "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)"
+            ],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_missing_candidate_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_missing_candidate_bucket_labels"],
+            ["replay order"],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_missing_candidate_bucket_review_lines"],
+            [
+                "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+            ],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_bucket_coverage_lines"],
+            [
+                "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+            ],
+        )
+        self.assertEqual(relation["anchor_runtime_only_bucket_count"], 2)
+        self.assertEqual(relation["anchor_runtime_only_ready_bucket_count"], 1)
+        self.assertEqual(relation["anchor_runtime_only_unresolved_bucket_count"], 0)
+        self.assertEqual(
+            relation["anchor_runtime_only_missing_candidate_bucket_count"],
+            1,
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_candidate_coverage_status"],
+            "incomplete",
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_candidate_coverage_summary"],
+            "some runtime-only seams in this subset still lack narrowed-candidate coverage in this report",
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_narrowing_status"],
+            "runtime_only_blockers_incomplete_candidate_coverage",
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_narrowing_summary"],
+            "some runtime-only seams in this subset already have narrowed-target representatives, while others still lack narrowed-candidate coverage in this report",
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_next_action"],
+            "replay_order=replay order: refresh narrowed-candidate status on the next family report",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_family_only_runtime_blocker_coverage(self) -> None:
@@ -12796,6 +12925,29 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             relation["remaining_runtime_only_missing_candidate_bucket_next_actions"],
             [],
+        )
+        self.assertEqual(relation["remaining_runtime_only_bucket_count"], 2)
+        self.assertEqual(relation["remaining_runtime_only_ready_bucket_count"], 1)
+        self.assertEqual(relation["remaining_runtime_only_unresolved_bucket_count"], 1)
+        self.assertEqual(
+            relation["remaining_runtime_only_missing_candidate_bucket_count"],
+            0,
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_candidate_coverage_status"],
+            "complete",
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_candidate_coverage_summary"],
+            "every runtime-only seam in this subset has narrowed-candidate coverage in this report",
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_narrowing_status"],
+            "runtime_only_blockers_mixed_readiness",
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_narrowing_summary"],
+            "some runtime-only seams in this subset already have narrowed-target representatives, while others still need more review",
         )
         self.assertEqual(
             relation["remaining_runtime_only_next_action"],
@@ -14673,6 +14825,18 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor runtime-only seams: default order, replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only seams missing narrowed-candidate coverage: default order, replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only seam coverage: default_order=default order (missing narrowed-candidate coverage in this report) and replay_order=replay order (missing narrowed-candidate coverage in this report)",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only seam next action: refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal",
             rendered,
         )
         self.assertIn(
