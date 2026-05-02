@@ -18541,6 +18541,19 @@ def summarize_query_family_transition(
         else:
             change_scope = "changed"
 
+    request_side_drift_present = bool(request_side_changed_fields)
+    reset_side_drift_present = bool(reset_side_changed_fields)
+    if change_scope == "same_query_family":
+        scope_summary = "same query family"
+    elif change_scope == "request_only":
+        scope_summary = "request-side drift only"
+    elif change_scope == "reset_only":
+        scope_summary = "reset-side drift only"
+    elif change_scope == "mixed":
+        scope_summary = "mixed request-side and reset-side drift"
+    else:
+        scope_summary = "query-family drift detected"
+
     request_side_summary = (
         "; ".join(request_side_changed_field_transitions)
         if request_side_changed_field_transitions
@@ -18559,16 +18572,19 @@ def summarize_query_family_transition(
         "changed_field_transitions": changed_field_transitions,
         "request_side_changed_fields": request_side_changed_fields,
         "request_side_changed_field_transitions": request_side_changed_field_transitions,
+        "request_side_drift_present": request_side_drift_present,
         "request_side_status": (
             "changed" if request_side_changed_fields else "same_request_side_query_family"
         ),
         "request_side_summary": request_side_summary,
         "reset_side_changed_fields": reset_side_changed_fields,
         "reset_side_changed_field_transitions": reset_side_changed_field_transitions,
+        "reset_side_drift_present": reset_side_drift_present,
         "reset_side_status": (
             "changed" if reset_side_changed_fields else "same_reset_side_query_family"
         ),
         "reset_side_summary": reset_side_summary,
+        "scope_summary": scope_summary,
         "summary": "; ".join(changed_field_transitions) if changed_field_transitions else "same query family",
     }
 
@@ -19121,6 +19137,22 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- current-vs-previous red query-family transition: "
                 f"{previous_red_anchor_query_family_transition}"
             )
+        previous_red_anchor_query_family_change_scope = str(
+            previous_red_anchor_query_family_transition_data.get("change_scope") or ""
+        ).strip()
+        if previous_red_anchor_query_family_change_scope:
+            lines.append(
+                "- current-vs-previous red query-family change scope: "
+                f"{previous_red_anchor_query_family_change_scope}"
+            )
+        previous_red_anchor_query_family_scope_summary = str(
+            previous_red_anchor_query_family_transition_data.get("scope_summary") or ""
+        ).strip()
+        if previous_red_anchor_query_family_scope_summary:
+            lines.append(
+                "- current-vs-previous red query-family drift scope: "
+                f"{previous_red_anchor_query_family_scope_summary}"
+            )
         previous_red_anchor_request_side_query_family_transition = str(
             previous_red_anchor_query_family_transition_data.get("request_side_summary")
             or ""
@@ -19273,6 +19305,22 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- current-vs-previous green query-family transition: "
                 f"{previous_green_sibling_query_family_transition}"
+            )
+        previous_green_sibling_query_family_change_scope = str(
+            previous_green_sibling_query_family_transition_data.get("change_scope") or ""
+        ).strip()
+        if previous_green_sibling_query_family_change_scope:
+            lines.append(
+                "- current-vs-previous green query-family change scope: "
+                f"{previous_green_sibling_query_family_change_scope}"
+            )
+        previous_green_sibling_query_family_scope_summary = str(
+            previous_green_sibling_query_family_transition_data.get("scope_summary") or ""
+        ).strip()
+        if previous_green_sibling_query_family_scope_summary:
+            lines.append(
+                "- current-vs-previous green query-family drift scope: "
+                f"{previous_green_sibling_query_family_scope_summary}"
             )
         previous_green_sibling_request_side_query_family_transition = str(
             previous_green_sibling_query_family_transition_data.get(

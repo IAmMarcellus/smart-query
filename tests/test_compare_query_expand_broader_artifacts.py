@@ -10780,6 +10780,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "revealed-signature changed",
                     "typed-plan-signature changed",
                 ],
+                "request_side_drift_present": True,
                 "request_side_status": "changed",
                 "request_side_summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
                 "reset_side_changed_fields": [
@@ -10792,8 +10793,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "reset-revealed-signature introduced",
                     "reset-typed-plan-signature introduced",
                 ],
+                "reset_side_drift_present": True,
                 "reset_side_status": "changed",
                 "reset_side_summary": "reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+                "scope_summary": "mixed request-side and reset-side drift",
                 "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
             },
         )
@@ -10832,6 +10835,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "revealed-signature changed",
                     "typed-plan-signature changed",
                 ],
+                "request_side_drift_present": True,
                 "request_side_status": "changed",
                 "request_side_summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
                 "reset_side_changed_fields": [
@@ -10844,8 +10848,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "reset-revealed-signature introduced",
                     "reset-typed-plan-signature introduced",
                 ],
+                "reset_side_drift_present": True,
                 "reset_side_status": "changed",
                 "reset_side_summary": "reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+                "scope_summary": "mixed request-side and reset-side drift",
                 "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
             },
         )
@@ -10881,6 +10887,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- current-vs-previous red query-family change scope: mixed",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red query-family drift scope: mixed request-side and reset-side drift",
+            rendered,
+        )
+        self.assertIn(
             "- current-vs-previous red request-side query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
             rendered,
         )
@@ -10902,6 +10916,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- current-vs-previous green query-family transition: query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed; reset-request-signature introduced; reset-revealed-signature introduced; reset-typed-plan-signature introduced",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green query-family change scope: mixed",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green query-family drift scope: mixed request-side and reset-side drift",
             rendered,
         )
         self.assertIn(
@@ -10956,12 +10978,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "changed_field_transitions": [],
                 "request_side_changed_fields": [],
                 "request_side_changed_field_transitions": [],
+                "request_side_drift_present": False,
                 "request_side_status": "same_request_side_query_family",
                 "request_side_summary": "same request-side query family",
                 "reset_side_changed_fields": [],
                 "reset_side_changed_field_transitions": [],
+                "reset_side_drift_present": False,
                 "reset_side_status": "same_reset_side_query_family",
                 "reset_side_summary": "same reset-side query family",
+                "scope_summary": "same query family",
                 "summary": "same query family",
             },
         )
@@ -10970,6 +10995,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- current-vs-previous green query-family transition: same query family",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green query-family change scope: same_query_family",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green query-family drift scope: same query family",
             rendered,
         )
 
@@ -11062,12 +11095,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "revealed-signature changed",
                     "typed-plan-signature changed",
                 ],
+                "request_side_drift_present": True,
                 "request_side_status": "changed",
                 "request_side_summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
                 "reset_side_changed_fields": [],
                 "reset_side_changed_field_transitions": [],
+                "reset_side_drift_present": False,
                 "reset_side_status": "same_reset_side_query_family",
                 "reset_side_summary": "same reset-side query family",
+                "scope_summary": "request-side drift only",
                 "summary": "query-count 3 -> 4; request-signature changed; revealed-signature changed; typed-plan-signature changed",
             },
         )
@@ -11149,6 +11185,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 ],
                 "request_side_changed_fields": [],
                 "request_side_changed_field_transitions": [],
+                "request_side_drift_present": False,
                 "request_side_status": "same_request_side_query_family",
                 "request_side_summary": "same request-side query family",
                 "reset_side_changed_fields": [
@@ -11161,8 +11198,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "reset-revealed-signature changed",
                     "reset-typed-plan-signature changed",
                 ],
+                "reset_side_drift_present": True,
                 "reset_side_status": "changed",
                 "reset_side_summary": "reset-request-signature changed; reset-revealed-signature changed; reset-typed-plan-signature changed",
+                "scope_summary": "reset-side drift only",
                 "summary": "reset-request-signature changed; reset-revealed-signature changed; reset-typed-plan-signature changed",
             },
         )
