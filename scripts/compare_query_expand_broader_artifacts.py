@@ -5734,6 +5734,11 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     ordered_changed_bucket_keys = order_compatibility_target_bucket_keys(changed_bucket_keys)
     decision_bucket_keys: list[str] = []
     decision_scope = "<none>"
+    accepted_bucket_group_keys: list[str] = []
+    accepted_bucket_labels: list[str] = []
+    accepted_bucket_label_summary = "<none>"
+    accepted_bundle_count_drift_lines: list[str] = []
+    accepted_bundle_count_drift_summary = "<none>"
     if metadata_only_change and changed_field_profile == "bundle_count_only":
         for bucket_group in COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS:
             ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
@@ -5752,6 +5757,8 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
             if decision_bucket_keys == ordered_bucket_group:
                 accepted_by_policy = True
                 break
+            if all(bucket_key in decision_bucket_keys for bucket_key in ordered_bucket_group):
+                accepted_bucket_group_keys = ordered_bucket_group
 
     decision_bucket_labels = [
         compatibility_target_bucket_label(bucket_key) for bucket_key in decision_bucket_keys
@@ -5773,6 +5780,25 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     )
     decision_bucket_label_summary = render_surface_list(decision_bucket_labels)
 
+    if accepted_bucket_group_keys:
+        accepted_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key) for bucket_key in accepted_bucket_group_keys
+        ]
+        accepted_bundle_count_drift_lines = (
+            summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+                exact_changed_bucket_lines,
+                bucket_keys=accepted_bucket_group_keys,
+            )
+        )
+        accepted_bucket_label_summary = render_surface_list(accepted_bucket_labels)
+        accepted_bundle_count_drift_summary = render_surface_list(
+            accepted_bundle_count_drift_lines
+            or [
+                f"{bucket_key}={compatibility_target_bucket_label(bucket_key)} (bundle count drift)"
+                for bucket_key in accepted_bucket_group_keys
+            ]
+        )
+
     return {
         "active": bool(decision_bucket_keys),
         "scope": decision_scope,
@@ -5782,6 +5808,11 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
         "bucket_label_summary": decision_bucket_label_summary,
         "bundle_count_drift_lines": decision_bundle_count_drift_lines,
         "bundle_count_drift_summary": decision_bundle_count_drift_summary,
+        "accepted_bucket_group_keys": accepted_bucket_group_keys,
+        "accepted_bucket_labels": accepted_bucket_labels,
+        "accepted_bucket_label_summary": accepted_bucket_label_summary,
+        "accepted_bundle_count_drift_lines": accepted_bundle_count_drift_lines,
+        "accepted_bundle_count_drift_summary": accepted_bundle_count_drift_summary,
     }
 
 

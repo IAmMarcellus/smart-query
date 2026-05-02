@@ -13532,6 +13532,46 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "make an explicit accept/reject contract decision on whether default order, replay order, after-reset order, and query-#2 bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), after_reset_order=after-reset order (bundle count: 137 -> 138), and query_two=query-#2 (bundle count: 115 -> 116)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_embedded_accepted_pair_within_broader_group(self) -> None:
+        decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=True,
+            changed_field_profile="bundle_count_only",
+            changed_bucket_keys=["default_order", "replay_order", "after_reset_order", "query_two"],
+            exact_changed_bucket_lines=[
+                "default_order=default order (bundle count: 149 -> 152)",
+                "replay_order=replay order (bundle count: 104 -> 106)",
+                "after_reset_order=after-reset order (bundle count: 137 -> 138)",
+                "query_two=query-#2 (bundle count: 115 -> 116)",
+            ],
+        )
+
+        self.assertTrue(decision["active"])
+        self.assertFalse(decision["accepted_by_policy"])
+        self.assertEqual(decision["scope"], "broader_multi_bucket_group")
+        self.assertEqual(
+            decision["accepted_bucket_group_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            decision["accepted_bucket_labels"],
+            ["default order", "replay order"],
+        )
+        self.assertEqual(
+            decision["accepted_bucket_label_summary"],
+            "default order and replay order",
+        )
+        self.assertEqual(
+            decision["accepted_bundle_count_drift_lines"],
+            [
+                "default_order=default order (bundle count: 149 -> 152)",
+                "replay_order=replay order (bundle count: 104 -> 106)",
+            ],
+        )
+        self.assertEqual(
+            decision["accepted_bundle_count_drift_summary"],
+            "default_order=default order (bundle count: 149 -> 152) and replay_order=replay order (bundle count: 104 -> 106)",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_accepted_default_and_replay_bundle_count_contract(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
