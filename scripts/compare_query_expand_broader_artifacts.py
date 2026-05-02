@@ -2523,6 +2523,9 @@ COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
 COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("default_order", "replay_order"),
 )
+COMPATIBILITY_TARGET_BUNDLE_COUNT_PERSISTENCE_REFRESH_BUCKET_GROUPS = (
+    ("after_reset_order",),
+)
 COMPATIBILITY_TARGET_READY_CANDIDATE_STATUSES = {"stable", "dominant"}
 
 
@@ -5816,6 +5819,51 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     }
 
 
+def summarize_branch_selector_bundle_count_persistence_refresh(
+    *,
+    metadata_only_change: bool,
+    changed_field_profile: str,
+    changed_bucket_keys: list[str],
+    exact_changed_bucket_lines: list[str],
+) -> dict[str, Any]:
+    matched_bucket_keys: list[str] = []
+    ordered_changed_bucket_keys = order_compatibility_target_bucket_keys(changed_bucket_keys)
+    if metadata_only_change and changed_field_profile == "bundle_count_only":
+        for bucket_group in COMPATIBILITY_TARGET_BUNDLE_COUNT_PERSISTENCE_REFRESH_BUCKET_GROUPS:
+            ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
+            if ordered_changed_bucket_keys == ordered_bucket_group:
+                matched_bucket_keys = ordered_bucket_group
+                break
+
+    bucket_labels = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in matched_bucket_keys
+    ]
+    bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=matched_bucket_keys,
+        )
+        if matched_bucket_keys
+        else []
+    )
+    bundle_count_drift_summary = render_surface_list(
+        bundle_count_drift_lines
+        or [
+            f"{bucket_key}={compatibility_target_bucket_label(bucket_key)} (bundle count drift)"
+            for bucket_key in matched_bucket_keys
+        ]
+    )
+
+    return {
+        "active": bool(matched_bucket_keys),
+        "bucket_keys": matched_bucket_keys,
+        "bucket_labels": bucket_labels,
+        "bucket_label_summary": render_surface_list(bucket_labels),
+        "bundle_count_drift_lines": bundle_count_drift_lines,
+        "bundle_count_drift_summary": bundle_count_drift_summary,
+    }
+
+
 def summarize_branch_selector_compatibility_target_contract_exact_changed_bucket_line_is_generic(
     bucket_key: str,
     line: str,
@@ -6458,6 +6506,14 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                 exact_changed_bucket_lines=exact_changed_bucket_lines,
             )
         )
+        bundle_count_persistence_refresh = (
+            summarize_branch_selector_bundle_count_persistence_refresh(
+                metadata_only_change=metadata_only_change,
+                changed_field_profile=changed_field_profile,
+                changed_bucket_keys=changed_bucket_keys,
+                exact_changed_bucket_lines=exact_changed_bucket_lines,
+            )
+        )
         if metadata_only_change and explicit_bundle_count_contract_decision["accepted_by_policy"]:
             status = "carried_forward_with_accepted_bundle_count_drift"
             status_reason = "accepted_bundle_count_contract_decision"
@@ -6483,6 +6539,12 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                     "the narrowed compatibility-target contract kept the same representative state labels, "
                     "and the only exact carry drift is "
                     f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata"
+                )
+            elif bundle_count_persistence_refresh["active"]:
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    "and the only exact carry drift is "
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle count metadata"
                 )
             elif changed_field_profile == "bundle_count_only":
                 summary = (
@@ -6530,6 +6592,12 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                     "belongs inside the narrowed compatibility target "
                     f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
                     "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+                )
+            elif bundle_count_persistence_refresh["active"]:
+                next_action = (
+                    "use the next comparable sibling/family refresh to judge whether "
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift persists cleanly inside the narrowed compatibility target "
+                    f"({bundle_count_persistence_refresh['bundle_count_drift_summary']}) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
                 )
             elif changed_bucket_transition_summaries:
                 next_action = (
@@ -6860,6 +6928,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         changed_bucket_keys=changed_bucket_keys,
         exact_changed_bucket_lines=exact_changed_bucket_lines,
     )
+    bundle_count_persistence_refresh = summarize_branch_selector_bundle_count_persistence_refresh(
+        metadata_only_change=contract_change_signal == "metadata_only",
+        changed_field_profile=changed_field_profile,
+        changed_bucket_keys=changed_bucket_keys,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
+    )
 
     if contract_status == "not_needed":
         status = "not_needed"
@@ -6918,6 +6992,11 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
                     "freeze-ready is not enough by itself because "
                     f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift still needs an explicit "
                     "accept/reject contract decision against the prior family summary"
+                )
+            elif bundle_count_persistence_refresh["active"]:
+                summary = (
+                    "freeze-ready is not enough by itself because "
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary"
                 )
             elif changed_field_profile == "bundle_count_only":
                 summary = (
@@ -7502,10 +7581,27 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
                 exact_changed_bucket_lines=exact_changed_bucket_lines,
             )
         )
+        bundle_count_persistence_refresh = (
+            summarize_branch_selector_bundle_count_persistence_refresh(
+                metadata_only_change=(
+                    freeze_gate_status == "blocked_on_contract_change"
+                    and contract_change_signal == "metadata_only"
+                ),
+                changed_field_profile=changed_field_profile,
+                changed_bucket_keys=changed_bucket_keys,
+                exact_changed_bucket_lines=exact_changed_bucket_lines,
+            )
+        )
         if explicit_bundle_count_contract_decision["active"]:
             summary = (
                 "the family already has a freeze-ready narrower target candidate, but "
                 f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only contract review "
+                "still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+            )
+        elif bundle_count_persistence_refresh["active"]:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but "
+                f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only persistence review "
                 "still blocks freezing it and sibling branch fanout still blocks runtime retarget"
             )
         elif freeze_gate_status == "blocked_on_contract_change":

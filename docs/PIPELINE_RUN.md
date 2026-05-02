@@ -20,27 +20,26 @@
 
 ## Current state
 
-- Latest authoritative family refresh: **2026-05-02 17:55 UTC**.
-- Latest builder follow-through: **2026-05-02 17:55 UTC**.
-- Active family reference: `/tmp/sq-family-20260502T1755Z-accepted-subgroup.json`.
-- Active local red anchor: `1777738495505457593-859021`.
+- Latest authoritative family refresh: **2026-05-02 18:13 UTC**.
+- Latest builder follow-through: **2026-05-02 18:29 UTC**.
+- Active family reference: `/tmp/sq-family-20260502T1813Z.json`.
+- Active local red anchor: `1777745364472375021-1042041`.
 - Family posture is still **mixed-case** with `runtime_retarget_gate.status=blocked_by_branch_fanout` and `stable_surface_count=0`.
-- The refreshed current family now narrows carried drift back to `after_reset_order` only, while broader historical evidence still matters for contract interpretation.
+- The active checked family still carries broader metadata-only drift, even though the freshest local sibling narrows its reopen to `after_reset_order` only.
 - Current split:
-  - carried-drift seams in the current family: `after_reset_order`
-  - embedded accepted subgroup still visible for review when broader carry returns: `default_order`, `replay_order`
+  - carried-drift seams in the active family: `default_order`, `replay_order`, `after_reset_order`
   - remaining open family/runtime drift outside the current carry: `query_two`, `later_query_drift`
-- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, and broader multi-bucket metadata-only carry all have explicit contract-decision handling based on the real carried group; broader carry now also preserves any embedded accepted default/replay subgroup for review, but only the exact default/replay pair preserves the accepted-policy / freezeable path.
-- Supplemental current-code evidence: `/tmp/sq-family-20260502T1755Z-accepted-subgroup.json` narrows the current comparable family to `changed_bucket_keys=[after_reset_order]`, while the code path still keeps the accepted default/replay subgroup visible when a wider four-bucket carry is the active shape.
+- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, and broader multi-bucket metadata-only carry now each have dedicated wording paths based on the real carried group; only the exact default/replay pair preserves the accepted-policy / freezeable path, while exact `after_reset_order` carry now asks for one more comparable persistence refresh.
+- Supplemental current-code evidence: `/tmp/sq-family-20260502T1829Z-after-reset-persistence-current-code.json` confirms the new exact-`after_reset_order` persistence-review path exists, but on the broader 17:15 baseline current code still widens back to four-bucket metadata-only carry (`default_order`, `replay_order`, `after_reset_order`, `query_two`) rather than holding the narrower case.
 - No freeze or runtime move is justified yet.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'compatibility_target_contract_continuity or carries_context_metadata_review_inputs or focus_bundle_count_drift_lines or freeze_vs_runtime_decision_carries_runtime_and_freeze_review_inputs or runtime_only_persists_new_anchor_same_seams or latest_local_anchor_freeze_vs_runtime_transition'`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or accepted_default_and_replay or tracks_multi_bucket_metadata_only_transition_summaries'`
-- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260502T1755Z-accepted-subgroup.json --prior-family-report-json /tmp/sq-family-20260502T1715Z-broader-contract.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
-- Current result: **green**, with the targeted contract-decision slice at **10 tests**, fresh family evidence narrowing the current carry back to `after_reset_order`, and current code preserving the accepted default/replay subgroup inside broader multi-bucket carry review without widening the exact accepted-policy path.
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or accepted_default_and_replay or persistence_refresh or tracks_multi_bucket_metadata_only_transition_summaries'`
+- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260502T1829Z-after-reset-persistence-current-code.json --prior-family-report-json /tmp/sq-family-20260502T1715Z-broader-contract.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
+- Current result: **green**, with the targeted contract-decision/persistence-refresh slice green, the exact Rust guard still green, and current code proving the exact `after_reset_order` persistence-review path without changing the active live-family call.
 
 ## Operating rules
 
@@ -60,7 +59,8 @@
 - Keep the canonical required-command-capture-compatible lane frozen.
 - Keep passing the prior family report through `--prior-family-report-json` on the next comparable sibling/family refresh.
 - Preserve the exact-pair default/replay acceptance only; do not silently widen that policy to any broader carry shape.
-- Use the next comparable sibling/family refresh to judge whether the newly narrowed `after_reset_order` metadata-only carry persists cleanly, while still keeping the accepted default/replay subgroup visible if broader carry returns.
+- Use the exact `after_reset_order` persistence-review wording only when the checked family actually narrows to that lone metadata-only carry again.
+- Until that happens, keep the next parity decision on the active three-bucket metadata-only carry in `/tmp/sq-family-20260502T1813Z.json`.
 - Do not retarget runtime unless new evidence changes the family read.
 
 ## Why the lane is still blocked
@@ -73,12 +73,12 @@
 
 ## Latest evidence snapshot
 
-### 2026-05-02 17:55 UTC — broader carry now preserves embedded accepted subgroup, current family narrows again
-- Re-ran the targeted contract-decision compare slice; `py_compile` passed and the targeted pytest selection passed at `10` tests.
-- Tightened `summarize_branch_selector_explicit_bundle_count_contract_decision` so broader multi-bucket metadata-only carry now keeps any embedded accepted default/replay subgroup visible for review, without widening the accepted-policy path itself.
-- Refreshed current-code family evidence as `/tmp/sq-family-20260502T1755Z-accepted-subgroup.json` against `/tmp/sq-family-20260502T1715Z-broader-contract.json`.
-- The refreshed current family narrowed back down to `changed_bucket_keys=[after_reset_order]` with `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, so runtime retargeting is still blocked — but the compare layer is now better prepared for the next time broader carry returns.
-- This keeps runtime retargeting blocked for the right reason while removing another review blind spot: broader carry can now surface the embedded accepted default/replay subgroup explicitly instead of making that relationship invisible.
+### 2026-05-02 18:29 UTC — exact after-reset metadata carry now gets persistence-review wording, active family still broader
+- Re-ran the targeted compare-harness slice with the new persistence-review tests; `py_compile` passed, the targeted pytest selection passed, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` passed.
+- Tightened `summarize_branch_selector_compatibility_target_contract_continuity`, `summarize_branch_selector_compatibility_target_freeze_gate`, and `summarize_branch_selector_freeze_vs_runtime_decision` so exact metadata-only `after_reset_order` carry now asks for one more comparable sibling/family persistence refresh instead of falling back to generic bundle-count review or broader accept/reject contract wording.
+- Re-read the broader 17:15 baseline on current code as `/tmp/sq-family-20260502T1829Z-after-reset-persistence-current-code.json`.
+- That refresh showed the important boundary explicitly: the new helper works for the exact `after_reset_order` case, but current-code family evidence against the broader baseline still widens to four-bucket metadata-only carry (`default_order`, `replay_order`, `after_reset_order`, `query_two`) rather than holding the narrower seam.
+- This keeps runtime retargeting blocked for the right reason while making the compare layer more precise the next time the checked family really does narrow to exact `after_reset_order` carry.
 
 ### 2026-05-02 16:45 UTC — exact default/replay acceptance landed, but the active family widened again
 - Re-ran the focused compare-harness continuity/freeze/runtime slice; `py_compile` passed and the targeted pytest selection passed at `20` tests.
