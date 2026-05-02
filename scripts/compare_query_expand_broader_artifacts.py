@@ -13459,6 +13459,14 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         anchor_bucket_keys,
         classified_bucket_keys,
     )
+    remaining_changed_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        changed_bucket_keys,
+        anchor_changed_bucket_keys,
+    )
+    remaining_runtime_only_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        runtime_only_blocking_bucket_keys,
+        anchor_runtime_only_bucket_keys,
+    )
 
     anchor_bucket_labels = [
         compatibility_target_bucket_label(bucket_key) for bucket_key in anchor_bucket_keys
@@ -13474,6 +13482,14 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     anchor_unclassified_bucket_labels = [
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in anchor_unclassified_bucket_keys
+    ]
+    remaining_changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in remaining_changed_bucket_keys
+    ]
+    remaining_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in remaining_runtime_only_bucket_keys
     ]
 
     anchor_bundle_label = str(
@@ -13505,6 +13521,16 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
             f"{render_surface_list(anchor_bucket_labels)}"
         )
 
+    if remaining_changed_bucket_labels:
+        summary += (
+            "; carried drift still open elsewhere in the family: "
+            + render_surface_list(remaining_changed_bucket_labels)
+        )
+    if remaining_runtime_only_bucket_labels:
+        summary += (
+            "; other runtime-only blockers still open elsewhere in the family: "
+            + render_surface_list(remaining_runtime_only_bucket_labels)
+        )
     if anchor_unclassified_bucket_labels:
         summary += (
             "; unclassified here: " + render_surface_list(anchor_unclassified_bucket_labels)
@@ -13521,6 +13547,10 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "anchor_runtime_only_bucket_labels": anchor_runtime_only_bucket_labels,
         "anchor_unclassified_bucket_keys": anchor_unclassified_bucket_keys,
         "anchor_unclassified_bucket_labels": anchor_unclassified_bucket_labels,
+        "remaining_changed_bucket_keys": remaining_changed_bucket_keys,
+        "remaining_changed_bucket_labels": remaining_changed_bucket_labels,
+        "remaining_runtime_only_bucket_keys": remaining_runtime_only_bucket_keys,
+        "remaining_runtime_only_bucket_labels": remaining_runtime_only_bucket_labels,
         "summary": summary,
     }
 
@@ -20924,6 +20954,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- latest local anchor carried-drift seams: "
                 f"{', '.join(str(label) for label in latest_local_anchor_changed_bucket_labels)}"
+            )
+        latest_local_anchor_remaining_changed_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_changed_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_remaining_changed_bucket_labels:
+            lines.append(
+                "- carried drift not reopened on latest local anchor: "
+                f"{', '.join(str(label) for label in latest_local_anchor_remaining_changed_bucket_labels)}"
+            )
+        latest_local_anchor_remaining_runtime_only_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "remaining_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_remaining_runtime_only_bucket_labels:
+            lines.append(
+                "- family-only runtime blockers outside latest local anchor: "
+                f"{', '.join(str(label) for label in latest_local_anchor_remaining_runtime_only_bucket_labels)}"
             )
         latest_local_anchor_unclassified_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(

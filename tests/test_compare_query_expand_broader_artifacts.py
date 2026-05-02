@@ -12680,7 +12680,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "anchor_runtime_only_bucket_labels": ["default order", "replay order"],
                 "anchor_unclassified_bucket_keys": [],
                 "anchor_unclassified_bucket_labels": [],
-                "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order",
+                "remaining_changed_bucket_keys": ["after_reset_order"],
+                "remaining_changed_bucket_labels": ["after-reset order"],
+                "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
+                "remaining_runtime_only_bucket_labels": ["query-#2", "later-query drift"],
+                "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             },
         )
 
@@ -14541,7 +14545,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor drift summary: latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order",
+            "- carried drift not reopened on latest local anchor: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- family-only runtime blockers outside latest local anchor: query-#2, later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor drift summary: latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             rendered,
         )
 
