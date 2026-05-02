@@ -2520,6 +2520,9 @@ COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
     ("default_order", "replay_order"),
 )
+COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
+    ("default_order", "replay_order"),
+)
 COMPATIBILITY_TARGET_READY_CANDIDATE_STATUSES = {"stable", "dominant"}
 
 
@@ -2545,6 +2548,13 @@ def order_compatibility_target_bucket_keys(bucket_keys: Iterable[str] | None) ->
         normalized_bucket_keys,
         key=lambda bucket_key: (order_index.get(bucket_key, len(order_index)), bucket_key),
     )
+
+
+def compatibility_target_continuity_allows_freeze(status: str | None) -> bool:
+    return str(status or "") in {
+        "carried_forward_exactly",
+        "carried_forward_with_accepted_bundle_count_drift",
+    }
 
 
 def summarize_compatibility_target_bucket_key_overlap(
@@ -3436,16 +3446,16 @@ def summarize_freeze_vs_runtime_post_continuity_checkpoint(
         runtime_only_blocking_bucket_keys or []
     )
 
-    if not allow_freeze or continuity_status != "carried_forward_exactly":
+    if not allow_freeze or not compatibility_target_continuity_allows_freeze(continuity_status):
         summary_reasons: list[str] = []
         if not allow_freeze:
             summary_reasons.append(
                 "the narrowed target still cannot be frozen on this family report"
             )
-        if continuity_status != "carried_forward_exactly":
+        if not compatibility_target_continuity_allows_freeze(continuity_status):
             summary_reasons.append(
                 "continuity is "
-                f"{continuity_status} instead of carried_forward_exactly"
+                f"{continuity_status} instead of a freeze-eligible carried contract"
             )
         summary = (
             "post-continuity checkpoint is not applicable because "
@@ -3476,28 +3486,34 @@ def summarize_freeze_vs_runtime_post_continuity_checkpoint(
         for bucket_key in runtime_only_blocking_bucket_keys
     ]
 
+    continuity_prefix = "the carried-forward narrowed target"
+    continuity_blocker_phrase = "the carried drift"
+    if continuity_status == "carried_forward_with_accepted_bundle_count_drift":
+        continuity_prefix = "the accepted bundle-count narrowed target"
+        continuity_blocker_phrase = "the accepted bundle-count carry"
+
     if not blocking_bucket_keys:
         status = "exact_carry_runtime_clear"
         summary = (
-            "the carried-forward narrowed target is freeze-ready and the checked family is not currently reporting any runtime blocker buckets"
+            f"{continuity_prefix} is freeze-ready and the checked family is not currently reporting any runtime blocker buckets"
         )
     elif runtime_only_blocking_bucket_keys and not runtime_blocking_changed_bucket_keys:
         status = "exact_carry_runtime_only_blocked"
         summary = (
-            "the carried-forward narrowed target is freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside the carried drift: "
+            f"{continuity_prefix} is freeze-ready, but runtime stays blocked entirely by runtime-only seam buckets outside {continuity_blocker_phrase}: "
             f"{render_surface_list(runtime_only_blocking_bucket_labels)}"
         )
     elif runtime_blocking_changed_bucket_keys and not runtime_only_blocking_bucket_keys:
         status = "exact_carry_shared_runtime_blocked"
         summary = (
-            "the carried-forward narrowed target is freeze-ready, but runtime stays blocked entirely by seam buckets that still sit inside the carried drift: "
+            f"{continuity_prefix} is freeze-ready, but runtime stays blocked entirely by seam buckets that still sit inside {continuity_blocker_phrase}: "
             f"{render_surface_list(runtime_blocking_changed_bucket_labels)}"
         )
     else:
         status = "exact_carry_mixed_runtime_blocked"
         summary = (
-            "the carried-forward narrowed target is freeze-ready, but runtime stays blocked by both shared drift buckets "
-            f"({render_surface_list(runtime_blocking_changed_bucket_labels)}) and runtime-only seam buckets outside the carried drift "
+            f"{continuity_prefix} is freeze-ready, but runtime stays blocked by both shared drift buckets "
+            f"({render_surface_list(runtime_blocking_changed_bucket_labels)}) and runtime-only seam buckets outside {continuity_blocker_phrase} "
             f"({render_surface_list(runtime_only_blocking_bucket_labels)})"
         )
 
@@ -5724,6 +5740,14 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
                 decision_bucket_keys = ordered_bucket_group
                 break
 
+    accepted_by_policy = False
+    if decision_bucket_keys:
+        for bucket_group in COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS:
+            ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
+            if decision_bucket_keys == ordered_bucket_group:
+                accepted_by_policy = True
+                break
+
     decision_bucket_labels = [
         compatibility_target_bucket_label(bucket_key) for bucket_key in decision_bucket_keys
     ]
@@ -5746,6 +5770,7 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
 
     return {
         "active": bool(decision_bucket_keys),
+        "accepted_by_policy": accepted_by_policy,
         "bucket_keys": decision_bucket_keys,
         "bucket_labels": decision_bucket_labels,
         "bucket_label_summary": decision_bucket_label_summary,
@@ -5912,6 +5937,8 @@ def summarize_branch_selector_compatibility_target_contract_change_signal(
 ) -> str:
     if status == "carried_forward_exactly":
         return "exact_match"
+    if status == "carried_forward_with_accepted_bundle_count_drift":
+        return "accepted_metadata_only"
     if status == "no_prior_contract":
         return "continuity_unverified"
     if status != "contract_changed":
@@ -6394,7 +6421,20 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                 exact_changed_bucket_lines=exact_changed_bucket_lines,
             )
         )
-        if metadata_only_change:
+        if metadata_only_change and explicit_bundle_count_contract_decision["accepted_by_policy"]:
+            status = "carried_forward_with_accepted_bundle_count_drift"
+            status_reason = "accepted_bundle_count_contract_decision"
+            summary = (
+                "the narrowed compatibility-target contract kept the same representative state labels, and "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata is now accepted inside the carried target"
+            )
+            next_action = (
+                "treat the carried target as freezeable under the accepted "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision "
+                f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+            )
+            exact_match = False
+        elif metadata_only_change:
             changed_bucket_labels = render_surface_list(
                 [detail.get("bucket_label", detail.get("bucket_key", "<none>")) for detail in changed_bucket_details]
             )
@@ -6776,6 +6816,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         contract_change_signal = str(
             compatibility_target_contract_continuity.get("contract_change_signal") or "<none>"
         )
+    explicit_bundle_count_contract_decision = summarize_branch_selector_explicit_bundle_count_contract_decision(
+        metadata_only_change=contract_change_signal in {"metadata_only", "accepted_metadata_only"},
+        changed_field_profile=changed_field_profile,
+        changed_bucket_keys=changed_bucket_keys,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
+    )
 
     if contract_status == "not_needed":
         status = "not_needed"
@@ -6797,28 +6843,37 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
             or compatibility_target_narrowing.get("next_action")
             or "resolve the remaining open seam buckets before freezing the narrower target"
         )
-    elif continuity_status == "carried_forward_exactly":
+    elif compatibility_target_continuity_allows_freeze(continuity_status):
         status = "ready_to_freeze"
         allow_freeze = True
         review_as_fresh_contract = False
-        summary = (
-            "freeze-ready is backed by exact contract continuity, so this narrower compatibility target can be frozen without treating freeze_ready alone as proof"
-        )
-        next_action = (
-            "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget"
-        )
+        if continuity_status == "carried_forward_exactly":
+            summary = (
+                "freeze-ready is backed by exact contract continuity, so this narrower compatibility target can be frozen without treating freeze_ready alone as proof"
+            )
+            next_action = (
+                "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget"
+            )
+        elif explicit_bundle_count_contract_decision["active"]:
+            summary = (
+                "freeze-ready is backed by the accepted "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision, "
+                "so this narrower compatibility target can now be frozen without reopening the same metadata-only carry"
+            )
+            next_action = (
+                "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+            )
+        else:
+            summary = (
+                "freeze-ready is backed by an accepted bundle-count contract decision, so this narrower compatibility target can now be frozen without reopening the same metadata-only carry"
+            )
+            next_action = (
+                "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+            )
     elif continuity_status == "contract_changed":
         status = "blocked_on_contract_change"
         allow_freeze = False
         review_as_fresh_contract = True
-        explicit_bundle_count_contract_decision = (
-            summarize_branch_selector_explicit_bundle_count_contract_decision(
-                metadata_only_change=contract_change_signal == "metadata_only",
-                changed_field_profile=changed_field_profile,
-                changed_bucket_keys=changed_bucket_keys,
-                exact_changed_bucket_lines=exact_changed_bucket_lines,
-            )
-        )
         if contract_change_signal == "metadata_only":
             if explicit_bundle_count_contract_decision["active"]:
                 summary = (
@@ -7378,9 +7433,21 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         )
     elif allow_freeze:
         status = "freeze_narrower_target_runtime_blocked"
-        summary = (
-            "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget"
+        explicit_bundle_count_contract_decision = summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=contract_change_signal in {"metadata_only", "accepted_metadata_only"},
+            changed_field_profile=changed_field_profile,
+            changed_bucket_keys=changed_bucket_keys,
+            exact_changed_bucket_lines=exact_changed_bucket_lines,
         )
+        if continuity_status == "carried_forward_with_accepted_bundle_count_drift" and explicit_bundle_count_contract_decision["active"]:
+            summary = (
+                "the narrowed compatibility target can now be frozen under the accepted "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision, but sibling branch fanout still blocks any smart-query runtime retarget"
+            )
+        else:
+            summary = (
+                "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget"
+            )
         next_action = (
             "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
         )
