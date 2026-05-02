@@ -13387,6 +13387,144 @@ def summarize_latest_local_smart_query_red_anchor(
     }
 
 
+def summarize_latest_local_anchor_freeze_vs_runtime_relation(
+    latest_local_smart_query_red_anchor: dict[str, Any] | None,
+    freeze_vs_runtime_decision: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(latest_local_smart_query_red_anchor, dict):
+        return {}
+
+    anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                latest_local_smart_query_red_anchor.get("reopened_local_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    if not anchor_bucket_keys:
+        return {}
+
+    decision = (
+        freeze_vs_runtime_decision if isinstance(freeze_vs_runtime_decision, dict) else {}
+    )
+    changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("changed_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    runtime_blocking_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("runtime_blocking_changed_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("blocking_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    runtime_only_blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_bucket_keys")
+                or summarize_compatibility_target_bucket_key_difference(
+                    blocking_bucket_keys,
+                    runtime_blocking_changed_bucket_keys,
+                )
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+
+    anchor_changed_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        anchor_bucket_keys,
+        changed_bucket_keys,
+    )
+    anchor_runtime_only_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        anchor_bucket_keys,
+        runtime_only_blocking_bucket_keys,
+    )
+    classified_bucket_keys = order_compatibility_target_bucket_keys(
+        anchor_changed_bucket_keys + anchor_runtime_only_bucket_keys
+    )
+    anchor_unclassified_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        anchor_bucket_keys,
+        classified_bucket_keys,
+    )
+
+    anchor_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in anchor_bucket_keys
+    ]
+    anchor_changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in anchor_changed_bucket_keys
+    ]
+    anchor_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in anchor_runtime_only_bucket_keys
+    ]
+    anchor_unclassified_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in anchor_unclassified_bucket_keys
+    ]
+
+    anchor_bundle_label = str(
+        latest_local_smart_query_red_anchor.get("bundle_label") or "<none>"
+    )
+    if anchor_changed_bucket_keys and anchor_runtime_only_bucket_keys:
+        status = "mixed_carried_drift_and_runtime_only"
+        summary = (
+            f"latest local red anchor {anchor_bundle_label} reopens carried-drift seams "
+            f"{render_surface_list(anchor_changed_bucket_labels)} and runtime-only seams outside the carried drift "
+            f"{render_surface_list(anchor_runtime_only_bucket_labels)}"
+        )
+    elif anchor_runtime_only_bucket_keys:
+        status = "runtime_only_only"
+        summary = (
+            f"latest local red anchor {anchor_bundle_label} reopens only runtime-only seams outside the carried drift: "
+            f"{render_surface_list(anchor_runtime_only_bucket_labels)}"
+        )
+    elif anchor_changed_bucket_keys:
+        status = "carried_drift_only"
+        summary = (
+            f"latest local red anchor {anchor_bundle_label} reopens only carried-drift seams: "
+            f"{render_surface_list(anchor_changed_bucket_labels)}"
+        )
+    else:
+        status = "decision_classification_unavailable"
+        summary = (
+            f"latest local red anchor {anchor_bundle_label} reopens seams that this freeze-vs-runtime decision does not classify yet: "
+            f"{render_surface_list(anchor_bucket_labels)}"
+        )
+
+    if anchor_unclassified_bucket_labels:
+        summary += (
+            "; unclassified here: " + render_surface_list(anchor_unclassified_bucket_labels)
+        )
+
+    return {
+        "status": status,
+        "anchor_bundle_label": anchor_bundle_label,
+        "anchor_bucket_keys": anchor_bucket_keys,
+        "anchor_bucket_labels": anchor_bucket_labels,
+        "anchor_changed_bucket_keys": anchor_changed_bucket_keys,
+        "anchor_changed_bucket_labels": anchor_changed_bucket_labels,
+        "anchor_runtime_only_bucket_keys": anchor_runtime_only_bucket_keys,
+        "anchor_runtime_only_bucket_labels": anchor_runtime_only_bucket_labels,
+        "anchor_unclassified_bucket_keys": anchor_unclassified_bucket_keys,
+        "anchor_unclassified_bucket_labels": anchor_unclassified_bucket_labels,
+        "summary": summary,
+    }
+
+
 def branch_selector_entry_for_surface(report: dict[str, Any], surface: str) -> dict[str, Any] | None:
     for entry in report.get("branch_selector_summary", {}).get("entries") or []:
         if entry.get("surface") == surface:
@@ -18387,6 +18525,12 @@ def summarize_split_bundle_branch_selector_reports(
     latest_local_smart_query_red_anchor = summarize_latest_local_smart_query_red_anchor(
         reports
     )
+    latest_local_anchor_freeze_vs_runtime_relation = (
+        summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            latest_local_smart_query_red_anchor,
+            freeze_vs_runtime_decision,
+        )
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -18426,6 +18570,7 @@ def summarize_split_bundle_branch_selector_reports(
         "compatibility_target_freeze_gate": compatibility_target_freeze_gate,
         "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
         "latest_local_smart_query_red_anchor": latest_local_smart_query_red_anchor,
+        "latest_local_anchor_freeze_vs_runtime_relation": latest_local_anchor_freeze_vs_runtime_relation,
         "notes": notes,
     }
 
@@ -20465,10 +20610,18 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if compatibility_target_freeze_gate.get("next_action"):
             lines.append(f"- next action: {compatibility_target_freeze_gate.get('next_action')}")
 
+    raw_freeze_vs_runtime_decision = summary.get("freeze_vs_runtime_decision") or {}
     freeze_vs_runtime_decision = resolve_freeze_vs_runtime_decision_render_fields(
-        summary.get("freeze_vs_runtime_decision") or {}
+        raw_freeze_vs_runtime_decision
     )
     if freeze_vs_runtime_decision:
+        latest_local_anchor_freeze_vs_runtime_relation = (
+            summary.get("latest_local_anchor_freeze_vs_runtime_relation")
+            or summarize_latest_local_anchor_freeze_vs_runtime_relation(
+                latest_local_smart_query_red_anchor,
+                raw_freeze_vs_runtime_decision,
+            )
+        )
         lines.append("freeze-vs-runtime decision:")
         lines.append(f"- status: {freeze_vs_runtime_decision.get('status', '<none>')}")
         if freeze_vs_runtime_decision.get("summary"):
@@ -20741,6 +20894,55 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- runtime blockers outside narrowed drift: "
                 f"{', '.join(str(label) for label in runtime_only_blocking_bucket_labels)}"
+            )
+        latest_local_anchor_drift_relation_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get("status") or ""
+        ).strip()
+        if latest_local_anchor_drift_relation_status:
+            lines.append(
+                "- latest local anchor drift relation: "
+                f"{latest_local_anchor_drift_relation_status}"
+            )
+        latest_local_anchor_runtime_only_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_runtime_only_bucket_labels:
+            lines.append(
+                "- latest local anchor runtime-only seams: "
+                f"{', '.join(str(label) for label in latest_local_anchor_runtime_only_bucket_labels)}"
+            )
+        latest_local_anchor_changed_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_changed_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_changed_bucket_labels:
+            lines.append(
+                "- latest local anchor carried-drift seams: "
+                f"{', '.join(str(label) for label in latest_local_anchor_changed_bucket_labels)}"
+            )
+        latest_local_anchor_unclassified_bucket_labels = (
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "anchor_unclassified_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_unclassified_bucket_labels:
+            lines.append(
+                "- latest local anchor unclassified seams: "
+                f"{', '.join(str(label) for label in latest_local_anchor_unclassified_bucket_labels)}"
+            )
+        latest_local_anchor_drift_relation_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get("summary") or ""
+        ).strip()
+        if latest_local_anchor_drift_relation_summary:
+            lines.append(
+                "- latest local anchor drift summary: "
+                f"{latest_local_anchor_drift_relation_summary}"
             )
         if runtime_only_blocking_bucket_keys:
             lines.append(

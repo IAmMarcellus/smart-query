@@ -12650,6 +12650,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_reports_runtime_only_anchor_reopen(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["default_order", "replay_order"],
+            },
+            {
+                "changed_bucket_keys": ["after_reset_order"],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation,
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "anchor_bucket_labels": ["default order", "replay order"],
+                "anchor_changed_bucket_keys": [],
+                "anchor_changed_bucket_labels": [],
+                "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                "anchor_runtime_only_bucket_labels": ["default order", "replay order"],
+                "anchor_unclassified_bucket_keys": [],
+                "anchor_unclassified_bucket_labels": [],
+                "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order",
+            },
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -14464,6 +14498,50 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- review posture: treat the narrowed target as a fresh contract before freezing it",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_relates_latest_local_anchor_to_runtime_only_drift(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "split-red-current",
+                    "reopened_local_bucket_keys": ["default_order", "replay_order"],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the family still needs more review before any freeze or runtime move",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_only_blocking_bucket_labels": [
+                        "default order",
+                        "replay order",
+                        "query-#2",
+                        "later-query drift",
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor drift relation: runtime_only_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only seams: default order, replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor drift summary: latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order",
             rendered,
         )
 
