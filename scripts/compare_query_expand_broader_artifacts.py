@@ -14035,6 +14035,96 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
             "; unclassified here: " + render_surface_list(anchor_unclassified_bucket_labels)
         )
 
+    runtime_only_persistence_review_statuses = {
+        "no_runtime_only_blockers",
+        "all_runtime_only_blockers_ready",
+    }
+    runtime_only_persistence_ready = bool(
+        anchor_runtime_only_bucket_keys or remaining_runtime_only_bucket_keys
+    ) and (
+        anchor_runtime_only_narrowing_status in runtime_only_persistence_review_statuses
+    ) and (
+        remaining_runtime_only_narrowing_status in runtime_only_persistence_review_statuses
+    )
+    runtime_only_persistence_blocked_by_missing_coverage = (
+        anchor_runtime_only_narrowing_status
+        in {
+            "candidate_status_unavailable",
+            "runtime_only_blockers_incomplete_candidate_coverage",
+        }
+        or remaining_runtime_only_narrowing_status
+        in {
+            "candidate_status_unavailable",
+            "runtime_only_blockers_incomplete_candidate_coverage",
+        }
+    )
+    if not (anchor_runtime_only_bucket_keys or remaining_runtime_only_bucket_keys):
+        runtime_only_persistence_review_status = "not_applicable"
+        runtime_only_persistence_review_summary = (
+            "no runtime-only seam remains on the latest local anchor or in the family-only remainder, so there is no separate persistence read to make here"
+        )
+        runtime_only_persistence_review_next_action = (
+            "focus the next review on carried drift or any still-unclassified local seam instead"
+        )
+    elif runtime_only_persistence_ready:
+        runtime_only_persistence_review_status = "ready_for_persistence_review"
+        runtime_only_persistence_review_summary = (
+            "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
+        )
+        if remaining_changed_bucket_labels:
+            runtime_only_persistence_review_next_action = (
+                "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on "
+                f"{render_surface_list(remaining_changed_bucket_labels)}"
+            )
+        else:
+            runtime_only_persistence_review_next_action = (
+                "judge whether this latest-local runtime-only reopen persists before another freeze or runtime move"
+            )
+    elif runtime_only_persistence_blocked_by_missing_coverage:
+        runtime_only_persistence_review_status = "needs_candidate_coverage"
+        runtime_only_persistence_review_summary = (
+            "some runtime-only seams still lack narrowed-candidate coverage, so persistence review would be premature"
+        )
+        next_action_lines = list(
+            dict.fromkeys(
+                [
+                    action
+                    for action in [
+                        anchor_runtime_only_next_action,
+                        remaining_runtime_only_next_action,
+                    ]
+                    if action
+                ]
+            )
+        )
+        runtime_only_persistence_review_next_action = (
+            render_surface_list(next_action_lines)
+            if next_action_lines
+            else "refresh narrowed-candidate coverage for the remaining runtime-only seams before treating this local reopen as persistent"
+        )
+    else:
+        runtime_only_persistence_review_status = "needs_more_narrowing"
+        runtime_only_persistence_review_summary = (
+            "some runtime-only seams still need narrower-target review before persistence can be judged cleanly"
+        )
+        next_action_lines = list(
+            dict.fromkeys(
+                [
+                    action
+                    for action in [
+                        anchor_runtime_only_next_action,
+                        remaining_runtime_only_next_action,
+                    ]
+                    if action
+                ]
+            )
+        )
+        runtime_only_persistence_review_next_action = (
+            render_surface_list(next_action_lines)
+            if next_action_lines
+            else "finish the remaining runtime-only narrowing review before treating this local reopen as persistent"
+        )
+
     return {
         "status": status,
         "anchor_bundle_label": anchor_bundle_label,
@@ -14100,8 +14190,217 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "remaining_runtime_only_narrowing_status": remaining_runtime_only_narrowing_status,
         "remaining_runtime_only_narrowing_summary": remaining_runtime_only_narrowing_summary,
         "remaining_runtime_only_next_action": remaining_runtime_only_next_action,
+        "runtime_only_persistence_review_status": runtime_only_persistence_review_status,
+        "runtime_only_persistence_review_summary": runtime_only_persistence_review_summary,
+        "runtime_only_persistence_review_next_action": runtime_only_persistence_review_next_action,
         "summary": summary,
     }
+
+
+def summarize_latest_local_anchor_freeze_vs_runtime_transition(
+    latest_local_anchor_freeze_vs_runtime_relation: dict[str, Any] | None,
+    previous_summary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(latest_local_anchor_freeze_vs_runtime_relation, dict):
+        return {}
+
+    current_relation = latest_local_anchor_freeze_vs_runtime_relation
+    current_relation_status = str(current_relation.get("status") or "").strip()
+    current_anchor_bundle_label = str(
+        current_relation.get("anchor_bundle_label") or "<none>"
+    )
+    current_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (current_relation.get("anchor_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    current_anchor_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in current_anchor_bucket_keys
+    ]
+
+    transition: dict[str, Any] = {
+        "status": "no_previous_report",
+        "previous_relation_status": "",
+        "current_relation_status": current_relation_status,
+        "previous_anchor_bundle_label": "",
+        "current_anchor_bundle_label": current_anchor_bundle_label,
+        "previous_anchor_bucket_keys": [],
+        "previous_anchor_bucket_labels": [],
+        "current_anchor_bucket_keys": current_anchor_bucket_keys,
+        "current_anchor_bucket_labels": current_anchor_bucket_labels,
+        "shared_anchor_bucket_keys": [],
+        "shared_anchor_bucket_labels": [],
+        "added_anchor_bucket_keys": current_anchor_bucket_keys,
+        "added_anchor_bucket_labels": current_anchor_bucket_labels,
+        "removed_anchor_bucket_keys": [],
+        "removed_anchor_bucket_labels": [],
+        "anchor_bundle_changed": False,
+        "anchor_bucket_set_changed": False,
+        "anchor_seam_transition_summary": "",
+    }
+
+    if not isinstance(previous_summary, dict):
+        transition["summary"] = (
+            "no prior family report was provided, so this latest-local-anchor relation still needs a sibling refresh before it can be treated as persisted or flipped"
+        )
+        return transition
+
+    previous_relation = previous_summary.get("latest_local_anchor_freeze_vs_runtime_relation")
+    if not isinstance(previous_relation, dict):
+        transition["status"] = "previous_relation_missing"
+        transition["summary"] = (
+            "a prior family report was provided, but it did not carry the latest-local-anchor freeze-vs-runtime relation, so persistence still needs one comparable refresh"
+        )
+        return transition
+
+    previous_relation_status = str(previous_relation.get("status") or "").strip()
+    previous_anchor_bundle_label = str(
+        previous_relation.get("anchor_bundle_label") or "<none>"
+    )
+    previous_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (previous_relation.get("anchor_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    previous_anchor_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in previous_anchor_bucket_keys
+    ]
+    shared_anchor_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        previous_anchor_bucket_keys,
+        current_anchor_bucket_keys,
+    )
+    added_anchor_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        current_anchor_bucket_keys,
+        previous_anchor_bucket_keys,
+    )
+    removed_anchor_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        previous_anchor_bucket_keys,
+        current_anchor_bucket_keys,
+    )
+    shared_anchor_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in shared_anchor_bucket_keys
+    ]
+    added_anchor_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in added_anchor_bucket_keys
+    ]
+    removed_anchor_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in removed_anchor_bucket_keys
+    ]
+    anchor_bundle_changed = previous_anchor_bundle_label != current_anchor_bundle_label
+    anchor_bucket_set_changed = previous_anchor_bucket_keys != current_anchor_bucket_keys
+
+    anchor_seam_transition_summary_parts: list[str] = []
+    if shared_anchor_bucket_labels:
+        if added_anchor_bucket_labels or removed_anchor_bucket_labels:
+            anchor_seam_transition_summary_parts.append(
+                "shared seams still reopened: "
+                + render_surface_list(shared_anchor_bucket_labels)
+            )
+        else:
+            anchor_seam_transition_summary_parts.append(
+                "same seams stayed reopened: "
+                + render_surface_list(shared_anchor_bucket_labels)
+            )
+    if added_anchor_bucket_labels:
+        anchor_seam_transition_summary_parts.append(
+            "newly reopened seams: "
+            + render_surface_list(added_anchor_bucket_labels)
+        )
+    if removed_anchor_bucket_labels:
+        anchor_seam_transition_summary_parts.append(
+            "seams no longer reopened: "
+            + render_surface_list(removed_anchor_bucket_labels)
+        )
+    anchor_seam_transition_summary = "; ".join(anchor_seam_transition_summary_parts)
+
+    transition.update(
+        {
+            "previous_relation_status": previous_relation_status,
+            "previous_anchor_bundle_label": previous_anchor_bundle_label,
+            "previous_anchor_bucket_keys": previous_anchor_bucket_keys,
+            "previous_anchor_bucket_labels": previous_anchor_bucket_labels,
+            "shared_anchor_bucket_keys": shared_anchor_bucket_keys,
+            "shared_anchor_bucket_labels": shared_anchor_bucket_labels,
+            "added_anchor_bucket_keys": added_anchor_bucket_keys,
+            "added_anchor_bucket_labels": added_anchor_bucket_labels,
+            "removed_anchor_bucket_keys": removed_anchor_bucket_keys,
+            "removed_anchor_bucket_labels": removed_anchor_bucket_labels,
+            "anchor_bundle_changed": anchor_bundle_changed,
+            "anchor_bucket_set_changed": anchor_bucket_set_changed,
+            "anchor_seam_transition_summary": anchor_seam_transition_summary,
+        }
+    )
+
+    if (
+        previous_relation_status == "runtime_only_only"
+        and current_relation_status == "runtime_only_only"
+    ):
+        if not anchor_bundle_changed and not anchor_bucket_set_changed:
+            transition["status"] = "runtime_only_persists_same_anchor_same_seams"
+            transition["summary"] = (
+                f"the latest-local runtime-only reopen persists unchanged on {current_anchor_bundle_label}: "
+                f"{render_surface_list(current_anchor_bucket_labels)}"
+            )
+        elif anchor_bundle_changed and not anchor_bucket_set_changed:
+            transition["status"] = "runtime_only_persists_new_anchor_same_seams"
+            transition["summary"] = (
+                "the latest-local runtime-only reopen persists across a new local anchor "
+                f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) while keeping the same seams: "
+                f"{render_surface_list(current_anchor_bucket_labels)}"
+            )
+        elif not anchor_bundle_changed and anchor_bucket_set_changed:
+            transition["status"] = "runtime_only_persists_same_anchor_changed_seams"
+            transition["summary"] = (
+                f"the latest-local runtime-only reopen stays on anchor {current_anchor_bundle_label}, but its seam set shifted from "
+                f"{render_surface_list(previous_anchor_bucket_labels)} to {render_surface_list(current_anchor_bucket_labels)}"
+            )
+        else:
+            transition["status"] = "runtime_only_persists_new_anchor_changed_seams"
+            transition["summary"] = (
+                "the latest-local runtime-only reopen persists across a new local anchor "
+                f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}), but its seam set shifted from "
+                f"{render_surface_list(previous_anchor_bucket_labels)} to {render_surface_list(current_anchor_bucket_labels)}"
+            )
+    elif previous_relation_status == current_relation_status:
+        transition["status"] = "relation_unchanged"
+        transition["summary"] = (
+            "the latest-local-anchor freeze-vs-runtime relation matches the previous family report: "
+            f"{current_relation_status or '<none>'}"
+        )
+    else:
+        transition["status"] = "relation_changed"
+        if current_relation_status == "runtime_only_only":
+            transition["summary"] = (
+                "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read "
+                f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
+            )
+            if anchor_seam_transition_summary:
+                transition["summary"] += f" ({anchor_seam_transition_summary})"
+        elif previous_relation_status == "runtime_only_only":
+            transition["summary"] = (
+                "the latest-local anchor no longer reads as a pure runtime-only reopen: "
+                f"{previous_relation_status} -> {current_relation_status or '<none>'}"
+            )
+            if anchor_seam_transition_summary:
+                transition["summary"] += f" ({anchor_seam_transition_summary})"
+        else:
+            transition["summary"] = (
+                "the latest-local-anchor freeze-vs-runtime relation changed between comparable family reports: "
+                f"{previous_relation_status or '<none>'} -> {current_relation_status or '<none>'}"
+            )
+            if anchor_seam_transition_summary:
+                transition["summary"] += f" ({anchor_seam_transition_summary})"
+
+    return transition
 
 
 def branch_selector_entry_for_surface(report: dict[str, Any], surface: str) -> dict[str, Any] | None:
@@ -19110,6 +19409,12 @@ def summarize_split_bundle_branch_selector_reports(
             freeze_vs_runtime_decision,
         )
     )
+    latest_local_anchor_freeze_vs_runtime_transition = (
+        summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            latest_local_anchor_freeze_vs_runtime_relation,
+            previous_summary,
+        )
+    )
 
     return {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
@@ -19150,6 +19455,7 @@ def summarize_split_bundle_branch_selector_reports(
         "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
         "latest_local_smart_query_red_anchor": latest_local_smart_query_red_anchor,
         "latest_local_anchor_freeze_vs_runtime_relation": latest_local_anchor_freeze_vs_runtime_relation,
+        "latest_local_anchor_freeze_vs_runtime_transition": latest_local_anchor_freeze_vs_runtime_transition,
         "notes": notes,
     }
 
@@ -21482,6 +21788,100 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor drift relation: "
                 f"{latest_local_anchor_drift_relation_status}"
             )
+        latest_local_anchor_freeze_vs_runtime_transition = (
+            summary.get("latest_local_anchor_freeze_vs_runtime_transition") or {}
+        )
+        latest_local_anchor_transition_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get("status") or ""
+        ).strip()
+        if latest_local_anchor_transition_status:
+            lines.append(
+                "- latest local anchor relation transition: "
+                f"{latest_local_anchor_transition_status}"
+            )
+        latest_local_anchor_transition_previous_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "previous_relation_status"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_current_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "current_relation_status"
+            )
+            or ""
+        ).strip()
+        if (
+            latest_local_anchor_transition_previous_status
+            or latest_local_anchor_transition_current_status
+        ):
+            lines.append(
+                "- latest local anchor relation statuses: "
+                f"previous={latest_local_anchor_transition_previous_status or '<none>'}, "
+                f"current={latest_local_anchor_transition_current_status or '<none>'}"
+            )
+        latest_local_anchor_transition_previous_bundle = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "previous_anchor_bundle_label"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_current_bundle = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "current_anchor_bundle_label"
+            )
+            or ""
+        ).strip()
+        if (
+            latest_local_anchor_transition_previous_bundle
+            or latest_local_anchor_transition_current_bundle
+        ):
+            lines.append(
+                "- latest local anchor bundle transition: "
+                f"previous={latest_local_anchor_transition_previous_bundle or '<none>'}, "
+                f"current={latest_local_anchor_transition_current_bundle or '<none>'}"
+            )
+        latest_local_anchor_transition_shared_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "shared_anchor_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_shared_labels:
+            lines.append(
+                "- latest local anchor seams still shared since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_shared_labels)}"
+            )
+        latest_local_anchor_transition_added_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "added_anchor_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_added_labels:
+            lines.append(
+                "- latest local anchor newly reopened seams since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_added_labels)}"
+            )
+        latest_local_anchor_transition_removed_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "removed_anchor_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_removed_labels:
+            lines.append(
+                "- latest local anchor seams no longer reopened since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_removed_labels)}"
+            )
+        latest_local_anchor_transition_summary = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get("summary") or ""
+        ).strip()
+        if latest_local_anchor_transition_summary:
+            lines.append(
+                "- latest local anchor relation transition summary: "
+                f"{latest_local_anchor_transition_summary}"
+            )
         latest_local_anchor_runtime_only_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(
                 "anchor_runtime_only_bucket_labels"
@@ -21789,6 +22189,39 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- family-only runtime blocker next action outside latest local anchor: "
                 f"{latest_local_anchor_remaining_runtime_only_next_action}"
+            )
+        latest_local_anchor_runtime_only_persistence_review_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "runtime_only_persistence_review_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_persistence_review_status:
+            lines.append(
+                "- latest local anchor runtime-only persistence review status: "
+                f"{latest_local_anchor_runtime_only_persistence_review_status}"
+            )
+        latest_local_anchor_runtime_only_persistence_review_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "runtime_only_persistence_review_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_persistence_review_summary:
+            lines.append(
+                "- latest local anchor runtime-only persistence review summary: "
+                f"{latest_local_anchor_runtime_only_persistence_review_summary}"
+            )
+        latest_local_anchor_runtime_only_persistence_review_next_action = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "runtime_only_persistence_review_next_action"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_persistence_review_next_action:
+            lines.append(
+                "- latest local anchor runtime-only persistence review next action: "
+                f"{latest_local_anchor_runtime_only_persistence_review_next_action}"
             )
         latest_local_anchor_unclassified_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(

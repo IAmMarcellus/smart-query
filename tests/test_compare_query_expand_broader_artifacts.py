@@ -8705,6 +8705,50 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- query-#2: open", rendered)
 
+    def test_summarize_split_bundle_branch_selector_reports_adds_latest_local_anchor_transition_when_previous_summary_is_provided(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-a",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-b",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="lex:importance+retrieval",
+                revealed_query_two="lex: importance of retrieval",
+                typed_plan_query_two="lex: importance of retrieval",
+                default_order_divergence="#1: epsilon.md != zeta.md",
+            ),
+        ]
+
+        with mock.patch.object(
+            MODULE,
+            "summarize_latest_local_anchor_freeze_vs_runtime_transition",
+            return_value={"status": "transition-added"},
+        ) as summarize_transition:
+            summary = MODULE.summarize_split_bundle_branch_selector_reports(
+                reports,
+                previous_summary={
+                    "latest_local_anchor_freeze_vs_runtime_relation": {
+                        "status": "runtime_only_only"
+                    }
+                },
+            )
+
+        summarize_transition.assert_called_once()
+        self.assertEqual(
+            summary["latest_local_anchor_freeze_vs_runtime_transition"],
+            {"status": "transition-added"},
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_marks_newer_local_red_sibling_as_anchor(self) -> None:
         reports = [
             self._report(
@@ -12734,6 +12778,9 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "remaining_runtime_only_narrowing_status": "candidate_status_unavailable",
                 "remaining_runtime_only_narrowing_summary": "runtime-only seams exist in this subset, but this report does not carry narrowed-candidate status for them yet",
                 "remaining_runtime_only_next_action": "refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family",
+                "runtime_only_persistence_review_status": "needs_candidate_coverage",
+                "runtime_only_persistence_review_summary": "some runtime-only seams still lack narrowed-candidate coverage, so persistence review would be premature",
+                "runtime_only_persistence_review_next_action": "refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal and refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family",
                 "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             },
         )
@@ -12893,6 +12940,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             relation["anchor_runtime_only_next_action"],
             "replay_order=replay order: refresh narrowed-candidate status on the next family report",
         )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "needs_candidate_coverage",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "some runtime-only seams still lack narrowed-candidate coverage, so persistence review would be premature",
+        )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_family_only_runtime_blocker_coverage(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
@@ -13015,6 +13070,164 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             relation["remaining_runtime_only_next_action"],
             "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "needs_candidate_coverage",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "some runtime-only seams still lack narrowed-candidate coverage, so persistence review would be premature",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal and later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_runtime_only_persistence_review_ready(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["default_order", "replay_order", "after_reset_order"],
+            },
+            {
+                "changed_bucket_keys": ["query_two"],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                    "replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (qmd replay order already has one dominant representative state)",
+                    "after_reset_order=after-reset order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (cache-reset order already has one dominant representative state)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+                "runtime_only_blocking_ready_bucket_next_actions": [
+                    "default_order=default order: carry default order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                    "replay_order=replay order: carry qmd replay order forward on its dominant representative state beta.md, epsilon.md, zeta.md",
+                    "after_reset_order=after-reset order: carry cache-reset order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                    "later_query_drift=later-query drift: carry later-query drift forward within query-#2 branch aligned importance branch on dominant state query-count: 4 | request-tail: expand: importance",
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                    "replay_order=replay order -> beta.md, epsilon.md, zeta.md [dominant; 3 bundles] (qmd replay order already has one dominant representative state)",
+                    "after_reset_order=after-reset order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (cache-reset order already has one dominant representative state)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on query-#2",
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": ["default_order", "replay_order"],
+                }
+            },
+        )
+
+        self.assertEqual(
+            transition["status"],
+            "runtime_only_persists_new_anchor_same_seams",
+        )
+        self.assertEqual(
+            transition["previous_relation_status"],
+            "runtime_only_only",
+        )
+        self.assertEqual(
+            transition["current_relation_status"],
+            "runtime_only_only",
+        )
+        self.assertEqual(
+            transition["previous_anchor_bundle_label"],
+            "split-red-prior",
+        )
+        self.assertEqual(
+            transition["current_anchor_bundle_label"],
+            "split-red-current",
+        )
+        self.assertEqual(
+            transition["shared_anchor_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(transition["added_anchor_bucket_keys"], [])
+        self.assertEqual(transition["removed_anchor_bucket_keys"], [])
+        self.assertTrue(transition["anchor_bundle_changed"])
+        self.assertFalse(transition["anchor_bucket_set_changed"])
+        self.assertEqual(
+            transition["anchor_seam_transition_summary"],
+            "same seams stayed reopened: default order and replay order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_shared_and_new_seams_when_relation_flips(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                ],
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "carried_drift_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": ["after_reset_order"],
+                }
+            },
+        )
+
+        self.assertEqual(transition["status"], "relation_changed")
+        self.assertEqual(
+            transition["shared_anchor_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            transition["added_anchor_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(transition["removed_anchor_bucket_keys"], [])
+        self.assertEqual(
+            transition["anchor_seam_transition_summary"],
+            "shared seams still reopened: after-reset order; newly reopened seams: default order and replay order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read carried_drift_only: default order, replay order, and after-reset order (shared seams still reopened: after-reset order; newly reopened seams: default order and replay order)",
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
@@ -14935,7 +15148,63 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- latest local anchor runtime-only persistence review status: needs_candidate_coverage",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review summary: some runtime-only seams still lack narrowed-candidate coverage, so persistence review would be premature",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review next action: refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal and later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch",
+            rendered,
+        )
+        self.assertIn(
             "- latest local anchor drift summary: latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_relation_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "anchor_bundle_label": "split-red-current",
+                    "anchor_bucket_keys": ["default_order", "replay_order"],
+                    "anchor_bucket_labels": ["default order", "replay order"],
+                },
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "runtime_only_persists_new_anchor_same_seams",
+                    "previous_relation_status": "runtime_only_only",
+                    "current_relation_status": "runtime_only_only",
+                    "previous_anchor_bundle_label": "split-red-prior",
+                    "current_anchor_bundle_label": "split-red-current",
+                    "shared_anchor_bucket_labels": ["default order", "replay order"],
+                    "added_anchor_bucket_labels": [],
+                    "removed_anchor_bucket_labels": [],
+                    "summary": "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor relation transition: runtime_only_persists_new_anchor_same_seams",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor relation statuses: previous=runtime_only_only, current=runtime_only_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor bundle transition: previous=split-red-prior, current=split-red-current",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor seams still shared since previous family report: default order, replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor relation transition summary: the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
             rendered,
         )
 
