@@ -6485,24 +6485,25 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                 "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
                 f"{change_summary}"
             )
-        if explicit_bundle_count_contract_decision["active"]:
-            next_action = (
-                "make an explicit accept/reject contract decision on whether "
-                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift "
-                "belongs inside the narrowed compatibility target "
-                f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
-                "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
-            )
-        elif changed_bucket_transition_summaries:
-            next_action = (
-                "read the focused change review summary "
-                f"({focus_change_review_summary if focus_change_review_summary != '<none>' else change_review_summary})"
-                + " before carrying this narrower target forward or freezing it for OpenMem"
-            )
-        else:
-            next_action = (
-                "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
-            )
+        if status != "carried_forward_with_accepted_bundle_count_drift":
+            if explicit_bundle_count_contract_decision["active"]:
+                next_action = (
+                    "make an explicit accept/reject contract decision on whether "
+                    f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift "
+                    "belongs inside the narrowed compatibility target "
+                    f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
+                    "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+                )
+            elif changed_bucket_transition_summaries:
+                next_action = (
+                    "read the focused change review summary "
+                    f"({focus_change_review_summary if focus_change_review_summary != '<none>' else change_review_summary})"
+                    + " before carrying this narrower target forward or freezing it for OpenMem"
+                )
+            else:
+                next_action = (
+                    "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
+                )
         exact_match = False
 
     contract_change_signal = summarize_branch_selector_compatibility_target_contract_change_signal(
