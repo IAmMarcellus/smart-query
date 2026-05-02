@@ -5727,6 +5727,91 @@ def resolve_branch_selector_compatibility_target_contract_focus_change_review_su
     return normalized_stored_summary or "<none>"
 
 
+def summarize_branch_selector_bundle_count_review_bucket_group(
+    bucket_keys: Iterable[str] | None,
+    exact_changed_bucket_lines: list[str],
+) -> dict[str, Any]:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys or [])
+    bucket_labels = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in ordered_bucket_keys
+    ]
+    bundle_count_drift_lines = (
+        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
+            exact_changed_bucket_lines,
+            bucket_keys=ordered_bucket_keys,
+        )
+        if ordered_bucket_keys
+        else []
+    )
+    bundle_count_drift_summary = render_surface_list(
+        bundle_count_drift_lines
+        or [
+            f"{bucket_key}={compatibility_target_bucket_label(bucket_key)} (bundle count drift)"
+            for bucket_key in ordered_bucket_keys
+        ]
+    )
+    return {
+        "bucket_keys": ordered_bucket_keys,
+        "bucket_labels": bucket_labels,
+        "bucket_label_summary": render_surface_list(bucket_labels),
+        "bundle_count_drift_lines": bundle_count_drift_lines,
+        "bundle_count_drift_summary": bundle_count_drift_summary,
+    }
+
+
+def render_branch_selector_bundle_count_bucket_group_needs_verb(
+    bucket_keys: Iterable[str] | None,
+) -> str:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys or [])
+    return "needs" if len(ordered_bucket_keys) == 1 else "need"
+
+
+def render_branch_selector_bundle_count_contract_review_status_summary(
+    explicit_bundle_count_contract_decision: dict[str, Any],
+) -> str:
+    clauses: list[str] = []
+    if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
+        clauses.append(
+            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} already match the accepted carry policy"
+        )
+    if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
+        clauses.append(
+            f"{explicit_bundle_count_contract_decision['pending_persistence_refresh_bucket_label_summary']} still "
+            f"{render_branch_selector_bundle_count_bucket_group_needs_verb(explicit_bundle_count_contract_decision.get('pending_persistence_refresh_bucket_keys'))} "
+            "one more comparable sibling/family persistence check"
+        )
+    if explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
+        clauses.append(
+            f"{explicit_bundle_count_contract_decision['pending_explicit_review_bucket_label_summary']} still "
+            f"{render_branch_selector_bundle_count_bucket_group_needs_verb(explicit_bundle_count_contract_decision.get('pending_explicit_review_bucket_keys'))} "
+            "explicit review"
+        )
+    return render_surface_list(clauses)
+
+
+def render_branch_selector_bundle_count_contract_review_blocker_summary(
+    explicit_bundle_count_contract_decision: dict[str, Any],
+) -> str:
+    clauses: list[str] = []
+    if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
+        clauses.append(
+            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} already match the accepted carry policy"
+        )
+    if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
+        clauses.append(
+            f"{explicit_bundle_count_contract_decision['pending_persistence_refresh_bucket_label_summary']} still "
+            f"{render_branch_selector_bundle_count_bucket_group_needs_verb(explicit_bundle_count_contract_decision.get('pending_persistence_refresh_bucket_keys'))} "
+            "one more comparable sibling/family persistence check"
+        )
+    if explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
+        clauses.append(
+            f"{explicit_bundle_count_contract_decision['pending_explicit_review_bucket_label_summary']} bundle-count-only drift still "
+            f"{render_branch_selector_bundle_count_bucket_group_needs_verb(explicit_bundle_count_contract_decision.get('pending_explicit_review_bucket_keys'))} "
+            "an explicit accept/reject contract decision against the prior family summary"
+        )
+    return render_surface_list(clauses)
+
+
 def summarize_branch_selector_explicit_bundle_count_contract_decision(
     *,
     metadata_only_change: bool,
@@ -5738,10 +5823,9 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     decision_bucket_keys: list[str] = []
     decision_scope = "<none>"
     accepted_bucket_group_keys: list[str] = []
-    accepted_bucket_labels: list[str] = []
-    accepted_bucket_label_summary = "<none>"
-    accepted_bundle_count_drift_lines: list[str] = []
-    accepted_bundle_count_drift_summary = "<none>"
+    pending_bucket_keys: list[str] = []
+    pending_persistence_refresh_bucket_keys: list[str] = []
+    pending_explicit_review_bucket_keys: list[str] = []
     if metadata_only_change and changed_field_profile == "bundle_count_only":
         for bucket_group in COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS:
             ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
@@ -5763,60 +5847,126 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
             if all(bucket_key in decision_bucket_keys for bucket_key in ordered_bucket_group):
                 accepted_bucket_group_keys = ordered_bucket_group
 
-    decision_bucket_labels = [
-        compatibility_target_bucket_label(bucket_key) for bucket_key in decision_bucket_keys
-    ]
-    decision_bundle_count_drift_lines = (
-        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
-            exact_changed_bucket_lines,
-            bucket_keys=decision_bucket_keys,
-        )
-        if decision_bucket_keys
-        else []
-    )
-    decision_bundle_count_drift_summary = render_surface_list(
-        decision_bundle_count_drift_lines
-        or [
-            f"{bucket_key}={compatibility_target_bucket_label(bucket_key)} (bundle count drift)"
-            for bucket_key in decision_bucket_keys
-        ]
-    )
-    decision_bucket_label_summary = render_surface_list(decision_bucket_labels)
-
     if accepted_bucket_group_keys:
-        accepted_bucket_labels = [
-            compatibility_target_bucket_label(bucket_key) for bucket_key in accepted_bucket_group_keys
-        ]
-        accepted_bundle_count_drift_lines = (
-            summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
-                exact_changed_bucket_lines,
-                bucket_keys=accepted_bucket_group_keys,
-            )
+        pending_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+            decision_bucket_keys,
+            accepted_bucket_group_keys,
         )
-        accepted_bucket_label_summary = render_surface_list(accepted_bucket_labels)
-        accepted_bundle_count_drift_summary = render_surface_list(
-            accepted_bundle_count_drift_lines
-            or [
-                f"{bucket_key}={compatibility_target_bucket_label(bucket_key)} (bundle count drift)"
-                for bucket_key in accepted_bucket_group_keys
-            ]
+        remaining_pending_bucket_keys = pending_bucket_keys
+        for bucket_group in COMPATIBILITY_TARGET_BUNDLE_COUNT_PERSISTENCE_REFRESH_BUCKET_GROUPS:
+            ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
+            if all(bucket_key in remaining_pending_bucket_keys for bucket_key in ordered_bucket_group):
+                pending_persistence_refresh_bucket_keys.extend(ordered_bucket_group)
+                remaining_pending_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+                    remaining_pending_bucket_keys,
+                    ordered_bucket_group,
+                )
+        pending_persistence_refresh_bucket_keys = order_compatibility_target_bucket_keys(
+            pending_persistence_refresh_bucket_keys
         )
+        pending_explicit_review_bucket_keys = remaining_pending_bucket_keys
+
+    decision_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
+        decision_bucket_keys,
+        exact_changed_bucket_lines,
+    )
+    accepted_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
+        accepted_bucket_group_keys,
+        exact_changed_bucket_lines,
+    )
+    pending_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
+        pending_bucket_keys,
+        exact_changed_bucket_lines,
+    )
+    pending_persistence_refresh_bucket_group = (
+        summarize_branch_selector_bundle_count_review_bucket_group(
+            pending_persistence_refresh_bucket_keys,
+            exact_changed_bucket_lines,
+        )
+    )
+    pending_explicit_review_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
+        pending_explicit_review_bucket_keys,
+        exact_changed_bucket_lines,
+    )
 
     return {
         "active": bool(decision_bucket_keys),
         "scope": decision_scope,
         "accepted_by_policy": accepted_by_policy,
-        "bucket_keys": decision_bucket_keys,
-        "bucket_labels": decision_bucket_labels,
-        "bucket_label_summary": decision_bucket_label_summary,
-        "bundle_count_drift_lines": decision_bundle_count_drift_lines,
-        "bundle_count_drift_summary": decision_bundle_count_drift_summary,
+        **decision_bucket_group,
         "accepted_bucket_group_keys": accepted_bucket_group_keys,
-        "accepted_bucket_labels": accepted_bucket_labels,
-        "accepted_bucket_label_summary": accepted_bucket_label_summary,
-        "accepted_bundle_count_drift_lines": accepted_bundle_count_drift_lines,
-        "accepted_bundle_count_drift_summary": accepted_bundle_count_drift_summary,
+        "accepted_bucket_labels": accepted_bucket_group["bucket_labels"],
+        "accepted_bucket_label_summary": accepted_bucket_group["bucket_label_summary"],
+        "accepted_bundle_count_drift_lines": accepted_bucket_group["bundle_count_drift_lines"],
+        "accepted_bundle_count_drift_summary": accepted_bucket_group["bundle_count_drift_summary"],
+        "pending_bucket_keys": pending_bucket_keys,
+        "pending_bucket_labels": pending_bucket_group["bucket_labels"],
+        "pending_bucket_label_summary": pending_bucket_group["bucket_label_summary"],
+        "pending_bundle_count_drift_lines": pending_bucket_group["bundle_count_drift_lines"],
+        "pending_bundle_count_drift_summary": pending_bucket_group["bundle_count_drift_summary"],
+        "pending_persistence_refresh_bucket_keys": pending_persistence_refresh_bucket_keys,
+        "pending_persistence_refresh_bucket_labels": pending_persistence_refresh_bucket_group["bucket_labels"],
+        "pending_persistence_refresh_bucket_label_summary": pending_persistence_refresh_bucket_group["bucket_label_summary"],
+        "pending_persistence_refresh_bundle_count_drift_lines": pending_persistence_refresh_bucket_group["bundle_count_drift_lines"],
+        "pending_persistence_refresh_bundle_count_drift_summary": pending_persistence_refresh_bucket_group["bundle_count_drift_summary"],
+        "pending_explicit_review_bucket_keys": pending_explicit_review_bucket_keys,
+        "pending_explicit_review_bucket_labels": pending_explicit_review_bucket_group["bucket_labels"],
+        "pending_explicit_review_bucket_label_summary": pending_explicit_review_bucket_group["bucket_label_summary"],
+        "pending_explicit_review_bundle_count_drift_lines": pending_explicit_review_bucket_group["bundle_count_drift_lines"],
+        "pending_explicit_review_bundle_count_drift_summary": pending_explicit_review_bucket_group["bundle_count_drift_summary"],
+        "has_embedded_accepted_bucket_group": bool(accepted_bucket_group_keys and pending_bucket_keys),
+        "has_pending_persistence_refresh": bool(pending_persistence_refresh_bucket_keys),
+        "has_pending_explicit_review": bool(pending_explicit_review_bucket_keys),
     }
+
+
+def render_branch_selector_bundle_count_contract_review_next_action(
+    explicit_bundle_count_contract_decision: dict[str, Any],
+) -> str:
+    action_clauses: list[str] = []
+    if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
+        action_clauses.append(
+            "carry forward the accepted "
+            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} bundle-count drift "
+            f"({explicit_bundle_count_contract_decision['accepted_bundle_count_drift_summary']})"
+        )
+    if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
+        action_clauses.append(
+            "use the next comparable sibling/family refresh to judge whether "
+            f"{explicit_bundle_count_contract_decision['pending_persistence_refresh_bucket_label_summary']} bundle-count-only drift persists cleanly inside the narrowed compatibility target "
+            f"({explicit_bundle_count_contract_decision['pending_persistence_refresh_bundle_count_drift_summary']})"
+        )
+    if explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
+        action_clauses.append(
+            "make an explicit accept/reject contract decision on whether "
+            f"{explicit_bundle_count_contract_decision['pending_explicit_review_bucket_label_summary']} bundle-count-only drift "
+            "belongs inside the narrowed compatibility target "
+            f"({explicit_bundle_count_contract_decision['pending_explicit_review_bundle_count_drift_summary']})"
+        )
+    if action_clauses:
+        return (
+            ", then ".join(action_clauses)
+            + " before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+        )
+    if explicit_bundle_count_contract_decision.get("active"):
+        return (
+            "make an explicit accept/reject contract decision on whether "
+            f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift "
+            "belongs inside the narrowed compatibility target "
+            f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
+            "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+        )
+    return "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
+
+
+def render_branch_selector_bundle_count_persistence_refresh_next_action(
+    bundle_count_persistence_refresh: dict[str, Any],
+) -> str:
+    return (
+        "use the next comparable sibling/family refresh to judge whether "
+        f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift persists cleanly inside the narrowed compatibility target "
+        f"({bundle_count_persistence_refresh['bundle_count_drift_summary']}) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+    )
 
 
 def summarize_branch_selector_bundle_count_persistence_refresh(
@@ -5835,32 +5985,14 @@ def summarize_branch_selector_bundle_count_persistence_refresh(
                 matched_bucket_keys = ordered_bucket_group
                 break
 
-    bucket_labels = [
-        compatibility_target_bucket_label(bucket_key) for bucket_key in matched_bucket_keys
-    ]
-    bundle_count_drift_lines = (
-        summarize_branch_selector_compatibility_target_contract_bundle_count_drift_lines(
-            exact_changed_bucket_lines,
-            bucket_keys=matched_bucket_keys,
-        )
-        if matched_bucket_keys
-        else []
-    )
-    bundle_count_drift_summary = render_surface_list(
-        bundle_count_drift_lines
-        or [
-            f"{bucket_key}={compatibility_target_bucket_label(bucket_key)} (bundle count drift)"
-            for bucket_key in matched_bucket_keys
-        ]
+    bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
+        matched_bucket_keys,
+        exact_changed_bucket_lines,
     )
 
     return {
         "active": bool(matched_bucket_keys),
-        "bucket_keys": matched_bucket_keys,
-        "bucket_labels": bucket_labels,
-        "bucket_label_summary": render_surface_list(bucket_labels),
-        "bundle_count_drift_lines": bundle_count_drift_lines,
-        "bundle_count_drift_summary": bundle_count_drift_summary,
+        **bucket_group,
     }
 
 
@@ -6534,7 +6666,14 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             changed_field_labels = render_branch_selector_compatibility_target_contract_changed_fields(
                 sorted(changed_field_counts)
             )
-            if explicit_bundle_count_contract_decision["active"]:
+            if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    "and the only exact carry drift is "
+                    f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata; "
+                    f"{render_branch_selector_bundle_count_contract_review_status_summary(explicit_bundle_count_contract_decision)}"
+                )
+            elif explicit_bundle_count_contract_decision["active"]:
                 summary = (
                     "the narrowed compatibility-target contract kept the same representative state labels, "
                     "and the only exact carry drift is "
@@ -6586,18 +6725,12 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             )
         if status != "carried_forward_with_accepted_bundle_count_drift":
             if explicit_bundle_count_contract_decision["active"]:
-                next_action = (
-                    "make an explicit accept/reject contract decision on whether "
-                    f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift "
-                    "belongs inside the narrowed compatibility target "
-                    f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
-                    "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+                next_action = render_branch_selector_bundle_count_contract_review_next_action(
+                    explicit_bundle_count_contract_decision
                 )
             elif bundle_count_persistence_refresh["active"]:
-                next_action = (
-                    "use the next comparable sibling/family refresh to judge whether "
-                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift persists cleanly inside the narrowed compatibility target "
-                    f"({bundle_count_persistence_refresh['bundle_count_drift_summary']}) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+                next_action = render_branch_selector_bundle_count_persistence_refresh_next_action(
+                    bundle_count_persistence_refresh
                 )
             elif changed_bucket_transition_summaries:
                 next_action = (
@@ -6987,7 +7120,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         allow_freeze = False
         review_as_fresh_contract = True
         if contract_change_signal == "metadata_only":
-            if explicit_bundle_count_contract_decision["active"]:
+            if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
+                summary = (
+                    "freeze-ready is not enough by itself because "
+                    f"{render_branch_selector_bundle_count_contract_review_blocker_summary(explicit_bundle_count_contract_decision)}"
+                )
+            elif explicit_bundle_count_contract_decision["active"]:
                 summary = (
                     "freeze-ready is not enough by itself because "
                     f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift still needs an explicit "
@@ -7592,7 +7730,13 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
                 exact_changed_bucket_lines=exact_changed_bucket_lines,
             )
         )
-        if explicit_bundle_count_contract_decision["active"]:
+        if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but "
+                f"{render_branch_selector_bundle_count_contract_review_blocker_summary(explicit_bundle_count_contract_decision)} "
+                "and sibling branch fanout still blocks runtime retarget"
+            )
+        elif explicit_bundle_count_contract_decision["active"]:
             summary = (
                 "the family already has a freeze-ready narrower target candidate, but "
                 f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only contract review "
