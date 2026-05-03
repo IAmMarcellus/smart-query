@@ -13800,6 +13800,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(decision["has_embedded_accepted_bucket_group"])
         self.assertTrue(decision["has_pending_persistence_refresh"])
         self.assertTrue(decision["has_pending_explicit_review"])
+        self.assertEqual(
+            MODULE.render_branch_selector_bundle_count_contract_review_status_summary(decision),
+            "default order and replay order already match the accepted carry policy, after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary, and query-#2 bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
 
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_embedded_accepted_pair_with_query_two_review_remainder(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
@@ -13829,6 +13833,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(decision["has_embedded_accepted_bucket_group"])
         self.assertFalse(decision["has_pending_persistence_refresh"])
         self.assertTrue(decision["has_pending_explicit_review"])
+        self.assertEqual(
+            MODULE.render_branch_selector_bundle_count_contract_review_status_summary(decision),
+            "default order and replay order already match the accepted carry policy and query-#2 bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
 
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_exact_replay_and_after_reset_review_pair(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
@@ -15238,7 +15246,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, after-reset order, and query-#2 bundle count metadata; default order and replay order already match the accepted carry policy, after-reset order still needs one more comparable sibling/family persistence check, and query-#2 still needs explicit review",
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, after-reset order, and query-#2 bundle count metadata; default order and replay order already match the accepted carry policy, after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary, and query-#2 bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
         )
         self.assertEqual(
             continuity["next_action"],
@@ -15312,7 +15320,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, and query-#2 bundle count metadata; default order and replay order already match the accepted carry policy and query-#2 still needs explicit review",
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, and query-#2 bundle count metadata; default order and replay order already match the accepted carry policy and query-#2 bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
         )
         self.assertEqual(
             continuity["next_action"],

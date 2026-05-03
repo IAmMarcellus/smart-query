@@ -5784,15 +5784,15 @@ def render_branch_selector_bundle_count_contract_review_status_summary(
         )
     if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
         clauses.append(
-            f"{explicit_bundle_count_contract_decision['pending_persistence_refresh_bucket_label_summary']} still "
+            f"{explicit_bundle_count_contract_decision['pending_persistence_refresh_bucket_label_summary']} bundle-count-only drift still "
             f"{render_branch_selector_bundle_count_bucket_group_needs_verb(explicit_bundle_count_contract_decision.get('pending_persistence_refresh_bucket_keys'))} "
-            "one more comparable sibling/family persistence check"
+            "one more comparable sibling/family persistence check against the prior family summary"
         )
     if explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
         clauses.append(
-            f"{explicit_bundle_count_contract_decision['pending_explicit_review_bucket_label_summary']} still "
+            f"{explicit_bundle_count_contract_decision['pending_explicit_review_bucket_label_summary']} bundle-count-only drift still "
             f"{render_branch_selector_bundle_count_bucket_group_needs_verb(explicit_bundle_count_contract_decision.get('pending_explicit_review_bucket_keys'))} "
-            "explicit review"
+            "an explicit accept/reject contract decision against the prior family summary"
         )
     return render_surface_list(clauses)
 
