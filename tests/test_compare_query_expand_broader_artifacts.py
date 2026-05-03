@@ -632,6 +632,79 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             "prefer-command-capture-compatible",
         )
 
+    def test_main_keeps_prior_family_continuity_when_selection_mode_stays_same(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/tmp/legacy-compatible-bundle",
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+            "compatible_bundle_count": 3,
+            "provided_bundle_count": 3,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [
+                {
+                    "bundle_label": "legacy-compatible-bundle",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                }
+            ],
+        }
+        prior_report_path = pathlib.Path("/tmp/prior-family-report.json")
+        prior_summary = {
+            "selection_mode": "require-command-capture-compatible",
+            "requested_selection_mode": "prefer-command-capture-compatible",
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "read_json", return_value=prior_summary), \
+             mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name}), \
+             mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports, previous_summary=None: {"bundle_labels": [report["bundle"] for report in reports], "previous_summary": previous_summary} ) as summarize_reports, \
+             mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/tmp/root",
+                    "--require-command-capture-compatible",
+                    "--prior-family-report-json",
+                    str(prior_report_path),
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            summarize_reports.call_args.kwargs.get("previous_summary"),
+            prior_summary,
+        )
+        rendered_summary = render_summary.call_args.args[0]
+        self.assertEqual(
+            rendered_summary["prior_family_report_json"],
+            str(prior_report_path.resolve(strict=False)),
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_selection_relation"]["status"],
+            "selection_mode_match",
+        )
+        self.assertTrue(
+            rendered_summary["prior_family_report_selection_relation"]["allow_continuity_comparison"]
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_selection_relation"]["summary"],
+            "the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed",
+        )
+
     def test_main_errors_when_required_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": [
@@ -11347,6 +11420,68 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             },
         )
 
+    def test_summarize_query_branch_relation_marks_same_query_two_branch_request_side_drift(self) -> None:
+        relation = MODULE.summarize_query_branch_relation(
+            {
+                "status": "changed",
+                "change_scope": "request_only",
+                "request_side_drift_present": True,
+                "reset_side_drift_present": False,
+                "request_side_summary": "query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+                "reset_side_summary": "same reset-side query family",
+                "summary": "query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+            },
+            {
+                "status": "same_maintained_query_two_family_state",
+                "summary": "same maintained query-#2 family state",
+            },
+        )
+
+        self.assertEqual(
+            relation,
+            {
+                "query_family_status": "changed",
+                "query_family_change_scope": "request_only",
+                "maintained_query_two_transition_status": "same_maintained_query_two_family_state",
+                "same_maintained_query_two_branch": True,
+                "request_side_drift_present": True,
+                "reset_side_drift_present": False,
+                "status": "same_maintained_query_two_branch_request_side_drift",
+                "summary": "same maintained query-#2 branch with request-side query-family drift (query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed)",
+            },
+        )
+
+    def test_summarize_query_branch_relation_marks_same_query_family_when_query_two_branch_is_unchanged(self) -> None:
+        relation = MODULE.summarize_query_branch_relation(
+            {
+                "status": "same_query_family",
+                "change_scope": "same_query_family",
+                "request_side_drift_present": False,
+                "reset_side_drift_present": False,
+                "request_side_summary": "same request-side query family",
+                "reset_side_summary": "same reset-side query family",
+                "summary": "same query family",
+            },
+            {
+                "status": "same_maintained_query_two_family_state",
+                "summary": "same maintained query-#2 family state",
+            },
+        )
+
+        self.assertEqual(
+            relation,
+            {
+                "query_family_status": "same_query_family",
+                "query_family_change_scope": "same_query_family",
+                "maintained_query_two_transition_status": "same_maintained_query_two_family_state",
+                "same_maintained_query_two_branch": True,
+                "request_side_drift_present": False,
+                "reset_side_drift_present": False,
+                "status": "same_maintained_query_two_branch_same_query_family",
+                "summary": "same maintained query-#2 branch and same wider query family",
+            },
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_tracks_maintained_query_two_family_transitions(self) -> None:
         reports = [
             self._report(
@@ -11547,7 +11682,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- current-vs-previous red branch relation: same maintained query-#2 branch with request-side query-family drift (request-signature changed; revealed-signature changed; typed-plan-signature changed)",
+            rendered,
+        )
+        self.assertIn(
             "- current-vs-previous green maintained query-#2 transition: exact carry lost; request=exact query-document-second-query-family-green [run-1] :: vec:definition+importance+retrieval; revealed=exact revealed-second-typed-query-family-green [run-2] :: vec: definition of retrieval and its importance; typed-plan=exact typed-plan-second-non-hyde-query-family-green [run-3] :: vec: definition of retrieval and its importance -> request=exact query-document-second-query-family-red [run-1] :: vec:definition+retrieval+significance; revealed=best revealed-second-typed-query-family-red [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-red [run-3] (#1: ...) :: vec: definition of retrieval and its significance",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous green branch relation: maintained query-#2 branch changed; exact carry lost; request=exact query-document-second-query-family-green [run-1] :: vec:definition+importance+retrieval; revealed=exact revealed-second-typed-query-family-green [run-2] :: vec: definition of retrieval and its importance; typed-plan=exact typed-plan-second-non-hyde-query-family-green [run-3] :: vec: definition of retrieval and its importance -> request=exact query-document-second-query-family-red [run-1] :: vec:definition+retrieval+significance; revealed=best revealed-second-typed-query-family-red [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-red [run-3] (#1: ...) :: vec: definition of retrieval and its significance; query-family drift: request-signature changed; revealed-signature changed; typed-plan-signature changed",
             rendered,
         )
 
@@ -16458,6 +16601,41 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_match(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed",
+                },
+            }
+        )
+
+        self.assertIn("prior family report reference:", rendered)
+        self.assertIn("- path: /tmp/sq-family-previous.json", rendered)
+        self.assertIn(
+            "- selection relation: selection_mode_match (continuity comparable=yes)",
+            rendered,
+        )
+        self.assertIn(
+            "- selection modes: current=require-command-capture-compatible, prior=require-command-capture-compatible",
+            rendered,
+        )
+        self.assertIn(
+            "- requested selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
+            rendered,
+        )
+        self.assertIn(
+            "- summary: the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_mismatch(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -16991,7 +17169,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "shared_carried_drift_bucket_labels": ["after-reset order"],
                     "removed_carried_drift_bucket_labels": ["replay order"],
                     "carried_drift_transition_summary": "carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
-                    "summary": "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order)",
+                    "summary": "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
                 },
             }
         )
@@ -17018,6 +17196,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor carried-drift transition summary: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor relation transition summary: the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
             rendered,
         )
 

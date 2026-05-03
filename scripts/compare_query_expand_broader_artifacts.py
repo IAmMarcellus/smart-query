@@ -13841,6 +13841,14 @@ def summarize_latest_local_smart_query_red_anchor(
             or local_query_two_maintained_family_state(previous_locally_green_sibling),
         )
     )
+    current_vs_previous_red_anchor_branch_relation = summarize_query_branch_relation(
+        current_vs_previous_red_anchor_query_family_transition,
+        current_vs_previous_red_anchor_query_two_maintained_family_transition,
+    )
+    current_vs_previous_green_sibling_branch_relation = summarize_query_branch_relation(
+        current_vs_previous_green_sibling_query_family_transition,
+        current_vs_previous_green_sibling_query_two_maintained_family_transition,
+    )
 
     return {
         "status": status,
@@ -13898,6 +13906,7 @@ def summarize_latest_local_smart_query_red_anchor(
         ),
         "current_vs_previous_red_anchor_query_family_transition": current_vs_previous_red_anchor_query_family_transition,
         "current_vs_previous_red_anchor_query_two_maintained_family_transition": current_vs_previous_red_anchor_query_two_maintained_family_transition,
+        "current_vs_previous_red_anchor_branch_relation": current_vs_previous_red_anchor_branch_relation,
         "previous_locally_green_sibling_bundle_label": previous_locally_green_sibling_bundle_label,
         "previous_locally_green_sibling_related_bundle_labels": previous_locally_green_sibling_related_bundle_labels,
         "previous_locally_green_sibling_bucket_keys": previous_locally_green_sibling_bucket_keys,
@@ -13915,6 +13924,7 @@ def summarize_latest_local_smart_query_red_anchor(
         ),
         "current_vs_previous_green_sibling_query_family_transition": current_vs_previous_green_sibling_query_family_transition,
         "current_vs_previous_green_sibling_query_two_maintained_family_transition": current_vs_previous_green_sibling_query_two_maintained_family_transition,
+        "current_vs_previous_green_sibling_branch_relation": current_vs_previous_green_sibling_branch_relation,
         "previous_locally_green_sibling_qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
         "previous_locally_green_sibling_qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
         "previous_locally_green_sibling_qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
@@ -20733,6 +20743,143 @@ def summarize_query_two_maintained_family_state_transition(
     }
 
 
+def summarize_query_branch_relation(
+    query_family_transition: dict[str, Any] | None,
+    query_two_maintained_family_transition: dict[str, Any] | None,
+) -> dict[str, Any]:
+    query_family_transition = (
+        query_family_transition if isinstance(query_family_transition, dict) else {}
+    )
+    query_two_maintained_family_transition = (
+        query_two_maintained_family_transition
+        if isinstance(query_two_maintained_family_transition, dict)
+        else {}
+    )
+
+    query_family_status = str(query_family_transition.get("status") or "").strip()
+    query_family_change_scope = str(
+        query_family_transition.get("change_scope") or ""
+    ).strip()
+    query_two_status = str(
+        query_two_maintained_family_transition.get("status") or ""
+    ).strip()
+
+    if not query_family_status and not query_two_status:
+        return {}
+    if not query_two_status:
+        return {}
+
+    same_maintained_query_two_branch = (
+        query_two_status == "same_maintained_query_two_family_state"
+    )
+    request_side_summary = str(
+        query_family_transition.get("request_side_summary") or ""
+    ).strip()
+    reset_side_summary = str(
+        query_family_transition.get("reset_side_summary") or ""
+    ).strip()
+    query_two_summary = str(
+        query_two_maintained_family_transition.get("summary") or ""
+    ).strip()
+
+    relation: dict[str, Any] = {
+        "query_family_status": query_family_status or None,
+        "query_family_change_scope": query_family_change_scope or None,
+        "maintained_query_two_transition_status": query_two_status or None,
+        "same_maintained_query_two_branch": same_maintained_query_two_branch,
+        "request_side_drift_present": bool(
+            query_family_transition.get("request_side_drift_present")
+        ),
+        "reset_side_drift_present": bool(
+            query_family_transition.get("reset_side_drift_present")
+        ),
+    }
+
+    if same_maintained_query_two_branch:
+        if query_family_status == "same_query_family":
+            relation.update(
+                {
+                    "status": "same_maintained_query_two_branch_same_query_family",
+                    "summary": "same maintained query-#2 branch and same wider query family",
+                }
+            )
+            return relation
+
+        if query_family_change_scope == "request_only":
+            relation.update(
+                {
+                    "status": "same_maintained_query_two_branch_request_side_drift",
+                    "summary": (
+                        "same maintained query-#2 branch with request-side query-family drift"
+                        + (f" ({request_side_summary})" if request_side_summary else "")
+                    ),
+                }
+            )
+            return relation
+
+        if query_family_change_scope == "reset_only":
+            relation.update(
+                {
+                    "status": "same_maintained_query_two_branch_reset_side_drift",
+                    "summary": (
+                        "same maintained query-#2 branch with reset-side query-family drift"
+                        + (f" ({reset_side_summary})" if reset_side_summary else "")
+                    ),
+                }
+            )
+            return relation
+
+        if query_family_change_scope == "mixed":
+            detail_parts = [
+                detail
+                for detail in (request_side_summary, reset_side_summary)
+                if detail and not detail.startswith("same ")
+            ]
+            relation.update(
+                {
+                    "status": "same_maintained_query_two_branch_mixed_query_family_drift",
+                    "summary": (
+                        "same maintained query-#2 branch with mixed request-side and reset-side query-family drift"
+                        + (
+                            f" ({'; '.join(detail_parts)})"
+                            if detail_parts
+                            else ""
+                        )
+                    ),
+                }
+            )
+            return relation
+
+        relation.update(
+            {
+                "status": "same_maintained_query_two_branch_query_family_changed",
+                "summary": (
+                    "same maintained query-#2 branch with wider query-family drift"
+                    + (
+                        f" ({str(query_family_transition.get('summary') or '').strip()})"
+                        if str(query_family_transition.get("summary") or "").strip()
+                        else ""
+                    )
+                ),
+            }
+        )
+        return relation
+
+    branch_change_parts = ["maintained query-#2 branch changed"]
+    if query_two_summary:
+        branch_change_parts.append(query_two_summary)
+    query_family_summary = str(query_family_transition.get("summary") or "").strip()
+    if query_family_status == "changed" and query_family_summary:
+        branch_change_parts.append(f"query-family drift: {query_family_summary}")
+    relation.update(
+        {
+            "status": "maintained_query_two_branch_changed",
+            "summary": "; ".join(branch_change_parts),
+        }
+    )
+    return relation
+
+
 def summarize_prior_family_report_selection_relation(
     *,
     previous_summary: dict[str, Any] | None,
@@ -21351,6 +21498,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- current-vs-previous red maintained query-#2 transition: "
                 f"{previous_red_anchor_query_two_maintained_family_transition}"
             )
+        previous_red_anchor_branch_relation = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "current_vs_previous_red_anchor_branch_relation"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if previous_red_anchor_branch_relation:
+            lines.append(
+                "- current-vs-previous red branch relation: "
+                f"{previous_red_anchor_branch_relation}"
+            )
         previous_locally_red_anchor_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
                 "previous_locally_red_anchor_qmd_order_summary"
@@ -21523,6 +21684,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- current-vs-previous green maintained query-#2 transition: "
                 f"{previous_green_sibling_query_two_maintained_family_transition}"
+            )
+        previous_green_sibling_branch_relation = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "current_vs_previous_green_sibling_branch_relation"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if previous_green_sibling_branch_relation:
+            lines.append(
+                "- current-vs-previous green branch relation: "
+                f"{previous_green_sibling_branch_relation}"
             )
         previous_locally_green_sibling_qmd_order_summary = str(
             latest_local_smart_query_red_anchor.get(
