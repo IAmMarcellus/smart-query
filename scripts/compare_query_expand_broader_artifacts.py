@@ -22696,6 +22696,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- post-continuity summary: {post_continuity_checkpoint_summary}"
             )
+        post_continuity_checkpoint_status_family = {
+            "exact_carry_runtime_clear",
+            "exact_carry_shared_runtime_blocked",
+            "exact_carry_runtime_only_blocked",
+            "exact_carry_mixed_runtime_blocked",
+        }
+        if post_continuity_checkpoint_status in post_continuity_checkpoint_status_family:
+            checkpoint_freeze_ready = (
+                "accepted bundle-count narrowed target"
+                if post_continuity_checkpoint_status
+                in {"exact_carry_runtime_only_blocked", "exact_carry_mixed_runtime_blocked"}
+                and str(
+                    freeze_vs_runtime_decision.get("continuity_status") or ""
+                ).strip()
+                == "carried_forward_with_accepted_bundle_count_drift"
+                else "narrowed target"
+            )
+            lines.append(
+                "- freeze-vs-runtime checkpoint: "
+                f"{checkpoint_freeze_ready} can freeze on this checked family, "
+                "but smart-query runtime still waits for a mismatch that survives the checked qmd family"
+            )
         post_continuity_checkpoint_runtime_blocking_changed_bucket_labels = (
             freeze_vs_runtime_decision.get(
                 "post_continuity_checkpoint_runtime_blocking_changed_bucket_labels"

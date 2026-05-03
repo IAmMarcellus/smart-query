@@ -17014,6 +17014,32 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_post_continuity_freeze_vs_runtime_checkpoint(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "allow_runtime_retarget": False,
+                    "allow_freeze": True,
+                    "freeze_ready": True,
+                    "contract_status": "ready_to_freeze",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "freeze_gate_status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                    "blocking_bucket_keys": ["default_order", "query_two", "after_reset_order"],
+                    "runtime_blocking_changed_bucket_keys": ["default_order", "query_two"],
+                    "runtime_only_blocking_bucket_keys": ["after_reset_order"],
+                    "post_continuity_checkpoint_status": "exact_carry_mixed_runtime_blocked",
+                    "post_continuity_checkpoint_summary": "the accepted bundle-count narrowed target is freeze-ready, but runtime stays blocked by both shared drift buckets (default order and query-#2) and runtime-only seam buckets outside the accepted bundle-count carry (after-reset order)",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- freeze-vs-runtime checkpoint: accepted bundle-count narrowed target can freeze on this checked family, but smart-query runtime still waits for a mismatch that survives the checked qmd family",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_carried_drift_review_lines(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
