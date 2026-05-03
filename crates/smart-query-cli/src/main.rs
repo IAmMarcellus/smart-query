@@ -2443,14 +2443,14 @@ fn compare_raw_hits_by_routing_score(left: &RawHit, right: &RawHit) -> Ordering 
         .unwrap_or(Ordering::Equal)
         .then_with(|| source_count(right.hit_source).cmp(&source_count(left.hit_source)))
         .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
+        .then_with(|| left.source.start_line.cmp(&right.source.start_line))
+        .then_with(|| left.source.path.cmp(&right.source.path))
         .then_with(|| {
             right
                 .score
                 .partial_cmp(&left.score)
                 .unwrap_or(Ordering::Equal)
         })
-        .then_with(|| left.source.start_line.cmp(&right.source.start_line))
-        .then_with(|| left.source.path.cmp(&right.source.path))
 }
 
 fn structured_primary_multi_term_vector_display_score(quality: f32, max_quality: f32) -> f32 {
