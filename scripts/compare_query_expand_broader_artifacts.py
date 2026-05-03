@@ -6581,6 +6581,21 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         metadata_only_changed_bucket_count == changed_bucket_count
     )
     any_representative_state_changed = bool(representative_state_changed_bucket_keys)
+    metadata_only_change = all_changed_buckets_metadata_only and not bucket_membership_changed
+    explicit_bundle_count_contract_decision = (
+        summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=metadata_only_change,
+            changed_field_profile=changed_field_profile,
+            changed_bucket_keys=changed_bucket_keys,
+            exact_changed_bucket_lines=exact_changed_bucket_lines,
+        )
+    )
+    bundle_count_persistence_refresh = summarize_branch_selector_bundle_count_persistence_refresh(
+        metadata_only_change=metadata_only_change,
+        changed_field_profile=changed_field_profile,
+        changed_bucket_keys=changed_bucket_keys,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
+    )
 
     if not previous_narrowing:
         status = "no_prior_contract"
@@ -6639,23 +6654,6 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         change_summary = render_surface_list(changed_parts) if changed_parts else "the surfaced narrowed contract drifted"
         status = "contract_changed"
         status_reason = "bucket_contract_drift"
-        metadata_only_change = all_changed_buckets_metadata_only and not bucket_membership_changed
-        explicit_bundle_count_contract_decision = (
-            summarize_branch_selector_explicit_bundle_count_contract_decision(
-                metadata_only_change=metadata_only_change,
-                changed_field_profile=changed_field_profile,
-                changed_bucket_keys=changed_bucket_keys,
-                exact_changed_bucket_lines=exact_changed_bucket_lines,
-            )
-        )
-        bundle_count_persistence_refresh = (
-            summarize_branch_selector_bundle_count_persistence_refresh(
-                metadata_only_change=metadata_only_change,
-                changed_field_profile=changed_field_profile,
-                changed_bucket_keys=changed_bucket_keys,
-                exact_changed_bucket_lines=exact_changed_bucket_lines,
-            )
-        )
         if metadata_only_change and explicit_bundle_count_contract_decision["accepted_by_policy"]:
             status = "carried_forward_with_accepted_bundle_count_drift"
             status_reason = "accepted_bundle_count_contract_decision"
@@ -6810,6 +6808,8 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         "bundle_count_changed_bucket_keys": bundle_count_changed_bucket_keys,
         "bundle_count_drift_lines": bundle_count_drift_lines,
         "focus_bundle_count_drift_lines": focus_bundle_count_drift_lines,
+        "explicit_bundle_count_contract_decision": explicit_bundle_count_contract_decision,
+        "bundle_count_persistence_refresh": bundle_count_persistence_refresh,
         "change_review_summary": change_review_summary,
         "focus_change_review_summary": focus_change_review_summary,
         "contract_change_signal": contract_change_signal,
@@ -7210,6 +7210,8 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
         "bundle_count_changed_bucket_keys": bundle_count_changed_bucket_keys,
         "bundle_count_drift_lines": bundle_count_drift_lines,
         "focus_bundle_count_drift_lines": focus_bundle_count_drift_lines,
+        "explicit_bundle_count_contract_decision": explicit_bundle_count_contract_decision,
+        "bundle_count_persistence_refresh": bundle_count_persistence_refresh,
         "added_bucket_keys": added_bucket_keys,
         "added_bucket_details": added_bucket_details,
         "removed_bucket_keys": removed_bucket_keys,
@@ -7686,6 +7688,18 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     focus_change_review_summary = str(
         compatibility_target_freeze_gate.get("focus_change_review_summary") or ""
     )
+    explicit_bundle_count_contract_decision = summarize_branch_selector_explicit_bundle_count_contract_decision(
+        metadata_only_change=contract_change_signal in {"metadata_only", "accepted_metadata_only"},
+        changed_field_profile=changed_field_profile,
+        changed_bucket_keys=changed_bucket_keys,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
+    )
+    bundle_count_persistence_refresh = summarize_branch_selector_bundle_count_persistence_refresh(
+        metadata_only_change=contract_change_signal == "metadata_only",
+        changed_field_profile=changed_field_profile,
+        changed_bucket_keys=changed_bucket_keys,
+        exact_changed_bucket_lines=exact_changed_bucket_lines,
+    )
 
     if allow_runtime_retarget:
         status = "runtime_retarget_ready"
@@ -7698,12 +7712,6 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         )
     elif allow_freeze:
         status = "freeze_narrower_target_runtime_blocked"
-        explicit_bundle_count_contract_decision = summarize_branch_selector_explicit_bundle_count_contract_decision(
-            metadata_only_change=contract_change_signal in {"metadata_only", "accepted_metadata_only"},
-            changed_field_profile=changed_field_profile,
-            changed_bucket_keys=changed_bucket_keys,
-            exact_changed_bucket_lines=exact_changed_bucket_lines,
-        )
         if continuity_status == "carried_forward_with_accepted_bundle_count_drift" and explicit_bundle_count_contract_decision["active"]:
             summary = (
                 "the narrowed compatibility target can now be frozen under the accepted "
@@ -7718,28 +7726,6 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         )
     elif freeze_ready:
         status = "freeze_candidate_runtime_blocked"
-        explicit_bundle_count_contract_decision = (
-            summarize_branch_selector_explicit_bundle_count_contract_decision(
-                metadata_only_change=(
-                    freeze_gate_status == "blocked_on_contract_change"
-                    and contract_change_signal == "metadata_only"
-                ),
-                changed_field_profile=changed_field_profile,
-                changed_bucket_keys=changed_bucket_keys,
-                exact_changed_bucket_lines=exact_changed_bucket_lines,
-            )
-        )
-        bundle_count_persistence_refresh = (
-            summarize_branch_selector_bundle_count_persistence_refresh(
-                metadata_only_change=(
-                    freeze_gate_status == "blocked_on_contract_change"
-                    and contract_change_signal == "metadata_only"
-                ),
-                changed_field_profile=changed_field_profile,
-                changed_bucket_keys=changed_bucket_keys,
-                exact_changed_bucket_lines=exact_changed_bucket_lines,
-            )
-        )
         if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
             summary = (
                 "the family already has a freeze-ready narrower target candidate, but "
@@ -7910,6 +7896,8 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         "bundle_count_changed_bucket_keys": bundle_count_changed_bucket_keys,
         "bundle_count_drift_lines": bundle_count_drift_lines,
         "focus_bundle_count_drift_lines": focus_bundle_count_drift_lines,
+        "explicit_bundle_count_contract_decision": explicit_bundle_count_contract_decision,
+        "bundle_count_persistence_refresh": bundle_count_persistence_refresh,
         "focus_change_review_summary": focus_change_review_summary,
     }
 

@@ -12345,7 +12345,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             checkpoint["summary"],
         )
         self.assertIn(
-            "continuity is contract_changed instead of carried_forward_exactly",
+            "continuity is contract_changed instead of a freeze-eligible carried contract",
             checkpoint["summary"],
         )
 
@@ -13808,6 +13808,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             decision["next_action"],
             "make an explicit accept/reject contract decision on whether replay order and after-reset order bundle-count-only drift belong inside the narrowed compatibility target (replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
+        self.assertEqual(
+            decision["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertFalse(decision["bundle_count_persistence_refresh"]["active"])
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_accepted_default_and_replay_bundle_count_contract(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -14115,6 +14120,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             freeze_gate["next_action"],
             "make an explicit accept/reject contract decision on whether replay order and after-reset order bundle-count-only drift belong inside the narrowed compatibility target (replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
+        self.assertEqual(
+            freeze_gate["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertFalse(freeze_gate["bundle_count_persistence_refresh"]["active"])
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_prompts_explicit_query_two_bundle_count_contract_decision(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
@@ -14820,6 +14830,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             continuity["next_action"],
             "make an explicit accept/reject contract decision on whether replay order and after-reset order bundle-count-only drift belong inside the narrowed compatibility target (replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertFalse(continuity["bundle_count_persistence_refresh"]["active"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_accepts_default_and_replay_bundle_count_contract_by_policy(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
@@ -15061,7 +15076,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["contract_change_signal"], "metadata_only")
         self.assertEqual(
             continuity["changed_bucket_keys"],
-            ["after_reset_order", "default_order", "query_two", "replay_order"],
+            ["default_order", "replay_order", "after_reset_order", "query_two"],
         )
         self.assertEqual(
             continuity["summary"],
@@ -15894,7 +15909,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- continuity reason: bucket_contract_drift", rendered)
         self.assertIn("- post-continuity checkpoint: not_applicable", rendered)
         self.assertIn(
-            "- post-continuity summary: post-continuity checkpoint is not applicable because the narrowed target still cannot be frozen on this family report and continuity is contract_changed instead of carried_forward_exactly",
+            "- post-continuity summary: post-continuity checkpoint is not applicable because the narrowed target still cannot be frozen on this family report and continuity is contract_changed instead of a freeze-eligible carried contract",
             rendered,
         )
         self.assertIn("- state map availability: previous=yes, current=no", rendered)
