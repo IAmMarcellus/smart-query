@@ -427,6 +427,9 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered_summary["input_split_bundle_compatibility"]["selection_mode"],
             "prefer-command-capture-compatible",
         )
+        self.assertEqual(rendered_summary["selection_mode"], "prefer-command-capture-compatible")
+        self.assertEqual(rendered_summary["requested_selection_mode"], "prefer-command-capture-compatible")
+        self.assertEqual(rendered_summary["selected_bundle_count"], 2)
 
     def test_main_requires_command_capture_subset_for_multi_bundle_summary(self) -> None:
         compatibility = {
@@ -482,6 +485,9 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered_summary["input_split_bundle_compatibility"]["requested_selection_mode"],
             "require-command-capture-compatible",
         )
+        self.assertEqual(rendered_summary["selection_mode"], "require-command-capture-compatible")
+        self.assertEqual(rendered_summary["requested_selection_mode"], "require-command-capture-compatible")
+        self.assertEqual(rendered_summary["selected_bundle_count"], 2)
 
     def test_main_falls_back_to_all_compatible_bundles_when_requested_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {
@@ -547,6 +553,10 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered_summary["input_split_bundle_compatibility"]["selection_fallback_reason"],
             "no-command-capture-compatible-bundles",
         )
+        self.assertEqual(rendered_summary["selection_mode"], "required-layout")
+        self.assertEqual(rendered_summary["requested_selection_mode"], "prefer-command-capture-compatible")
+        self.assertEqual(rendered_summary["selection_fallback_reason"], "no-command-capture-compatible-bundles")
+        self.assertEqual(rendered_summary["selected_bundle_count"], 2)
 
     def test_main_errors_when_required_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {

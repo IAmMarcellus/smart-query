@@ -20,19 +20,19 @@
 
 ## Current state
 
-- Latest authoritative family refresh: **2026-05-03 06:45 UTC**.
-- Latest builder/testing follow-through: **2026-05-03 06:57 UTC**.
-- Active family reference: `/tmp/sq-family-20260503T0645Z.json`.
-- Active local red anchor: `1777790829727667967-2259362`.
+- Latest authoritative family refresh: **2026-05-03 07:39 UTC**.
+- Latest builder/testing follow-through: **2026-05-03 07:15 UTC**.
+- Active family reference: `/tmp/sq-family-20260503T0739Z.json`.
+- Active local red anchor: `1777792634121322923-2307100`.
 - Family posture is still **mixed-case** with `runtime_retarget_gate.status=blocked_by_branch_fanout` and `stable_surface_count=0`.
-- The active checked family still blocks both freeze and runtime retarget, but carried drift has widened back to accepted `default_order` + `replay_order` plus pending `query_two` metadata carry while runtime-only blockers narrow back outside that carry.
+- The active checked family still blocks both freeze and runtime retarget, but the next comparable sibling/family refresh narrowed carried drift back to lone `query_two` metadata carry while runtime-only blockers widened again.
 - Current split:
-  - carried metadata-only seams in the active family: `default_order`, `replay_order`, `query_two`
-  - remaining runtime-only family drift outside the current carry: `after_reset_order`, `later_query_drift`
-- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, the exact `replay_order` + `after_reset_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, broader multi-bucket metadata-only carry, embedded accepted-pair contract partitioning, and latest-local-anchor transition reporting each now have dedicated wording paths based on the real carried/runtime-only groups; continuity / freeze-gate / freeze-vs-runtime still surface top-level `explicit_bundle_count_contract_decision` and `bundle_count_persistence_refresh` payloads for metadata-only carry shapes, and `focus_change_review_summary` now also renders embedded accepted carry as explicit accepted-carry vs pending-review/persistence segments instead of generic focus-vs-outside-focus wording.
-- Fresh family evidence against `/tmp/sq-family-20260503T0610Z.json` says `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because carried drift moved back to `default_order.bundle_count: 111 -> 112`, `replay_order.bundle_count: 111 -> 112`, and `query_two.bundle_count: 119 -> 120`, while runtime-only blockers narrowed back to `after_reset_order` and `later_query_drift`.
-- Fresh local-anchor evidence says bundle `1777790829727667967-2259362` now keeps qmd default and qmd replay aligned with smart-query while `qmd-after-llm-cache-reset` still reopens `after_reset_order`, so the newest local anchor is red only on `after_reset_order` while the accepted default/replay carry plus pending `query_two` review remainder stays family-only.
-- Fresh compare-layer consequence from the 06:57 UTC builder pass: the active lane no longer hides that embedded accepted-carry shape inside `focus_change_review_summary`. Current code now says directly in that field which bundle-count drift lines are accepted carry, which still need persistence refresh, and which still need explicit contract review.
+  - carried metadata-only seams in the active family: `query_two`
+  - remaining runtime-only family drift outside the current carry: `default_order`, `replay_order`, `after_reset_order`, `later_query_drift`
+- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, the exact `replay_order` + `after_reset_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, broader multi-bucket metadata-only carry, embedded accepted-pair contract partitioning, latest-local-anchor transition reporting, and now top-level bundle-selection metadata each have dedicated machine-readable coverage; continuity / freeze-gate / freeze-vs-runtime still surface top-level `explicit_bundle_count_contract_decision` and `bundle_count_persistence_refresh` payloads for metadata-only carry shapes.
+- Fresh family evidence against `/tmp/sq-family-20260503T0645Z.json` says `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because carried drift narrowed back to `query_two.bundle_count: 120 -> 121`, while runtime-only blockers widened back to `default_order`, `replay_order`, `after_reset_order`, and `later_query_drift`.
+- Fresh local-anchor evidence says bundle `1777792634121322923-2307100` is now the active local red anchor and `latest_local_anchor_freeze_vs_runtime_relation` reports `runtime_only_only` with local runtime-only seams on `default_order`, `replay_order`, and `after_reset_order`, while family-only carry narrows back to `query_two`.
+- Fresh compare-layer consequence from the 07:15 UTC builder pass: the refreshed family output exposed that selection metadata was only nested under `input_split_bundle_compatibility`, so current code now also carries `selection_mode`, `requested_selection_mode`, `selected_bundle_count`, and fallback reason at top level for multi-bundle summaries.
 - No freeze or runtime move is justified yet.
 
 ## Verified gates
@@ -58,10 +58,10 @@
 ## Immediate next move
 
 - Keep the canonical required-command-capture-compatible lane frozen.
-- Keep passing the prior family report through `--prior-family-report-json` on the next comparable sibling/family refresh.
 - Preserve the exact-pair default/replay acceptance only; do not silently widen that policy to any broader carry shape.
-- Use the current split in `/tmp/sq-family-20260503T0645Z.json` directly: accepted `default_order` + `replay_order` carry with pending `query_two` contract review, runtime-only blocker tracking for `after_reset_order` + `later_query_drift`, and the now-aligned continuity/freeze/focus-review wording across embedded accepted carry, persistence-review carry, and exact explicit-review carry shapes.
-- Treat the newest local red-anchor row (`after_reset_order` reopened locally while default/replay stayed aligned) as more family-branch evidence, not as a runtime-retarget hint.
+- Use the current split in `/tmp/sq-family-20260503T0739Z.json` directly: lone `query_two` contract-carry review with runtime-only blocker tracking for `default_order` + `replay_order` + `after_reset_order` + `later_query_drift`, and the now-aligned top-level selection metadata plus continuity/freeze/runtime wording across that narrowed carry.
+- Treat the newest local red-anchor row (`default_order` + `replay_order` + `after_reset_order` reopened locally) as more family-branch evidence, not as a runtime-retarget hint.
+- On the next implementation-capable pass, use the narrowed `query_two` carry directly for the explicit accept/reject contract decision before any further freeze or runtime move.
 - Do not retarget runtime unless new evidence changes the checked-family read.
 
 ## Why the lane is still blocked
@@ -73,6 +73,13 @@
 - no seam set has yet stayed cleanly persistent across comparable siblings long enough to justify a freeze or runtime retarget
 
 ## Latest evidence snapshot
+
+### 2026-05-03 07:15 UTC — refreshed family narrowed back to query_two-only carry and the report now promotes selection metadata
+- Re-ran the current-tree verification slice; `py_compile` passed and the focused command-capture-selection pytest slice passed.
+- Tightened the multi-bundle compare-report shape so selection metadata now also appears at top level (`selection_mode`, `requested_selection_mode`, `selected_bundle_count`, and `selection_fallback_reason`) instead of only under `input_split_bundle_compatibility`.
+- Refreshed the required-command-capture-compatible family as `/tmp/sq-family-20260503T0739Z.json` against `/tmp/sq-family-20260503T0645Z.json`; the selected family still reads mixed-case / blocked_by_branch_fanout, but carried metadata-only drift narrowed back to `query_two.bundle_count: 120 -> 121` while runtime-only blockers widened back to `default_order`, `replay_order`, `after_reset_order`, and `later_query_drift`.
+- The new active local red anchor is bundle `1777792634121322923-2307100`, where `latest_local_anchor_freeze_vs_runtime_relation` reports `runtime_only_only` with local runtime-only seams on `default_order`, `replay_order`, and `after_reset_order`.
+- This keeps runtime retargeting blocked for the same checked-family reason, but it also means the next parity decision is narrow again: explicit contract treatment for lone `query_two` carry, not the previously broadened embedded accepted default/replay family shape.
 
 ### 2026-05-03 06:57 UTC — embedded accepted carry now stays explicit inside focus review summaries too
 - Re-ran the current-tree verification slice; `py_compile` passed and the full `tests/test_compare_query_expand_broader_artifacts.py` suite passed at `346` tests.

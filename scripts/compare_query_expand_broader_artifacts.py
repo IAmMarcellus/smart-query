@@ -24490,11 +24490,23 @@ def main() -> int:
         str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
     ]
 
+    selection_metadata = {
+        "requested_selection_mode": requested_selection_mode,
+        "selection_mode": selection_mode,
+        "selected_bundle_count": len(selected_split_bundle_dirs),
+        "selected_bundle_dirs": [
+            str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
+        ],
+    }
+    if selection_fallback_reason is not None:
+        selection_metadata["selection_fallback_reason"] = selection_fallback_reason
+
     if len(selected_split_bundle_dirs) == 1:
         if args.prior_family_report_json is not None:
             parser.error("--prior-family-report-json only applies to multi-bundle family summaries")
         report = build_report(args.maintained_report_dir, selected_split_bundle_dirs[0])
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
+        report.update(selection_metadata)
         rendered = render_human_report(report)
     else:
         if not selected_split_bundle_dirs:
@@ -24522,6 +24534,7 @@ def main() -> int:
                 previous_summary=previous_summary,
             )
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
+        report.update(selection_metadata)
         if args.prior_family_report_json is not None:
             report["prior_family_report_json"] = str(args.prior_family_report_json.resolve(strict=False))
         rendered = render_split_bundle_branch_selector_summary(report)
