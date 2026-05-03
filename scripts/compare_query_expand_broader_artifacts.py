@@ -2518,6 +2518,7 @@ COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS = (
 )
 COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
+    ("default_order",),
     ("default_order", "replay_order"),
     ("replay_order", "after_reset_order"),
 )
