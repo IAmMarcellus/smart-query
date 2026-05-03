@@ -5871,13 +5871,21 @@ def render_branch_selector_bundle_count_bucket_group_belong_verb(
     return "belongs" if len(ordered_bucket_keys) == 1 else "belong"
 
 
+def render_branch_selector_bundle_count_bucket_group_match_verb(
+    bucket_keys: Iterable[str] | None,
+) -> str:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys or [])
+    return "matches" if len(ordered_bucket_keys) == 1 else "match"
+
+
 def render_branch_selector_bundle_count_contract_review_status_summary(
     explicit_bundle_count_contract_decision: dict[str, Any],
 ) -> str:
     clauses: list[str] = []
     if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
         clauses.append(
-            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} already match the accepted carry policy"
+            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} already "
+            f"{render_branch_selector_bundle_count_bucket_group_match_verb(explicit_bundle_count_contract_decision.get('accepted_bucket_group_keys'))} the accepted carry policy"
         )
     if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
         clauses.append(
@@ -5900,7 +5908,8 @@ def render_branch_selector_bundle_count_contract_review_blocker_summary(
     clauses: list[str] = []
     if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
         clauses.append(
-            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} already match the accepted carry policy"
+            f"{explicit_bundle_count_contract_decision['accepted_bucket_label_summary']} already "
+            f"{render_branch_selector_bundle_count_bucket_group_match_verb(explicit_bundle_count_contract_decision.get('accepted_bucket_group_keys'))} the accepted carry policy"
         )
     if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
         clauses.append(
