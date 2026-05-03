@@ -14667,6 +14667,28 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         for bucket_key in current_anchor_bucket_keys
     ]
 
+    current_anchor_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (current_relation.get("anchor_changed_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    current_remaining_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (current_relation.get("remaining_changed_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    current_carried_drift_bucket_keys = order_compatibility_target_bucket_keys(
+        current_anchor_changed_bucket_keys + current_remaining_changed_bucket_keys
+    )
+    current_carried_drift_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in current_carried_drift_bucket_keys
+    ]
+
     transition: dict[str, Any] = {
         "status": "no_previous_report",
         "previous_relation_status": "",
@@ -14683,6 +14705,24 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "added_anchor_bucket_labels": current_anchor_bucket_labels,
         "removed_anchor_bucket_keys": [],
         "removed_anchor_bucket_labels": [],
+        "previous_carried_drift_relation_status": "",
+        "current_carried_drift_relation_status": str(
+            current_relation.get("carried_drift_relation_status") or ""
+        ).strip(),
+        "previous_carried_drift_bucket_keys": [],
+        "previous_carried_drift_bucket_labels": [],
+        "current_carried_drift_bucket_keys": current_carried_drift_bucket_keys,
+        "current_carried_drift_bucket_labels": current_carried_drift_bucket_labels,
+        "shared_carried_drift_bucket_keys": [],
+        "shared_carried_drift_bucket_labels": [],
+        "added_carried_drift_bucket_keys": current_carried_drift_bucket_keys,
+        "added_carried_drift_bucket_labels": current_carried_drift_bucket_labels,
+        "removed_carried_drift_bucket_keys": [],
+        "removed_carried_drift_bucket_labels": [],
+        "carried_drift_bucket_set_changed": False,
+        "carried_drift_overlap_status": "",
+        "carried_drift_overlap_summary": "",
+        "carried_drift_transition_summary": "",
         "anchor_bundle_changed": False,
         "anchor_bucket_set_changed": False,
         "anchor_seam_overlap_status": "",
@@ -14719,6 +14759,33 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in previous_anchor_bucket_keys
     ]
+    previous_anchor_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (previous_relation.get("anchor_changed_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    previous_remaining_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (previous_relation.get("remaining_changed_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    previous_carried_drift_bucket_keys = order_compatibility_target_bucket_keys(
+        previous_anchor_changed_bucket_keys + previous_remaining_changed_bucket_keys
+    )
+    previous_carried_drift_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in previous_carried_drift_bucket_keys
+    ]
+    current_carried_drift_relation_status = str(
+        current_relation.get("carried_drift_relation_status") or ""
+    ).strip()
+    previous_carried_drift_relation_status = str(
+        previous_relation.get("carried_drift_relation_status") or ""
+    ).strip()
     shared_anchor_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
         previous_anchor_bucket_keys,
         current_anchor_bucket_keys,
@@ -14743,6 +14810,102 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in removed_anchor_bucket_keys
     ]
+    shared_carried_drift_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        previous_carried_drift_bucket_keys,
+        current_carried_drift_bucket_keys,
+    )
+    added_carried_drift_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        current_carried_drift_bucket_keys,
+        previous_carried_drift_bucket_keys,
+    )
+    removed_carried_drift_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        previous_carried_drift_bucket_keys,
+        current_carried_drift_bucket_keys,
+    )
+    shared_carried_drift_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in shared_carried_drift_bucket_keys
+    ]
+    added_carried_drift_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in added_carried_drift_bucket_keys
+    ]
+    removed_carried_drift_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in removed_carried_drift_bucket_keys
+    ]
+    carried_drift_bucket_set_changed = (
+        previous_carried_drift_bucket_keys != current_carried_drift_bucket_keys
+    )
+
+    carried_drift_overlap_status = ""
+    carried_drift_overlap_summary = ""
+    if previous_carried_drift_bucket_keys == current_carried_drift_bucket_keys:
+        if current_carried_drift_bucket_keys:
+            carried_drift_overlap_status = "same_carried_drift"
+            carried_drift_overlap_summary = (
+                "the carried-drift seam set stayed the same across comparable family reports"
+            )
+        else:
+            carried_drift_overlap_status = "no_carried_drift"
+            carried_drift_overlap_summary = (
+                "neither comparable family report carried drift across the checked seam buckets"
+            )
+    elif not previous_carried_drift_bucket_keys:
+        carried_drift_overlap_status = "new_carried_drift_only"
+        carried_drift_overlap_summary = (
+            "the current family report carries new drift across seam buckets that the previous report did not carry"
+        )
+    elif not current_carried_drift_bucket_keys:
+        carried_drift_overlap_status = "prior_carried_drift_cleared"
+        carried_drift_overlap_summary = (
+            "the previous family report carried drift across seam buckets that the current report no longer carries"
+        )
+    elif shared_carried_drift_bucket_labels and added_carried_drift_bucket_labels and removed_carried_drift_bucket_labels:
+        carried_drift_overlap_status = "partial_overlap"
+        carried_drift_overlap_summary = (
+            "the carried-drift seam set kept some buckets, dropped others, and picked up new ones"
+        )
+    elif shared_carried_drift_bucket_labels and added_carried_drift_bucket_labels:
+        carried_drift_overlap_status = "expanded_from_shared_subset"
+        carried_drift_overlap_summary = (
+            "the carried-drift seam set kept a shared subset of buckets and picked up new carried drift"
+        )
+    elif shared_carried_drift_bucket_labels and removed_carried_drift_bucket_labels:
+        carried_drift_overlap_status = "narrowed_to_shared_subset"
+        carried_drift_overlap_summary = (
+            "the carried-drift seam set narrowed to a shared subset of the previous buckets"
+        )
+    else:
+        carried_drift_overlap_status = "disjoint"
+        carried_drift_overlap_summary = (
+            "the carried-drift seam set now falls on a completely different set of buckets"
+        )
+
+    carried_drift_transition_summary_parts: list[str] = []
+    if shared_carried_drift_bucket_labels:
+        if added_carried_drift_bucket_labels or removed_carried_drift_bucket_labels:
+            carried_drift_transition_summary_parts.append(
+                "carried-drift seams still shared: "
+                + render_surface_list(shared_carried_drift_bucket_labels)
+            )
+        else:
+            carried_drift_transition_summary_parts.append(
+                "same carried-drift seams stayed open: "
+                + render_surface_list(shared_carried_drift_bucket_labels)
+            )
+    if added_carried_drift_bucket_labels:
+        carried_drift_transition_summary_parts.append(
+            "newly carried-drift seams: "
+            + render_surface_list(added_carried_drift_bucket_labels)
+        )
+    if removed_carried_drift_bucket_labels:
+        carried_drift_transition_summary_parts.append(
+            "carried-drift seams no longer carried: "
+            + render_surface_list(removed_carried_drift_bucket_labels)
+        )
+    carried_drift_transition_summary = "; ".join(carried_drift_transition_summary_parts)
+
     anchor_bundle_changed = previous_anchor_bundle_label != current_anchor_bundle_label
     anchor_bucket_set_changed = previous_anchor_bucket_keys != current_anchor_bucket_keys
 
@@ -14826,6 +14989,20 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             "added_anchor_bucket_labels": added_anchor_bucket_labels,
             "removed_anchor_bucket_keys": removed_anchor_bucket_keys,
             "removed_anchor_bucket_labels": removed_anchor_bucket_labels,
+            "previous_carried_drift_relation_status": previous_carried_drift_relation_status,
+            "current_carried_drift_relation_status": current_carried_drift_relation_status,
+            "previous_carried_drift_bucket_keys": previous_carried_drift_bucket_keys,
+            "previous_carried_drift_bucket_labels": previous_carried_drift_bucket_labels,
+            "shared_carried_drift_bucket_keys": shared_carried_drift_bucket_keys,
+            "shared_carried_drift_bucket_labels": shared_carried_drift_bucket_labels,
+            "added_carried_drift_bucket_keys": added_carried_drift_bucket_keys,
+            "added_carried_drift_bucket_labels": added_carried_drift_bucket_labels,
+            "removed_carried_drift_bucket_keys": removed_carried_drift_bucket_keys,
+            "removed_carried_drift_bucket_labels": removed_carried_drift_bucket_labels,
+            "carried_drift_bucket_set_changed": carried_drift_bucket_set_changed,
+            "carried_drift_overlap_status": carried_drift_overlap_status,
+            "carried_drift_overlap_summary": carried_drift_overlap_summary,
+            "carried_drift_transition_summary": carried_drift_transition_summary,
             "anchor_bundle_changed": anchor_bundle_changed,
             "anchor_bucket_set_changed": anchor_bucket_set_changed,
             "anchor_seam_overlap_status": anchor_seam_overlap_status,
@@ -14877,8 +15054,16 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read "
                 f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
             )
+            transition_detail_parts = []
             if anchor_seam_transition_summary:
-                transition["summary"] += f" ({anchor_seam_transition_summary})"
+                transition_detail_parts.append(anchor_seam_transition_summary)
+            if carried_drift_transition_summary and carried_drift_bucket_set_changed:
+                transition_detail_parts.append(
+                    "carried-drift set shifted too: "
+                    f"{carried_drift_transition_summary}"
+                )
+            if transition_detail_parts:
+                transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif previous_relation_status == "runtime_only_only":
             transition["summary"] = (
                 "the latest-local anchor no longer reads as a pure runtime-only reopen: "
@@ -22334,6 +22519,93 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor bundle transition: "
                 f"previous={latest_local_anchor_transition_previous_bundle or '<none>'}, "
                 f"current={latest_local_anchor_transition_current_bundle or '<none>'}"
+            )
+        latest_local_anchor_transition_previous_carried_drift_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "previous_carried_drift_relation_status"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_current_carried_drift_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "current_carried_drift_relation_status"
+            )
+            or ""
+        ).strip()
+        if (
+            latest_local_anchor_transition_previous_carried_drift_status
+            or latest_local_anchor_transition_current_carried_drift_status
+        ):
+            lines.append(
+                "- latest local anchor carried-drift relation statuses: "
+                f"previous={latest_local_anchor_transition_previous_carried_drift_status or '<none>'}, "
+                f"current={latest_local_anchor_transition_current_carried_drift_status or '<none>'}"
+            )
+        latest_local_anchor_transition_carried_drift_overlap_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "carried_drift_overlap_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_carried_drift_overlap_status:
+            lines.append(
+                "- latest local anchor carried-drift overlap status: "
+                f"{latest_local_anchor_transition_carried_drift_overlap_status}"
+            )
+        latest_local_anchor_transition_carried_drift_overlap_summary = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "carried_drift_overlap_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_carried_drift_overlap_summary:
+            lines.append(
+                "- latest local anchor carried-drift overlap summary: "
+                f"{latest_local_anchor_transition_carried_drift_overlap_summary}"
+            )
+        latest_local_anchor_transition_shared_carried_drift_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "shared_carried_drift_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_shared_carried_drift_labels:
+            lines.append(
+                "- carried-drift seams still shared since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_shared_carried_drift_labels)}"
+            )
+        latest_local_anchor_transition_added_carried_drift_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "added_carried_drift_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_added_carried_drift_labels:
+            lines.append(
+                "- newly carried-drift seams since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_added_carried_drift_labels)}"
+            )
+        latest_local_anchor_transition_removed_carried_drift_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "removed_carried_drift_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_removed_carried_drift_labels:
+            lines.append(
+                "- carried-drift seams no longer carried since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_removed_carried_drift_labels)}"
+            )
+        latest_local_anchor_transition_carried_drift_summary = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "carried_drift_transition_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_carried_drift_summary:
+            lines.append(
+                "- latest local anchor carried-drift transition summary: "
+                f"{latest_local_anchor_transition_carried_drift_summary}"
             )
         latest_local_anchor_transition_seam_overlap_status = str(
             latest_local_anchor_freeze_vs_runtime_transition.get(

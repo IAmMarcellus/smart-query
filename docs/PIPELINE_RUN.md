@@ -20,19 +20,19 @@
 
 ## Current state
 
-- Latest authoritative family refresh: **2026-05-02 23:20 UTC**.
-- Latest builder/testing follow-through: **2026-05-03 01:45 UTC**.
-- Active family reference: `/tmp/sq-family-20260502T2320Z.json`.
-- Active local red anchor: `1777762528863388295-1500021`.
+- Latest authoritative family refresh: **2026-05-03 02:45 UTC**.
+- Latest builder/testing follow-through: **2026-05-03 02:58 UTC**.
+- Active family reference: `/tmp/sq-family-20260503T0245Z.json`.
+- Active local red anchor: `1777774008481219904-1805897`.
 - Family posture is still **mixed-case** with `runtime_retarget_gate.status=blocked_by_branch_fanout` and `stable_surface_count=0`.
-- The active checked family still blocks both freeze and runtime retarget, but the drift shape moved again on the newest comparable refresh.
+- The active checked family still blocks both freeze and runtime retarget, but the carried drift is now narrower than the runtime-only blocker set.
 - Current split:
-  - carried metadata-only seams in the active family: `replay_order`, `after_reset_order`
-  - remaining runtime-only family drift outside the current carry: `default_order`, `query_two`, `later_query_drift`
-- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, the exact `replay_order` + `after_reset_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, and broader multi-bucket metadata-only carry each have dedicated wording paths based on the real carried group; continuity now also emits the machine-facing bucket-key arrays in the same canonical compatibility order the human review path uses; continuity / freeze-gate / freeze-vs-runtime now all also surface top-level `explicit_bundle_count_contract_decision` and `bundle_count_persistence_refresh` payloads for those metadata-only carry shapes; only the exact default/replay pair preserves the accepted-policy / freezeable path.
-- Fresh family evidence against `/tmp/sq-family-20260502T2218Z.json` now says `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because carried drift narrowed to `replay_order.bundle_count: 109 -> 110` plus `after_reset_order.bundle_count: 141 -> 142`, while runtime-only blockers moved back to `default_order`, `query_two`, and `later_query_drift`.
-- Fresh local-anchor evidence says bundle `1777762528863388295-1500021` reopened `default_order` + `replay_order` locally, dropped the prior local `after_reset_order` reopen, and therefore changed the latest-anchor seam overlap to `partial_overlap` rather than proving any persistent runtime-only narrowing.
-- Fresh compare-layer consequence from the 01:45 UTC builder pass: the active carried `replay_order` + `after_reset_order` pair no longer depends on helper-local state for machine review inputs — continuity / freeze-gate / freeze-vs-runtime now all expose the same top-level contract-decision and persistence-refresh payloads that the human review wording already used, while canonical pair ordering stays aligned too.
+  - carried metadata-only seams in the active family: `after_reset_order`
+  - remaining runtime-only family drift outside the current carry: `default_order`, `replay_order`, `query_two`, `later_query_drift`
+- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, the exact `replay_order` + `after_reset_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, broader multi-bucket metadata-only carry, and latest-local-anchor carried-drift transition reporting each now have dedicated wording paths based on the real carried group; continuity / freeze-gate / freeze-vs-runtime still surface top-level `explicit_bundle_count_contract_decision` and `bundle_count_persistence_refresh` payloads for metadata-only carry shapes; latest-local-anchor transition output now also surfaces carried-drift relation statuses, overlap, and transition summaries directly. Only the exact default/replay pair preserves the accepted-policy / freezeable path.
+- Fresh family evidence against `/tmp/sq-family-20260502T2320Z.json` says `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because carried drift narrowed to only `after_reset_order.bundle_count: 142 -> 143`, while runtime-only blockers stayed `default_order`, `replay_order`, `query_two`, and `later_query_drift`.
+- Fresh local-anchor evidence says bundle `1777774008481219904-1805897` still reopens `default_order` + `replay_order` locally while `after_reset_order` stays family-only carry, so `latest_local_anchor_freeze_vs_runtime_transition` now reads `relation_changed` with `previous_relation_status=mixed_carried_drift_and_runtime_only`, `current_relation_status=runtime_only_only`, `previous_carried_drift_relation_status=split_between_anchor_and_family`, and `current_carried_drift_relation_status=family_only`.
+- Fresh compare-layer consequence from the 02:58 UTC builder pass: the active lane no longer has to reconstruct that anchor/carry split manually. The transition summary now says directly that the latest local anchor became pure runtime-only while the carried-drift set narrowed to shared `after_reset_order` and dropped `replay_order` out of carried drift.
 - No freeze or runtime move is justified yet.
 
 ## Verified gates
@@ -62,8 +62,8 @@
 - Keep the canonical required-command-capture-compatible lane frozen.
 - Keep passing the prior family report through `--prior-family-report-json` on the next comparable sibling/family refresh.
 - Preserve the exact-pair default/replay acceptance only; do not silently widen that policy to any broader carry shape.
-- Use the current split in `/tmp/sq-family-20260502T2320Z.json` directly: exact explicit contract review for `replay_order` + `after_reset_order`, runtime-only blocker tracking for `default_order` + `query_two` + `later_query_drift`.
-- Treat the latest-local-anchor seam flip (`default_order` + `replay_order` locally reopened, `after_reset_order` dropped back to family-only drift) as more family-branch evidence, not as a runtime-retarget hint.
+- Use the current split in `/tmp/sq-family-20260503T0245Z.json` directly: exact persistence-refresh review for `after_reset_order`, runtime-only blocker tracking for `default_order` + `replay_order` + `query_two` + `later_query_drift`, and latest-local-anchor carried-drift transition fields for the replay-drop/family-only-carry handoff.
+- Treat the latest-local-anchor seam flip (`default_order` + `replay_order` locally reopened while `after_reset_order` stayed family-only carry) as more family-branch evidence, not as a runtime-retarget hint.
 - Do not retarget runtime unless new evidence changes the checked-family read.
 
 ## Why the lane is still blocked

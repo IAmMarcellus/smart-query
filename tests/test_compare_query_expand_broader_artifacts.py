@@ -13298,6 +13298,63 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "newly reopened seams: replay order; seams no longer reopened: default order",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_carried_drift_narrowing_when_anchor_becomes_runtime_only(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "carried_drift_relation_status": "family_only",
+                "anchor_changed_bucket_keys": [],
+                "remaining_changed_bucket_keys": ["after_reset_order"],
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "mixed_carried_drift_and_runtime_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": ["default_order", "replay_order"],
+                    "carried_drift_relation_status": "split_between_anchor_and_family",
+                    "anchor_changed_bucket_keys": ["replay_order"],
+                    "remaining_changed_bucket_keys": ["after_reset_order"],
+                }
+            },
+        )
+
+        self.assertEqual(transition["status"], "relation_changed")
+        self.assertEqual(
+            transition["previous_carried_drift_relation_status"],
+            "split_between_anchor_and_family",
+        )
+        self.assertEqual(
+            transition["current_carried_drift_relation_status"],
+            "family_only",
+        )
+        self.assertEqual(
+            transition["shared_carried_drift_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(transition["added_carried_drift_bucket_keys"], [])
+        self.assertEqual(
+            transition["removed_carried_drift_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            transition["carried_drift_overlap_status"],
+            "narrowed_to_shared_subset",
+        )
+        self.assertEqual(
+            transition["carried_drift_overlap_summary"],
+            "the carried-drift seam set narrowed to a shared subset of the previous buckets",
+        )
+        self.assertEqual(
+            transition["carried_drift_transition_summary"],
+            "carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order)",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -16192,6 +16249,52 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor relation transition summary: the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_carried_drift_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "relation_changed",
+                    "previous_relation_status": "mixed_carried_drift_and_runtime_only",
+                    "current_relation_status": "runtime_only_only",
+                    "previous_anchor_bundle_label": "split-red-prior",
+                    "current_anchor_bundle_label": "split-red-current",
+                    "previous_carried_drift_relation_status": "split_between_anchor_and_family",
+                    "current_carried_drift_relation_status": "family_only",
+                    "carried_drift_overlap_status": "narrowed_to_shared_subset",
+                    "carried_drift_overlap_summary": "the carried-drift seam set narrowed to a shared subset of the previous buckets",
+                    "shared_carried_drift_bucket_labels": ["after-reset order"],
+                    "removed_carried_drift_bucket_labels": ["replay order"],
+                    "carried_drift_transition_summary": "carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
+                    "summary": "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order)",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor carried-drift relation statuses: previous=split_between_anchor_and_family, current=family_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift overlap status: narrowed_to_shared_subset",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift overlap summary: the carried-drift seam set narrowed to a shared subset of the previous buckets",
+            rendered,
+        )
+        self.assertIn(
+            "- carried-drift seams still shared since previous family report: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- carried-drift seams no longer carried since previous family report: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift transition summary: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
             rendered,
         )
 
