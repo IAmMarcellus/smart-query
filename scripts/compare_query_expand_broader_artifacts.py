@@ -12906,6 +12906,19 @@ def summarize_latest_local_smart_query_red_anchor(
             local_replay_alignment_summary = (
                 "smart-query replay already exact-matches qmd replay on this anchor"
             )
+    local_cache_reset_checkpoint_summary = ""
+    local_reset_divergence = str(anchor.get("reset_divergence") or "").strip()
+    if (
+        local_replay_exact_match
+        and reopened_local_bucket_keys == ["after_reset_order"]
+        and local_reset_divergence
+        and local_reset_divergence != "none"
+    ):
+        local_cache_reset_checkpoint_summary = (
+            "top-level qmd default and replay already exact-match smart-query on this anchor, "
+            "but the nested qmd cache-reset path still reopens after-reset order "
+            f"({local_reset_divergence})"
+        )
     reopened_local_bucket_phrase = ", ".join(reopened_local_bucket_labels) or "local smart-query seams"
 
     summary = f"newest locally red sibling {anchor.get('bundle_label', '<none>')} reopens {reopened_local_bucket_phrase}"
@@ -13843,6 +13856,7 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
         "local_replay_exact_match": local_replay_exact_match,
         "local_replay_alignment_summary": local_replay_alignment_summary,
+        "local_cache_reset_checkpoint_summary": local_cache_reset_checkpoint_summary,
         "local_query_family_summary": (
             anchor.get("_lineage_query_family_summary")
             or local_query_family_summary(anchor)
@@ -21182,6 +21196,17 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if local_replay_alignment_summary:
             lines.append(
                 f"- anchor replay alignment: {local_replay_alignment_summary}"
+            )
+        local_cache_reset_checkpoint_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "local_cache_reset_checkpoint_summary"
+            )
+            or ""
+        ).strip()
+        if local_cache_reset_checkpoint_summary:
+            lines.append(
+                "- anchor cache-reset checkpoint: "
+                f"{local_cache_reset_checkpoint_summary}"
             )
         previous_locally_red_anchor_bundle_label = str(
             latest_local_smart_query_red_anchor.get("previous_locally_red_anchor_bundle_label")

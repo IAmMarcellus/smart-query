@@ -10642,6 +10642,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             summary["latest_local_smart_query_red_anchor"]["local_replay_alignment_summary"],
             "smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on after-reset order",
         )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["local_cache_reset_checkpoint_summary"],
+            "top-level qmd default and replay already exact-match smart-query on this anchor, but the nested qmd cache-reset path still reopens after-reset order (#1: zeta.md != epsilon.md)",
+        )
 
         rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
 
@@ -10667,6 +10671,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- anchor replay alignment: smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor cache-reset checkpoint: top-level qmd default and replay already exact-match smart-query on this anchor, but the nested qmd cache-reset path still reopens after-reset order (#1: zeta.md != epsilon.md)",
             rendered,
         )
 
@@ -10717,6 +10725,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- anchor replay alignment: smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam while local smart-query seams stay on default order and after-reset order",
             rendered,
         )
+        self.assertEqual(
+            anchor_summary.get("local_cache_reset_checkpoint_summary"),
+            "",
+        )
+        self.assertNotIn("- anchor cache-reset checkpoint:", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_anchor_and_lineage_query_families(self) -> None:
         reports = [
