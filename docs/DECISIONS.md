@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-03 — Promote exact replay/after-reset bundle-count drift to its own review pair
+- The active broader `expand:` carry review still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When metadata-only continuity drift is **exactly** the carried `replay_order` + `after_reset_order` pair, continuity / freeze-gate / freeze-vs-runtime should keep that exact pair on one first-class explicit accept/reject contract-review path.
+- Do **not** widen the accepted-policy boundary at the same time: only the exact `default_order` + `replay_order` pair may still take the accepted-policy / freezeable path.
+
 ## 2026-05-02 — Accept exact carried default/replay bundle-count drift only as an exact pair
 - The broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When metadata-only continuity drift is **exactly** the carried `default_order` + `replay_order` pair, that bundle-count churn is acceptable inside the narrowed compatibility target and may report the accepted-policy / freezeable path.

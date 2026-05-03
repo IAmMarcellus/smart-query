@@ -2519,6 +2519,7 @@ COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS = (
 COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
     ("default_order", "replay_order"),
+    ("replay_order", "after_reset_order"),
 )
 COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("default_order", "replay_order"),
@@ -5766,6 +5767,13 @@ def render_branch_selector_bundle_count_bucket_group_needs_verb(
     return "needs" if len(ordered_bucket_keys) == 1 else "need"
 
 
+def render_branch_selector_bundle_count_bucket_group_belong_verb(
+    bucket_keys: Iterable[str] | None,
+) -> str:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys or [])
+    return "belongs" if len(ordered_bucket_keys) == 1 else "belong"
+
+
 def render_branch_selector_bundle_count_contract_review_status_summary(
     explicit_bundle_count_contract_decision: dict[str, Any],
 ) -> str:
@@ -5865,6 +5873,8 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
             pending_persistence_refresh_bucket_keys
         )
         pending_explicit_review_bucket_keys = remaining_pending_bucket_keys
+    elif decision_bucket_keys and not accepted_by_policy:
+        pending_explicit_review_bucket_keys = decision_bucket_keys
 
     decision_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
         decision_bucket_keys,
@@ -5940,7 +5950,7 @@ def render_branch_selector_bundle_count_contract_review_next_action(
         action_clauses.append(
             "make an explicit accept/reject contract decision on whether "
             f"{explicit_bundle_count_contract_decision['pending_explicit_review_bucket_label_summary']} bundle-count-only drift "
-            "belongs inside the narrowed compatibility target "
+            f"{render_branch_selector_bundle_count_bucket_group_belong_verb(explicit_bundle_count_contract_decision.get('pending_explicit_review_bucket_keys'))} inside the narrowed compatibility target "
             f"({explicit_bundle_count_contract_decision['pending_explicit_review_bundle_count_drift_summary']})"
         )
     if action_clauses:
@@ -5952,7 +5962,7 @@ def render_branch_selector_bundle_count_contract_review_next_action(
         return (
             "make an explicit accept/reject contract decision on whether "
             f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift "
-            "belongs inside the narrowed compatibility target "
+            f"{render_branch_selector_bundle_count_bucket_group_belong_verb(explicit_bundle_count_contract_decision.get('bucket_keys'))} inside the narrowed compatibility target "
             f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
             "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
         )
