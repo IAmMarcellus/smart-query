@@ -5928,6 +5928,7 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     decision_bucket_keys: list[str] = []
     decision_scope = "<none>"
     accepted_bucket_group_keys: list[str] = []
+    accepted_bucket_key_groups: list[list[str]] = []
     pending_bucket_keys: list[str] = []
     pending_persistence_refresh_bucket_keys: list[str] = []
     pending_explicit_review_bucket_keys: list[str] = []
@@ -5942,18 +5943,14 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
             decision_bucket_keys = ordered_changed_bucket_keys
             decision_scope = "broader_multi_bucket_group"
 
-    accepted_by_policy = False
     if decision_bucket_keys:
         for bucket_group in COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS:
             ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
-            if decision_bucket_keys == ordered_bucket_group:
-                accepted_by_policy = True
-                break
             if all(bucket_key in decision_bucket_keys for bucket_key in ordered_bucket_group):
-                accepted_bucket_group_keys = ordered_bucket_group
-
-    if accepted_by_policy and not accepted_bucket_group_keys:
-        accepted_bucket_group_keys = list(decision_bucket_keys)
+                accepted_bucket_key_groups.append(ordered_bucket_group)
+                accepted_bucket_group_keys = order_compatibility_target_bucket_keys(
+                    [*accepted_bucket_group_keys, *ordered_bucket_group]
+                )
 
     if accepted_bucket_group_keys:
         pending_bucket_keys = summarize_compatibility_target_bucket_key_difference(
@@ -5973,8 +5970,10 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
             pending_persistence_refresh_bucket_keys
         )
         pending_explicit_review_bucket_keys = remaining_pending_bucket_keys
-    elif decision_bucket_keys and not accepted_by_policy:
+    elif decision_bucket_keys:
         pending_explicit_review_bucket_keys = decision_bucket_keys
+
+    accepted_by_policy = bool(decision_bucket_keys) and accepted_bucket_group_keys == decision_bucket_keys
 
     if accepted_bucket_group_keys and pending_bucket_keys:
         decision_scope_segments = ["embedded_accepted"]
@@ -5983,6 +5982,8 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
         if pending_explicit_review_bucket_keys:
             decision_scope_segments.append("explicit_review")
         decision_scope = "_plus_".join(decision_scope_segments)
+    elif accepted_by_policy and len(accepted_bucket_key_groups) > 1:
+        decision_scope = "accepted_supported_groups"
 
     decision_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
         decision_bucket_keys,
@@ -6012,6 +6013,7 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
         "scope": decision_scope,
         "accepted_by_policy": accepted_by_policy,
         **decision_bucket_group,
+        "accepted_bucket_key_groups": accepted_bucket_key_groups,
         "accepted_bucket_group_keys": accepted_bucket_group_keys,
         "accepted_bucket_labels": accepted_bucket_group["bucket_labels"],
         "accepted_bucket_label_summary": accepted_bucket_group["bucket_label_summary"],
