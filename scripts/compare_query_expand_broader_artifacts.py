@@ -2519,6 +2519,7 @@ COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS = (
 COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
     ("default_order",),
+    ("later_query_drift",),
     ("default_order", "replay_order"),
     ("replay_order", "after_reset_order"),
 )
@@ -6098,6 +6099,31 @@ def render_branch_selector_bundle_count_persistence_refresh_next_action(
     )
 
 
+def render_branch_selector_compatibility_target_contract_change_next_action(
+    *,
+    explicit_bundle_count_contract_decision: dict[str, Any],
+    bundle_count_persistence_refresh: dict[str, Any],
+    changed_bucket_transition_summaries: list[str] | None,
+    focus_change_review_summary: str,
+    change_review_summary: str,
+) -> str:
+    if explicit_bundle_count_contract_decision.get("active"):
+        return render_branch_selector_bundle_count_contract_review_next_action(
+            explicit_bundle_count_contract_decision
+        )
+    if bundle_count_persistence_refresh.get("active"):
+        return render_branch_selector_bundle_count_persistence_refresh_next_action(
+            bundle_count_persistence_refresh
+        )
+    if changed_bucket_transition_summaries:
+        return (
+            "read the focused change review summary "
+            f"({focus_change_review_summary if focus_change_review_summary != '<none>' else change_review_summary})"
+            + " before carrying this narrower target forward or freezing it for OpenMem"
+        )
+    return "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
+
+
 def summarize_branch_selector_bundle_count_persistence_refresh(
     *,
     metadata_only_change: bool,
@@ -6846,24 +6872,13 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
                 f"{change_summary}"
             )
         if status != "carried_forward_with_accepted_bundle_count_drift":
-            if explicit_bundle_count_contract_decision["active"]:
-                next_action = render_branch_selector_bundle_count_contract_review_next_action(
-                    explicit_bundle_count_contract_decision
-                )
-            elif bundle_count_persistence_refresh["active"]:
-                next_action = render_branch_selector_bundle_count_persistence_refresh_next_action(
-                    bundle_count_persistence_refresh
-                )
-            elif changed_bucket_transition_summaries:
-                next_action = (
-                    "read the focused change review summary "
-                    f"({focus_change_review_summary if focus_change_review_summary != '<none>' else change_review_summary})"
-                    + " before carrying this narrower target forward or freezing it for OpenMem"
-                )
-            else:
-                next_action = (
-                    "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
-                )
+            next_action = render_branch_selector_compatibility_target_contract_change_next_action(
+                explicit_bundle_count_contract_decision=explicit_bundle_count_contract_decision,
+                bundle_count_persistence_refresh=bundle_count_persistence_refresh,
+                changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+                focus_change_review_summary=focus_change_review_summary,
+                change_review_summary=change_review_summary,
+            )
         exact_match = False
 
     contract_change_signal = summarize_branch_selector_compatibility_target_contract_change_signal(
@@ -7280,9 +7295,12 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
             summary = (
                 "freeze-ready is not enough by itself because the narrowed contract changed against the prior family summary"
             )
-        next_action = (
-            compatibility_target_contract_continuity.get("next_action")
-            or "review the changed bucket contract as a fresh narrowed target before freezing it"
+        next_action = render_branch_selector_compatibility_target_contract_change_next_action(
+            explicit_bundle_count_contract_decision=explicit_bundle_count_contract_decision,
+            bundle_count_persistence_refresh=bundle_count_persistence_refresh,
+            changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+            focus_change_review_summary=focus_change_review_summary,
+            change_review_summary=change_review_summary,
         )
     else:
         status = "blocked_on_continuity"

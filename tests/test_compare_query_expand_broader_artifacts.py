@@ -13851,6 +13851,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "make an explicit accept/reject contract decision on whether default order bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 97 -> 98)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_prompts_explicit_later_query_drift_bundle_count_contract_decision(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "contract_change_signal": "metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": ["later_query_drift"],
+                "exact_changed_bucket_lines": [
+                    "later_query_drift=later-query drift (bundle count: 1 -> 2)",
+                ],
+                "next_action": "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 1 -> 2)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(
+            decision["summary"],
+            "the family already has a freeze-ready narrower target candidate, but later-query drift bundle-count-only contract review still blocks freezing it and sibling branch fanout still blocks runtime retarget",
+        )
+        self.assertEqual(
+            decision["next_action"],
+            "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 1 -> 2)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_prompts_comparable_refresh_for_after_reset_bundle_count_drift(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -14304,6 +14338,42 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(decision["has_embedded_accepted_bucket_group"])
         self.assertFalse(decision["has_pending_persistence_refresh"])
 
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_lone_later_query_drift_review(self) -> None:
+        decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=True,
+            changed_field_profile="bundle_count_only",
+            changed_bucket_keys=["later_query_drift"],
+            exact_changed_bucket_lines=[
+                "later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            ],
+        )
+
+        self.assertTrue(decision["active"])
+        self.assertFalse(decision["accepted_by_policy"])
+        self.assertEqual(decision["scope"], "exact_supported_group")
+        self.assertEqual(decision["bucket_keys"], ["later_query_drift"])
+        self.assertEqual(decision["bucket_labels"], ["later-query drift"])
+        self.assertEqual(decision["bucket_label_summary"], "later-query drift")
+        self.assertEqual(
+            decision["bundle_count_drift_lines"],
+            ["later_query_drift=later-query drift (bundle count: 1 -> 2)"],
+        )
+        self.assertEqual(
+            decision["pending_explicit_review_bucket_keys"],
+            ["later_query_drift"],
+        )
+        self.assertEqual(
+            decision["pending_explicit_review_bucket_label_summary"],
+            "later-query drift",
+        )
+        self.assertEqual(
+            decision["pending_explicit_review_bundle_count_drift_summary"],
+            "later_query_drift=later-query drift (bundle count: 1 -> 2)",
+        )
+        self.assertTrue(decision["has_pending_explicit_review"])
+        self.assertFalse(decision["has_embedded_accepted_bucket_group"])
+        self.assertFalse(decision["has_pending_persistence_refresh"])
+
     def test_render_branch_selector_bundle_count_contract_review_next_action_pluralizes_multi_bucket_review_groups(self) -> None:
         action = MODULE.render_branch_selector_bundle_count_contract_review_next_action(
             {
@@ -14699,9 +14769,20 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(freeze_gate["focus_bundle_count_drift_lines"], [])
         self.assertEqual(
             freeze_gate["focus_change_review_summary"],
-            "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
         )
-        self.assertIn("carried bundle counts changed", freeze_gate["summary"])
+        self.assertEqual(
+            freeze_gate["summary"],
+            "freeze-ready is not enough by itself because later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
+        self.assertEqual(
+            freeze_gate["next_action"],
+            "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 1 -> 2)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+        self.assertEqual(
+            freeze_gate["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["later_query_drift"],
+        )
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_prompts_explicit_broader_multi_bucket_bundle_count_contract_decision(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
@@ -14876,6 +14957,47 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             freeze_gate["next_action"],
             "make an explicit accept/reject contract decision on whether default order bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 97 -> 98)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_prompts_explicit_later_query_drift_bundle_count_contract_decision(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "later_query_drift[query_two=aligned importance branch]=query-count: 3 | request-tail: expand: importance",
+            },
+            {
+                "status": "contract_changed",
+                "status_reason": "bucket_contract_drift",
+                "next_action": "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 1 -> 2)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+                "changed_bucket_keys": ["later_query_drift"],
+                "changed_bucket_count": 1,
+                "metadata_only_changed_bucket_keys": ["later_query_drift"],
+                "metadata_only_changed_bucket_count": 1,
+                "representative_state_changed_bucket_keys": [],
+                "representative_state_changed_bucket_count": 0,
+                "changed_field_counts": {"bundle_count": 1},
+                "changed_field_profile": "bundle_count_only",
+                "exact_changed_bucket_lines": ["later_query_drift=later-query drift (bundle count: 1 -> 2)"],
+                "focus_changed_bucket_transition_lines": [],
+                "focus_bundle_count_drift_lines": [],
+                "bundle_count_drift_lines": ["later_query_drift=later-query drift (bundle count: 1 -> 2)"],
+                "change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=later-query drift (bundle count: 1 -> 2)",
+                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
+                "contract_change_signal": "metadata_only",
+                "change_classification_source": "details",
+                "change_classification_detail_complete": True,
+            },
+        )
+
+        self.assertEqual(freeze_gate["status"], "blocked_on_contract_change")
+        self.assertEqual(
+            freeze_gate["summary"],
+            "freeze-ready is not enough by itself because later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
+        self.assertEqual(
+            freeze_gate["next_action"],
+            "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 1 -> 2)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_prompts_comparable_refresh_for_after_reset_bundle_count_drift(self) -> None:
@@ -16550,7 +16672,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
             rendered,
         )
         self.assertIn(
