@@ -13304,6 +13304,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "status": "runtime_only_only",
                 "anchor_bundle_label": "split-red-current",
                 "anchor_bucket_keys": ["default_order", "replay_order"],
+                "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
                 "carried_drift_relation_status": "family_only",
                 "anchor_changed_bucket_keys": [],
                 "remaining_changed_bucket_keys": ["after_reset_order"],
@@ -13313,6 +13315,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "status": "mixed_carried_drift_and_runtime_only",
                     "anchor_bundle_label": "split-red-prior",
                     "anchor_bucket_keys": ["default_order", "replay_order"],
+                    "anchor_runtime_only_bucket_keys": ["default_order"],
+                    "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
                     "carried_drift_relation_status": "split_between_anchor_and_family",
                     "anchor_changed_bucket_keys": ["replay_order"],
                     "remaining_changed_bucket_keys": ["after_reset_order"],
@@ -13351,8 +13355,29 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
         )
         self.assertEqual(
+            transition["shared_runtime_only_bucket_keys"],
+            ["default_order", "query_two", "later_query_drift"],
+        )
+        self.assertEqual(
+            transition["added_runtime_only_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(transition["removed_runtime_only_bucket_keys"], [])
+        self.assertEqual(
+            transition["runtime_only_overlap_status"],
+            "expanded_from_shared_subset",
+        )
+        self.assertEqual(
+            transition["runtime_only_overlap_summary"],
+            "the runtime-only seam set kept a shared subset of buckets and picked up new runtime-only seams",
+        )
+        self.assertEqual(
+            transition["runtime_only_transition_summary"],
+            "runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order",
+        )
+        self.assertEqual(
             transition["summary"],
-            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order)",
+            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
@@ -16295,6 +16320,45 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor carried-drift transition summary: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_runtime_only_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "relation_changed",
+                    "runtime_only_overlap_status": "expanded_from_shared_subset",
+                    "runtime_only_overlap_summary": "the runtime-only seam set kept a shared subset of buckets and picked up new runtime-only seams",
+                    "shared_runtime_only_bucket_labels": [
+                        "default order",
+                        "query-#2",
+                        "later-query drift",
+                    ],
+                    "added_runtime_only_bucket_labels": ["replay order"],
+                    "runtime_only_transition_summary": "runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only overlap status: expanded_from_shared_subset",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only overlap summary: the runtime-only seam set kept a shared subset of buckets and picked up new runtime-only seams",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only seams still shared since previous family report: default order, query-#2, later-query drift",
+            rendered,
+        )
+        self.assertIn(
+            "- newly runtime-only seams since previous family report: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only transition summary: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order",
             rendered,
         )
 
