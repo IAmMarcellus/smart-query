@@ -13956,6 +13956,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "carry forward the accepted default order, replay order, and query-#2 bundle-count drift (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), and query_two=query-#2 (bundle count: 115 -> 116)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 137 -> 138)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_names_runtime_only_blockers_for_query_two_acceptance_plus_after_reset_persistence_plus_default_order_review(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["replay_order", "later_query_drift"],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | after_reset_order=epsilon.md, beta.md, alpha.md, zeta.md | query_two=aligned importance branch",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "contract_change_signal": "metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": ["default_order", "after_reset_order", "query_two"],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 168 -> 169)",
+                    "after_reset_order=after-reset order (bundle count: 152 -> 153)",
+                    "query_two=query-#2 (bundle count: 129 -> 130)",
+                ],
+                "next_action": "carry forward the accepted query-#2 bundle-count drift (query_two=query-#2 (bundle count: 129 -> 130)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 152 -> 153)), then make an explicit accept/reject contract decision on whether default order bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 168 -> 169)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(
+            decision["summary"],
+            "the family already has a freeze-ready narrower target candidate, but query-#2 already matches the accepted carry policy, after-reset order still needs one more comparable sibling/family persistence check, and default order bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary and runtime-only blockers replay order and later-query drift still block runtime retarget across the checked family",
+        )
+        self.assertEqual(
+            decision["next_action"],
+            "carry forward the accepted query-#2 bundle-count drift (query_two=query-#2 (bundle count: 129 -> 130)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 152 -> 153)), then make an explicit accept/reject contract decision on whether default order bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 168 -> 169)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_embedded_accepted_default_and_replay_plus_query_two_review(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -14492,6 +14529,36 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             decision["summary"],
             "the narrowed compatibility target can now be frozen under the accepted query-#2 bundle-count contract decision, but sibling branch fanout still blocks any smart-query runtime retarget",
+        )
+
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_names_runtime_only_blockers_for_accepted_query_two_carry(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["replay_order", "later_query_drift"],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "partial_contract",
+            },
+            {
+                "status": "ready_to_freeze",
+                "allow_freeze": True,
+                "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                "contract_change_signal": "accepted_metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": ["query_two"],
+                "exact_changed_bucket_lines": [
+                    "query_two=query-#2 (bundle count: 120 -> 121)",
+                ],
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_narrower_target_runtime_blocked")
+        self.assertEqual(
+            decision["summary"],
+            "the narrowed compatibility target can now be frozen under the accepted query-#2 bundle-count contract decision, but runtime-only blockers replay order and later-query drift still block any smart-query runtime retarget across the checked family",
         )
 
     def test_render_branch_selector_compatibility_target_contract_exact_changed_bucket_lines_preserves_seam_order(self) -> None:

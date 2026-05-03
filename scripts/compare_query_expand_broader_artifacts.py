@@ -2696,6 +2696,29 @@ def render_surface_list(items: list[str]) -> str:
     return ", ".join(items[:-1]) + f", and {items[-1]}"
 
 
+def render_branch_selector_runtime_retarget_blocker_summary(
+    runtime_only_blocking_bucket_labels: list[str],
+    *,
+    include_smart_query: bool = False,
+) -> str:
+    labels = [str(label) for label in runtime_only_blocking_bucket_labels if str(label)]
+    runtime_phrase = (
+        "any smart-query runtime retarget"
+        if include_smart_query
+        else "runtime retarget"
+    )
+    if not labels:
+        return (
+            f"sibling branch fanout still blocks {runtime_phrase}"
+        )
+    blocker_noun = "runtime-only blocker" if len(labels) == 1 else "runtime-only blockers"
+    block_verb = "still blocks" if len(labels) == 1 else "still block"
+    return (
+        f"{blocker_noun} {render_surface_list(labels)} {block_verb} {runtime_phrase} "
+        "across the checked family"
+    )
+
+
 def summarize_branch_selector_family_decision_memo(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -7847,11 +7870,13 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         if continuity_status == "carried_forward_with_accepted_bundle_count_drift" and explicit_bundle_count_contract_decision["active"]:
             summary = (
                 "the narrowed compatibility target can now be frozen under the accepted "
-                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision, but sibling branch fanout still blocks any smart-query runtime retarget"
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision, but "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels, include_smart_query=True)}"
             )
         else:
             summary = (
-                "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget"
+                "the narrowed compatibility target carries forward exactly and can be frozen if needed, but "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels, include_smart_query=True)}"
             )
         next_action = (
             "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
@@ -7862,31 +7887,34 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
             summary = (
                 "the family already has a freeze-ready narrower target candidate, but "
                 f"{render_branch_selector_bundle_count_contract_review_blocker_summary(explicit_bundle_count_contract_decision)} "
-                "and sibling branch fanout still blocks runtime retarget"
+                f"and {render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
         elif explicit_bundle_count_contract_decision["active"]:
             summary = (
                 "the family already has a freeze-ready narrower target candidate, but "
                 f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only contract review "
-                "still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+                f"still blocks freezing it and {render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
         elif bundle_count_persistence_refresh["active"]:
             summary = (
                 "the family already has a freeze-ready narrower target candidate, but "
                 f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only persistence review "
-                "still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+                f"still blocks freezing it and {render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
         elif freeze_gate_status == "blocked_on_contract_change":
             summary = (
-                "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+                "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
         elif freeze_gate_status == "blocked_on_continuity":
             summary = (
-                "the family already has a freeze-ready narrower target candidate, but exact continuity proof still blocks freezing it and sibling branch fanout still blocks runtime retarget"
+                "the family already has a freeze-ready narrower target candidate, but exact continuity proof still blocks freezing it and "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
         else:
             summary = (
-                "the family already has a freeze-ready narrower target candidate, but freezing it is still blocked and sibling branch fanout still blocks runtime retarget"
+                "the family already has a freeze-ready narrower target candidate, but freezing it is still blocked and "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
         next_action = (
             compatibility_target_freeze_gate.get("next_action")
