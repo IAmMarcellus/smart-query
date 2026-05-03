@@ -5644,6 +5644,20 @@ def resolve_branch_selector_compatibility_target_contract_change_review_summary(
     return normalized_stored_summary or "<none>"
 
 
+def extract_bucket_keys_from_exact_changed_bucket_lines(
+    exact_changed_bucket_lines: list[str] | None,
+) -> list[str]:
+    extracted_bucket_keys: list[str] = []
+    for line in exact_changed_bucket_lines or []:
+        normalized_line = str(line).strip()
+        if "=" not in normalized_line or normalized_line.startswith("="):
+            continue
+        bucket_key = normalized_line.split("=", 1)[0].strip()
+        if bucket_key:
+            extracted_bucket_keys.append(bucket_key)
+    return order_compatibility_target_bucket_keys(extracted_bucket_keys)
+
+
 def render_branch_selector_compatibility_target_contract_focus_change_review_summary(
     *,
     changed_field_profile: str | None,
@@ -5674,6 +5688,60 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
         for item in (exact_changed_bucket_lines or [])
         if str(item).strip()
     ]
+
+    if normalized_profile == "bundle_count_only" and normalized_exact_changed_bucket_lines:
+        explicit_bundle_count_contract_decision = (
+            summarize_branch_selector_explicit_bundle_count_contract_decision(
+                metadata_only_change=True,
+                changed_field_profile=normalized_profile,
+                changed_bucket_keys=extract_bucket_keys_from_exact_changed_bucket_lines(
+                    normalized_exact_changed_bucket_lines
+                ),
+                exact_changed_bucket_lines=normalized_exact_changed_bucket_lines,
+            )
+        )
+        if explicit_bundle_count_contract_decision.get(
+            "has_embedded_accepted_bucket_group"
+        ):
+            accepted_bundle_count_drift_summary = str(
+                explicit_bundle_count_contract_decision.get(
+                    "accepted_bundle_count_drift_summary"
+                )
+                or ""
+            ).strip()
+            if accepted_bundle_count_drift_summary and accepted_bundle_count_drift_summary != "<none>":
+                parts.append(
+                    f"accepted-carry-lines={accepted_bundle_count_drift_summary}"
+                )
+            pending_persistence_refresh_bundle_count_drift_summary = str(
+                explicit_bundle_count_contract_decision.get(
+                    "pending_persistence_refresh_bundle_count_drift_summary"
+                )
+                or ""
+            ).strip()
+            if (
+                pending_persistence_refresh_bundle_count_drift_summary
+                and pending_persistence_refresh_bundle_count_drift_summary != "<none>"
+            ):
+                parts.append(
+                    "pending-persistence-lines="
+                    f"{pending_persistence_refresh_bundle_count_drift_summary}"
+                )
+            pending_explicit_review_bundle_count_drift_summary = str(
+                explicit_bundle_count_contract_decision.get(
+                    "pending_explicit_review_bundle_count_drift_summary"
+                )
+                or ""
+            ).strip()
+            if (
+                pending_explicit_review_bundle_count_drift_summary
+                and pending_explicit_review_bundle_count_drift_summary != "<none>"
+            ):
+                parts.append(
+                    "pending-review-lines="
+                    f"{pending_explicit_review_bundle_count_drift_summary}"
+                )
+            return " | ".join(parts) if parts else "<none>"
 
     rendered_focus_changed_bucket_transition_lines = render_surface_list(
         normalized_focus_changed_bucket_transition_lines

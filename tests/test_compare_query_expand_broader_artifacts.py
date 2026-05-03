@@ -14082,7 +14082,27 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(
             resolved,
-            "field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76) and after_reset_order=after-reset order (bundle count: 92 -> 93)",
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 92 -> 93)",
+        )
+
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_groups_embedded_accepted_pair_with_query_two_review_remainder(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 3},
+            focus_changed_bucket_transition_lines=[
+                "default_order=default order (bundle count: 156 -> 157)",
+                "query_two=query-#2 (bundle count: 118 -> 119)",
+            ],
+            exact_changed_bucket_lines=[
+                "default_order=default order (bundle count: 156 -> 157)",
+                "replay_order=replay order (bundle count: 110 -> 111)",
+                "query_two=query-#2 (bundle count: 118 -> 119)",
+            ],
+        )
+
+        self.assertEqual(
+            rendered,
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 156 -> 157) and replay_order=replay order (bundle count: 110 -> 111) | pending-review-lines=query_two=query-#2 (bundle count: 118 -> 119)",
         )
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_labels_metadata_only_contract_drift(self) -> None:
@@ -18371,7 +18391,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=3 | focus-lines=default_order=default order (bundle count: 98 -> 99) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76) and after_reset_order=after-reset order (bundle count: 92 -> 93)",
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 92 -> 93)",
             rendered,
         )
 
