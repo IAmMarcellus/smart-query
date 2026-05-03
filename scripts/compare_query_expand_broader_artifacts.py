@@ -2522,6 +2522,7 @@ COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("replay_order", "after_reset_order"),
 )
 COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
+    ("query_two",),
     ("default_order", "replay_order"),
 )
 COMPATIBILITY_TARGET_BUNDLE_COUNT_PERSISTENCE_REFRESH_BUCKET_GROUPS = (
@@ -5949,6 +5950,9 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
                 break
             if all(bucket_key in decision_bucket_keys for bucket_key in ordered_bucket_group):
                 accepted_bucket_group_keys = ordered_bucket_group
+
+    if accepted_by_policy and not accepted_bucket_group_keys:
+        accepted_bucket_group_keys = list(decision_bucket_keys)
 
     if accepted_bucket_group_keys:
         pending_bucket_keys = summarize_compatibility_target_bucket_key_difference(

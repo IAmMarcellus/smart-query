@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-03 — Accept lone query-#2 bundle-count carry as an exact accepted contract slice
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When metadata-only continuity drift is **exactly** lone `query_two`, that bundle-count churn is acceptable inside the narrowed compatibility target and may take the accepted-policy / freezeable path.
+- If any other bucket also changes, keep the broader carry explicit: preserve accepted `query_two` carry as its own embedded accepted slice, keep lone `after_reset_order` on persistence refresh, and keep every remaining bucket on explicit contract review instead of silently widening acceptance to the whole broader group.
+
 ## 2026-05-03 — Promote exact replay/after-reset bundle-count drift to its own review pair
 - The active broader `expand:` carry review still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When metadata-only continuity drift is **exactly** the carried `replay_order` + `after_reset_order` pair, continuity / freeze-gate / freeze-vs-runtime should keep that exact pair on one first-class explicit accept/reject contract-review path.

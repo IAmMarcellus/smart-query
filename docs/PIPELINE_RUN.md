@@ -21,18 +21,18 @@
 ## Current state
 
 - Latest authoritative family refresh: **2026-05-03 07:39 UTC**.
-- Latest builder/testing follow-through: **2026-05-03 08:45 UTC**.
+- Latest builder/testing follow-through: **2026-05-03 09:25 UTC**.
 - Active family reference: `/tmp/sq-family-20260503T0739Z.json`.
 - Active local red anchor: `1777795885280680862-2394935`.
 - Family posture is still **mixed-case** with `runtime_retarget_gate.status=blocked_by_branch_fanout` and `stable_surface_count=0`.
-- The active checked family still blocks both freeze and runtime retarget; the authoritative 07:39 required-family read still narrows carried drift to lone `query_two` metadata carry, while the fresher 08:12 family read is deliberately non-authoritative because it changed selection mode.
+- The active checked family still blocks both freeze and runtime retarget; the authoritative 07:39 required-family read still narrows carried drift to lone `query_two` metadata carry, while the fresher 09:25 current-code reread proves lone `query_two` is now accepted-policy carry in the compare layer without yet replacing the authoritative same-mode family reference or clearing the broader blocker set.
 - Current split:
   - carried metadata-only seams in the active family: `query_two`
   - remaining runtime-only family drift outside the current carry: `default_order`, `replay_order`, `after_reset_order`, `later_query_drift`
-- Current compare-layer capability: lone `query_two` metadata carry, the exact `default_order` + `replay_order` bundle-count-only pair, the exact `replay_order` + `after_reset_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, broader multi-bucket metadata-only carry, embedded accepted-pair contract partitioning, latest-local-anchor transition reporting, top-level bundle-selection metadata, and now focus-review summaries that preserve exact/lone `pending-review-lines` / `pending-persistence-lines` each have dedicated machine-readable coverage; continuity / freeze-gate / freeze-vs-runtime still surface top-level `explicit_bundle_count_contract_decision` and `bundle_count_persistence_refresh` payloads for metadata-only carry shapes.
-- Fresh family evidence against `/tmp/sq-family-20260503T0645Z.json` says `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because carried drift narrowed back to `query_two.bundle_count: 120 -> 121`, while runtime-only blockers widened back to `default_order`, `replay_order`, `after_reset_order`, and `later_query_drift`.
+- Current compare-layer capability: lone `query_two` metadata carry now has an accepted-policy / freezeable path, the exact `default_order` + `replay_order` bundle-count-only pair, the exact `replay_order` + `after_reset_order` bundle-count-only pair, exact metadata-only `after_reset_order` carry, broader multi-bucket metadata-only carry with embedded accepted `query_two` preservation, latest-local-anchor transition reporting, top-level bundle-selection metadata, and focus-review summaries that preserve exact/lone `pending-review-lines` / `pending-persistence-lines` each have dedicated machine-readable coverage; continuity / freeze-gate / freeze-vs-runtime still surface top-level `explicit_bundle_count_contract_decision` and `bundle_count_persistence_refresh` payloads for metadata-only carry shapes.
+- Fresh current-code family evidence against `/tmp/sq-family-20260503T0645Z.json` says `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because `query_two` now carries as accepted policy while `default_order.bundle_count: 158 -> 159` still needs an explicit contract decision, `after_reset_order.bundle_count: 144 -> 145` still needs one more comparable persistence check, and runtime-only blockers still include `replay_order` plus `later_query_drift`.
 - Fresh local-anchor evidence says bundle `1777795885280680862-2394935` is the newest replay-only local red anchor, where qmd default and qmd after-reset both close back onto the smart-query default row while qmd replay remains the lone reopened local seam.
-- Fresh compare-layer consequence from the 08:45 UTC builder pass: focus-review summaries now no longer collapse lone/exact bundle-count carry back to generic `exact-lines`, so the active `query_two` contract-carry path reads with the same explicit contract/persistence wording across focus review, continuity, freeze-gate, and freeze-vs-runtime.
+- Fresh compare-layer consequence from the 09:25 UTC builder pass: lone `query_two` carry is now accepted-policy in continuity / freeze-gate / freeze-vs-runtime and preserved as embedded accepted carry inside broader mixed metadata groups, so the active lane no longer treats exact `query_two` carry as pending review.
 - No freeze or runtime move is justified yet.
 
 ## Verified gates
@@ -61,7 +61,7 @@
 - Preserve the exact-pair default/replay acceptance only; do not silently widen that policy to any broader carry shape.
 - Use the current split in `/tmp/sq-family-20260503T0739Z.json` directly: lone `query_two` contract-carry review with runtime-only blocker tracking for `default_order` + `replay_order` + `after_reset_order` + `later_query_drift`, and the now-aligned top-level selection metadata plus continuity/freeze/runtime wording across that narrowed carry.
 - Treat the newest replay-only local red-anchor row as more family-branch evidence, not as a runtime-retarget hint.
-- On the next implementation-capable pass, use the narrowed `query_two` carry directly for the explicit accept/reject contract decision before any further freeze or runtime move.
+- On the next implementation-capable pass, keep the accepted `query_two` carry policy in place, then use either a same-mode family refresh or the pending `default_order` explicit contract decision before any further freeze or runtime move.
 - Do not retarget runtime unless new evidence changes the checked-family read.
 
 ## Why the lane is still blocked
