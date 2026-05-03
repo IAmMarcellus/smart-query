@@ -5876,6 +5876,14 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     elif decision_bucket_keys and not accepted_by_policy:
         pending_explicit_review_bucket_keys = decision_bucket_keys
 
+    if accepted_bucket_group_keys and pending_bucket_keys:
+        decision_scope_segments = ["embedded_accepted"]
+        if pending_persistence_refresh_bucket_keys:
+            decision_scope_segments.append("persistence_refresh")
+        if pending_explicit_review_bucket_keys:
+            decision_scope_segments.append("explicit_review")
+        decision_scope = "_plus_".join(decision_scope_segments)
+
     decision_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
         decision_bucket_keys,
         exact_changed_bucket_lines,
