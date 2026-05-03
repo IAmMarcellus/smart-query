@@ -558,6 +558,80 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
         self.assertEqual(rendered_summary["selection_fallback_reason"], "no-command-capture-compatible-bundles")
         self.assertEqual(rendered_summary["selected_bundle_count"], 2)
 
+    def test_main_blocks_prior_family_continuity_when_selection_mode_mismatches(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/tmp/legacy-compatible-bundle",
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+            "compatible_bundle_count": 3,
+            "provided_bundle_count": 3,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [
+                {
+                    "bundle_label": "legacy-compatible-bundle",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                }
+            ],
+        }
+        prior_report_path = pathlib.Path("/tmp/prior-family-report.json")
+        prior_summary = {
+            "selection_mode": "prefer-command-capture-compatible",
+            "requested_selection_mode": "prefer-command-capture-compatible",
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "read_json", return_value=prior_summary), \
+             mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name}), \
+             mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports, previous_summary=None: {"bundle_labels": [report["bundle"] for report in reports]} ) as summarize_reports, \
+             mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/tmp/root",
+                    "--require-command-capture-compatible",
+                    "--prior-family-report-json",
+                    str(prior_report_path),
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        self.assertIsNone(summarize_reports.call_args.kwargs.get("previous_summary"))
+        rendered_summary = render_summary.call_args.args[0]
+        self.assertEqual(
+            rendered_summary["prior_family_report_json"],
+            str(prior_report_path.resolve(strict=False)),
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_selection_relation"]["status"],
+            "selection_mode_mismatch",
+        )
+        self.assertFalse(
+            rendered_summary["prior_family_report_selection_relation"]["allow_continuity_comparison"]
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_selection_relation"]["current_selection_mode"],
+            "require-command-capture-compatible",
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_selection_relation"]["previous_selection_mode"],
+            "prefer-command-capture-compatible",
+        )
+
     def test_main_errors_when_required_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": [
@@ -12444,7 +12518,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 ],
                 "change_classification_source": "details",
                 "change_classification_detail_complete": True,
-                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
             },
         )
 
@@ -14115,6 +14189,59 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 156 -> 157) and replay_order=replay order (bundle count: 110 -> 111) | pending-review-lines=query_two=query-#2 (bundle count: 118 -> 119)",
         )
 
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_marks_lone_query_two_as_pending_review(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 1},
+            focus_changed_bucket_transition_lines=[
+                "query_two=query-#2 (bundle count: 114 -> 115)",
+            ],
+            exact_changed_bucket_lines=[
+                "query_two=query-#2 (bundle count: 114 -> 115)",
+            ],
+        )
+
+        self.assertEqual(
+            rendered,
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=query_two=query-#2 (bundle count: 114 -> 115)",
+        )
+
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_marks_lone_after_reset_as_pending_persistence(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 1},
+            focus_changed_bucket_transition_lines=[
+                "after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            ],
+            exact_changed_bucket_lines=[
+                "after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            ],
+        )
+
+        self.assertEqual(
+            rendered,
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+        )
+
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_marks_exact_replay_and_after_reset_pair_as_pending_review(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 2},
+            focus_changed_bucket_transition_lines=[
+                "replay_order=replay order (bundle count: 109 -> 110)",
+                "after_reset_order=after-reset order (bundle count: 141 -> 142)",
+            ],
+            exact_changed_bucket_lines=[
+                "replay_order=replay order (bundle count: 109 -> 110)",
+                "after_reset_order=after-reset order (bundle count: 141 -> 142)",
+            ],
+        )
+
+        self.assertEqual(
+            rendered,
+            "field-profile=bundle_count_only | field-counts=bundle count=2 | pending-review-lines=replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)",
+        )
+
     def test_summarize_branch_selector_compatibility_target_freeze_gate_labels_metadata_only_contract_drift(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
             {
@@ -14300,7 +14427,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "after_reset_order=after-reset order (bundle count: 141 -> 142)",
                 ],
                 "change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=2 | transitions=replay order (bundle count: 109 -> 110) and after-reset order (bundle count: 141 -> 142)",
-                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=2 | exact-lines=replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)",
+                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=2 | pending-review-lines=replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)",
                 "contract_change_signal": "metadata_only",
                 "change_classification_source": "details",
                 "change_classification_detail_complete": True,
@@ -14346,7 +14473,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "focus_bundle_count_drift_lines": ["query_two=query-#2 (bundle count: 114 -> 115)"],
                 "bundle_count_drift_lines": ["query_two=query-#2 (bundle count: 114 -> 115)"],
                 "change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=query-#2 (bundle count: 114 -> 115)",
-                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=query_two=query-#2 (bundle count: 114 -> 115)",
+                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=query_two=query-#2 (bundle count: 114 -> 115)",
                 "contract_change_signal": "metadata_only",
                 "change_classification_source": "details",
                 "change_classification_detail_complete": True,
@@ -14387,7 +14514,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "focus_bundle_count_drift_lines": [],
                 "bundle_count_drift_lines": ["after_reset_order=after-reset order (bundle count: 93 -> 94)"],
                 "change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | transitions=after-reset order (bundle count: 93 -> 94)",
-                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+                "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
                 "contract_change_signal": "metadata_only",
                 "change_classification_source": "details",
                 "change_classification_detail_complete": True,
@@ -15991,6 +16118,41 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_mismatch(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_mismatch",
+                    "allow_continuity_comparison": False,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+                },
+            }
+        )
+
+        self.assertIn("prior family report reference:", rendered)
+        self.assertIn("- path: /tmp/sq-family-previous.json", rendered)
+        self.assertIn(
+            "- selection relation: selection_mode_mismatch (continuity comparable=no)",
+            rendered,
+        )
+        self.assertIn(
+            "- selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
+            rendered,
+        )
+        self.assertIn(
+            "- requested selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
+            rendered,
+        )
+        self.assertIn(
+            "- summary: the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_post_continuity_runtime_only_checkpoint(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -16150,7 +16312,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     ],
                     "change_classification_source": "details",
                     "change_classification_detail_complete": True,
-                    "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+                    "focus_change_review_summary": "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
                     "review_as_fresh_contract": True,
                     "next_action": "review the changed bucket contract as a fresh narrowed target before freezing it",
                 }
@@ -16294,7 +16456,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | exact-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
             rendered,
         )
         self.assertIn(

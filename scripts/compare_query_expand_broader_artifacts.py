@@ -5700,8 +5700,9 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
                 exact_changed_bucket_lines=normalized_exact_changed_bucket_lines,
             )
         )
-        if explicit_bundle_count_contract_decision.get(
-            "has_embedded_accepted_bucket_group"
+        if explicit_bundle_count_contract_decision.get("active") and (
+            explicit_bundle_count_contract_decision.get("scope")
+            != "broader_multi_bucket_group"
         ):
             accepted_bundle_count_drift_summary = str(
                 explicit_bundle_count_contract_decision.get(
@@ -5741,7 +5742,33 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
                     "pending-review-lines="
                     f"{pending_explicit_review_bundle_count_drift_summary}"
                 )
-            return " | ".join(parts) if parts else "<none>"
+            if parts:
+                return " | ".join(parts)
+
+        bundle_count_persistence_refresh = (
+            summarize_branch_selector_bundle_count_persistence_refresh(
+                metadata_only_change=True,
+                changed_field_profile=normalized_profile,
+                changed_bucket_keys=extract_bucket_keys_from_exact_changed_bucket_lines(
+                    normalized_exact_changed_bucket_lines
+                ),
+                exact_changed_bucket_lines=normalized_exact_changed_bucket_lines,
+            )
+        )
+        if bundle_count_persistence_refresh.get("active"):
+            pending_persistence_refresh_bundle_count_drift_summary = str(
+                bundle_count_persistence_refresh.get("bundle_count_drift_summary") or ""
+            ).strip()
+            if (
+                pending_persistence_refresh_bundle_count_drift_summary
+                and pending_persistence_refresh_bundle_count_drift_summary != "<none>"
+            ):
+                parts.append(
+                    "pending-persistence-lines="
+                    f"{pending_persistence_refresh_bundle_count_drift_summary}"
+                )
+            if parts:
+                return " | ".join(parts)
 
     rendered_focus_changed_bucket_transition_lines = render_surface_list(
         normalized_focus_changed_bucket_transition_lines
@@ -20676,6 +20703,68 @@ def summarize_query_two_maintained_family_state_transition(
     }
 
 
+def summarize_prior_family_report_selection_relation(
+    *,
+    previous_summary: dict[str, Any] | None,
+    current_selection_mode: str,
+    current_requested_selection_mode: str,
+) -> dict[str, Any]:
+    previous_summary = previous_summary if isinstance(previous_summary, dict) else {}
+    previous_input_compatibility = previous_summary.get("input_split_bundle_compatibility") or {}
+
+    previous_selection_mode = str(
+        previous_summary.get("selection_mode")
+        or previous_input_compatibility.get("selection_mode")
+        or ""
+    ).strip()
+    previous_requested_selection_mode = str(
+        previous_summary.get("requested_selection_mode")
+        or previous_input_compatibility.get("requested_selection_mode")
+        or previous_selection_mode
+        or ""
+    ).strip()
+
+    relation = {
+        "status": "selection_mode_match",
+        "allow_continuity_comparison": True,
+        "current_selection_mode": current_selection_mode,
+        "previous_selection_mode": previous_selection_mode,
+        "current_requested_selection_mode": current_requested_selection_mode,
+        "previous_requested_selection_mode": previous_requested_selection_mode,
+        "summary": "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable",
+    }
+
+    if not previous_selection_mode:
+        relation.update(
+            {
+                "status": "previous_selection_mode_missing",
+                "allow_continuity_comparison": False,
+                "summary": "the prior family report does not record its selected bundle-subset mode, so continuity stays blocked until the comparison anchor is selection-mode comparable",
+            }
+        )
+        return relation
+
+    if previous_selection_mode != current_selection_mode:
+        relation.update(
+            {
+                "status": "selection_mode_mismatch",
+                "allow_continuity_comparison": False,
+                "summary": (
+                    "the prior family report used a different selected bundle-subset mode "
+                    f"({previous_selection_mode} -> {current_selection_mode}), so continuity stays blocked across these non-comparable family reports"
+                ),
+            }
+        )
+        return relation
+
+    if previous_requested_selection_mode != current_requested_selection_mode:
+        relation["summary"] = (
+            "the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed"
+        )
+
+    return relation
+
+
 def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     lines = [
         "same-path split bundle branch-selector summary",
@@ -20765,6 +20854,44 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     f"{rendered_command_capture_incompatible}"
                 )
         lines.append(line)
+
+    prior_family_report_json = str(summary.get("prior_family_report_json") or "").strip()
+    prior_family_report_selection_relation = (
+        summary.get("prior_family_report_selection_relation") or {}
+    )
+    if prior_family_report_json or prior_family_report_selection_relation:
+        lines.append("prior family report reference:")
+        if prior_family_report_json:
+            lines.append(f"- path: {prior_family_report_json}")
+        if prior_family_report_selection_relation:
+            lines.append(
+                "- selection relation: "
+                f"{prior_family_report_selection_relation.get('status', '<none>')} "
+                f"(continuity comparable={'yes' if prior_family_report_selection_relation.get('allow_continuity_comparison') else 'no'})"
+            )
+            current_selection_mode = str(
+                prior_family_report_selection_relation.get("current_selection_mode") or ""
+            ).strip() or "<none>"
+            previous_selection_mode = str(
+                prior_family_report_selection_relation.get("previous_selection_mode") or ""
+            ).strip() or "<none>"
+            lines.append(
+                f"- selection modes: current={current_selection_mode}, prior={previous_selection_mode}"
+            )
+            current_requested_selection_mode = str(
+                prior_family_report_selection_relation.get("current_requested_selection_mode") or ""
+            ).strip() or "<none>"
+            previous_requested_selection_mode = str(
+                prior_family_report_selection_relation.get("previous_requested_selection_mode") or ""
+            ).strip() or "<none>"
+            lines.append(
+                "- requested selection modes: "
+                f"current={current_requested_selection_mode}, prior={previous_requested_selection_mode}"
+            )
+            if prior_family_report_selection_relation.get("summary"):
+                lines.append(
+                    f"- summary: {prior_family_report_selection_relation.get('summary')}"
+                )
 
     latest_local_smart_query_red_anchor = summary.get("latest_local_smart_query_red_anchor") or {}
     if latest_local_smart_query_red_anchor:
@@ -24519,12 +24646,20 @@ def main() -> int:
                 f"{missing_layout}{suffix}"
             )
         previous_summary = None
+        prior_family_report_selection_relation = {}
         if args.prior_family_report_json is not None:
             previous_summary = read_json(args.prior_family_report_json)
             if not isinstance(previous_summary, dict):
                 parser.error(
                     f"--prior-family-report-json must point to a JSON object report, got {type(previous_summary).__name__}"
                 )
+            prior_family_report_selection_relation = summarize_prior_family_report_selection_relation(
+                previous_summary=previous_summary,
+                current_selection_mode=selection_mode,
+                current_requested_selection_mode=requested_selection_mode,
+            )
+            if not prior_family_report_selection_relation.get("allow_continuity_comparison"):
+                previous_summary = None
         reports = [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in selected_split_bundle_dirs]
         if previous_summary is None:
             report = summarize_split_bundle_branch_selector_reports(reports)
@@ -24537,6 +24672,7 @@ def main() -> int:
         report.update(selection_metadata)
         if args.prior_family_report_json is not None:
             report["prior_family_report_json"] = str(args.prior_family_report_json.resolve(strict=False))
+            report["prior_family_report_selection_relation"] = prior_family_report_selection_relation
         rendered = render_split_bundle_branch_selector_summary(report)
 
     if args.write_json:
