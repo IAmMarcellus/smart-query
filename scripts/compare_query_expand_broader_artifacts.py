@@ -6682,24 +6682,19 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             changed_field_labels = render_branch_selector_compatibility_target_contract_changed_fields(
                 sorted(changed_field_counts)
             )
-            if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
+            if explicit_bundle_count_contract_decision["active"]:
                 summary = (
                     "the narrowed compatibility-target contract kept the same representative state labels, "
                     "and the only exact carry drift is "
                     f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata; "
                     f"{render_branch_selector_bundle_count_contract_review_status_summary(explicit_bundle_count_contract_decision)}"
                 )
-            elif explicit_bundle_count_contract_decision["active"]:
-                summary = (
-                    "the narrowed compatibility-target contract kept the same representative state labels, "
-                    "and the only exact carry drift is "
-                    f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata"
-                )
             elif bundle_count_persistence_refresh["active"]:
                 summary = (
                     "the narrowed compatibility-target contract kept the same representative state labels, "
                     "and the only exact carry drift is "
-                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle count metadata"
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle count metadata; "
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary"
                 )
             elif changed_field_profile == "bundle_count_only":
                 summary = (

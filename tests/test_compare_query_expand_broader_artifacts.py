@@ -14882,7 +14882,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is query-#2 bundle count metadata",
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is query-#2 bundle count metadata; query-#2 bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
         )
         self.assertEqual(
             continuity["focus_bundle_count_drift_lines"],
@@ -14931,7 +14931,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is after-reset order bundle count metadata",
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is after-reset order bundle count metadata; after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary",
         )
         self.assertEqual(
             continuity["next_action"],
@@ -14990,7 +14990,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is replay order and after-reset order bundle count metadata",
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is replay order and after-reset order bundle count metadata; replay order and after-reset order bundle-count-only drift still need an explicit accept/reject contract decision against the prior family summary",
         )
         self.assertEqual(
             continuity["next_action"],
@@ -15157,7 +15157,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order and query-#2 bundle count metadata",
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order and query-#2 bundle count metadata; default order and query-#2 bundle-count-only drift still need an explicit accept/reject contract decision against the prior family summary",
         )
         self.assertEqual(
             continuity["next_action"],
