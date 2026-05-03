@@ -6394,7 +6394,7 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
 
     current_bucket_keys = set(current_state_map)
     previous_bucket_keys = set(previous_state_map)
-    context_sensitive_bucket_keys = sorted(
+    context_sensitive_bucket_keys = order_compatibility_target_bucket_keys(
         bucket_key
         for bucket_key in (current_bucket_keys | previous_bucket_keys)
         if branch_selector_compatibility_target_contract_bucket_requires_context(bucket_key)
@@ -6405,32 +6405,32 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
             previous_state_map.get(bucket_key)
         )
     )
-    current_missing_context_metadata_bucket_keys = sorted(
+    current_missing_context_metadata_bucket_keys = order_compatibility_target_bucket_keys(
         bucket_key
         for bucket_key in context_sensitive_bucket_keys
         if not branch_selector_compatibility_target_contract_entry_has_exact_context_metadata(
             current_state_map.get(bucket_key)
         )
     )
-    previous_missing_context_metadata_bucket_keys = sorted(
+    previous_missing_context_metadata_bucket_keys = order_compatibility_target_bucket_keys(
         bucket_key
         for bucket_key in context_sensitive_bucket_keys
         if not branch_selector_compatibility_target_contract_entry_has_exact_context_metadata(
             previous_state_map.get(bucket_key)
         )
     )
-    missing_context_metadata_bucket_keys = sorted(
+    missing_context_metadata_bucket_keys = order_compatibility_target_bucket_keys(
         set(current_missing_context_metadata_bucket_keys)
         | set(previous_missing_context_metadata_bucket_keys)
     )
-    added_bucket_keys = sorted(current_bucket_keys - previous_bucket_keys)
-    removed_bucket_keys = sorted(previous_bucket_keys - current_bucket_keys)
-    changed_bucket_keys = sorted(
+    added_bucket_keys = order_compatibility_target_bucket_keys(current_bucket_keys - previous_bucket_keys)
+    removed_bucket_keys = order_compatibility_target_bucket_keys(previous_bucket_keys - current_bucket_keys)
+    changed_bucket_keys = order_compatibility_target_bucket_keys(
         bucket_key
         for bucket_key in (current_bucket_keys & previous_bucket_keys)
         if current_state_map.get(bucket_key) != previous_state_map.get(bucket_key)
     )
-    unchanged_bucket_keys = sorted(
+    unchanged_bucket_keys = order_compatibility_target_bucket_keys(
         bucket_key
         for bucket_key in (current_bucket_keys & previous_bucket_keys)
         if current_state_map.get(bucket_key) == previous_state_map.get(bucket_key)

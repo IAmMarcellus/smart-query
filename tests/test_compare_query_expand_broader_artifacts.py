@@ -14810,7 +14810,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(continuity["status"], "contract_changed")
         self.assertEqual(continuity["contract_change_signal"], "metadata_only")
-        self.assertEqual(continuity["changed_bucket_keys"], ["after_reset_order", "replay_order"])
+        self.assertEqual(continuity["changed_bucket_keys"], ["replay_order", "after_reset_order"])
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
             continuity["summary"],
