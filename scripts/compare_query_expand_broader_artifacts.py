@@ -16195,19 +16195,87 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         previous_relation_status == "runtime_only_only"
         and current_relation_status == "runtime_only_only"
     ):
+        transition_detail_parts = []
+        if carried_drift_partition_transition_detail:
+            transition_detail_parts.append(carried_drift_partition_transition_detail)
+        if carried_drift_transition_detail:
+            transition_detail_parts.append(carried_drift_transition_detail)
+        if runtime_only_partition_transition_detail:
+            transition_detail_parts.append(runtime_only_partition_transition_detail)
+        if runtime_only_transition_detail:
+            transition_detail_parts.append(runtime_only_transition_detail)
+        if runtime_only_persistence_review_transition_detail:
+            transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
+        runtime_only_partition_or_set_shift_present = any(
+            (
+                carried_drift_partition_changed,
+                carried_drift_bucket_set_changed,
+                runtime_only_partition_changed,
+                runtime_only_bucket_set_changed,
+            )
+        )
         if not anchor_bundle_changed and not anchor_bucket_set_changed:
-            transition["status"] = "runtime_only_persists_same_anchor_same_seams"
-            transition["summary"] = (
-                f"the latest-local runtime-only reopen persists unchanged on {current_anchor_bundle_label}: "
-                f"{render_surface_list(current_anchor_bucket_labels)}"
-            )
+            if transition_detail_parts:
+                transition["status"] = (
+                    "runtime_only_persists_same_anchor_same_seams_internal_shift"
+                )
+                if (
+                    runtime_only_partition_or_set_shift_present
+                    and runtime_only_persistence_review_transition_detail
+                ):
+                    transition["summary"] = (
+                        "the latest-local runtime-only reopen stayed on the same anchor with the same seams, but its anchor/family partition and runtime-only persistence-review posture shifted between comparable family reports: "
+                        f"{render_surface_list(current_anchor_bucket_labels)}"
+                    )
+                elif runtime_only_partition_or_set_shift_present:
+                    transition["summary"] = (
+                        "the latest-local runtime-only reopen stayed on the same anchor with the same seams, but its anchor/family partition shifted between comparable family reports: "
+                        f"{render_surface_list(current_anchor_bucket_labels)}"
+                    )
+                else:
+                    transition["summary"] = (
+                        "the latest-local runtime-only reopen stayed on the same anchor with the same seams, but its runtime-only persistence-review posture shifted between comparable family reports: "
+                        f"{render_surface_list(current_anchor_bucket_labels)}"
+                    )
+            else:
+                transition["status"] = "runtime_only_persists_same_anchor_same_seams"
+                transition["summary"] = (
+                    f"the latest-local runtime-only reopen persists unchanged on {current_anchor_bundle_label}: "
+                    f"{render_surface_list(current_anchor_bucket_labels)}"
+                )
         elif anchor_bundle_changed and not anchor_bucket_set_changed:
-            transition["status"] = "runtime_only_persists_new_anchor_same_seams"
-            transition["summary"] = (
-                "the latest-local runtime-only reopen persists across a new local anchor "
-                f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) while keeping the same seams: "
-                f"{render_surface_list(current_anchor_bucket_labels)}"
-            )
+            if transition_detail_parts:
+                transition["status"] = (
+                    "runtime_only_persists_new_anchor_same_seams_internal_shift"
+                )
+                if (
+                    runtime_only_partition_or_set_shift_present
+                    and runtime_only_persistence_review_transition_detail
+                ):
+                    transition["summary"] = (
+                        "the latest-local runtime-only reopen persists across a new local anchor "
+                        f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) with the same seams, but its anchor/family partition and runtime-only persistence-review posture shifted between comparable family reports: "
+                        f"{render_surface_list(current_anchor_bucket_labels)}"
+                    )
+                elif runtime_only_partition_or_set_shift_present:
+                    transition["summary"] = (
+                        "the latest-local runtime-only reopen persists across a new local anchor "
+                        f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) with the same seams, but its anchor/family partition shifted between comparable family reports: "
+                        f"{render_surface_list(current_anchor_bucket_labels)}"
+                    )
+                else:
+                    transition["summary"] = (
+                        "the latest-local runtime-only reopen persists across a new local anchor "
+                        f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) with the same seams, but its runtime-only persistence-review posture shifted between comparable family reports: "
+                        f"{render_surface_list(current_anchor_bucket_labels)}"
+                    )
+            else:
+                transition["status"] = "runtime_only_persists_new_anchor_same_seams"
+                transition["summary"] = (
+                    "the latest-local runtime-only reopen persists across a new local anchor "
+                    f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) while keeping the same seams: "
+                    f"{render_surface_list(current_anchor_bucket_labels)}"
+                )
         elif not anchor_bundle_changed and anchor_bucket_set_changed:
             transition["status"] = "runtime_only_persists_same_anchor_changed_seams"
             transition["summary"] = (
@@ -16221,17 +16289,6 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}), but its seam set shifted from "
                 f"{render_surface_list(previous_anchor_bucket_labels)} to {render_surface_list(current_anchor_bucket_labels)}"
             )
-        transition_detail_parts = []
-        if carried_drift_partition_transition_detail:
-            transition_detail_parts.append(carried_drift_partition_transition_detail)
-        if carried_drift_transition_detail:
-            transition_detail_parts.append(carried_drift_transition_detail)
-        if runtime_only_partition_transition_detail:
-            transition_detail_parts.append(runtime_only_partition_transition_detail)
-        if runtime_only_transition_detail:
-            transition_detail_parts.append(runtime_only_transition_detail)
-        if runtime_only_persistence_review_transition_detail:
-            transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
         if transition_detail_parts:
             transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
     elif previous_relation_status == current_relation_status:
