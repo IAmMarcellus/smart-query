@@ -16162,10 +16162,24 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition_detail_parts.append(runtime_only_transition_detail)
         if transition_detail_parts:
             transition["status"] = "relation_persists_internal_shift"
-            transition["summary"] = (
+            summary_prefix = (
                 "the latest-local-anchor freeze-vs-runtime relation still reads as "
                 f"{current_relation_status or '<none>'}, but its anchor/family partition shifted between comparable family reports"
-                f" ({'; '.join(transition_detail_parts)})"
+            )
+            if (
+                anchor_bundle_changed
+                and not anchor_bucket_set_changed
+                and not carried_drift_partition_changed
+                and not carried_drift_bucket_set_changed
+                and not runtime_only_partition_changed
+                and not runtime_only_bucket_set_changed
+            ):
+                summary_prefix = (
+                    "the latest-local-anchor freeze-vs-runtime relation still reads as "
+                    f"{current_relation_status or '<none>'} on a new local anchor"
+                )
+            transition["summary"] = (
+                f"{summary_prefix} ({'; '.join(transition_detail_parts)})"
             )
         else:
             transition["status"] = "relation_unchanged"
