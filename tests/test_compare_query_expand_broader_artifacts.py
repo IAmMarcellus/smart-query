@@ -14480,6 +14480,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             transition["runtime_only_persistence_review_transition_summary"],
             "latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
         )
+        self.assertIn(
+            "latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
+            transition["summary"],
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_treats_persistence_review_shift_as_internal_change(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "carried_drift_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["after_reset_order"],
+                "remaining_runtime_only_bucket_keys": ["later_query_drift"],
+                "runtime_only_persistence_review_status": "ready_for_persistence_review",
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "carried_drift_only",
+                    "anchor_bundle_label": "split-red-current",
+                    "anchor_bucket_keys": ["after_reset_order"],
+                    "remaining_runtime_only_bucket_keys": ["later_query_drift"],
+                    "runtime_only_persistence_review_status": "needs_candidate_coverage",
+                }
+            },
+        )
+
+        self.assertEqual(
+            transition["status"],
+            "relation_persists_internal_shift",
+        )
+        self.assertEqual(
+            transition["runtime_only_persistence_review_transition_status"],
+            "persistence_review_became_ready",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local-anchor freeze-vs-runtime relation still reads as carried_drift_only, but its runtime-only persistence-review posture shifted between comparable family reports (latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage)",
+        )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(

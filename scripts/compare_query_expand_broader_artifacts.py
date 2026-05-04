@@ -16179,6 +16179,17 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             "runtime-only blocker set shifted too: "
             f"{runtime_only_transition_summary}"
         )
+    runtime_only_persistence_review_transition_detail = ""
+    if runtime_only_persistence_review_transition_status in {
+        "persistence_review_became_ready",
+        "persistence_review_no_longer_ready",
+        "persistence_review_status_changed",
+        "persistence_review_status_current_only",
+        "persistence_review_status_previous_only",
+    } and runtime_only_persistence_review_transition_summary:
+        runtime_only_persistence_review_transition_detail = (
+            runtime_only_persistence_review_transition_summary
+        )
 
     if (
         previous_relation_status == "runtime_only_only"
@@ -16219,6 +16230,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition_detail_parts.append(runtime_only_partition_transition_detail)
         if runtime_only_transition_detail:
             transition_detail_parts.append(runtime_only_transition_detail)
+        if runtime_only_persistence_review_transition_detail:
+            transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
         if transition_detail_parts:
             transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
     elif previous_relation_status == current_relation_status:
@@ -16235,23 +16248,51 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition_detail_parts.append(runtime_only_partition_transition_detail)
         if runtime_only_transition_detail:
             transition_detail_parts.append(runtime_only_transition_detail)
+        if runtime_only_persistence_review_transition_detail:
+            transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
         if transition_detail_parts:
             transition["status"] = "relation_persists_internal_shift"
-            summary_prefix = (
-                "the latest-local-anchor freeze-vs-runtime relation still reads as "
-                f"{current_relation_status or '<none>'}, but its anchor/family partition shifted between comparable family reports"
+            partition_or_set_shift_present = any(
+                (
+                    anchor_bundle_changed,
+                    anchor_bucket_set_changed,
+                    carried_drift_partition_changed,
+                    carried_drift_bucket_set_changed,
+                    runtime_only_partition_changed,
+                    runtime_only_bucket_set_changed,
+                )
             )
             if (
-                anchor_bundle_changed
+                partition_or_set_shift_present
+                and anchor_bundle_changed
                 and not anchor_bucket_set_changed
                 and not carried_drift_partition_changed
                 and not carried_drift_bucket_set_changed
                 and not runtime_only_partition_changed
                 and not runtime_only_bucket_set_changed
+                and not runtime_only_persistence_review_transition_detail
             ):
                 summary_prefix = (
                     "the latest-local-anchor freeze-vs-runtime relation still reads as "
                     f"{current_relation_status or '<none>'} on a new local anchor"
+                )
+            elif (
+                partition_or_set_shift_present
+                and runtime_only_persistence_review_transition_detail
+            ):
+                summary_prefix = (
+                    "the latest-local-anchor freeze-vs-runtime relation still reads as "
+                    f"{current_relation_status or '<none>'}, but its anchor/family partition and runtime-only persistence-review posture both shifted between comparable family reports"
+                )
+            elif partition_or_set_shift_present:
+                summary_prefix = (
+                    "the latest-local-anchor freeze-vs-runtime relation still reads as "
+                    f"{current_relation_status or '<none>'}, but its anchor/family partition shifted between comparable family reports"
+                )
+            else:
+                summary_prefix = (
+                    "the latest-local-anchor freeze-vs-runtime relation still reads as "
+                    f"{current_relation_status or '<none>'}, but its runtime-only persistence-review posture shifted between comparable family reports"
                 )
             transition["summary"] = (
                 f"{summary_prefix} ({'; '.join(transition_detail_parts)})"
@@ -16307,6 +16348,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
+            if runtime_only_persistence_review_transition_detail:
+                transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif current_relation_status == "runtime_only_only":
@@ -16331,6 +16374,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
+            if runtime_only_persistence_review_transition_detail:
+                transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif (
@@ -16354,6 +16399,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
+            if runtime_only_persistence_review_transition_detail:
+                transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif current_relation_status == "carried_drift_only":
@@ -16380,6 +16427,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
+            if runtime_only_persistence_review_transition_detail:
+                transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif previous_relation_status == "runtime_only_only":
@@ -16398,6 +16447,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
+            if runtime_only_persistence_review_transition_detail:
+                transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         else:
@@ -16416,6 +16467,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
+            if runtime_only_persistence_review_transition_detail:
+                transition_detail_parts.append(runtime_only_persistence_review_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
 
