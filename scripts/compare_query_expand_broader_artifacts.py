@@ -14254,6 +14254,9 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in anchor_unclassified_bucket_keys
     ]
+    changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in changed_bucket_keys
+    ]
     remaining_changed_bucket_labels = [
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in remaining_changed_bucket_keys
@@ -14864,18 +14867,45 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         )
     elif runtime_only_persistence_ready:
         runtime_only_persistence_review_status = "ready_for_persistence_review"
-        runtime_only_persistence_review_summary = (
-            "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
-        )
-        if remaining_changed_bucket_labels:
-            runtime_only_persistence_review_next_action = (
-                "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on "
-                f"{render_surface_list(remaining_changed_bucket_labels)}"
+        if anchor_runtime_only_bucket_keys and remaining_runtime_only_bucket_keys:
+            runtime_only_persistence_review_summary = (
+                "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
             )
+            if remaining_changed_bucket_labels:
+                runtime_only_persistence_review_next_action = (
+                    "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on "
+                    f"{render_surface_list(remaining_changed_bucket_labels)}"
+                )
+            else:
+                runtime_only_persistence_review_next_action = (
+                    "judge whether this latest-local runtime-only reopen persists before another freeze or runtime move"
+                )
+        elif anchor_runtime_only_bucket_keys:
+            runtime_only_persistence_review_summary = (
+                "every runtime-only seam on the latest local anchor already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
+            )
+            if changed_bucket_labels:
+                runtime_only_persistence_review_next_action = (
+                    "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on "
+                    f"{render_surface_list(changed_bucket_labels)}"
+                )
+            else:
+                runtime_only_persistence_review_next_action = (
+                    "judge whether this latest-local runtime-only reopen persists before another freeze or runtime move"
+                )
         else:
-            runtime_only_persistence_review_next_action = (
-                "judge whether this latest-local runtime-only reopen persists before another freeze or runtime move"
+            runtime_only_persistence_review_summary = (
+                "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage"
             )
+            if changed_bucket_labels:
+                runtime_only_persistence_review_next_action = (
+                    "judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on "
+                    f"{render_surface_list(changed_bucket_labels)}"
+                )
+            else:
+                runtime_only_persistence_review_next_action = (
+                    "judge whether the family-only runtime-only blockers stay off the latest local anchor before another freeze or runtime move"
+                )
     elif runtime_only_persistence_blocked_by_missing_coverage:
         runtime_only_persistence_review_status = "needs_candidate_coverage"
         runtime_only_persistence_review_summary = (

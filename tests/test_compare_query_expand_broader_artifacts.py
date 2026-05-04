@@ -13687,6 +13687,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on query-#2",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_family_only_runtime_only_persistence_review_ready(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["default_order", "replay_order", "after_reset_order"],
+            },
+            {
+                "changed_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                ],
+                "runtime_only_blocking_bucket_keys": ["query_two", "later_query_drift"],
+                "runtime_only_blocking_ready_bucket_keys": [
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+                "runtime_only_blocking_ready_bucket_next_actions": [
+                    "query_two=query-#2: carry query-#2 forward on its dominant aligned importance branch",
+                    "later_query_drift=later-query drift: carry later-query drift forward within query-#2 branch aligned importance branch on dominant state query-count: 4 | request-tail: expand: importance",
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on default order, replay order, and after-reset order",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
         transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
             {
@@ -18290,6 +18335,30 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor runtime-only partition transition summary: anchor-local runtime-only seams still shared: default order; newly anchor-local runtime-only seams: replay order; same family-only runtime-only remainder stayed open: query-#2 and later-query drift",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_family_only_runtime_only_persistence_review_next_action(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "runtime_only_persistence_review_summary": "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage",
+                    "runtime_only_persistence_review_next_action": "judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on default order, replay order, and after-reset order",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review status: ready_for_persistence_review",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review summary: every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review next action: judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on default order, replay order, and after-reset order",
             rendered,
         )
 
