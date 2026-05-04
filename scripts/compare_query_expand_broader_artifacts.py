@@ -21165,7 +21165,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         ]
         if related_bundle_labels:
             lines.append(
-                "- same seam-signature corroborating bundles: "
+                "- same local-seam corroborating bundles: "
                 + ", ".join(related_bundle_labels)
             )
         earlier_locally_green_bundle_labels = (
@@ -21431,7 +21431,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         ]
         if previous_locally_red_anchor_related_bundle_labels:
             lines.append(
-                "- previous red-anchor same-signature corroborating bundles: "
+                "- previous red-anchor same local-seam corroborating bundles: "
                 + ", ".join(previous_locally_red_anchor_related_bundle_labels)
             )
         previous_locally_red_anchor_query_family_summary = render_query_family_summary(

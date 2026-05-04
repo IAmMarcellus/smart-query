@@ -9436,7 +9436,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "- previous red-anchor same-signature corroborating bundles: split-red-after-reset-old",
+            "- previous red-anchor same local-seam corroborating bundles: split-red-after-reset-old",
             rendered,
         )
         self.assertIn(
@@ -10170,7 +10170,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "- same seam-signature corroborating bundles: split-red-replay-old",
+            "- same local-seam corroborating bundles: split-red-replay-old",
             rendered,
         )
         self.assertIn(
