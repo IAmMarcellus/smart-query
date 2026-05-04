@@ -15227,6 +15227,9 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "anchor_seam_overlap_status": "",
         "anchor_seam_overlap_summary": "",
         "anchor_seam_transition_summary": "",
+        "relation_change_kind": "",
+        "relation_change_direction": "",
+        "same_anchor_seams_reclassified": False,
     }
 
     if not isinstance(previous_summary, dict):
@@ -16189,10 +16192,18 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             )
     else:
         transition["status"] = "relation_changed"
+        transition["relation_change_direction"] = (
+            f"{previous_relation_status or '<none>'}_to_{current_relation_status or '<none>'}"
+        )
         same_anchor_seams_reclassified = (
             current_anchor_bucket_keys == previous_anchor_bucket_keys
             and bool(current_anchor_bucket_keys)
         )
+        transition["same_anchor_seams_reclassified"] = same_anchor_seams_reclassified
+        if same_anchor_seams_reclassified:
+            transition["relation_change_kind"] = "same_anchor_seams_reclassified"
+        else:
+            transition["relation_change_kind"] = "changed_anchor_relation"
         if (
             current_relation_status == "runtime_only_only"
             and previous_relation_status == "carried_drift_only"
@@ -24183,6 +24194,23 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             )
             or ""
         ).strip()
+        latest_local_anchor_transition_change_kind = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "relation_change_kind"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_change_direction = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "relation_change_direction"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_same_anchor_reclassified = bool(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "same_anchor_seams_reclassified"
+            )
+        )
         if (
             latest_local_anchor_transition_previous_status
             or latest_local_anchor_transition_current_status
@@ -24191,6 +24219,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor relation statuses: "
                 f"previous={latest_local_anchor_transition_previous_status or '<none>'}, "
                 f"current={latest_local_anchor_transition_current_status or '<none>'}"
+            )
+        if latest_local_anchor_transition_change_kind:
+            lines.append(
+                "- latest local anchor relation change kind: "
+                f"{latest_local_anchor_transition_change_kind}"
+            )
+        if latest_local_anchor_transition_change_direction:
+            lines.append(
+                "- latest local anchor relation change direction: "
+                f"{latest_local_anchor_transition_change_direction}"
+            )
+        if latest_local_anchor_transition_same_anchor_reclassified:
+            lines.append(
+                "- latest local anchor relation reclassification: same local seams stayed reopened while only the carried-vs-runtime classification changed"
             )
         latest_local_anchor_transition_previous_bundle = str(
             latest_local_anchor_freeze_vs_runtime_transition.get(
