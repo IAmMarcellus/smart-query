@@ -15230,6 +15230,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "relation_change_kind": "",
         "relation_change_direction": "",
         "same_anchor_seams_reclassified": False,
+        "new_anchor_same_seams_reopened": False,
     }
 
     if not isinstance(previous_summary, dict):
@@ -16202,7 +16203,15 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             and current_anchor_bucket_keys == previous_anchor_bucket_keys
             and bool(current_anchor_bucket_keys)
         )
+        new_anchor_same_seams_reopened = (
+            anchor_bundle_changed
+            and current_anchor_bundle_label != "<none>"
+            and previous_anchor_bundle_label != "<none>"
+            and current_anchor_bucket_keys == previous_anchor_bucket_keys
+            and bool(current_anchor_bucket_keys)
+        )
         transition["same_anchor_seams_reclassified"] = same_anchor_seams_reclassified
+        transition["new_anchor_same_seams_reopened"] = new_anchor_same_seams_reopened
         if same_anchor_seams_reclassified:
             transition["relation_change_kind"] = "same_anchor_seams_reclassified"
         else:
@@ -16230,10 +16239,16 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif current_relation_status == "runtime_only_only":
-            transition["summary"] = (
-                "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read "
-                f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
-            )
+            if new_anchor_same_seams_reopened:
+                transition["summary"] = (
+                    "a newer local anchor still reopens the same local seams, and they now classify as a pure runtime-only reopen after the previous family report read "
+                    f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
+                )
+            else:
+                transition["summary"] = (
+                    "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read "
+                    f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
+                )
             transition_detail_parts = []
             if anchor_seam_transition_summary:
                 transition_detail_parts.append(anchor_seam_transition_summary)
@@ -16271,11 +16286,18 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif current_relation_status == "carried_drift_only":
-            transition["summary"] = (
-                "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read "
-                f"{previous_relation_status or '<none>'}: "
-                f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
-            )
+            if new_anchor_same_seams_reopened:
+                transition["summary"] = (
+                    "a newer local anchor still reopens the same local seams, and they no longer carry a runtime-only reopen and now read as carried-drift-only after the previous family report read "
+                    f"{previous_relation_status or '<none>'}: "
+                    f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
+                )
+            else:
+                transition["summary"] = (
+                    "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read "
+                    f"{previous_relation_status or '<none>'}: "
+                    f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
+                )
             transition_detail_parts = []
             if anchor_seam_transition_summary:
                 transition_detail_parts.append(anchor_seam_transition_summary)
@@ -21970,6 +21992,96 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         bundle_label = "bundle" if normalized_bundle_count == 1 else "bundles"
         return f" [{normalized_status}; {normalized_bundle_count} {bundle_label}]"
 
+    def normalize_latest_local_anchor_transition_for_render(
+        transition: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        if not isinstance(transition, dict):
+            return {}
+
+        normalized = dict(transition)
+        transition_status = str(normalized.get("status") or "").strip()
+        previous_status = str(normalized.get("previous_relation_status") or "").strip()
+        current_status = str(normalized.get("current_relation_status") or "").strip()
+        previous_bundle = str(normalized.get("previous_anchor_bundle_label") or "").strip()
+        current_bundle = str(normalized.get("current_anchor_bundle_label") or "").strip()
+        anchor_overlap_status = str(
+            normalized.get("anchor_seam_overlap_status") or ""
+        ).strip()
+        shared_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (normalized.get("shared_anchor_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ]
+        )
+        added_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (normalized.get("added_anchor_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ]
+        )
+        removed_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (normalized.get("removed_anchor_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ]
+        )
+        same_seams = anchor_overlap_status == "same_seams" or (
+            bool(shared_anchor_bucket_keys)
+            and not added_anchor_bucket_keys
+            and not removed_anchor_bucket_keys
+        )
+        relation_changed = transition_status == "relation_changed" or (
+            bool(previous_status)
+            and bool(current_status)
+            and previous_status != current_status
+        )
+        same_anchor = (
+            bool(previous_bundle)
+            and bool(current_bundle)
+            and previous_bundle == current_bundle
+        )
+        new_anchor = (
+            bool(previous_bundle)
+            and bool(current_bundle)
+            and previous_bundle != current_bundle
+        )
+
+        if (
+            not str(normalized.get("relation_change_direction") or "").strip()
+            and previous_status
+            and current_status
+            and previous_status != current_status
+        ):
+            normalized["relation_change_direction"] = (
+                f"{previous_status}_to_{current_status}"
+            )
+
+        same_anchor_reclassified_missing = (
+            "same_anchor_seams_reclassified" not in normalized
+            or normalized.get("same_anchor_seams_reclassified") is None
+        )
+        new_anchor_same_seams_missing = (
+            "new_anchor_same_seams_reopened" not in normalized
+            or normalized.get("new_anchor_same_seams_reopened") is None
+        )
+        if relation_changed and same_seams:
+            if same_anchor_reclassified_missing:
+                normalized["same_anchor_seams_reclassified"] = same_anchor
+            if new_anchor_same_seams_missing:
+                normalized["new_anchor_same_seams_reopened"] = new_anchor
+            if not str(normalized.get("relation_change_kind") or "").strip():
+                if same_anchor:
+                    normalized["relation_change_kind"] = (
+                        "same_anchor_seams_reclassified"
+                    )
+                elif new_anchor:
+                    normalized["relation_change_kind"] = "changed_anchor_relation"
+
+        return normalized
+
     input_compatibility = summary.get("input_split_bundle_compatibility") or {}
     if input_compatibility:
         compatible_bundle_count = int(input_compatibility.get("compatible_bundle_count") or 0)
@@ -24174,7 +24286,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor drift relation: "
                 f"{latest_local_anchor_drift_relation_status}"
             )
-        latest_local_anchor_freeze_vs_runtime_transition = (
+        latest_local_anchor_freeze_vs_runtime_transition = normalize_latest_local_anchor_transition_for_render(
             summary.get("latest_local_anchor_freeze_vs_runtime_transition") or {}
         )
         latest_local_anchor_transition_status = str(
@@ -24214,6 +24326,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "same_anchor_seams_reclassified"
             )
         )
+        latest_local_anchor_transition_new_anchor_same_seams_reopened = bool(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "new_anchor_same_seams_reopened"
+            )
+        )
         if (
             latest_local_anchor_transition_previous_status
             or latest_local_anchor_transition_current_status
@@ -24236,6 +24353,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if latest_local_anchor_transition_same_anchor_reclassified:
             lines.append(
                 "- latest local anchor relation reclassification: same local seams stayed reopened while only the carried-vs-runtime classification changed"
+            )
+        if latest_local_anchor_transition_new_anchor_same_seams_reopened:
+            lines.append(
+                "- latest local anchor relation continuity: a newer local anchor kept the same reopened seam set while the carried-vs-runtime relation itself changed"
             )
         latest_local_anchor_transition_previous_bundle = str(
             latest_local_anchor_freeze_vs_runtime_transition.get(
