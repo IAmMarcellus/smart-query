@@ -15108,6 +15108,40 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "previous_runtime_only_bucket_labels": [],
         "current_runtime_only_bucket_keys": current_runtime_only_bucket_keys,
         "current_runtime_only_bucket_labels": current_runtime_only_bucket_labels,
+        "previous_anchor_runtime_only_bucket_keys": [],
+        "previous_anchor_runtime_only_bucket_labels": [],
+        "current_anchor_runtime_only_bucket_keys": current_anchor_runtime_only_bucket_keys,
+        "current_anchor_runtime_only_bucket_labels": [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in current_anchor_runtime_only_bucket_keys
+        ],
+        "shared_anchor_runtime_only_bucket_keys": [],
+        "shared_anchor_runtime_only_bucket_labels": [],
+        "added_anchor_runtime_only_bucket_keys": current_anchor_runtime_only_bucket_keys,
+        "added_anchor_runtime_only_bucket_labels": [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in current_anchor_runtime_only_bucket_keys
+        ],
+        "removed_anchor_runtime_only_bucket_keys": [],
+        "removed_anchor_runtime_only_bucket_labels": [],
+        "previous_remaining_runtime_only_bucket_keys": [],
+        "previous_remaining_runtime_only_bucket_labels": [],
+        "current_remaining_runtime_only_bucket_keys": current_remaining_runtime_only_bucket_keys,
+        "current_remaining_runtime_only_bucket_labels": [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in current_remaining_runtime_only_bucket_keys
+        ],
+        "shared_remaining_runtime_only_bucket_keys": [],
+        "shared_remaining_runtime_only_bucket_labels": [],
+        "added_remaining_runtime_only_bucket_keys": current_remaining_runtime_only_bucket_keys,
+        "added_remaining_runtime_only_bucket_labels": [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in current_remaining_runtime_only_bucket_keys
+        ],
+        "removed_remaining_runtime_only_bucket_keys": [],
+        "removed_remaining_runtime_only_bucket_labels": [],
+        "runtime_only_partition_changed": False,
+        "runtime_only_partition_transition_summary": "",
         "shared_runtime_only_bucket_keys": [],
         "shared_runtime_only_bucket_labels": [],
         "added_runtime_only_bucket_keys": current_runtime_only_bucket_keys,
@@ -15441,6 +15475,125 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         )
     runtime_only_transition_summary = "; ".join(runtime_only_transition_summary_parts)
 
+    shared_anchor_runtime_only_bucket_keys = (
+        summarize_compatibility_target_bucket_key_overlap(
+            previous_anchor_runtime_only_bucket_keys,
+            current_anchor_runtime_only_bucket_keys,
+        )
+    )
+    added_anchor_runtime_only_bucket_keys = (
+        summarize_compatibility_target_bucket_key_difference(
+            current_anchor_runtime_only_bucket_keys,
+            previous_anchor_runtime_only_bucket_keys,
+        )
+    )
+    removed_anchor_runtime_only_bucket_keys = (
+        summarize_compatibility_target_bucket_key_difference(
+            previous_anchor_runtime_only_bucket_keys,
+            current_anchor_runtime_only_bucket_keys,
+        )
+    )
+    shared_anchor_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in shared_anchor_runtime_only_bucket_keys
+    ]
+    added_anchor_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in added_anchor_runtime_only_bucket_keys
+    ]
+    removed_anchor_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in removed_anchor_runtime_only_bucket_keys
+    ]
+
+    shared_remaining_runtime_only_bucket_keys = (
+        summarize_compatibility_target_bucket_key_overlap(
+            previous_remaining_runtime_only_bucket_keys,
+            current_remaining_runtime_only_bucket_keys,
+        )
+    )
+    added_remaining_runtime_only_bucket_keys = (
+        summarize_compatibility_target_bucket_key_difference(
+            current_remaining_runtime_only_bucket_keys,
+            previous_remaining_runtime_only_bucket_keys,
+        )
+    )
+    removed_remaining_runtime_only_bucket_keys = (
+        summarize_compatibility_target_bucket_key_difference(
+            previous_remaining_runtime_only_bucket_keys,
+            current_remaining_runtime_only_bucket_keys,
+        )
+    )
+    shared_remaining_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in shared_remaining_runtime_only_bucket_keys
+    ]
+    added_remaining_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in added_remaining_runtime_only_bucket_keys
+    ]
+    removed_remaining_runtime_only_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in removed_remaining_runtime_only_bucket_keys
+    ]
+    runtime_only_partition_changed = (
+        previous_anchor_runtime_only_bucket_keys != current_anchor_runtime_only_bucket_keys
+        or previous_remaining_runtime_only_bucket_keys
+        != current_remaining_runtime_only_bucket_keys
+    )
+    runtime_only_partition_transition_summary_parts: list[str] = []
+    if shared_anchor_runtime_only_bucket_labels:
+        if (
+            added_anchor_runtime_only_bucket_labels
+            or removed_anchor_runtime_only_bucket_labels
+        ):
+            runtime_only_partition_transition_summary_parts.append(
+                "anchor-local runtime-only seams still shared: "
+                + render_surface_list(shared_anchor_runtime_only_bucket_labels)
+            )
+        else:
+            runtime_only_partition_transition_summary_parts.append(
+                "same anchor-local runtime-only seams stayed reopened: "
+                + render_surface_list(shared_anchor_runtime_only_bucket_labels)
+            )
+    if added_anchor_runtime_only_bucket_labels:
+        runtime_only_partition_transition_summary_parts.append(
+            "newly anchor-local runtime-only seams: "
+            + render_surface_list(added_anchor_runtime_only_bucket_labels)
+        )
+    if removed_anchor_runtime_only_bucket_labels:
+        runtime_only_partition_transition_summary_parts.append(
+            "runtime-only seams no longer reopened on latest local anchor: "
+            + render_surface_list(removed_anchor_runtime_only_bucket_labels)
+        )
+    if shared_remaining_runtime_only_bucket_labels:
+        if (
+            added_remaining_runtime_only_bucket_labels
+            or removed_remaining_runtime_only_bucket_labels
+        ):
+            runtime_only_partition_transition_summary_parts.append(
+                "family-only runtime-only remainder still shared: "
+                + render_surface_list(shared_remaining_runtime_only_bucket_labels)
+            )
+        else:
+            runtime_only_partition_transition_summary_parts.append(
+                "same family-only runtime-only remainder stayed open: "
+                + render_surface_list(shared_remaining_runtime_only_bucket_labels)
+            )
+    if added_remaining_runtime_only_bucket_labels:
+        runtime_only_partition_transition_summary_parts.append(
+            "newly family-only runtime-only remainder seams: "
+            + render_surface_list(added_remaining_runtime_only_bucket_labels)
+        )
+    if removed_remaining_runtime_only_bucket_labels:
+        runtime_only_partition_transition_summary_parts.append(
+            "runtime-only seams no longer left to family-only remainder: "
+            + render_surface_list(removed_remaining_runtime_only_bucket_labels)
+        )
+    runtime_only_partition_transition_summary = "; ".join(
+        runtime_only_partition_transition_summary_parts
+    )
+
     runtime_only_persistence_review_transition_status = ""
     runtime_only_persistence_review_transition_summary = ""
     if (
@@ -15629,6 +15782,40 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             "carried_drift_transition_summary": carried_drift_transition_summary,
             "previous_runtime_only_bucket_keys": previous_runtime_only_bucket_keys,
             "previous_runtime_only_bucket_labels": previous_runtime_only_bucket_labels,
+            "previous_anchor_runtime_only_bucket_keys": previous_anchor_runtime_only_bucket_keys,
+            "previous_anchor_runtime_only_bucket_labels": [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in previous_anchor_runtime_only_bucket_keys
+            ],
+            "current_anchor_runtime_only_bucket_keys": current_anchor_runtime_only_bucket_keys,
+            "current_anchor_runtime_only_bucket_labels": [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in current_anchor_runtime_only_bucket_keys
+            ],
+            "shared_anchor_runtime_only_bucket_keys": shared_anchor_runtime_only_bucket_keys,
+            "shared_anchor_runtime_only_bucket_labels": shared_anchor_runtime_only_bucket_labels,
+            "added_anchor_runtime_only_bucket_keys": added_anchor_runtime_only_bucket_keys,
+            "added_anchor_runtime_only_bucket_labels": added_anchor_runtime_only_bucket_labels,
+            "removed_anchor_runtime_only_bucket_keys": removed_anchor_runtime_only_bucket_keys,
+            "removed_anchor_runtime_only_bucket_labels": removed_anchor_runtime_only_bucket_labels,
+            "previous_remaining_runtime_only_bucket_keys": previous_remaining_runtime_only_bucket_keys,
+            "previous_remaining_runtime_only_bucket_labels": [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in previous_remaining_runtime_only_bucket_keys
+            ],
+            "current_remaining_runtime_only_bucket_keys": current_remaining_runtime_only_bucket_keys,
+            "current_remaining_runtime_only_bucket_labels": [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in current_remaining_runtime_only_bucket_keys
+            ],
+            "shared_remaining_runtime_only_bucket_keys": shared_remaining_runtime_only_bucket_keys,
+            "shared_remaining_runtime_only_bucket_labels": shared_remaining_runtime_only_bucket_labels,
+            "added_remaining_runtime_only_bucket_keys": added_remaining_runtime_only_bucket_keys,
+            "added_remaining_runtime_only_bucket_labels": added_remaining_runtime_only_bucket_labels,
+            "removed_remaining_runtime_only_bucket_keys": removed_remaining_runtime_only_bucket_keys,
+            "removed_remaining_runtime_only_bucket_labels": removed_remaining_runtime_only_bucket_labels,
+            "runtime_only_partition_changed": runtime_only_partition_changed,
+            "runtime_only_partition_transition_summary": runtime_only_partition_transition_summary,
             "shared_runtime_only_bucket_keys": shared_runtime_only_bucket_keys,
             "shared_runtime_only_bucket_labels": shared_runtime_only_bucket_labels,
             "added_runtime_only_bucket_keys": added_runtime_only_bucket_keys,
@@ -15664,6 +15851,16 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         or previous_anchor_changed_bucket_keys
         or current_anchor_changed_bucket_keys
     )
+    runtime_only_partition_transition_detail = ""
+    if (
+        runtime_only_transition_has_extra_context
+        and runtime_only_partition_transition_summary
+        and runtime_only_partition_changed
+    ):
+        runtime_only_partition_transition_detail = (
+            "runtime-only blocker partition shifted too: "
+            f"{runtime_only_partition_transition_summary}"
+        )
     runtime_only_transition_detail = ""
     if (
         runtime_only_transition_has_extra_context
@@ -15708,6 +15905,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         transition_detail_parts = []
         if carried_drift_transition_detail:
             transition_detail_parts.append(carried_drift_transition_detail)
+        if runtime_only_partition_transition_detail:
+            transition_detail_parts.append(runtime_only_partition_transition_detail)
         if runtime_only_transition_detail:
             transition_detail_parts.append(runtime_only_transition_detail)
         if transition_detail_parts:
@@ -15730,6 +15929,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(anchor_seam_transition_summary)
             if carried_drift_transition_detail:
                 transition_detail_parts.append(carried_drift_transition_detail)
+            if runtime_only_partition_transition_detail:
+                transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
             if transition_detail_parts:
@@ -15742,6 +15943,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition_detail_parts = []
             if anchor_seam_transition_summary:
                 transition_detail_parts.append(anchor_seam_transition_summary)
+            if runtime_only_partition_transition_detail:
+                transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
             if transition_detail_parts:
@@ -15754,6 +15957,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition_detail_parts = []
             if anchor_seam_transition_summary:
                 transition_detail_parts.append(anchor_seam_transition_summary)
+            if runtime_only_partition_transition_detail:
+                transition_detail_parts.append(runtime_only_partition_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
             if transition_detail_parts:
@@ -23812,6 +24017,83 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- latest local anchor runtime-only transition summary: "
                 f"{latest_local_anchor_transition_runtime_only_summary}"
+            )
+        latest_local_anchor_transition_shared_anchor_runtime_only_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "shared_anchor_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_shared_anchor_runtime_only_labels:
+            lines.append(
+                "- anchor-local runtime-only seams still shared since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_shared_anchor_runtime_only_labels)}"
+            )
+        latest_local_anchor_transition_added_anchor_runtime_only_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "added_anchor_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_added_anchor_runtime_only_labels:
+            lines.append(
+                "- newly anchor-local runtime-only seams since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_added_anchor_runtime_only_labels)}"
+            )
+        latest_local_anchor_transition_removed_anchor_runtime_only_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "removed_anchor_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_removed_anchor_runtime_only_labels:
+            lines.append(
+                "- runtime-only seams no longer reopened on latest local anchor since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_removed_anchor_runtime_only_labels)}"
+            )
+        latest_local_anchor_transition_shared_remaining_runtime_only_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "shared_remaining_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_shared_remaining_runtime_only_labels:
+            lines.append(
+                "- family-only runtime-only remainder still shared since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_shared_remaining_runtime_only_labels)}"
+            )
+        latest_local_anchor_transition_added_remaining_runtime_only_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "added_remaining_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_added_remaining_runtime_only_labels:
+            lines.append(
+                "- newly family-only runtime-only remainder seams since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_added_remaining_runtime_only_labels)}"
+            )
+        latest_local_anchor_transition_removed_remaining_runtime_only_labels = (
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "removed_remaining_runtime_only_bucket_labels"
+            )
+            or []
+        )
+        if latest_local_anchor_transition_removed_remaining_runtime_only_labels:
+            lines.append(
+                "- runtime-only seams no longer left to family-only remainder since previous family report: "
+                f"{', '.join(str(label) for label in latest_local_anchor_transition_removed_remaining_runtime_only_labels)}"
+            )
+        latest_local_anchor_transition_runtime_only_partition_summary = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "runtime_only_partition_transition_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_runtime_only_partition_summary:
+            lines.append(
+                "- latest local anchor runtime-only partition transition summary: "
+                f"{latest_local_anchor_transition_runtime_only_partition_summary}"
             )
         latest_local_anchor_transition_previous_runtime_only_persistence_review_status = str(
             latest_local_anchor_freeze_vs_runtime_transition.get(
