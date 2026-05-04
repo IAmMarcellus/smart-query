@@ -16189,10 +16189,59 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             )
     else:
         transition["status"] = "relation_changed"
-        if current_relation_status == "runtime_only_only":
+        same_anchor_seams_reclassified = (
+            current_anchor_bucket_keys == previous_anchor_bucket_keys
+            and bool(current_anchor_bucket_keys)
+        )
+        if (
+            current_relation_status == "runtime_only_only"
+            and previous_relation_status == "carried_drift_only"
+            and same_anchor_seams_reclassified
+        ):
+            transition["summary"] = (
+                "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read "
+                f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
+            )
+            transition_detail_parts = []
+            if anchor_seam_transition_summary:
+                transition_detail_parts.append(anchor_seam_transition_summary)
+            if carried_drift_partition_transition_detail:
+                transition_detail_parts.append(carried_drift_partition_transition_detail)
+            if carried_drift_transition_detail:
+                transition_detail_parts.append(carried_drift_transition_detail)
+            if runtime_only_partition_transition_detail:
+                transition_detail_parts.append(runtime_only_partition_transition_detail)
+            if runtime_only_transition_detail:
+                transition_detail_parts.append(runtime_only_transition_detail)
+            if transition_detail_parts:
+                transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
+        elif current_relation_status == "runtime_only_only":
             transition["summary"] = (
                 "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read "
                 f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
+            )
+            transition_detail_parts = []
+            if anchor_seam_transition_summary:
+                transition_detail_parts.append(anchor_seam_transition_summary)
+            if carried_drift_partition_transition_detail:
+                transition_detail_parts.append(carried_drift_partition_transition_detail)
+            if carried_drift_transition_detail:
+                transition_detail_parts.append(carried_drift_transition_detail)
+            if runtime_only_partition_transition_detail:
+                transition_detail_parts.append(runtime_only_partition_transition_detail)
+            if runtime_only_transition_detail:
+                transition_detail_parts.append(runtime_only_transition_detail)
+            if transition_detail_parts:
+                transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
+        elif (
+            current_relation_status == "carried_drift_only"
+            and previous_relation_status == "runtime_only_only"
+            and same_anchor_seams_reclassified
+        ):
+            transition["summary"] = (
+                "the latest-local anchor still reopens the same local seams, but they no longer classify as a pure runtime-only reopen and now read as carried-drift-only after the previous family report read "
+                f"{previous_relation_status or '<none>'}: "
+                f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
             )
             transition_detail_parts = []
             if anchor_seam_transition_summary:

@@ -14201,6 +14201,47 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read mixed_carried_drift_and_runtime_only: default order, replay order, and after-reset order (same seams stayed reopened: default order, replay order, and after-reset order; carried-drift partition shifted too: anchor-local carried-drift seams still shared: after-reset order; newly anchor-local carried-drift seams: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; newly carried-drift seams: default order and replay order; runtime-only blocker partition shifted too: runtime-only seams no longer reopened on latest local anchor: default order and replay order; same family-only runtime-only remainder stayed open: query-#2 and later-query drift; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; runtime-only seams no longer open: default order and replay order)",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_calls_out_same_local_seams_when_carried_drift_reclassifies_as_runtime_only(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "anchor_changed_bucket_keys": [],
+                "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                "remaining_changed_bucket_keys": [],
+                "remaining_runtime_only_bucket_keys": [
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "carried_drift_relation_status": "no_carried_drift",
+                "runtime_only_persistence_review_status": "ready_for_persistence_review",
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "carried_drift_only",
+                    "anchor_bundle_label": "split-red-current",
+                    "anchor_bucket_keys": ["default_order", "replay_order"],
+                    "anchor_changed_bucket_keys": ["default_order", "replay_order"],
+                    "anchor_runtime_only_bucket_keys": [],
+                    "remaining_changed_bucket_keys": ["after_reset_order"],
+                    "remaining_runtime_only_bucket_keys": [
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "carried_drift_relation_status": "split_between_anchor_and_family",
+                    "runtime_only_persistence_review_status": "ready_for_persistence_review",
+                }
+            },
+        )
+
+        self.assertEqual(transition["status"], "relation_changed")
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_carried_drift_partition_swap_when_relation_persists(self) -> None:
         transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
             {
@@ -18281,6 +18322,21 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor relation transition summary: the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read mixed_carried_drift_and_runtime_only: default order, replay order, and after-reset order (same seams stayed reopened: default order, replay order, and after-reset order; carried-drift partition shifted too: anchor-local carried-drift seams still shared: after-reset order; newly anchor-local carried-drift seams: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; newly carried-drift seams: default order and replay order; runtime-only blocker partition shifted too: runtime-only seams no longer reopened on latest local anchor: default order and replay order; same family-only runtime-only remainder stayed open: query-#2 and later-query drift; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; runtime-only seams no longer open: default order and replay order)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_same_local_seams_when_carried_drift_reclassifies_as_runtime_only(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "relation_changed",
+                    "summary": "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor relation transition summary: the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
             rendered,
         )
 
