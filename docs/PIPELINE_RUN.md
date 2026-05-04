@@ -20,31 +20,33 @@
 
 ## Current state
 
-- Latest authoritative family refresh: **2026-05-04 06:12 UTC**.
-- Latest builder/testing follow-through: **2026-05-04 07:15 UTC**.
-- Active family reference: `/tmp/sq-family-20260504T0612Z.json`.
-- Active prior same-mode family reference: `/tmp/sq-family-20260504T0434Z.json`.
-- Active current-code reread: `/tmp/sq-family-current-20260503T1515Z.json`.
-- Active local red anchor inside the current checked sibling/family view: `1777875242079009526-324735`.
+- Latest authoritative family refresh: **2026-05-04 08:13 UTC**.
+- Latest builder/testing follow-through: **2026-05-04 08:45 UTC**.
+- Active family reference: `/tmp/sq-family-20260504T0813Z.json`.
+- Active prior same-mode family reference: `/tmp/sq-family-20260504T0612Z.json`.
+- Active current-code reread: `/tmp/sq-family-current-20260504T0845Z.json`.
+- Active local red anchor inside the current checked sibling/family view: `1777882639030322879-522180`.
 - Family posture is now **contract-changed and runtime-blocked** with `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, and `stable_surface_count=0`.
-- The authoritative 06:12 required-family read now carries **bundle-count-only drift on `after_reset_order`** while runtime-only blockers reopen across `default_order + replay_order + query_two + later_query_drift`; smart-query runtime still stays fixed because the active seams remain split across a local default/replay reopen plus family-only blocker carry.
+- The authoritative 08:13 required-family read now carries **bundle-count-only drift on `after_reset_order`** while runtime-only blockers reopen across `default_order + replay_order + query_two + later_query_drift`; smart-query runtime still stays fixed because checked siblings keep splitting local reopen versus family-only blocker carry.
 - Current split:
   - authoritative-family carried metadata-only seams inside the narrowed target: `after_reset_order`
   - authoritative-family runtime-only drift outside that carry: `default_order`, `replay_order`, `query_two`, `later_query_drift`
-  - latest local red anchor runtime-only seams: `default_order`, `replay_order`
-  - family-only carried metadata drift outside the latest local anchor: `after_reset_order`
+  - latest local red anchor carried seams in the authoritative 08:13 family: `after_reset_order`
+  - latest local red anchor runtime-only seams in the authoritative 08:13 family: `default_order`, `replay_order`
+  - family-only carried metadata drift outside the latest local anchor: none
   - family-only runtime blockers outside the latest local anchor: `query_two`, `later_query_drift`
-  - current checked family therefore stays runtime-blocked by local default/replay fanout plus family-level residual blockers, not by one persistent runtime mismatch
-- Current compare-layer capability: the accepted `default_order + replay_order` carry path, lone `query_two` accepted-carry path, lone `after_reset_order` persistence-refresh path, lone `default_order` / `later_query_drift` explicit-review paths, the broader embedded accepted-carry partitions, the post-continuity `freeze-vs-runtime checkpoint` rendering, the explicit active-anchor `cache-reset checkpoint` rendering, the latest-local-anchor `branch relation` summaries, detail-backed contract-change `next_action` recompute, explicit runtime-only blocker naming in freeze-vs-runtime summaries when those blocker labels are known, accurate same-local-seam corroboration wording for current/previous red-anchor sibling evidence, explicit current-anchor same-seam corroborator query-family classification, explicit `checked sibling cluster fanout` reporting plus state-count / dominant-state-preview lines for mixed local green/red sibling clusters, explicit latest-local-anchor runtime-only relation summaries for `anchor_only`, `family_only`, `split_between_anchor_and_family`, and `no_runtime_only_blockers` cases, explicit carried-drift transition detail even when the latest-local relation stays `runtime_only_only` across an anchor handoff, and explicit runtime-only partition transition detail for anchor-local vs family-only remainder blocker handoffs across comparable family reports.
-- Fresh policy consequence from the 07:15 UTC builder pass: the broader parity decision still did not change, but maintained branch-selector summaries now keep the runtime-only partition handoff visible alongside the carried-drift and total runtime-only set transitions, so the active 06:12 anchor handoff can say directly that `default_order + replay_order` stayed anchor-local runtime-only, `query_two + later_query_drift` stayed family-only runtime-only, and `after_reset_order` dropped off the local anchor while moving back into family-only carried drift.
+  - current-code reread delta at `/tmp/sq-family-current-20260504T0845Z.json`: accepted carry now covers `default_order + replay_order`, `after_reset_order` stays the one-more-refresh persistence seam, and runtime-only blockers narrow to family-only `query_two + later_query_drift`
+  - the checked family therefore still stays runtime-blocked, but the current code now reads default/replay as accepted contract carry rather than as current-code runtime-only blockers
+- Current compare-layer capability: the accepted `default_order + replay_order` carry path, lone `query_two` accepted-carry path, lone `after_reset_order` persistence-refresh path, lone `default_order` / `later_query_drift` explicit-review paths, the broader embedded accepted-carry partitions, the post-continuity `freeze-vs-runtime checkpoint` rendering, the explicit active-anchor `cache-reset checkpoint` rendering, the latest-local-anchor `branch relation` summaries, detail-backed contract-change `next_action` recompute, explicit runtime-only blocker naming in freeze-vs-runtime summaries when those blocker labels are known, accurate same-local-seam corroboration wording for current/previous red-anchor sibling evidence, explicit current-anchor same-seam corroborator query-family classification, explicit `checked sibling cluster fanout` reporting plus state-count / dominant-state-preview lines for mixed local green/red sibling clusters, explicit latest-local-anchor runtime-only relation summaries for `anchor_only`, `family_only`, `split_between_anchor_and_family`, and `no_runtime_only_blockers` cases, explicit carried-drift transition detail even when the latest-local relation stays `runtime_only_only` across an anchor handoff, explicit runtime-only partition transition detail for anchor-local vs family-only remainder blocker handoffs across comparable family reports, explicit carried-drift partition transition detail when carried seams move between the active local anchor and the family-only remainder even if the top-level latest-local relation itself still persists, and explicit carried-drift transition detail when a previous `runtime_only_only` local anchor becomes mixed again.
+- Fresh policy consequence from the 08:45 UTC builder pass: the broader parity decision still did not change, but the planned same-family current-code reread now proves the current compare layer carries `default_order + replay_order` on the accepted bundle-count path against `/tmp/sq-family-20260504T0813Z.json` while leaving `after_reset_order` on persistence review and `query_two + later_query_drift` as the surviving runtime-only blockers.
 - No broad runtime retarget is justified yet.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'reports_carried_drift_shift_while_runtime_only_persists or reports_latest_local_anchor_runtime_only_transition or reports_runtime_only_anchor_reopen or reports_no_carried_drift_runtime_only_split or reports_runtime_only_split_without_carried_drift or checked_sibling_cluster_fanout or latest_local_anchor_freeze_vs_runtime_transition or reports_post_continuity_freeze_vs_runtime_checkpoint'`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'tracks_carried_drift_partition_swap_when_relation_persists or reports_latest_local_anchor_carried_drift_partition_transition or reports_latest_local_anchor_carried_drift_transition or reports_latest_local_anchor_runtime_only_transition or latest_local_anchor_freeze_vs_runtime_transition or reports_post_continuity_freeze_vs_runtime_checkpoint'`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
-- Current result: the new carried-drift/runtime-only-partition transition slice is **green** at `13 passed, 365 deselected`, the standing checked-sibling / post-continuity compare guards are still **green**, and the exact Rust replay guard remains the live-runtime companion guard for this lane.
+- Current result: the new latest-local carried-drift/runtime-only transition slice is **green** at `12 passed, 370 deselected`, and the exact Rust replay guard remains the live-runtime companion guard for this lane.
 
 ## Operating rules
 
@@ -62,18 +64,18 @@
 ## Immediate next move
 
 - Keep the canonical required-command-capture-compatible lane frozen.
-- Keep `/tmp/sq-family-20260504T0612Z.json` as the active same-mode family reference, treat `/tmp/sq-family-20260504T0434Z.json` as the prior same-mode comparison context, and keep `/tmp/sq-family-current-20260503T1515Z.json` only as the last current-code honesty reread.
-- Use the current split in `/tmp/sq-family-20260504T0612Z.json` directly: carried bundle-count drift only on `after_reset_order`, but runtime-only blocker tracking still open across `default_order + replay_order + query_two + later_query_drift`.
-- Treat red bundle `1777875242079009526-324735` as the active local anchor inside that checked family: it reopens `default_order + replay_order`, while `after_reset_order` stays family-only carried drift and `query_two + later_query_drift` remain runtime-only blockers only on the family side outside the anchor.
-- Keep the next implementation-capable parity move on the next same-mode sibling/family refresh or current-code reread of the same family — not runtime retargeting.
-- Use the latest-local-anchor runtime-only relation line together with the new runtime-only partition transition detail, the carried-drift transition detail, and the existing `checked sibling cluster fanout` / state-count / state-preview lines during that next refresh so reviewers can distinguish anchor-local runtime reopen from family-only carried/runtime remainder blockers before considering any freeze or runtime move.
+- Keep `/tmp/sq-family-20260504T0813Z.json` as the active same-mode family reference, treat `/tmp/sq-family-20260504T0612Z.json` as the prior same-mode comparison context, and keep `/tmp/sq-family-current-20260504T0845Z.json` as the latest current-code reread.
+- Use the authoritative split in `/tmp/sq-family-20260504T0813Z.json` directly: carried bundle-count drift only on `after_reset_order`, but runtime-only blocker tracking is still open across `default_order + replay_order + query_two + later_query_drift` until another same-mode sibling/family refresh says otherwise.
+- Treat red bundle `1777882639030322879-522180` as the active local anchor inside that checked family, but also remember what the new current-code reread proved: default/replay can already be carried as accepted bundle-count drift on current code, so the remaining live decision pressure is whether the next comparable family refresh keeps `after_reset_order` on persistence review while `query_two + later_query_drift` remain the only runtime-only blockers.
+- Keep the next implementation-capable parity move on the next same-mode sibling/family refresh of the same family — not runtime retargeting and not another immediate reread.
+- Use the current-code reread’s `carried_drift_only` local-anchor read together with the existing carried-drift partition/runtime-only partition detail on that next refresh so reviewers can tell whether live siblings pull default/replay back out of accepted carry again before considering any freeze or runtime move.
 
 ## Why the lane is still blocked
 
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
-- the newest authoritative checked family now carries `after_reset_order` as bundle-count-only drift while the active local row still reopens runtime-only `default_order + replay_order` and the family remainder still keeps `query_two + later_query_drift` open
-- comparable siblings are still capable of moving the active split between anchor-local runtime reopen, family-only carried drift, and family-only runtime blockers across refreshes
+- the newest authoritative checked family now carries `after_reset_order` as bundle-count-only drift while the active local row still reopens `default_order + replay_order` and carries `after_reset_order` locally again, even though the 08:45 current-code reread can already classify default/replay as accepted carry instead of runtime-only
+- comparable siblings are still capable of moving the active split between local carried/runtime reopen and family-only runtime blockers across refreshes
 - no seam set has yet stayed cleanly persistent across comparable siblings long enough to justify a freeze or runtime retarget
 
 ## Latest evidence snapshot
