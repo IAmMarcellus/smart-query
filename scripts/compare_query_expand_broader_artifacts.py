@@ -5094,6 +5094,50 @@ def resolve_branch_selector_compatibility_target_contract_changed_field_profile(
     return recomputed_profile
 
 
+def backfill_branch_selector_compatibility_target_contract_change_classification_from_profile(
+    *,
+    changed_bucket_keys: list[str] | None,
+    metadata_only_changed_bucket_keys: list[str] | None,
+    representative_state_changed_bucket_keys: list[str] | None,
+    changed_field_profile: str | None,
+    change_classification_source: str | None,
+) -> tuple[list[str], list[str], str]:
+    normalized_changed_bucket_keys = order_compatibility_target_bucket_keys(changed_bucket_keys)
+    normalized_metadata_only_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        metadata_only_changed_bucket_keys
+    )
+    normalized_representative_state_changed_bucket_keys = order_compatibility_target_bucket_keys(
+        representative_state_changed_bucket_keys
+    )
+    normalized_change_classification_source = str(change_classification_source or "<none>")
+    normalized_changed_field_profile = str(changed_field_profile or "<none>")
+
+    if (
+        normalized_changed_bucket_keys
+        and not normalized_metadata_only_changed_bucket_keys
+        and not normalized_representative_state_changed_bucket_keys
+    ):
+        if normalized_changed_field_profile in {
+            "bundle_count_only",
+            "candidate_status_only",
+            "candidate_status_and_bundle_count",
+            "metadata_only",
+        }:
+            normalized_metadata_only_changed_bucket_keys = normalized_changed_bucket_keys
+            if normalized_change_classification_source == "<none>":
+                normalized_change_classification_source = "changed_field_profile"
+        elif normalized_changed_field_profile == "representative_state_only":
+            normalized_representative_state_changed_bucket_keys = normalized_changed_bucket_keys
+            if normalized_change_classification_source == "<none>":
+                normalized_change_classification_source = "changed_field_profile"
+
+    return (
+        normalized_metadata_only_changed_bucket_keys,
+        normalized_representative_state_changed_bucket_keys,
+        normalized_change_classification_source,
+    )
+
+
 def summarize_branch_selector_compatibility_target_contract_bucket_keys_from_details(
     bucket_details: list[dict[str, Any]] | None,
 ) -> list[str]:
@@ -7111,6 +7155,33 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
     changed_field_profile = resolve_branch_selector_compatibility_target_contract_changed_field_profile(
         stored_profile=compatibility_target_contract_continuity.get("changed_field_profile"),
         changed_field_counts=changed_field_counts,
+    )
+    (
+        metadata_only_changed_bucket_keys,
+        representative_state_changed_bucket_keys,
+        change_classification_source,
+    ) = backfill_branch_selector_compatibility_target_contract_change_classification_from_profile(
+        changed_bucket_keys=changed_bucket_keys,
+        metadata_only_changed_bucket_keys=metadata_only_changed_bucket_keys,
+        representative_state_changed_bucket_keys=representative_state_changed_bucket_keys,
+        changed_field_profile=changed_field_profile,
+        change_classification_source=change_classification_source,
+    )
+    metadata_only_changed_bucket_count = resolve_branch_selector_compatibility_target_contract_bucket_count(
+        stored_count=compatibility_target_contract_continuity.get(
+            "metadata_only_changed_bucket_count"
+        ),
+        bucket_keys=metadata_only_changed_bucket_keys,
+        prefer_recomputed_count=True,
+    )
+    representative_state_changed_bucket_count = (
+        resolve_branch_selector_compatibility_target_contract_bucket_count(
+            stored_count=compatibility_target_contract_continuity.get(
+                "representative_state_changed_bucket_count"
+            ),
+            bucket_keys=representative_state_changed_bucket_keys,
+            prefer_recomputed_count=True,
+        )
     )
     changed_bucket_transition_summary_map = (
         resolve_branch_selector_compatibility_target_contract_changed_bucket_transition_summary_map(

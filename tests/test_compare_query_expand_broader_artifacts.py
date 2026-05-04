@@ -13334,6 +13334,37 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "runtime-only blockers split between latest local red anchor split-red-current (default order, replay order, and after-reset order) and family-only remainder (query-#2 and later-query drift)",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_reports_current_authoritative_runtime_only_reopen(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "1777900920430371043-1013125",
+                "reopened_local_bucket_keys": ["after_reset_order"],
+            },
+            {
+                "changed_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_bucket_keys": ["after_reset_order"],
+            },
+        )
+
+        self.assertEqual(relation["status"], "runtime_only_only")
+        self.assertEqual(relation["carried_drift_relation_status"], "family_only")
+        self.assertEqual(relation["runtime_only_relation_status"], "anchor_only")
+        self.assertEqual(relation["anchor_runtime_only_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(
+            relation["remaining_changed_bucket_keys"],
+            ["default_order", "replay_order", "query_two", "later_query_drift"],
+        )
+        self.assertEqual(relation["remaining_runtime_only_bucket_keys"], [])
+        self.assertEqual(
+            relation["summary"],
+            "latest local red anchor 1777900920430371043-1013125 reopens only runtime-only seams outside the carried drift: after-reset order; carried drift still open elsewhere in the family: default order, replay order, query-#2, and later-query drift",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_carried_drift_review_lines(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
             {
@@ -14867,6 +14898,146 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [],
         )
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_current_authoritative_contract_and_runtime_split(self) -> None:
+        context_state_label = (
+            "aligned vec:definition+importance+retrieval :: request=<none>; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance"
+        )
+        later_query_state_label = (
+            "query-count: 4 | request-tail: hyde:definition+importance+retrieval+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+importance+retrieval+speculative"
+        )
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+                "contract_state_map": {
+                    "default_order": {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 177,
+                    },
+                    "replay_order": {
+                        "bucket_key": "replay_order",
+                        "bucket_label": "replay order",
+                        "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 124,
+                    },
+                    "query_two": {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "state_label": "aligned vec:definition+importance+retrieval",
+                        "candidate_status": "dominant",
+                        "bundle_count": 136,
+                    },
+                    "later_query_drift": {
+                        "bucket_key": "later_query_drift",
+                        "bucket_label": "later-query drift",
+                        "state_label": later_query_state_label,
+                        "candidate_status": "dominant",
+                        "bundle_count": 30,
+                        "context_bucket_key": "query_two",
+                        "context_bucket_label": "query-#2",
+                        "context_state_label": context_state_label,
+                    },
+                },
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+                    "contract_state_map": {
+                        "default_order": {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 176,
+                        },
+                        "replay_order": {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 123,
+                        },
+                        "query_two": {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "state_label": "aligned vec:definition+importance+retrieval",
+                            "candidate_status": "dominant",
+                            "bundle_count": 135,
+                        },
+                        "later_query_drift": {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "state_label": later_query_state_label,
+                            "candidate_status": "dominant",
+                            "bundle_count": 29,
+                            "context_bucket_key": "query_two",
+                            "context_bucket_label": "query-#2",
+                            "context_state_label": context_state_label,
+                        },
+                    },
+                }
+            },
+        )
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+            },
+            continuity,
+        )
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+            },
+            freeze_gate,
+        )
+
+        self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(decision["runtime_only_blocking_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(
+            decision["runtime_blocking_changed_bucket_keys"],
+            ["default_order", "replay_order", "query_two", "later_query_drift"],
+        )
+        self.assertEqual(
+            decision["summary"],
+            "the family already has a freeze-ready narrower target candidate, but default order, replay order, and query-#2 already match the accepted carry policy and later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary and runtime-only blocker after-reset order still blocks runtime retarget across the checked family",
+        )
+        self.assertEqual(
+            decision["next_action"],
+            "carry forward the accepted default order, replay order, and query-#2 bundle-count drift (default_order=default order (bundle count: 176 -> 177), replay_order=replay order (bundle count: 123 -> 124), and query_two=query-#2 (bundle count: 135 -> 136)), then make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 29 -> 30)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+        self.assertEqual(
+            decision["explicit_bundle_count_contract_decision"]["scope"],
+            "embedded_accepted_plus_explicit_review",
+        )
+        self.assertEqual(
+            decision["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
+            ["default_order", "replay_order", "query_two"],
+        )
+        self.assertEqual(
+            decision["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["later_query_drift"],
+        )
+
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_embedded_accepted_pair_within_broader_group(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
             metadata_only_change=True,
@@ -15974,6 +16145,67 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "freeze-ready is backed by the accepted default order and replay order bundle-count contract decision, so this narrower compatibility target can now be frozen without reopening the same metadata-only carry",
         )
 
+    def test_summarize_branch_selector_compatibility_target_freeze_gate_blocks_current_authoritative_later_query_review(self) -> None:
+        freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+            },
+            {
+                "status": "contract_changed",
+                "status_reason": "bucket_contract_drift",
+                "contract_change_signal": "metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 176 -> 177)",
+                    "replay_order=replay order (bundle count: 123 -> 124)",
+                    "query_two=query-#2 (bundle count: 135 -> 136)",
+                    "later_query_drift=later-query drift (bundle count: 29 -> 30)",
+                ],
+                "context_sensitive_bucket_keys": ["later_query_drift"],
+                "current_context_metadata_complete": True,
+                "previous_context_metadata_complete": True,
+                "current_missing_context_metadata_bucket_keys": [],
+                "previous_missing_context_metadata_bucket_keys": [],
+                "missing_context_metadata_bucket_keys": [],
+            },
+        )
+
+        self.assertEqual(freeze_gate["status"], "blocked_on_contract_change")
+        self.assertEqual(freeze_gate["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            freeze_gate["changed_bucket_keys"],
+            ["default_order", "replay_order", "query_two", "later_query_drift"],
+        )
+        self.assertEqual(freeze_gate["missing_context_metadata_bucket_keys"], [])
+        self.assertEqual(
+            freeze_gate["summary"],
+            "freeze-ready is not enough by itself because default order, replay order, and query-#2 already match the accepted carry policy and later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
+        self.assertEqual(
+            freeze_gate["next_action"],
+            "carry forward the accepted default order, replay order, and query-#2 bundle-count drift (default_order=default order (bundle count: 176 -> 177), replay_order=replay order (bundle count: 123 -> 124), and query_two=query-#2 (bundle count: 135 -> 136)), then make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 29 -> 30)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+        self.assertEqual(
+            freeze_gate["explicit_bundle_count_contract_decision"]["scope"],
+            "embedded_accepted_plus_explicit_review",
+        )
+        self.assertEqual(
+            freeze_gate["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
+            ["default_order", "replay_order", "query_two"],
+        )
+        self.assertEqual(
+            freeze_gate["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["later_query_drift"],
+        )
+
     def test_summarize_branch_selector_compatibility_target_freeze_gate_allows_accepted_query_two_bundle_count_contract(self) -> None:
         freeze_gate = MODULE.summarize_branch_selector_compatibility_target_freeze_gate(
             {
@@ -16992,6 +17224,126 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             continuity["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
             [],
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_reports_current_authoritative_family_split(self) -> None:
+        context_state_label = (
+            "aligned vec:definition+importance+retrieval :: request=<none>; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance"
+        )
+        later_query_state_label = (
+            "query-count: 4 | request-tail: hyde:definition+importance+retrieval+speculative | revealed-tail: <none> | typed-plan-tail: hyde:definition+importance+retrieval+speculative"
+        )
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+                "contract_state_map": {
+                    "default_order": {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 177,
+                    },
+                    "replay_order": {
+                        "bucket_key": "replay_order",
+                        "bucket_label": "replay order",
+                        "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 124,
+                    },
+                    "query_two": {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "state_label": "aligned vec:definition+importance+retrieval",
+                        "candidate_status": "dominant",
+                        "bundle_count": 136,
+                    },
+                    "later_query_drift": {
+                        "bucket_key": "later_query_drift",
+                        "bucket_label": "later-query drift",
+                        "state_label": later_query_state_label,
+                        "candidate_status": "dominant",
+                        "bundle_count": 30,
+                        "context_bucket_key": "query_two",
+                        "context_bucket_label": "query-#2",
+                        "context_state_label": context_state_label,
+                    },
+                },
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | query_two=aligned vec:definition+importance+retrieval | later_query_drift=query-count: 4",
+                    "contract_state_map": {
+                        "default_order": {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 176,
+                        },
+                        "replay_order": {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 123,
+                        },
+                        "query_two": {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "state_label": "aligned vec:definition+importance+retrieval",
+                            "candidate_status": "dominant",
+                            "bundle_count": 135,
+                        },
+                        "later_query_drift": {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "state_label": later_query_state_label,
+                            "candidate_status": "dominant",
+                            "bundle_count": 29,
+                            "context_bucket_key": "query_two",
+                            "context_bucket_label": "query-#2",
+                            "context_state_label": context_state_label,
+                        },
+                    },
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            continuity["changed_bucket_keys"],
+            ["default_order", "replay_order", "query_two", "later_query_drift"],
+        )
+        self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
+        self.assertEqual(continuity["missing_context_metadata_bucket_keys"], [])
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=4 | accepted-carry-lines=default_order=default order (bundle count: 176 -> 177), replay_order=replay order (bundle count: 123 -> 124), and query_two=query-#2 (bundle count: 135 -> 136) | pending-review-lines=later_query_drift=later-query drift (bundle count: 29 -> 30)",
+        )
+        self.assertEqual(
+            continuity["summary"],
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, query-#2, and later-query drift bundle count metadata; default order, replay order, and query-#2 already match the accepted carry policy and later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
+        self.assertEqual(
+            continuity["next_action"],
+            "carry forward the accepted default order, replay order, and query-#2 bundle-count drift (default_order=default order (bundle count: 176 -> 177), replay_order=replay order (bundle count: 123 -> 124), and query_two=query-#2 (bundle count: 135 -> 136)), then make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 29 -> 30)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["scope"],
+            "embedded_accepted_plus_explicit_review",
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
+            ["default_order", "replay_order", "query_two"],
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["later_query_drift"],
         )
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_focus_summary_keeps_out_of_focus_exact_lines(self) -> None:
