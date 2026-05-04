@@ -13913,6 +13913,41 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_runtime_only_persistence_review_readiness(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "runtime_only_persistence_review_status": "ready_for_persistence_review",
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": ["default_order", "replay_order"],
+                    "runtime_only_persistence_review_status": "needs_candidate_coverage",
+                }
+            },
+        )
+
+        self.assertEqual(
+            transition["previous_runtime_only_persistence_review_status"],
+            "needs_candidate_coverage",
+        )
+        self.assertEqual(
+            transition["current_runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            transition["runtime_only_persistence_review_transition_status"],
+            "persistence_review_became_ready",
+        )
+        self.assertEqual(
+            transition["runtime_only_persistence_review_transition_summary"],
+            "latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
             {
@@ -17803,6 +17838,31 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor runtime-only transition summary: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_runtime_only_persistence_review_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "previous_runtime_only_persistence_review_status": "needs_candidate_coverage",
+                    "current_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "runtime_only_persistence_review_transition_status": "persistence_review_became_ready",
+                    "runtime_only_persistence_review_transition_summary": "latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review statuses: previous=needs_candidate_coverage, current=ready_for_persistence_review",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review transition: persistence_review_became_ready",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review transition summary: latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
             rendered,
         )
 

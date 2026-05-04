@@ -15118,6 +15118,12 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "runtime_only_overlap_status": "",
         "runtime_only_overlap_summary": "",
         "runtime_only_transition_summary": "",
+        "previous_runtime_only_persistence_review_status": "",
+        "current_runtime_only_persistence_review_status": str(
+            current_relation.get("runtime_only_persistence_review_status") or ""
+        ).strip(),
+        "runtime_only_persistence_review_transition_status": "",
+        "runtime_only_persistence_review_transition_summary": "",
         "anchor_bundle_changed": False,
         "anchor_bucket_set_changed": False,
         "anchor_seam_overlap_status": "",
@@ -15209,6 +15215,12 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     ).strip()
     previous_carried_drift_relation_status = str(
         previous_relation.get("carried_drift_relation_status") or ""
+    ).strip()
+    current_runtime_only_persistence_review_status = str(
+        current_relation.get("runtime_only_persistence_review_status") or ""
+    ).strip()
+    previous_runtime_only_persistence_review_status = str(
+        previous_relation.get("runtime_only_persistence_review_status") or ""
     ).strip()
     shared_anchor_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
         previous_anchor_bucket_keys,
@@ -15429,6 +15441,95 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         )
     runtime_only_transition_summary = "; ".join(runtime_only_transition_summary_parts)
 
+    runtime_only_persistence_review_transition_status = ""
+    runtime_only_persistence_review_transition_summary = ""
+    if (
+        previous_runtime_only_persistence_review_status
+        == current_runtime_only_persistence_review_status
+    ):
+        if current_runtime_only_persistence_review_status == "ready_for_persistence_review":
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_still_ready"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "latest-local runtime-only persistence review stayed ready across comparable family reports"
+            )
+        elif current_runtime_only_persistence_review_status == "needs_candidate_coverage":
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_still_needs_candidate_coverage"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "latest-local runtime-only persistence review still needs candidate-coverage work before it can judge persistence"
+            )
+        elif current_runtime_only_persistence_review_status == "needs_more_narrowing":
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_still_needs_more_narrowing"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "latest-local runtime-only persistence review still needs more narrowing work before it can judge persistence"
+            )
+        elif current_runtime_only_persistence_review_status == "not_applicable":
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_not_applicable"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "neither comparable family report left runtime-only seams that still needed a persistence review"
+            )
+        elif current_runtime_only_persistence_review_status:
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_status_unchanged"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "latest-local runtime-only persistence review kept the same status across comparable family reports: "
+                f"{current_runtime_only_persistence_review_status}"
+            )
+    elif (
+        not previous_runtime_only_persistence_review_status
+        and current_runtime_only_persistence_review_status
+    ):
+        runtime_only_persistence_review_transition_status = (
+            "persistence_review_status_current_only"
+        )
+        runtime_only_persistence_review_transition_summary = (
+            "only the current family report carried latest-local runtime-only persistence review status: "
+            f"{current_runtime_only_persistence_review_status}"
+        )
+    elif (
+        previous_runtime_only_persistence_review_status
+        and not current_runtime_only_persistence_review_status
+    ):
+        runtime_only_persistence_review_transition_status = (
+            "persistence_review_status_previous_only"
+        )
+        runtime_only_persistence_review_transition_summary = (
+            "only the previous family report carried latest-local runtime-only persistence review status: "
+            f"{previous_runtime_only_persistence_review_status}"
+        )
+    elif current_runtime_only_persistence_review_status == "ready_for_persistence_review":
+        runtime_only_persistence_review_transition_status = (
+            "persistence_review_became_ready"
+        )
+        runtime_only_persistence_review_transition_summary = (
+            "latest-local runtime-only persistence review is now ready after the previous comparable family report still read "
+            f"{previous_runtime_only_persistence_review_status}"
+        )
+    elif previous_runtime_only_persistence_review_status == "ready_for_persistence_review":
+        runtime_only_persistence_review_transition_status = (
+            "persistence_review_no_longer_ready"
+        )
+        runtime_only_persistence_review_transition_summary = (
+            "latest-local runtime-only persistence review is no longer ready across comparable family reports: "
+            f"{previous_runtime_only_persistence_review_status} -> {current_runtime_only_persistence_review_status}"
+        )
+    else:
+        runtime_only_persistence_review_transition_status = (
+            "persistence_review_status_changed"
+        )
+        runtime_only_persistence_review_transition_summary = (
+            "latest-local runtime-only persistence review changed between comparable family reports: "
+            f"{previous_runtime_only_persistence_review_status} -> {current_runtime_only_persistence_review_status}"
+        )
+
     anchor_bundle_changed = previous_anchor_bundle_label != current_anchor_bundle_label
     anchor_bucket_set_changed = previous_anchor_bucket_keys != current_anchor_bucket_keys
 
@@ -15538,6 +15639,10 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             "runtime_only_overlap_status": runtime_only_overlap_status,
             "runtime_only_overlap_summary": runtime_only_overlap_summary,
             "runtime_only_transition_summary": runtime_only_transition_summary,
+            "previous_runtime_only_persistence_review_status": previous_runtime_only_persistence_review_status,
+            "current_runtime_only_persistence_review_status": current_runtime_only_persistence_review_status,
+            "runtime_only_persistence_review_transition_status": runtime_only_persistence_review_transition_status,
+            "runtime_only_persistence_review_transition_summary": runtime_only_persistence_review_transition_summary,
             "anchor_bundle_changed": anchor_bundle_changed,
             "anchor_bucket_set_changed": anchor_bucket_set_changed,
             "anchor_seam_overlap_status": anchor_seam_overlap_status,
@@ -23698,6 +23803,49 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- latest local anchor runtime-only transition summary: "
                 f"{latest_local_anchor_transition_runtime_only_summary}"
+            )
+        latest_local_anchor_transition_previous_runtime_only_persistence_review_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "previous_runtime_only_persistence_review_status"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_current_runtime_only_persistence_review_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "current_runtime_only_persistence_review_status"
+            )
+            or ""
+        ).strip()
+        if (
+            latest_local_anchor_transition_previous_runtime_only_persistence_review_status
+            or latest_local_anchor_transition_current_runtime_only_persistence_review_status
+        ):
+            lines.append(
+                "- latest local anchor runtime-only persistence review statuses: "
+                f"previous={latest_local_anchor_transition_previous_runtime_only_persistence_review_status or '<none>'}, "
+                f"current={latest_local_anchor_transition_current_runtime_only_persistence_review_status or '<none>'}"
+            )
+        latest_local_anchor_transition_runtime_only_persistence_review_transition_status = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "runtime_only_persistence_review_transition_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_runtime_only_persistence_review_transition_status:
+            lines.append(
+                "- latest local anchor runtime-only persistence review transition: "
+                f"{latest_local_anchor_transition_runtime_only_persistence_review_transition_status}"
+            )
+        latest_local_anchor_transition_runtime_only_persistence_review_transition_summary = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "runtime_only_persistence_review_transition_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_transition_runtime_only_persistence_review_transition_summary:
+            lines.append(
+                "- latest local anchor runtime-only persistence review transition summary: "
+                f"{latest_local_anchor_transition_runtime_only_persistence_review_transition_summary}"
             )
         latest_local_anchor_transition_seam_overlap_status = str(
             latest_local_anchor_freeze_vs_runtime_transition.get(
