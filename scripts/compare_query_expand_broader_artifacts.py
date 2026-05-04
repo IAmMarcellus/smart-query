@@ -16196,7 +16196,10 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             f"{previous_relation_status or '<none>'}_to_{current_relation_status or '<none>'}"
         )
         same_anchor_seams_reclassified = (
-            current_anchor_bucket_keys == previous_anchor_bucket_keys
+            not anchor_bundle_changed
+            and current_anchor_bundle_label != "<none>"
+            and previous_anchor_bundle_label != "<none>"
+            and current_anchor_bucket_keys == previous_anchor_bucket_keys
             and bool(current_anchor_bucket_keys)
         )
         transition["same_anchor_seams_reclassified"] = same_anchor_seams_reclassified
