@@ -15651,6 +15651,13 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         }
     )
 
+    carried_drift_transition_detail = ""
+    if carried_drift_transition_summary and carried_drift_bucket_set_changed:
+        carried_drift_transition_detail = (
+            "carried-drift set shifted too: "
+            f"{carried_drift_transition_summary}"
+        )
+
     runtime_only_transition_has_extra_context = bool(
         previous_remaining_runtime_only_bucket_keys
         or current_remaining_runtime_only_bucket_keys
@@ -15698,8 +15705,13 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}), but its seam set shifted from "
                 f"{render_surface_list(previous_anchor_bucket_labels)} to {render_surface_list(current_anchor_bucket_labels)}"
             )
+        transition_detail_parts = []
+        if carried_drift_transition_detail:
+            transition_detail_parts.append(carried_drift_transition_detail)
         if runtime_only_transition_detail:
-            transition["summary"] += f" ({runtime_only_transition_detail})"
+            transition_detail_parts.append(runtime_only_transition_detail)
+        if transition_detail_parts:
+            transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
     elif previous_relation_status == current_relation_status:
         transition["status"] = "relation_unchanged"
         transition["summary"] = (
@@ -15716,11 +15728,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition_detail_parts = []
             if anchor_seam_transition_summary:
                 transition_detail_parts.append(anchor_seam_transition_summary)
-            if carried_drift_transition_summary and carried_drift_bucket_set_changed:
-                transition_detail_parts.append(
-                    "carried-drift set shifted too: "
-                    f"{carried_drift_transition_summary}"
-                )
+            if carried_drift_transition_detail:
+                transition_detail_parts.append(carried_drift_transition_detail)
             if runtime_only_transition_detail:
                 transition_detail_parts.append(runtime_only_transition_detail)
             if transition_detail_parts:

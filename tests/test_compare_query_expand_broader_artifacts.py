@@ -13831,6 +13831,68 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "newly reopened seams: replay order; seams no longer reopened: default order",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_carried_drift_shift_while_runtime_only_persists(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
+                "carried_drift_relation_status": "family_only",
+                "anchor_changed_bucket_keys": [],
+                "remaining_changed_bucket_keys": ["after_reset_order"],
+                "runtime_only_persistence_review_status": "ready_for_persistence_review",
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                    "anchor_runtime_only_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                    "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
+                    "carried_drift_relation_status": "no_carried_drift",
+                    "anchor_changed_bucket_keys": [],
+                    "remaining_changed_bucket_keys": [],
+                    "runtime_only_persistence_review_status": "ready_for_persistence_review",
+                }
+            },
+        )
+
+        self.assertEqual(
+            transition["status"],
+            "runtime_only_persists_new_anchor_changed_seams",
+        )
+        self.assertEqual(
+            transition["added_carried_drift_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(transition["removed_carried_drift_bucket_keys"], [])
+        self.assertEqual(
+            transition["carried_drift_overlap_status"],
+            "new_carried_drift_only",
+        )
+        self.assertEqual(
+            transition["carried_drift_transition_summary"],
+            "newly carried-drift seams: after-reset order",
+        )
+        self.assertEqual(
+            transition["runtime_only_transition_summary"],
+            "runtime-only seams still shared: default order, replay order, query-#2, and later-query drift; runtime-only seams no longer open: after-reset order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current), but its seam set shifted from default order, replay order, and after-reset order to default order and replay order (carried-drift set shifted too: newly carried-drift seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, replay order, query-#2, and later-query drift; runtime-only seams no longer open: after-reset order)",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_carried_drift_narrowing_when_anchor_becomes_runtime_only(self) -> None:
         transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
             {
