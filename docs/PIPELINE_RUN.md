@@ -21,7 +21,7 @@
 ## Current state
 
 - Latest authoritative family refresh: **2026-05-04 00:16 UTC**.
-- Latest builder/testing follow-through: **2026-05-04 01:15 UTC**.
+- Latest builder/testing follow-through: **2026-05-04 01:45 UTC**.
 - Active family reference: `/tmp/sq-family-20260504T0016Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260503T2208Z.json`.
 - Active current-code reread: `/tmp/sq-family-current-20260503T1515Z.json`.
@@ -35,8 +35,8 @@
   - pending metadata-only review remainder inside that split: `after_reset_order` (persistence refresh), `default_order` (explicit contract review)
   - latest-local-anchor reopened seams: `replay_order`
   - latest-local-anchor qmd-only reclosure still present: none; qmd after-reset now closes back onto qmd default on the active anchor
-- Current compare-layer capability: the accepted `default_order + replay_order` carry path, lone `query_two` accepted-carry path, lone `after_reset_order` persistence-refresh path, lone `default_order` / `later_query_drift` explicit-review paths, the broader embedded accepted-carry partitions, the post-continuity `freeze-vs-runtime checkpoint` rendering, the explicit active-anchor `cache-reset checkpoint` rendering, the latest-local-anchor `branch relation` summaries, detail-backed contract-change `next_action` recompute, explicit runtime-only blocker naming in freeze-vs-runtime summaries when those blocker labels are known, and accurate same-local-seam corroboration wording for current/previous red-anchor sibling evidence.
-- Fresh policy consequence from the 01:15 UTC builder pass: the broader parity decision still did not change, but maintained branch-selector summaries now call current and previous red-anchor corroboration `same local-seam` evidence instead of the misleading `same-signature` wording when the grouping is by reopened local seam set.
+- Current compare-layer capability: the accepted `default_order + replay_order` carry path, lone `query_two` accepted-carry path, lone `after_reset_order` persistence-refresh path, lone `default_order` / `later_query_drift` explicit-review paths, the broader embedded accepted-carry partitions, the post-continuity `freeze-vs-runtime checkpoint` rendering, the explicit active-anchor `cache-reset checkpoint` rendering, the latest-local-anchor `branch relation` summaries, detail-backed contract-change `next_action` recompute, explicit runtime-only blocker naming in freeze-vs-runtime summaries when those blocker labels are known, accurate same-local-seam corroboration wording for current/previous red-anchor sibling evidence, and explicit current-anchor same-seam corroborator query-family classification.
+- Fresh policy consequence from the 01:45 UTC builder pass: the broader parity decision still did not change, but maintained branch-selector summaries now also say directly whether same-local-seam corroborating siblings preserve the same query family or drift only on the request side, so reviewers no longer have to infer that from separate family-transition lines.
 - Fresh local-anchor evidence still says bundle `1777853794972745747-3943111` exact-matches qmd default locally, reopens qmd replay, and closes qmd after-reset back onto that same default row; sibling `1777853760177877087-3942142` repeats that same replay-only reopen, so the active family still blocks runtime retargeting because the broader checked sibling set remains mixed-case.
 - No broad runtime retarget is justified yet.
 
@@ -44,7 +44,7 @@
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`
-- Current result: the full compare-harness suite is **green** at `370 passed in 0.54s`.
+- Current result: the full compare-harness suite is **green** at `371 passed in 0.53s`.
 
 ## Operating rules
 
@@ -66,6 +66,7 @@
 - Use the current split in `/tmp/sq-family-20260504T0016Z.json` directly: accepted carry on `query_two`, one-more-refresh persistence review on `after_reset_order`, direct explicit contract review on `default_order`, and runtime-only blocker tracking on `replay_order + later_query_drift`.
 - Treat bundle `1777853794972745747-3943111` as the current local anchor, keep sibling `1777853760177877087-3942142` explicit, and use the next comparable sibling/family refresh to judge whether the replay-only reopen persists again.
 - Keep the next implementation-capable parity move on that same-mode sibling/family refresh or current-code reread of the same family — not runtime retargeting.
+- Use the new corroborator query-family line during that next refresh to distinguish true same-family replay persistence from seam-only/request-side drift before considering any narrower contract carry.
 
 ## Why the lane is still blocked
 

@@ -10174,7 +10174,48 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- same local-seam corroborator query families: same query family on split-red-replay-old",
+            rendered,
+        )
+        self.assertIn(
             "  - split-red-replay-new: current local red anchor | also seen on split-red-replay-old | query-family: query-count 2 | replay-source qmd-state-typed-plan | request-signature lex:definition+retrieval -> vec:definition+importance+retrieval | revealed-signature lex:definition+retrieval -> vec:definition+importance+retrieval | typed-plan-signature lex:definition+retrieval -> vec:definition+importance+retrieval | local-shape default matches smart-query; smart-query replay diverges from qmd replay (#1: epsilon.md != beta.md) | qmd-only-shape qmd replay matches qmd default | seams replay order | qmd default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md | smart-query default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_query_family_drift_across_same_local_seam_corroborators(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-red-replay-old",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                query_count=4,
+                request_tail=["lex:definition+retrieval+context", "vec:definition+importance+retrieval"],
+                revealed_tail=["lex: definition of retrieval context", "vec: definition of retrieval and its importance"],
+                typed_plan_tail=["lex: definition of retrieval context", "vec: definition of retrieval and its importance"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-replay-new",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn(
+            "- same local-seam corroborator query families: request-side drift only on split-red-replay-old",
             rendered,
         )
 

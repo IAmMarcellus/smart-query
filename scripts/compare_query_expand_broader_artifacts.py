@@ -12871,22 +12871,23 @@ def summarize_latest_local_smart_query_red_anchor(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in reopened_local_bucket_keys
     ]
+    anchor_related_reports = sorted(
+        [
+            report
+            for report in previous_locally_red_reports
+            if [
+                str(bucket_key)
+                for bucket_key in (report.get("reopened_local_bucket_keys") or [])
+                if str(bucket_key).strip()
+            ]
+            == reopened_local_bucket_keys
+        ],
+        key=lambda report: report.get("sort_key") or (),
+        reverse=True,
+    )
     anchor_related_bundle_labels = [
         str(report.get("bundle_label") or "<none>")
-        for report in sorted(
-            [
-                report
-                for report in previous_locally_red_reports
-                if [
-                    str(bucket_key)
-                    for bucket_key in (report.get("reopened_local_bucket_keys") or [])
-                    if str(bucket_key).strip()
-                ]
-                == reopened_local_bucket_keys
-            ],
-            key=lambda report: report.get("sort_key") or (),
-            reverse=True,
-        )
+        for report in anchor_related_reports
     ]
     reopened_local_review_lines = [
         str(line)
@@ -12975,6 +12976,10 @@ def summarize_latest_local_smart_query_red_anchor(
             f"({local_reset_divergence})"
         )
     reopened_local_bucket_phrase = ", ".join(reopened_local_bucket_labels) or "local smart-query seams"
+    anchor_related_query_family_corroboration = summarize_query_family_corroboration(
+        anchor.get("_lineage_query_family_summary") or local_query_family_summary(anchor),
+        anchor_related_reports,
+    )
 
     summary = f"newest locally red sibling {anchor.get('bundle_label', '<none>')} reopens {reopened_local_bucket_phrase}"
     if earlier_locally_green_bundle_labels:
@@ -13901,6 +13906,7 @@ def summarize_latest_local_smart_query_red_anchor(
         "bundle_label": anchor.get("bundle_label") or "<none>",
         "split_bundle_dir": anchor.get("split_bundle_dir") or "<none>",
         "related_bundle_labels": anchor_related_bundle_labels,
+        "related_bundle_query_family_corroboration": anchor_related_query_family_corroboration,
         "earlier_locally_green_bundle_labels": earlier_locally_green_bundle_labels,
         "reopened_local_bucket_keys": reopened_local_bucket_keys,
         "reopened_local_bucket_labels": reopened_local_bucket_labels,
@@ -20696,6 +20702,103 @@ def summarize_query_family_transition(
     }
 
 
+def summarize_query_family_corroboration(
+    current: dict[str, Any] | None,
+    corroborating_reports: Iterable[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    if not isinstance(current, dict) or not current:
+        return {}
+
+    related_items: list[dict[str, Any]] = []
+    for report in corroborating_reports or []:
+        if not isinstance(report, dict):
+            continue
+        bundle_label = str(report.get("bundle_label") or "<none>").strip() or "<none>"
+        related_summary = report.get("_lineage_query_family_summary")
+        if not isinstance(related_summary, dict) or not related_summary:
+            related_summary = {
+                key: value
+                for key, value in report.items()
+                if key
+                in {
+                    "query_count",
+                    "query_document_source",
+                    "query_document_signature",
+                    "revealed_typed_query_signature",
+                    "typed_plan_signature",
+                    "reset_query_document_signature",
+                    "reset_revealed_typed_query_signature",
+                    "reset_typed_plan_signature",
+                }
+            }
+        transition = summarize_query_family_transition(current, related_summary)
+        if not transition:
+            continue
+        related_items.append(
+            {
+                "bundle_label": bundle_label,
+                "transition": transition,
+                "status": str(transition.get("status") or "same_query_family"),
+                "change_scope": str(
+                    transition.get("change_scope") or "same_query_family"
+                ),
+            }
+        )
+
+    if not related_items:
+        return {}
+
+    grouped_labels: dict[str, list[str]] = {
+        "same_query_family": [],
+        "request_only": [],
+        "reset_only": [],
+        "mixed": [],
+        "changed": [],
+    }
+    for item in related_items:
+        status = item["status"]
+        change_scope = item["change_scope"]
+        if status == "same_query_family":
+            grouped_labels["same_query_family"].append(item["bundle_label"])
+        elif change_scope == "request_only":
+            grouped_labels["request_only"].append(item["bundle_label"])
+        elif change_scope == "reset_only":
+            grouped_labels["reset_only"].append(item["bundle_label"])
+        elif change_scope == "mixed":
+            grouped_labels["mixed"].append(item["bundle_label"])
+        else:
+            grouped_labels["changed"].append(item["bundle_label"])
+
+    summary_parts: list[str] = []
+    for key, label in (
+        ("same_query_family", "same query family"),
+        ("request_only", "request-side drift only"),
+        ("reset_only", "reset-side drift only"),
+        ("mixed", "mixed request-side and reset-side drift"),
+        ("changed", "wider query-family drift"),
+    ):
+        labels = grouped_labels[key]
+        if labels:
+            summary_parts.append(f"{label} on {', '.join(labels)}")
+
+    status = "mixed_query_family_corroboration"
+    if grouped_labels["same_query_family"] and len(grouped_labels["same_query_family"]) == len(related_items):
+        status = "all_same_query_family"
+    elif not grouped_labels["same_query_family"] and len(related_items) == 1:
+        status = "single_changed_query_family"
+
+    return {
+        "status": status,
+        "related_bundle_count": len(related_items),
+        "same_query_family_bundle_labels": grouped_labels["same_query_family"],
+        "request_side_drift_bundle_labels": grouped_labels["request_only"],
+        "reset_side_drift_bundle_labels": grouped_labels["reset_only"],
+        "mixed_drift_bundle_labels": grouped_labels["mixed"],
+        "changed_query_family_bundle_labels": grouped_labels["changed"],
+        "summary": "; ".join(summary_parts),
+    }
+
+
 def summarize_query_two_maintained_family_state_transition(
     current: dict[str, Any] | None,
     previous: dict[str, Any] | None,
@@ -21167,6 +21270,20 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- same local-seam corroborating bundles: "
                 + ", ".join(related_bundle_labels)
+            )
+        related_bundle_query_family_corroboration_summary = str(
+            (
+                latest_local_smart_query_red_anchor.get(
+                    "related_bundle_query_family_corroboration"
+                )
+                or {}
+            ).get("summary")
+            or ""
+        ).strip()
+        if related_bundle_query_family_corroboration_summary:
+            lines.append(
+                "- same local-seam corroborator query families: "
+                f"{related_bundle_query_family_corroboration_summary}"
             )
         earlier_locally_green_bundle_labels = (
             latest_local_smart_query_red_anchor.get("earlier_locally_green_bundle_labels")
