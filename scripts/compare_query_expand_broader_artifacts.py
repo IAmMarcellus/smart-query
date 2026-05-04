@@ -12558,6 +12558,12 @@ def summarize_latest_local_smart_query_red_anchor(
             return "earlier locally greener sibling row"
         return role.replace("_", " ")
 
+    def extend_unique_labels(target: list[str], labels: list[str]) -> None:
+        for label in labels:
+            cleaned = str(label).strip()
+            if cleaned and cleaned not in target:
+                target.append(cleaned)
+
     def render_local_order_summaries(local_report: dict[str, Any] | None) -> tuple[str, str]:
         if not local_report:
             return "", ""
@@ -12733,6 +12739,9 @@ def summarize_latest_local_smart_query_red_anchor(
             example["query_two_maintained_family_state"] = query_two_maintained_family_state
         return example
 
+    raw_reports_by_bundle_label = {
+        split_bundle_label_from_report(report): report for report in reports
+    }
     evaluated_reports: list[dict[str, Any]] = []
     for fallback_index, report in enumerate(reports):
         bundle_label = split_bundle_label_from_report(report)
@@ -13901,6 +13910,125 @@ def summarize_latest_local_smart_query_red_anchor(
         current_vs_previous_green_sibling_query_two_maintained_family_transition,
     )
 
+    checked_sibling_cluster_bundle_labels: list[str] = []
+    checked_sibling_cluster_qmd_red_bundle_labels: list[str] = []
+    for example in earlier_local_red_signature_examples:
+        extend_unique_labels(
+            checked_sibling_cluster_qmd_red_bundle_labels,
+            [str(example.get("bundle_label") or "<none>")]
+            + [
+                str(label)
+                for label in (example.get("related_bundle_labels") or [])
+                if str(label).strip()
+            ],
+        )
+    checked_sibling_cluster_green_bundle_labels = [
+        str(label)
+        for label in earlier_locally_green_bundle_labels
+        if str(label).strip()
+        and str(label).strip() not in checked_sibling_cluster_qmd_red_bundle_labels
+    ]
+    extend_unique_labels(
+        checked_sibling_cluster_bundle_labels,
+        checked_sibling_cluster_green_bundle_labels,
+    )
+    checked_sibling_cluster_red_signature_groups: list[dict[str, Any]] = []
+
+    current_anchor_cluster_labels = [str(anchor.get("bundle_label") or "<none>")]
+    current_anchor_cluster_labels.extend(anchor_related_bundle_labels)
+    current_anchor_cluster_labels = [
+        str(label) for label in current_anchor_cluster_labels if str(label).strip()
+    ]
+    current_anchor_cluster_summary = render_surface_list(reopened_local_bucket_labels)
+    if current_anchor_cluster_summary and current_anchor_cluster_labels:
+        extend_unique_labels(
+            checked_sibling_cluster_bundle_labels,
+            current_anchor_cluster_labels,
+        )
+        checked_sibling_cluster_red_signature_groups.append(
+            {
+                "summary": current_anchor_cluster_summary,
+                "bundle_labels": current_anchor_cluster_labels,
+            }
+        )
+
+    current_anchor_signature_key = "|".join(reopened_local_bucket_keys)
+    for example in earlier_local_red_signature_examples:
+        if str(example.get("signature_key") or "").strip() == current_anchor_signature_key:
+            continue
+        signature_summary = str(example.get("summary") or "").strip()
+        signature_bundle_labels = [str(example.get("bundle_label") or "<none>")]
+        signature_bundle_labels.extend(
+            str(label)
+            for label in (example.get("related_bundle_labels") or [])
+            if str(label).strip()
+        )
+        deduped_signature_bundle_labels: list[str] = []
+        extend_unique_labels(deduped_signature_bundle_labels, signature_bundle_labels)
+        if not signature_summary or not deduped_signature_bundle_labels:
+            continue
+        extend_unique_labels(
+            checked_sibling_cluster_bundle_labels,
+            deduped_signature_bundle_labels,
+        )
+        checked_sibling_cluster_red_signature_groups.append(
+            {
+                "summary": signature_summary,
+                "bundle_labels": deduped_signature_bundle_labels,
+            }
+        )
+
+    checked_sibling_cluster_summary = ""
+    if earlier_locally_green_bundle_labels or previous_locally_red_reports:
+        checked_sibling_cluster_parts: list[str] = []
+        if checked_sibling_cluster_green_bundle_labels:
+            checked_sibling_cluster_parts.append(
+                "green siblings " + ", ".join(checked_sibling_cluster_green_bundle_labels)
+            )
+        for group in checked_sibling_cluster_red_signature_groups:
+            group_summary = str(group.get("summary") or "").strip()
+            group_bundle_labels = [
+                str(label)
+                for label in (group.get("bundle_labels") or [])
+                if str(label).strip()
+            ]
+            if group_summary and group_bundle_labels:
+                checked_sibling_cluster_parts.append(
+                    f"{group_summary} on {', '.join(group_bundle_labels)}"
+                )
+        if checked_sibling_cluster_parts:
+            checked_sibling_cluster_summary = "; ".join(checked_sibling_cluster_parts)
+
+    checked_sibling_cluster_surface_summaries: list[dict[str, Any]] = []
+    checked_sibling_cluster_surface_counts_summary = ""
+    checked_sibling_cluster_surface_previews_summary = ""
+    checked_sibling_cluster_reports = [
+        raw_reports_by_bundle_label[label]
+        for label in checked_sibling_cluster_bundle_labels
+        if label in raw_reports_by_bundle_label
+    ]
+    if len(checked_sibling_cluster_reports) > 1:
+        checked_sibling_cluster_surface_summaries = [
+            summarize_split_bundle_surface_reports(
+                checked_sibling_cluster_reports,
+                surface_key=surface_key,
+                label=label,
+            )
+            for surface_key, label in [
+                ("default_order", "default order"),
+                ("replay_order", "qmd replay order"),
+                ("raw_reset_order", "cache-reset order"),
+            ]
+        ]
+        checked_sibling_cluster_surface_counts_summary = render_surface_state_count_summaries(
+            checked_sibling_cluster_surface_summaries,
+            include_dominant_state_preview=False,
+        )
+        checked_sibling_cluster_surface_previews_summary = render_surface_state_count_summaries(
+            checked_sibling_cluster_surface_summaries,
+            include_dominant_state_preview=True,
+        )
+
     return {
         "status": status,
         "bundle_label": anchor.get("bundle_label") or "<none>",
@@ -13977,6 +14105,13 @@ def summarize_latest_local_smart_query_red_anchor(
         "current_vs_previous_green_sibling_query_family_transition": current_vs_previous_green_sibling_query_family_transition,
         "current_vs_previous_green_sibling_query_two_maintained_family_transition": current_vs_previous_green_sibling_query_two_maintained_family_transition,
         "current_vs_previous_green_sibling_branch_relation": current_vs_previous_green_sibling_branch_relation,
+        "checked_sibling_cluster_bundle_labels": checked_sibling_cluster_bundle_labels,
+        "checked_sibling_cluster_green_bundle_labels": checked_sibling_cluster_green_bundle_labels,
+        "checked_sibling_cluster_red_signature_groups": checked_sibling_cluster_red_signature_groups,
+        "checked_sibling_cluster_summary": checked_sibling_cluster_summary,
+        "checked_sibling_cluster_surface_summaries": checked_sibling_cluster_surface_summaries,
+        "checked_sibling_cluster_surface_counts_summary": checked_sibling_cluster_surface_counts_summary,
+        "checked_sibling_cluster_surface_previews_summary": checked_sibling_cluster_surface_previews_summary,
         "previous_locally_green_sibling_qmd_internal_bucket_keys": previous_locally_green_sibling_qmd_internal_bucket_keys,
         "previous_locally_green_sibling_qmd_internal_bucket_labels": previous_locally_green_sibling_qmd_internal_bucket_labels,
         "previous_locally_green_sibling_qmd_internal_review_lines": previous_locally_green_sibling_qmd_internal_review_lines,
@@ -15690,6 +15825,19 @@ def split_bundle_surface_state(report: dict[str, Any], surface_key: str) -> dict
             )
         return missing_surface_state()
 
+    if surface_key == "raw_reset_order":
+        split_reset = (report.get("cache_reset") or {}).get("split") or {}
+        reset_order = [str(value) for value in (split_reset.get("reset_order") or []) if str(value)]
+        if not reset_order:
+            return missing_surface_state()
+        reset_preview = ", ".join(reset_order)
+        return summarize_split_bundle_surface_state(
+            state_id=f"raw-reset-order:{'\x1f'.join(reset_order)}",
+            state_label=f"raw cache-reset order :: {reset_preview}",
+            kind="raw-local",
+            split_value_preview=reset_preview,
+        )
+
     if surface_key == "reset_typed_plan_second_non_hyde_query":
         exact_family_id = cache_reset_family.get("split_reset_typed_plan_second_non_hyde_query_exact_family_id")
         best = cache_reset_best_matches.get("reset_typed_plan_second_non_hyde_query") or {}
@@ -15768,6 +15916,8 @@ def summarize_split_bundle_surface_reports(
 def render_surface_state_count_summaries(
     surface_summaries: list[dict[str, Any]] | None,
     fallback_labels: list[str] | None = None,
+    *,
+    include_dominant_state_preview: bool = True,
 ) -> str:
     rendered_parts: list[str] = []
     for summary in surface_summaries or []:
@@ -15790,7 +15940,12 @@ def render_surface_state_count_summaries(
         rendered = f"{label} ({state_count} {state_label}"
         if state_count > 1 and bundle_fanout_counts:
             rendered += f"; bundle fanout {'/'.join(str(count) for count in bundle_fanout_counts)}"
-        if state_count > 1 and dominant_state_label_preview and dominant_state_bundle_count > 0:
+        if (
+            include_dominant_state_preview
+            and state_count > 1
+            and dominant_state_label_preview
+            and dominant_state_bundle_count > 0
+        ):
             bundle_label = "bundle" if dominant_state_bundle_count == 1 else "bundles"
             rendered += (
                 f"; dominant state {dominant_state_label_preview} "
@@ -21293,6 +21448,37 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- earlier locally greener siblings: "
                 f"{', '.join(str(label) for label in earlier_locally_green_bundle_labels)}"
+            )
+        checked_sibling_cluster_summary = str(
+            latest_local_smart_query_red_anchor.get("checked_sibling_cluster_summary")
+            or ""
+        ).strip()
+        if checked_sibling_cluster_summary:
+            lines.append(
+                "- checked sibling cluster fanout: "
+                f"{checked_sibling_cluster_summary}"
+            )
+        checked_sibling_cluster_surface_counts_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "checked_sibling_cluster_surface_counts_summary"
+            )
+            or ""
+        ).strip()
+        if checked_sibling_cluster_surface_counts_summary:
+            lines.append(
+                "- checked sibling cluster state counts: "
+                f"{checked_sibling_cluster_surface_counts_summary}"
+            )
+        checked_sibling_cluster_surface_previews_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "checked_sibling_cluster_surface_previews_summary"
+            )
+            or ""
+        ).strip()
+        if checked_sibling_cluster_surface_previews_summary:
+            lines.append(
+                "- checked sibling cluster state previews: "
+                f"{checked_sibling_cluster_surface_previews_summary}"
             )
         earlier_local_green_signature_examples = (
             latest_local_smart_query_red_anchor.get("earlier_local_green_signature_examples")
