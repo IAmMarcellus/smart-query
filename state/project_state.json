@@ -180,10 +180,10 @@
     "Should default_order bundle-count drift be explicitly accepted into the narrowed target if replay_order + later_query_drift continue to block runtime anyway, or is that carry still too unstable to freeze?"
   ],
   "nextActions": [
-    "Use /tmp/sq-family-20260504T1808Z.json as the authoritative required-command-capture-compatible family reference for the broader expand lane.",
-    "Treat bundle 1777918377932355881-1478323 as the newest authoritative local anchor: default_order stays closed, replay_order is the lone local runtime-only reopen, and after_reset_order is now local carried drift.",
-    "Keep query_two explicit as accepted-carry-policy bundle-count drift, keep after_reset_order explicit as one-more-refresh persistence review, keep default_order explicit as pending carry review, and do not retarget runtime while replay_order + later_query_drift still block the checked family.",
-    "On the next implementation-capable pass, run one more comparable sibling/family refresh and judge whether after_reset_order persistence and default_order carry stabilize while replay_order + later_query_drift remain runtime-only blockers."
+    "Use /tmp/sq-family-20260504T1820Z.json as the authoritative required-command-capture-compatible family reference for the broader expand lane.",
+    "Treat bundle 1777918856165543380-1491267 as the newest authoritative local anchor: default_order is the lone local runtime-only reopen, while replay_order + after_reset_order are now family-only carried drift.",
+    "Keep replay_order + after_reset_order explicit as pending carry review, keep query_two + later_query_drift explicit as family-only runtime blockers, and do not retarget runtime while default_order + query_two + later_query_drift still block the checked family.",
+    "On the next implementation-capable pass, run one more comparable sibling/family refresh and judge whether replay_order + after_reset_order stabilize as carry while default_order + query_two + later_query_drift remain runtime-only blockers."
   ],
   "summary": "2026-05-04 18:22 UTC settled state: the exact ignored-live broader expand test remains red; bundle 1777918856165543380-1491267 reopens only default_order locally, and /tmp/sq-family-20260504T1820Z.json moves replay_order + after_reset_order to family-only carried drift while query_two + later_query_drift remain family-only runtime blockers.",
   "next_steps": "Use /tmp/sq-family-20260504T1820Z.json plus bundle 1777918856165543380-1491267 as the settled evidence pair, keep smart-query runtime fixed, and on the next narrow pass decide whether replay_order + after_reset_order bundle-count drift should be accepted into the narrower target while default_order + query_two + later_query_drift continue to block runtime retarget.",
@@ -235,11 +235,11 @@
     "2026-05-03 16:07 UTC: decisive same-mode rerun refreshed /tmp/sq-pair-20260503T1607Z-rerun.json and /tmp/sq-family-20260503T1607Z-rerun.json, promoted bundle 1777824708760510704-3167719 as the active local anchor reopening default_order + replay_order, and narrowed carried family drift back to after_reset_order only."
   ],
   "currentObjective": "Keep /tmp/sq-family-20260504T1610Z.json as the authoritative same-mode family reference, preserve smart-query runtime, treat bundle 1777911015616103307-1282136 as the active local red anchor, and use the next comparable sibling/family refresh to judge whether local after_reset_order stays runtime-only while family-only query_two + later_query_drift persist; freeze the narrowed target only if OpenMem needs this sibling qmd family.",
-  "statusSummary": "2026-05-04 16:10 UTC: kept smart-query runtime fixed, revalidated the focused Python/Rust guards, and left parity open with local runtime-only after_reset_order, family-only runtime-only query_two + later_query_drift, and freeze-ready accepted carry on default_order/replay_order in the authoritative 16:10 family.",
+  "statusSummary": "2026-05-04 18:56 UTC: kept smart-query runtime fixed, added a focused compare-harness regression for the 16:10 -> 18:20 latest-local role swap, revalidated the focused Python/Rust guards, and left parity open with the checked family still spanning conflicting query_two and cache-reset-order states.",
   "topNow": [
-    "Use /tmp/sq-family-20260504T1610Z.json as the authoritative required-command-capture-compatible family reference for the broader expand lane.",
-    "Use bundle 1777911015616103307-1282136 as the active local red anchor and keep its after_reset_order runtime-only reopen explicit while default_order + replay_order stay closed again.",
-    "Keep accepted carry on default_order + replay_order explicit, keep query_two + later_query_drift explicit as family-only runtime blockers, and do not retarget runtime while after_reset_order + query_two + later_query_drift still block the checked family.",
+    "Use /tmp/sq-family-20260504T1820Z.json as the authoritative required-command-capture-compatible family reference for the broader expand lane.",
+    "Use bundle 1777918856165543380-1491267 as the active local red anchor and keep its default_order runtime-only reopen explicit while replay_order + after_reset_order stay family-only carried drift.",
+    "Keep query_two + later_query_drift explicit as family-only runtime blockers, keep replay_order + after_reset_order explicit as carry-review candidates, and do not retarget runtime while the checked family still spans conflicting query_two and cache-reset-order states.",
     "On the next implementation-capable pass, run one more comparable sibling/family refresh rather than widening scope; freeze the narrowed target only if OpenMem needs it."
   ],
   "blockers": [
@@ -260,5 +260,5 @@
     "2026-05-03 16:07 UTC: re-read the required memory files, kept smart-query runtime fixed on the broader expand lane, re-ran python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py + python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'accepts_lone_query_two_by_policy or tracks_query_two_acceptance_plus_after_reset_persistence_plus_default_order_review or prompts_explicit_default_order_bundle_count_contract_decision or latest_local_anchor_freeze_vs_runtime_transition or reports_post_continuity_freeze_vs_runtime_checkpoint' (10 passed, 351 deselected) + cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact + cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture, then refreshed /tmp/sq-pair-20260503T1607Z-rerun.json and /tmp/sq-family-20260503T1607Z-rerun.json against /tmp/sq-family-20260503T1607Z.json and confirmed that bundle 1777824708760510704-3167719 reopens default_order + replay_order locally while the authoritative same-mode family narrows carried drift back to after_reset_order with runtime-only blockers on default_order + replay_order + query_two + later_query_drift."
   ],
   "lastCompleted": "2026-05-04 16:10 UTC: revalidated the focused broader expand guards, reviewed the fresh ignored-live rerun, and refreshed the authoritative family to /tmp/sq-family-20260504T1610Z.json.",
-  "updatedAt": "2026-05-04T16:10:00Z"
+  "updatedAt": "2026-05-04T18:56:00Z"
 }
