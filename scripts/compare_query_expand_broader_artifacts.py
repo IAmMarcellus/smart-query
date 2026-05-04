@@ -16163,6 +16163,25 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition_detail_parts.append(runtime_only_transition_detail)
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
+        elif current_relation_status == "carried_drift_only":
+            transition["summary"] = (
+                "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read "
+                f"{previous_relation_status or '<none>'}: "
+                f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
+            )
+            transition_detail_parts = []
+            if anchor_seam_transition_summary:
+                transition_detail_parts.append(anchor_seam_transition_summary)
+            if carried_drift_partition_transition_detail:
+                transition_detail_parts.append(carried_drift_partition_transition_detail)
+            if carried_drift_transition_detail:
+                transition_detail_parts.append(carried_drift_transition_detail)
+            if runtime_only_partition_transition_detail:
+                transition_detail_parts.append(runtime_only_partition_transition_detail)
+            if runtime_only_transition_detail:
+                transition_detail_parts.append(runtime_only_transition_detail)
+            if transition_detail_parts:
+                transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif previous_relation_status == "runtime_only_only":
             transition["summary"] = (
                 "the latest-local anchor no longer reads as a pure runtime-only reopen: "
