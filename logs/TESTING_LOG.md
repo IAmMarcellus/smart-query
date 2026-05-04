@@ -2,6 +2,12 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Async family-settle follow-up (2026-05-04 18:22 UTC):
+  - The delayed family compare finished and materially changed the family read again without changing the corrected exact-test failure.
+  - Settled family report: `/tmp/sq-family-20260504T1820Z.json`.
+  - Settled family result: `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` still hold, but exact bundle-count contract drift narrows to `replay_order + after_reset_order`, both pending explicit accept/reject review.
+  - Settled blocker partition: the latest local anchor is back to `runtime_only_only` with `default_order` as the lone anchor-local runtime reopen, while family-only runtime blockers are `query_two + later_query_drift` and family-only carried drift is `replay_order + after_reset_order`.
+
 - Correction follow-up (2026-05-04 18:20 UTC):
   - A late async completion showed the earlier exact ignored-live qmd command had not actually passed. I re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture` with a full wait, and it failed after `28.36s`.
   - Corrective live bundle: `target/probe-artifacts/query-expand-side-by-side/1777918856165543380-1491267`.
