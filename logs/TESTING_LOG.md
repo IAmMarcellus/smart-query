@@ -2,6 +2,12 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Correction follow-up (2026-05-04 18:20 UTC):
+  - A late async completion showed the earlier exact ignored-live qmd command had not actually passed. I re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture` with a full wait, and it failed after `28.36s`.
+  - Corrective live bundle: `target/probe-artifacts/query-expand-side-by-side/1777918856165543380-1491267`.
+  - Corrected local result: qmd default `epsilon.md, beta.md, alpha.md, zeta.md, delta.md, gamma.md` differs from smart-query default `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`; qmd replay `beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md` matches smart-query replay exactly.
+  - Correction: the prior 18:08 wording that treated bundle `1777918377932355881-1478323` as a passing ignored-live rerun was too optimistic because it relied on artifact side effects before the exact assertion finished. The lane should treat the exact ignored-live test as red until a future rerun proves otherwise.
+
 - Testing/review follow-up (2026-05-04 18:08 UTC):
   - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/doc-state pass, made no smart-query runtime change, and used one fresh ignored-live qmd rerun plus same-mode pair/family refresh against `/tmp/sq-family-20260504T1610Z.json`.
   - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'same_anchor_reclassification or family_only_runtime_only_persistence_review_ready or latest_local_anchor_freeze_vs_runtime_transition'`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture`; the focused compare slice stayed green at `18 passed, 383 deselected`, the exact Rust replay guard stayed green, and the ignored-live broader guard passed after `28.28s` and produced bundle `1777918377932355881-1478323`.
