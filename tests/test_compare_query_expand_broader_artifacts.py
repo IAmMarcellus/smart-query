@@ -13235,6 +13235,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "anchor_changed_bundle_count_drift_lines": [],
                 "carried_drift_relation_status": "family_only",
                 "carried_drift_relation_summary": "carried drift remains only on the family side outside latest local red anchor split-red-current: after-reset order",
+                "runtime_only_relation_status": "split_between_anchor_and_family",
+                "runtime_only_relation_summary": "runtime-only blockers split between latest local red anchor split-red-current (default order and replay order) and family-only remainder (query-#2 and later-query drift)",
                 "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
                 "anchor_runtime_only_bucket_labels": ["default order", "replay order"],
                 "anchor_runtime_only_ready_bucket_keys": [],
@@ -13294,6 +13296,42 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "runtime_only_persistence_review_next_action": "refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal and refresh or complete narrowed-candidate coverage for the family-only runtime blockers outside the latest local anchor before narrowing this family",
                 "summary": "latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
             },
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_reports_no_carried_drift_runtime_only_split(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                ],
+            },
+            {
+                "changed_bucket_keys": [],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+        )
+
+        self.assertEqual(relation["carried_drift_relation_status"], "no_carried_drift")
+        self.assertEqual(
+            relation["carried_drift_relation_summary"],
+            "the current family carries no contract drift across the checked seam buckets",
+        )
+        self.assertEqual(
+            relation["runtime_only_relation_status"],
+            "split_between_anchor_and_family",
+        )
+        self.assertEqual(
+            relation["runtime_only_relation_summary"],
+            "runtime-only blockers split between latest local red anchor split-red-current (default order, replay order, and after-reset order) and family-only remainder (query-#2 and later-query drift)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_carried_drift_review_lines(self) -> None:
@@ -17483,6 +17521,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- latest local anchor runtime-only relation: split_between_anchor_and_family",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only summary: runtime-only blockers split between latest local red anchor split-red-current (default order and replay order) and family-only remainder (query-#2 and later-query drift)",
+            rendered,
+        )
+        self.assertIn(
             "- latest local anchor runtime-only seams missing narrowed-candidate coverage: default order, replay order",
             rendered,
         )
@@ -17540,6 +17586,80 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor drift summary: latest local red anchor split-red-current reopens only runtime-only seams outside the carried drift: default order and replay order; carried drift still open elsewhere in the family: after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_runtime_only_split_without_carried_drift(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1777869308504356082-166591",
+                    "reopened_local_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "summary": "the narrowed compatibility target carries forward exactly and can be frozen if needed, but sibling branch fanout still blocks any smart-query runtime retarget",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_exactly",
+                    "blocking_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "runtime_only_blocking_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_only_blocking_ready_bucket_keys": ["query_two"],
+                    "runtime_only_blocking_unresolved_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_review_lines": [
+                        "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)"
+                    ],
+                    "runtime_only_blocking_unresolved_bucket_next_actions": [
+                        "later_query_drift=later-query drift: resolve query-#2 first, then narrow later-query drift within the chosen branch"
+                    ],
+                    "runtime_only_blocking_bucket_coverage_lines": [
+                        "default_order=default order (missing narrowed-candidate coverage in this report)",
+                        "replay_order=replay order (missing narrowed-candidate coverage in this report)",
+                        "after_reset_order=after-reset order (missing narrowed-candidate coverage in this report)",
+                        "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                        "later_query_drift=later-query drift [needs_query_two_resolution] (later-query drift cannot narrow until query-#2 settles)",
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only relation: split_between_anchor_and_family",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only summary: runtime-only blockers split between latest local red anchor 1777869308504356082-166591 (default order, replay order, and after-reset order) and family-only remainder (query-#2 and later-query drift)",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift relation: no_carried_drift",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor carried-drift summary: the current family carries no contract drift across the checked seam buckets",
             rendered,
         )
 

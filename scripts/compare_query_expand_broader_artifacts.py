@@ -14765,6 +14765,31 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
             f"{render_surface_list(remaining_changed_bucket_labels)}"
         )
 
+    if not runtime_only_blocking_bucket_keys:
+        runtime_only_relation_status = "no_runtime_only_blockers"
+        runtime_only_relation_summary = (
+            "the current family has no runtime-only blockers outside the carried drift"
+        )
+    elif anchor_runtime_only_bucket_keys and remaining_runtime_only_bucket_keys:
+        runtime_only_relation_status = "split_between_anchor_and_family"
+        runtime_only_relation_summary = (
+            f"runtime-only blockers split between latest local red anchor {anchor_bundle_label} "
+            f"({render_surface_list(anchor_runtime_only_bucket_labels)}) and family-only remainder "
+            f"({render_surface_list(remaining_runtime_only_bucket_labels)})"
+        )
+    elif anchor_runtime_only_bucket_keys:
+        runtime_only_relation_status = "anchor_only"
+        runtime_only_relation_summary = (
+            f"every runtime-only blocker reopens on latest local red anchor {anchor_bundle_label}: "
+            f"{render_surface_list(anchor_runtime_only_bucket_labels)}"
+        )
+    else:
+        runtime_only_relation_status = "family_only"
+        runtime_only_relation_summary = (
+            f"runtime-only blockers remain only on the family side outside latest local red anchor {anchor_bundle_label}: "
+            f"{render_surface_list(remaining_runtime_only_bucket_labels)}"
+        )
+
     if anchor_changed_bucket_keys and anchor_runtime_only_bucket_keys:
         status = "mixed_carried_drift_and_runtime_only"
         summary = (
@@ -14907,6 +14932,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         "anchor_changed_bundle_count_drift_lines": anchor_changed_bundle_count_drift_lines,
         "carried_drift_relation_status": carried_drift_relation_status,
         "carried_drift_relation_summary": carried_drift_relation_summary,
+        "runtime_only_relation_status": runtime_only_relation_status,
+        "runtime_only_relation_summary": runtime_only_relation_summary,
         "anchor_runtime_only_bucket_keys": anchor_runtime_only_bucket_keys,
         "anchor_runtime_only_bucket_labels": anchor_runtime_only_bucket_labels,
         "anchor_runtime_only_ready_bucket_keys": anchor_runtime_only_ready_bucket_keys,
@@ -23844,6 +23871,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- latest local anchor runtime-only seam next action: "
                 f"{latest_local_anchor_runtime_only_next_action}"
+            )
+        latest_local_anchor_runtime_only_relation_status = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "runtime_only_relation_status"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_relation_status:
+            lines.append(
+                "- latest local anchor runtime-only relation: "
+                f"{latest_local_anchor_runtime_only_relation_status}"
+            )
+        latest_local_anchor_runtime_only_relation_summary = str(
+            latest_local_anchor_freeze_vs_runtime_relation.get(
+                "runtime_only_relation_summary"
+            )
+            or ""
+        ).strip()
+        if latest_local_anchor_runtime_only_relation_summary:
+            lines.append(
+                "- latest local anchor runtime-only summary: "
+                f"{latest_local_anchor_runtime_only_relation_summary}"
             )
         latest_local_anchor_changed_bucket_labels = (
             latest_local_anchor_freeze_vs_runtime_relation.get(
