@@ -16990,17 +16990,31 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             if transition_detail_parts:
                 transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
         elif current_relation_status == "carried_drift_only":
+            current_relation_bucket_labels = (
+                current_carried_drift_bucket_labels or current_anchor_bucket_labels
+            )
+            current_relation_bucket_summary = render_surface_list(
+                current_relation_bucket_labels
+            )
             if new_anchor_same_seams_reopened:
                 transition["summary"] = (
                     "a newer local anchor still reopens the same local seams, and they no longer carry a runtime-only reopen and now read as carried-drift-only after the previous family report read "
                     f"{previous_relation_status or '<none>'}: "
-                    f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
+                    f"{current_relation_bucket_summary}"
                 )
             else:
                 transition["summary"] = (
                     "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read "
                     f"{previous_relation_status or '<none>'}: "
-                    f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
+                    f"{current_relation_bucket_summary}"
+                )
+            if (
+                previous_relation_status == "runtime_only_only"
+                and removed_anchor_runtime_only_bucket_labels
+            ):
+                transition["summary"] += (
+                    " (runtime-only seams no longer reopened on the latest local anchor: "
+                    f"{render_surface_list(removed_anchor_runtime_only_bucket_labels)})"
                 )
             transition_detail_parts = []
             if anchor_seam_transition_summary:
