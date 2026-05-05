@@ -21,7 +21,7 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-05 04:11 UTC**.
-- Latest builder/testing follow-through: **2026-05-05 04:21 UTC**.
+- Latest builder/testing follow-through: **2026-05-05 05:15 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260505T0411Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260505T0014Z.json`.
 - Active current-code reread: `/tmp/sq-family-current-20260505T0421Z-default-order-accepted.json`.
@@ -34,15 +34,16 @@
   - current-code latest-local runtime-only seam: `replay_order`, `after_reset_order`
   - family-only runtime blockers beyond the anchor: `query_two`, `later_query_drift`
 - Current compare-layer capability now also covers the new contract policy boundary directly: lone `default_order` bundle-count drift is accepted as an exact carry slice, while broader mixed families still keep embedded accepted carry, one-more-refresh persistence, and family-level runtime blockers explicit.
+- Current compare-layer capability now also covers the matching hardening wording boundary: a prior-family `freeze_ready_closed` transition now says explicitly that smart-query runtime still stays fixed on the checked family, keeping the 04:11 hardened live read and the 04:21 softened current-code reread symmetric about runtime posture.
 - Fresh policy consequence from the 04:11 live family plus the 04:21 current-code reread: the explicit `default_order` contract decision is no longer open, the narrower target can freeze again if OpenMem needs it, and the real remaining question is whether `replay_order + after_reset_order` persist locally on the next comparable sibling while `query_two + later_query_drift` remain family-only runtime blockers.
 - No broad runtime retarget is justified yet.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'CompatibilityTargetPostureTransitionTests or latest_local_anchor_freeze_vs_runtime_transition or same_anchor_reclassification or family_only_runtime_only_persistence_review_ready or default_order'`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'CompatibilityTargetPostureTransitionTests or default_order'`
 - `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-current-20260505T0421Z-default-order-accepted.json --prior-family-report-json /tmp/sq-family-20260505T0014Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
-- Current result: the focused compare-harness transition/contract slice is **green**; `/tmp/sq-family-current-20260505T0421Z-default-order-accepted.json` is the active current-code reread of the 04:11 family; and current code now keeps lone `default_order` as accepted carried drift while replay/reset/query-two/later-query pressure still blocks any runtime retarget.
+- Current result: the focused compare-harness transition/contract slice is **green**; `/tmp/sq-family-current-20260505T0421Z-default-order-accepted.json` remains the active current-code reread of the 04:11 family; lone `default_order` still sits on accepted carried drift; and the hardening-path `freeze_ready_closed` wording is now covered too, explicitly preserving the same runtime-fixed posture while replay/reset/query-two/later-query pressure still blocks any runtime retarget.
 
 ## Operating rules
 
@@ -70,7 +71,7 @@
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
 - the newest authoritative checked family and the newest current-code reread still agree that `after_reset_order` remains locally runtime-only and that `later_query_drift` remains family-runtime-only, which is still enough to block any runtime retarget
-- the newest local anchor is still mixed rather than fully closed: `default_order` is carried on-anchor, but `after_reset_order` still survives there as a runtime-only reopen
+- the newest local anchor is still not fully closed: `replay_order + after_reset_order` still survive there as runtime-only reopeners, while `default_order` stays accepted carried drift only at the family level
 - even though the family posture softened back to freeze-ready accepted carry, no seam set has yet stayed cleanly persistent across comparable siblings long enough to justify a freeze promotion from the live family or any runtime retarget
 - broader standalone `expand:` parity is therefore still open, just with a better-instrumented family/posture read than before
 

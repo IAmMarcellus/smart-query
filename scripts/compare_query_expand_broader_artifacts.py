@@ -8329,7 +8329,7 @@ def summarize_branch_selector_compatibility_target_posture_transition(
     elif previous_allow_freeze and not current_allow_freeze:
         effect_status = "freeze_ready_closed"
         effect_summary = (
-            "the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted"
+            "the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted and smart-query runtime still stays fixed on the checked family"
         )
     elif previous_allow_runtime_retarget and not current_allow_runtime_retarget:
         effect_status = "runtime_ready_closed"

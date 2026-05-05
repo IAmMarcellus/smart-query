@@ -26376,6 +26376,61 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertFalse(transition["current_allow_runtime_retarget"])
         self.assertIn("family posture is unchanged", transition["summary"])
 
+    def test_summarize_branch_selector_compatibility_target_posture_transition_reports_hardening_when_freeze_closes(self) -> None:
+        transition = MODULE.summarize_branch_selector_compatibility_target_posture_transition(
+            {
+                "status": "contract_changed",
+                "next_action": "keep runtime fixed",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+            },
+            {
+                "status": "freeze_candidate_runtime_blocked",
+                "allow_freeze": False,
+                "allow_runtime_retarget": False,
+                "next_action": "refresh the checked family",
+            },
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "carried_forward_with_accepted_bundle_count_drift",
+                },
+                "compatibility_target_freeze_gate": {
+                    "status": "ready_to_freeze",
+                    "allow_freeze": True,
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "allow_freeze": True,
+                    "allow_runtime_retarget": False,
+                },
+            },
+        )
+
+        self.assertEqual(transition["status"], "hardened")
+        self.assertEqual(
+            transition["status_transition_lines"],
+            [
+                "continuity carried_forward_with_accepted_bundle_count_drift -> contract_changed",
+                "freeze gate ready_to_freeze -> blocked_on_contract_change",
+                "freeze-vs-runtime freeze_narrower_target_runtime_blocked -> freeze_candidate_runtime_blocked",
+            ],
+        )
+        self.assertEqual(transition["effect_status"], "freeze_ready_closed")
+        self.assertIn(
+            "family posture hardened since the prior family summary",
+            transition["summary"],
+        )
+        self.assertIn(
+            "the narrower target is no longer freeze-ready",
+            transition["summary"],
+        )
+        self.assertIn(
+            "smart-query runtime still stays fixed on the checked family",
+            transition["summary"],
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_posture_transition(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -26415,6 +26470,48 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         )
         self.assertIn(
             "- prior-family posture gate summary: the narrower target reopened for freezing, but smart-query runtime still stays fixed until a mismatch survives across the checked qmd family",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_hardened_prior_family_posture_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "the narrower target is not freeze-ready and runtime stays blocked",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "contract_status": "contract_changed",
+                    "continuity_status": "contract_changed",
+                    "continuity_reason": "bundle_count_change",
+                },
+                "compatibility_target_posture_transition": {
+                    "status": "hardened",
+                    "status_transition_lines": [
+                        "continuity carried_forward_with_accepted_bundle_count_drift -> contract_changed",
+                        "freeze gate ready_to_freeze -> blocked_on_contract_change",
+                        "freeze-vs-runtime freeze_narrower_target_runtime_blocked -> freeze_candidate_runtime_blocked",
+                    ],
+                    "effect_status": "freeze_ready_closed",
+                    "effect_summary": "the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted and smart-query runtime still stays fixed on the checked family",
+                    "summary": "family posture hardened since the prior family summary: continuity carried_forward_with_accepted_bundle_count_drift -> contract_changed, freeze gate ready_to_freeze -> blocked_on_contract_change, and freeze-vs-runtime freeze_narrower_target_runtime_blocked -> freeze_candidate_runtime_blocked. the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted and smart-query runtime still stays fixed on the checked family",
+                },
+            }
+        )
+
+        self.assertIn("- prior-family posture transition: hardened", rendered)
+        self.assertIn(
+            "- prior-family posture statuses: continuity carried_forward_with_accepted_bundle_count_drift -> contract_changed, freeze gate ready_to_freeze -> blocked_on_contract_change, and freeze-vs-runtime freeze_narrower_target_runtime_blocked -> freeze_candidate_runtime_blocked",
+            rendered,
+        )
+        self.assertIn(
+            "- prior-family posture gate effect: freeze_ready_closed",
+            rendered,
+        )
+        self.assertIn(
+            "- prior-family posture gate summary: the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted and smart-query runtime still stays fixed on the checked family",
             rendered,
         )
     
