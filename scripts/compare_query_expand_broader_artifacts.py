@@ -16681,7 +16681,9 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         )
 
     runtime_only_transition_has_extra_context = bool(
-        previous_remaining_runtime_only_bucket_keys
+        previous_anchor_runtime_only_bucket_keys
+        or current_anchor_runtime_only_bucket_keys
+        or previous_remaining_runtime_only_bucket_keys
         or current_remaining_runtime_only_bucket_keys
         or previous_anchor_changed_bucket_keys
         or current_anchor_changed_bucket_keys

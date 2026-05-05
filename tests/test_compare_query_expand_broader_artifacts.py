@@ -13931,7 +13931,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["summary"],
-            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read carried_drift_only: default order, replay order, and after-reset order (shared seams still reopened: after-reset order; newly reopened seams: default order and replay order)",
+            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read carried_drift_only: default order, replay order, and after-reset order (shared seams still reopened: after-reset order; newly reopened seams: default order and replay order; runtime-only blocker partition shifted too: anchor-local runtime-only seams still shared: after-reset order; newly anchor-local runtime-only seams: default order and replay order; runtime-only blocker set shifted too: runtime-only seams still shared: after-reset order; newly runtime-only seams: default order and replay order)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_disjoint_seam_handoff(self) -> None:
@@ -14675,6 +14675,39 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             transition["summary"],
             "the latest-local runtime-only reopen stayed on the same anchor with the same seams, but its runtime-only persistence-review posture shifted between comparable family reports: after-reset order (latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_more_narrowing)",
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_keeps_anchor_only_runtime_only_partition_detail(self) -> None:
+        transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "runtime_only_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                "runtime_only_persistence_review_status": "ready_for_persistence_review",
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "anchor_bundle_label": "split-red-current",
+                    "anchor_bucket_keys": ["default_order", "after_reset_order"],
+                    "anchor_runtime_only_bucket_keys": ["default_order", "after_reset_order"],
+                    "runtime_only_persistence_review_status": "needs_more_narrowing",
+                }
+            },
+        )
+
+        self.assertEqual(
+            transition["status"],
+            "runtime_only_persists_same_anchor_changed_seams",
+        )
+        self.assertEqual(
+            transition["runtime_only_partition_transition_summary"],
+            "anchor-local runtime-only seams still shared: default order; newly anchor-local runtime-only seams: replay order; runtime-only seams no longer reopened on latest local anchor: after-reset order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local runtime-only reopen stays on anchor split-red-current, but its seam set shifted from default order and after-reset order to default order and replay order (runtime-only blocker partition shifted too: anchor-local runtime-only seams still shared: default order; newly anchor-local runtime-only seams: replay order; runtime-only seams no longer reopened on latest local anchor: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: default order; newly runtime-only seams: replay order; runtime-only seams no longer open: after-reset order; latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_more_narrowing)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_treats_persistence_review_shift_as_internal_change(self) -> None:
