@@ -21,22 +21,19 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-05 18:34 UTC**.
-- Latest builder/testing follow-through: **2026-05-05 18:34 UTC**.
+- Latest builder/testing follow-through: **2026-05-05 19:21 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260505T1834Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260505T1805Z.json`.
-- Active current-code reread: **2026-05-05 18:34 UTC** live same-mode pair/family refresh against the authoritative 18:05 family summary.
+- Active current-code reread: **2026-05-05 19:21 UTC** rendered reread against the authoritative 18:34 family summary.
 - Active local anchor inside the checked family: `1778006068808816705-3847173`.
-- The active checked family after the fresh 18:34 live sibling/family refresh stays runtime-conservative: `/tmp/sq-family-20260505T1834Z.json` keeps `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, with accepted bundle-count-only carry on `default_order (190 -> 192)`, `replay_order (135 -> 136)`, and `query_two (144 -> 145)` while `after_reset_order (177 -> 179)` remains the only pending persistence seam and `later_query_drift` remains the lone family-only runtime blocker.
-- The active current split is now:
-  - accepted-policy metadata drift already inside the narrowed target: `default_order`, `replay_order`, `query_two`
-  - pending persistence metadata drift inside the narrowed target: `after_reset_order`
-  - family-only runtime blockers across the checked family: `later_query_drift`
-  - latest-local carried seams: `replay_order`
-  - family-only carried remainder beyond the anchor: `default_order`, `after_reset_order`, `query_two`
-  - latest-local runtime-only seams: none
-  - family-only runtime-only remainder beyond the anchor: `later_query_drift`
-- Current compare-layer capability still correctly separates accepted carry, pending persistence carry, family-only carried remainder, and family-only runtime blockers on this softer split, and the live 18:34 transition/reporting output now makes the cleared local runtime-only reopen explicit instead of leaving it implicit behind the 18:05 anchor.
-- Fresh policy consequence from the 18:34 live family refresh: the exact ignored-live broader guard is green again, the active local anchor now reads `carried_drift_only` with only `replay_order` anchor-local, but the broader `expand:` family still does not justify any runtime retarget while `after_reset_order` still needs one more persistence check and family-only `later_query_drift` survives across the checked family.
+- The authoritative live family snapshot still comes from `/tmp/sq-family-20260505T1834Z.json`, but the freshest current-code reread is sharper and more runtime-conservative: it now back on current code carries the narrowed target forward exactly (`compatibility_target_contract_continuity.status=carried_forward_exactly`, `compatibility_target_freeze_gate.status=ready_to_freeze`, `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`) while reclassifying the same local anchor from `carried_drift_only` back to `runtime_only_only`.
+- The active current-code split is now:
+  - narrowed-target carried drift: none on the checked family contract key
+  - latest-local runtime-only seams: `replay_order`
+  - family-only runtime-only remainder beyond the anchor: `default_order`, `after_reset_order`, `query_two`, `later_query_drift`
+  - runtime-only persistence-review scope on the latest-local transition: `anchor_and_family`
+- Current compare-layer capability now records and renders runtime-only persistence-review scope/label explicitly, so transition summaries no longer understate mixed latest-local + family-only runtime-only review as if it were latest-local-only.
+- Fresh policy consequence from the 19:21 current-code reread: the narrower target looks freezeable again on exact carry-forward, but runtime retarget is still blocked because the local `replay_order` reopen returned and the family-only runtime blockers widened back to `default_order + after_reset_order + query_two + later_query_drift`.
 - No broad runtime retarget is justified yet.
 
 ## Verified gates

@@ -14690,6 +14690,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             transition["runtime_only_persistence_review_transition_summary"],
             "latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
         )
+        self.assertEqual(
+            transition["current_runtime_only_persistence_review_scope"],
+            "anchor_only",
+        )
         self.assertIn(
             "latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
             transition["summary"],
@@ -14761,6 +14765,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "status": "carried_drift_only",
                 "anchor_bundle_label": "split-red-current",
                 "anchor_bucket_keys": ["after_reset_order"],
+                "anchor_changed_bucket_keys": ["after_reset_order"],
                 "remaining_runtime_only_bucket_keys": ["later_query_drift"],
                 "runtime_only_persistence_review_status": "ready_for_persistence_review",
             },
@@ -14769,6 +14774,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "status": "carried_drift_only",
                     "anchor_bundle_label": "split-red-current",
                     "anchor_bucket_keys": ["after_reset_order"],
+                    "anchor_changed_bucket_keys": ["after_reset_order"],
                     "remaining_runtime_only_bucket_keys": ["later_query_drift"],
                     "runtime_only_persistence_review_status": "needs_candidate_coverage",
                 }
@@ -14784,8 +14790,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "persistence_review_became_ready",
         )
         self.assertEqual(
+            transition["current_runtime_only_persistence_review_scope"],
+            "family_only",
+        )
+        self.assertEqual(
             transition["summary"],
-            "the latest-local-anchor freeze-vs-runtime relation still reads as carried_drift_only, but its runtime-only persistence-review posture shifted between comparable family reports (latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage)",
+            "the latest-local-anchor freeze-vs-runtime relation still reads as carried_drift_only, but its runtime-only persistence-review posture shifted between comparable family reports (family-only runtime-only blocker persistence review is now ready after the previous comparable family report still read needs_candidate_coverage)",
+        )
+        self.assertEqual(
+            transition["previous_runtime_only_persistence_review_scope"],
+            "family_only",
+        )
+        self.assertEqual(
+            transition["previous_runtime_only_persistence_review_label"],
+            "family-only runtime-only blocker persistence review",
+        )
+        self.assertEqual(
+            transition["current_runtime_only_persistence_review_label"],
+            "family-only runtime-only blocker persistence review",
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
@@ -19586,6 +19608,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor runtime-only persistence review transition summary: latest-local runtime-only persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_family_only_runtime_only_persistence_review_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "previous_runtime_only_persistence_review_status": "needs_candidate_coverage",
+                    "current_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "previous_runtime_only_persistence_review_label": "family-only runtime-only blocker persistence review",
+                    "current_runtime_only_persistence_review_label": "family-only runtime-only blocker persistence review",
+                    "runtime_only_persistence_review_transition_status": "persistence_review_became_ready",
+                    "runtime_only_persistence_review_transition_summary": "family-only runtime-only blocker persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review transition summary: family-only runtime-only blocker persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
             rendered,
         )
 
