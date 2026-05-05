@@ -8133,6 +8133,224 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     }
 
 
+def summarize_branch_selector_compatibility_target_posture_transition(
+    compatibility_target_contract_continuity: dict[str, Any] | None,
+    compatibility_target_freeze_gate: dict[str, Any] | None,
+    freeze_vs_runtime_decision: dict[str, Any] | None,
+    previous_summary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    compatibility_target_contract_continuity = compatibility_target_contract_continuity or {}
+    compatibility_target_freeze_gate = compatibility_target_freeze_gate or {}
+    freeze_vs_runtime_decision = freeze_vs_runtime_decision or {}
+    previous_summary = previous_summary or {}
+
+    previous_continuity = previous_summary.get("compatibility_target_contract_continuity")
+    if not isinstance(previous_continuity, dict):
+        previous_continuity = {}
+    previous_freeze_gate = previous_summary.get("compatibility_target_freeze_gate")
+    if not isinstance(previous_freeze_gate, dict):
+        previous_freeze_gate = {}
+    previous_freeze_vs_runtime = previous_summary.get("freeze_vs_runtime_decision")
+    if not isinstance(previous_freeze_vs_runtime, dict):
+        previous_freeze_vs_runtime = {}
+
+    previous_continuity_status = str(previous_continuity.get("status") or "<none>")
+    current_continuity_status = str(
+        compatibility_target_contract_continuity.get("status") or "<none>"
+    )
+    previous_freeze_gate_status = str(previous_freeze_gate.get("status") or "<none>")
+    current_freeze_gate_status = str(
+        compatibility_target_freeze_gate.get("status") or "<none>"
+    )
+    previous_freeze_vs_runtime_status = str(
+        previous_freeze_vs_runtime.get("status") or "<none>"
+    )
+    current_freeze_vs_runtime_status = str(
+        freeze_vs_runtime_decision.get("status") or "<none>"
+    )
+
+    previous_allow_freeze = bool(previous_freeze_gate.get("allow_freeze")) or bool(
+        previous_freeze_vs_runtime.get("allow_freeze")
+    )
+    current_allow_freeze = bool(compatibility_target_freeze_gate.get("allow_freeze")) or bool(
+        freeze_vs_runtime_decision.get("allow_freeze")
+    )
+    previous_allow_runtime_retarget = bool(
+        previous_freeze_vs_runtime.get("allow_runtime_retarget")
+    )
+    current_allow_runtime_retarget = bool(
+        freeze_vs_runtime_decision.get("allow_runtime_retarget")
+    )
+
+    if not previous_continuity and not previous_freeze_gate and not previous_freeze_vs_runtime:
+        return {
+            "status": "no_prior_summary",
+            "summary": (
+                "no prior family summary supplied the continuity/freeze/runtime posture trio, so posture transition review is not available yet"
+            ),
+            "next_action": freeze_vs_runtime_decision.get("next_action")
+            or compatibility_target_freeze_gate.get("next_action")
+            or compatibility_target_contract_continuity.get("next_action")
+            or "pass the prior family summary JSON on the next comparable refresh",
+            "previous_continuity_status": previous_continuity_status,
+            "current_continuity_status": current_continuity_status,
+            "previous_freeze_gate_status": previous_freeze_gate_status,
+            "current_freeze_gate_status": current_freeze_gate_status,
+            "previous_freeze_vs_runtime_status": previous_freeze_vs_runtime_status,
+            "current_freeze_vs_runtime_status": current_freeze_vs_runtime_status,
+            "previous_allow_freeze": previous_allow_freeze,
+            "current_allow_freeze": current_allow_freeze,
+            "previous_allow_runtime_retarget": previous_allow_runtime_retarget,
+            "current_allow_runtime_retarget": current_allow_runtime_retarget,
+            "status_transition_lines": [],
+            "changed_component_count": 0,
+            "improved_component_count": 0,
+            "worsened_component_count": 0,
+            "effect_status": "not_available",
+            "effect_summary": "",
+        }
+
+    continuity_rank = {
+        "<none>": 0,
+        "no_prior_contract": 0,
+        "contract_changed": 1,
+        "carried_forward_with_accepted_bundle_count_drift": 2,
+        "carried_forward_exactly": 3,
+    }
+    freeze_gate_rank = {
+        "<none>": 0,
+        "blocked_on_bucket_resolution": 0,
+        "blocked_on_continuity": 1,
+        "blocked_on_contract_change": 2,
+        "ready_to_freeze": 3,
+        "not_needed": 3,
+    }
+    freeze_vs_runtime_rank = {
+        "<none>": 0,
+        "runtime_blocked_waiting_on_narrowing": 0,
+        "partial_target_runtime_blocked": 1,
+        "freeze_candidate_runtime_blocked": 2,
+        "freeze_narrower_target_runtime_blocked": 3,
+        "runtime_retarget_ready": 4,
+    }
+
+    def compare_rank(previous_status: str, current_status: str, rank_map: dict[str, int]) -> int:
+        previous_rank = rank_map.get(previous_status, 0)
+        current_rank = rank_map.get(current_status, 0)
+        if current_rank > previous_rank:
+            return 1
+        if current_rank < previous_rank:
+            return -1
+        return 0
+
+    component_deltas = [
+        compare_rank(previous_continuity_status, current_continuity_status, continuity_rank),
+        compare_rank(previous_freeze_gate_status, current_freeze_gate_status, freeze_gate_rank),
+        compare_rank(
+            previous_freeze_vs_runtime_status,
+            current_freeze_vs_runtime_status,
+            freeze_vs_runtime_rank,
+        ),
+    ]
+    improved_component_count = sum(1 for delta in component_deltas if delta > 0)
+    worsened_component_count = sum(1 for delta in component_deltas if delta < 0)
+    changed_component_count = sum(
+        1
+        for previous_status, current_status in (
+            (previous_continuity_status, current_continuity_status),
+            (previous_freeze_gate_status, current_freeze_gate_status),
+            (previous_freeze_vs_runtime_status, current_freeze_vs_runtime_status),
+        )
+        if previous_status != current_status
+    )
+
+    if improved_component_count and not worsened_component_count:
+        status = "softened"
+    elif worsened_component_count and not improved_component_count:
+        status = "hardened"
+    elif changed_component_count:
+        status = "mixed"
+    else:
+        status = "unchanged"
+
+    status_transition_lines = []
+    for label, previous_status, current_status in (
+        ("continuity", previous_continuity_status, current_continuity_status),
+        ("freeze gate", previous_freeze_gate_status, current_freeze_gate_status),
+        (
+            "freeze-vs-runtime",
+            previous_freeze_vs_runtime_status,
+            current_freeze_vs_runtime_status,
+        ),
+    ):
+        if previous_status == current_status:
+            status_transition_lines.append(f"{label} stayed {current_status}")
+        else:
+            status_transition_lines.append(f"{label} {previous_status} -> {current_status}")
+
+    if current_allow_runtime_retarget and not previous_allow_runtime_retarget:
+        effect_status = "runtime_ready_opened"
+        effect_summary = (
+            "the checked family is now ready for direct persistent-mismatch runtime review"
+        )
+    elif current_allow_freeze and not previous_allow_freeze:
+        effect_status = "freeze_ready_opened_runtime_still_blocked"
+        effect_summary = (
+            "the narrower target reopened for freezing, but smart-query runtime still stays fixed until a mismatch survives across the checked qmd family"
+        )
+    elif previous_allow_freeze and not current_allow_freeze:
+        effect_status = "freeze_ready_closed"
+        effect_summary = (
+            "the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted"
+        )
+    elif previous_allow_runtime_retarget and not current_allow_runtime_retarget:
+        effect_status = "runtime_ready_closed"
+        effect_summary = (
+            "direct runtime review is no longer justified because the checked family reopened sibling/family instability"
+        )
+    else:
+        effect_status = "no_gate_change"
+        effect_summary = ""
+
+    if status == "softened":
+        lead = "family posture softened since the prior family summary"
+    elif status == "hardened":
+        lead = "family posture hardened since the prior family summary"
+    elif status == "mixed":
+        lead = "family posture shifted in mixed directions since the prior family summary"
+    else:
+        lead = "family posture is unchanged since the prior family summary"
+
+    summary = f"{lead}: {render_surface_list(status_transition_lines)}"
+    if effect_summary:
+        summary = f"{summary}. {effect_summary}"
+
+    return {
+        "status": status,
+        "summary": summary,
+        "next_action": freeze_vs_runtime_decision.get("next_action")
+        or compatibility_target_freeze_gate.get("next_action")
+        or compatibility_target_contract_continuity.get("next_action")
+        or "refresh the next comparable family summary and re-evaluate the carried posture",
+        "previous_continuity_status": previous_continuity_status,
+        "current_continuity_status": current_continuity_status,
+        "previous_freeze_gate_status": previous_freeze_gate_status,
+        "current_freeze_gate_status": current_freeze_gate_status,
+        "previous_freeze_vs_runtime_status": previous_freeze_vs_runtime_status,
+        "current_freeze_vs_runtime_status": current_freeze_vs_runtime_status,
+        "previous_allow_freeze": previous_allow_freeze,
+        "current_allow_freeze": current_allow_freeze,
+        "previous_allow_runtime_retarget": previous_allow_runtime_retarget,
+        "current_allow_runtime_retarget": current_allow_runtime_retarget,
+        "status_transition_lines": status_transition_lines,
+        "changed_component_count": changed_component_count,
+        "improved_component_count": improved_component_count,
+        "worsened_component_count": worsened_component_count,
+        "effect_status": effect_status,
+        "effect_summary": effect_summary,
+    }
+
+
 def summarize_split_sequence_against_maintained_runs(
     split_value: list[str],
     maintained_runs: list[dict[str, Any]],
@@ -21549,6 +21767,14 @@ def summarize_split_bundle_branch_selector_reports(
         compatibility_target_narrowing,
         compatibility_target_freeze_gate,
     )
+    compatibility_target_posture_transition = (
+        summarize_branch_selector_compatibility_target_posture_transition(
+            compatibility_target_contract_continuity,
+            compatibility_target_freeze_gate,
+            freeze_vs_runtime_decision,
+            previous_summary,
+        )
+    )
     latest_local_smart_query_red_anchor = summarize_latest_local_smart_query_red_anchor(
         reports
     )
@@ -21602,6 +21828,7 @@ def summarize_split_bundle_branch_selector_reports(
         "compatibility_target_contract_continuity": compatibility_target_contract_continuity,
         "compatibility_target_freeze_gate": compatibility_target_freeze_gate,
         "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
+        "compatibility_target_posture_transition": compatibility_target_posture_transition,
         "latest_local_smart_query_red_anchor": latest_local_smart_query_red_anchor,
         "latest_local_anchor_freeze_vs_runtime_relation": latest_local_anchor_freeze_vs_runtime_relation,
         "latest_local_anchor_freeze_vs_runtime_transition": latest_local_anchor_freeze_vs_runtime_transition,
@@ -24238,6 +24465,47 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         continuity_reason = str(freeze_vs_runtime_decision.get("continuity_reason") or "<none>")
         if continuity_reason != "<none>":
             lines.append(f"- continuity reason: {continuity_reason}")
+        compatibility_target_posture_transition = (
+            summary.get("compatibility_target_posture_transition") or {}
+        )
+        posture_transition_status = str(
+            compatibility_target_posture_transition.get("status") or ""
+        ).strip()
+        if posture_transition_status:
+            lines.append(
+                f"- prior-family posture transition: {posture_transition_status}"
+            )
+        posture_transition_lines = [
+            str(line)
+            for line in (
+                compatibility_target_posture_transition.get("status_transition_lines") or []
+            )
+            if str(line).strip()
+        ]
+        if posture_transition_lines:
+            lines.append(
+                "- prior-family posture statuses: "
+                f"{render_surface_list(posture_transition_lines)}"
+            )
+        posture_effect_status = str(
+            compatibility_target_posture_transition.get("effect_status") or ""
+        ).strip()
+        if posture_effect_status and posture_effect_status != "no_gate_change":
+            lines.append(f"- prior-family posture gate effect: {posture_effect_status}")
+        posture_effect_summary = str(
+            compatibility_target_posture_transition.get("effect_summary") or ""
+        ).strip()
+        if posture_effect_summary:
+            lines.append(
+                f"- prior-family posture gate summary: {posture_effect_summary}"
+            )
+        posture_transition_summary = str(
+            compatibility_target_posture_transition.get("summary") or ""
+        ).strip()
+        if posture_transition_summary:
+            lines.append(
+                f"- prior-family posture summary: {posture_transition_summary}"
+            )
         post_continuity_checkpoint_status = str(
             freeze_vs_runtime_decision.get("post_continuity_checkpoint_status") or "not_applicable"
         )

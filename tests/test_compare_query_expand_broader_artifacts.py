@@ -26286,5 +26286,103 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
 
+class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
+    def test_summarize_branch_selector_compatibility_target_posture_transition_reports_softening_to_freeze_ready(self) -> None:
+        transition = MODULE.summarize_branch_selector_compatibility_target_posture_transition(
+            {
+                "status": "carried_forward_with_accepted_bundle_count_drift",
+                "next_action": "keep runtime fixed",
+            },
+            {
+                "status": "ready_to_freeze",
+                "allow_freeze": True,
+            },
+            {
+                "status": "freeze_narrower_target_runtime_blocked",
+                "allow_freeze": True,
+                "allow_runtime_retarget": False,
+                "next_action": "freeze only if OpenMem needs it",
+            },
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                },
+                "compatibility_target_freeze_gate": {
+                    "status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "allow_freeze": False,
+                    "allow_runtime_retarget": False,
+                },
+            },
+        )
+
+        self.assertEqual(transition["status"], "softened")
+        self.assertEqual(
+            transition["status_transition_lines"],
+            [
+                "continuity contract_changed -> carried_forward_with_accepted_bundle_count_drift",
+                "freeze gate blocked_on_contract_change -> ready_to_freeze",
+                "freeze-vs-runtime freeze_candidate_runtime_blocked -> freeze_narrower_target_runtime_blocked",
+            ],
+        )
+        self.assertEqual(
+            transition["effect_status"],
+            "freeze_ready_opened_runtime_still_blocked",
+        )
+        self.assertIn(
+            "family posture softened since the prior family summary",
+            transition["summary"],
+        )
+        self.assertIn(
+            "the narrower target reopened for freezing, but smart-query runtime still stays fixed",
+            transition["summary"],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_prior_family_posture_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "summary": "freeze-ready narrowed target exists, but runtime stays blocked",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                    "continuity_reason": "accepted_bundle_count_contract_decision",
+                },
+                "compatibility_target_posture_transition": {
+                    "status": "softened",
+                    "status_transition_lines": [
+                        "continuity contract_changed -> carried_forward_with_accepted_bundle_count_drift",
+                        "freeze gate blocked_on_contract_change -> ready_to_freeze",
+                        "freeze-vs-runtime freeze_candidate_runtime_blocked -> freeze_narrower_target_runtime_blocked",
+                    ],
+                    "effect_status": "freeze_ready_opened_runtime_still_blocked",
+                    "effect_summary": "the narrower target reopened for freezing, but smart-query runtime still stays fixed until a mismatch survives across the checked qmd family",
+                    "summary": "family posture softened since the prior family summary: continuity contract_changed -> carried_forward_with_accepted_bundle_count_drift, freeze gate blocked_on_contract_change -> ready_to_freeze, and freeze-vs-runtime freeze_candidate_runtime_blocked -> freeze_narrower_target_runtime_blocked. the narrower target reopened for freezing, but smart-query runtime still stays fixed until a mismatch survives across the checked qmd family",
+                },
+            }
+        )
+
+        self.assertIn("- prior-family posture transition: softened", rendered)
+        self.assertIn(
+            "- prior-family posture statuses: continuity contract_changed -> carried_forward_with_accepted_bundle_count_drift, freeze gate blocked_on_contract_change -> ready_to_freeze, and freeze-vs-runtime freeze_candidate_runtime_blocked -> freeze_narrower_target_runtime_blocked",
+            rendered,
+        )
+        self.assertIn(
+            "- prior-family posture gate effect: freeze_ready_opened_runtime_still_blocked",
+            rendered,
+        )
+        self.assertIn(
+            "- prior-family posture gate summary: the narrower target reopened for freezing, but smart-query runtime still stays fixed until a mismatch survives across the checked qmd family",
+            rendered,
+        )
+    
+
 if __name__ == "__main__":
     unittest.main()
