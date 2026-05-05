@@ -16436,7 +16436,61 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         previous_runtime_only_persistence_review_status
         == current_runtime_only_persistence_review_status
     ):
-        if current_runtime_only_persistence_review_status == "ready_for_persistence_review":
+        runtime_only_persistence_review_scope_changed = (
+            previous_runtime_only_persistence_review_scope
+            != current_runtime_only_persistence_review_scope
+        )
+        if (
+            current_runtime_only_persistence_review_status == "ready_for_persistence_review"
+            and runtime_only_persistence_review_scope_changed
+        ):
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_scope_changed_still_ready"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "runtime-only persistence-review scope changed while staying ready across comparable family reports: "
+                f"{previous_runtime_only_persistence_review_label} -> "
+                f"{current_runtime_only_persistence_review_label}"
+            )
+        elif (
+            current_runtime_only_persistence_review_status
+            == "needs_candidate_coverage"
+            and runtime_only_persistence_review_scope_changed
+        ):
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_scope_changed_still_needs_candidate_coverage"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "runtime-only persistence-review scope changed while candidate coverage is still missing across comparable family reports: "
+                f"{previous_runtime_only_persistence_review_label} -> "
+                f"{current_runtime_only_persistence_review_label}"
+            )
+        elif (
+            current_runtime_only_persistence_review_status == "needs_more_narrowing"
+            and runtime_only_persistence_review_scope_changed
+        ):
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_scope_changed_still_needs_more_narrowing"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "runtime-only persistence-review scope changed while more narrowing is still required across comparable family reports: "
+                f"{previous_runtime_only_persistence_review_label} -> "
+                f"{current_runtime_only_persistence_review_label}"
+            )
+        elif (
+            current_runtime_only_persistence_review_status
+            and runtime_only_persistence_review_scope_changed
+        ):
+            runtime_only_persistence_review_transition_status = (
+                "persistence_review_scope_changed_status_unchanged"
+            )
+            runtime_only_persistence_review_transition_summary = (
+                "runtime-only persistence-review scope changed across comparable family reports while keeping the same status: "
+                f"{previous_runtime_only_persistence_review_label} -> "
+                f"{current_runtime_only_persistence_review_label} "
+                f"({current_runtime_only_persistence_review_status})"
+            )
+        elif current_runtime_only_persistence_review_status == "ready_for_persistence_review":
             runtime_only_persistence_review_transition_status = (
                 "persistence_review_still_ready"
             )
@@ -16767,6 +16821,10 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     if runtime_only_persistence_review_transition_status in {
         "persistence_review_became_ready",
         "persistence_review_no_longer_ready",
+        "persistence_review_scope_changed_still_ready",
+        "persistence_review_scope_changed_still_needs_candidate_coverage",
+        "persistence_review_scope_changed_still_needs_more_narrowing",
+        "persistence_review_scope_changed_status_unchanged",
         "persistence_review_status_changed",
         "persistence_review_status_current_only",
         "persistence_review_status_previous_only",
@@ -25542,6 +25600,27 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- latest local anchor runtime-only persistence review statuses: "
                 f"previous={latest_local_anchor_transition_previous_runtime_only_persistence_review_status or '<none>'}, "
                 f"current={latest_local_anchor_transition_current_runtime_only_persistence_review_status or '<none>'}"
+            )
+        latest_local_anchor_transition_previous_runtime_only_persistence_review_scope = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "previous_runtime_only_persistence_review_scope"
+            )
+            or ""
+        ).strip()
+        latest_local_anchor_transition_current_runtime_only_persistence_review_scope = str(
+            latest_local_anchor_freeze_vs_runtime_transition.get(
+                "current_runtime_only_persistence_review_scope"
+            )
+            or ""
+        ).strip()
+        if (
+            latest_local_anchor_transition_previous_runtime_only_persistence_review_scope
+            or latest_local_anchor_transition_current_runtime_only_persistence_review_scope
+        ):
+            lines.append(
+                "- latest local anchor runtime-only persistence review scopes: "
+                f"previous={latest_local_anchor_transition_previous_runtime_only_persistence_review_scope or '<none>'}, "
+                f"current={latest_local_anchor_transition_current_runtime_only_persistence_review_scope or '<none>'}"
             )
         latest_local_anchor_transition_runtime_only_persistence_review_transition_status = str(
             latest_local_anchor_freeze_vs_runtime_transition.get(
