@@ -13760,7 +13760,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on default order, replay order, and after-reset order",
+            "judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
@@ -19280,7 +19280,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "latest_local_anchor_freeze_vs_runtime_relation": {
                     "runtime_only_persistence_review_status": "ready_for_persistence_review",
                     "runtime_only_persistence_review_summary": "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage",
-                    "runtime_only_persistence_review_next_action": "judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on default order, replay order, and after-reset order",
+                    "runtime_only_persistence_review_next_action": "judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
                 },
             }
         )
@@ -19294,7 +19294,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor runtime-only persistence review next action: judge whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on default order, replay order, and after-reset order",
+            "- latest local anchor runtime-only persistence review next action: judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
             rendered,
         )
 
