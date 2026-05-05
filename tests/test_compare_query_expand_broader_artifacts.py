@@ -17114,12 +17114,107 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(continuity["changed_bucket_keys"], ["default_order", "replay_order"])
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
         self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["pending_persistence_refresh_bucket_keys"],
+            [],
+        )
+        self.assertEqual(
             continuity["summary"],
             "the narrowed compatibility-target contract kept the same representative state labels, and default order and replay order bundle count metadata is now accepted inside the carried target",
         )
         self.assertEqual(
             continuity["next_action"],
             "treat the carried target as freezeable under the accepted default order and replay order bundle-count contract decision (default_order=default order (bundle count: 148 -> 149) and replay_order=replay order (bundle count: 103 -> 104)), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_splits_accepted_default_and_replay_from_after_reset_persistence_refresh(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | after_reset_order=epsilon.md, beta.md, zeta.md",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 99,
+                    },
+                    {
+                        "bucket_key": "replay_order",
+                        "bucket_label": "replay order",
+                        "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 76,
+                    },
+                    {
+                        "bucket_key": "after_reset_order",
+                        "bucket_label": "after-reset order",
+                        "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 93,
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=epsilon.md, beta.md, zeta.md | replay_order=beta.md, epsilon.md, zeta.md | after_reset_order=epsilon.md, beta.md, zeta.md",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 98,
+                        },
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 75,
+                        },
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "state_label": "epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 92,
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            continuity["changed_bucket_keys"],
+            ["default_order", "replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 92 -> 93)",
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["pending_persistence_refresh_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            continuity["summary"],
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, and after-reset order bundle count metadata; default order and replay order already match the accepted carry policy and after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary",
+        )
+        self.assertEqual(
+            continuity["next_action"],
+            "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 92 -> 93)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_tracks_multi_bucket_metadata_only_transition_summaries(self) -> None:
