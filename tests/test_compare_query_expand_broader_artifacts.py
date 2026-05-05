@@ -13715,7 +13715,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on query-#2",
+            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_family_only_runtime_only_persistence_review_ready(self) -> None:
@@ -13761,6 +13761,65 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
             "judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
+        )
+
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_exact_accepted_carried_drift_in_persistence_review_next_action(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["replay_order", "after_reset_order"],
+            },
+            {
+                "changed_bucket_keys": ["default_order"],
+                "runtime_only_blocking_bucket_keys": [
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_keys": [
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "replay_order=replay order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (qmd replay order already has one dominant representative state)",
+                    "after_reset_order=after-reset order -> zeta.md, epsilon.md, beta.md [dominant; 3 bundles] (cache-reset order already has one dominant representative state)",
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+                "runtime_only_blocking_ready_bucket_next_actions": [
+                    "replay_order=replay order: carry qmd replay order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                    "after_reset_order=after-reset order: carry cache-reset order forward on its dominant representative state zeta.md, epsilon.md, beta.md",
+                    "query_two=query-#2: carry query-#2 forward on its dominant aligned importance branch",
+                    "later_query_drift=later-query drift: carry later-query drift forward within query-#2 branch aligned importance branch on dominant state query-count: 4 | request-tail: expand: importance",
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "replay_order=replay order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (qmd replay order already has one dominant representative state)",
+                    "after_reset_order=after-reset order -> zeta.md, epsilon.md, beta.md [dominant; 3 bundles] (cache-reset order already has one dominant representative state)",
+                    "query_two=query-#2 -> aligned importance branch [dominant; 3 bundles] (query-#2 now has one stable dominant branch)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 187 -> 188)"
+                ],
+                "bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 187 -> 188)"
+                ],
+                "focus_bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 187 -> 188)"
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
@@ -19381,7 +19440,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "latest_local_anchor_freeze_vs_runtime_relation": {
                     "runtime_only_persistence_review_status": "ready_for_persistence_review",
                     "runtime_only_persistence_review_summary": "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage",
-                    "runtime_only_persistence_review_next_action": "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on query-#2",
+                    "runtime_only_persistence_review_next_action": "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
                 },
             }
         )
@@ -19395,7 +19454,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor runtime-only persistence review next action: judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while carried drift stays fixed on query-#2",
+            "- latest local anchor runtime-only persistence review next action: judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
             rendered,
         )
 

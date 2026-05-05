@@ -6316,10 +6316,14 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_next_acti
         )
     )
     carried_drift_clause = ""
-    if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
-        accepted_labels = render_surface_list(
-            explicit_bundle_count_contract_decision.get("accepted_bucket_labels") or []
+    accepted_labels = render_surface_list(
+        explicit_bundle_count_contract_decision.get("accepted_bucket_labels") or []
+    )
+    if explicit_bundle_count_contract_decision.get("accepted_by_policy") and accepted_labels:
+        carried_drift_clause = (
+            f"while accepted carried drift stays fixed on {accepted_labels}"
         )
+    elif explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
         if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
             pending_labels = render_surface_list(
                 explicit_bundle_count_contract_decision.get(
