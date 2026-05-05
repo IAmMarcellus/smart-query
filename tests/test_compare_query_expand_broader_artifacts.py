@@ -26341,6 +26341,41 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             transition["summary"],
         )
 
+    def test_summarize_branch_selector_compatibility_target_posture_transition_backfills_legacy_gate_effect_flags_from_statuses(self) -> None:
+        transition = MODULE.summarize_branch_selector_compatibility_target_posture_transition(
+            {
+                "status": "carried_forward_with_accepted_bundle_count_drift",
+            },
+            {
+                "status": "ready_to_freeze",
+                "allow_freeze": True,
+            },
+            {
+                "status": "freeze_narrower_target_runtime_blocked",
+                "allow_freeze": True,
+                "allow_runtime_retarget": False,
+            },
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "carried_forward_with_accepted_bundle_count_drift",
+                },
+                "compatibility_target_freeze_gate": {
+                    "status": "ready_to_freeze",
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                },
+            },
+        )
+
+        self.assertEqual(transition["status"], "unchanged")
+        self.assertEqual(transition["effect_status"], "no_gate_change")
+        self.assertTrue(transition["previous_allow_freeze"])
+        self.assertTrue(transition["current_allow_freeze"])
+        self.assertFalse(transition["previous_allow_runtime_retarget"])
+        self.assertFalse(transition["current_allow_runtime_retarget"])
+        self.assertIn("family posture is unchanged", transition["summary"])
+
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_posture_transition(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

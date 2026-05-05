@@ -8133,6 +8133,27 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     }
 
 
+def compatibility_target_posture_transition_allows_freeze(
+    freeze_gate: dict[str, Any],
+    freeze_vs_runtime: dict[str, Any],
+) -> bool:
+    if bool(freeze_gate.get("allow_freeze")) or bool(freeze_vs_runtime.get("allow_freeze")):
+        return True
+    return str(freeze_gate.get("status") or "<none>") == "ready_to_freeze" or str(
+        freeze_vs_runtime.get("status") or "<none>"
+    ) == "freeze_narrower_target_runtime_blocked"
+
+
+
+def compatibility_target_posture_transition_allows_runtime_retarget(
+    freeze_vs_runtime: dict[str, Any],
+) -> bool:
+    if bool(freeze_vs_runtime.get("allow_runtime_retarget")):
+        return True
+    return str(freeze_vs_runtime.get("status") or "<none>") == "runtime_retarget_ready"
+
+
+
 def summarize_branch_selector_compatibility_target_posture_transition(
     compatibility_target_contract_continuity: dict[str, Any] | None,
     compatibility_target_freeze_gate: dict[str, Any] | None,
@@ -8169,17 +8190,23 @@ def summarize_branch_selector_compatibility_target_posture_transition(
         freeze_vs_runtime_decision.get("status") or "<none>"
     )
 
-    previous_allow_freeze = bool(previous_freeze_gate.get("allow_freeze")) or bool(
-        previous_freeze_vs_runtime.get("allow_freeze")
+    previous_allow_freeze = compatibility_target_posture_transition_allows_freeze(
+        previous_freeze_gate,
+        previous_freeze_vs_runtime,
     )
-    current_allow_freeze = bool(compatibility_target_freeze_gate.get("allow_freeze")) or bool(
-        freeze_vs_runtime_decision.get("allow_freeze")
+    current_allow_freeze = compatibility_target_posture_transition_allows_freeze(
+        compatibility_target_freeze_gate,
+        freeze_vs_runtime_decision,
     )
-    previous_allow_runtime_retarget = bool(
-        previous_freeze_vs_runtime.get("allow_runtime_retarget")
+    previous_allow_runtime_retarget = (
+        compatibility_target_posture_transition_allows_runtime_retarget(
+            previous_freeze_vs_runtime
+        )
     )
-    current_allow_runtime_retarget = bool(
-        freeze_vs_runtime_decision.get("allow_runtime_retarget")
+    current_allow_runtime_retarget = (
+        compatibility_target_posture_transition_allows_runtime_retarget(
+            freeze_vs_runtime_decision
+        )
     )
 
     if not previous_continuity and not previous_freeze_gate and not previous_freeze_vs_runtime:
