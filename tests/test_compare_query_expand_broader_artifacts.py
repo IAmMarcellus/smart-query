@@ -14603,6 +14603,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "newly anchor-local carried-drift seams: query-#2; carried-drift seams no longer carried on latest local anchor: after-reset order; newly family-only carried-drift remainder seams: after-reset order; carried-drift seams no longer left to family-only remainder: query-#2",
         )
         self.assertEqual(
+            transition["runtime_only_partition_transition_summary"],
+            "same anchor-local runtime-only seams stayed reopened: default order; same family-only runtime-only remainder stayed open: later-query drift",
+        )
+        self.assertEqual(
             transition["summary"],
             "the latest-local-anchor freeze-vs-runtime relation still reads as mixed_carried_drift_and_runtime_only, but its anchor/family partition shifted between comparable family reports (shared seams still reopened: default order; newly reopened seams: query-#2; seams no longer reopened: after-reset order; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift seams no longer carried on latest local anchor: after-reset order; newly family-only carried-drift remainder seams: after-reset order; carried-drift seams no longer left to family-only remainder: query-#2)",
         )
