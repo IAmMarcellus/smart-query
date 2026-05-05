@@ -13715,7 +13715,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on query-#2",
+            "judge whether this latest-local runtime-only reopen persists, whether the family-only runtime-only blockers stay off the latest local anchor, and whether carried drift stays fixed on query-#2",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_family_only_runtime_only_persistence_review_ready(self) -> None:
@@ -19152,6 +19152,30 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- latest local anchor runtime-only partition transition summary: anchor-local runtime-only seams still shared: default order; newly anchor-local runtime-only seams: replay order; same family-only runtime-only remainder stayed open: query-#2 and later-query drift",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_combined_runtime_only_persistence_review_next_action(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "runtime_only_persistence_review_summary": "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage",
+                    "runtime_only_persistence_review_next_action": "judge whether this latest-local runtime-only reopen persists, whether the family-only runtime-only blockers stay off the latest local anchor, and whether carried drift stays fixed on query-#2",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review status: ready_for_persistence_review",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review summary: every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review next action: judge whether this latest-local runtime-only reopen persists, whether the family-only runtime-only blockers stay off the latest local anchor, and whether carried drift stays fixed on query-#2",
             rendered,
         )
 

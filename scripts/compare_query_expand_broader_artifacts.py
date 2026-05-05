@@ -15190,12 +15190,12 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
             )
             if remaining_changed_bucket_labels:
                 runtime_only_persistence_review_next_action = (
-                    "judge whether this latest-local runtime-only reopen persists while carried drift stays fixed on "
+                    "judge whether this latest-local runtime-only reopen persists, whether the family-only runtime-only blockers stay off the latest local anchor, and whether carried drift stays fixed on "
                     f"{render_surface_list(remaining_changed_bucket_labels)}"
                 )
             else:
                 runtime_only_persistence_review_next_action = (
-                    "judge whether this latest-local runtime-only reopen persists before another freeze or runtime move"
+                    "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor before another freeze or runtime move"
                 )
         elif anchor_runtime_only_bucket_keys:
             runtime_only_persistence_review_summary = (
