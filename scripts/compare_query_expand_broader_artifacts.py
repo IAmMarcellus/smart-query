@@ -5761,13 +5761,14 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
     ]
 
     if normalized_profile == "bundle_count_only" and normalized_exact_changed_bucket_lines:
+        exact_changed_bucket_keys = extract_bucket_keys_from_exact_changed_bucket_lines(
+            normalized_exact_changed_bucket_lines
+        )
         explicit_bundle_count_contract_decision = (
             summarize_branch_selector_explicit_bundle_count_contract_decision(
                 metadata_only_change=True,
                 changed_field_profile=normalized_profile,
-                changed_bucket_keys=extract_bucket_keys_from_exact_changed_bucket_lines(
-                    normalized_exact_changed_bucket_lines
-                ),
+                changed_bucket_keys=exact_changed_bucket_keys,
                 exact_changed_bucket_lines=normalized_exact_changed_bucket_lines,
             )
         )
@@ -5775,22 +5776,87 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
             explicit_bundle_count_contract_decision.get("scope")
             != "broader_multi_bucket_group"
         ):
-            accepted_bundle_count_drift_summary = str(
-                explicit_bundle_count_contract_decision.get(
-                    "accepted_bundle_count_drift_summary"
+            focus_changed_bucket_keys = extract_bucket_keys_from_exact_changed_bucket_lines(
+                normalized_focus_changed_bucket_transition_lines
+            )
+            focus_bundle_count_contract_decision = (
+                summarize_branch_selector_explicit_bundle_count_contract_decision(
+                    metadata_only_change=True,
+                    changed_field_profile=normalized_profile,
+                    changed_bucket_keys=focus_changed_bucket_keys,
+                    exact_changed_bucket_lines=normalized_focus_changed_bucket_transition_lines,
                 )
-                or ""
-            ).strip()
+                if normalized_focus_changed_bucket_transition_lines
+                else {"active": False}
+            )
+            accepted_bundle_count_drift_lines: list[str] = []
+            accepted_bundle_count_drift_line_set: set[str] = set()
+            for line in focus_bundle_count_contract_decision.get(
+                "accepted_bundle_count_drift_lines", []
+            ) or []:
+                normalized_line = str(line).strip()
+                if not normalized_line or normalized_line in accepted_bundle_count_drift_line_set:
+                    continue
+                accepted_bundle_count_drift_lines.append(normalized_line)
+                accepted_bundle_count_drift_line_set.add(normalized_line)
+
+            focus_bucket_key_set = set(focus_changed_bucket_keys)
+            for accepted_bucket_key_group in explicit_bundle_count_contract_decision.get(
+                "accepted_bucket_key_groups", []
+            ) or []:
+                accepted_bucket_key_group_set = {
+                    str(bucket_key).strip()
+                    for bucket_key in accepted_bucket_key_group or []
+                    if str(bucket_key).strip()
+                }
+                if not accepted_bucket_key_group_set.difference(focus_bucket_key_set):
+                    continue
+                accepted_bucket_group = summarize_branch_selector_bundle_count_review_bucket_group(
+                    accepted_bucket_key_group,
+                    normalized_exact_changed_bucket_lines,
+                )
+                for line in accepted_bucket_group.get("bundle_count_drift_lines", []) or []:
+                    normalized_line = str(line).strip()
+                    if not normalized_line or normalized_line in accepted_bundle_count_drift_line_set:
+                        continue
+                    accepted_bundle_count_drift_lines.append(normalized_line)
+                    accepted_bundle_count_drift_line_set.add(normalized_line)
+
+            accepted_bundle_count_drift_lines = [
+                line
+                for line in normalized_exact_changed_bucket_lines
+                if line in accepted_bundle_count_drift_line_set
+            ]
+            pending_persistence_refresh_bundle_count_drift_lines = [
+                str(line).strip()
+                for line in (
+                    explicit_bundle_count_contract_decision.get(
+                        "pending_persistence_refresh_bundle_count_drift_lines"
+                    )
+                    or []
+                )
+                if str(line).strip()
+            ]
+            pending_persistence_refresh_bundle_count_drift_line_set = set(
+                pending_persistence_refresh_bundle_count_drift_lines
+            )
+            pending_explicit_review_bundle_count_drift_lines = [
+                line
+                for line in normalized_exact_changed_bucket_lines
+                if line not in accepted_bundle_count_drift_line_set
+                and line not in pending_persistence_refresh_bundle_count_drift_line_set
+            ]
+
+            accepted_bundle_count_drift_summary = render_surface_list(
+                accepted_bundle_count_drift_lines
+            )
             if accepted_bundle_count_drift_summary and accepted_bundle_count_drift_summary != "<none>":
                 parts.append(
                     f"accepted-carry-lines={accepted_bundle_count_drift_summary}"
                 )
-            pending_persistence_refresh_bundle_count_drift_summary = str(
-                explicit_bundle_count_contract_decision.get(
-                    "pending_persistence_refresh_bundle_count_drift_summary"
-                )
-                or ""
-            ).strip()
+            pending_persistence_refresh_bundle_count_drift_summary = render_surface_list(
+                pending_persistence_refresh_bundle_count_drift_lines
+            )
             if (
                 pending_persistence_refresh_bundle_count_drift_summary
                 and pending_persistence_refresh_bundle_count_drift_summary != "<none>"
@@ -5799,12 +5865,9 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
                     "pending-persistence-lines="
                     f"{pending_persistence_refresh_bundle_count_drift_summary}"
                 )
-            pending_explicit_review_bundle_count_drift_summary = str(
-                explicit_bundle_count_contract_decision.get(
-                    "pending_explicit_review_bundle_count_drift_summary"
-                )
-                or ""
-            ).strip()
+            pending_explicit_review_bundle_count_drift_summary = render_surface_list(
+                pending_explicit_review_bundle_count_drift_lines
+            )
             if (
                 pending_explicit_review_bundle_count_drift_summary
                 and pending_explicit_review_bundle_count_drift_summary != "<none>"
@@ -5820,9 +5883,7 @@ def render_branch_selector_compatibility_target_contract_focus_change_review_sum
             summarize_branch_selector_bundle_count_persistence_refresh(
                 metadata_only_change=True,
                 changed_field_profile=normalized_profile,
-                changed_bucket_keys=extract_bucket_keys_from_exact_changed_bucket_lines(
-                    normalized_exact_changed_bucket_lines
-                ),
+                changed_bucket_keys=exact_changed_bucket_keys,
                 exact_changed_bucket_lines=normalized_exact_changed_bucket_lines,
             )
         )
@@ -5995,6 +6056,28 @@ def render_branch_selector_bundle_count_contract_review_blocker_summary(
     return render_surface_list(clauses)
 
 
+def branch_selector_bundle_count_contract_group_can_embed_in_broader_decision(
+    decision_bucket_keys: Iterable[str] | None,
+    bucket_group: Iterable[str] | None,
+) -> bool:
+    ordered_decision_bucket_keys = order_compatibility_target_bucket_keys(decision_bucket_keys)
+    ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
+    decision_bucket_key_set = set(ordered_decision_bucket_keys)
+
+    if ordered_bucket_group == ["query_two"]:
+        return True
+    if ordered_bucket_group == ["default_order", "replay_order"]:
+        return True
+    if ordered_bucket_group == ["default_order"]:
+        return (
+            "replay_order" not in decision_bucket_key_set
+            and "after_reset_order" in decision_bucket_key_set
+            and "later_query_drift" not in decision_bucket_key_set
+        )
+    return False
+
+
+
 def summarize_branch_selector_explicit_bundle_count_contract_decision(
     *,
     metadata_only_change: bool,
@@ -6022,13 +6105,36 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
             decision_scope = "broader_multi_bucket_group"
 
     if decision_bucket_keys:
+        candidate_accepted_bucket_key_groups: list[list[str]] = []
         for bucket_group in COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS:
             ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
-            if all(bucket_key in decision_bucket_keys for bucket_key in ordered_bucket_group):
-                accepted_bucket_key_groups.append(ordered_bucket_group)
-                accepted_bucket_group_keys = order_compatibility_target_bucket_keys(
-                    [*accepted_bucket_group_keys, *ordered_bucket_group]
+            if not all(bucket_key in decision_bucket_keys for bucket_key in ordered_bucket_group):
+                continue
+            if (
+                decision_scope == "broader_multi_bucket_group"
+                and not branch_selector_bundle_count_contract_group_can_embed_in_broader_decision(
+                    decision_bucket_keys,
+                    ordered_bucket_group,
                 )
+            ):
+                continue
+            candidate_accepted_bucket_key_groups.append(ordered_bucket_group)
+
+        accepted_default_and_replay_group = order_compatibility_target_bucket_keys(
+            ("default_order", "replay_order")
+        )
+        if accepted_default_and_replay_group in candidate_accepted_bucket_key_groups:
+            candidate_accepted_bucket_key_groups = [
+                ordered_bucket_group
+                for ordered_bucket_group in candidate_accepted_bucket_key_groups
+                if ordered_bucket_group != ["default_order"]
+            ]
+
+        for ordered_bucket_group in candidate_accepted_bucket_key_groups:
+            accepted_bucket_key_groups.append(ordered_bucket_group)
+            accepted_bucket_group_keys = order_compatibility_target_bucket_keys(
+                [*accepted_bucket_group_keys, *ordered_bucket_group]
+            )
 
     if accepted_bucket_group_keys:
         pending_bucket_keys = summarize_compatibility_target_bucket_key_difference(

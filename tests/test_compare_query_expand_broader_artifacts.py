@@ -15473,6 +15473,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(decision["has_embedded_accepted_bucket_group"])
         self.assertFalse(decision["has_pending_persistence_refresh"])
 
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_keeps_default_order_review_when_only_query_two_is_embedded_accepted(self) -> None:
+        decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=True,
+            changed_field_profile="bundle_count_only",
+            changed_bucket_keys=["default_order", "query_two"],
+            exact_changed_bucket_lines=[
+                "default_order=default order (bundle count: 97 -> 98)",
+                "query_two=query-#2 (bundle count: 72 -> 73)",
+            ],
+        )
+
+        self.assertTrue(decision["active"])
+        self.assertFalse(decision["accepted_by_policy"])
+        self.assertEqual(decision["scope"], "embedded_accepted_plus_explicit_review")
+        self.assertEqual(decision["accepted_bucket_group_keys"], ["query_two"])
+        self.assertEqual(decision["pending_persistence_refresh_bucket_keys"], [])
+        self.assertEqual(decision["pending_explicit_review_bucket_keys"], ["default_order"])
+
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_default_order_and_query_two_acceptance_plus_after_reset_persistence(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
             metadata_only_change=True,
