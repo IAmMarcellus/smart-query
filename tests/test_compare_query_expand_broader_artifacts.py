@@ -15560,6 +15560,42 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(decision["has_embedded_accepted_bucket_group"])
         self.assertFalse(decision["has_pending_persistence_refresh"])
 
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_lone_replay_order_review(self) -> None:
+        decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=True,
+            changed_field_profile="bundle_count_only",
+            changed_bucket_keys=["replay_order"],
+            exact_changed_bucket_lines=[
+                "replay_order=replay order (bundle count: 129 -> 130)",
+            ],
+        )
+
+        self.assertTrue(decision["active"])
+        self.assertFalse(decision["accepted_by_policy"])
+        self.assertEqual(decision["scope"], "exact_supported_group")
+        self.assertEqual(decision["bucket_keys"], ["replay_order"])
+        self.assertEqual(decision["bucket_labels"], ["replay order"])
+        self.assertEqual(decision["bucket_label_summary"], "replay order")
+        self.assertEqual(
+            decision["bundle_count_drift_lines"],
+            ["replay_order=replay order (bundle count: 129 -> 130)"],
+        )
+        self.assertEqual(
+            decision["pending_explicit_review_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            decision["pending_explicit_review_bucket_label_summary"],
+            "replay order",
+        )
+        self.assertEqual(
+            decision["pending_explicit_review_bundle_count_drift_summary"],
+            "replay_order=replay order (bundle count: 129 -> 130)",
+        )
+        self.assertTrue(decision["has_pending_explicit_review"])
+        self.assertFalse(decision["has_embedded_accepted_bucket_group"])
+        self.assertFalse(decision["has_pending_persistence_refresh"])
+
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_lone_later_query_drift_review(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
             metadata_only_change=True,
@@ -15890,6 +15926,23 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             rendered,
             "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 93 -> 94)",
+        )
+
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_marks_lone_replay_order_as_pending_review(self) -> None:
+        rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
+            changed_field_profile="bundle_count_only",
+            changed_field_counts={"bundle_count": 1},
+            focus_changed_bucket_transition_lines=[
+                "replay_order=replay order (bundle count: 129 -> 130)",
+            ],
+            exact_changed_bucket_lines=[
+                "replay_order=replay order (bundle count: 129 -> 130)",
+            ],
+        )
+
+        self.assertEqual(
+            rendered,
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=replay_order=replay order (bundle count: 129 -> 130)",
         )
 
     def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_marks_exact_replay_and_after_reset_pair_as_pending_review(self) -> None:
@@ -17009,6 +17062,60 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             continuity["next_action"],
             "use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 93 -> 94)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_prompts_explicit_replay_order_bundle_count_contract_decision(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "replay_order=beta.md, epsilon.md, zeta.md",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "replay_order",
+                        "bucket_label": "replay order",
+                        "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                        "candidate_status": "dominant",
+                        "bundle_count": 130,
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "replay_order=beta.md, epsilon.md, zeta.md",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "state_label": "beta.md, epsilon.md, zeta.md, alpha.md, delta.md, gamma.md",
+                            "candidate_status": "dominant",
+                            "bundle_count": 129,
+                        },
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(continuity["changed_bucket_keys"], ["replay_order"])
+        self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=replay_order=replay order (bundle count: 129 -> 130)",
+        )
+        self.assertEqual(
+            continuity["summary"],
+            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is replay order bundle count metadata; replay order bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+        )
+        self.assertEqual(
+            continuity["next_action"],
+            "make an explicit accept/reject contract decision on whether replay order bundle-count-only drift belongs inside the narrowed compatibility target (replay_order=replay order (bundle count: 129 -> 130)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["pending_explicit_review_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertFalse(continuity["bundle_count_persistence_refresh"]["active"])
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_prompts_explicit_replay_and_after_reset_bundle_count_contract_decision(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
