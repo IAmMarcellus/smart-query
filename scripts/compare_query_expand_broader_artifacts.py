@@ -15281,7 +15281,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         carried_drift_relation_status = "split_between_anchor_and_family"
         carried_drift_relation_summary = (
             f"carried drift splits between latest local red anchor {anchor_bundle_label} "
-            f"({render_surface_list(anchor_changed_bucket_labels)}) and family-only remainder "
+            f"({render_surface_list(anchor_changed_bucket_labels)}) and family-only carried remainder "
             f"({render_surface_list(remaining_changed_bucket_labels)})"
         )
     elif anchor_changed_bucket_keys:
@@ -15293,7 +15293,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     else:
         carried_drift_relation_status = "family_only"
         carried_drift_relation_summary = (
-            f"carried drift remains only on the family side outside latest local red anchor {anchor_bundle_label}: "
+            f"carried drift remains only in the family-only carried remainder outside latest local red anchor {anchor_bundle_label}: "
             f"{render_surface_list(remaining_changed_bucket_labels)}"
         )
 
@@ -15350,7 +15350,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
 
     if remaining_changed_bucket_labels:
         summary += (
-            "; carried drift still open elsewhere in the family: "
+            "; family-only carried remainder still open elsewhere in the family: "
             + render_surface_list(remaining_changed_bucket_labels)
         )
     if remaining_runtime_only_bucket_labels:
@@ -25698,7 +25698,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if latest_local_anchor_remaining_changed_bucket_labels:
             lines.append(
-                "- carried drift not reopened on latest local anchor: "
+                "- family-only carried remainder outside latest local anchor: "
                 f"{', '.join(str(label) for label in latest_local_anchor_remaining_changed_bucket_labels)}"
             )
         latest_local_anchor_remaining_changed_bucket_review_lines = (
@@ -25709,7 +25709,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if latest_local_anchor_remaining_changed_bucket_review_lines:
             lines.append(
-                "- carried-drift review lines not reopened on latest local anchor: "
+                "- carried-drift review lines in family-only remainder: "
                 f"{render_surface_list([str(line) for line in latest_local_anchor_remaining_changed_bucket_review_lines])}"
             )
         latest_local_anchor_remaining_changed_bundle_count_drift_lines = (
@@ -25720,7 +25720,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         )
         if latest_local_anchor_remaining_changed_bundle_count_drift_lines:
             lines.append(
-                "- carried bundle-count drift not reopened on latest local anchor: "
+                "- carried bundle-count drift in family-only remainder: "
                 f"{render_surface_list([str(line) for line in latest_local_anchor_remaining_changed_bundle_count_drift_lines])}"
             )
         latest_local_anchor_remaining_runtime_only_bucket_labels = (
