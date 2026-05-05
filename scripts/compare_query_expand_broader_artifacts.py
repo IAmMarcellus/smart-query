@@ -8312,6 +8312,40 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
     }
 
 
+def resolve_compatibility_target_freeze_gate_render_fields(
+    compatibility_target_freeze_gate: dict[str, Any] | None,
+    compatibility_target_narrowing: dict[str, Any] | None = None,
+    compatibility_target_contract_continuity: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    freeze_gate = dict(compatibility_target_freeze_gate or {})
+    narrowing_source = dict(compatibility_target_narrowing or {})
+    continuity_source = dict(compatibility_target_contract_continuity or {})
+
+    if not narrowing_source and not continuity_source:
+        return freeze_gate
+
+    for key, value in freeze_gate.items():
+        narrowing_source.setdefault(key, value)
+        continuity_source.setdefault(key, value)
+
+    if freeze_gate.get("freeze_ready") is not None:
+        narrowing_source.setdefault("freeze_ready", freeze_gate.get("freeze_ready"))
+    if freeze_gate.get("contract_status") is not None:
+        narrowing_source.setdefault("contract_status", freeze_gate.get("contract_status"))
+    if freeze_gate.get("current_contract_key") is not None:
+        narrowing_source.setdefault("contract_key", freeze_gate.get("current_contract_key"))
+    if freeze_gate.get("continuity_status") is not None:
+        continuity_source.setdefault("status", freeze_gate.get("continuity_status"))
+    if freeze_gate.get("continuity_reason") is not None:
+        continuity_source.setdefault("status_reason", freeze_gate.get("continuity_reason"))
+
+    resolved = summarize_branch_selector_compatibility_target_freeze_gate(
+        narrowing_source,
+        continuity_source,
+    )
+    return {**freeze_gate, **resolved}
+
+
 def compatibility_target_posture_transition_allows_freeze(
     freeze_gate: dict[str, Any],
     freeze_vs_runtime: dict[str, Any],
@@ -24204,7 +24238,14 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"- next action: {compatibility_target_contract_continuity.get('next_action')}"
             )
 
-    compatibility_target_freeze_gate = summary.get("compatibility_target_freeze_gate") or {}
+    raw_compatibility_target_freeze_gate = (
+        summary.get("compatibility_target_freeze_gate") or {}
+    )
+    compatibility_target_freeze_gate = resolve_compatibility_target_freeze_gate_render_fields(
+        raw_compatibility_target_freeze_gate,
+        summary.get("compatibility_target_narrowing"),
+        summary.get("compatibility_target_contract_continuity"),
+    )
     if compatibility_target_freeze_gate:
         lines.append(
             "compatibility-target freeze gate: "

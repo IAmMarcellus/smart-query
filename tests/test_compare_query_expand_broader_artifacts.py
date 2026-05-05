@@ -21570,6 +21570,69 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_freeze_gate_summary_and_next_action(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_narrowing": {
+                    "freeze_ready": True,
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "replay_order=raw qmd replay order :: beta.md, epsilon.md, zeta.md",
+                },
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "changed_bucket_keys": ["replay_order"],
+                    "changed_bucket_count": 1,
+                    "contract_change_signal": "metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 1},
+                    "metadata_only_changed_bucket_keys": ["replay_order"],
+                    "metadata_only_changed_bucket_count": 1,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "exact_changed_bucket_lines": [
+                        "replay_order=replay order (bundle count: 129 -> 130)",
+                    ],
+                    "focus_change_review_summary": "stale continuity focus review summary",
+                },
+                "compatibility_target_freeze_gate": {
+                    "status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "summary": "stale freeze gate summary",
+                    "continuity_status": "contract_changed",
+                    "continuity_reason": "bucket_contract_drift",
+                    "contract_change_signal": "metadata_only",
+                    "changed_bucket_keys": ["replay_order"],
+                    "changed_bucket_count": 1,
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 1},
+                    "metadata_only_changed_bucket_keys": ["replay_order"],
+                    "metadata_only_changed_bucket_count": 1,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "exact_changed_bucket_lines": [
+                        "replay_order=stale replay order line",
+                    ],
+                    "focus_change_review_summary": "stale freeze gate focus review summary",
+                    "next_action": "stale freeze gate next action",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- freeze-ready is not enough by itself because replay order bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+            rendered,
+        )
+        self.assertIn(
+            "- focus change review summary: field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=replay_order=replay order (bundle count: 129 -> 130)",
+            rendered,
+        )
+        self.assertIn(
+            "- next action: make an explicit accept/reject contract decision on whether replay order bundle-count-only drift belongs inside the narrowed compatibility target (replay_order=replay order (bundle count: 129 -> 130)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_preserves_stored_exact_changed_bucket_lines_for_uncovered_partial_detail_buckets(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

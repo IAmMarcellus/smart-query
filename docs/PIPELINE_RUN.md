@@ -21,7 +21,7 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-05 08:13 UTC**.
-- Latest builder/testing follow-through: **2026-05-05 08:47 UTC**.
+- Latest builder/testing follow-through: **2026-05-05 09:26 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260505T0813Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260505T0607Z.json`.
 - Active current-code reread: `/tmp/sq-family-20260505T0813Z-replay-review.json`.
@@ -34,6 +34,7 @@
   - latest-local runtime-only seams: `default_order`, `after_reset_order`
   - family-only runtime-only remainder beyond the anchor: `query_two`, `later_query_drift`
 - Current compare-layer capability now also covers the lone `replay_order` explicit-review boundary directly: exact lone `replay_order` bundle-count drift now stays on one first-class explicit accept/reject contract-review path across continuity / freeze-gate / freeze-vs-runtime and focus-review summaries instead of flattening back into generic broader-review wording.
+- Current compare-layer capability also now recomputes stale freeze-gate render wording from the live narrowing+continuity payload, so old stored summaries cannot hide the explicit lone-`replay_order` accept/reject contract decision behind stale generic text.
 - Current compare-layer capability still keeps accepted carry policy narrow: lone `default_order`, lone `query_two`, and exact `default_order + replay_order` remain the only accepted-policy / freezeable slices, while lone `replay_order` is explicit review only.
 - Fresh policy consequence from the 08:13 live family plus the 08:47 current-code follow-through: the broader `expand:` family still does not justify any runtime retarget, the remaining continuity seam is now phrased explicitly on the live evidence itself, and the real next question is whether local `default_order + after_reset_order` stay runtime-only on the next comparable sibling/family refresh while the explicit lone-`replay_order` contract decision is made.
 - No broad runtime retarget is justified yet.
@@ -41,9 +42,9 @@
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'lone_replay_order_review or lone_replay_order_as_pending_review or explicit_replay_order_bundle_count_contract_decision'`
-- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260505T0813Z-replay-review.json --prior-family-report-json /tmp/sq-family-20260505T0607Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side`
-- Current result: the focused compare-harness lone-`replay_order` review slice is **green** (`3 passed, 410 deselected`), and the real 08:13 family reread now explicitly says `pending-review-lines=replay_order=...` plus the matching explicit accept/reject next action while smart-query runtime remains unchanged.
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'recomputes_stale_freeze_gate_summary_and_next_action or lone_replay_order_review or lone_replay_order_as_pending_review or explicit_replay_order_bundle_count_contract_decision'`
+- `python3 scripts/compare_query_expand_broader_artifacts.py --prior-family-report-json /tmp/sq-family-20260505T0607Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side | grep -nE 'compatibility-target freeze gate|freeze-ready is not enough by itself because replay order bundle-count-only drift|focus change review summary: field-profile=bundle_count_only \| field-counts=bundle count=1 \| pending-review-lines=replay_order|next action: make an explicit accept/reject contract decision on whether replay order bundle-count-only drift'`
+- Current result: the focused compare-harness lone-`replay_order` review slice is **green** (`4 passed, 410 deselected`), and the live 08:13 family reread now keeps continuity plus freeze-gate wording aligned on the same explicit replay-order review seam while smart-query runtime remains unchanged.
 
 ## Operating rules
 
