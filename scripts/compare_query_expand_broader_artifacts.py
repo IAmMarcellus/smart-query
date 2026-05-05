@@ -6299,13 +6299,11 @@ def render_branch_selector_compatibility_target_contract_change_next_action(
     return "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
 
 
-def render_branch_selector_runtime_only_persistence_with_carried_drift_next_action(
+def render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
     *,
     changed_bucket_keys: list[str],
     changed_bucket_labels: list[str],
     changed_bucket_review_lines: list[str],
-    anchor_runtime_only_present: bool,
-    family_only_runtime_only_present: bool,
 ) -> str:
     explicit_bundle_count_contract_decision = (
         summarize_branch_selector_explicit_bundle_count_contract_decision(
@@ -6315,15 +6313,12 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_next_acti
             exact_changed_bucket_lines=changed_bucket_review_lines,
         )
     )
-    carried_drift_clause = ""
     accepted_labels = render_surface_list(
         explicit_bundle_count_contract_decision.get("accepted_bucket_labels") or []
     )
     if explicit_bundle_count_contract_decision.get("accepted_by_policy") and accepted_labels:
-        carried_drift_clause = (
-            f"while accepted carried drift stays fixed on {accepted_labels}"
-        )
-    elif explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
+        return f"while accepted carried drift stays fixed on {accepted_labels}"
+    if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
         if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
             pending_labels = render_surface_list(
                 explicit_bundle_count_contract_decision.get(
@@ -6331,30 +6326,64 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_next_acti
                 )
                 or []
             )
-            carried_drift_clause = (
+            return (
                 f"while accepted carried drift stays fixed on {accepted_labels} "
                 f"and {pending_labels} bundle-count-only drift persists cleanly"
             )
-        elif explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
+        if explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
             pending_labels = render_surface_list(
                 explicit_bundle_count_contract_decision.get(
                     "pending_explicit_review_bucket_labels"
                 )
                 or []
             )
-            carried_drift_clause = (
+            return (
                 f"while accepted carried drift stays fixed on {accepted_labels} "
                 f"and {pending_labels} still get an explicit contract review"
             )
-        else:
-            carried_drift_clause = (
-                f"while accepted carried drift stays fixed on {accepted_labels}"
-            )
-    elif changed_bucket_labels:
-        carried_drift_clause = (
+        return f"while accepted carried drift stays fixed on {accepted_labels}"
+    if changed_bucket_labels:
+        return (
             "while carried drift stays fixed on "
             f"{render_surface_list(changed_bucket_labels)}"
         )
+    return ""
+
+
+def render_branch_selector_runtime_only_persistence_review_summary(
+    *,
+    base_summary: str,
+    changed_bucket_keys: list[str],
+    changed_bucket_labels: list[str],
+    changed_bucket_review_lines: list[str],
+) -> str:
+    carried_drift_clause = (
+        render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
+            changed_bucket_keys=changed_bucket_keys,
+            changed_bucket_labels=changed_bucket_labels,
+            changed_bucket_review_lines=changed_bucket_review_lines,
+        )
+    )
+    if carried_drift_clause:
+        return f"{base_summary} {carried_drift_clause}"
+    return base_summary
+
+
+def render_branch_selector_runtime_only_persistence_with_carried_drift_next_action(
+    *,
+    changed_bucket_keys: list[str],
+    changed_bucket_labels: list[str],
+    changed_bucket_review_lines: list[str],
+    anchor_runtime_only_present: bool,
+    family_only_runtime_only_present: bool,
+) -> str:
+    carried_drift_clause = (
+        render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
+            changed_bucket_keys=changed_bucket_keys,
+            changed_bucket_labels=changed_bucket_labels,
+            changed_bucket_review_lines=changed_bucket_review_lines,
+        )
+    )
 
     if anchor_runtime_only_present and family_only_runtime_only_present:
         base = (
@@ -15402,7 +15431,14 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         runtime_only_persistence_review_status = "ready_for_persistence_review"
         if anchor_runtime_only_bucket_keys and remaining_runtime_only_bucket_keys:
             runtime_only_persistence_review_summary = (
-                "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
+                render_branch_selector_runtime_only_persistence_review_summary(
+                    base_summary=(
+                        "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
+                    ),
+                    changed_bucket_keys=remaining_changed_bucket_keys,
+                    changed_bucket_labels=remaining_changed_bucket_labels,
+                    changed_bucket_review_lines=remaining_changed_bucket_review_lines,
+                )
             )
             if remaining_changed_bucket_labels:
                 runtime_only_persistence_review_next_action = (
@@ -15420,7 +15456,14 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
                 )
         elif anchor_runtime_only_bucket_keys:
             runtime_only_persistence_review_summary = (
-                "every runtime-only seam on the latest local anchor already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
+                render_branch_selector_runtime_only_persistence_review_summary(
+                    base_summary=(
+                        "every runtime-only seam on the latest local anchor already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
+                    ),
+                    changed_bucket_keys=changed_bucket_keys,
+                    changed_bucket_labels=changed_bucket_labels,
+                    changed_bucket_review_lines=changed_bucket_review_lines,
+                )
             )
             if changed_bucket_labels:
                 runtime_only_persistence_review_next_action = (
@@ -15438,7 +15481,14 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
                 )
         else:
             runtime_only_persistence_review_summary = (
-                "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage"
+                render_branch_selector_runtime_only_persistence_review_summary(
+                    base_summary=(
+                        "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage"
+                    ),
+                    changed_bucket_keys=changed_bucket_keys,
+                    changed_bucket_labels=changed_bucket_labels,
+                    changed_bucket_review_lines=changed_bucket_review_lines,
+                )
             )
             if changed_bucket_labels:
                 runtime_only_persistence_review_next_action = (

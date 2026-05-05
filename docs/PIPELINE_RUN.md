@@ -21,10 +21,10 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-05 12:15 UTC**.
-- Latest builder/testing follow-through: **2026-05-05 12:24 UTC**.
+- Latest builder/testing follow-through: **2026-05-05 12:45 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260505T1215Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260505T1005Z.json`.
-- Active current-code reread: **2026-05-05 12:24 UTC** wording-only reread against the authoritative 12:15 family summary.
+- Active current-code reread: **2026-05-05 12:45 UTC** wording-only reread against the authoritative 12:15 family summary.
 - Active local anchor inside the checked family: `1777983323351432454-3238523`.
 - The active checked family after the fresh 12:15 live sibling/family refresh stays runtime-conservative: `/tmp/sq-family-20260505T1215Z.json` keeps `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, `compatibility_target_freeze_gate.status=ready_to_freeze`, and `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, with exact accepted bundle-count-only drift on `default_order (187 -> 188)`.
 - The active current split is now:
@@ -35,16 +35,16 @@
   - family-only carried remainder beyond the anchor: `default_order`
   - latest-local runtime-only seams: `replay_order`, `after_reset_order`
   - family-only runtime-only remainder beyond the anchor: `query_two`, `later_query_drift`
-- Current compare-layer capability still correctly separates accepted carry from runtime-only persistence review on this narrower split, and the 12:24 wording follow-through now renders exact accepted carry explicitly inside the latest-local runtime-only persistence next action instead of flattening it into generic carried drift wording.
+- Current compare-layer capability still correctly separates accepted carry from runtime-only persistence review on this narrower split, and the 12:45 wording follow-through now renders exact accepted carry explicitly inside both the latest-local runtime-only persistence review summary and next action instead of flattening the summary back into generic candidate-coverage wording.
 - Fresh policy consequence from the 12:15 live family refresh plus 12:24 wording reread: the broader `expand:` family still does not justify any runtime retarget, the active local anchor stays `runtime_only_only`, and the real next question remains whether `replay_order + after_reset_order` persist locally while family-only `query_two + later_query_drift` stay off the latest local anchor on the next comparable sibling/family refresh.
 - No broad runtime retarget is justified yet.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'marks_runtime_only_persistence_review_ready or marks_family_only_runtime_only_persistence_review_ready or marks_exact_accepted_carried_drift_in_persistence_review_next_action or reports_combined_runtime_only_persistence_review_next_action'`
-- `python3 scripts/compare_query_expand_broader_artifacts.py --prior-family-report-json /tmp/sq-family-20260505T1005Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side | grep -nF 'latest local anchor runtime-only persistence review next action'`
-- Current result: `py_compile` is **green**, the targeted compare-harness slice is **green** at `4 passed, 411 deselected`, the live rendered reread now says `while accepted carried drift stays fixed on default order`, and the authoritative checked family still stays on `/tmp/sq-family-20260505T1215Z.json` with smart-query runtime unchanged.
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'marks_runtime_only_persistence_review_ready or marks_family_only_runtime_only_persistence_review_ready or marks_exact_accepted_carried_drift_in_persistence_review_next_action or reports_combined_runtime_only_persistence_review_next_action or reports_family_only_runtime_only_persistence_review_next_action'`
+- `python3 scripts/compare_query_expand_broader_artifacts.py --prior-family-report-json /tmp/sq-family-20260505T1005Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side | grep -nE 'latest local anchor runtime-only persistence review (summary|next action)'`
+- Current result: `py_compile` is **green**, the targeted compare-harness slice is **green** at `5 passed, 410 deselected`, the live rendered reread now says `while accepted carried drift stays fixed on default order` in both the summary and next-action lines, and the authoritative checked family still stays on `/tmp/sq-family-20260505T1215Z.json` with smart-query runtime unchanged.
 
 ## Operating rules
 
