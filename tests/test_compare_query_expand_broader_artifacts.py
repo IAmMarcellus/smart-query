@@ -9375,6 +9375,33 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_newest_emitted_transition_summary(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_same_relation",
+                    "summary": "stale newest-emitted transition summary without the active anchor move",
+                    "previous_bundle_label": "1778105607043420172-2326522",
+                    "current_bundle_label": "1778106192049360351-2341978",
+                    "previous_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "previous_active_latest_local_red_anchor_bundle_label": "1778105607043420172-2326522",
+                    "current_active_latest_local_red_anchor_bundle_label": "1778106192049360351-2341978",
+                    "previous_relation_summary": "newest emitted bundle 1778105607043420172-2326522 is itself the active latest local red anchor on default order and replay order",
+                    "current_relation_summary": "newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- summary: newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order; active latest local red anchor moved 1778105607043420172-2326522 -> 1778106192049360351-2341978",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale newest-emitted transition summary without the active anchor move",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_newest_emitted_bundle_separately_from_active_red_anchor(self) -> None:
         reports = [
             self._report(

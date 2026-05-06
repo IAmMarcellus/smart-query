@@ -13609,6 +13609,119 @@ def summarize_newest_emitted_split_bundle(
     }
 
 
+def resolve_newest_emitted_split_bundle_active_anchor_transition(
+    transition: dict[str, Any] | None,
+) -> tuple[str, str]:
+    if not isinstance(transition, dict):
+        return "", ""
+
+    previous_active_anchor_bundle_label = str(
+        transition.get("previous_active_latest_local_red_anchor_bundle_label") or ""
+    ).strip()
+    current_active_anchor_bundle_label = str(
+        transition.get("current_active_latest_local_red_anchor_bundle_label") or ""
+    ).strip()
+    stored_status = str(
+        transition.get("active_latest_local_red_anchor_transition_status") or ""
+    ).strip()
+    stored_summary = str(
+        transition.get("active_latest_local_red_anchor_transition_summary") or ""
+    ).strip()
+
+    if previous_active_anchor_bundle_label and current_active_anchor_bundle_label:
+        if previous_active_anchor_bundle_label == current_active_anchor_bundle_label:
+            status = "same_active_red_anchor"
+            summary = (
+                "active latest local red anchor stayed on "
+                f"{current_active_anchor_bundle_label}"
+            )
+        else:
+            status = "active_red_anchor_changed"
+            summary = (
+                "active latest local red anchor moved "
+                f"{previous_active_anchor_bundle_label} -> {current_active_anchor_bundle_label}"
+            )
+        return status, summary
+
+    if current_active_anchor_bundle_label:
+        return (
+            "no_previous_active_red_anchor",
+            "current family report now exposes active latest local red anchor "
+            f"{current_active_anchor_bundle_label}",
+        )
+
+    if previous_active_anchor_bundle_label:
+        return (
+            "no_current_active_red_anchor",
+            "current family report no longer exposes active latest local red anchor "
+            f"{previous_active_anchor_bundle_label}",
+        )
+
+    if stored_status or stored_summary:
+        return stored_status, stored_summary
+    return (
+        "no_active_red_anchor_in_either_report",
+        "neither family report exposed an active latest local red anchor",
+    )
+
+
+def resolve_newest_emitted_split_bundle_transition_summary(
+    transition: dict[str, Any] | None,
+) -> str:
+    if not isinstance(transition, dict):
+        return ""
+
+    current_bundle_label = str(transition.get("current_bundle_label") or "").strip()
+    previous_bundle_label = str(transition.get("previous_bundle_label") or "").strip()
+    current_status = str(transition.get("current_relation_status") or "").strip()
+    previous_status = str(transition.get("previous_relation_status") or "").strip()
+    current_relation_summary = str(
+        transition.get("current_relation_summary") or ""
+    ).strip()
+    (
+        active_anchor_transition_status,
+        active_anchor_transition_summary,
+    ) = resolve_newest_emitted_split_bundle_active_anchor_transition(transition)
+    status = str(transition.get("status") or "").strip()
+
+    if status == "no_current_newest_emitted_split_bundle":
+        return "the current family report does not expose a newest emitted split bundle summary"
+
+    if status == "no_previous_newest_emitted_split_bundle":
+        return (
+            "no prior family report recorded the newest emitted split bundle, so treat "
+            f"{current_relation_summary or current_bundle_label} as the new exact sibling anchor"
+        )
+
+    if previous_bundle_label == current_bundle_label and previous_status == current_status:
+        summary = (
+            f"newest emitted split bundle stayed on {current_bundle_label}; "
+            f"{current_relation_summary or current_status or 'relation unchanged'}"
+        )
+    elif previous_bundle_label == current_bundle_label:
+        summary = (
+            f"newest emitted split bundle stayed on {current_bundle_label} but changed relation to the active latest local red anchor "
+            f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
+            f"{current_relation_summary or current_status or 'relation changed'}"
+        )
+    elif previous_status == current_status:
+        summary = (
+            f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} while keeping the same relation to the active latest local red anchor "
+            f"({current_status or '<none>'}); {current_relation_summary or current_bundle_label}"
+        )
+    else:
+        summary = (
+            f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} and changed relation to the active latest local red anchor "
+            f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
+            f"{current_relation_summary or current_bundle_label}"
+        )
+
+    if active_anchor_transition_status == "active_red_anchor_changed":
+        summary = f"{summary}; {active_anchor_transition_summary}"
+
+    return summary
+
+
 def summarize_newest_emitted_split_bundle_transition(
     current_newest_emitted_split_bundle: dict[str, Any] | None,
     previous_summary: dict[str, Any] | None,
@@ -13677,9 +13790,8 @@ def summarize_newest_emitted_split_bundle_transition(
         active_anchor_transition_summary = "neither family report exposed an active latest local red anchor"
 
     if not current_bundle_label:
-        return {
+        transition = {
             "status": "no_current_newest_emitted_split_bundle",
-            "summary": "the current family report does not expose a newest emitted split bundle summary",
             "previous_bundle_label": previous_bundle_label,
             "current_bundle_label": current_bundle_label,
             "previous_relation_status": previous_status,
@@ -13691,14 +13803,14 @@ def summarize_newest_emitted_split_bundle_transition(
             "previous_relation_summary": previous_relation_summary,
             "current_relation_summary": current_relation_summary,
         }
+        transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
+            transition
+        )
+        return transition
 
     if not previous_bundle_label:
-        return {
+        transition = {
             "status": "no_previous_newest_emitted_split_bundle",
-            "summary": (
-                "no prior family report recorded the newest emitted split bundle, so treat "
-                f"{current_relation_summary or current_bundle_label} as the new exact sibling anchor"
-            ),
             "previous_bundle_label": previous_bundle_label,
             "current_bundle_label": current_bundle_label,
             "previous_relation_status": previous_status,
@@ -13710,40 +13822,22 @@ def summarize_newest_emitted_split_bundle_transition(
             "previous_relation_summary": previous_relation_summary,
             "current_relation_summary": current_relation_summary,
         }
+        transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
+            transition
+        )
+        return transition
 
     if previous_bundle_label == current_bundle_label and previous_status == current_status:
         status = "same_bundle_same_relation"
-        summary = (
-            f"newest emitted split bundle stayed on {current_bundle_label}; "
-            f"{current_relation_summary or current_status or 'relation unchanged'}"
-        )
     elif previous_bundle_label == current_bundle_label:
         status = "same_bundle_relation_changed"
-        summary = (
-            f"newest emitted split bundle stayed on {current_bundle_label} but changed relation to the active latest local red anchor "
-            f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
-            f"{current_relation_summary or current_status or 'relation changed'}"
-        )
     elif previous_status == current_status:
         status = "newer_bundle_same_relation"
-        summary = (
-            f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} while keeping the same relation to the active latest local red anchor "
-            f"({current_status or '<none>'}); {current_relation_summary or current_bundle_label}"
-        )
     else:
         status = "newer_bundle_relation_changed"
-        summary = (
-            f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} and changed relation to the active latest local red anchor "
-            f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
-            f"{current_relation_summary or current_bundle_label}"
-        )
 
-    if active_anchor_transition_status == "active_red_anchor_changed":
-        summary = f"{summary}; {active_anchor_transition_summary}"
-
-    return {
+    transition = {
         "status": status,
-        "summary": summary,
         "previous_bundle_label": previous_bundle_label,
         "current_bundle_label": current_bundle_label,
         "previous_relation_status": previous_status,
@@ -13755,6 +13849,10 @@ def summarize_newest_emitted_split_bundle_transition(
         "previous_relation_summary": previous_relation_summary,
         "current_relation_summary": current_relation_summary,
     }
+    transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
+        transition
+    )
+    return transition
 
 
 def summarize_latest_local_smart_query_red_anchor(
@@ -24465,18 +24563,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             f"prior={newest_emitted_split_bundle_transition.get('previous_relation_status', '<none>') or '<none>'}, "
             f"current={newest_emitted_split_bundle_transition.get('current_relation_status', '<none>') or '<none>'}"
         )
-        active_anchor_transition_status = str(
-            newest_emitted_split_bundle_transition.get(
-                "active_latest_local_red_anchor_transition_status"
-            )
-            or ""
-        ).strip()
-        active_anchor_transition_summary = str(
-            newest_emitted_split_bundle_transition.get(
-                "active_latest_local_red_anchor_transition_summary"
-            )
-            or ""
-        ).strip()
+        (
+            active_anchor_transition_status,
+            active_anchor_transition_summary,
+        ) = resolve_newest_emitted_split_bundle_active_anchor_transition(
+            newest_emitted_split_bundle_transition
+        )
         if active_anchor_transition_status:
             lines.append(
                 f"- active red-anchor transition: {active_anchor_transition_status}"
@@ -24485,9 +24577,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- active red-anchor summary: {active_anchor_transition_summary}"
             )
-        newest_emitted_split_bundle_transition_summary = str(
-            newest_emitted_split_bundle_transition.get("summary") or ""
-        ).strip()
+        newest_emitted_split_bundle_transition_summary = (
+            resolve_newest_emitted_split_bundle_transition_summary(
+                newest_emitted_split_bundle_transition
+            )
+            or str(newest_emitted_split_bundle_transition.get("summary") or "").strip()
+        )
         if newest_emitted_split_bundle_transition_summary:
             lines.append(
                 f"- summary: {newest_emitted_split_bundle_transition_summary}"

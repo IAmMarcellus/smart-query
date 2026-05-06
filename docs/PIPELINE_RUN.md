@@ -21,25 +21,28 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-06 22:22 UTC**.
-- Latest builder follow-through: **2026-05-06 22:29 UTC**.
+- Latest builder follow-through: **2026-05-06 22:54 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260506T2222Z.json`.
 - Active current-code family reference: `/tmp/sq-family-20260506T2222Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260506T2211Z.json`.
 - Active local anchor inside the checked family: `1778106192049360351-2341978`.
 - The authoritative same-mode family snapshot is `/tmp/sq-family-20260506T2222Z.json`: the narrowed compatibility target now reads `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`, the active latest-local red anchor is bundle `1778106192049360351-2341978`, the latest-local runtime-only seam set is now `default_order + after_reset_order`, and the family-only runtime remainder is `replay_order + query_two + later_query_drift` with no carried-drift buckets left.
 - Fresh emitted-bundle evidence keeps the request/bootstrap branch widened at `query_count=5`: qmd replay matches smart-query replay exactly, qmd default reopens locally, qmd after-reset also reopens locally, and the emitted row stays on `query_document_source=qmd-state-typed-plan`.
-- Fresh builder code follow-through stayed runtime-conservative and only sharpened the compare layer: `newest_emitted_split_bundle_transition` now reports active latest-local red-anchor movement separately, so same-relation transitions no longer hide that the governing local red anchor changed across comparable families.
+- Fresh builder code follow-through stayed runtime-conservative and only sharpened the compare layer again: newest-emitted transition rendering now recomputes active-red-anchor transition status/summary from the stored payload, so stale 22:22 family JSON rereads honestly on the current tree instead of hiding the move from `1778105607043420172-2326522` to `1778106192049360351-2341978` behind older summary text.
 - Fresh policy consequence is still runtime-conservative: no smart-query runtime retarget is justified, the 22:22 family remains authoritative, and the next meaningful move is still the next comparable sibling/family refresh against this exact checked-family anchor/seam split.
 
 ## Verified gates
 
+- `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or stale_newest_emitted_transition_summary'`
+- `python3 - <<'PY' ... render_split_bundle_branch_selector_summary(json.loads(Path('/tmp/sq-family-20260506T2222Z.json').read_text())) ... PY`
 - `python3 -m pytest tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or summarize_newest_emitted_split_bundle_transition_reports_active_red_anchor_movement_with_same_relation'`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or runtime_only_persistence_review_next_action or runtime_only_persistence_review_transition or family_only_runtime_only_persistence_review_ready or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture`
 - `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260506T2222Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778106192049360351-2341978`
 - `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260506T2222Z.json --prior-family-report-json /tmp/sq-family-20260506T2211Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260506T2222Z.txt`
-- Current result: the focused transition-summary slice is **green** at `3 passed, 429 deselected`, the broader compare-harness slice is green, the exact Rust replay guard is green, the ignored-live broader guard is **red** on emitted bundle `1778106192049360351-2341978`, and the authoritative pair/family evidence remains `/tmp/sq-pair-20260506T2222Z.json` plus `/tmp/sq-family-20260506T2222Z.json`.
+- Current result: the focused stale-summary/transition-summary slice is **green** at `3 passed, 430 deselected`, the broader compare-harness slice is green, the exact Rust replay guard is green, the ignored-live broader guard is **red** on emitted bundle `1778106192049360351-2341978`, the current-tree reread of `/tmp/sq-family-20260506T2222Z.json` now explicitly surfaces the active-red-anchor move, and the authoritative pair/family evidence remains `/tmp/sq-pair-20260506T2222Z.json` plus `/tmp/sq-family-20260506T2222Z.json`.
 
 ## Operating rules
 
