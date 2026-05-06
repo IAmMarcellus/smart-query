@@ -16602,12 +16602,35 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                     f"({current_runtime_only_persistence_review_status})"
                 )
         elif current_runtime_only_persistence_review_status == "ready_for_persistence_review":
-            runtime_only_persistence_review_transition_status = (
-                "persistence_review_still_ready"
-            )
-            runtime_only_persistence_review_transition_summary = (
-                f"{current_runtime_only_persistence_review_label} stayed ready across comparable family reports"
-            )
+            if runtime_only_partition_changed or runtime_only_bucket_set_changed:
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_still_ready_runtime_only_blockers_shifted"
+                )
+                runtime_only_blocker_shift_details: list[str] = []
+                if runtime_only_partition_transition_summary:
+                    runtime_only_blocker_shift_details.append(
+                        runtime_only_partition_transition_summary
+                    )
+                if runtime_only_transition_summary:
+                    runtime_only_blocker_shift_prefix = (
+                        "runtime-only blocker set shifted too: "
+                        if runtime_only_blocker_shift_details
+                        else "runtime-only blocker set shifted: "
+                    )
+                    runtime_only_blocker_shift_details.append(
+                        f"{runtime_only_blocker_shift_prefix}{runtime_only_transition_summary}"
+                    )
+                runtime_only_persistence_review_transition_summary = (
+                    f"{current_runtime_only_persistence_review_label} stayed ready across comparable family reports, but the underlying runtime-only blockers shifted: "
+                    + "; ".join(runtime_only_blocker_shift_details)
+                )
+            else:
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_still_ready"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    f"{current_runtime_only_persistence_review_label} stayed ready across comparable family reports"
+                )
         elif current_runtime_only_persistence_review_status == "needs_candidate_coverage":
             runtime_only_persistence_review_transition_status = (
                 "persistence_review_still_needs_candidate_coverage"
@@ -16944,13 +16967,22 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "persistence_review_scope_changed_status_unchanged",
         "persistence_review_scope_widened_status_unchanged",
         "persistence_review_scope_narrowed_status_unchanged",
+        "persistence_review_still_ready_runtime_only_blockers_shifted",
         "persistence_review_status_changed",
         "persistence_review_status_current_only",
         "persistence_review_status_previous_only",
     } and runtime_only_persistence_review_transition_summary:
-        runtime_only_persistence_review_transition_detail = (
-            runtime_only_persistence_review_transition_summary
-        )
+        if (
+            runtime_only_persistence_review_transition_status
+            == "persistence_review_still_ready_runtime_only_blockers_shifted"
+        ):
+            runtime_only_persistence_review_transition_detail = (
+                runtime_only_persistence_review_transition_summary.split(": ", 1)[0]
+            )
+        else:
+            runtime_only_persistence_review_transition_detail = (
+                runtime_only_persistence_review_transition_summary
+            )
 
     if (
         previous_relation_status == "runtime_only_only"
