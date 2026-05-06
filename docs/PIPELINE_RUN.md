@@ -21,22 +21,23 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-06 20:21 UTC**.
-- Latest builder/testing follow-through: **2026-05-06 20:21 UTC**.
+- Latest builder/testing follow-through: **2026-05-06 21:15 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260506T2021Z.json`.
 - Active current-code family reference: `/tmp/sq-family-20260506T2021Z-current-code.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260506T2005Z.json`.
 - Active local anchor inside the checked family: `1778098879916500758-2145761`.
-- The authoritative current-code family snapshot is `/tmp/sq-family-20260506T2021Z-current-code.json`: the narrowed compatibility target still reads `contract_changed` / `blocked_on_contract_change` / `freeze_candidate_runtime_blocked`, the active latest-local red anchor is bundle `1778098879916500758-2145761`, the live runtime-only blocker set is now latest-local `after_reset_order` alone, and the family-level carried remainder is `default_order + replay_order + query_two + later_query_drift` with `later_query_drift` still on the explicit contract-review path.
-- Fresh compare-layer capability now also handles the exact reachable same-bundle emitted/anchor case honestly: when the newest emitted sibling is green on qmd default/replay but the same bundle is still red on an adjacent seam like after-reset order, the summary no longer incorrectly says an “older sibling” stayed active.
-- Fresh policy consequence is still runtime-conservative: this was a compare-layer honesty fix plus a same-mode family refresh, not a runtime retarget, and the next meaningful move is still the next comparable sibling/family refresh on the same family.
+- The authoritative current-code family snapshot is `/tmp/sq-family-20260506T2021Z-current-code.json`: the narrowed compatibility target still reads `contract_changed` / `blocked_on_contract_change` / `freeze_candidate_runtime_blocked`, the active latest-local red anchor is bundle `1778098879916500758-2145761`, the live runtime-only blocker set is still latest-local `after_reset_order` alone, and the family-level carried remainder is `default_order + replay_order + query_two + later_query_drift` with `later_query_drift` still on the explicit contract-review path.
+- Fresh compare-layer capability now also handles the active mixed carry + pending-review wording honestly: when accepted carried drift stays fixed on `default_order + replay_order + query_two` but family-only `later_query_drift` is still pending explicit review, the persistence-review summary/next-action now says that seam still **needs** explicit contract review instead of emitting broken singular/plural wording.
+- Fresh policy consequence is still runtime-conservative: this was another compare-layer honesty fix against the same family, not a runtime retarget, and the next meaningful move is still the next comparable sibling/family refresh on the same family.
 
 ## Verified gates
 
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or runtime_only_persistence_review_next_action or runtime_only_persistence_review_transition or family_only_runtime_only_persistence_review_ready or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'`
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k "newest_emitted_bundle or same_bundle_is_active_red_anchor"`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'explicit_review_context_for_family_only_later_query_drift or latest_local_anchor_freeze_vs_runtime_relation_marks_exact_accepted_carried_drift_in_persistence_review_next_action'`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
-- Current result: the focused compare-harness slice is **green** at `29 passed, 399 deselected`, the same-bundle emitted-bundle regression slice is **green** at `5 passed, 424 deselected`, the exact Rust replay guard is green, and the current-code family reread now describes the 20:21 newest-emitted/active-anchor relation honestly.
+- Current result: the focused compare-harness slice is **green** at `29 passed, 399 deselected`, the same-bundle emitted-bundle regression slice is **green** at `5 passed, 424 deselected`, the new later-query-drift wording regression slice is **green** at `2 passed, 429 deselected`, the exact Rust replay guard is green, and the current-code family wording now stays honest on both the same-bundle emitted-anchor path and the family-only explicit-review path.
 
 ## Operating rules
 
@@ -55,7 +56,7 @@
 
 - Keep the canonical required-command-capture-compatible lane frozen.
 - Keep `/tmp/sq-family-20260506T2021Z-current-code.json` as the active current-code same-mode family snapshot and treat `/tmp/sq-family-20260506T2005Z.json` as the prior same-mode comparison context.
-- Treat bundle `1778098879916500758-2145761` as the active latest local red anchor, keep the current split explicit (latest-local runtime-only `after_reset_order`; family-level carried `default_order + replay_order + query_two + later_query_drift`), and use the repaired same-bundle newest-emitted summary so the next comparable refresh does not overstate that emitted bundle as an “older sibling” case.
+- Treat bundle `1778098879916500758-2145761` as the active latest local red anchor, keep the current split explicit (latest-local runtime-only `after_reset_order`; family-level carried `default_order + replay_order + query_two + later_query_drift`), and use the repaired persistence-review wording so the next comparable refresh does not flatten family-only `later_query_drift` pending review into broken generic grammar.
 - Keep the next implementation-capable parity move on the next same-mode sibling/family refresh of the same family — not runtime retargeting.
 - If the next comparable family keeps the same split, judge whether latest-local `after_reset_order` persists while accepted carried drift on `default_order + replay_order + query_two` stays fixed and `later_query_drift` gets its explicit bundle-count contract review before any narrower-target carry/freeze review and still withhold any smart-query runtime retarget.
 

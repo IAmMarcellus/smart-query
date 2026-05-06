@@ -6225,6 +6225,115 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
     }
 
 
+def summarize_branch_selector_carried_drift_bucket_partitions(
+    bucket_keys: Iterable[str] | None,
+    explicit_bundle_count_contract_decision: dict[str, Any] | None,
+) -> dict[str, list[str]]:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys)
+    explicit_bundle_count_contract_decision = (
+        explicit_bundle_count_contract_decision
+        if isinstance(explicit_bundle_count_contract_decision, dict)
+        else {}
+    )
+    accepted_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        ordered_bucket_keys,
+        explicit_bundle_count_contract_decision.get("accepted_bucket_group_keys") or [],
+    )
+    pending_persistence_refresh_bucket_keys = (
+        summarize_compatibility_target_bucket_key_overlap(
+            ordered_bucket_keys,
+            explicit_bundle_count_contract_decision.get(
+                "pending_persistence_refresh_bucket_keys"
+            )
+            or [],
+        )
+    )
+    pending_explicit_review_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
+        ordered_bucket_keys,
+        explicit_bundle_count_contract_decision.get("pending_explicit_review_bucket_keys")
+        or [],
+    )
+    covered_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            *accepted_bucket_keys,
+            *pending_persistence_refresh_bucket_keys,
+            *pending_explicit_review_bucket_keys,
+        ]
+    )
+    residual_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        ordered_bucket_keys,
+        covered_bucket_keys,
+    )
+    return {
+        "accepted_bucket_keys": accepted_bucket_keys,
+        "pending_persistence_refresh_bucket_keys": pending_persistence_refresh_bucket_keys,
+        "pending_explicit_review_bucket_keys": pending_explicit_review_bucket_keys,
+        "residual_bucket_keys": residual_bucket_keys,
+    }
+
+
+def render_branch_selector_carried_drift_bucket_partition_detail(
+    bucket_keys: Iterable[str] | None,
+    explicit_bundle_count_contract_decision: dict[str, Any] | None,
+) -> str:
+    ordered_bucket_keys = order_compatibility_target_bucket_keys(bucket_keys)
+    if not ordered_bucket_keys:
+        return ""
+
+    ordered_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key) for bucket_key in ordered_bucket_keys
+    ]
+
+    bucket_partitions = summarize_branch_selector_carried_drift_bucket_partitions(
+        ordered_bucket_keys,
+        explicit_bundle_count_contract_decision,
+    )
+    detail_clauses: list[str] = []
+
+    accepted_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in bucket_partitions["accepted_bucket_keys"]
+    ]
+    if accepted_bucket_labels:
+        detail_clauses.append(
+            "accepted carried drift on " + render_surface_list(accepted_bucket_labels)
+        )
+
+    pending_persistence_refresh_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in bucket_partitions["pending_persistence_refresh_bucket_keys"]
+    ]
+    if pending_persistence_refresh_bucket_labels:
+        detail_clauses.append(
+            "sibling/family persistence review on "
+            + render_surface_list(pending_persistence_refresh_bucket_labels)
+        )
+
+    pending_explicit_review_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in bucket_partitions["pending_explicit_review_bucket_keys"]
+    ]
+    if pending_explicit_review_bucket_labels:
+        detail_clauses.append(
+            "explicit contract review on "
+            + render_surface_list(pending_explicit_review_bucket_labels)
+        )
+
+    residual_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in bucket_partitions["residual_bucket_keys"]
+    ]
+    if residual_bucket_labels and detail_clauses:
+        detail_clauses.append(
+            "other carried drift on " + render_surface_list(residual_bucket_labels)
+        )
+
+    if detail_clauses:
+        return render_surface_list(detail_clauses)
+
+    return render_surface_list(ordered_bucket_labels)
+
+
 def render_branch_selector_bundle_count_contract_review_next_action(
     explicit_bundle_count_contract_decision: dict[str, Any],
 ) -> str:
@@ -6337,9 +6446,14 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
                 )
                 or []
             )
+            pending_review_verb = render_branch_selector_bundle_count_bucket_group_needs_verb(
+                explicit_bundle_count_contract_decision.get(
+                    "pending_explicit_review_bucket_keys"
+                )
+            )
             return (
                 f"while accepted carried drift stays fixed on {accepted_labels} "
-                f"and {pending_labels} still get an explicit contract review"
+                f"and {pending_labels} still {pending_review_verb} explicit contract review"
             )
         return f"while accepted carried drift stays fixed on {accepted_labels}"
     if changed_bucket_labels:
@@ -15327,6 +15441,12 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in remaining_changed_bucket_keys
     ]
+    remaining_changed_bucket_detail = (
+        render_branch_selector_carried_drift_bucket_partition_detail(
+            remaining_changed_bucket_keys,
+            decision.get("explicit_bundle_count_contract_decision"),
+        )
+    )
     remaining_runtime_only_bucket_labels = [
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in remaining_runtime_only_bucket_keys
@@ -15819,7 +15939,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         carried_drift_relation_summary = (
             f"carried drift splits between latest local red anchor {anchor_bundle_label} "
             f"({render_surface_list(anchor_changed_bucket_labels)}) and family-only carried remainder "
-            f"({render_surface_list(remaining_changed_bucket_labels)})"
+            f"({remaining_changed_bucket_detail})"
         )
     elif anchor_changed_bucket_keys:
         carried_drift_relation_status = "anchor_only"
@@ -15831,7 +15951,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         carried_drift_relation_status = "family_only"
         carried_drift_relation_summary = (
             f"carried drift remains only in the family-only carried remainder outside latest local red anchor {anchor_bundle_label}: "
-            f"{render_surface_list(remaining_changed_bucket_labels)}"
+            f"{remaining_changed_bucket_detail}"
         )
 
     if not runtime_only_blocking_bucket_keys:
@@ -15888,7 +16008,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     if remaining_changed_bucket_labels:
         summary += (
             "; family-only carried remainder still open elsewhere in the family: "
-            + render_surface_list(remaining_changed_bucket_labels)
+            + remaining_changed_bucket_detail
         )
     if remaining_runtime_only_bucket_labels:
         summary += (
