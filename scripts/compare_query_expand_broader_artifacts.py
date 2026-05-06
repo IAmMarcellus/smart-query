@@ -13389,10 +13389,16 @@ def summarize_newest_emitted_split_bundle(
             "when the active latest local red anchor still lives on an older comparable bundle"
         )
     elif not local_green:
+        reopened_local_summary = ""
+        if reopened_local_bucket_labels:
+            reopened_local_summary = (
+                " on " + render_surface_list(reopened_local_bucket_labels)
+            )
         if active_red_anchor_bundle_label == bundle_label:
             relation_status = "locally_red_newest_bundle_is_active_red_anchor"
             relation_summary = (
                 f"newest emitted bundle {bundle_label} is itself the active latest local red anchor"
+                f"{reopened_local_summary}"
             )
             authority_note = (
                 "the exact newest emitted bundle and the active latest local red anchor coincide on this family snapshot"
@@ -13400,7 +13406,8 @@ def summarize_newest_emitted_split_bundle(
         elif active_red_anchor_bundle_label:
             relation_status = "locally_red_newest_bundle_differs_from_active_red_anchor"
             relation_summary = (
-                f"newest emitted bundle {bundle_label} is locally red, but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
+                f"newest emitted bundle {bundle_label} is locally red{reopened_local_summary}, "
+                f"but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
             )
 
     return {

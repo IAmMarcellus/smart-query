@@ -9056,6 +9056,47 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             summary["newest_emitted_split_bundle"]["summary"],
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_marks_red_newest_bundle_relation_with_local_seams(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1778055126504344287-964853",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != beta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["status"],
+            "locally_red_newest_bundle_is_active_red_anchor",
+        )
+        self.assertIn(
+            "is itself the active latest local red anchor on default order",
+            summary["newest_emitted_split_bundle"][
+                "relation_to_active_latest_local_red_anchor_summary"
+            ],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["reopened_local_bucket_keys"],
+            ["default_order"],
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_newest_emitted_bundle_separately_from_active_red_anchor(self) -> None:
         reports = [
             self._report(

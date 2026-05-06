@@ -21,21 +21,21 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-06 08:12 UTC**.
-- Latest builder/testing follow-through: **2026-05-06 09:15 UTC**.
+- Latest builder/testing follow-through: **2026-05-06 09:49 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260506T0812Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260506T0612Z.json`.
 - Active local anchor inside the checked family: `1778048149227739627-779303`.
 - The authoritative live family snapshot remains `/tmp/sq-family-20260506T0812Z.json`: it keeps the narrowed target on `contract_changed` / `blocked_on_contract_change` / `freeze_candidate_runtime_blocked`, carries accepted bundle-count drift on `default_order + replay_order + query_two`, leaves `after_reset_order (188 -> 189)` in pending persistence review, and still runtime-blocks on family-only `later_query_drift`.
-- Fresh compare-layer capability now separates the **newest emitted split bundle** from the **active latest local red anchor**: the summary stores `newest_emitted_split_bundle`, carries its local qmd/smart-query order and query-family surfaces, and says directly when a greener newest emitted sibling leaves an older red anchor authoritative.
+- Fresh compare-layer capability now separates the **newest emitted split bundle** from the **active latest local red anchor** and keeps the red-newest-bundle path honest too: the summary stores `newest_emitted_split_bundle`, carries its local qmd/smart-query order and query-family surfaces, and now includes the exact reopened local seam labels when the newest emitted bundle itself is locally red.
 - Fresh policy consequence is unchanged and still runtime-conservative: no broad runtime retarget is justified yet, and the next implementation-capable parity move remains another comparable sibling/family refresh rather than a smart-query runtime change.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle or latest_local_anchor_freeze_vs_runtime_transition or bucket_role_transition'`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle'`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
-- Current result: the focused emitted-bundle / latest-local transition compare slice is **green** at `23 passed, 401 deselected`, the full compare-harness suite is **green** at `424 passed in 0.49s`, and the exact Rust replay guard is **green**.
+- Current result: the focused newest-emitted-bundle compare slice is **green** at `2 passed, 423 deselected`, the full compare-harness suite is **green** at `425 passed in 0.48s`, and the exact Rust replay guard is **green**.
 
 ## Operating rules
 
