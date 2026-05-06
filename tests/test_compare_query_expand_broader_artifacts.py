@@ -8999,6 +8999,120 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_distinguishes_newest_emitted_bundle_from_active_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="1778055126504344287-964853",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["bundle_label"],
+            "1778055126504344287-964853",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["status"],
+            "locally_green_newest_bundle_keeps_older_red_anchor_active",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["active_latest_local_red_anchor_bundle_label"],
+            "1777551016467431498-36416",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["local_qmd_internal_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertIn(
+            "active latest local red anchor stays on older sibling 1777551016467431498-36416",
+            summary["newest_emitted_split_bundle"]["summary"],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_newest_emitted_bundle_separately_from_active_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="1778055126504344287-964853",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        )
+
+        self.assertIn("newest emitted split bundle:", rendered)
+        self.assertIn("- bundle: 1778055126504344287-964853", rendered)
+        self.assertIn(
+            "- status: locally_green_newest_bundle_keeps_older_red_anchor_active",
+            rendered,
+        )
+        self.assertIn(
+            "- same-row qmd-only seams on newest emitted bundle: replay order",
+            rendered,
+        )
+        self.assertIn(
+            "- relation to active latest local red anchor: newest emitted bundle 1778055126504344287-964853 is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling 1777551016467431498-36416",
+            rendered,
+        )
+        self.assertIn(
+            "- authority note: do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
+            rendered,
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_tracks_earlier_local_green_signature_examples(self) -> None:
         reports = [
             self._report(

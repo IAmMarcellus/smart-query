@@ -13101,6 +13101,350 @@ def render_qmd_internal_shape_summary(
     return "; ".join(parts)
 
 
+def summarize_local_report_query_family_summary(
+    local_report: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(local_report, dict):
+        return {}
+
+    split_report = local_report.get("split") if isinstance(local_report.get("split"), dict) else local_report
+    cache_reset_split = (
+        ((local_report.get("cache_reset") or {}).get("split") or {})
+        if isinstance(local_report.get("cache_reset"), dict)
+        else {}
+    )
+
+    def preserved_signature_list(key: str) -> list[str]:
+        value = local_report.get(key)
+        if not isinstance(value, list):
+            return []
+        return [str(item).strip() for item in value if str(item).strip()]
+
+    query_count = split_report.get("query_count")
+    query_document_source = str(
+        split_report.get("query_document_source")
+        or local_report.get("query_document_source")
+        or ""
+    ).strip()
+    query_document_signature = query_document_signature_from_run(split_report)
+    revealed_typed_query_signature = normalize_expansion_signature(
+        [
+            str(value)
+            for value in (split_report.get("revealed_typed_query") or [])
+            if str(value).strip()
+        ]
+    )
+    typed_plan_signature = typed_plan_signature_from_run(split_report)
+    reset_query_document_signature = query_document_signature_from_run(cache_reset_split)
+    reset_revealed_typed_query_signature = normalize_expansion_signature(
+        [
+            str(value)
+            for value in (cache_reset_split.get("reset_revealed_typed_query") or [])
+            if str(value).strip()
+        ]
+    )
+    reset_typed_plan_signature = typed_plan_signature_from_run(
+        cache_reset_split
+        | {"typed_plan_rows": (cache_reset_split.get("typed_plan_rows") or [])}
+    )
+
+    if not query_document_signature:
+        query_document_signature = preserved_signature_list("query_document_signature")
+    if not revealed_typed_query_signature:
+        revealed_typed_query_signature = preserved_signature_list(
+            "revealed_typed_query_signature"
+        )
+    if not typed_plan_signature:
+        typed_plan_signature = preserved_signature_list("typed_plan_signature")
+    if not reset_query_document_signature:
+        reset_query_document_signature = preserved_signature_list(
+            "reset_query_document_signature"
+        )
+    if not reset_revealed_typed_query_signature:
+        reset_revealed_typed_query_signature = preserved_signature_list(
+            "reset_revealed_typed_query_signature"
+        )
+    if not reset_typed_plan_signature:
+        reset_typed_plan_signature = preserved_signature_list(
+            "reset_typed_plan_signature"
+        )
+
+    summary: dict[str, Any] = {}
+    if isinstance(query_count, int):
+        summary["query_count"] = query_count
+    if query_document_source:
+        summary["query_document_source"] = query_document_source
+    if query_document_signature:
+        summary["query_document_signature"] = query_document_signature
+    if revealed_typed_query_signature:
+        summary["revealed_typed_query_signature"] = revealed_typed_query_signature
+    if typed_plan_signature:
+        summary["typed_plan_signature"] = typed_plan_signature
+    if reset_query_document_signature:
+        summary["reset_query_document_signature"] = reset_query_document_signature
+    if reset_revealed_typed_query_signature:
+        summary["reset_revealed_typed_query_signature"] = (
+            reset_revealed_typed_query_signature
+        )
+    if reset_typed_plan_signature:
+        summary["reset_typed_plan_signature"] = reset_typed_plan_signature
+    return summary
+
+
+def summarize_local_report_query_two_maintained_family_state(
+    local_report: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(local_report, dict):
+        return {}
+
+    for key in (
+        "_lineage_query_two_maintained_family_state",
+        "query_two_maintained_family_state",
+    ):
+        value = local_report.get(key)
+        if isinstance(value, dict) and (
+            value.get("has_any_surface")
+            or str(value.get("state_label") or "").strip()
+        ):
+            return value
+
+    if any(
+        isinstance(local_report.get(key), dict)
+        for key in ("family_summary", "maintained_family_summary", "best_matches")
+    ):
+        value = summarize_split_bundle_query_two_maintained_family_state(local_report)
+        if value.get("has_any_surface"):
+            return value
+
+    return {}
+
+
+def evaluate_local_split_bundle_report(
+    report: dict[str, Any],
+    fallback_index: int,
+) -> dict[str, Any]:
+    bundle_label = split_bundle_label_from_report(report)
+    split = report.get("split") or {}
+    cache_reset_split = (report.get("cache_reset") or {}).get("split") or {}
+
+    default_order = [str(item) for item in (split.get("order") or [])]
+    smart_query_order = [str(item) for item in (split.get("smart_query_order") or [])]
+    replay_order = [str(item) for item in (split.get("replay_order") or [])]
+    smart_query_replay_order = [
+        str(item) for item in (split.get("smart_query_replay_order") or [])
+    ]
+    reset_order = [str(item) for item in (cache_reset_split.get("reset_order") or [])]
+
+    default_divergence = first_divergence(default_order, smart_query_order)
+    replay_divergence = first_divergence(replay_order, smart_query_replay_order)
+    reset_divergence = (
+        first_divergence(reset_order, smart_query_order) if reset_order else None
+    )
+    qmd_replay_divergence = (
+        first_divergence(replay_order, default_order) if replay_order else None
+    )
+    qmd_after_reset_divergence = (
+        first_divergence(reset_order, default_order) if reset_order else None
+    )
+
+    reopened_local_review_lines: list[str] = []
+    reopened_local_bucket_keys: list[str] = []
+    if default_divergence != "none":
+        reopened_local_bucket_keys.append("default_order")
+        reopened_local_review_lines.append(
+            f"default_order=default order ({default_divergence})"
+        )
+    if replay_divergence != "none":
+        reopened_local_bucket_keys.append("replay_order")
+        reopened_local_review_lines.append(
+            f"replay_order=replay order ({replay_divergence})"
+        )
+    if reset_divergence not in (None, "none"):
+        reopened_local_bucket_keys.append("after_reset_order")
+        reopened_local_review_lines.append(
+            f"after_reset_order=after-reset order ({reset_divergence})"
+        )
+
+    qmd_internal_review_lines: list[str] = []
+    qmd_internal_bucket_keys: list[str] = []
+    if qmd_replay_divergence not in (None, "none"):
+        qmd_internal_bucket_keys.append("replay_order")
+        qmd_internal_review_lines.append(
+            f"replay_order=qmd replay vs default ({qmd_replay_divergence})"
+        )
+    if qmd_after_reset_divergence not in (None, "none"):
+        qmd_internal_bucket_keys.append("after_reset_order")
+        qmd_internal_review_lines.append(
+            f"after_reset_order=qmd after-reset vs default ({qmd_after_reset_divergence})"
+        )
+
+    evaluated_report = {
+        "bundle_label": bundle_label,
+        "split_bundle_dir": str(report.get("split_bundle_dir") or "<none>"),
+        "sort_key": split_bundle_chronology_sort_key(bundle_label, fallback_index),
+        "default_order": default_order,
+        "smart_query_order": smart_query_order,
+        "replay_order": replay_order,
+        "smart_query_replay_order": smart_query_replay_order,
+        "reset_order": reset_order,
+        "default_divergence": default_divergence,
+        "replay_divergence": replay_divergence,
+        "reset_divergence": reset_divergence,
+        "qmd_replay_divergence": qmd_replay_divergence,
+        "qmd_after_reset_divergence": qmd_after_reset_divergence,
+        "local_shape_summary": render_local_alignment_shape_summary(
+            default_divergence=default_divergence,
+            replay_divergence=replay_divergence,
+            reset_divergence=reset_divergence,
+        ),
+        "qmd_internal_shape_summary": render_qmd_internal_shape_summary(
+            qmd_replay_divergence=qmd_replay_divergence,
+            qmd_after_reset_divergence=qmd_after_reset_divergence,
+        ),
+        "local_smart_query_green": (
+            default_divergence == "none" and replay_divergence == "none"
+        ),
+        "qmd_internal_bucket_keys": qmd_internal_bucket_keys,
+        "qmd_internal_bucket_labels": [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in qmd_internal_bucket_keys
+        ],
+        "qmd_internal_review_lines": qmd_internal_review_lines,
+        "reopened_local_bucket_keys": reopened_local_bucket_keys,
+        "reopened_local_bucket_labels": [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in reopened_local_bucket_keys
+        ],
+        "reopened_local_review_lines": reopened_local_review_lines,
+        "query_two_maintained_family_state": summarize_local_report_query_two_maintained_family_state(
+            report
+        ),
+        "local_qmd_order_summary": "; ".join(
+            part
+            for part in [
+                f"default={render_split_order_sequence(default_order)}",
+                f"replay={render_split_order_sequence(replay_order)}",
+                (
+                    f"after-reset={render_split_order_sequence(reset_order)}"
+                    if reset_order
+                    else ""
+                ),
+            ]
+            if part
+        ),
+        "local_smart_query_order_summary": "; ".join(
+            [
+                f"default={render_split_order_sequence(smart_query_order)}",
+                f"replay={render_split_order_sequence(smart_query_replay_order)}",
+            ]
+        ),
+    }
+    evaluated_report.update(summarize_local_report_query_family_summary(report))
+    return evaluated_report
+
+
+def summarize_newest_emitted_split_bundle(
+    reports: list[dict[str, Any]],
+    latest_local_smart_query_red_anchor: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if not reports:
+        return {}
+
+    evaluated_reports = [
+        evaluate_local_split_bundle_report(report, fallback_index)
+        for fallback_index, report in enumerate(reports)
+    ]
+    newest_report_index, newest_report = max(
+        enumerate(evaluated_reports), key=lambda item: item[1].get("sort_key")
+    )
+    newest_report_source = reports[newest_report_index]
+    bundle_label = str(newest_report.get("bundle_label") or "<none>")
+    active_red_anchor_bundle_label = str(
+        (latest_local_smart_query_red_anchor or {}).get("bundle_label") or ""
+    ).strip()
+    local_green = bool(newest_report.get("local_smart_query_green"))
+    reopened_local_bucket_keys = [
+        str(bucket_key)
+        for bucket_key in (newest_report.get("reopened_local_bucket_keys") or [])
+        if str(bucket_key).strip()
+    ]
+    reopened_local_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in reopened_local_bucket_keys
+    ]
+
+    relation_status = "locally_green_newest_bundle_no_red_anchor"
+    relation_summary = (
+        f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay"
+    )
+    authority_note = "record the exact newest emitted bundle separately from any active latest local red anchor"
+    if local_green and active_red_anchor_bundle_label:
+        relation_status = "locally_green_newest_bundle_keeps_older_red_anchor_active"
+        relation_summary = (
+            f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
+            f"so the active latest local red anchor stays on older sibling {active_red_anchor_bundle_label}"
+        )
+        authority_note = (
+            "do not treat a greener newest emitted sibling as a runtime-retarget signal "
+            "when the active latest local red anchor still lives on an older comparable bundle"
+        )
+    elif not local_green:
+        if active_red_anchor_bundle_label == bundle_label:
+            relation_status = "locally_red_newest_bundle_is_active_red_anchor"
+            relation_summary = (
+                f"newest emitted bundle {bundle_label} is itself the active latest local red anchor"
+            )
+            authority_note = (
+                "the exact newest emitted bundle and the active latest local red anchor coincide on this family snapshot"
+            )
+        elif active_red_anchor_bundle_label:
+            relation_status = "locally_red_newest_bundle_differs_from_active_red_anchor"
+            relation_summary = (
+                f"newest emitted bundle {bundle_label} is locally red, but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
+            )
+
+    return {
+        "bundle_label": bundle_label,
+        "split_bundle_dir": str(newest_report.get("split_bundle_dir") or "<none>"),
+        "status": relation_status,
+        "local_status": "local_green" if local_green else "local_red",
+        "active_latest_local_red_anchor_bundle_label": active_red_anchor_bundle_label,
+        "reopened_local_bucket_keys": reopened_local_bucket_keys,
+        "reopened_local_bucket_labels": reopened_local_bucket_labels,
+        "reopened_local_review_lines": list(
+            newest_report.get("reopened_local_review_lines") or []
+        ),
+        "local_qmd_internal_bucket_keys": list(
+            newest_report.get("qmd_internal_bucket_keys") or []
+        ),
+        "local_qmd_internal_bucket_labels": list(
+            newest_report.get("qmd_internal_bucket_labels") or []
+        ),
+        "local_qmd_internal_review_lines": list(
+            newest_report.get("qmd_internal_review_lines") or []
+        ),
+        "local_qmd_order_summary": str(
+            newest_report.get("local_qmd_order_summary") or ""
+        ).strip(),
+        "local_smart_query_order_summary": str(
+            newest_report.get("local_smart_query_order_summary") or ""
+        ).strip(),
+        "local_shape_summary": str(newest_report.get("local_shape_summary") or "").strip(),
+        "local_qmd_internal_shape_summary": str(
+            newest_report.get("qmd_internal_shape_summary") or ""
+        ).strip(),
+        "local_query_family_summary": summarize_local_report_query_family_summary(
+            newest_report_source
+        ),
+        "local_query_two_maintained_family_state": summarize_local_report_query_two_maintained_family_state(
+            newest_report_source
+        ),
+        "relation_to_active_latest_local_red_anchor_summary": relation_summary,
+        "summary": relation_summary,
+        "authority_note": authority_note,
+    }
+
+
 def summarize_latest_local_smart_query_red_anchor(
     reports: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -22543,6 +22887,10 @@ def summarize_split_bundle_branch_selector_reports(
     latest_local_smart_query_red_anchor = summarize_latest_local_smart_query_red_anchor(
         reports
     )
+    newest_emitted_split_bundle = summarize_newest_emitted_split_bundle(
+        reports,
+        latest_local_smart_query_red_anchor,
+    )
     latest_local_anchor_freeze_vs_runtime_relation = (
         summarize_latest_local_anchor_freeze_vs_runtime_relation(
             latest_local_smart_query_red_anchor,
@@ -22594,6 +22942,7 @@ def summarize_split_bundle_branch_selector_reports(
         "compatibility_target_freeze_gate": compatibility_target_freeze_gate,
         "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
         "compatibility_target_posture_transition": compatibility_target_posture_transition,
+        "newest_emitted_split_bundle": newest_emitted_split_bundle,
         "latest_local_smart_query_red_anchor": latest_local_smart_query_red_anchor,
         "latest_local_anchor_freeze_vs_runtime_relation": latest_local_anchor_freeze_vs_runtime_relation,
         "latest_local_anchor_freeze_vs_runtime_transition": latest_local_anchor_freeze_vs_runtime_transition,
@@ -23366,6 +23715,103 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 lines.append(
                     f"- summary: {prior_family_report_selection_relation.get('summary')}"
                 )
+
+    newest_emitted_split_bundle = summary.get("newest_emitted_split_bundle") or {}
+    if newest_emitted_split_bundle:
+        lines.append("newest emitted split bundle:")
+        lines.append(
+            f"- bundle: {newest_emitted_split_bundle.get('bundle_label', '<none>')}"
+        )
+        lines.append(
+            f"- status: {newest_emitted_split_bundle.get('status', '<none>')}"
+        )
+        local_status = str(newest_emitted_split_bundle.get("local_status") or "").strip()
+        if local_status:
+            lines.append(f"- local status: {local_status}")
+        newest_emitted_query_family_summary = render_query_family_summary(
+            newest_emitted_split_bundle.get("local_query_family_summary")
+        )
+        if newest_emitted_query_family_summary:
+            lines.append(
+                f"- newest emitted query family: {newest_emitted_query_family_summary}"
+            )
+        newest_emitted_query_two_maintained_family_state = (
+            render_query_two_maintained_family_state_summary(
+                newest_emitted_split_bundle.get(
+                    "local_query_two_maintained_family_state"
+                )
+            )
+        )
+        if newest_emitted_query_two_maintained_family_state:
+            lines.append(
+                "- newest emitted maintained query-#2 family: "
+                f"{newest_emitted_query_two_maintained_family_state}"
+            )
+        newest_emitted_local_shape_summary = str(
+            newest_emitted_split_bundle.get("local_shape_summary") or ""
+        ).strip()
+        if newest_emitted_local_shape_summary:
+            lines.append(
+                f"- newest emitted local shape: {newest_emitted_local_shape_summary}"
+            )
+        newest_emitted_local_qmd_internal_shape_summary = str(
+            newest_emitted_split_bundle.get("local_qmd_internal_shape_summary") or ""
+        ).strip()
+        if newest_emitted_local_qmd_internal_shape_summary:
+            lines.append(
+                "- newest emitted qmd-only shape: "
+                f"{newest_emitted_local_qmd_internal_shape_summary}"
+            )
+        newest_emitted_reopened_local_review_lines = (
+            newest_emitted_split_bundle.get("reopened_local_review_lines") or []
+        )
+        if newest_emitted_reopened_local_review_lines:
+            lines.append(
+                "- reopened local smart-query seams on newest emitted bundle: "
+                f"{render_surface_list([str(line) for line in newest_emitted_reopened_local_review_lines])}"
+            )
+        newest_emitted_local_qmd_order_summary = str(
+            newest_emitted_split_bundle.get("local_qmd_order_summary") or ""
+        ).strip()
+        if newest_emitted_local_qmd_order_summary:
+            lines.append(
+                f"- newest emitted same-row qmd orders: {newest_emitted_local_qmd_order_summary}"
+            )
+        newest_emitted_local_qmd_internal_bucket_labels = (
+            newest_emitted_split_bundle.get("local_qmd_internal_bucket_labels") or []
+        )
+        if newest_emitted_local_qmd_internal_bucket_labels:
+            lines.append(
+                "- same-row qmd-only seams on newest emitted bundle: "
+                f"{render_surface_list([str(label) for label in newest_emitted_local_qmd_internal_bucket_labels])}"
+            )
+        newest_emitted_local_smart_query_order_summary = str(
+            newest_emitted_split_bundle.get("local_smart_query_order_summary") or ""
+        ).strip()
+        if newest_emitted_local_smart_query_order_summary:
+            lines.append(
+                "- newest emitted same-row smart-query orders: "
+                f"{newest_emitted_local_smart_query_order_summary}"
+            )
+        newest_emitted_relation_summary = str(
+            newest_emitted_split_bundle.get(
+                "relation_to_active_latest_local_red_anchor_summary"
+            )
+            or newest_emitted_split_bundle.get("summary")
+            or ""
+        ).strip()
+        if newest_emitted_relation_summary:
+            lines.append(
+                "- relation to active latest local red anchor: "
+                f"{newest_emitted_relation_summary}"
+            )
+        newest_emitted_authority_note = str(
+            newest_emitted_split_bundle.get("authority_note") or ""
+        ).strip()
+        if newest_emitted_authority_note:
+            lines.append(
+                f"- authority note: {newest_emitted_authority_note}"
+            )
 
     latest_local_smart_query_red_anchor = summary.get("latest_local_smart_query_red_anchor") or {}
     if latest_local_smart_query_red_anchor:
