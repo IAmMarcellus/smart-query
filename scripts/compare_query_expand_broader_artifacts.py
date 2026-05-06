@@ -8,7 +8,7 @@ import pathlib
 import re
 import sys
 from collections import Counter
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 
 def sha256_text(text: str) -> str:
@@ -13358,10 +13358,31 @@ def summarize_newest_emitted_split_bundle(
         enumerate(evaluated_reports), key=lambda item: item[1].get("sort_key")
     )
     newest_report_source = reports[newest_report_index]
+    active_anchor = (
+        latest_local_smart_query_red_anchor
+        if isinstance(latest_local_smart_query_red_anchor, dict)
+        else {}
+    )
     bundle_label = str(newest_report.get("bundle_label") or "<none>")
     active_red_anchor_bundle_label = str(
-        (latest_local_smart_query_red_anchor or {}).get("bundle_label") or ""
+        active_anchor.get("bundle_label") or ""
     ).strip()
+    active_red_anchor_reopened_local_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (active_anchor.get("reopened_local_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    active_red_anchor_reopened_local_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in active_red_anchor_reopened_local_bucket_keys
+    ]
+    active_red_anchor_reopened_local_review_lines = [
+        str(line)
+        for line in (active_anchor.get("reopened_local_review_lines") or [])
+        if str(line).strip()
+    ]
     local_green = bool(newest_report.get("local_smart_query_green"))
     reopened_local_bucket_keys = [
         str(bucket_key)
@@ -13380,9 +13401,16 @@ def summarize_newest_emitted_split_bundle(
     authority_note = "record the exact newest emitted bundle separately from any active latest local red anchor"
     if local_green and active_red_anchor_bundle_label:
         relation_status = "locally_green_newest_bundle_keeps_older_red_anchor_active"
+        active_anchor_reopened_local_summary = ""
+        if active_red_anchor_reopened_local_bucket_labels:
+            active_anchor_reopened_local_summary = (
+                " reopening "
+                + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
+            )
         relation_summary = (
             f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
             f"so the active latest local red anchor stays on older sibling {active_red_anchor_bundle_label}"
+            f"{active_anchor_reopened_local_summary}"
         )
         authority_note = (
             "do not treat a greener newest emitted sibling as a runtime-retarget signal "
@@ -13416,6 +13444,9 @@ def summarize_newest_emitted_split_bundle(
         "status": relation_status,
         "local_status": "local_green" if local_green else "local_red",
         "active_latest_local_red_anchor_bundle_label": active_red_anchor_bundle_label,
+        "active_latest_local_red_anchor_reopened_local_bucket_keys": active_red_anchor_reopened_local_bucket_keys,
+        "active_latest_local_red_anchor_reopened_local_bucket_labels": active_red_anchor_reopened_local_bucket_labels,
+        "active_latest_local_red_anchor_reopened_local_review_lines": active_red_anchor_reopened_local_review_lines,
         "reopened_local_bucket_keys": reopened_local_bucket_keys,
         "reopened_local_bucket_labels": reopened_local_bucket_labels,
         "reopened_local_review_lines": list(
@@ -16566,6 +16597,186 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     runtime_only_bucket_set_changed = (
         previous_runtime_only_bucket_keys != current_runtime_only_bucket_keys
     )
+    bucket_role_transitions = summarize_latest_local_anchor_bucket_role_transitions(
+        previous_anchor_carried_drift_bucket_keys=previous_anchor_changed_bucket_keys,
+        previous_remaining_carried_drift_bucket_keys=previous_remaining_changed_bucket_keys,
+        previous_anchor_runtime_only_bucket_keys=previous_anchor_runtime_only_bucket_keys,
+        previous_remaining_runtime_only_bucket_keys=previous_remaining_runtime_only_bucket_keys,
+        current_anchor_carried_drift_bucket_keys=current_anchor_changed_bucket_keys,
+        current_remaining_carried_drift_bucket_keys=current_remaining_changed_bucket_keys,
+        current_anchor_runtime_only_bucket_keys=current_anchor_runtime_only_bucket_keys,
+        current_remaining_runtime_only_bucket_keys=current_remaining_runtime_only_bucket_keys,
+    )
+
+    def matching_bucket_role_transition_keys(
+        predicate: Callable[[str, str], bool],
+    ) -> list[str]:
+        matching_bucket_keys: list[str] = []
+        for role_transition in bucket_role_transitions:
+            from_role = str(role_transition.get("from_role") or "").strip()
+            to_role = str(role_transition.get("to_role") or "").strip()
+            if not from_role or not to_role or not predicate(from_role, to_role):
+                continue
+            matching_bucket_keys.extend(
+                [
+                    str(bucket_key)
+                    for bucket_key in (role_transition.get("bucket_keys") or [])
+                    if str(bucket_key).strip()
+                ]
+            )
+        return order_compatibility_target_bucket_keys(matching_bucket_keys)
+
+    role_shift_into_anchor_bucket_keys = matching_bucket_role_transition_keys(
+        lambda from_role, to_role: from_role.startswith("family_only_")
+        and to_role.startswith("anchor_")
+    )
+    role_shift_out_of_anchor_bucket_keys = matching_bucket_role_transition_keys(
+        lambda from_role, to_role: from_role.startswith("anchor_")
+        and to_role.startswith("family_only_")
+    )
+    role_shift_into_carried_drift_bucket_keys = matching_bucket_role_transition_keys(
+        lambda from_role, to_role: from_role.endswith("runtime_only")
+        and to_role.endswith("carried_drift")
+    )
+    role_shift_out_of_carried_drift_bucket_keys = matching_bucket_role_transition_keys(
+        lambda from_role, to_role: from_role.endswith("carried_drift")
+        and to_role.endswith("runtime_only")
+    )
+    role_shift_into_anchor_carried_drift_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: to_role == "anchor_carried_drift"
+            and from_role != "anchor_carried_drift"
+        )
+    )
+    role_shift_out_of_anchor_carried_drift_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: from_role == "anchor_carried_drift"
+            and to_role != "anchor_carried_drift"
+        )
+    )
+    role_shift_into_family_only_carried_drift_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: to_role == "family_only_carried_drift"
+            and from_role != "family_only_carried_drift"
+        )
+    )
+    role_shift_out_of_family_only_carried_drift_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: from_role == "family_only_carried_drift"
+            and to_role != "family_only_carried_drift"
+        )
+    )
+    role_shift_into_runtime_only_bucket_keys = matching_bucket_role_transition_keys(
+        lambda from_role, to_role: from_role.endswith("carried_drift")
+        and to_role.endswith("runtime_only")
+    )
+    role_shift_out_of_runtime_only_bucket_keys = matching_bucket_role_transition_keys(
+        lambda from_role, to_role: from_role.endswith("runtime_only")
+        and to_role.endswith("carried_drift")
+    )
+    role_shift_into_anchor_runtime_only_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: to_role == "anchor_runtime_only"
+            and from_role != "anchor_runtime_only"
+        )
+    )
+    role_shift_out_of_anchor_runtime_only_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: from_role == "anchor_runtime_only"
+            and to_role != "anchor_runtime_only"
+        )
+    )
+    role_shift_into_family_only_runtime_only_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: to_role == "family_only_runtime_only"
+            and from_role != "family_only_runtime_only"
+        )
+    )
+    role_shift_out_of_family_only_runtime_only_bucket_keys = (
+        matching_bucket_role_transition_keys(
+            lambda from_role, to_role: from_role == "family_only_runtime_only"
+            and to_role != "family_only_runtime_only"
+        )
+    )
+
+    def render_filtered_bucket_change_summary(
+        *,
+        shared_bucket_keys: list[str] | None,
+        added_bucket_keys: list[str] | None,
+        removed_bucket_keys: list[str] | None,
+        changed_shared_prefix: str,
+        unchanged_shared_prefix: str,
+        added_prefix: str,
+        removed_prefix: str,
+        excluded_added_bucket_keys: list[str] | None = None,
+        excluded_removed_bucket_keys: list[str] | None = None,
+        suppress_if_only_shared: bool = False,
+    ) -> tuple[str, bool]:
+        excluded_added = {
+            str(bucket_key).strip()
+            for bucket_key in (excluded_added_bucket_keys or [])
+            if str(bucket_key).strip()
+        }
+        excluded_removed = {
+            str(bucket_key).strip()
+            for bucket_key in (excluded_removed_bucket_keys or [])
+            if str(bucket_key).strip()
+        }
+        filtered_added_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (added_bucket_keys or [])
+                if str(bucket_key).strip()
+                and str(bucket_key).strip() not in excluded_added
+            ]
+        )
+        filtered_removed_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (removed_bucket_keys or [])
+                if str(bucket_key).strip()
+                and str(bucket_key).strip() not in excluded_removed
+            ]
+        )
+        visible_change = bool(
+            filtered_added_bucket_keys or filtered_removed_bucket_keys
+        )
+        if suppress_if_only_shared and not visible_change:
+            return "", visible_change
+
+        shared_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in (shared_bucket_keys or [])
+            if str(bucket_key).strip()
+        ]
+        filtered_added_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in filtered_added_bucket_keys
+        ]
+        filtered_removed_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in filtered_removed_bucket_keys
+        ]
+
+        parts: list[str] = []
+        if shared_bucket_labels:
+            parts.append(
+                (
+                    changed_shared_prefix
+                    if visible_change
+                    else unchanged_shared_prefix
+                )
+                + render_surface_list(shared_bucket_labels)
+            )
+        if filtered_added_bucket_labels:
+            parts.append(
+                added_prefix + render_surface_list(filtered_added_bucket_labels)
+            )
+        if filtered_removed_bucket_labels:
+            parts.append(
+                removed_prefix + render_surface_list(filtered_removed_bucket_labels)
+            )
+        return "; ".join(parts), visible_change
 
     carried_drift_overlap_status = ""
     carried_drift_overlap_summary = ""
@@ -16945,16 +17156,6 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         runtime_only_partition_transition_summary_parts
     )
 
-    bucket_role_transitions = summarize_latest_local_anchor_bucket_role_transitions(
-        previous_anchor_carried_drift_bucket_keys=previous_anchor_changed_bucket_keys,
-        previous_remaining_carried_drift_bucket_keys=previous_remaining_changed_bucket_keys,
-        previous_anchor_runtime_only_bucket_keys=previous_anchor_runtime_only_bucket_keys,
-        previous_remaining_runtime_only_bucket_keys=previous_remaining_runtime_only_bucket_keys,
-        current_anchor_carried_drift_bucket_keys=current_anchor_changed_bucket_keys,
-        current_remaining_carried_drift_bucket_keys=current_remaining_changed_bucket_keys,
-        current_anchor_runtime_only_bucket_keys=current_anchor_runtime_only_bucket_keys,
-        current_remaining_runtime_only_bucket_keys=current_remaining_runtime_only_bucket_keys,
-    )
     bucket_role_transition_summary = (
         render_latest_local_anchor_bucket_role_transition_summary(
             bucket_role_transitions
@@ -17281,6 +17482,123 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             + render_surface_list(removed_anchor_bucket_labels)
         )
     anchor_seam_transition_summary = "; ".join(anchor_seam_transition_summary_parts)
+    anchor_seam_transition_render_summary, _ = render_filtered_bucket_change_summary(
+        shared_bucket_keys=shared_anchor_bucket_keys,
+        added_bucket_keys=added_anchor_bucket_keys,
+        removed_bucket_keys=removed_anchor_bucket_keys,
+        changed_shared_prefix="shared seams still reopened: ",
+        unchanged_shared_prefix="same seams stayed reopened: ",
+        added_prefix="newly reopened seams: ",
+        removed_prefix="seams no longer reopened: ",
+        excluded_added_bucket_keys=role_shift_into_anchor_bucket_keys,
+        excluded_removed_bucket_keys=role_shift_out_of_anchor_bucket_keys,
+    )
+    carried_drift_transition_render_summary, carried_drift_transition_visible_change = (
+        render_filtered_bucket_change_summary(
+            shared_bucket_keys=shared_carried_drift_bucket_keys,
+            added_bucket_keys=added_carried_drift_bucket_keys,
+            removed_bucket_keys=removed_carried_drift_bucket_keys,
+            changed_shared_prefix="carried-drift seams still shared: ",
+            unchanged_shared_prefix="same carried-drift seams stayed open: ",
+            added_prefix="newly carried-drift seams: ",
+            removed_prefix="carried-drift seams no longer carried: ",
+            excluded_added_bucket_keys=role_shift_into_carried_drift_bucket_keys,
+            excluded_removed_bucket_keys=role_shift_out_of_carried_drift_bucket_keys,
+            suppress_if_only_shared=True,
+        )
+    )
+    carried_drift_partition_anchor_render_summary, carried_drift_partition_anchor_visible_change = (
+        render_filtered_bucket_change_summary(
+            shared_bucket_keys=shared_anchor_carried_drift_bucket_keys,
+            added_bucket_keys=added_anchor_carried_drift_bucket_keys,
+            removed_bucket_keys=removed_anchor_carried_drift_bucket_keys,
+            changed_shared_prefix="anchor-local carried-drift seams still shared: ",
+            unchanged_shared_prefix="same anchor-local carried-drift seams stayed carried: ",
+            added_prefix="newly anchor-local carried-drift seams: ",
+            removed_prefix="carried-drift seams no longer carried on latest local anchor: ",
+            excluded_added_bucket_keys=role_shift_into_anchor_carried_drift_bucket_keys,
+            excluded_removed_bucket_keys=role_shift_out_of_anchor_carried_drift_bucket_keys,
+        )
+    )
+    carried_drift_partition_family_render_summary, carried_drift_partition_family_visible_change = (
+        render_filtered_bucket_change_summary(
+            shared_bucket_keys=shared_remaining_carried_drift_bucket_keys,
+            added_bucket_keys=added_remaining_carried_drift_bucket_keys,
+            removed_bucket_keys=removed_remaining_carried_drift_bucket_keys,
+            changed_shared_prefix="family-only carried-drift remainder still shared: ",
+            unchanged_shared_prefix="same family-only carried-drift remainder stayed open: ",
+            added_prefix="newly family-only carried-drift remainder seams: ",
+            removed_prefix="carried-drift seams no longer left to family-only remainder: ",
+            excluded_added_bucket_keys=role_shift_into_family_only_carried_drift_bucket_keys,
+            excluded_removed_bucket_keys=role_shift_out_of_family_only_carried_drift_bucket_keys,
+        )
+    )
+    carried_drift_partition_transition_render_summary = ""
+    if (
+        carried_drift_partition_anchor_visible_change
+        or carried_drift_partition_family_visible_change
+    ):
+        carried_drift_partition_transition_render_summary = "; ".join(
+            part
+            for part in [
+                carried_drift_partition_anchor_render_summary,
+                carried_drift_partition_family_render_summary,
+            ]
+            if part
+        )
+    runtime_only_transition_render_summary, runtime_only_transition_visible_change = (
+        render_filtered_bucket_change_summary(
+            shared_bucket_keys=shared_runtime_only_bucket_keys,
+            added_bucket_keys=added_runtime_only_bucket_keys,
+            removed_bucket_keys=removed_runtime_only_bucket_keys,
+            changed_shared_prefix="runtime-only seams still shared: ",
+            unchanged_shared_prefix="same runtime-only seams stayed open: ",
+            added_prefix="newly runtime-only seams: ",
+            removed_prefix="runtime-only seams no longer open: ",
+            excluded_added_bucket_keys=role_shift_into_runtime_only_bucket_keys,
+            excluded_removed_bucket_keys=role_shift_out_of_runtime_only_bucket_keys,
+            suppress_if_only_shared=True,
+        )
+    )
+    runtime_only_partition_anchor_render_summary, runtime_only_partition_anchor_visible_change = (
+        render_filtered_bucket_change_summary(
+            shared_bucket_keys=shared_anchor_runtime_only_bucket_keys,
+            added_bucket_keys=added_anchor_runtime_only_bucket_keys,
+            removed_bucket_keys=removed_anchor_runtime_only_bucket_keys,
+            changed_shared_prefix="anchor-local runtime-only seams still shared: ",
+            unchanged_shared_prefix="same anchor-local runtime-only seams stayed reopened: ",
+            added_prefix="newly anchor-local runtime-only seams: ",
+            removed_prefix="runtime-only seams no longer reopened on latest local anchor: ",
+            excluded_added_bucket_keys=role_shift_into_anchor_runtime_only_bucket_keys,
+            excluded_removed_bucket_keys=role_shift_out_of_anchor_runtime_only_bucket_keys,
+        )
+    )
+    runtime_only_partition_family_render_summary, runtime_only_partition_family_visible_change = (
+        render_filtered_bucket_change_summary(
+            shared_bucket_keys=shared_remaining_runtime_only_bucket_keys,
+            added_bucket_keys=added_remaining_runtime_only_bucket_keys,
+            removed_bucket_keys=removed_remaining_runtime_only_bucket_keys,
+            changed_shared_prefix="family-only runtime-only remainder still shared: ",
+            unchanged_shared_prefix="same family-only runtime-only remainder stayed open: ",
+            added_prefix="newly family-only runtime-only remainder seams: ",
+            removed_prefix="runtime-only seams no longer left to family-only remainder: ",
+            excluded_added_bucket_keys=role_shift_into_family_only_runtime_only_bucket_keys,
+            excluded_removed_bucket_keys=role_shift_out_of_family_only_runtime_only_bucket_keys,
+        )
+    )
+    runtime_only_partition_transition_render_summary = ""
+    if (
+        runtime_only_partition_anchor_visible_change
+        or runtime_only_partition_family_visible_change
+    ):
+        runtime_only_partition_transition_render_summary = "; ".join(
+            part
+            for part in [
+                runtime_only_partition_anchor_render_summary,
+                runtime_only_partition_family_render_summary,
+            ]
+            if part
+        )
 
     transition.update(
         {
@@ -17415,18 +17733,18 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     carried_drift_partition_transition_detail = ""
     if (
         carried_drift_partition_has_extra_context
-        and carried_drift_partition_transition_summary
+        and carried_drift_partition_transition_render_summary
         and carried_drift_partition_changed
     ):
         carried_drift_partition_transition_detail = (
             "carried-drift partition shifted too: "
-            f"{carried_drift_partition_transition_summary}"
+            f"{carried_drift_partition_transition_render_summary}"
         )
     carried_drift_transition_detail = ""
-    if carried_drift_transition_summary and carried_drift_bucket_set_changed:
+    if carried_drift_transition_render_summary and carried_drift_bucket_set_changed:
         carried_drift_transition_detail = (
             "carried-drift set shifted too: "
-            f"{carried_drift_transition_summary}"
+            f"{carried_drift_transition_render_summary}"
         )
 
     runtime_only_transition_has_extra_context = bool(
@@ -17440,22 +17758,22 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     runtime_only_partition_transition_detail = ""
     if (
         runtime_only_transition_has_extra_context
-        and runtime_only_partition_transition_summary
+        and runtime_only_partition_transition_render_summary
         and runtime_only_partition_changed
     ):
         runtime_only_partition_transition_detail = (
             "runtime-only blocker partition shifted too: "
-            f"{runtime_only_partition_transition_summary}"
+            f"{runtime_only_partition_transition_render_summary}"
         )
     runtime_only_transition_detail = ""
     if (
         runtime_only_transition_has_extra_context
-        and runtime_only_transition_summary
+        and runtime_only_transition_render_summary
         and runtime_only_bucket_set_changed
     ):
         runtime_only_transition_detail = (
             "runtime-only blocker set shifted too: "
-            f"{runtime_only_transition_summary}"
+            f"{runtime_only_transition_render_summary}"
         )
     runtime_only_persistence_review_transition_detail = ""
     if runtime_only_persistence_review_transition_status in {
@@ -17494,6 +17812,9 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         bucket_role_transition_detail = (
             "seam roles shifted too: " f"{bucket_role_transition_summary}"
         )
+    anchor_seam_transition_detail = ""
+    if anchor_bucket_set_changed and anchor_seam_transition_render_summary:
+        anchor_seam_transition_detail = anchor_seam_transition_render_summary
 
     if (
         previous_relation_status == "runtime_only_only"
@@ -17599,10 +17920,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             transition["summary"] += f" ({'; '.join(transition_detail_parts)})"
     elif previous_relation_status == current_relation_status:
         transition_detail_parts = []
-        if anchor_seam_transition_summary and (
-            anchor_bundle_changed or anchor_bucket_set_changed
-        ):
-            transition_detail_parts.append(anchor_seam_transition_summary)
+        if anchor_seam_transition_detail:
+            transition_detail_parts.append(anchor_seam_transition_detail)
         if bucket_role_transition_detail:
             transition_detail_parts.append(bucket_role_transition_detail)
         if carried_drift_partition_transition_detail:
@@ -17703,8 +18022,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
             )
             transition_detail_parts = []
-            if anchor_seam_transition_summary:
-                transition_detail_parts.append(anchor_seam_transition_summary)
+            if anchor_seam_transition_detail:
+                transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:
                 transition_detail_parts.append(bucket_role_transition_detail)
             if carried_drift_partition_transition_detail:
@@ -17731,8 +18050,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                     f"{previous_relation_status or '<none>'}: {render_surface_list(current_anchor_bucket_labels)}"
                 )
             transition_detail_parts = []
-            if anchor_seam_transition_summary:
-                transition_detail_parts.append(anchor_seam_transition_summary)
+            if anchor_seam_transition_detail:
+                transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:
                 transition_detail_parts.append(bucket_role_transition_detail)
             if carried_drift_partition_transition_detail:
@@ -17758,8 +18077,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 f"{render_surface_list(current_carried_drift_bucket_labels or current_anchor_bucket_labels)}"
             )
             transition_detail_parts = []
-            if anchor_seam_transition_summary:
-                transition_detail_parts.append(anchor_seam_transition_summary)
+            if anchor_seam_transition_detail:
+                transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:
                 transition_detail_parts.append(bucket_role_transition_detail)
             if carried_drift_partition_transition_detail:
@@ -17802,8 +18121,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                     f"{render_surface_list(removed_anchor_runtime_only_bucket_labels)})"
                 )
             transition_detail_parts = []
-            if anchor_seam_transition_summary:
-                transition_detail_parts.append(anchor_seam_transition_summary)
+            if anchor_seam_transition_detail:
+                transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:
                 transition_detail_parts.append(bucket_role_transition_detail)
             if carried_drift_partition_transition_detail:
@@ -17824,8 +18143,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 f"{previous_relation_status} -> {current_relation_status or '<none>'}"
             )
             transition_detail_parts = []
-            if anchor_seam_transition_summary:
-                transition_detail_parts.append(anchor_seam_transition_summary)
+            if anchor_seam_transition_detail:
+                transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:
                 transition_detail_parts.append(bucket_role_transition_detail)
             if carried_drift_partition_transition_detail:
@@ -17846,8 +18165,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 f"{previous_relation_status or '<none>'} -> {current_relation_status or '<none>'}"
             )
             transition_detail_parts = []
-            if anchor_seam_transition_summary:
-                transition_detail_parts.append(anchor_seam_transition_summary)
+            if anchor_seam_transition_detail:
+                transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:
                 transition_detail_parts.append(bucket_role_transition_detail)
             if carried_drift_partition_transition_detail:
@@ -23811,6 +24130,28 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- relation to active latest local red anchor: "
                 f"{newest_emitted_relation_summary}"
+            )
+        newest_emitted_active_anchor_reopened_local_review_lines = (
+            newest_emitted_split_bundle.get(
+                "active_latest_local_red_anchor_reopened_local_review_lines"
+            )
+            or []
+        )
+        active_latest_local_red_anchor_bundle_label = str(
+            newest_emitted_split_bundle.get(
+                "active_latest_local_red_anchor_bundle_label"
+            )
+            or ""
+        ).strip()
+        if (
+            newest_emitted_active_anchor_reopened_local_review_lines
+            and active_latest_local_red_anchor_bundle_label
+            and active_latest_local_red_anchor_bundle_label
+            != str(newest_emitted_split_bundle.get("bundle_label") or "").strip()
+        ):
+            lines.append(
+                "- active latest local red-anchor seams: "
+                f"{render_surface_list([str(line) for line in newest_emitted_active_anchor_reopened_local_review_lines])}"
             )
         newest_emitted_authority_note = str(
             newest_emitted_split_bundle.get("authority_note") or ""
