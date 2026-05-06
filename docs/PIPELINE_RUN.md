@@ -20,19 +20,23 @@
 
 ## Current state
 
-- Latest authoritative live family refresh: **2026-05-06 16:34 UTC**.
-- Latest builder/testing follow-through: **2026-05-06 18:13 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-family-20260506T1634Z.json`.
-- Active prior same-mode family reference: `/tmp/sq-family-20260506T1205Z.json`.
-- Active local anchor inside the checked family: `1778085167330667984-1771629`.
-- The authoritative live family snapshot is `/tmp/sq-family-20260506T1634Z.json`: the narrowed compatibility target still reads `contract_changed` / `blocked_on_contract_change` / `freeze_candidate_runtime_blocked`, the active latest-local red anchor is bundle `1778085167330667984-1771629`, the live split is anchor-local carried `default_order + replay_order`, family-only carried `after_reset_order + query_two`, and family-only runtime-only `later_query_drift`.
-- Fresh compare-layer capability now also records `newest_emitted_split_bundle_transition` against the prior family report, so the checked-family summary can say directly whether the exact newest emitted sibling stayed put, advanced while keeping the same authority relation, or advanced while changing relation to the active latest local red anchor.
-- Fresh policy consequence is still runtime-conservative: this was a compare-layer continuity/authority-readability fix, not a runtime retarget, and the next meaningful move is still the next comparable sibling/family refresh on the same family.
+- Latest authoritative live family refresh: **2026-05-06 20:21 UTC**.
+- Latest builder/testing follow-through: **2026-05-06 20:21 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-family-20260506T2021Z.json`.
+- Active current-code family reference: `/tmp/sq-family-20260506T2021Z-current-code.json`.
+- Active prior same-mode family reference: `/tmp/sq-family-20260506T2005Z.json`.
+- Active local anchor inside the checked family: `1778098879916500758-2145761`.
+- The authoritative current-code family snapshot is `/tmp/sq-family-20260506T2021Z-current-code.json`: the narrowed compatibility target still reads `contract_changed` / `blocked_on_contract_change` / `freeze_candidate_runtime_blocked`, the active latest-local red anchor is bundle `1778098879916500758-2145761`, the live runtime-only blocker set is now latest-local `after_reset_order` alone, and the family-level carried remainder is `default_order + replay_order + query_two + later_query_drift` with `later_query_drift` still on the explicit contract-review path.
+- Fresh compare-layer capability now also handles the exact reachable same-bundle emitted/anchor case honestly: when the newest emitted sibling is green on qmd default/replay but the same bundle is still red on an adjacent seam like after-reset order, the summary no longer incorrectly says an “older sibling” stayed active.
+- Fresh policy consequence is still runtime-conservative: this was a compare-layer honesty fix plus a same-mode family refresh, not a runtime retarget, and the next meaningful move is still the next comparable sibling/family refresh on the same family.
 
 ## Verified gates
 
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or runtime_only_persistence_review_next_action or runtime_only_persistence_review_transition or family_only_runtime_only_persistence_review_ready or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'`
-- Current result: the focused compare-harness slice is **green** at `29 passed, 399 deselected`, and the authoritative family call stays unchanged while newest-emitted sibling continuity is now summarized explicitly.
+- `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k "newest_emitted_bundle or same_bundle_is_active_red_anchor"`
+- `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
+- Current result: the focused compare-harness slice is **green** at `29 passed, 399 deselected`, the same-bundle emitted-bundle regression slice is **green** at `5 passed, 424 deselected`, the exact Rust replay guard is green, and the current-code family reread now describes the 20:21 newest-emitted/active-anchor relation honestly.
 
 ## Operating rules
 
@@ -50,18 +54,18 @@
 ## Immediate next move
 
 - Keep the canonical required-command-capture-compatible lane frozen.
-- Keep `/tmp/sq-family-20260506T1634Z.json` as the last live same-mode family snapshot and treat `/tmp/sq-family-20260506T1205Z.json` as the prior same-mode comparison context.
-- Treat bundle `1778085167330667984-1771629` as the active latest local red anchor, keep the current split explicit (anchor-local carried `default_order + replay_order`; family-only carried `after_reset_order + query_two`; family-only runtime-only `later_query_drift`), and use the repaired newest-emitted-sibling transition summary plus the repaired latest-local seam wording to keep the next comparable refresh honest.
+- Keep `/tmp/sq-family-20260506T2021Z-current-code.json` as the active current-code same-mode family snapshot and treat `/tmp/sq-family-20260506T2005Z.json` as the prior same-mode comparison context.
+- Treat bundle `1778098879916500758-2145761` as the active latest local red anchor, keep the current split explicit (latest-local runtime-only `after_reset_order`; family-level carried `default_order + replay_order + query_two + later_query_drift`), and use the repaired same-bundle newest-emitted summary so the next comparable refresh does not overstate that emitted bundle as an “older sibling” case.
 - Keep the next implementation-capable parity move on the next same-mode sibling/family refresh of the same family — not runtime retargeting.
-- If the next comparable family keeps the same split, judge whether accepted carried drift on `default_order + replay_order + query_two` stays fixed while `after_reset_order` stays bundle-count-only carried and family-only `later_query_drift` stays off-anchor before any narrower-target carry/freeze review and still withhold any smart-query runtime retarget.
+- If the next comparable family keeps the same split, judge whether latest-local `after_reset_order` persists while accepted carried drift on `default_order + replay_order + query_two` stays fixed and `later_query_drift` gets its explicit bundle-count contract review before any narrower-target carry/freeze review and still withhold any smart-query runtime retarget.
 
 ## Why the lane is still blocked
 
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
-- the authoritative checked family still leaves `after_reset_order` in one-more-refresh bundle-count-only persistence review while `later_query_drift` survives as the lone family-only runtime blocker and `replay_order` remains locally runtime-only on the active red anchor
-- the greener ignored-live default-order/hit-set pass is still not closure evidence by itself, because that emitted bundle is also the active latest local red anchor and still diverges on replay / typed-plan surfaces
-- because one family-only runtime-only remainder still survives, one persistence seam is still open, and the family is still contract-changed, broader standalone `expand:` parity is still open even after the current compare-layer wording fix
+- the authoritative checked family still keeps latest-local `after_reset_order` as a runtime-only blocker even though qmd default and replay re-closed on the newest emitted bundle
+- the family is still `contract_changed`, and `later_query_drift` has moved onto a bundle-count-only carried path that still needs an explicit accept/reject contract decision before any freeze/runtime move
+- because one latest-local runtime-only seam still survives, one carried seam still needs explicit contract review, and the family is still contract-changed, broader standalone `expand:` parity is still open even after the current compare-layer wording fix
 
 ## Latest evidence snapshot
 

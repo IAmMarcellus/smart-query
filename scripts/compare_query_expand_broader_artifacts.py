@@ -13400,22 +13400,34 @@ def summarize_newest_emitted_split_bundle(
     )
     authority_note = "record the exact newest emitted bundle separately from any active latest local red anchor"
     if local_green and active_red_anchor_bundle_label:
-        relation_status = "locally_green_newest_bundle_keeps_older_red_anchor_active"
         active_anchor_reopened_local_summary = ""
         if active_red_anchor_reopened_local_bucket_labels:
             active_anchor_reopened_local_summary = (
                 " reopening "
                 + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
             )
-        relation_summary = (
-            f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
-            f"so the active latest local red anchor stays on older sibling {active_red_anchor_bundle_label}"
-            f"{active_anchor_reopened_local_summary}"
-        )
-        authority_note = (
-            "do not treat a greener newest emitted sibling as a runtime-retarget signal "
-            "when the active latest local red anchor still lives on an older comparable bundle"
-        )
+        if active_red_anchor_bundle_label == bundle_label:
+            relation_status = "locally_green_newest_bundle_is_active_red_anchor"
+            relation_summary = (
+                f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
+                f"but it is also the active latest local red anchor"
+                f"{active_anchor_reopened_local_summary}"
+            )
+            authority_note = (
+                "the exact newest emitted bundle can still be the active latest local red anchor "
+                "when adjacent local seams stay red on that same bundle"
+            )
+        else:
+            relation_status = "locally_green_newest_bundle_keeps_older_red_anchor_active"
+            relation_summary = (
+                f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
+                f"so the active latest local red anchor stays on older sibling {active_red_anchor_bundle_label}"
+                f"{active_anchor_reopened_local_summary}"
+            )
+            authority_note = (
+                "do not treat a greener newest emitted sibling as a runtime-retarget signal "
+                "when the active latest local red anchor still lives on an older comparable bundle"
+            )
     elif not local_green:
         reopened_local_summary = ""
         if reopened_local_bucket_labels:

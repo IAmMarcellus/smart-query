@@ -9112,6 +9112,64 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["default_order"],
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_marks_green_newest_bundle_when_same_bundle_is_active_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                reset_request_query_two="vec:definition+importance+retrieval",
+                reset_revealed_query_two="vec: definition of retrieval and its importance",
+                reset_typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1778098879916500758-2145761",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                reset_order=["zeta.md", "epsilon.md", "beta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                reset_request_query_two="vec:definition+importance+retrieval",
+                reset_revealed_query_two="vec: definition of retrieval and its importance",
+                reset_typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["status"],
+            "locally_green_newest_bundle_is_active_red_anchor",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"][
+                "active_latest_local_red_anchor_bundle_label"
+            ],
+            "1778098879916500758-2145761",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"][
+                "active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ],
+            ["after_reset_order"],
+        )
+        self.assertIn(
+            "but it is also the active latest local red anchor reopening after-reset order",
+            summary["newest_emitted_split_bundle"]["summary"],
+        )
+        self.assertIn(
+            "same bundle",
+            summary["newest_emitted_split_bundle"]["authority_note"],
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_tracks_newest_emitted_bundle_transition_against_prior_family_report(self) -> None:
         prior_reports = [
             self._report(
