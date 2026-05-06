@@ -9258,6 +9258,44 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             summary["newest_emitted_split_bundle_transition"]["summary"],
         )
 
+    def test_summarize_newest_emitted_split_bundle_transition_reports_active_red_anchor_movement_with_same_relation(self) -> None:
+        transition = MODULE.summarize_newest_emitted_split_bundle_transition(
+            {
+                "bundle_label": "1778085167330667984-1771629",
+                "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                "active_latest_local_red_anchor_bundle_label": "1778085167330667900-1771620",
+                "relation_to_active_latest_local_red_anchor_summary": (
+                    "newest emitted bundle 1778085167330667984-1771629 is locally green on smart-query default/replay, "
+                    "so the active latest local red anchor stays on older sibling 1778085167330667900-1771620 reopening default order"
+                ),
+            },
+            previous_summary={
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "1778055126504344287-964853",
+                    "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "active_latest_local_red_anchor_bundle_label": "1778055126504344200-964850",
+                    "relation_to_active_latest_local_red_anchor_summary": (
+                        "newest emitted bundle 1778055126504344287-964853 is locally green on smart-query default/replay, "
+                        "so the active latest local red anchor stays on older sibling 1778055126504344200-964850 reopening default order"
+                    ),
+                }
+            },
+        )
+
+        self.assertEqual(transition["status"], "newer_bundle_same_relation")
+        self.assertEqual(
+            transition["active_latest_local_red_anchor_transition_status"],
+            "active_red_anchor_changed",
+        )
+        self.assertEqual(
+            transition["active_latest_local_red_anchor_transition_summary"],
+            "active latest local red anchor moved 1778055126504344200-964850 -> 1778085167330667900-1771620",
+        )
+        self.assertIn(
+            "active latest local red anchor moved 1778055126504344200-964850 -> 1778085167330667900-1771620",
+            transition["summary"],
+        )
+
     def test_render_split_bundle_branch_selector_summary_includes_newest_emitted_bundle_transition(self) -> None:
         prior_reports = [
             self._report(
@@ -9326,6 +9364,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- status: newer_bundle_relation_changed", rendered)
         self.assertIn(
             "prior=1778055126504344287-964853, current=1778085167330667984-1771629",
+            rendered,
+        )
+        self.assertIn(
+            "- active red-anchor transition: active_red_anchor_changed",
+            rendered,
+        )
+        self.assertIn(
+            "- active red-anchor summary: active latest local red anchor moved 1777551016467431498-36416 -> 1778085167330667984-1771629",
             rendered,
         )
 

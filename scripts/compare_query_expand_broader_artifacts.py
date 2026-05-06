@@ -13647,6 +13647,35 @@ def summarize_newest_emitted_split_bundle_transition(
         or ""
     ).strip()
 
+    if current_active_anchor_bundle_label and previous_active_anchor_bundle_label:
+        if current_active_anchor_bundle_label == previous_active_anchor_bundle_label:
+            active_anchor_transition_status = "same_active_red_anchor"
+            active_anchor_transition_summary = (
+                "active latest local red anchor stayed on "
+                f"{current_active_anchor_bundle_label}"
+            )
+        else:
+            active_anchor_transition_status = "active_red_anchor_changed"
+            active_anchor_transition_summary = (
+                "active latest local red anchor moved "
+                f"{previous_active_anchor_bundle_label} -> {current_active_anchor_bundle_label}"
+            )
+    elif current_active_anchor_bundle_label:
+        active_anchor_transition_status = "no_previous_active_red_anchor"
+        active_anchor_transition_summary = (
+            "current family report now exposes active latest local red anchor "
+            f"{current_active_anchor_bundle_label}"
+        )
+    elif previous_active_anchor_bundle_label:
+        active_anchor_transition_status = "no_current_active_red_anchor"
+        active_anchor_transition_summary = (
+            "current family report no longer exposes active latest local red anchor "
+            f"{previous_active_anchor_bundle_label}"
+        )
+    else:
+        active_anchor_transition_status = "no_active_red_anchor_in_either_report"
+        active_anchor_transition_summary = "neither family report exposed an active latest local red anchor"
+
     if not current_bundle_label:
         return {
             "status": "no_current_newest_emitted_split_bundle",
@@ -13657,6 +13686,8 @@ def summarize_newest_emitted_split_bundle_transition(
             "current_relation_status": current_status,
             "previous_active_latest_local_red_anchor_bundle_label": previous_active_anchor_bundle_label,
             "current_active_latest_local_red_anchor_bundle_label": current_active_anchor_bundle_label,
+            "active_latest_local_red_anchor_transition_status": active_anchor_transition_status,
+            "active_latest_local_red_anchor_transition_summary": active_anchor_transition_summary,
             "previous_relation_summary": previous_relation_summary,
             "current_relation_summary": current_relation_summary,
         }
@@ -13674,6 +13705,8 @@ def summarize_newest_emitted_split_bundle_transition(
             "current_relation_status": current_status,
             "previous_active_latest_local_red_anchor_bundle_label": previous_active_anchor_bundle_label,
             "current_active_latest_local_red_anchor_bundle_label": current_active_anchor_bundle_label,
+            "active_latest_local_red_anchor_transition_status": active_anchor_transition_status,
+            "active_latest_local_red_anchor_transition_summary": active_anchor_transition_summary,
             "previous_relation_summary": previous_relation_summary,
             "current_relation_summary": current_relation_summary,
         }
@@ -13705,6 +13738,9 @@ def summarize_newest_emitted_split_bundle_transition(
             f"{current_relation_summary or current_bundle_label}"
         )
 
+    if active_anchor_transition_status == "active_red_anchor_changed":
+        summary = f"{summary}; {active_anchor_transition_summary}"
+
     return {
         "status": status,
         "summary": summary,
@@ -13714,6 +13750,8 @@ def summarize_newest_emitted_split_bundle_transition(
         "current_relation_status": current_status,
         "previous_active_latest_local_red_anchor_bundle_label": previous_active_anchor_bundle_label,
         "current_active_latest_local_red_anchor_bundle_label": current_active_anchor_bundle_label,
+        "active_latest_local_red_anchor_transition_status": active_anchor_transition_status,
+        "active_latest_local_red_anchor_transition_summary": active_anchor_transition_summary,
         "previous_relation_summary": previous_relation_summary,
         "current_relation_summary": current_relation_summary,
     }
@@ -24427,6 +24465,26 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             f"prior={newest_emitted_split_bundle_transition.get('previous_relation_status', '<none>') or '<none>'}, "
             f"current={newest_emitted_split_bundle_transition.get('current_relation_status', '<none>') or '<none>'}"
         )
+        active_anchor_transition_status = str(
+            newest_emitted_split_bundle_transition.get(
+                "active_latest_local_red_anchor_transition_status"
+            )
+            or ""
+        ).strip()
+        active_anchor_transition_summary = str(
+            newest_emitted_split_bundle_transition.get(
+                "active_latest_local_red_anchor_transition_summary"
+            )
+            or ""
+        ).strip()
+        if active_anchor_transition_status:
+            lines.append(
+                f"- active red-anchor transition: {active_anchor_transition_status}"
+            )
+        if active_anchor_transition_summary:
+            lines.append(
+                f"- active red-anchor summary: {active_anchor_transition_summary}"
+            )
         newest_emitted_split_bundle_transition_summary = str(
             newest_emitted_split_bundle_transition.get("summary") or ""
         ).strip()
