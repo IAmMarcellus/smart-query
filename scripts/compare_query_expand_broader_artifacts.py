@@ -17067,7 +17067,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                 transition["summary"] = (
                     "the latest-local runtime-only reopen persists across a new local anchor "
                     f"({previous_anchor_bundle_label} -> {current_anchor_bundle_label}) while keeping the same seams: "
-                    f"{render_surface_list(current_anchor_bucket_labels)}"
+                    f"{render_surface_list(current_anchor_bucket_labels)}; the broader family posture otherwise stayed unchanged"
                 )
         elif not anchor_bundle_changed and anchor_bucket_set_changed:
             transition["status"] = "runtime_only_persists_same_anchor_changed_seams"

@@ -13884,7 +13884,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["summary"],
-            "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
+            "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order; the broader family posture otherwise stayed unchanged",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_shared_and_new_seams_when_relation_flips(self) -> None:
@@ -19299,7 +19299,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "shared_anchor_bucket_labels": ["default order", "replay order"],
                     "added_anchor_bucket_labels": [],
                     "removed_anchor_bucket_labels": [],
-                    "summary": "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
+                    "summary": "the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order; the broader family posture otherwise stayed unchanged",
                 },
             }
         )
@@ -19329,7 +19329,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor relation transition summary: the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order",
+            "- latest local anchor relation transition summary: the latest-local runtime-only reopen persists across a new local anchor (split-red-prior -> split-red-current) while keeping the same seams: default order and replay order; the broader family posture otherwise stayed unchanged",
             rendered,
         )
 
