@@ -13892,6 +13892,74 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_keeps_full_carried_drift_context_when_runtime_only_is_split(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["replay_order", "after_reset_order"],
+            },
+            {
+                "changed_bucket_keys": [
+                    "default_order",
+                    "after_reset_order",
+                    "query_two",
+                ],
+                "runtime_only_blocking_bucket_keys": [
+                    "replay_order",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_keys": [
+                    "replay_order",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "replay_order=replay order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (qmd replay order already has one dominant representative state)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+                "runtime_only_blocking_ready_bucket_next_actions": [
+                    "replay_order=replay order: carry qmd replay order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                    "later_query_drift=later-query drift: carry later-query drift forward within query-#2 branch aligned importance branch on dominant state query-count: 4 | request-tail: expand: importance",
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "replay_order=replay order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (qmd replay order already has one dominant representative state)",
+                    "later_query_drift=later-query drift -> query-count: 4 | request-tail: expand: importance (within query-#2 aligned importance branch) [dominant; 2 bundles] (later-query drift already has one dominant representative state)",
+                ],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 202 -> 205)",
+                    "after_reset_order=after-reset order (bundle count: 191 -> 192)",
+                    "query_two=query-#2 (bundle count: 151 -> 153)",
+                ],
+                "bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 202 -> 205)",
+                    "after_reset_order=after-reset order (bundle count: 191 -> 192)",
+                    "query_two=query-#2 (bundle count: 151 -> 153)",
+                ],
+                "focus_bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 202 -> 205)",
+                    "after_reset_order=after-reset order (bundle count: 191 -> 192)",
+                    "query_two=query-#2 (bundle count: 151 -> 153)",
+                ],
+            },
+        )
+
+        self.assertEqual(relation["status"], "mixed_carried_drift_and_runtime_only")
+        self.assertEqual(
+            relation["summary"],
+            "latest local red anchor split-red-current keeps anchor-local carried drift on after-reset order and reopens runtime-only seams outside the carried drift on replay order; family-only carried remainder still open elsewhere in the family: default order and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage while accepted carried drift stays fixed on default order and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_family_only_runtime_only_persistence_review_ready(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
             {

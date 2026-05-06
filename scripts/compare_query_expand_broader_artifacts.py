@@ -15740,8 +15740,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     if anchor_changed_bucket_keys and anchor_runtime_only_bucket_keys:
         status = "mixed_carried_drift_and_runtime_only"
         summary = (
-            f"latest local red anchor {anchor_bundle_label} reopens carried-drift seams "
-            f"{render_surface_list(anchor_changed_bucket_labels)} and runtime-only seams outside the carried drift "
+            f"latest local red anchor {anchor_bundle_label} keeps anchor-local carried drift on "
+            f"{render_surface_list(anchor_changed_bucket_labels)} and reopens runtime-only seams outside the carried drift on "
             f"{render_surface_list(anchor_runtime_only_bucket_labels)}"
         )
     elif anchor_runtime_only_bucket_keys:
@@ -15817,17 +15817,17 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
                     base_summary=(
                         "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage"
                     ),
-                    changed_bucket_keys=remaining_changed_bucket_keys,
-                    changed_bucket_labels=remaining_changed_bucket_labels,
-                    changed_bucket_review_lines=remaining_changed_bucket_review_lines,
+                    changed_bucket_keys=changed_bucket_keys,
+                    changed_bucket_labels=changed_bucket_labels,
+                    changed_bucket_review_lines=changed_bucket_review_lines,
                 )
             )
             if remaining_changed_bucket_labels:
                 runtime_only_persistence_review_next_action = (
                     render_branch_selector_runtime_only_persistence_with_carried_drift_next_action(
-                        changed_bucket_keys=remaining_changed_bucket_keys,
-                        changed_bucket_labels=remaining_changed_bucket_labels,
-                        changed_bucket_review_lines=remaining_changed_bucket_review_lines,
+                        changed_bucket_keys=changed_bucket_keys,
+                        changed_bucket_labels=changed_bucket_labels,
+                        changed_bucket_review_lines=changed_bucket_review_lines,
                         anchor_runtime_only_present=True,
                         family_only_runtime_only_present=True,
                     )
