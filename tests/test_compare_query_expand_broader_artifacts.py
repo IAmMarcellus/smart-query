@@ -14486,7 +14486,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(transition["same_anchor_seams_reclassified"])
         self.assertEqual(
             transition["summary"],
-            "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order; runtime-only persistence-review scope changed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review)",
+            "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order; runtime-only persistence-review scope widened while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_does_not_claim_same_anchor_reclassification_when_bundle_changes(self) -> None:
@@ -14537,7 +14537,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(transition["new_anchor_same_seams_reopened"])
         self.assertEqual(
             transition["summary"],
-            "a newer local anchor still reopens the same local seams, and they now classify as a pure runtime-only reopen after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order; runtime-only persistence-review scope changed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review)",
+            "a newer local anchor still reopens the same local seams, and they now classify as a pure runtime-only reopen after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order; runtime-only persistence-review scope widened while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_carried_drift_partition_swap_when_relation_persists(self) -> None:
@@ -14877,15 +14877,64 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             widened_transition["runtime_only_persistence_review_transition_status"],
-            "persistence_review_scope_changed_still_ready",
+            "persistence_review_scope_widened_still_ready",
         )
         self.assertEqual(
             widened_transition["runtime_only_persistence_review_transition_summary"],
-            "runtime-only persistence-review scope changed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review",
+            "runtime-only persistence-review scope widened while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review",
         )
         self.assertIn(
-            "runtime-only persistence-review scope changed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review",
+            "runtime-only persistence-review scope widened while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local and family-only runtime-only persistence review",
             widened_transition["summary"],
+        )
+
+        narrowed_transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            {
+                "status": "mixed_carried_drift_and_runtime_only",
+                "anchor_bundle_label": "split-red-current",
+                "anchor_bucket_keys": ["default_order", "replay_order"],
+                "anchor_changed_bucket_keys": ["default_order", "replay_order"],
+                "anchor_runtime_only_bucket_keys": ["after_reset_order"],
+                "remaining_changed_bucket_keys": ["query_two", "later_query_drift"],
+                "remaining_runtime_only_bucket_keys": [],
+                "runtime_only_persistence_review_status": "ready_for_persistence_review",
+            },
+            {
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "carried_drift_only",
+                    "anchor_bundle_label": "split-red-prior",
+                    "anchor_bucket_keys": ["default_order"],
+                    "anchor_changed_bucket_keys": ["default_order"],
+                    "remaining_changed_bucket_keys": [
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                    ],
+                    "remaining_runtime_only_bucket_keys": ["later_query_drift"],
+                    "runtime_only_persistence_review_status": "ready_for_persistence_review",
+                }
+            },
+        )
+
+        self.assertEqual(
+            narrowed_transition["previous_runtime_only_persistence_review_scope"],
+            "family_only",
+        )
+        self.assertEqual(
+            narrowed_transition["current_runtime_only_persistence_review_scope"],
+            "anchor_only",
+        )
+        self.assertEqual(
+            narrowed_transition["runtime_only_persistence_review_transition_status"],
+            "persistence_review_scope_narrowed_still_ready",
+        )
+        self.assertEqual(
+            narrowed_transition["runtime_only_persistence_review_transition_summary"],
+            "runtime-only persistence-review scope narrowed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local runtime-only persistence review",
+        )
+        self.assertIn(
+            "runtime-only persistence-review scope narrowed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local runtime-only persistence review",
+            narrowed_transition["summary"],
         )
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_tracks_missing_runtime_only_candidate_coverage(self) -> None:
@@ -19711,6 +19760,33 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- latest local anchor runtime-only persistence review transition summary: family-only runtime-only blocker persistence review is now ready after the previous comparable family report still read needs_candidate_coverage",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_narrowed_runtime_only_persistence_review_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "previous_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "current_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "previous_runtime_only_persistence_review_scope": "family_only",
+                    "current_runtime_only_persistence_review_scope": "anchor_only",
+                    "runtime_only_persistence_review_transition_status": "persistence_review_scope_narrowed_still_ready",
+                    "runtime_only_persistence_review_transition_summary": "runtime-only persistence-review scope narrowed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local runtime-only persistence review",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review scopes: previous=family_only, current=anchor_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review transition: persistence_review_scope_narrowed_still_ready",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review transition summary: runtime-only persistence-review scope narrowed while staying ready across comparable family reports: family-only runtime-only blocker persistence review -> latest-local runtime-only persistence review",
             rendered,
         )
 

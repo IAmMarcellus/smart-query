@@ -15648,6 +15648,33 @@ def render_runtime_only_persistence_review_label(scope: str) -> str:
     return "runtime-only persistence review"
 
 
+def classify_runtime_only_persistence_review_scope_change(
+    previous_scope: str, current_scope: str
+) -> str:
+    if previous_scope == current_scope:
+        return "unchanged"
+    if not previous_scope or previous_scope == "none":
+        return "introduced"
+    if not current_scope or current_scope == "none":
+        return "removed"
+
+    scope_rank = {
+        "none": 0,
+        "anchor_only": 1,
+        "family_only": 2,
+        "anchor_and_family": 3,
+    }
+    previous_rank = scope_rank.get(previous_scope)
+    current_rank = scope_rank.get(current_scope)
+    if previous_rank is None or current_rank is None:
+        return "shifted"
+    if current_rank > previous_rank:
+        return "widened"
+    if current_rank < previous_rank:
+        return "narrowed"
+    return "shifted"
+
+
 def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     latest_local_anchor_freeze_vs_runtime_relation: dict[str, Any] | None,
     previous_summary: dict[str, Any] | None,
@@ -16440,56 +16467,140 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
             previous_runtime_only_persistence_review_scope
             != current_runtime_only_persistence_review_scope
         )
+        runtime_only_persistence_review_scope_change_direction = (
+            classify_runtime_only_persistence_review_scope_change(
+                previous_runtime_only_persistence_review_scope,
+                current_runtime_only_persistence_review_scope,
+            )
+        )
         if (
             current_runtime_only_persistence_review_status == "ready_for_persistence_review"
             and runtime_only_persistence_review_scope_changed
         ):
-            runtime_only_persistence_review_transition_status = (
-                "persistence_review_scope_changed_still_ready"
-            )
-            runtime_only_persistence_review_transition_summary = (
-                "runtime-only persistence-review scope changed while staying ready across comparable family reports: "
-                f"{previous_runtime_only_persistence_review_label} -> "
-                f"{current_runtime_only_persistence_review_label}"
-            )
+            if runtime_only_persistence_review_scope_change_direction == "widened":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_widened_still_ready"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope widened while staying ready across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
+            elif runtime_only_persistence_review_scope_change_direction == "narrowed":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_narrowed_still_ready"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope narrowed while staying ready across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
+            else:
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_changed_still_ready"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope changed while staying ready across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
         elif (
             current_runtime_only_persistence_review_status
             == "needs_candidate_coverage"
             and runtime_only_persistence_review_scope_changed
         ):
-            runtime_only_persistence_review_transition_status = (
-                "persistence_review_scope_changed_still_needs_candidate_coverage"
-            )
-            runtime_only_persistence_review_transition_summary = (
-                "runtime-only persistence-review scope changed while candidate coverage is still missing across comparable family reports: "
-                f"{previous_runtime_only_persistence_review_label} -> "
-                f"{current_runtime_only_persistence_review_label}"
-            )
+            if runtime_only_persistence_review_scope_change_direction == "widened":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_widened_still_needs_candidate_coverage"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope widened while candidate coverage is still missing across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
+            elif runtime_only_persistence_review_scope_change_direction == "narrowed":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_narrowed_still_needs_candidate_coverage"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope narrowed while candidate coverage is still missing across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
+            else:
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_changed_still_needs_candidate_coverage"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope changed while candidate coverage is still missing across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
         elif (
             current_runtime_only_persistence_review_status == "needs_more_narrowing"
             and runtime_only_persistence_review_scope_changed
         ):
-            runtime_only_persistence_review_transition_status = (
-                "persistence_review_scope_changed_still_needs_more_narrowing"
-            )
-            runtime_only_persistence_review_transition_summary = (
-                "runtime-only persistence-review scope changed while more narrowing is still required across comparable family reports: "
-                f"{previous_runtime_only_persistence_review_label} -> "
-                f"{current_runtime_only_persistence_review_label}"
-            )
+            if runtime_only_persistence_review_scope_change_direction == "widened":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_widened_still_needs_more_narrowing"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope widened while more narrowing is still required across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
+            elif runtime_only_persistence_review_scope_change_direction == "narrowed":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_narrowed_still_needs_more_narrowing"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope narrowed while more narrowing is still required across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
+            else:
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_changed_still_needs_more_narrowing"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope changed while more narrowing is still required across comparable family reports: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label}"
+                )
         elif (
             current_runtime_only_persistence_review_status
             and runtime_only_persistence_review_scope_changed
         ):
-            runtime_only_persistence_review_transition_status = (
-                "persistence_review_scope_changed_status_unchanged"
-            )
-            runtime_only_persistence_review_transition_summary = (
-                "runtime-only persistence-review scope changed across comparable family reports while keeping the same status: "
-                f"{previous_runtime_only_persistence_review_label} -> "
-                f"{current_runtime_only_persistence_review_label} "
-                f"({current_runtime_only_persistence_review_status})"
-            )
+            if runtime_only_persistence_review_scope_change_direction == "widened":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_widened_status_unchanged"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope widened across comparable family reports while keeping the same status: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label} "
+                    f"({current_runtime_only_persistence_review_status})"
+                )
+            elif runtime_only_persistence_review_scope_change_direction == "narrowed":
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_narrowed_status_unchanged"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope narrowed across comparable family reports while keeping the same status: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label} "
+                    f"({current_runtime_only_persistence_review_status})"
+                )
+            else:
+                runtime_only_persistence_review_transition_status = (
+                    "persistence_review_scope_changed_status_unchanged"
+                )
+                runtime_only_persistence_review_transition_summary = (
+                    "runtime-only persistence-review scope changed across comparable family reports while keeping the same status: "
+                    f"{previous_runtime_only_persistence_review_label} -> "
+                    f"{current_runtime_only_persistence_review_label} "
+                    f"({current_runtime_only_persistence_review_status})"
+                )
         elif current_runtime_only_persistence_review_status == "ready_for_persistence_review":
             runtime_only_persistence_review_transition_status = (
                 "persistence_review_still_ready"
@@ -16822,9 +16933,17 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         "persistence_review_became_ready",
         "persistence_review_no_longer_ready",
         "persistence_review_scope_changed_still_ready",
+        "persistence_review_scope_widened_still_ready",
+        "persistence_review_scope_narrowed_still_ready",
         "persistence_review_scope_changed_still_needs_candidate_coverage",
+        "persistence_review_scope_widened_still_needs_candidate_coverage",
+        "persistence_review_scope_narrowed_still_needs_candidate_coverage",
         "persistence_review_scope_changed_still_needs_more_narrowing",
+        "persistence_review_scope_widened_still_needs_more_narrowing",
+        "persistence_review_scope_narrowed_still_needs_more_narrowing",
         "persistence_review_scope_changed_status_unchanged",
+        "persistence_review_scope_widened_status_unchanged",
+        "persistence_review_scope_narrowed_status_unchanged",
         "persistence_review_status_changed",
         "persistence_review_status_current_only",
         "persistence_review_status_previous_only",
