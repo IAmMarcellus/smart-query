@@ -21,19 +21,20 @@
 ## Current state
 
 - Latest authoritative live family refresh: **2026-05-06 22:22 UTC**.
-- Latest builder follow-through: **2026-05-06 23:15 UTC**.
+- Latest builder follow-through: **2026-05-06 23:45 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260506T2222Z.json`.
 - Active current-code family reference: `/tmp/sq-family-20260506T2222Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260506T2211Z.json`.
 - Active local anchor inside the checked family: `1778106192049360351-2341978`.
 - The authoritative same-mode family snapshot is `/tmp/sq-family-20260506T2222Z.json`: the narrowed compatibility target now reads `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`, the active latest-local red anchor is bundle `1778106192049360351-2341978`, the latest-local runtime-only seam set is now `default_order + after_reset_order`, and the family-only runtime remainder is `replay_order + query_two + later_query_drift` with no carried-drift buckets left.
 - Fresh emitted-bundle evidence keeps the request/bootstrap branch widened at `query_count=5`: qmd replay matches smart-query replay exactly, qmd default reopens locally, qmd after-reset also reopens locally, and the emitted row stays on `query_document_source=qmd-state-typed-plan`.
-- Fresh builder code follow-through stayed runtime-conservative and only sharpened the compare layer again: latest-local-anchor transition rendering now also recomputes seam-overlap / persistence-review / top-level relation summaries from the stored payload, so stale 22:22 family JSON rereads honestly on the current tree instead of hiding the shift from anchor-local `default_order + replay_order` to anchor-local `default_order + after_reset_order` behind older summary text.
+- Fresh builder code follow-through stayed runtime-conservative and only sharpened the compare layer again: branch-selector prior-family posture rendering now also recomputes status-transition lines plus gate-effect / top-level posture summaries from the stored previous/current statuses, so stale 22:22 family JSON rereads honestly on the current tree instead of hiding posture/gate-effect shifts behind older summary text.
 - Fresh policy consequence is still runtime-conservative: no smart-query runtime retarget is justified, the 22:22 family remains authoritative, and the next meaningful move is still the next comparable sibling/family refresh against this exact checked-family anchor/seam split.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'resolve_branch_selector_compatibility_target_posture_transition_recomputes_stale_derived_fields or recomputes_stale_prior_family_posture_transition or backfills_legacy_gate_effect_flags_from_statuses'`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'stale_newest_emitted_transition_summary or stale_latest_local_anchor_transition_fields'`
 - `python3 - <<'PY' ... render_split_bundle_branch_selector_summary(json.loads(Path('/tmp/sq-family-20260506T2222Z.json').read_text())) ... PY`
 - `python3 -m pytest tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or summarize_newest_emitted_split_bundle_transition_reports_active_red_anchor_movement_with_same_relation'`

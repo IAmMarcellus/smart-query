@@ -27844,6 +27844,36 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertFalse(transition["current_allow_runtime_retarget"])
         self.assertIn("family posture is unchanged", transition["summary"])
 
+    def test_resolve_branch_selector_compatibility_target_posture_transition_recomputes_stale_derived_fields(self) -> None:
+        transition = MODULE.resolve_branch_selector_compatibility_target_posture_transition(
+            {
+                "status": "softened",
+                "summary": "stale softened summary",
+                "previous_continuity_status": "carried_forward_exactly",
+                "current_continuity_status": "carried_forward_exactly",
+                "previous_freeze_gate_status": "ready_to_freeze",
+                "current_freeze_gate_status": "ready_to_freeze",
+                "previous_freeze_vs_runtime_status": "freeze_narrower_target_runtime_blocked",
+                "current_freeze_vs_runtime_status": "freeze_narrower_target_runtime_blocked",
+                "status_transition_lines": ["stale transition line"],
+                "effect_status": "freeze_ready_opened_runtime_still_blocked",
+                "effect_summary": "stale gate summary",
+            }
+        )
+
+        self.assertEqual(transition["status"], "unchanged")
+        self.assertEqual(
+            transition["status_transition_lines"],
+            [
+                "continuity stayed carried_forward_exactly",
+                "freeze gate stayed ready_to_freeze",
+                "freeze-vs-runtime stayed freeze_narrower_target_runtime_blocked",
+            ],
+        )
+        self.assertEqual(transition["effect_status"], "no_gate_change")
+        self.assertEqual(transition["effect_summary"], "")
+        self.assertIn("family posture is unchanged", transition["summary"])
+
     def test_summarize_branch_selector_compatibility_target_posture_transition_reports_hardening_when_freeze_closes(self) -> None:
         transition = MODULE.summarize_branch_selector_compatibility_target_posture_transition(
             {
@@ -27897,6 +27927,37 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertIn(
             "smart-query runtime still stays fixed on the checked family",
             transition["summary"],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_prior_family_posture_transition(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_posture_transition": {
+                    "status": "softened",
+                    "summary": "stale softened summary",
+                    "previous_continuity_status": "carried_forward_exactly",
+                    "current_continuity_status": "carried_forward_exactly",
+                    "previous_freeze_gate_status": "ready_to_freeze",
+                    "current_freeze_gate_status": "ready_to_freeze",
+                    "previous_freeze_vs_runtime_status": "freeze_narrower_target_runtime_blocked",
+                    "current_freeze_vs_runtime_status": "freeze_narrower_target_runtime_blocked",
+                    "status_transition_lines": ["stale transition line"],
+                    "effect_status": "freeze_ready_opened_runtime_still_blocked",
+                    "effect_summary": "stale gate summary",
+                },
+            }
+        )
+
+        self.assertIn("- prior-family posture transition: unchanged", rendered)
+        self.assertIn(
+            "- prior-family posture statuses: continuity stayed carried_forward_exactly, freeze gate stayed ready_to_freeze, and freeze-vs-runtime stayed freeze_narrower_target_runtime_blocked",
+            rendered,
+        )
+        self.assertNotIn("- prior-family posture gate effect:", rendered)
+        self.assertNotIn("stale gate summary", rendered)
+        self.assertIn(
+            "- prior-family posture summary: family posture is unchanged since the prior family summary: continuity stayed carried_forward_exactly, freeze gate stayed ready_to_freeze, and freeze-vs-runtime stayed freeze_narrower_target_runtime_blocked",
+            rendered,
         )
 
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_posture_transition(self) -> None:

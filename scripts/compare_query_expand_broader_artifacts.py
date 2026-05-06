@@ -8738,6 +8738,94 @@ def summarize_branch_selector_compatibility_target_posture_transition(
     }
 
 
+def resolve_branch_selector_compatibility_target_posture_transition(
+    transition: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(transition, dict):
+        return {}
+
+    def status_from_transition(key: str) -> str:
+        return str(transition.get(key) or "").strip()
+
+    previous_continuity_status = status_from_transition("previous_continuity_status")
+    current_continuity_status = status_from_transition("current_continuity_status")
+    previous_freeze_gate_status = status_from_transition("previous_freeze_gate_status")
+    current_freeze_gate_status = status_from_transition("current_freeze_gate_status")
+    previous_freeze_vs_runtime_status = status_from_transition(
+        "previous_freeze_vs_runtime_status"
+    )
+    current_freeze_vs_runtime_status = status_from_transition(
+        "current_freeze_vs_runtime_status"
+    )
+
+    if not any(
+        value and value != "<none>"
+        for value in (
+            previous_continuity_status,
+            current_continuity_status,
+            previous_freeze_gate_status,
+            current_freeze_gate_status,
+            previous_freeze_vs_runtime_status,
+            current_freeze_vs_runtime_status,
+        )
+    ):
+        return dict(transition)
+
+    def component(
+        status: str,
+        *,
+        allow_freeze_key: str = "",
+        allow_runtime_key: str = "",
+    ) -> dict[str, Any]:
+        resolved: dict[str, Any] = {}
+        if status and status != "<none>":
+            resolved["status"] = status
+        if allow_freeze_key in transition and transition.get(allow_freeze_key) is not None:
+            resolved["allow_freeze"] = bool(transition.get(allow_freeze_key))
+        if allow_runtime_key in transition and transition.get(allow_runtime_key) is not None:
+            resolved["allow_runtime_retarget"] = bool(
+                transition.get(allow_runtime_key)
+            )
+        return resolved
+
+    previous_summary: dict[str, Any] = {}
+    previous_continuity = component(previous_continuity_status)
+    if previous_continuity:
+        previous_summary["compatibility_target_contract_continuity"] = (
+            previous_continuity
+        )
+    previous_freeze_gate = component(
+        previous_freeze_gate_status,
+        allow_freeze_key="previous_allow_freeze",
+    )
+    if previous_freeze_gate:
+        previous_summary["compatibility_target_freeze_gate"] = previous_freeze_gate
+    previous_freeze_vs_runtime = component(
+        previous_freeze_vs_runtime_status,
+        allow_freeze_key="previous_allow_freeze",
+        allow_runtime_key="previous_allow_runtime_retarget",
+    )
+    if previous_freeze_vs_runtime:
+        previous_summary["freeze_vs_runtime_decision"] = previous_freeze_vs_runtime
+
+    resolved = summarize_branch_selector_compatibility_target_posture_transition(
+        component(current_continuity_status),
+        component(
+            current_freeze_gate_status,
+            allow_freeze_key="current_allow_freeze",
+        ),
+        component(
+            current_freeze_vs_runtime_status,
+            allow_freeze_key="current_allow_freeze",
+            allow_runtime_key="current_allow_runtime_retarget",
+        ),
+        previous_summary,
+    )
+    if transition.get("next_action") and not resolved.get("next_action"):
+        resolved["next_action"] = transition.get("next_action")
+    return {**transition, **resolved}
+
+
 def summarize_split_sequence_against_maintained_runs(
     split_value: list[str],
     maintained_runs: list[dict[str, Any]],
@@ -26609,7 +26697,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if continuity_reason != "<none>":
             lines.append(f"- continuity reason: {continuity_reason}")
         compatibility_target_posture_transition = (
-            summary.get("compatibility_target_posture_transition") or {}
+            resolve_branch_selector_compatibility_target_posture_transition(
+                summary.get("compatibility_target_posture_transition") or {}
+            )
         )
         posture_transition_status = str(
             compatibility_target_posture_transition.get("status") or ""
