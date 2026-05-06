@@ -18112,15 +18112,15 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
                     f"{previous_relation_status or '<none>'}: "
                     f"{current_relation_bucket_summary}"
                 )
+            transition_detail_parts = []
             if (
                 previous_relation_status == "runtime_only_only"
                 and removed_anchor_runtime_only_bucket_labels
             ):
-                transition["summary"] += (
-                    " (runtime-only seams no longer reopened on the latest local anchor: "
-                    f"{render_surface_list(removed_anchor_runtime_only_bucket_labels)})"
+                transition_detail_parts.append(
+                    "runtime-only seams no longer reopened on the latest local anchor: "
+                    f"{render_surface_list(removed_anchor_runtime_only_bucket_labels)}"
                 )
-            transition_detail_parts = []
             if anchor_seam_transition_detail:
                 transition_detail_parts.append(anchor_seam_transition_detail)
             if bucket_role_transition_detail:

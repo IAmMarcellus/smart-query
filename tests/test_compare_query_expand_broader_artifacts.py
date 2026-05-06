@@ -14678,7 +14678,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(transition["current_relation_status"], "carried_drift_only")
         self.assertEqual(
             transition["summary"],
-            "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read runtime_only_only: default order, replay order, after-reset order, and query-#2 (runtime-only seams no longer reopened on the latest local anchor: replay order and after-reset order) (shared seams still reopened: replay order; newly reopened seams: default order; seams no longer reopened: query-#2; seam roles shifted too: replay order moved from anchor-local runtime-only reopen to anchor-local carried drift; after-reset order moved from anchor-local runtime-only reopen to family-only carried remainder)",
+            "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read runtime_only_only: default order, replay order, after-reset order, and query-#2 (runtime-only seams no longer reopened on the latest local anchor: replay order and after-reset order; shared seams still reopened: replay order; newly reopened seams: default order; seams no longer reopened: query-#2; seam roles shifted too: replay order moved from anchor-local runtime-only reopen to anchor-local carried drift; after-reset order moved from anchor-local runtime-only reopen to family-only carried remainder)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_calls_out_same_local_seams_when_carried_drift_reclassifies_as_runtime_only(self) -> None:
