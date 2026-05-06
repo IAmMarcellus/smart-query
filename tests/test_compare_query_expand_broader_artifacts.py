@@ -20033,6 +20033,74 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_latest_local_anchor_transition_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "runtime_only_persists_new_anchor_changed_seams",
+                    "summary": "stale latest-local transition summary without the seam-role shift",
+                    "anchor_seam_overlap_summary": "stale latest-local seam overlap summary",
+                    "runtime_only_persistence_review_transition_summary": "stale runtime-only persistence review summary",
+                    "previous_relation_status": "runtime_only_only",
+                    "current_relation_status": "runtime_only_only",
+                    "previous_anchor_bundle_label": "1778105607043420172-2326522",
+                    "current_anchor_bundle_label": "1778106192049360351-2341978",
+                    "previous_carried_drift_relation_status": "family_only",
+                    "current_carried_drift_relation_status": "no_carried_drift",
+                    "previous_anchor_bucket_keys": ["default_order", "replay_order"],
+                    "current_anchor_bucket_keys": ["default_order", "after_reset_order"],
+                    "previous_anchor_carried_drift_bucket_keys": [],
+                    "current_anchor_carried_drift_bucket_keys": [],
+                    "previous_remaining_carried_drift_bucket_keys": ["after_reset_order"],
+                    "current_remaining_carried_drift_bucket_keys": [],
+                    "previous_anchor_runtime_only_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                    ],
+                    "current_anchor_runtime_only_bucket_keys": [
+                        "default_order",
+                        "after_reset_order",
+                    ],
+                    "previous_remaining_runtime_only_bucket_keys": [
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "current_remaining_runtime_only_bucket_keys": [
+                        "replay_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "previous_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "current_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor seam overlap summary: the latest local anchor kept some latest-local seams, dropped others, and picked up new ones",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review transition summary: latest-local and family-only runtime-only persistence review stayed ready across comparable family reports, but the underlying runtime-only blockers shifted: anchor-local runtime-only seams still shared: default order; newly anchor-local runtime-only seams: after-reset order; runtime-only seams no longer reopened on latest local anchor: replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, replay order, query-#2, and later-query drift; newly runtime-only seams: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor relation transition summary: the latest-local runtime-only reopen persists across a new local anchor (1778105607043420172-2326522 -> 1778106192049360351-2341978), but its seam set shifted from default order and replay order to default order and after-reset order (seam roles shifted too: replay order moved from anchor-local runtime-only reopen to family-only runtime-only remainder; after-reset order moved from family-only carried remainder to anchor-local runtime-only reopen; latest-local and family-only runtime-only persistence review stayed ready across comparable family reports, but the underlying runtime-only blockers shifted)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale latest-local transition summary without the seam-role shift",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale latest-local seam overlap summary",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale runtime-only persistence review summary",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_carried_drift_transition(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

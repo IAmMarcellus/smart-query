@@ -18563,6 +18563,153 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
     return transition
 
 
+def reconstruct_latest_local_anchor_freeze_vs_runtime_relation_from_transition(
+    transition: dict[str, Any] | None,
+    *,
+    prefix: str,
+) -> dict[str, Any] | None:
+    if not isinstance(transition, dict):
+        return None
+
+    relation_status = str(transition.get(f"{prefix}_relation_status") or "").strip()
+    anchor_bundle_label = str(
+        transition.get(f"{prefix}_anchor_bundle_label") or ""
+    ).strip()
+    carried_drift_relation_status = str(
+        transition.get(f"{prefix}_carried_drift_relation_status") or ""
+    ).strip()
+    runtime_only_persistence_review_status = str(
+        transition.get(f"{prefix}_runtime_only_persistence_review_status") or ""
+    ).strip()
+    anchor_carried_drift_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                transition.get(f"{prefix}_anchor_carried_drift_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    remaining_carried_drift_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                transition.get(f"{prefix}_remaining_carried_drift_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    anchor_runtime_only_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                transition.get(f"{prefix}_anchor_runtime_only_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    remaining_runtime_only_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                transition.get(f"{prefix}_remaining_runtime_only_bucket_keys") or []
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                transition.get(f"{prefix}_anchor_bucket_keys")
+                or (
+                    anchor_carried_drift_bucket_keys + anchor_runtime_only_bucket_keys
+                )
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+
+    if not any(
+        (
+            relation_status,
+            anchor_bundle_label,
+            carried_drift_relation_status,
+            runtime_only_persistence_review_status,
+            anchor_bucket_keys,
+            anchor_carried_drift_bucket_keys,
+            remaining_carried_drift_bucket_keys,
+            anchor_runtime_only_bucket_keys,
+            remaining_runtime_only_bucket_keys,
+        )
+    ):
+        return None
+
+    relation: dict[str, Any] = {
+        "anchor_bucket_keys": anchor_bucket_keys,
+        "anchor_changed_bucket_keys": anchor_carried_drift_bucket_keys,
+        "remaining_changed_bucket_keys": remaining_carried_drift_bucket_keys,
+        "remaining_runtime_only_bucket_keys": remaining_runtime_only_bucket_keys,
+    }
+    if relation_status:
+        relation["status"] = relation_status
+    if anchor_bundle_label:
+        relation["anchor_bundle_label"] = anchor_bundle_label
+    if carried_drift_relation_status:
+        relation["carried_drift_relation_status"] = carried_drift_relation_status
+    if runtime_only_persistence_review_status:
+        relation["runtime_only_persistence_review_status"] = (
+            runtime_only_persistence_review_status
+        )
+    if anchor_runtime_only_bucket_keys:
+        relation["anchor_runtime_only_bucket_keys"] = anchor_runtime_only_bucket_keys
+    return relation
+
+
+def resolve_latest_local_anchor_freeze_vs_runtime_transition(
+    transition: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(transition, dict):
+        return {}
+
+    current_relation = (
+        reconstruct_latest_local_anchor_freeze_vs_runtime_relation_from_transition(
+            transition,
+            prefix="current",
+        )
+    )
+    if not isinstance(current_relation, dict):
+        return dict(transition)
+
+    status = str(transition.get("status") or "").strip()
+    if status == "no_previous_report":
+        return summarize_latest_local_anchor_freeze_vs_runtime_transition(
+            current_relation,
+            previous_summary=None,
+        )
+
+    previous_relation = (
+        reconstruct_latest_local_anchor_freeze_vs_runtime_relation_from_transition(
+            transition,
+            prefix="previous",
+        )
+    )
+    previous_summary: dict[str, Any] | None
+    if status == "previous_relation_missing":
+        previous_summary = {}
+    elif isinstance(previous_relation, dict):
+        previous_summary = {
+            "latest_local_anchor_freeze_vs_runtime_relation": previous_relation
+        }
+    else:
+        return dict(transition)
+
+    return summarize_latest_local_anchor_freeze_vs_runtime_transition(
+        current_relation,
+        previous_summary=previous_summary,
+    )
+
+
 def branch_selector_entry_for_surface(report: dict[str, Any], surface: str) -> dict[str, Any] | None:
     for entry in report.get("branch_selector_summary", {}).get("entries") or []:
         if entry.get("surface") == surface:
@@ -24231,7 +24378,10 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if not isinstance(transition, dict):
             return {}
 
-        normalized = dict(transition)
+        normalized = (
+            resolve_latest_local_anchor_freeze_vs_runtime_transition(transition)
+            or dict(transition)
+        )
         transition_status = str(normalized.get("status") or "").strip()
         previous_status = str(normalized.get("previous_relation_status") or "").strip()
         current_status = str(normalized.get("current_relation_status") or "").strip()
