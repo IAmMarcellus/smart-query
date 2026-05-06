@@ -9112,6 +9112,165 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["default_order"],
         )
 
+    def test_summarize_split_bundle_branch_selector_reports_tracks_newest_emitted_bundle_transition_against_prior_family_report(self) -> None:
+        prior_reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="1778055126504344287-964853",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+        previous_summary = MODULE.summarize_split_bundle_branch_selector_reports(prior_reports)
+
+        current_reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1778085167330667984-1771629",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != beta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(
+            current_reports,
+            previous_summary=previous_summary,
+        )
+
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_transition"]["status"],
+            "newer_bundle_relation_changed",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_transition"]["previous_bundle_label"],
+            "1778055126504344287-964853",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_transition"]["current_bundle_label"],
+            "1778085167330667984-1771629",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_transition"]["previous_relation_status"],
+            "locally_green_newest_bundle_keeps_older_red_anchor_active",
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_transition"]["current_relation_status"],
+            "locally_red_newest_bundle_is_active_red_anchor",
+        )
+        self.assertIn(
+            "advanced 1778055126504344287-964853 -> 1778085167330667984-1771629",
+            summary["newest_emitted_split_bundle_transition"]["summary"],
+        )
+
+    def test_render_split_bundle_branch_selector_summary_includes_newest_emitted_bundle_transition(self) -> None:
+        prior_reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1777551016467431498-36416",
+                default_order=["zeta.md", "epsilon.md", "beta.md"],
+                replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                request_query_two="vec:definition+retrieval+significance",
+                revealed_query_two="vec: definition of retrieval and its significance",
+                typed_plan_query_two="vec: definition of retrieval and its significance",
+                default_order_divergence="#1: zeta.md != epsilon.md",
+            ),
+            self._report(
+                bundle_label="1778055126504344287-964853",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+        ]
+        previous_summary = MODULE.summarize_split_bundle_branch_selector_reports(prior_reports)
+
+        current_reports = [
+            self._report(
+                bundle_label="1777550821074210373-30846",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="1778085167330667984-1771629",
+                default_order=["epsilon.md", "beta.md", "zeta.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="#1: epsilon.md != beta.md",
+            ),
+        ]
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(
+            current_reports,
+            previous_summary=previous_summary,
+        )
+
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertIn("newest emitted split-bundle transition:", rendered)
+        self.assertIn("- status: newer_bundle_relation_changed", rendered)
+        self.assertIn(
+            "prior=1778055126504344287-964853, current=1778085167330667984-1771629",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_newest_emitted_bundle_separately_from_active_red_anchor(self) -> None:
         reports = [
             self._report(
@@ -14118,11 +14277,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["anchor_seam_overlap_summary"],
-            "the latest local anchor kept the same reopened seam set across comparable family reports",
+            "the latest local anchor kept the same latest-local seam set across comparable family reports",
         )
         self.assertEqual(
             transition["anchor_seam_transition_summary"],
-            "same seams stayed reopened: default order and replay order",
+            "same latest-local seams stayed present: default order and replay order",
         )
         self.assertEqual(
             transition["summary"],
@@ -14165,15 +14324,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["anchor_seam_overlap_summary"],
-            "the latest local anchor kept a shared subset of reopened seams and also reopened new ones",
+            "the latest local anchor kept a shared subset of latest-local seams and also picked up new ones",
         )
         self.assertEqual(
             transition["anchor_seam_transition_summary"],
-            "shared seams still reopened: after-reset order; newly reopened seams: default order and replay order",
+            "shared latest-local seams still present: after-reset order; newly present latest-local seams: default order and replay order",
         )
         self.assertEqual(
             transition["summary"],
-            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read carried_drift_only: default order, replay order, and after-reset order (shared seams still reopened: after-reset order; newly reopened seams: default order and replay order; runtime-only blocker partition shifted too: anchor-local runtime-only seams still shared: after-reset order; newly anchor-local runtime-only seams: default order and replay order; runtime-only blocker set shifted too: runtime-only seams still shared: after-reset order; newly runtime-only seams: default order and replay order)",
+            "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read carried_drift_only: default order, replay order, and after-reset order (shared latest-local seams still present: after-reset order; newly present latest-local seams: default order and replay order; runtime-only blocker partition shifted too: anchor-local runtime-only seams still shared: after-reset order; newly anchor-local runtime-only seams: default order and replay order; runtime-only blocker set shifted too: runtime-only seams still shared: after-reset order; newly runtime-only seams: default order and replay order)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_disjoint_seam_handoff(self) -> None:
@@ -14202,14 +14361,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["anchor_seam_overlap_summary"],
-            "the latest local anchor now reopens a completely different seam set than the previous family report",
+            "the latest local anchor now carries a completely different latest-local seam set than the previous family report",
         )
         self.assertEqual(transition["shared_anchor_bucket_keys"], [])
         self.assertEqual(transition["added_anchor_bucket_keys"], ["replay_order"])
         self.assertEqual(transition["removed_anchor_bucket_keys"], ["default_order"])
         self.assertEqual(
             transition["anchor_seam_transition_summary"],
-            "newly reopened seams: replay order; seams no longer reopened: default order",
+            "newly present latest-local seams: replay order; latest-local seams no longer present: default order",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_promotes_same_seam_new_anchor_repartition_shift(self) -> None:
@@ -14375,7 +14534,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertTrue(transition["runtime_only_bucket_set_changed"])
         self.assertEqual(
             transition["anchor_seam_transition_summary"],
-            "newly reopened seams: default order; seams no longer reopened: after-reset order",
+            "newly present latest-local seams: default order; latest-local seams no longer present: after-reset order",
         )
         self.assertEqual(
             transition["carried_drift_partition_transition_summary"],
@@ -14555,7 +14714,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["summary"],
-            "the latest-local anchor no longer reads as a pure runtime-only reopen: runtime_only_only -> mixed_carried_drift_and_runtime_only (shared seams still reopened: default order; newly reopened seams: query-#2; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift set shifted too: newly carried-drift seams: query-#2)",
+            "the latest-local anchor no longer reads as a pure runtime-only reopen: runtime_only_only -> mixed_carried_drift_and_runtime_only (shared latest-local seams still present: default order; newly present latest-local seams: query-#2; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift set shifted too: newly carried-drift seams: query-#2)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_carried_drift_only_transition_when_runtime_only_reopen_clears(self) -> None:
@@ -14678,7 +14837,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(transition["current_relation_status"], "carried_drift_only")
         self.assertEqual(
             transition["summary"],
-            "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read runtime_only_only: default order, replay order, after-reset order, and query-#2 (runtime-only seams no longer reopened on the latest local anchor: replay order and after-reset order; shared seams still reopened: replay order; newly reopened seams: default order; seams no longer reopened: query-#2; seam roles shifted too: replay order moved from anchor-local runtime-only reopen to anchor-local carried drift; after-reset order moved from anchor-local runtime-only reopen to family-only carried remainder)",
+            "the latest-local anchor no longer carries a runtime-only reopen and now reads as carried-drift-only after the previous family report read runtime_only_only: default order, replay order, after-reset order, and query-#2 (runtime-only seams no longer reopened on the latest local anchor: replay order and after-reset order; shared latest-local seams still present: replay order; newly present latest-local seams: default order; latest-local seams no longer present: query-#2; seam roles shifted too: replay order moved from anchor-local runtime-only reopen to anchor-local carried drift; after-reset order moved from anchor-local runtime-only reopen to family-only carried remainder)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_calls_out_same_local_seams_when_carried_drift_reclassifies_as_runtime_only(self) -> None:
@@ -14923,7 +15082,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["summary"],
-            "the latest-local-anchor freeze-vs-runtime relation still reads as mixed_carried_drift_and_runtime_only, but its anchor/family partition shifted between comparable family reports (same seams stayed reopened: default order; seam roles shifted too: after-reset order moved from anchor-local carried drift to family-only carried remainder; query-#2 moved from family-only carried remainder to anchor-local carried drift)",
+            "the latest-local-anchor freeze-vs-runtime relation still reads as mixed_carried_drift_and_runtime_only, but its anchor/family partition shifted between comparable family reports (same latest-local seams stayed present: default order; seam roles shifted too: after-reset order moved from anchor-local carried drift to family-only carried remainder; query-#2 moved from family-only carried remainder to anchor-local carried drift)",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_reports_new_anchor_without_fake_partition_shift_for_non_runtime_only_relation(self) -> None:
@@ -14964,7 +15123,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(transition["runtime_only_bucket_set_changed"])
         self.assertEqual(
             transition["anchor_seam_transition_summary"],
-            "same seams stayed reopened: default order and replay order",
+            "same latest-local seams stayed present: default order and replay order",
         )
         self.assertEqual(
             transition["summary"],
@@ -19610,7 +19769,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "previous_anchor_bundle_label": "split-red-prior",
                     "current_anchor_bundle_label": "split-red-current",
                     "anchor_seam_overlap_status": "same_seams",
-                    "anchor_seam_overlap_summary": "the latest local anchor kept the same reopened seam set across comparable family reports",
+                    "anchor_seam_overlap_summary": "the latest local anchor kept the same latest-local seam set across comparable family reports",
                     "shared_anchor_bucket_labels": ["default order", "replay order"],
                     "added_anchor_bucket_labels": [],
                     "removed_anchor_bucket_labels": [],
@@ -19636,7 +19795,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor seam overlap summary: the latest local anchor kept the same reopened seam set across comparable family reports",
+            "- latest local anchor seam overlap summary: the latest local anchor kept the same latest-local seam set across comparable family reports",
             rendered,
         )
         self.assertIn(
@@ -19664,7 +19823,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "shared_carried_drift_bucket_labels": ["after-reset order"],
                     "removed_carried_drift_bucket_labels": ["replay order"],
                     "carried_drift_transition_summary": "carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order",
-                    "summary": "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
+                    "summary": "the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same latest-local seams stayed present: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
                 },
             }
         )
@@ -19694,7 +19853,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor relation transition summary: the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
+            "- latest local anchor relation transition summary: the latest-local anchor now reads as a pure runtime-only reopen after the previous family report read mixed_carried_drift_and_runtime_only: default order and replay order (same latest-local seams stayed present: default order and replay order; carried-drift set shifted too: carried-drift seams still shared: after-reset order; carried-drift seams no longer carried: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, query-#2, and later-query drift; newly runtime-only seams: replay order)",
             rendered,
         )
 
@@ -19711,13 +19870,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "added_carried_drift_bucket_labels": ["query-#2"],
                     "carried_drift_partition_transition_summary": "newly anchor-local carried-drift seams: query-#2",
                     "carried_drift_transition_summary": "newly carried-drift seams: query-#2",
-                    "summary": "the latest-local anchor no longer reads as a pure runtime-only reopen: runtime_only_only -> mixed_carried_drift_and_runtime_only (shared seams still reopened: default order; newly reopened seams: query-#2; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift set shifted too: newly carried-drift seams: query-#2)",
+                    "summary": "the latest-local anchor no longer reads as a pure runtime-only reopen: runtime_only_only -> mixed_carried_drift_and_runtime_only (shared latest-local seams still present: default order; newly present latest-local seams: query-#2; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift set shifted too: newly carried-drift seams: query-#2)",
                 },
             }
         )
 
         self.assertIn(
-            "- latest local anchor relation transition summary: the latest-local anchor no longer reads as a pure runtime-only reopen: runtime_only_only -> mixed_carried_drift_and_runtime_only (shared seams still reopened: default order; newly reopened seams: query-#2; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift set shifted too: newly carried-drift seams: query-#2)",
+            "- latest local anchor relation transition summary: the latest-local anchor no longer reads as a pure runtime-only reopen: runtime_only_only -> mixed_carried_drift_and_runtime_only (shared latest-local seams still present: default order; newly present latest-local seams: query-#2; carried-drift partition shifted too: newly anchor-local carried-drift seams: query-#2; carried-drift set shifted too: newly carried-drift seams: query-#2)",
             rendered,
         )
         self.assertIn(
@@ -19790,7 +19949,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "relation_change_kind": "same_anchor_seams_reclassified",
                     "relation_change_direction": "carried_drift_only_to_runtime_only_only",
                     "same_anchor_seams_reclassified": True,
-                    "summary": "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
+                    "summary": "the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same latest-local seams stayed present: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
                 },
             }
         )
@@ -19812,7 +19971,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor relation transition summary: the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same seams stayed reopened: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
+            "- latest local anchor relation transition summary: the latest-local anchor still reopens the same local seams, but they now classify as a pure runtime-only reopen instead of carried drift after the previous family report read carried_drift_only: default order and replay order (same latest-local seams stayed present: default order and replay order; carried-drift partition shifted too: carried-drift seams no longer carried on latest local anchor: default order and replay order; carried-drift seams no longer left to family-only remainder: after-reset order; carried-drift set shifted too: carried-drift seams no longer carried: default order, replay order, and after-reset order; runtime-only blocker partition shifted too: newly anchor-local runtime-only seams: default order and replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: after-reset order; runtime-only blocker set shifted too: runtime-only seams still shared: query-#2 and later-query drift; newly runtime-only seams: default order, replay order, and after-reset order)",
             rendered,
         )
 
@@ -19959,13 +20118,13 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             {
                 "latest_local_anchor_freeze_vs_runtime_transition": {
                     "status": "relation_persists_internal_shift",
-                    "summary": "the latest-local-anchor freeze-vs-runtime relation matches the previous family report: carried_drift_only (same seams stayed reopened: default order and replay order)",
+                    "summary": "the latest-local-anchor freeze-vs-runtime relation matches the previous family report: carried_drift_only (same latest-local seams stayed present: default order and replay order)",
                 },
             }
         )
 
         self.assertIn(
-            "- latest local anchor relation transition summary: the latest-local-anchor freeze-vs-runtime relation matches the previous family report: carried_drift_only (same seams stayed reopened: default order and replay order)",
+            "- latest local anchor relation transition summary: the latest-local-anchor freeze-vs-runtime relation matches the previous family report: carried_drift_only (same latest-local seams stayed present: default order and replay order)",
             rendered,
         )
 

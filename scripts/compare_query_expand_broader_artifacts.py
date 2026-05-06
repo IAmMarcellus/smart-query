@@ -13483,6 +13483,116 @@ def summarize_newest_emitted_split_bundle(
     }
 
 
+def summarize_newest_emitted_split_bundle_transition(
+    current_newest_emitted_split_bundle: dict[str, Any] | None,
+    previous_summary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    current = (
+        current_newest_emitted_split_bundle
+        if isinstance(current_newest_emitted_split_bundle, dict)
+        else {}
+    )
+    previous = (
+        (previous_summary or {}).get("newest_emitted_split_bundle")
+        if isinstance(previous_summary, dict)
+        else {}
+    )
+    if not isinstance(previous, dict):
+        previous = {}
+
+    current_bundle_label = str(current.get("bundle_label") or "").strip()
+    previous_bundle_label = str(previous.get("bundle_label") or "").strip()
+    current_status = str(current.get("status") or "").strip()
+    previous_status = str(previous.get("status") or "").strip()
+    current_active_anchor_bundle_label = str(
+        current.get("active_latest_local_red_anchor_bundle_label") or ""
+    ).strip()
+    previous_active_anchor_bundle_label = str(
+        previous.get("active_latest_local_red_anchor_bundle_label") or ""
+    ).strip()
+    current_relation_summary = str(
+        current.get("relation_to_active_latest_local_red_anchor_summary")
+        or current.get("summary")
+        or ""
+    ).strip()
+    previous_relation_summary = str(
+        previous.get("relation_to_active_latest_local_red_anchor_summary")
+        or previous.get("summary")
+        or ""
+    ).strip()
+
+    if not current_bundle_label:
+        return {
+            "status": "no_current_newest_emitted_split_bundle",
+            "summary": "the current family report does not expose a newest emitted split bundle summary",
+            "previous_bundle_label": previous_bundle_label,
+            "current_bundle_label": current_bundle_label,
+            "previous_relation_status": previous_status,
+            "current_relation_status": current_status,
+            "previous_active_latest_local_red_anchor_bundle_label": previous_active_anchor_bundle_label,
+            "current_active_latest_local_red_anchor_bundle_label": current_active_anchor_bundle_label,
+            "previous_relation_summary": previous_relation_summary,
+            "current_relation_summary": current_relation_summary,
+        }
+
+    if not previous_bundle_label:
+        return {
+            "status": "no_previous_newest_emitted_split_bundle",
+            "summary": (
+                "no prior family report recorded the newest emitted split bundle, so treat "
+                f"{current_relation_summary or current_bundle_label} as the new exact sibling anchor"
+            ),
+            "previous_bundle_label": previous_bundle_label,
+            "current_bundle_label": current_bundle_label,
+            "previous_relation_status": previous_status,
+            "current_relation_status": current_status,
+            "previous_active_latest_local_red_anchor_bundle_label": previous_active_anchor_bundle_label,
+            "current_active_latest_local_red_anchor_bundle_label": current_active_anchor_bundle_label,
+            "previous_relation_summary": previous_relation_summary,
+            "current_relation_summary": current_relation_summary,
+        }
+
+    if previous_bundle_label == current_bundle_label and previous_status == current_status:
+        status = "same_bundle_same_relation"
+        summary = (
+            f"newest emitted split bundle stayed on {current_bundle_label}; "
+            f"{current_relation_summary or current_status or 'relation unchanged'}"
+        )
+    elif previous_bundle_label == current_bundle_label:
+        status = "same_bundle_relation_changed"
+        summary = (
+            f"newest emitted split bundle stayed on {current_bundle_label} but changed relation to the active latest local red anchor "
+            f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
+            f"{current_relation_summary or current_status or 'relation changed'}"
+        )
+    elif previous_status == current_status:
+        status = "newer_bundle_same_relation"
+        summary = (
+            f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} while keeping the same relation to the active latest local red anchor "
+            f"({current_status or '<none>'}); {current_relation_summary or current_bundle_label}"
+        )
+    else:
+        status = "newer_bundle_relation_changed"
+        summary = (
+            f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} and changed relation to the active latest local red anchor "
+            f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
+            f"{current_relation_summary or current_bundle_label}"
+        )
+
+    return {
+        "status": status,
+        "summary": summary,
+        "previous_bundle_label": previous_bundle_label,
+        "current_bundle_label": current_bundle_label,
+        "previous_relation_status": previous_status,
+        "current_relation_status": current_status,
+        "previous_active_latest_local_red_anchor_bundle_label": previous_active_anchor_bundle_label,
+        "current_active_latest_local_red_anchor_bundle_label": current_active_anchor_bundle_label,
+        "previous_relation_summary": previous_relation_summary,
+        "current_relation_summary": current_relation_summary,
+    }
+
+
 def summarize_latest_local_smart_query_red_anchor(
     reports: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -17421,64 +17531,64 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         if current_anchor_bucket_keys:
             anchor_seam_overlap_status = "same_seams"
             anchor_seam_overlap_summary = (
-                "the latest local anchor kept the same reopened seam set across comparable family reports"
+                "the latest local anchor kept the same latest-local seam set across comparable family reports"
             )
         else:
             anchor_seam_overlap_status = "no_anchor_seams"
             anchor_seam_overlap_summary = (
-                "neither comparable family report carried reopened seams on the latest local anchor"
+                "neither comparable family report carried latest-local seams on the latest local anchor"
             )
     elif not previous_anchor_bucket_keys:
         anchor_seam_overlap_status = "new_seams_only"
         anchor_seam_overlap_summary = (
-            "the previous family report carried no reopened seams on the latest local anchor, but the current report does"
+            "the previous family report carried no latest-local seams on the latest local anchor, but the current report does"
         )
     elif not current_anchor_bucket_keys:
         anchor_seam_overlap_status = "prior_seams_cleared"
         anchor_seam_overlap_summary = (
-            "the previous family report carried reopened seams on the latest local anchor, but the current report no longer does"
+            "the previous family report carried latest-local seams on the latest local anchor, but the current report no longer does"
         )
     elif shared_anchor_bucket_labels and added_anchor_bucket_labels and removed_anchor_bucket_labels:
         anchor_seam_overlap_status = "partial_overlap"
         anchor_seam_overlap_summary = (
-            "the latest local anchor kept some reopened seams, dropped others, and reopened new ones"
+            "the latest local anchor kept some latest-local seams, dropped others, and picked up new ones"
         )
     elif shared_anchor_bucket_labels and added_anchor_bucket_labels:
         anchor_seam_overlap_status = "expanded_from_shared_subset"
         anchor_seam_overlap_summary = (
-            "the latest local anchor kept a shared subset of reopened seams and also reopened new ones"
+            "the latest local anchor kept a shared subset of latest-local seams and also picked up new ones"
         )
     elif shared_anchor_bucket_labels and removed_anchor_bucket_labels:
         anchor_seam_overlap_status = "narrowed_to_shared_subset"
         anchor_seam_overlap_summary = (
-            "the latest local anchor kept only a shared subset of the previously reopened seams"
+            "the latest local anchor kept only a shared subset of the previously present latest-local seams"
         )
     else:
         anchor_seam_overlap_status = "disjoint"
         anchor_seam_overlap_summary = (
-            "the latest local anchor now reopens a completely different seam set than the previous family report"
+            "the latest local anchor now carries a completely different latest-local seam set than the previous family report"
         )
 
     anchor_seam_transition_summary_parts: list[str] = []
     if shared_anchor_bucket_labels:
         if added_anchor_bucket_labels or removed_anchor_bucket_labels:
             anchor_seam_transition_summary_parts.append(
-                "shared seams still reopened: "
+                "shared latest-local seams still present: "
                 + render_surface_list(shared_anchor_bucket_labels)
             )
         else:
             anchor_seam_transition_summary_parts.append(
-                "same seams stayed reopened: "
+                "same latest-local seams stayed present: "
                 + render_surface_list(shared_anchor_bucket_labels)
             )
     if added_anchor_bucket_labels:
         anchor_seam_transition_summary_parts.append(
-            "newly reopened seams: "
+            "newly present latest-local seams: "
             + render_surface_list(added_anchor_bucket_labels)
         )
     if removed_anchor_bucket_labels:
         anchor_seam_transition_summary_parts.append(
-            "seams no longer reopened: "
+            "latest-local seams no longer present: "
             + render_surface_list(removed_anchor_bucket_labels)
         )
     anchor_seam_transition_summary = "; ".join(anchor_seam_transition_summary_parts)
@@ -17486,10 +17596,10 @@ def summarize_latest_local_anchor_freeze_vs_runtime_transition(
         shared_bucket_keys=shared_anchor_bucket_keys,
         added_bucket_keys=added_anchor_bucket_keys,
         removed_bucket_keys=removed_anchor_bucket_keys,
-        changed_shared_prefix="shared seams still reopened: ",
-        unchanged_shared_prefix="same seams stayed reopened: ",
-        added_prefix="newly reopened seams: ",
-        removed_prefix="seams no longer reopened: ",
+        changed_shared_prefix="shared latest-local seams still present: ",
+        unchanged_shared_prefix="same latest-local seams stayed present: ",
+        added_prefix="newly present latest-local seams: ",
+        removed_prefix="latest-local seams no longer present: ",
         excluded_added_bucket_keys=role_shift_into_anchor_bucket_keys,
         excluded_removed_bucket_keys=role_shift_out_of_anchor_bucket_keys,
     )
@@ -23217,6 +23327,12 @@ def summarize_split_bundle_branch_selector_reports(
         reports,
         latest_local_smart_query_red_anchor,
     )
+    newest_emitted_split_bundle_transition = (
+        summarize_newest_emitted_split_bundle_transition(
+            newest_emitted_split_bundle,
+            previous_summary,
+        )
+    )
     latest_local_anchor_freeze_vs_runtime_relation = (
         summarize_latest_local_anchor_freeze_vs_runtime_relation(
             latest_local_smart_query_red_anchor,
@@ -23269,6 +23385,7 @@ def summarize_split_bundle_branch_selector_reports(
         "freeze_vs_runtime_decision": freeze_vs_runtime_decision,
         "compatibility_target_posture_transition": compatibility_target_posture_transition,
         "newest_emitted_split_bundle": newest_emitted_split_bundle,
+        "newest_emitted_split_bundle_transition": newest_emitted_split_bundle_transition,
         "latest_local_smart_query_red_anchor": latest_local_smart_query_red_anchor,
         "latest_local_anchor_freeze_vs_runtime_relation": latest_local_anchor_freeze_vs_runtime_relation,
         "latest_local_anchor_freeze_vs_runtime_transition": latest_local_anchor_freeze_vs_runtime_transition,
@@ -24159,6 +24276,31 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if newest_emitted_authority_note:
             lines.append(
                 f"- authority note: {newest_emitted_authority_note}"
+            )
+    newest_emitted_split_bundle_transition = (
+        summary.get("newest_emitted_split_bundle_transition") or {}
+    )
+    if newest_emitted_split_bundle_transition:
+        lines.append("newest emitted split-bundle transition:")
+        lines.append(
+            f"- status: {newest_emitted_split_bundle_transition.get('status', '<none>')}"
+        )
+        lines.append(
+            "- bundles: "
+            f"prior={newest_emitted_split_bundle_transition.get('previous_bundle_label', '<none>') or '<none>'}, "
+            f"current={newest_emitted_split_bundle_transition.get('current_bundle_label', '<none>') or '<none>'}"
+        )
+        lines.append(
+            "- relation statuses: "
+            f"prior={newest_emitted_split_bundle_transition.get('previous_relation_status', '<none>') or '<none>'}, "
+            f"current={newest_emitted_split_bundle_transition.get('current_relation_status', '<none>') or '<none>'}"
+        )
+        newest_emitted_split_bundle_transition_summary = str(
+            newest_emitted_split_bundle_transition.get("summary") or ""
+        ).strip()
+        if newest_emitted_split_bundle_transition_summary:
+            lines.append(
+                f"- summary: {newest_emitted_split_bundle_transition_summary}"
             )
 
     latest_local_smart_query_red_anchor = summary.get("latest_local_smart_query_red_anchor") or {}
