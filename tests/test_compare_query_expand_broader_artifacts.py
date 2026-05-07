@@ -28619,6 +28619,104 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers replay order, after-reset order, and later-query drift still block runtime retarget across the checked family",
         )
 
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_continuity_derived_fields(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "same representative state labels, but metadata drifted",
+                    "changed_bucket_keys": ["default_order"],
+                    "changed_bucket_count": 1,
+                    "contract_change_signal": "representative_state_changed",
+                    "metadata_only_changed_bucket_keys": [],
+                    "metadata_only_changed_bucket_count": 0,
+                    "representative_state_changed_bucket_keys": ["default_order"],
+                    "representative_state_changed_bucket_count": 1,
+                    "changed_field_counts": {"bundle_count": 99},
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_bucket_transition_summaries": ["stale transition"],
+                    "changed_bucket_transition_summary_map": {
+                        "default_order": "stale default order",
+                    },
+                    "exact_changed_bucket_lines": ["default_order=stale default order"],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=stale default order"
+                    ],
+                    "change_review_summary": "stale change review summary",
+                    "focus_change_review_summary": "stale focus review summary",
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "epsilon.md, beta.md, zeta.md",
+                            "current_state_label": "epsilon.md, beta.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "stable",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 97,
+                            "current_bundle_count": 98,
+                            "changed_fields": ["candidate_status", "bundle_count"],
+                            "changed_field_labels": "candidate status and bundle count",
+                            "changed_field_transitions": [
+                                "candidate status: stable -> dominant",
+                                "bundle count: 97 -> 98",
+                            ],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "replay_order",
+                            "bucket_label": "replay order",
+                            "previous_state_label": "beta.md, epsilon.md, zeta.md",
+                            "current_state_label": "beta.md, epsilon.md, zeta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 75,
+                            "current_bundle_count": 76,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 75 -> 76"],
+                            "metadata_only": True,
+                        },
+                    ],
+                }
+            }
+        )
+
+        continuity = summary["compatibility_target_contract_continuity"]
+        self.assertEqual(
+            continuity["changed_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            continuity["changed_field_counts"],
+            {"candidate_status": 1, "bundle_count": 2},
+        )
+        self.assertEqual(
+            continuity["changed_field_profile"],
+            "candidate_status_and_bundle_count",
+        )
+        self.assertEqual(
+            continuity["exact_changed_bucket_lines"],
+            [
+                "default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98)",
+                "replay_order=replay order (bundle count: 75 -> 76)",
+            ],
+        )
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
+        )
+
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_posture_transition(self) -> None:
         summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
             {
