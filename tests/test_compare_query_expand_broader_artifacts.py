@@ -18483,6 +18483,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 92 -> 93)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
+    def test_render_branch_selector_bundle_count_contract_review_next_action_splits_accepted_carry_from_after_reset_persistence_refresh(self) -> None:
+        next_action = MODULE.render_branch_selector_bundle_count_contract_review_next_action(
+            {
+                "has_embedded_accepted_bucket_group": True,
+                "accepted_bucket_label_summary": "default order and replay order",
+                "accepted_bundle_count_drift_summary": "default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76)",
+                "has_pending_persistence_refresh": True,
+                "pending_persistence_refresh_bucket_label_summary": "after-reset order",
+                "pending_persistence_refresh_bundle_count_drift_summary": "after_reset_order=after-reset order (bundle count: 92 -> 93)",
+                "has_pending_explicit_review": False,
+            }
+        )
+
+        self.assertEqual(
+            next_action,
+            "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 92 -> 93)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
     def test_summarize_branch_selector_compatibility_target_contract_continuity_tracks_multi_bucket_metadata_only_transition_summaries(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
