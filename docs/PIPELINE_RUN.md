@@ -28,15 +28,15 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-07 16:05 UTC**.
-- Latest builder/testing follow-through: **2026-05-07 17:33 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-family-20260507T1605Z.json`.
+- Latest authoritative same-mode family refresh: **2026-05-07 18:29 UTC**.
+- Latest builder/testing follow-through: **2026-05-07 18:29 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-family-20260507T1827Z.json`.
 - Active current-code family reference: `/tmp/sq-family-20260507T1605Z-current-code.json`.
-- Active prior same-mode family reference: `/tmp/sq-family-20260507T1411Z.json`.
-- Active local anchor inside the checked family: `1778170004261501695-4054781`.
-- The authoritative same-mode family snapshot is now `/tmp/sq-family-20260507T1605Z.json`: it keeps `selection_mode=requested_selection_mode=require-command-capture-compatible`, stays at `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, with anchor-local runtime-only `default_order + replay_order`, family-only carried remainder `after_reset_order`, and family-only runtime-only blockers `query_two + later_query_drift`.
-- Fresh emitted-bundle evidence is still non-closing in the checked family: newest emitted bundle `1778170004261501695-4054781` is itself the active latest local red anchor, qmd default and qmd replay still diverge locally, qmd after-reset re-closes onto the smart-query default row, and `stable_surface_count` stays `0`.
-- Fresh builder consequence stays runtime-conservative but more judgeable: current-code rereads now finalize stale selection-relation, newest-emitted transition, latest-local anchor relation, and latest-local relation-transition fields alongside the already-fixed freeze/posture summaries before JSON write-out, so machine-summary artifacts no longer keep stale selection/anchor prose or drop the active 16:05 family’s runtime-only persistence-review context on the current tree.
+- Active prior same-mode family reference: `/tmp/sq-family-20260507T1806Z.json`.
+- Active local anchor inside the checked family: `1778178288713568649-81950`.
+- The authoritative same-mode family snapshot is now `/tmp/sq-family-20260507T1827Z.json`: it keeps `selection_mode=requested_selection_mode=require-command-capture-compatible`, stays at `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, with anchor-local runtime-only `default_order + replay_order`, family-only carried remainder `after_reset_order`, and family-only runtime-only blockers `query_two + later_query_drift`.
+- Fresh emitted-bundle evidence is still non-closing in the checked family: newest emitted bundle `1778178288713568649-81950` is itself the active latest local red anchor, qmd default and qmd replay both diverge locally, qmd after-reset re-closes onto the smart-query default row, and `stable_surface_count` stays `0`.
+- Fresh builder consequence stays runtime-conservative but more judgeable: the next comparable sibling flipped the latest-local seam set back from replay-only to `default_order + replay_order` while keeping the family posture unchanged, so the narrowed-target freeze gate is now cleaner to review (`after_reset_order` alone) but runtime retarget is even less justified on the active anchor.
 
 ## Verified gates
 
@@ -62,8 +62,8 @@
 ## Immediate next move
 
 - Keep the canonical required-command-capture-compatible lane frozen.
-- Keep `/tmp/sq-family-20260507T1605Z.json` as the authoritative same-mode family snapshot and treat `/tmp/sq-family-20260507T1411Z.json` as the prior same-mode comparison context.
-- Treat bundle `1778170004261501695-4054781` as the active latest local red anchor, keep the current split explicit (latest-local runtime-only `default_order + replay_order`; family-only carried `after_reset_order`; family-only runtime-only `query_two + later_query_drift`), and use that exact split as the concrete evidence surface for the next pass.
+- Keep `/tmp/sq-family-20260507T1827Z.json` as the authoritative same-mode family snapshot and treat `/tmp/sq-family-20260507T1806Z.json` as the prior same-mode comparison context.
+- Treat bundle `1778178288713568649-81950` as the active latest local red anchor, keep the current split explicit (latest-local runtime-only `default_order + replay_order`; family-only carried `after_reset_order`; family-only runtime-only `query_two + later_query_drift`), and use that exact split as the concrete evidence surface for the next pass.
 - Keep the next implementation-capable parity move on the next same-mode sibling/family refresh of the same family — not runtime retargeting. The newest emitted sibling is also the active red anchor, and it still did not close the checked family or produce a stable surface.
 - If the next comparable family keeps the same split, judge whether latest-local `default_order + replay_order` reopening persists while family-only `after_reset_order` stays bundle-count-only carried drift, family-only `query_two + later_query_drift` stay runtime-only off-anchor, and smart-query runtime still stays fixed.
 
@@ -73,7 +73,7 @@
 - `stable_surface_count=0`
 - the authoritative checked family still keeps `compatibility_target_contract_continuity.status=contract_changed` with family-only carried drift on `after_reset_order`, so runtime retarget remains a separate checked-family question rather than a signal to widen smart-query now
 - latest-local `default_order + replay_order` still survive as the active anchor-local runtime-only seams, and family-only runtime blocker remainder still includes `query_two + later_query_drift`, so the checked-family runtime question is still open even though qmd after-reset re-closes locally
-- because carried drift and runtime-only blockers still survive together across the same checked family, broader standalone `expand:` parity is still open after the 16:05 family refresh
+- because carried drift and runtime-only blockers still survive together across the same checked family, broader standalone `expand:` parity is still open after the 18:29 family refresh
 
 ## Latest evidence snapshot
 
