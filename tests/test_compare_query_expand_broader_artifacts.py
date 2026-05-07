@@ -14225,6 +14225,40 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "some runtime-only seams still lack narrowed-candidate coverage, so persistence review would be premature",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_synthesizes_missing_candidate_next_actions_from_keys(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "split-red-current",
+                "reopened_local_bucket_keys": ["replay_order"],
+            },
+            {
+                "runtime_only_blocking_bucket_labels": ["replay order"],
+                "runtime_only_blocking_missing_candidate_bucket_keys": ["replay_order"],
+                "runtime_only_blocking_missing_candidate_bucket_review_lines": [
+                    "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "replay_order=replay order (missing narrowed-candidate coverage in this report)"
+                ],
+            },
+        )
+
+        self.assertEqual(relation["anchor_runtime_only_bucket_keys"], ["replay_order"])
+        self.assertEqual(
+            relation["anchor_runtime_only_missing_candidate_bucket_next_actions"],
+            [
+                "replay_order=replay order: refresh narrowed-candidate status on the next family report"
+            ],
+        )
+        self.assertEqual(
+            relation["anchor_runtime_only_next_action"],
+            "refresh or complete narrowed-candidate coverage for the latest-local-anchor runtime-only seams before treating this local reopen as a persistent runtime signal",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "needs_candidate_coverage",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_family_only_runtime_blocker_coverage(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
             {
@@ -16248,6 +16282,34 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             decision["next_action"],
             "use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 93 -> 94)), then use that same comparable sibling/family refresh to judge whether runtime-only blocker replay order still blocks runtime retarget across the checked family before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
+
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_keeps_stored_exact_bundle_count_next_action_without_runtime_blockers(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": [],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+            },
+            {
+                "status": "blocked_on_contract_change",
+                "allow_freeze": False,
+                "contract_change_signal": "metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": ["default_order"],
+                "next_action": "use stored gate next action",
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_candidate_runtime_blocked")
+        self.assertEqual(
+            decision["summary"],
+            "the family already has a freeze-ready narrower target candidate, but default order bundle-count-only contract review still blocks freezing it and sibling branch fanout still blocks runtime retarget",
+        )
+        self.assertEqual(decision["next_action"], "use stored gate next action")
 
     def test_summarize_branch_selector_freeze_vs_runtime_decision_names_runtime_only_blockers_for_default_order_and_query_two_acceptance_plus_after_reset_persistence(self) -> None:
         decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
@@ -20521,6 +20583,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "stale runtime-only persistence review summary",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_latest_local_anchor_transition_fields_from_label_only_legacy_payload(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "runtime_only_persists_new_anchor_changed_seams",
+                    "summary": "stale latest-local transition summary without the seam-role shift",
+                    "anchor_seam_overlap_summary": "stale latest-local seam overlap summary",
+                    "runtime_only_persistence_review_transition_summary": "stale runtime-only persistence review summary",
+                    "previous_relation_status": "runtime_only_only",
+                    "current_relation_status": "runtime_only_only",
+                    "previous_anchor_bundle_label": "1778105607043420172-2326522",
+                    "current_anchor_bundle_label": "1778106192049360351-2341978",
+                    "previous_carried_drift_relation_status": "family_only",
+                    "current_carried_drift_relation_status": "no_carried_drift",
+                    "previous_anchor_bucket_labels": ["default order", "replay order"],
+                    "current_anchor_bucket_labels": ["default order", "after-reset order"],
+                    "previous_anchor_carried_drift_bucket_labels": [],
+                    "current_anchor_carried_drift_bucket_labels": [],
+                    "previous_remaining_carried_drift_bucket_labels": ["after-reset order"],
+                    "current_remaining_carried_drift_bucket_labels": [],
+                    "previous_anchor_runtime_only_bucket_labels": ["default order", "replay order"],
+                    "current_anchor_runtime_only_bucket_labels": ["default order", "after-reset order"],
+                    "previous_remaining_runtime_only_bucket_labels": ["query-#2", "later-query drift"],
+                    "current_remaining_runtime_only_bucket_labels": ["replay order", "query-#2", "later-query drift"],
+                    "previous_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "current_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor seam overlap summary: the latest local anchor kept some latest-local seams, dropped others, and picked up new ones",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor relation transition summary: the latest-local runtime-only reopen persists across a new local anchor (1778105607043420172-2326522 -> 1778106192049360351-2341978), but its seam set shifted from default order and replay order to default order and after-reset order (seam roles shifted too: replay order moved from anchor-local runtime-only reopen to family-only runtime-only remainder; after-reset order moved from family-only carried remainder to anchor-local runtime-only reopen; latest-local and family-only runtime-only persistence review stayed ready across comparable family reports, but the underlying runtime-only blockers shifted)",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale latest-local transition summary without the seam-role shift",
+            rendered,
+        )
+        self.assertNotIn("stale latest-local seam overlap summary", rendered)
+        self.assertNotIn("stale runtime-only persistence review summary", rendered)
 
     def test_render_split_bundle_branch_selector_summary_reports_latest_local_anchor_carried_drift_transition(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
