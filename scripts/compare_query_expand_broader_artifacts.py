@@ -2723,6 +2723,27 @@ def render_branch_selector_runtime_retarget_blocker_summary(
     )
 
 
+def render_branch_selector_runtime_retarget_blocker_next_action(
+    runtime_only_blocking_bucket_labels: list[str],
+    *,
+    use_same_refresh: bool = False,
+) -> str:
+    labels = [str(label) for label in runtime_only_blocking_bucket_labels if str(label)]
+    if not labels:
+        return "keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+    blocker_noun = "runtime-only blocker" if len(labels) == 1 else "runtime-only blockers"
+    block_verb = "still blocks" if len(labels) == 1 else "still block"
+    refresh_phrase = (
+        "use that same comparable sibling/family refresh to judge whether"
+        if use_same_refresh
+        else "use the next comparable sibling/family refresh to judge whether"
+    )
+    return (
+        f"{refresh_phrase} {blocker_noun} {render_surface_list(labels)} {block_verb} "
+        "runtime retarget across the checked family"
+    )
+
+
 def summarize_branch_selector_family_decision_memo(
     *,
     seam_buckets: list[dict[str, Any]],
@@ -6494,6 +6515,8 @@ def render_branch_selector_carried_drift_bucket_partition_detail(
 
 def render_branch_selector_bundle_count_contract_review_next_action(
     explicit_bundle_count_contract_decision: dict[str, Any],
+    *,
+    runtime_only_blocking_bucket_labels: list[str] | None = None,
 ) -> str:
     action_clauses: list[str] = []
     if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
@@ -6516,28 +6539,59 @@ def render_branch_selector_bundle_count_contract_review_next_action(
             f"({explicit_bundle_count_contract_decision['pending_explicit_review_bundle_count_drift_summary']})"
         )
     if action_clauses:
+        if runtime_only_blocking_bucket_labels:
+            action_clauses.append(
+                render_branch_selector_runtime_retarget_blocker_next_action(
+                    runtime_only_blocking_bucket_labels,
+                    use_same_refresh=True,
+                )
+            )
         return (
             ", then ".join(action_clauses)
             + " before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
         )
     if explicit_bundle_count_contract_decision.get("active"):
-        return (
+        base_action = (
             "make an explicit accept/reject contract decision on whether "
             f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only drift "
             f"{render_branch_selector_bundle_count_bucket_group_belong_verb(explicit_bundle_count_contract_decision.get('bucket_keys'))} inside the narrowed compatibility target "
-            f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}) "
-            "before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+            f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']})"
+        )
+        if runtime_only_blocking_bucket_labels:
+            base_action += (
+                ", then "
+                + render_branch_selector_runtime_retarget_blocker_next_action(
+                    runtime_only_blocking_bucket_labels,
+                    use_same_refresh=False,
+                )
+            )
+        return (
+            base_action
+            + " before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
         )
     return "review the changed bucket contract directly before carrying this narrower target forward or freezing it for OpenMem"
 
 
 def render_branch_selector_bundle_count_persistence_refresh_next_action(
     bundle_count_persistence_refresh: dict[str, Any],
+    *,
+    runtime_only_blocking_bucket_labels: list[str] | None = None,
 ) -> str:
-    return (
+    action_clauses = [
         "use the next comparable sibling/family refresh to judge whether "
         f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift persists cleanly inside the narrowed compatibility target "
-        f"({bundle_count_persistence_refresh['bundle_count_drift_summary']}) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
+        f"({bundle_count_persistence_refresh['bundle_count_drift_summary']})"
+    ]
+    if runtime_only_blocking_bucket_labels:
+        action_clauses.append(
+            render_branch_selector_runtime_retarget_blocker_next_action(
+                runtime_only_blocking_bucket_labels,
+                use_same_refresh=True,
+            )
+        )
+    return (
+        ", then ".join(action_clauses)
+        + " before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way"
     )
 
 
@@ -8471,11 +8525,22 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
                 "the family already has a freeze-ready narrower target candidate, but freezing it is still blocked and "
                 f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
-        next_action = (
-            compatibility_target_freeze_gate.get("next_action")
-            or compatibility_target_narrowing.get("contract_next_action")
-            or "finish narrowed-target review before freezing it, and keep runtime fixed until one mismatch survives across siblings"
-        )
+        if explicit_bundle_count_contract_decision["active"]:
+            next_action = render_branch_selector_bundle_count_contract_review_next_action(
+                explicit_bundle_count_contract_decision,
+                runtime_only_blocking_bucket_labels=runtime_only_blocking_bucket_labels,
+            )
+        elif bundle_count_persistence_refresh["active"]:
+            next_action = render_branch_selector_bundle_count_persistence_refresh_next_action(
+                bundle_count_persistence_refresh,
+                runtime_only_blocking_bucket_labels=runtime_only_blocking_bucket_labels,
+            )
+        else:
+            next_action = (
+                compatibility_target_freeze_gate.get("next_action")
+                or compatibility_target_narrowing.get("contract_next_action")
+                or "finish narrowed-target review before freezing it, and keep runtime fixed until one mismatch survives across siblings"
+            )
     elif contract_status == "partial_contract":
         status = "partial_target_runtime_blocked"
         summary = (
