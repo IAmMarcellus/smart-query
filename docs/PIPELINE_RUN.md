@@ -1,3 +1,7 @@
+- Fresh 2026-05-07 09:29 UTC builder follow-through stayed on the same broader standalone `expand:` seam, kept smart-query runtime fixed, and closed one more stale-summary honesty gap on the 08:10 family render path instead of touching retrieval behavior.
+- `scripts/compare_query_expand_broader_artifacts.py` now lets accepted-carry freeze-gate render recovery inherit runtime-only blocker keys from narrowing / freeze-gate / freeze-vs-runtime payloads, so stale family rereads keep the same blocker-specific next-action wording as the current decision path when `default_order + query_two` accepted carry coexists with `replay_order + after_reset_order + later_query_drift` runtime-only blockers.
+- `tests/test_compare_query_expand_broader_artifacts.py` now locks that stale-summary render case directly, and focused verification stayed green with `python3 -m py_compile ...`, the 4-test stale-summary shard, and the 33-test broader compare subset.
+
 # Pipeline Run — smart-query
 
 - current_stage: broader-expand-parity-family-branch-fanout-open
@@ -855,7 +859,7 @@
 ## Next command
 `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture`
 
-Then rebuild the required-command-capture-compatible family against `/tmp/sq-family-20260506T0612Z.json` and explicitly judge whether the active blocker family really persists on another comparable sibling before any freeze or runtime retarget:
+Then rebuild the required-command-capture-compatible family against `/tmp/sq-family-20260507T0810Z.json` and explicitly judge whether the active blocker family really persists on another comparable sibling before any freeze or runtime retarget:
 - whether the next local anchor keeps `default_order + replay_order` as anchor-local runtime-only seams or shifts one/both of them back into carried drift
 - whether `after_reset_order` stays a clean family-only bundle-count persistence seam or reopens runtime-only locally again
 - whether `query_two + later_query_drift` stay family-only runtime blockers, narrow, or fan out further

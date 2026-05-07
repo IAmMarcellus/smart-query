@@ -2,7 +2,7 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the authoritative 08:10 UTC same-mode family refresh: newest emitted bundle 1778141377296544179-3288880 is now itself the active latest local red anchor, qmd default still matches smart-query default locally, qmd replay and qmd after-reset now both diverge locally, the narrowed compatibility target softened to accepted bundle-count carry on default_order + query_two, the freeze gate reopened to ready_to_freeze, and runtime retarget remains blocked by latest-local replay_order + after_reset_order plus family-only later_query_drift.",
+  "currentFocus": "Broader standalone expand parity remains open after the authoritative 08:10 UTC same-mode family refresh: newest emitted bundle 1778141377296544179-3288880 is now itself the active latest local red anchor, qmd default still matches smart-query default locally, qmd replay and qmd after-reset now both diverge locally, the narrowed compatibility target softened to accepted bundle-count carry on default_order + query_two, the freeze gate reopened to ready_to_freeze, and runtime retarget remains blocked by latest-local replay_order + after_reset_order plus family-only later_query_drift. Fresh 09:29 UTC follow-through tightened stale-summary freeze-gate render recovery so accepted-carry rereads keep those runtime-only blockers explicit.",
   "nextPriority": "Keep /tmp/sq-family-20260507T0810Z.json as the authoritative same-mode family, keep smart-query runtime fixed, treat bundle 1778141377296544179-3288880 as the active latest local red anchor, and on the next narrow pass judge whether latest-local replay_order + after_reset_order persist while accepted default_order + query_two carry stays fixed and family-only later_query_drift stays runtime-only off-anchor. Freeze the narrower target only if OpenMem needs this sibling qmd family before any runtime move; otherwise wait for one mismatch to survive across the checked family.",
   "architecture": {
     "retrievalEngine": "smart-query",
@@ -122,5 +122,16 @@
   "lastUpdateNote": "Builder follow-through kept smart-query runtime fixed and tightened compare-harness freeze-ready next-action wording so runtime-only blockers stay explicit on the active accepted-carry 08:10 family shape.",
   "summary": "2026-05-07 08:35 UTC: kept smart-query runtime fixed, updated freeze-ready compare-harness next-action rendering so accepted default_order + query_two carry keeps runtime-only blockers explicit, and verified the focused guard slice at 4 passed, 442 deselected.",
   "lastRunSummary": "2026-05-07 08:35 UTC: kept smart-query runtime fixed, updated freeze-ready compare-harness next-action rendering so accepted default_order + query_two carry keeps runtime-only blockers explicit, and verified the focused guard slice at 4 passed, 442 deselected.",
-  "latestEvidence": "2026-05-07 08:35 UTC builder follow-through: kept smart-query runtime fixed, tightened freeze-ready compare-harness next-action rendering so runtime-only blockers stay explicit under accepted default_order + query_two carry, and verified the focused guard slice at 4 passed, 442 deselected."
+  "latestEvidence": "2026-05-07 08:35 UTC builder follow-through: kept smart-query runtime fixed, tightened freeze-ready compare-harness next-action rendering so runtime-only blockers stay explicit under accepted default_order + query_two carry, and verified the focused guard slice at 4 passed, 442 deselected.",
+  "lastUpdated": "2026-05-07T09:29:00Z",
+  "recentProgress": [
+    "Closed one more compare-harness stale-summary honesty seam on the active 08:10 family render path without changing smart-query retrieval/runtime behavior.",
+    "Accepted-carry freeze-gate render recovery now inherits runtime-only blocker keys from narrowing / freeze-gate / freeze-vs-runtime payloads, keeping blocker-specific next-action wording explicit on stale family rereads.",
+    "Focused verification passed: 4-test stale-summary shard green and 33-test broader compare subset green."
+  ],
+  "nextActions": [
+    "Keep smart-query runtime fixed.",
+    "Run the next comparable ignored-live qmd sibling refresh and rebuild the required-command-capture-compatible family against /tmp/sq-family-20260507T0810Z.json.",
+    "Judge whether latest-local replay_order + after_reset_order persists while accepted default_order + query_two carry stays fixed and family-only later_query_drift remains off-anchor."
+  ]
 }

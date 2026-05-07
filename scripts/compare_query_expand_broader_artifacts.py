@@ -7882,16 +7882,44 @@ def summarize_branch_selector_compatibility_target_freeze_gate(
                 f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision, "
                 "so this narrower compatibility target can now be frozen without reopening the same metadata-only carry"
             )
-            next_action = (
-                "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
-            )
+            runtime_only_blocking_bucket_labels = [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in (
+                    compatibility_target_narrowing.get("runtime_only_blocking_bucket_keys")
+                    or []
+                )
+                if bucket_key is not None
+            ]
+            if runtime_only_blocking_bucket_labels:
+                next_action = (
+                    "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and "
+                    f"{render_branch_selector_runtime_retarget_blocker_next_action(runtime_only_blocking_bucket_labels)}"
+                )
+            else:
+                next_action = (
+                    "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+                )
         else:
             summary = (
                 "freeze-ready is backed by an accepted bundle-count contract decision, so this narrower compatibility target can now be frozen without reopening the same metadata-only carry"
             )
-            next_action = (
-                "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
-            )
+            runtime_only_blocking_bucket_labels = [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in (
+                    compatibility_target_narrowing.get("runtime_only_blocking_bucket_keys")
+                    or []
+                )
+                if bucket_key is not None
+            ]
+            if runtime_only_blocking_bucket_labels:
+                next_action = (
+                    "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and "
+                    f"{render_branch_selector_runtime_retarget_blocker_next_action(runtime_only_blocking_bucket_labels)}"
+                )
+            else:
+                next_action = (
+                    "freeze the carried-forward narrowed target if OpenMem needs this sibling qmd family before any runtime retarget; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+                )
     elif continuity_status == "contract_changed":
         status = "blocked_on_contract_change"
         allow_freeze = False
@@ -8117,6 +8145,22 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
         for bucket_key in (compatibility_target_freeze_gate.get("changed_bucket_keys") or [])
         if bucket_key is not None
     ]
+    if not blocking_bucket_keys:
+        blocking_bucket_keys = [
+            str(bucket_key)
+            for bucket_key in (
+                compatibility_target_narrowing.get("runtime_only_blocking_bucket_keys")
+                or compatibility_target_freeze_gate.get("runtime_only_blocking_bucket_keys")
+                or []
+            )
+            if bucket_key is not None
+        ]
+    if not blocking_bucket_labels and blocking_bucket_keys:
+        blocking_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in blocking_bucket_keys
+        ]
+
     runtime_blocking_changed_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
         changed_bucket_keys,
         blocking_bucket_keys,
@@ -8698,10 +8742,12 @@ def resolve_compatibility_target_freeze_gate_render_fields(
     compatibility_target_freeze_gate: dict[str, Any] | None,
     compatibility_target_narrowing: dict[str, Any] | None = None,
     compatibility_target_contract_continuity: dict[str, Any] | None = None,
+    freeze_vs_runtime_decision: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     freeze_gate = dict(compatibility_target_freeze_gate or {})
     narrowing_source = dict(compatibility_target_narrowing or {})
     continuity_source = dict(compatibility_target_contract_continuity or {})
+    freeze_vs_runtime_source = dict(freeze_vs_runtime_decision or {})
 
     if not narrowing_source and not continuity_source:
         return freeze_gate
@@ -8720,6 +8766,15 @@ def resolve_compatibility_target_freeze_gate_render_fields(
         continuity_source.setdefault("status", freeze_gate.get("continuity_status"))
     if freeze_gate.get("continuity_reason") is not None:
         continuity_source.setdefault("status_reason", freeze_gate.get("continuity_reason"))
+    if not narrowing_source.get("runtime_only_blocking_bucket_keys"):
+        runtime_only_blocking_bucket_keys = (
+            freeze_gate.get("runtime_only_blocking_bucket_keys")
+            or freeze_vs_runtime_source.get("runtime_only_blocking_bucket_keys")
+            or freeze_vs_runtime_source.get("blocking_bucket_keys")
+            or []
+        )
+        if runtime_only_blocking_bucket_keys:
+            narrowing_source["runtime_only_blocking_bucket_keys"] = runtime_only_blocking_bucket_keys
 
     resolved = summarize_branch_selector_compatibility_target_freeze_gate(
         narrowing_source,
@@ -26605,6 +26660,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         raw_compatibility_target_freeze_gate,
         summary.get("compatibility_target_narrowing"),
         summary.get("compatibility_target_contract_continuity"),
+        summary.get("freeze_vs_runtime_decision"),
     )
     if compatibility_target_freeze_gate:
         lines.append(
