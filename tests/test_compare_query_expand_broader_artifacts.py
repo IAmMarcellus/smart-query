@@ -9501,6 +9501,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn("stale newest emitted", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_newest_emitted_split_bundle_fields_from_label_only_payload(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "1778055126504344287-964853",
+                    "status": "stale_newest_bundle_status",
+                    "local_status": "local_green",
+                    "local_qmd_internal_bucket_labels": [
+                        "after-reset order",
+                        "replay order",
+                    ],
+                    "relation_to_active_latest_local_red_anchor_summary": "stale newest emitted relation",
+                    "summary": "stale newest emitted summary",
+                    "active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "replay order",
+                        "default order",
+                    ],
+                    "authority_note": "stale newest emitted note",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- status: locally_green_newest_bundle_keeps_older_red_anchor_active",
+            rendered,
+        )
+        self.assertIn(
+            "- same-row qmd-only seams on newest emitted bundle: replay order and after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- relation to active latest local red anchor: newest emitted bundle 1778055126504344287-964853 is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling 1777551016467431498-36416 reopening default order and replay order",
+            rendered,
+        )
+        self.assertNotIn("stale newest emitted", rendered)
+
     def test_summarize_split_bundle_branch_selector_reports_tracks_earlier_local_green_signature_examples(self) -> None:
         reports = [
             self._report(
@@ -29020,6 +29057,59 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             newest_emitted["authority_note"],
             "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
+        )
+        self.assertEqual(
+            newest_emitted["summary"],
+            newest_emitted["relation_to_active_latest_local_red_anchor_summary"],
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_split_bundle_fields_from_label_only_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "1778055126504344287-964853",
+                    "status": "stale_newest_bundle_status",
+                    "local_status": "local_green",
+                    "local_qmd_internal_bucket_labels": [
+                        "after-reset order",
+                        "replay order",
+                    ],
+                    "relation_to_active_latest_local_red_anchor_summary": "stale newest emitted relation",
+                    "summary": "stale newest emitted summary",
+                    "active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "replay order",
+                        "default order",
+                    ],
+                    "authority_note": "stale newest emitted note",
+                }
+            }
+        )
+
+        newest_emitted = summary["newest_emitted_split_bundle"]
+        self.assertEqual(
+            newest_emitted["status"],
+            "locally_green_newest_bundle_keeps_older_red_anchor_active",
+        )
+        self.assertEqual(
+            newest_emitted["local_qmd_internal_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            newest_emitted["local_qmd_internal_bucket_labels"],
+            ["replay order", "after-reset order"],
+        )
+        self.assertEqual(
+            newest_emitted["active_latest_local_red_anchor_reopened_local_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            newest_emitted["active_latest_local_red_anchor_reopened_local_bucket_labels"],
+            ["default order", "replay order"],
+        )
+        self.assertEqual(
+            newest_emitted["relation_to_active_latest_local_red_anchor_summary"],
+            "newest emitted bundle 1778055126504344287-964853 is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling 1777551016467431498-36416 reopening default order and replay order",
         )
         self.assertEqual(
             newest_emitted["summary"],

@@ -25,13 +25,13 @@
 ## Current state
 
 - Latest authoritative same-mode family refresh: **2026-05-07 22:19 UTC**.
-- Latest builder/testing follow-through: **2026-05-07 23:15 UTC**.
+- Latest builder/testing follow-through: **2026-05-07 23:52 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260507T2219Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260507T2128Z.json`.
 - Active local anchor inside the checked family: `1778192128437051207-452766`.
 - The authoritative same-mode family snapshot is `/tmp/sq-family-20260507T2219Z.json`: it keeps `selection_mode=requested_selection_mode=require-command-capture-compatible`, reads `450` provided / `431` compatible / `425` selected bundles, stays at `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, with anchor-local runtime-only `after_reset_order` and metadata-only contract drift on `default_order + replay_order + query_two + later_query_drift`.
 - Fresh emitted-bundle evidence is still non-closing in the checked family: newest emitted bundle `1778192128437051207-452766` is locally green on smart-query default/replay but is also the active latest local red anchor because qmd after-reset still reopens on that same bundle.
-- Fresh builder consequence is still compare-harness honesty only: the full Python compare suite is green on the current tree (`465 passed`), and current-code rereads now also normalize label-only latest-local **anchor** bucket payloads before recomputing stale `latest_local_anchor_freeze_vs_runtime_relation` prose, without moving the authoritative parity call.
+- Fresh builder consequence is still compare-harness honesty only: the full Python compare suite is green on the current tree (`467 passed`), and current-code rereads now also normalize label-only `newest_emitted_split_bundle` bucket payloads before recomputing stale newest-emitted seam/relation prose. The new non-authoritative reread at `/tmp/sq-family-20260507T2345Z-current-code.json` keeps the same parity call as the authoritative 22:19 family instead of shifting runtime posture.
 
 ## Verified gates
 

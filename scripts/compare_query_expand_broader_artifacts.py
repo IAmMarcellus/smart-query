@@ -2571,6 +2571,33 @@ def order_compatibility_target_bucket_keys(bucket_keys: Iterable[str] | None) ->
     )
 
 
+def normalize_compatibility_target_bucket_key_label_fields(
+    payload: dict[str, Any],
+    *,
+    key_field: str,
+    label_field: str,
+) -> list[str]:
+    bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (payload.get(key_field) or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    if not bucket_keys:
+        bucket_keys = order_compatibility_target_bucket_keys(
+            compatibility_target_bucket_key_from_label(label)
+            for label in (payload.get(label_field) or [])
+        )
+    if bucket_keys:
+        payload[key_field] = bucket_keys
+        payload[label_field] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in bucket_keys
+        ]
+    return bucket_keys
+
+
 def compatibility_target_continuity_allows_freeze(status: str | None) -> bool:
     return str(status or "") in {
         "carried_forward_exactly",
@@ -14513,55 +14540,28 @@ def resolve_newest_emitted_split_bundle_render_fields(
             local_status = "local_red"
     local_green = local_status == "local_green"
 
-    reopened_local_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (resolved.get("reopened_local_bucket_keys") or [])
-            if str(bucket_key).strip()
-        ]
+    reopened_local_bucket_keys = normalize_compatibility_target_bucket_key_label_fields(
+        resolved,
+        key_field="reopened_local_bucket_keys",
+        label_field="reopened_local_bucket_labels",
     )
-    if reopened_local_bucket_keys:
-        resolved["reopened_local_bucket_keys"] = reopened_local_bucket_keys
-        resolved["reopened_local_bucket_labels"] = [
-            compatibility_target_bucket_label(bucket_key)
-            for bucket_key in reopened_local_bucket_keys
-        ]
 
     active_red_anchor_bundle_label = str(
         resolved.get("active_latest_local_red_anchor_bundle_label") or ""
     ).strip()
-    active_red_anchor_reopened_local_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (
-                resolved.get("active_latest_local_red_anchor_reopened_local_bucket_keys")
-                or []
-            )
-            if str(bucket_key).strip()
-        ]
-    )
-    if active_red_anchor_reopened_local_bucket_keys:
-        resolved["active_latest_local_red_anchor_reopened_local_bucket_keys"] = (
-            active_red_anchor_reopened_local_bucket_keys
+    active_red_anchor_reopened_local_bucket_keys = (
+        normalize_compatibility_target_bucket_key_label_fields(
+            resolved,
+            key_field="active_latest_local_red_anchor_reopened_local_bucket_keys",
+            label_field="active_latest_local_red_anchor_reopened_local_bucket_labels",
         )
-        resolved["active_latest_local_red_anchor_reopened_local_bucket_labels"] = [
-            compatibility_target_bucket_label(bucket_key)
-            for bucket_key in active_red_anchor_reopened_local_bucket_keys
-        ]
-
-    local_qmd_internal_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (resolved.get("local_qmd_internal_bucket_keys") or [])
-            if str(bucket_key).strip()
-        ]
     )
-    if local_qmd_internal_bucket_keys:
-        resolved["local_qmd_internal_bucket_keys"] = local_qmd_internal_bucket_keys
-        resolved["local_qmd_internal_bucket_labels"] = [
-            compatibility_target_bucket_label(bucket_key)
-            for bucket_key in local_qmd_internal_bucket_keys
-        ]
+
+    local_qmd_internal_bucket_keys = normalize_compatibility_target_bucket_key_label_fields(
+        resolved,
+        key_field="local_qmd_internal_bucket_keys",
+        label_field="local_qmd_internal_bucket_labels",
+    )
 
     reopened_local_bucket_labels = [
         str(label)
