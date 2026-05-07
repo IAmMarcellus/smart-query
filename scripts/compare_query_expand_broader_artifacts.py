@@ -2519,6 +2519,7 @@ COMPATIBILITY_TARGET_CONTINUITY_FOCUS_BUCKET_KEYS = (
 COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
     ("default_order",),
+    ("default_order", "query_two"),
     ("replay_order",),
     ("later_query_drift",),
     ("default_order", "replay_order"),
@@ -2527,6 +2528,7 @@ COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
 COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
     ("default_order",),
+    ("default_order", "query_two"),
     ("default_order", "replay_order"),
 )
 COMPATIBILITY_TARGET_BUNDLE_COUNT_PERSISTENCE_REFRESH_BUCKET_GROUPS = (
@@ -6275,15 +6277,17 @@ def summarize_branch_selector_explicit_bundle_count_contract_decision(
                 continue
             candidate_accepted_bucket_key_groups.append(ordered_bucket_group)
 
-        accepted_default_and_replay_group = order_compatibility_target_bucket_keys(
-            ("default_order", "replay_order")
-        )
-        if accepted_default_and_replay_group in candidate_accepted_bucket_key_groups:
-            candidate_accepted_bucket_key_groups = [
-                ordered_bucket_group
-                for ordered_bucket_group in candidate_accepted_bucket_key_groups
-                if ordered_bucket_group != ["default_order"]
-            ]
+        candidate_accepted_bucket_key_groups = [
+            ordered_bucket_group
+            for ordered_bucket_group in candidate_accepted_bucket_key_groups
+            if not any(
+                len(other_bucket_group) > len(ordered_bucket_group)
+                and all(
+                    bucket_key in other_bucket_group for bucket_key in ordered_bucket_group
+                )
+                for other_bucket_group in candidate_accepted_bucket_key_groups
+            )
+        ]
 
         for ordered_bucket_group in candidate_accepted_bucket_key_groups:
             accepted_bucket_key_groups.append(ordered_bucket_group)

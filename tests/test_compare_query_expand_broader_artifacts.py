@@ -16613,7 +16613,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertFalse(decision["has_embedded_accepted_bucket_group"])
         self.assertFalse(decision["has_pending_persistence_refresh"])
 
-    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_keeps_default_order_review_when_only_query_two_is_embedded_accepted(self) -> None:
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_accepts_exact_default_order_and_query_two_by_policy(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
             metadata_only_change=True,
             changed_field_profile="bundle_count_only",
@@ -16625,11 +16625,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertTrue(decision["active"])
-        self.assertFalse(decision["accepted_by_policy"])
-        self.assertEqual(decision["scope"], "embedded_accepted_plus_explicit_review")
-        self.assertEqual(decision["accepted_bucket_group_keys"], ["query_two"])
+        self.assertTrue(decision["accepted_by_policy"])
+        self.assertEqual(decision["scope"], "exact_supported_group")
+        self.assertEqual(decision["accepted_bucket_group_keys"], ["default_order", "query_two"])
         self.assertEqual(decision["pending_persistence_refresh_bucket_keys"], [])
-        self.assertEqual(decision["pending_explicit_review_bucket_keys"], ["default_order"])
+        self.assertEqual(decision["pending_explicit_review_bucket_keys"], [])
+        self.assertFalse(decision["has_embedded_accepted_bucket_group"])
 
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_tracks_default_order_and_query_two_acceptance_plus_after_reset_persistence(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
@@ -16974,7 +16975,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(
             rendered,
-            "field-profile=bundle_count_only | field-counts=bundle count=4 | accepted-carry-lines=query_two=query-#2 (bundle count: 72 -> 73) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 11 -> 12) | pending-review-lines=default_order=default order (bundle count: 97 -> 98) and later_query_drift=later-query drift (bundle count: 1 -> 2)",
+            "field-profile=bundle_count_only | field-counts=bundle count=4 | accepted-carry-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 11 -> 12) | pending-review-lines=later_query_drift=later-query drift (bundle count: 1 -> 2)",
         )
 
     def test_resolve_branch_selector_compatibility_target_contract_focus_change_review_summary_recomputes_stale_summary(self) -> None:
@@ -18528,8 +18529,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             },
         )
 
-        self.assertEqual(continuity["status"], "contract_changed")
-        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            continuity["status"],
+            "carried_forward_with_accepted_bundle_count_drift",
+        )
+        self.assertEqual(continuity["contract_change_signal"], "accepted_metadata_only")
         self.assertEqual(continuity["changed_bucket_keys"], ["default_order", "query_two"])
         self.assertEqual(continuity["changed_field_counts"], {"bundle_count": 2})
         self.assertEqual(continuity["changed_field_profile"], "bundle_count_only")
@@ -18567,15 +18571,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             continuity["focus_change_review_summary"],
-            "field-profile=bundle_count_only | field-counts=bundle count=2 | accepted-carry-lines=query_two=query-#2 (bundle count: 72 -> 73) | pending-review-lines=default_order=default order (bundle count: 97 -> 98)",
+            "field-profile=bundle_count_only | field-counts=bundle count=2 | accepted-carry-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73)",
         )
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order and query-#2 bundle count metadata; query-#2 already matches the accepted carry policy and default order bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+            "the narrowed compatibility-target contract kept the same representative state labels, and default order and query-#2 bundle count metadata is now accepted inside the carried target",
         )
         self.assertEqual(
             continuity["next_action"],
-            "carry forward the accepted query-#2 bundle-count drift (query_two=query-#2 (bundle count: 72 -> 73)), then make an explicit accept/reject contract decision on whether default order bundle-count-only drift belongs inside the narrowed compatibility target (default_order=default order (bundle count: 97 -> 98)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            "treat the carried target as freezeable under the accepted default order and query-#2 bundle-count contract decision (default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73)), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
         )
 
     def test_summarize_branch_selector_compatibility_target_contract_continuity_prompts_explicit_broader_multi_bucket_bundle_count_contract_decision(self) -> None:
@@ -18934,7 +18938,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(
             continuity["focus_change_review_summary"],
-            "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=query_two=query-#2 (bundle count: 72 -> 73) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 11 -> 12) | pending-review-lines=default_order=default order (bundle count: 97 -> 98)",
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 97 -> 98) and query_two=query-#2 (bundle count: 72 -> 73) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 11 -> 12)",
         )
         self.assertEqual(
             continuity["exact_changed_bucket_lines"],
