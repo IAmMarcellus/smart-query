@@ -28619,6 +28619,42 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers replay order, after-reset order, and later-query drift still block runtime retarget across the checked family",
         )
 
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_posture_transition(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "compatibility_target_posture_transition": {
+                    "status": "softened",
+                    "summary": "stale softened summary",
+                    "previous_continuity_status": "carried_forward_exactly",
+                    "current_continuity_status": "carried_forward_exactly",
+                    "previous_freeze_gate_status": "ready_to_freeze",
+                    "current_freeze_gate_status": "ready_to_freeze",
+                    "previous_freeze_vs_runtime_status": "freeze_narrower_target_runtime_blocked",
+                    "current_freeze_vs_runtime_status": "freeze_narrower_target_runtime_blocked",
+                    "status_transition_lines": ["stale transition line"],
+                    "effect_status": "freeze_ready_opened_runtime_still_blocked",
+                    "effect_summary": "stale gate summary",
+                },
+            }
+        )
+
+        transition = summary["compatibility_target_posture_transition"]
+        self.assertEqual(transition["status"], "unchanged")
+        self.assertEqual(
+            transition["status_transition_lines"],
+            [
+                "continuity stayed carried_forward_exactly",
+                "freeze gate stayed ready_to_freeze",
+                "freeze-vs-runtime stayed freeze_narrower_target_runtime_blocked",
+            ],
+        )
+        self.assertEqual(transition["effect_status"], "no_gate_change")
+        self.assertEqual(transition["effect_summary"], "")
+        self.assertEqual(
+            transition["summary"],
+            "family posture is unchanged since the prior family summary: continuity stayed carried_forward_exactly, freeze gate stayed ready_to_freeze, and freeze-vs-runtime stayed freeze_narrower_target_runtime_blocked",
+        )
+
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_prior_family_posture_transition(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

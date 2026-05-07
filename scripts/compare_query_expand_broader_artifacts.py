@@ -8820,6 +8820,13 @@ def finalize_split_bundle_branch_selector_summary_fields(
             )
         )
 
+    if summary.get("compatibility_target_posture_transition"):
+        summary["compatibility_target_posture_transition"] = (
+            resolve_branch_selector_compatibility_target_posture_transition(
+                summary.get("compatibility_target_posture_transition")
+            )
+        )
+
     return summary
 
 
