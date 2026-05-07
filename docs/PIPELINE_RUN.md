@@ -20,23 +20,25 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-07 00:14 UTC**.
-- Latest builder follow-through: **2026-05-07 01:15 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-family-20260507T0014Z.json`.
-- Active current-code family reference: `/tmp/sq-family-20260507T0014Z.json`.
-- Active prior same-mode family reference: `/tmp/sq-family-20260506T2222Z.json`.
-- Active local anchor inside the checked family: `1778112927656305503-2523025`.
-- The authoritative same-mode family snapshot is `/tmp/sq-family-20260507T0014Z.json`: the narrowed compatibility target reads `contract_changed` / `blocked_on_contract_change` / `freeze_candidate_runtime_blocked`, the active latest-local red anchor is bundle `1778112927656305503-2523025`, the latest-local relation has softened to `carried_drift_only`, accepted carried drift covers `default_order + replay_order + query_two`, `after_reset_order` still needs one more comparable persistence check, and the family-only runtime remainder is still `later_query_drift`.
-- Fresh emitted-bundle evidence keeps the request/bootstrap branch back at `query_count=4`: qmd default matches smart-query default exactly, qmd replay stays locally divergent from smart-query replay, qmd after-reset re-closes onto the default row, and the emitted row stays on `query_document_source=qmd-state-typed-plan`.
-- Fresh builder code follow-through stayed runtime-conservative and only sharpened the compare layer again: `freeze_vs_runtime_decision` rereads now recompute top-level `status`, `summary`, and `next_action` from the refreshed blocker/carry fields, so stale stored family prose can no longer hide the current freeze-vs-runtime call on older family JSON rereads.
-- Fresh policy consequence is still runtime-conservative: no smart-query runtime retarget is justified, `/tmp/sq-family-20260507T0014Z.json` remains authoritative, and the next meaningful move is still the next comparable sibling/family refresh against this exact checked-family anchor/seam split.
+- Latest authoritative same-mode family refresh: **2026-05-07 02:20 UTC**.
+- Latest builder/testing follow-through: **2026-05-07 02:20 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-family-20260507T0220Z.json`.
+- Active current-code family reference: `/tmp/sq-family-20260507T0220Z.json`.
+- Active prior same-mode family reference: `/tmp/sq-family-20260507T0205Z.json`.
+- Active local anchor inside the checked family: `1778120439563643196-2725132`.
+- The authoritative same-mode family snapshot is `/tmp/sq-family-20260507T0220Z.json`: the narrowed compatibility target now reads `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`, the active latest-local red anchor is bundle `1778120439563643196-2725132`, the latest-local relation has rehardened to `runtime_only_only`, there is no carried-drift remainder, anchor-local runtime-only blockers are `default_order + replay_order + after_reset_order`, and family-only runtime-only remainder is `query_two + later_query_drift`.
+- Fresh emitted-bundle evidence reopens the request/bootstrap branch back to `query_count=5`: qmd default, qmd replay, and qmd after-reset all diverge locally from smart-query again, while the emitted row still stays on `query_document_source=qmd-state-typed-plan`.
+- Fresh policy consequence is still runtime-conservative: the narrower target can be frozen again if OpenMem needs this sibling qmd family, but no smart-query runtime retarget is justified, `/tmp/sq-family-20260507T0220Z.json` is now authoritative, and the next meaningful move is still the next comparable sibling/family refresh against this exact checked-family runtime-only split.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'stale_freeze_vs_runtime_change_fields or stale_freeze_vs_runtime_top_level_fields'`
-- `python3 - <<'PY' ... render_split_bundle_branch_selector_summary(json.loads(Path('/tmp/sq-family-20260507T0014Z.json').read_text())) ... PY`
-- Current result: the focused stale freeze-vs-runtime reread slice is **green** at `2 passed, 435 deselected`, the current-tree reread of `/tmp/sq-family-20260507T0014Z.json` now refreshes the top-level freeze-vs-runtime `status`, `summary`, and `next_action` text honestly, and the authoritative pair/family evidence remains `/tmp/sq-pair-20260507T0014Z.json` plus `/tmp/sq-family-20260507T0014Z.json`.
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or runtime_only_persistence_review_next_action or runtime_only_persistence_review_transition or family_only_runtime_only_persistence_review_ready or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'`
+- `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
+- `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture`
+- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260507T0220Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778120439563643196-2725132`
+- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260507T0220Z.json --prior-family-report-json /tmp/sq-family-20260507T0205Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260507T0220Z.txt`
+- Current result: the focused compare slice is **green** at `29 passed, 409 deselected`, the exact Rust replay guard is **green**, the ignored-live broader guard failed after `28.73s` on emitted bundle `1778120439563643196-2725132`, and the authoritative pair/family evidence is now `/tmp/sq-pair-20260507T0220Z.json` plus `/tmp/sq-family-20260507T0220Z.json`.
 
 ## Operating rules
 
@@ -54,18 +56,18 @@
 ## Immediate next move
 
 - Keep the canonical required-command-capture-compatible lane frozen.
-- Keep `/tmp/sq-family-20260507T0014Z.json` as the active same-mode family snapshot and treat `/tmp/sq-family-20260506T2222Z.json` as the prior same-mode comparison context.
-- Treat bundle `1778112927656305503-2523025` as the active latest local red anchor, keep the current split explicit (anchor-local carried `replay_order`; family-only carried `default_order + after_reset_order + query_two`; family-only runtime-only `later_query_drift`), and use the `query_count=4` request/bootstrap branch on that anchor as the concrete evidence surface for the next pass.
+- Keep `/tmp/sq-family-20260507T0220Z.json` as the active same-mode family snapshot and treat `/tmp/sq-family-20260507T0205Z.json` as the prior same-mode comparison context.
+- Treat bundle `1778120439563643196-2725132` as the active latest local red anchor, keep the current split explicit (anchor-local runtime-only `default_order + replay_order + after_reset_order`; family-only runtime-only `query_two + later_query_drift`; no carried-drift remainder), and use the reopened `query_count=5` request/bootstrap branch on that anchor as the concrete evidence surface for the next pass.
 - Keep the next implementation-capable parity move on the next same-mode sibling/family refresh of the same family — not runtime retargeting.
-- If the next comparable family keeps the same split, judge whether family-only `later_query_drift` stays off the latest local anchor while accepted carried drift on `default_order + replay_order + query_two` holds, `after_reset_order` persists as bundle-count-only drift cleanly, and smart-query runtime still stays fixed.
+- If the next comparable family keeps the same split, judge whether anchor-local `default_order + replay_order + after_reset_order` and family-only `query_two + later_query_drift` stay runtime-only while the exact carried-forward narrower target stays freeze-ready and smart-query runtime still stays fixed.
 
 ## Why the lane is still blocked
 
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
-- the authoritative checked family still keeps qmd replay locally divergent from smart-query replay on the active latest local anchor even though qmd default and qmd after-reset re-close there
-- the family-only runtime blocker remainder still includes `later_query_drift`, so the checked-family runtime question is still open even after the latest-local relation softened back to carried drift only
-- because one local replay mismatch and one family-only runtime blocker still survive while `after_reset_order` also needs another comparable bundle-count persistence check, broader standalone `expand:` parity is still open after the 00:14 family refresh
+- the authoritative checked family now keeps qmd default, replay, and after-reset all locally divergent from smart-query on the active latest local red anchor
+- the family-only runtime blocker remainder still includes `query_two + later_query_drift`, so the checked-family runtime question is still open even though the narrowed compatibility target now carries forward exactly and is freeze-ready again
+- because three local order mismatches and two family-only runtime blockers now survive together, broader standalone `expand:` parity is still open after the 02:20 family refresh
 
 ## Latest evidence snapshot
 
