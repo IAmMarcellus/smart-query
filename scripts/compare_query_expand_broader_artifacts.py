@@ -18951,6 +18951,59 @@ def resolve_latest_local_anchor_freeze_vs_runtime_transition(
     )
 
 
+def resolve_latest_local_anchor_freeze_vs_runtime_relation(
+    relation: dict[str, Any] | None,
+    *,
+    latest_local_smart_query_red_anchor: dict[str, Any] | None,
+    freeze_vs_runtime_decision: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(relation, dict):
+        relation = {}
+
+    reconstructed_anchor = (
+        dict(latest_local_smart_query_red_anchor)
+        if isinstance(latest_local_smart_query_red_anchor, dict)
+        else {}
+    )
+    if not reconstructed_anchor:
+        reconstructed_anchor = {}
+
+    anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                relation.get("anchor_bucket_keys")
+                or (
+                    (relation.get("anchor_changed_bucket_keys") or [])
+                    + (relation.get("anchor_runtime_only_bucket_keys") or [])
+                )
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    if anchor_bucket_keys and not reconstructed_anchor.get("reopened_local_bucket_keys"):
+        reconstructed_anchor["reopened_local_bucket_keys"] = anchor_bucket_keys
+
+    anchor_bundle_label = str(
+        relation.get("anchor_bundle_label")
+        or reconstructed_anchor.get("bundle_label")
+        or ""
+    ).strip()
+    if anchor_bundle_label and not reconstructed_anchor.get("bundle_label"):
+        reconstructed_anchor["bundle_label"] = anchor_bundle_label
+
+    if not reconstructed_anchor.get("reopened_local_bucket_keys"):
+        return dict(relation)
+
+    resolved = summarize_latest_local_anchor_freeze_vs_runtime_relation(
+        reconstructed_anchor,
+        freeze_vs_runtime_decision,
+    )
+    if relation.get("anchor_bundle_label") and not resolved.get("anchor_bundle_label"):
+        resolved["anchor_bundle_label"] = relation.get("anchor_bundle_label")
+    return {**relation, **resolved}
+
+
 def branch_selector_entry_for_surface(report: dict[str, Any], surface: str) -> dict[str, Any] | None:
     for entry in report.get("branch_selector_summary", {}).get("entries") or []:
         if entry.get("surface") == surface:
@@ -26769,7 +26822,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     )
     if freeze_vs_runtime_decision:
         latest_local_anchor_freeze_vs_runtime_relation = (
-            summary.get("latest_local_anchor_freeze_vs_runtime_relation")
+            resolve_latest_local_anchor_freeze_vs_runtime_relation(
+                summary.get("latest_local_anchor_freeze_vs_runtime_relation") or {},
+                latest_local_smart_query_red_anchor=latest_local_smart_query_red_anchor,
+                freeze_vs_runtime_decision=raw_freeze_vs_runtime_decision,
+            )
             or summarize_latest_local_anchor_freeze_vs_runtime_relation(
                 latest_local_smart_query_red_anchor,
                 raw_freeze_vs_runtime_decision,

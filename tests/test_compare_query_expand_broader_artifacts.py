@@ -23019,6 +23019,92 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertNotIn("stale freeze-vs-runtime summary", rendered)
         self.assertNotIn("stale freeze-vs-runtime next action", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_latest_local_anchor_relation_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1778112927656305503-2523025",
+                    "reopened_local_bucket_keys": ["replay_order"],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "blocking_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_ready_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "later_query_drift=later-query drift already has a narrowed-target representative in this report"
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "later_query_drift=judge whether later-query drift stays off the latest local anchor on the next comparable family refresh"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "after_reset_order=after-reset order (bundle count: 198 -> 199)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "after_reset_order=after-reset order (bundle count: 198 -> 199)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                    ],
+                    "explicit_bundle_count_contract_decision": {
+                        "accepted_metadata_only_bundle_count_changed_bucket_keys": [
+                            "default_order",
+                            "replay_order",
+                            "query_two",
+                        ],
+                        "pending_persistence_review_bundle_count_changed_bucket_keys": [
+                            "after_reset_order"
+                        ],
+                    },
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "summary": "stale latest-local relation summary",
+                    "runtime_only_persistence_review_status": "needs_candidate_coverage",
+                    "runtime_only_persistence_review_summary": "stale runtime-only persistence summary",
+                    "runtime_only_persistence_review_next_action": "stale runtime-only persistence next action",
+                    "anchor_bundle_label": "1778112927656305503-2523025",
+                    "anchor_changed_bucket_keys": ["replay_order"],
+                    "remaining_changed_bucket_keys": [
+                        "default_order",
+                        "after_reset_order",
+                        "query_two",
+                    ],
+                    "remaining_runtime_only_bucket_keys": ["later_query_drift"],
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor drift relation: carried_drift_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review status: ready_for_persistence_review",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor runtime-only persistence review summary: every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor drift summary: latest local red anchor 1778112927656305503-2523025 reopens only carried-drift seams: replay order; family-only carried remainder still open elsewhere in the family: default order, after-reset order, and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
+            rendered,
+        )
+        self.assertNotIn("stale latest-local relation summary", rendered)
+        self.assertNotIn("stale runtime-only persistence summary", rendered)
+        self.assertNotIn("stale runtime-only persistence next action", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_contract_keys(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
