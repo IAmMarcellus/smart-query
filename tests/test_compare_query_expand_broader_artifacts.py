@@ -16283,6 +16283,47 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             [],
         )
 
+    def test_summarize_branch_selector_freeze_vs_runtime_decision_names_runtime_only_blockers_when_freeze_reopens_under_accepted_default_order_and_query_two_carry(self) -> None:
+        decision = MODULE.summarize_branch_selector_freeze_vs_runtime_decision(
+            {
+                "status": "blocked_by_branch_fanout",
+                "allow_runtime_retarget": False,
+                "blocking_bucket_keys": ["replay_order", "after_reset_order", "later_query_drift"],
+                "blocking_bucket_labels": ["replay order", "after-reset order", "later-query drift"],
+            },
+            {
+                "freeze_ready": True,
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=epsilon.md, beta.md, zeta.md | query_two=aligned importance branch",
+            },
+            {
+                "status": "ready_to_freeze",
+                "allow_freeze": True,
+                "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                "contract_change_signal": "accepted_metadata_only",
+                "changed_field_profile": "bundle_count_only",
+                "changed_bucket_keys": ["default_order", "query_two"],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 207 -> 209)",
+                    "query_two=query-#2 (bundle count: 154 -> 155)",
+                ],
+            },
+        )
+
+        self.assertEqual(decision["status"], "freeze_narrower_target_runtime_blocked")
+        self.assertEqual(
+            decision["summary"],
+            "the narrowed compatibility target can now be frozen under the accepted default order and query-#2 bundle-count contract decision, but runtime-only blockers replay order, after-reset order, and later-query drift still block any smart-query runtime retarget across the checked family",
+        )
+        self.assertEqual(
+            decision["next_action"],
+            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers replay order, after-reset order, and later-query drift still block runtime retarget across the checked family",
+        )
+        self.assertEqual(
+            decision["runtime_only_blocking_bucket_keys"],
+            ["replay_order", "after_reset_order", "later_query_drift"],
+        )
+
     def test_summarize_branch_selector_freeze_vs_runtime_decision_reports_current_authoritative_contract_and_runtime_split(self) -> None:
         context_state_label = (
             "aligned vec:definition+importance+retrieval :: request=<none>; revealed=vec: definition of retrieval and its importance; typed-plan=vec: definition of retrieval and its importance"
@@ -23261,7 +23302,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- next action: freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
+            "- next action: freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blocker replay order still blocks runtime retarget across the checked family",
             rendered,
         )
         self.assertNotIn("stale freeze-vs-runtime summary", rendered)

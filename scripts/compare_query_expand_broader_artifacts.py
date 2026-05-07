@@ -3668,9 +3668,15 @@ def resolve_freeze_vs_runtime_decision_top_level_fields(
                 "the narrowed compatibility target carries forward exactly and can be frozen if needed, but "
                 f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels, include_smart_query=True)}"
             )
-        next_action = (
-            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
-        )
+        if runtime_only_blocking_bucket_labels:
+            next_action = (
+                "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and "
+                f"{render_branch_selector_runtime_retarget_blocker_next_action(runtime_only_blocking_bucket_labels)}"
+            )
+        else:
+            next_action = (
+                "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+            )
     elif freeze_ready:
         status = "freeze_candidate_runtime_blocked"
         if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
@@ -8487,9 +8493,15 @@ def summarize_branch_selector_freeze_vs_runtime_decision(
                 "the narrowed compatibility target carries forward exactly and can be frozen if needed, but "
                 f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels, include_smart_query=True)}"
             )
-        next_action = (
-            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
-        )
+        if runtime_only_blocking_bucket_labels:
+            next_action = (
+                "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and "
+                f"{render_branch_selector_runtime_retarget_blocker_next_action(runtime_only_blocking_bucket_labels)}"
+            )
+        else:
+            next_action = (
+                "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+            )
     elif freeze_ready:
         status = "freeze_candidate_runtime_blocked"
         if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
