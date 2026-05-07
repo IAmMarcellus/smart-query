@@ -12547,6 +12547,64 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- current-vs-previous red branch relation: same maintained query-#2 branch with request-side query-family drift (query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed)",
             rendered,
         )
+
+    def test_render_split_bundle_branch_selector_summary_drops_stale_latest_local_anchor_lineage_fields_without_previous_query_family_summary(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "status": "latest_local_red_anchor",
+                    "bundle_label": "split-red-current",
+                    "local_query_family_summary": {
+                        "query_count": 5,
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                    },
+                    "current_vs_previous_red_anchor_query_family_transition": {
+                        "summary": "stale red query-family summary",
+                        "change_scope": "mixed",
+                    },
+                    "current_vs_previous_red_anchor_query_two_maintained_family_transition": {
+                        "summary": "stale maintained query-#2 summary",
+                        "status": "changed",
+                    },
+                    "current_vs_previous_red_anchor_branch_relation": {
+                        "summary": "stale red branch relation summary",
+                        "status": "maintained_query_two_branch_changed",
+                    },
+                }
+            }
+        )
+
+        self.assertIn("- bundle: split-red-current", rendered)
+        self.assertNotIn("stale red query-family summary", rendered)
+        self.assertNotIn("stale maintained query-#2 summary", rendered)
+        self.assertNotIn("stale red branch relation summary", rendered)
+        self.assertNotIn(
+            "- current-vs-previous red query-family transition:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- current-vs-previous red maintained query-#2 transition:",
+            rendered,
+        )
+        self.assertNotIn(
+            "- current-vs-previous red branch relation:",
+            rendered,
+        )
         self.assertNotIn("stale query-family summary", rendered)
         self.assertNotIn("stale branch relation summary", rendered)
 
@@ -28885,6 +28943,60 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             relation["summary"],
             "latest local red anchor 1778112927656305503-2523025 reopens only carried-drift seams: replay order; family-only carried remainder still open elsewhere in the family: default order, after-reset order, and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_latest_local_anchor_lineage_fields_without_previous_query_family_summary(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "split-red-current",
+                    "local_query_family_summary": {
+                        "query_count": 5,
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                    },
+                    "current_vs_previous_red_anchor_query_family_transition": {
+                        "summary": "stale red query-family summary",
+                        "status": "changed",
+                    },
+                    "current_vs_previous_red_anchor_query_two_maintained_family_transition": {
+                        "summary": "stale maintained query-#2 summary",
+                        "status": "changed",
+                    },
+                    "current_vs_previous_red_anchor_branch_relation": {
+                        "summary": "stale red branch relation summary",
+                        "status": "maintained_query_two_branch_changed",
+                    },
+                }
+            }
+        )
+
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+        self.assertNotIn(
+            "current_vs_previous_red_anchor_query_family_transition",
+            anchor_summary,
+        )
+        self.assertNotIn(
+            "current_vs_previous_red_anchor_query_two_maintained_family_transition",
+            anchor_summary,
+        )
+        self.assertNotIn(
+            "current_vs_previous_red_anchor_branch_relation",
+            anchor_summary,
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_backfills_latest_local_anchor_transition_reclassification_fields(self) -> None:

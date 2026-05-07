@@ -3588,6 +3588,13 @@ def resolve_freeze_vs_runtime_decision_top_level_fields(
     freeze_vs_runtime_decision: dict[str, Any] | None,
 ) -> dict[str, str]:
     decision = dict(freeze_vs_runtime_decision or {})
+    runtime_only_blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("runtime_only_blocking_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
     runtime_only_blocking_bucket_labels = [
         str(label)
         for label in (decision.get("runtime_only_blocking_bucket_labels") or [])
@@ -3596,18 +3603,30 @@ def resolve_freeze_vs_runtime_decision_top_level_fields(
     if not runtime_only_blocking_bucket_labels:
         runtime_only_blocking_bucket_labels = [
             compatibility_target_bucket_label(bucket_key)
-            for bucket_key in order_compatibility_target_bucket_keys(
-                [
-                    str(bucket_key)
-                    for bucket_key in (decision.get("runtime_only_blocking_bucket_keys") or [])
-                    if bucket_key is not None
-                ]
-            )
+            for bucket_key in runtime_only_blocking_bucket_keys
         ]
     changed_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
             for bucket_key in (decision.get("changed_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    runtime_only_blocking_ready_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_ready_bucket_keys") or []
+            )
+            if bucket_key is not None
+        ]
+    )
+    runtime_only_blocking_unresolved_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                decision.get("runtime_only_blocking_unresolved_bucket_keys") or []
+            )
             if bucket_key is not None
         ]
     )
@@ -3677,7 +3696,7 @@ def resolve_freeze_vs_runtime_decision_top_level_fields(
             next_action = (
                 "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
             )
-    elif freeze_ready:
+    elif freeze_ready or contract_status == "ready_to_freeze":
         status = "freeze_candidate_runtime_blocked"
         if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
             summary = (
@@ -3731,6 +3750,17 @@ def resolve_freeze_vs_runtime_decision_top_level_fields(
         next_action = (
             required_condition
             or "wait for a clearer sibling-family contract before freezing a narrower target or retargeting runtime"
+        )
+
+    if (
+        status == "freeze_candidate_runtime_blocked"
+        and not decision.get("bucket_candidates")
+        and runtime_only_blocking_bucket_keys
+        and runtime_only_blocking_ready_bucket_keys
+        and runtime_only_blocking_unresolved_bucket_keys
+    ):
+        next_action = (
+            "refresh a non-statusless narrowed-candidate review line for the conflicting runtime-only seam blockers on the next family report"
         )
 
     return {
@@ -19569,6 +19599,45 @@ def reconstruct_latest_local_anchor_freeze_vs_runtime_relation_from_transition(
     if not isinstance(transition, dict):
         return None
 
+    def transition_bucket_keys(bucket_key: str) -> list[str]:
+        explicit_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(value)
+                for value in (transition.get(f"{prefix}_{bucket_key}_keys") or [])
+                if str(value).strip()
+            ]
+        )
+        if explicit_bucket_keys:
+            return explicit_bucket_keys
+
+        shared_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(value)
+                for value in (transition.get(f"shared_{bucket_key}_keys") or [])
+                if str(value).strip()
+            ]
+        )
+        added_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(value)
+                for value in (transition.get(f"added_{bucket_key}_keys") or [])
+                if str(value).strip()
+            ]
+        )
+        removed_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(value)
+                for value in (transition.get(f"removed_{bucket_key}_keys") or [])
+                if str(value).strip()
+            ]
+        )
+        if not (shared_bucket_keys or added_bucket_keys or removed_bucket_keys):
+            return []
+        return order_compatibility_target_bucket_keys(
+            shared_bucket_keys
+            + (removed_bucket_keys if prefix == "previous" else added_bucket_keys)
+        )
+
     relation_status = str(transition.get(f"{prefix}_relation_status") or "").strip()
     anchor_bundle_label = str(
         transition.get(f"{prefix}_anchor_bundle_label") or ""
@@ -19579,47 +19648,23 @@ def reconstruct_latest_local_anchor_freeze_vs_runtime_relation_from_transition(
     runtime_only_persistence_review_status = str(
         transition.get(f"{prefix}_runtime_only_persistence_review_status") or ""
     ).strip()
-    anchor_carried_drift_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (
-                transition.get(f"{prefix}_anchor_carried_drift_bucket_keys") or []
-            )
-            if str(bucket_key).strip()
-        ]
+    anchor_carried_drift_bucket_keys = transition_bucket_keys(
+        "anchor_carried_drift_bucket"
     )
-    remaining_carried_drift_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (
-                transition.get(f"{prefix}_remaining_carried_drift_bucket_keys") or []
-            )
-            if str(bucket_key).strip()
-        ]
+    remaining_carried_drift_bucket_keys = transition_bucket_keys(
+        "remaining_carried_drift_bucket"
     )
-    anchor_runtime_only_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (
-                transition.get(f"{prefix}_anchor_runtime_only_bucket_keys") or []
-            )
-            if str(bucket_key).strip()
-        ]
+    anchor_runtime_only_bucket_keys = transition_bucket_keys(
+        "anchor_runtime_only_bucket"
     )
-    remaining_runtime_only_bucket_keys = order_compatibility_target_bucket_keys(
-        [
-            str(bucket_key)
-            for bucket_key in (
-                transition.get(f"{prefix}_remaining_runtime_only_bucket_keys") or []
-            )
-            if str(bucket_key).strip()
-        ]
+    remaining_runtime_only_bucket_keys = transition_bucket_keys(
+        "remaining_runtime_only_bucket"
     )
     anchor_bucket_keys = order_compatibility_target_bucket_keys(
         [
             str(bucket_key)
             for bucket_key in (
-                transition.get(f"{prefix}_anchor_bucket_keys")
+                transition_bucket_keys("anchor_bucket")
                 or (
                     anchor_carried_drift_bucket_keys + anchor_runtime_only_bucket_keys
                 )
@@ -19715,6 +19760,7 @@ def resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
 
     resolved = resolve_latest_local_anchor_freeze_vs_runtime_transition(transition) or {}
     normalized = dict(resolved)
+    recomputed_for_legacy_relation_change = False
     for key in (
         "status",
         "previous_relation_status",
@@ -19722,9 +19768,44 @@ def resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
         "previous_anchor_bundle_label",
         "current_anchor_bundle_label",
         "anchor_seam_overlap_status",
+        "anchor_seam_overlap_summary",
         "shared_anchor_bucket_keys",
+        "shared_anchor_bucket_labels",
         "added_anchor_bucket_keys",
+        "added_anchor_bucket_labels",
         "removed_anchor_bucket_keys",
+        "removed_anchor_bucket_labels",
+        "previous_carried_drift_relation_status",
+        "current_carried_drift_relation_status",
+        "carried_drift_overlap_status",
+        "carried_drift_overlap_summary",
+        "shared_carried_drift_bucket_keys",
+        "shared_carried_drift_bucket_labels",
+        "added_carried_drift_bucket_keys",
+        "added_carried_drift_bucket_labels",
+        "removed_carried_drift_bucket_keys",
+        "removed_carried_drift_bucket_labels",
+        "carried_drift_transition_summary",
+        "shared_anchor_carried_drift_bucket_keys",
+        "shared_anchor_carried_drift_bucket_labels",
+        "added_anchor_carried_drift_bucket_keys",
+        "added_anchor_carried_drift_bucket_labels",
+        "removed_anchor_carried_drift_bucket_keys",
+        "removed_anchor_carried_drift_bucket_labels",
+        "shared_runtime_only_bucket_keys",
+        "shared_runtime_only_bucket_labels",
+        "added_runtime_only_bucket_keys",
+        "added_runtime_only_bucket_labels",
+        "removed_runtime_only_bucket_keys",
+        "removed_runtime_only_bucket_labels",
+        "runtime_only_transition_summary",
+        "runtime_only_persistence_review_transition_status",
+        "runtime_only_persistence_review_transition_summary",
+        "relation_change_kind",
+        "relation_change_direction",
+        "same_anchor_seams_reclassified",
+        "new_anchor_same_seams_reopened",
+        "summary",
     ):
         value = transition.get(key)
         if value not in (None, "", [], {}):
@@ -19812,6 +19893,81 @@ def resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
                 normalized["relation_change_kind"] = "same_anchor_seams_reclassified"
         elif new_anchor and not relation_change_kind:
             normalized["relation_change_kind"] = "changed_anchor_relation"
+
+    if transition_status == "relation_changed":
+        stale_relation_change_summary = False
+        if same_seams and not str(normalized.get("relation_change_kind") or "").strip():
+            stale_relation_change_summary = True
+        elif not str(normalized.get("summary") or "").strip():
+            stale_relation_change_summary = True
+        elif str(transition.get("summary") or "").strip().startswith("stale "):
+            stale_relation_change_summary = True
+        if stale_relation_change_summary:
+            recomputed = summarize_latest_local_anchor_freeze_vs_runtime_transition(
+                transition,
+            )
+            if recomputed:
+                recomputed_for_legacy_relation_change = True
+                normalized = dict(recomputed)
+                for key in (
+                    "status",
+                    "previous_relation_status",
+                    "current_relation_status",
+                    "previous_anchor_bundle_label",
+                    "current_anchor_bundle_label",
+                    "anchor_seam_overlap_status",
+                    "anchor_seam_overlap_summary",
+                    "shared_anchor_bucket_keys",
+                    "shared_anchor_bucket_labels",
+                    "added_anchor_bucket_keys",
+                    "added_anchor_bucket_labels",
+                    "removed_anchor_bucket_keys",
+                    "removed_anchor_bucket_labels",
+                    "previous_carried_drift_relation_status",
+                    "current_carried_drift_relation_status",
+                    "carried_drift_overlap_status",
+                    "carried_drift_overlap_summary",
+                    "shared_carried_drift_bucket_keys",
+                    "shared_carried_drift_bucket_labels",
+                    "added_carried_drift_bucket_keys",
+                    "added_carried_drift_bucket_labels",
+                    "removed_carried_drift_bucket_keys",
+                    "removed_carried_drift_bucket_labels",
+                    "carried_drift_transition_summary",
+                    "shared_anchor_carried_drift_bucket_keys",
+                    "shared_anchor_carried_drift_bucket_labels",
+                    "added_anchor_carried_drift_bucket_keys",
+                    "added_anchor_carried_drift_bucket_labels",
+                    "removed_anchor_carried_drift_bucket_keys",
+                    "removed_anchor_carried_drift_bucket_labels",
+                    "shared_runtime_only_bucket_keys",
+                    "shared_runtime_only_bucket_labels",
+                    "added_runtime_only_bucket_keys",
+                    "added_runtime_only_bucket_labels",
+                    "removed_runtime_only_bucket_keys",
+                    "removed_runtime_only_bucket_labels",
+                    "runtime_only_transition_summary",
+                    "runtime_only_persistence_review_transition_status",
+                    "runtime_only_persistence_review_transition_summary",
+                    "relation_change_kind",
+                    "relation_change_direction",
+                    "same_anchor_seams_reclassified",
+                    "new_anchor_same_seams_reopened",
+                    "summary",
+                ):
+                    value = transition.get(key)
+                    if value not in (None, "", [], {}):
+                        normalized[key] = value
+
+    if not recomputed_for_legacy_relation_change:
+        for key in (
+            "anchor_seam_overlap_summary",
+            "runtime_only_persistence_review_transition_summary",
+            "summary",
+        ):
+            value = transition.get(key)
+            if value not in (None, "", [], {}):
+                normalized[key] = value
 
     return normalized
 
