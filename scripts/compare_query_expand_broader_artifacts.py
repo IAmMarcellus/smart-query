@@ -24588,6 +24588,106 @@ def summarize_query_branch_relation(
     return relation
 
 
+def resolve_latest_local_smart_query_red_anchor_query_family_fields(
+    latest_local_smart_query_red_anchor: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(latest_local_smart_query_red_anchor, dict):
+        return {}
+
+    resolved = dict(latest_local_smart_query_red_anchor)
+    current_query_family_summary = resolved.get("local_query_family_summary")
+    if not isinstance(current_query_family_summary, dict):
+        current_query_family_summary = {}
+    current_query_two_maintained_family_state = resolved.get(
+        "local_query_two_maintained_family_state"
+    )
+    if not isinstance(current_query_two_maintained_family_state, dict):
+        current_query_two_maintained_family_state = {}
+
+    lineage_key_sets = (
+        (
+            "previous_locally_red_anchor_query_family_summary",
+            "previous_locally_red_anchor_query_two_maintained_family_state",
+            "current_vs_previous_red_anchor_query_family_transition",
+            "current_vs_previous_red_anchor_query_two_maintained_family_transition",
+            "current_vs_previous_red_anchor_branch_relation",
+        ),
+        (
+            "previous_locally_green_sibling_query_family_summary",
+            "previous_locally_green_sibling_query_two_maintained_family_state",
+            "current_vs_previous_green_sibling_query_family_transition",
+            "current_vs_previous_green_sibling_query_two_maintained_family_transition",
+            "current_vs_previous_green_sibling_branch_relation",
+        ),
+    )
+    for (
+        previous_query_family_summary_key,
+        previous_query_two_maintained_family_state_key,
+        query_family_transition_key,
+        query_two_maintained_family_transition_key,
+        branch_relation_key,
+    ) in lineage_key_sets:
+        previous_query_family_summary = resolved.get(previous_query_family_summary_key)
+        if not isinstance(previous_query_family_summary, dict):
+            previous_query_family_summary = {}
+        if previous_query_family_summary:
+            existing_query_family_transition = resolved.get(query_family_transition_key)
+            if not isinstance(existing_query_family_transition, dict):
+                existing_query_family_transition = {}
+            resolved[query_family_transition_key] = {
+                **existing_query_family_transition,
+                **summarize_query_family_transition(
+                    current_query_family_summary,
+                    previous_query_family_summary,
+                ),
+            }
+
+        previous_query_two_maintained_family_state = resolved.get(
+            previous_query_two_maintained_family_state_key
+        )
+        if not isinstance(previous_query_two_maintained_family_state, dict):
+            previous_query_two_maintained_family_state = {}
+        query_two_maintained_family_transition = (
+            summarize_query_two_maintained_family_state_transition(
+                current_query_two_maintained_family_state,
+                previous_query_two_maintained_family_state,
+            )
+        )
+        if query_two_maintained_family_transition:
+            existing_query_two_transition = resolved.get(
+                query_two_maintained_family_transition_key
+            )
+            if not isinstance(existing_query_two_transition, dict):
+                existing_query_two_transition = {}
+            resolved[query_two_maintained_family_transition_key] = {
+                **existing_query_two_transition,
+                **query_two_maintained_family_transition,
+            }
+
+        query_family_transition = resolved.get(query_family_transition_key)
+        if not isinstance(query_family_transition, dict):
+            query_family_transition = {}
+        query_two_transition = resolved.get(
+            query_two_maintained_family_transition_key
+        )
+        if not isinstance(query_two_transition, dict):
+            query_two_transition = {}
+        branch_relation = summarize_query_branch_relation(
+            query_family_transition,
+            query_two_transition,
+        )
+        if branch_relation:
+            existing_branch_relation = resolved.get(branch_relation_key)
+            if not isinstance(existing_branch_relation, dict):
+                existing_branch_relation = {}
+            resolved[branch_relation_key] = {
+                **existing_branch_relation,
+                **branch_relation,
+            }
+
+    return resolved
+
+
 def summarize_prior_family_report_selection_relation(
     *,
     previous_summary: dict[str, Any] | None,
@@ -25032,7 +25132,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"- summary: {newest_emitted_split_bundle_transition_summary}"
             )
 
-    latest_local_smart_query_red_anchor = summary.get("latest_local_smart_query_red_anchor") or {}
+    latest_local_smart_query_red_anchor = (
+        resolve_latest_local_smart_query_red_anchor_query_family_fields(
+            summary.get("latest_local_smart_query_red_anchor") or {}
+        )
+    )
     if latest_local_smart_query_red_anchor:
         lines.append("latest local smart-query-red anchor:")
         lines.append(

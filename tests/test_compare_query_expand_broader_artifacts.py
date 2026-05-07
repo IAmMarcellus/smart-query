@@ -12413,6 +12413,105 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_latest_local_anchor_query_family_transition_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "status": "latest_local_red_anchor",
+                    "bundle_label": "split-red-current",
+                    "local_query_family_summary": {
+                        "query_count": 5,
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                            "vec:retrieval+contexts",
+                        ],
+                    },
+                    "local_query_two_maintained_family_state": {
+                        "has_any_surface": True,
+                        "all_surfaces_exact": False,
+                        "state_label": "request=exact query-document-second-query-family-red [run-1] :: vec:definition+retrieval+significance; revealed=best revealed-second-typed-query-family-red [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-red [run-3] (#1: ...) :: vec: definition of retrieval and its significance",
+                    },
+                    "previous_locally_red_anchor_query_family_summary": {
+                        "query_count": 4,
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+retrieval+data",
+                        ],
+                    },
+                    "previous_locally_red_anchor_query_two_maintained_family_state": {
+                        "has_any_surface": True,
+                        "all_surfaces_exact": False,
+                        "state_label": "request=exact query-document-second-query-family-red [run-1] :: vec:definition+retrieval+significance; revealed=best revealed-second-typed-query-family-red [run-2] (#1: ...) :: vec: definition of retrieval and its significance; typed-plan=best typed-plan-second-non-hyde-query-family-red [run-3] (#1: ...) :: vec: definition of retrieval and its significance",
+                    },
+                    "current_vs_previous_red_anchor_query_family_transition": {
+                        "summary": "stale query-family summary",
+                        "change_scope": "mixed",
+                        "scope_summary": "stale scope summary",
+                        "request_side_status": "changed",
+                        "request_side_summary": "stale request summary",
+                        "reset_side_status": "changed",
+                        "reset_side_summary": "stale reset summary",
+                    },
+                    "current_vs_previous_red_anchor_query_two_maintained_family_transition": {
+                        "summary": "stale maintained query-#2 summary",
+                        "status": "changed",
+                    },
+                    "current_vs_previous_red_anchor_branch_relation": {
+                        "summary": "stale branch relation summary",
+                        "status": "maintained_query_two_branch_changed",
+                    },
+                }
+            }
+        )
+
+        self.assertIn(
+            "- current-vs-previous red query-family transition: query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red query-family change scope: request_only",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red query-family drift scope: request-side drift only",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red request-side query-family transition: query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red maintained query-#2 transition: same maintained query-#2 family state",
+            rendered,
+        )
+        self.assertIn(
+            "- current-vs-previous red branch relation: same maintained query-#2 branch with request-side query-family drift (query-count 4 -> 5; request-signature changed; revealed-signature changed; typed-plan-signature changed)",
+            rendered,
+        )
+        self.assertNotIn("stale query-family summary", rendered)
+        self.assertNotIn("stale branch relation summary", rendered)
+
     def test_summarize_split_bundle_branch_selector_reports_classifies_later_query_drift_bucket(self) -> None:
         reports = [
             self._report(
