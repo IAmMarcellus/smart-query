@@ -18723,7 +18723,6 @@ def reconstruct_latest_local_anchor_freeze_vs_runtime_relation_from_transition(
             relation_status,
             anchor_bundle_label,
             carried_drift_relation_status,
-            runtime_only_persistence_review_status,
             anchor_bucket_keys,
             anchor_carried_drift_bucket_keys,
             remaining_carried_drift_bucket_keys,
