@@ -23633,6 +23633,61 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertNotIn("stale runtime-only persistence summary", rendered)
         self.assertNotIn("stale runtime-only persistence next action", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_latest_local_anchor_relation_fields_from_label_only_anchor_payload(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1778192128437051207-452766",
+                    "reopened_local_bucket_labels": ["after-reset order"],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "after_reset_order=after-reset order already has a narrowed-target representative in this report"
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "after_reset_order=judge whether after-reset order stays on the latest local anchor on the next comparable family refresh"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "stale",
+                    "summary": "stale latest-local relation summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor drift relation: runtime_only_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor drift summary: latest local red anchor 1778192128437051207-452766 reopens only runtime-only seams outside the carried drift: after-reset order; family-only carried remainder still open elsewhere in the family: default order, replay order, query-#2, and later-query drift",
+            rendered,
+        )
+        self.assertNotIn("stale latest-local relation summary", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_contract_keys(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -29050,6 +29105,62 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             relation["summary"],
             "latest local red anchor 1778112927656305503-2523025 reopens only carried-drift seams: replay order; family-only carried remainder still open elsewhere in the family: default order, after-reset order, and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_latest_local_anchor_relation_fields_from_label_only_anchor_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1778192128437051207-452766",
+                    "reopened_local_bucket_labels": ["after-reset order"],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "after_reset_order=after-reset order already has a narrowed-target representative in this report"
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "after_reset_order=judge whether after-reset order stays on the latest local anchor on the next comparable family refresh"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "stale",
+                    "summary": "stale latest-local relation summary",
+                },
+            }
+        )
+
+        relation = summary["latest_local_anchor_freeze_vs_runtime_relation"]
+        self.assertEqual(relation["status"], "runtime_only_only")
+        self.assertEqual(
+            relation["summary"],
+            "latest local red anchor 1778192128437051207-452766 reopens only runtime-only seams outside the carried drift: after-reset order; family-only carried remainder still open elsewhere in the family: default order, replay order, query-#2, and later-query drift",
+        )
+        self.assertEqual(
+            summary["latest_local_smart_query_red_anchor"]["reopened_local_bucket_keys"],
+            ["after_reset_order"],
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_latest_local_anchor_lineage_fields_without_previous_query_family_summary(self) -> None:

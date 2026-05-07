@@ -1,6 +1,6 @@
-- Fresh 2026-05-07 22:42 UTC builder follow-through stayed on the same broader standalone `expand:` seam, kept smart-query runtime fixed, and closed one more compare-harness current-code-reread honesty gap on the active 22:19 family path instead of touching retrieval behavior.
-- `scripts/compare_query_expand_broader_artifacts.py` now recovers more stale legacy family payloads directly: latest-local transition recovery normalizes label-only bucket fields before recomputing seam-overlap and role-shift summaries, latest-local runtime-only narrowing review can synthesize missing-candidate next actions back from stored bucket keys, and freeze-vs-runtime summaries keep stored exact bundle-count gate actions plus stored runtime-only blocker splits available even when older render payloads no longer carry the original line-backed blocker inputs.
-- `tests/test_compare_query_expand_broader_artifacts.py` now locks those three recovery paths directly, and focused/full verification stayed green with `python3 -m py_compile ...`, the 51-test targeted shard, the full compare-harness suite at `460 passed`, and a current-code reread to `/tmp/sq-family-20260507T2242Z-current-code.json`.
+- Fresh 2026-05-07 23:15 UTC builder follow-through stayed on the same broader standalone `expand:` seam, kept smart-query runtime fixed, and closed one more compare-harness current-code-reread honesty gap on the authoritative 22:19 family path instead of touching retrieval behavior.
+- `scripts/compare_query_expand_broader_artifacts.py` now also recovers label-only latest-local **anchor** bucket payloads directly before recomputing stale `latest_local_anchor_freeze_vs_runtime_relation` summaries, so older family JSON that only carried `reopened_local_bucket_labels` no longer preserves stale latest-local anchor relation prose on current-code rereads.
+- `tests/test_compare_query_expand_broader_artifacts.py` now locks that recovery path directly, and focused/full verification stayed green with `python3 -m py_compile ...`, the 3-test targeted shard, and the full compare-harness suite at `465 passed`.
 
 # Pipeline Run — smart-query
 
@@ -25,21 +25,20 @@
 ## Current state
 
 - Latest authoritative same-mode family refresh: **2026-05-07 22:19 UTC**.
-- Latest builder/testing follow-through: **2026-05-07 22:42 UTC**.
+- Latest builder/testing follow-through: **2026-05-07 23:15 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260507T2219Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260507T2128Z.json`.
 - Active local anchor inside the checked family: `1778192128437051207-452766`.
 - The authoritative same-mode family snapshot is `/tmp/sq-family-20260507T2219Z.json`: it keeps `selection_mode=requested_selection_mode=require-command-capture-compatible`, reads `450` provided / `431` compatible / `425` selected bundles, stays at `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, with anchor-local runtime-only `after_reset_order` and metadata-only contract drift on `default_order + replay_order + query_two + later_query_drift`.
 - Fresh emitted-bundle evidence is still non-closing in the checked family: newest emitted bundle `1778192128437051207-452766` is locally green on smart-query default/replay but is also the active latest local red anchor because qmd after-reset still reopens on that same bundle.
-- Fresh builder consequence is now compare-harness honesty only: the full Python compare suite is still green on the current tree (`460 passed`), and the current-code reread at `/tmp/sq-family-20260507T2242Z-current-code.json` now keeps stale label-only latest-local transitions, missing-candidate narrowing actions, and sparse freeze-vs-runtime blocker payloads honest without moving the authoritative parity call.
+- Fresh builder consequence is still compare-harness honesty only: the full Python compare suite is green on the current tree (`465 passed`), and current-code rereads now also normalize label-only latest-local **anchor** bucket payloads before recomputing stale `latest_local_anchor_freeze_vs_runtime_relation` prose, without moving the authoritative parity call.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'synthesizes_missing_candidate_next_actions_from_keys or keeps_stored_exact_bundle_count_next_action_without_runtime_blockers or label_only_legacy_payload or freeze_vs_runtime_decision or latest_local_anchor_freeze_vs_runtime_transition'`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'label_only_anchor_payload or recomputes_latest_local_anchor_relation_fields'`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260507T2242Z-current-code.json --prior-family-report-json /tmp/sq-family-20260507T2128Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260507T2242Z-current-code.txt`
-- Current result: `py_compile` is **green**, the focused stale-summary shard is **green** at `51 passed, 412 deselected`, the full Python compare suite is **green** at `460 passed`, and the current-code reread completed cleanly while `/tmp/sq-family-20260507T2219Z.json` remains the authoritative family evidence.
+- Current result: `py_compile` is **green**, the focused latest-local-anchor reread shard is **green** at `3 passed, 462 deselected`, and the full Python compare suite is **green** at `465 passed` while `/tmp/sq-family-20260507T2219Z.json` remains the authoritative family evidence.
 
 ## Operating rules
 
@@ -67,8 +66,8 @@
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
 - the authoritative checked family still keeps `compatibility_target_contract_continuity.status=contract_changed`, so runtime retarget remains a checked-family contract question rather than a signal to widen smart-query now
-- the active latest local red anchor still carries qmd replay drift on older sibling `1778178624261033001-91323`, and the same checked family still leaves `after_reset_order` in persistence review plus `later_query_drift` in explicit contract review, so broader standalone `expand:` parity is still open even though no runtime-only bucket remains anywhere in the family snapshot
-- because the newest emitted sibling can go locally green without replacing the governing older replay-drift anchor, a greener single rerun is still not enough to justify runtime retargeting or contract freeze promotion by itself
+- the active latest local red anchor is now bundle `1778192128437051207-452766`, and the same checked family still leaves latest-local runtime-only `after_reset_order` beside metadata-only contract drift on `default_order + replay_order + query_two + later_query_drift`, so broader standalone `expand:` parity is still open
+- because the newest emitted sibling can go locally green on default/replay while still reopening qmd after-reset on that same bundle, a greener-looking single rerun is still not enough to justify runtime retargeting or contract freeze promotion by itself
 
 ## Latest evidence snapshot
 

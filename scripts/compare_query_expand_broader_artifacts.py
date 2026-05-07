@@ -25795,6 +25795,33 @@ def resolve_latest_local_smart_query_red_anchor_query_family_fields(
         return {}
 
     resolved = dict(latest_local_smart_query_red_anchor)
+    for key_field, label_field in (
+        ("reopened_local_bucket_keys", "reopened_local_bucket_labels"),
+        ("shared_reopened_local_bucket_keys", "shared_reopened_local_bucket_labels"),
+        (
+            "shared_reopened_local_bucket_keys_since_previous_green_sibling",
+            "shared_reopened_local_bucket_labels_since_previous_green_sibling",
+        ),
+    ):
+        bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (resolved.get(key_field) or [])
+                if str(bucket_key).strip()
+            ]
+        )
+        if not bucket_keys:
+            bucket_keys = order_compatibility_target_bucket_keys(
+                compatibility_target_bucket_key_from_label(label)
+                for label in (resolved.get(label_field) or [])
+            )
+        if bucket_keys:
+            resolved[key_field] = bucket_keys
+            resolved[label_field] = [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in bucket_keys
+            ]
+
     current_query_family_summary = resolved.get("local_query_family_summary")
     if not isinstance(current_query_family_summary, dict):
         current_query_family_summary = {}
