@@ -19758,6 +19758,42 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_prior_family_report_selection_relation(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "prefer-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "prefer-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- selection relation: selection_mode_mismatch (continuity comparable=no)",
+            rendered,
+        )
+        self.assertIn(
+            "- selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
+            rendered,
+        )
+        self.assertIn(
+            "- requested selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
+            rendered,
+        )
+        self.assertIn(
+            "- summary: the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+            rendered,
+        )
+        self.assertNotIn("stale selection summary", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_post_continuity_runtime_only_checkpoint(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -28617,6 +28653,183 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             freeze_gate["next_action"],
             "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers replay order, after-reset order, and later-query drift still block runtime retarget across the checked family",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_prior_family_report_selection_relation(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "prefer-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "prefer-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["status"], "selection_mode_mismatch")
+        self.assertFalse(relation["allow_continuity_comparison"])
+        self.assertEqual(
+            relation["current_selection_mode"],
+            "require-command-capture-compatible",
+        )
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_transition_fields(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "bundle_advanced_relation_changed",
+                    "previous_bundle_label": "split-red-prior",
+                    "current_bundle_label": "split-red-current",
+                    "previous_relation_status": "runtime_only_only",
+                    "current_relation_status": "carried_drift_only",
+                    "current_relation_summary": "the newest bundle is now the active latest local red anchor",
+                    "previous_active_latest_local_red_anchor_bundle_label": "split-red-prior",
+                    "current_active_latest_local_red_anchor_bundle_label": "split-red-current",
+                    "summary": "stale newest-emitted transition summary",
+                    "active_latest_local_red_anchor_transition_status": "stale_status",
+                    "active_latest_local_red_anchor_transition_summary": "stale active-anchor summary",
+                }
+            }
+        )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["active_latest_local_red_anchor_transition_status"],
+            "active_red_anchor_changed",
+        )
+        self.assertEqual(
+            transition["active_latest_local_red_anchor_transition_summary"],
+            "active latest local red anchor moved split-red-prior -> split-red-current",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "newest emitted split bundle advanced split-red-prior -> split-red-current and changed relation to the active latest local red anchor (runtime_only_only -> carried_drift_only); the newest bundle is now the active latest local red anchor; active latest local red anchor moved split-red-prior -> split-red-current",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_latest_local_anchor_relation_fields(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1778112927656305503-2523025",
+                    "reopened_local_bucket_keys": ["replay_order"],
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "blocking_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_ready_bucket_keys": ["later_query_drift"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "later_query_drift=later-query drift already has a narrowed-target representative in this report"
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "later_query_drift=judge whether later-query drift stays off the latest local anchor on the next comparable family refresh"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "after_reset_order=after-reset order (bundle count: 198 -> 199)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "after_reset_order=after-reset order (bundle count: 198 -> 199)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                    ],
+                    "explicit_bundle_count_contract_decision": {
+                        "accepted_metadata_only_bundle_count_changed_bucket_keys": [
+                            "default_order",
+                            "replay_order",
+                            "query_two",
+                        ],
+                        "pending_persistence_review_bundle_count_changed_bucket_keys": [
+                            "after_reset_order"
+                        ],
+                    },
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "runtime_only_only",
+                    "summary": "stale latest-local relation summary",
+                    "runtime_only_persistence_review_status": "needs_candidate_coverage",
+                    "runtime_only_persistence_review_summary": "stale runtime-only persistence summary",
+                    "runtime_only_persistence_review_next_action": "stale runtime-only persistence next action",
+                    "anchor_bundle_label": "1778112927656305503-2523025",
+                    "anchor_changed_bucket_keys": ["replay_order"],
+                    "remaining_changed_bucket_keys": [
+                        "default_order",
+                        "after_reset_order",
+                        "query_two",
+                    ],
+                    "remaining_runtime_only_bucket_keys": ["later_query_drift"],
+                },
+            }
+        )
+
+        relation = summary["latest_local_anchor_freeze_vs_runtime_relation"]
+        self.assertEqual(relation["status"], "carried_drift_only")
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+        )
+        self.assertEqual(
+            relation["summary"],
+            "latest local red anchor 1778112927656305503-2523025 reopens only carried-drift seams: replay order; family-only carried remainder still open elsewhere in the family: default order, after-reset order, and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_backfills_latest_local_anchor_transition_reclassification_fields(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "relation_changed",
+                    "previous_relation_status": "carried_drift_only",
+                    "current_relation_status": "runtime_only_only",
+                    "previous_anchor_bundle_label": "split-red-current",
+                    "current_anchor_bundle_label": "split-red-current",
+                    "anchor_seam_overlap_status": "same_seams",
+                    "shared_anchor_bucket_keys": ["default_order", "replay_order"],
+                    "added_anchor_bucket_keys": [],
+                    "removed_anchor_bucket_keys": [],
+                    "summary": "stale latest-local transition summary",
+                }
+            }
+        )
+
+        transition = summary["latest_local_anchor_freeze_vs_runtime_transition"]
+        self.assertEqual(
+            transition["relation_change_kind"],
+            "same_anchor_seams_reclassified",
+        )
+        self.assertEqual(
+            transition["relation_change_direction"],
+            "carried_drift_only_to_runtime_only_only",
+        )
+        self.assertTrue(transition["same_anchor_seams_reclassified"])
+        self.assertFalse(transition["new_anchor_same_seams_reopened"])
+        self.assertNotEqual(
+            transition["summary"],
+            "stale latest-local transition summary",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_continuity_derived_fields(self) -> None:

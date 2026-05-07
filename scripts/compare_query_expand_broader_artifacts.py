@@ -9054,10 +9054,95 @@ def resolve_compatibility_target_freeze_gate_render_fields(
     return {**freeze_gate, **resolved}
 
 
+def resolve_prior_family_report_selection_relation_render_fields(
+    relation: dict[str, Any] | None,
+    *,
+    current_selection_mode: str = "",
+    current_requested_selection_mode: str = "",
+) -> dict[str, Any]:
+    if not isinstance(relation, dict):
+        return {}
+
+    current_selection_mode = str(
+        current_selection_mode or relation.get("current_selection_mode") or ""
+    ).strip()
+    current_requested_selection_mode = str(
+        current_requested_selection_mode
+        or relation.get("current_requested_selection_mode")
+        or current_selection_mode
+        or ""
+    ).strip()
+    previous_selection_mode = str(
+        relation.get("previous_selection_mode") or ""
+    ).strip()
+    previous_requested_selection_mode = str(
+        relation.get("previous_requested_selection_mode")
+        or previous_selection_mode
+        or ""
+    ).strip()
+
+    if not any(
+        (
+            current_selection_mode,
+            current_requested_selection_mode,
+            previous_selection_mode,
+            previous_requested_selection_mode,
+        )
+    ):
+        return dict(relation)
+
+    resolved = summarize_prior_family_report_selection_relation(
+        previous_summary={
+            "selection_mode": previous_selection_mode,
+            "requested_selection_mode": previous_requested_selection_mode,
+        },
+        current_selection_mode=current_selection_mode,
+        current_requested_selection_mode=current_requested_selection_mode,
+    )
+    return {**relation, **resolved}
+
+
 def finalize_split_bundle_branch_selector_summary_fields(
     summary: dict[str, Any] | None,
 ) -> dict[str, Any]:
     summary = dict(summary or {})
+
+    selection_mode = str(
+        summary.get("selection_mode")
+        or (summary.get("input_split_bundle_compatibility") or {}).get("selection_mode")
+        or ""
+    ).strip()
+    requested_selection_mode = str(
+        summary.get("requested_selection_mode")
+        or (summary.get("input_split_bundle_compatibility") or {}).get(
+            "requested_selection_mode"
+        )
+        or selection_mode
+        or ""
+    ).strip()
+
+    if summary.get("prior_family_report_selection_relation"):
+        summary["prior_family_report_selection_relation"] = (
+            resolve_prior_family_report_selection_relation_render_fields(
+                summary.get("prior_family_report_selection_relation"),
+                current_selection_mode=selection_mode,
+                current_requested_selection_mode=requested_selection_mode,
+            )
+        )
+
+    if summary.get("newest_emitted_split_bundle_transition"):
+        summary["newest_emitted_split_bundle_transition"] = (
+            resolve_newest_emitted_split_bundle_transition_render_fields(
+                summary.get("newest_emitted_split_bundle_transition")
+            )
+        )
+
+    if summary.get("latest_local_smart_query_red_anchor"):
+        summary["latest_local_smart_query_red_anchor"] = (
+            resolve_latest_local_smart_query_red_anchor_query_family_fields(
+                summary.get("latest_local_smart_query_red_anchor")
+            )
+        )
 
     if summary.get("compatibility_target_contract_continuity"):
         summary["compatibility_target_contract_continuity"] = (
@@ -9087,6 +9172,27 @@ def finalize_split_bundle_branch_selector_summary_fields(
         summary["compatibility_target_posture_transition"] = (
             resolve_branch_selector_compatibility_target_posture_transition(
                 summary.get("compatibility_target_posture_transition")
+            )
+        )
+
+    latest_local_anchor_freeze_vs_runtime_relation = (
+        resolve_latest_local_anchor_freeze_vs_runtime_relation(
+            summary.get("latest_local_anchor_freeze_vs_runtime_relation") or {},
+            latest_local_smart_query_red_anchor=summary.get(
+                "latest_local_smart_query_red_anchor"
+            ),
+            freeze_vs_runtime_decision=summary.get("freeze_vs_runtime_decision"),
+        )
+    )
+    if latest_local_anchor_freeze_vs_runtime_relation:
+        summary["latest_local_anchor_freeze_vs_runtime_relation"] = (
+            latest_local_anchor_freeze_vs_runtime_relation
+        )
+
+    if summary.get("latest_local_anchor_freeze_vs_runtime_transition"):
+        summary["latest_local_anchor_freeze_vs_runtime_transition"] = (
+            resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
+                summary.get("latest_local_anchor_freeze_vs_runtime_transition")
             )
         )
 
@@ -14410,6 +14516,33 @@ def resolve_newest_emitted_split_bundle_transition_summary(
     return summary
 
 
+def resolve_newest_emitted_split_bundle_transition_render_fields(
+    transition: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(transition, dict):
+        return {}
+
+    resolved = dict(transition)
+    (
+        active_anchor_transition_status,
+        active_anchor_transition_summary,
+    ) = resolve_newest_emitted_split_bundle_active_anchor_transition(resolved)
+    if active_anchor_transition_status:
+        resolved["active_latest_local_red_anchor_transition_status"] = (
+            active_anchor_transition_status
+        )
+    if active_anchor_transition_summary:
+        resolved["active_latest_local_red_anchor_transition_summary"] = (
+            active_anchor_transition_summary
+        )
+
+    transition_summary = resolve_newest_emitted_split_bundle_transition_summary(resolved)
+    if transition_summary:
+        resolved["summary"] = transition_summary
+
+    return resolved
+
+
 def summarize_newest_emitted_split_bundle_transition(
     current_newest_emitted_split_bundle: dict[str, Any] | None,
     previous_summary: dict[str, Any] | None,
@@ -19395,6 +19528,115 @@ def resolve_latest_local_anchor_freeze_vs_runtime_transition(
         current_relation,
         previous_summary=previous_summary,
     )
+
+
+def resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
+    transition: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(transition, dict):
+        return {}
+
+    resolved = resolve_latest_local_anchor_freeze_vs_runtime_transition(transition) or {}
+    normalized = dict(resolved)
+    for key in (
+        "status",
+        "previous_relation_status",
+        "current_relation_status",
+        "previous_anchor_bundle_label",
+        "current_anchor_bundle_label",
+        "anchor_seam_overlap_status",
+        "shared_anchor_bucket_keys",
+        "added_anchor_bucket_keys",
+        "removed_anchor_bucket_keys",
+    ):
+        value = transition.get(key)
+        if value not in (None, "", [], {}):
+            normalized[key] = value
+
+    if not normalized:
+        normalized = dict(transition)
+
+    transition_status = str(normalized.get("status") or "").strip()
+    previous_status = str(normalized.get("previous_relation_status") or "").strip()
+    current_status = str(normalized.get("current_relation_status") or "").strip()
+    previous_bundle = str(normalized.get("previous_anchor_bundle_label") or "").strip()
+    current_bundle = str(normalized.get("current_anchor_bundle_label") or "").strip()
+    anchor_overlap_status = str(normalized.get("anchor_seam_overlap_status") or "").strip()
+    shared_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (normalized.get("shared_anchor_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    added_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (normalized.get("added_anchor_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    removed_anchor_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (normalized.get("removed_anchor_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    same_seams = anchor_overlap_status == "same_seams" or (
+        bool(shared_anchor_bucket_keys)
+        and not added_anchor_bucket_keys
+        and not removed_anchor_bucket_keys
+    )
+    relation_changed = transition_status == "relation_changed" or (
+        bool(previous_status)
+        and bool(current_status)
+        and previous_status != current_status
+    )
+    same_anchor = (
+        bool(previous_bundle)
+        and bool(current_bundle)
+        and previous_bundle == current_bundle
+    )
+    new_anchor = (
+        bool(previous_bundle)
+        and bool(current_bundle)
+        and previous_bundle != current_bundle
+    )
+
+    if (
+        not str(normalized.get("relation_change_direction") or "").strip()
+        and previous_status
+        and current_status
+        and previous_status != current_status
+    ):
+        normalized["relation_change_direction"] = f"{previous_status}_to_{current_status}"
+
+    same_anchor_reclassified_missing = (
+        "same_anchor_seams_reclassified" not in normalized
+        or normalized.get("same_anchor_seams_reclassified") is None
+    )
+    new_anchor_same_seams_missing = (
+        "new_anchor_same_seams_reopened" not in normalized
+        or normalized.get("new_anchor_same_seams_reopened") is None
+    )
+    if relation_changed and same_seams:
+        if same_anchor:
+            normalized["same_anchor_seams_reclassified"] = True
+        elif same_anchor_reclassified_missing:
+            normalized["same_anchor_seams_reclassified"] = same_anchor
+        if new_anchor:
+            normalized["new_anchor_same_seams_reopened"] = True
+        elif new_anchor_same_seams_missing:
+            normalized["new_anchor_same_seams_reopened"] = new_anchor
+        relation_change_kind = str(normalized.get("relation_change_kind") or "").strip()
+        if normalized.get("same_anchor_seams_reclassified"):
+            if not relation_change_kind or relation_change_kind == "changed_anchor_relation":
+                normalized["relation_change_kind"] = "same_anchor_seams_reclassified"
+        elif new_anchor and not relation_change_kind:
+            normalized["relation_change_kind"] = "changed_anchor_relation"
+
+    return normalized
 
 
 def resolve_latest_local_anchor_freeze_vs_runtime_relation(
@@ -25216,95 +25458,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     def normalize_latest_local_anchor_transition_for_render(
         transition: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        if not isinstance(transition, dict):
-            return {}
-
-        normalized = (
-            resolve_latest_local_anchor_freeze_vs_runtime_transition(transition)
-            or dict(transition)
+        return resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
+            transition
         )
-        transition_status = str(normalized.get("status") or "").strip()
-        previous_status = str(normalized.get("previous_relation_status") or "").strip()
-        current_status = str(normalized.get("current_relation_status") or "").strip()
-        previous_bundle = str(normalized.get("previous_anchor_bundle_label") or "").strip()
-        current_bundle = str(normalized.get("current_anchor_bundle_label") or "").strip()
-        anchor_overlap_status = str(
-            normalized.get("anchor_seam_overlap_status") or ""
-        ).strip()
-        shared_anchor_bucket_keys = order_compatibility_target_bucket_keys(
-            [
-                str(bucket_key)
-                for bucket_key in (normalized.get("shared_anchor_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ]
-        )
-        added_anchor_bucket_keys = order_compatibility_target_bucket_keys(
-            [
-                str(bucket_key)
-                for bucket_key in (normalized.get("added_anchor_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ]
-        )
-        removed_anchor_bucket_keys = order_compatibility_target_bucket_keys(
-            [
-                str(bucket_key)
-                for bucket_key in (normalized.get("removed_anchor_bucket_keys") or [])
-                if str(bucket_key).strip()
-            ]
-        )
-        same_seams = anchor_overlap_status == "same_seams" or (
-            bool(shared_anchor_bucket_keys)
-            and not added_anchor_bucket_keys
-            and not removed_anchor_bucket_keys
-        )
-        relation_changed = transition_status == "relation_changed" or (
-            bool(previous_status)
-            and bool(current_status)
-            and previous_status != current_status
-        )
-        same_anchor = (
-            bool(previous_bundle)
-            and bool(current_bundle)
-            and previous_bundle == current_bundle
-        )
-        new_anchor = (
-            bool(previous_bundle)
-            and bool(current_bundle)
-            and previous_bundle != current_bundle
-        )
-
-        if (
-            not str(normalized.get("relation_change_direction") or "").strip()
-            and previous_status
-            and current_status
-            and previous_status != current_status
-        ):
-            normalized["relation_change_direction"] = (
-                f"{previous_status}_to_{current_status}"
-            )
-
-        same_anchor_reclassified_missing = (
-            "same_anchor_seams_reclassified" not in normalized
-            or normalized.get("same_anchor_seams_reclassified") is None
-        )
-        new_anchor_same_seams_missing = (
-            "new_anchor_same_seams_reopened" not in normalized
-            or normalized.get("new_anchor_same_seams_reopened") is None
-        )
-        if relation_changed and same_seams:
-            if same_anchor_reclassified_missing:
-                normalized["same_anchor_seams_reclassified"] = same_anchor
-            if new_anchor_same_seams_missing:
-                normalized["new_anchor_same_seams_reopened"] = new_anchor
-            if not str(normalized.get("relation_change_kind") or "").strip():
-                if same_anchor:
-                    normalized["relation_change_kind"] = (
-                        "same_anchor_seams_reclassified"
-                    )
-                elif new_anchor:
-                    normalized["relation_change_kind"] = "changed_anchor_relation"
-
-        return normalized
 
     input_compatibility = summary.get("input_split_bundle_compatibility") or {}
     if input_compatibility:
@@ -25381,8 +25537,23 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         lines.append(line)
 
     prior_family_report_json = str(summary.get("prior_family_report_json") or "").strip()
+    summary_selection_mode = str(
+        summary.get("selection_mode")
+        or input_compatibility.get("selection_mode")
+        or ""
+    ).strip()
+    summary_requested_selection_mode = str(
+        summary.get("requested_selection_mode")
+        or input_compatibility.get("requested_selection_mode")
+        or summary_selection_mode
+        or ""
+    ).strip()
     prior_family_report_selection_relation = (
-        summary.get("prior_family_report_selection_relation") or {}
+        resolve_prior_family_report_selection_relation_render_fields(
+            summary.get("prior_family_report_selection_relation"),
+            current_selection_mode=summary_selection_mode,
+            current_requested_selection_mode=summary_requested_selection_mode,
+        )
     )
     if prior_family_report_json or prior_family_report_selection_relation:
         lines.append("prior family report reference:")
