@@ -9130,6 +9130,13 @@ def finalize_split_bundle_branch_selector_summary_fields(
             )
         )
 
+    if summary.get("newest_emitted_split_bundle"):
+        summary["newest_emitted_split_bundle"] = (
+            resolve_newest_emitted_split_bundle_render_fields(
+                summary.get("newest_emitted_split_bundle")
+            )
+        )
+
     if summary.get("newest_emitted_split_bundle_transition"):
         summary["newest_emitted_split_bundle_transition"] = (
             resolve_newest_emitted_split_bundle_transition_render_fields(
@@ -14401,6 +14408,176 @@ def summarize_newest_emitted_split_bundle(
         "summary": relation_summary,
         "authority_note": authority_note,
     }
+
+
+def resolve_newest_emitted_split_bundle_render_fields(
+    newest_emitted_split_bundle: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(newest_emitted_split_bundle, dict):
+        return {}
+
+    resolved = dict(newest_emitted_split_bundle)
+
+    bundle_label = str(resolved.get("bundle_label") or "<none>").strip() or "<none>"
+    local_status = str(resolved.get("local_status") or "").strip()
+    stored_status = str(resolved.get("status") or "").strip()
+    if not local_status:
+        if stored_status.startswith("locally_green_"):
+            local_status = "local_green"
+        elif stored_status.startswith("locally_red_"):
+            local_status = "local_red"
+    local_green = local_status == "local_green"
+
+    reopened_local_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (resolved.get("reopened_local_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    if reopened_local_bucket_keys:
+        resolved["reopened_local_bucket_keys"] = reopened_local_bucket_keys
+        resolved["reopened_local_bucket_labels"] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in reopened_local_bucket_keys
+        ]
+
+    active_red_anchor_bundle_label = str(
+        resolved.get("active_latest_local_red_anchor_bundle_label") or ""
+    ).strip()
+    active_red_anchor_reopened_local_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                resolved.get("active_latest_local_red_anchor_reopened_local_bucket_keys")
+                or []
+            )
+            if str(bucket_key).strip()
+        ]
+    )
+    if active_red_anchor_reopened_local_bucket_keys:
+        resolved["active_latest_local_red_anchor_reopened_local_bucket_keys"] = (
+            active_red_anchor_reopened_local_bucket_keys
+        )
+        resolved["active_latest_local_red_anchor_reopened_local_bucket_labels"] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in active_red_anchor_reopened_local_bucket_keys
+        ]
+
+    local_qmd_internal_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (resolved.get("local_qmd_internal_bucket_keys") or [])
+            if str(bucket_key).strip()
+        ]
+    )
+    if local_qmd_internal_bucket_keys:
+        resolved["local_qmd_internal_bucket_keys"] = local_qmd_internal_bucket_keys
+        resolved["local_qmd_internal_bucket_labels"] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in local_qmd_internal_bucket_keys
+        ]
+
+    reopened_local_bucket_labels = [
+        str(label)
+        for label in (resolved.get("reopened_local_bucket_labels") or [])
+        if str(label).strip()
+    ]
+    active_red_anchor_reopened_local_bucket_labels = [
+        str(label)
+        for label in (
+            resolved.get("active_latest_local_red_anchor_reopened_local_bucket_labels")
+            or []
+        )
+        if str(label).strip()
+    ]
+
+    relation_status = stored_status
+    relation_summary = str(
+        resolved.get("relation_to_active_latest_local_red_anchor_summary")
+        or resolved.get("summary")
+        or ""
+    ).strip()
+    authority_note = str(resolved.get("authority_note") or "").strip()
+
+    if local_status:
+        relation_status = "locally_green_newest_bundle_no_red_anchor"
+        relation_summary = (
+            f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay"
+        )
+        authority_note = (
+            "record the exact newest emitted bundle separately from any active latest local red anchor"
+        )
+        if local_green and active_red_anchor_bundle_label:
+            active_anchor_reopened_local_summary = ""
+            if active_red_anchor_reopened_local_bucket_labels:
+                active_anchor_reopened_local_summary = (
+                    " reopening "
+                    + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
+                )
+            if active_red_anchor_bundle_label == bundle_label:
+                relation_status = "locally_green_newest_bundle_is_active_red_anchor"
+                relation_summary = (
+                    f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
+                    f"but it is also the active latest local red anchor"
+                    f"{active_anchor_reopened_local_summary}"
+                )
+                authority_note = (
+                    "the exact newest emitted bundle can still be the active latest local red anchor "
+                    "when adjacent local seams stay red on that same bundle"
+                )
+            else:
+                relation_status = (
+                    "locally_green_newest_bundle_keeps_older_red_anchor_active"
+                )
+                relation_summary = (
+                    f"newest emitted bundle {bundle_label} is locally green on smart-query default/replay, "
+                    f"so the active latest local red anchor stays on older sibling {active_red_anchor_bundle_label}"
+                    f"{active_anchor_reopened_local_summary}"
+                )
+                authority_note = (
+                    "do not treat a greener newest emitted sibling as a runtime-retarget signal "
+                    "when the active latest local red anchor still lives on an older comparable bundle"
+                )
+        elif not local_green:
+            reopened_local_summary = ""
+            if reopened_local_bucket_labels:
+                reopened_local_summary = (
+                    " on " + render_surface_list(reopened_local_bucket_labels)
+                )
+            if active_red_anchor_bundle_label == bundle_label:
+                relation_status = "locally_red_newest_bundle_is_active_red_anchor"
+                relation_summary = (
+                    f"newest emitted bundle {bundle_label} is itself the active latest local red anchor"
+                    f"{reopened_local_summary}"
+                )
+                authority_note = (
+                    "the exact newest emitted bundle and the active latest local red anchor coincide on this family snapshot"
+                )
+            elif active_red_anchor_bundle_label:
+                relation_status = (
+                    "locally_red_newest_bundle_differs_from_active_red_anchor"
+                )
+                relation_summary = (
+                    f"newest emitted bundle {bundle_label} is locally red{reopened_local_summary}, "
+                    f"but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
+                )
+                authority_note = (
+                    "keep the exact newest emitted bundle separate from the active latest local red anchor "
+                    "when the checked family still reports an older sibling as the authoritative red anchor"
+                )
+
+    if relation_status:
+        resolved["status"] = relation_status
+    if local_status:
+        resolved["local_status"] = local_status
+    if relation_summary:
+        resolved["relation_to_active_latest_local_red_anchor_summary"] = relation_summary
+        resolved["summary"] = relation_summary
+    if authority_note:
+        resolved["authority_note"] = authority_note
+
+    return resolved
 
 
 def resolve_newest_emitted_split_bundle_active_anchor_transition(
@@ -25589,7 +25766,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     f"- summary: {prior_family_report_selection_relation.get('summary')}"
                 )
 
-    newest_emitted_split_bundle = summary.get("newest_emitted_split_bundle") or {}
+    newest_emitted_split_bundle = resolve_newest_emitted_split_bundle_render_fields(
+        summary.get("newest_emitted_split_bundle") or {}
+    )
     if newest_emitted_split_bundle:
         lines.append("newest emitted split bundle:")
         lines.append(
