@@ -22977,6 +22977,48 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_freeze_vs_runtime_top_level_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "runtime_blocked_waiting_on_narrowing",
+                    "summary": "stale freeze-vs-runtime summary",
+                    "next_action": "stale freeze-vs-runtime next action",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_exactly",
+                    "continuity_reason": "exact_match",
+                    "contract_change_signal": "representative_state_changed",
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order still diverges across siblings",
+                        "replay_order=replay order still diverges across siblings",
+                    ],
+                    "changed_bucket_keys": ["default_order"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (state label: epsilon.md, beta.md, zeta.md -> beta.md, epsilon.md, zeta.md)",
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- status: freeze_narrower_target_runtime_blocked",
+            rendered,
+        )
+        self.assertIn(
+            "- summary: the narrowed compatibility target carries forward exactly and can be frozen if needed, but runtime-only blocker replay order still blocks any smart-query runtime retarget across the checked family",
+            rendered,
+        )
+        self.assertIn(
+            "- next action: freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
+            rendered,
+        )
+        self.assertNotIn("stale freeze-vs-runtime summary", rendered)
+        self.assertNotIn("stale freeze-vs-runtime next action", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_freeze_gate_contract_keys(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

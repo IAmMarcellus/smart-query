@@ -3561,6 +3561,156 @@ def summarize_freeze_vs_runtime_post_continuity_checkpoint(
     }
 
 
+def resolve_freeze_vs_runtime_decision_top_level_fields(
+    freeze_vs_runtime_decision: dict[str, Any] | None,
+) -> dict[str, str]:
+    decision = dict(freeze_vs_runtime_decision or {})
+    runtime_only_blocking_bucket_labels = [
+        str(label)
+        for label in (decision.get("runtime_only_blocking_bucket_labels") or [])
+        if str(label).strip()
+    ]
+    if not runtime_only_blocking_bucket_labels:
+        runtime_only_blocking_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in order_compatibility_target_bucket_keys(
+                [
+                    str(bucket_key)
+                    for bucket_key in (decision.get("runtime_only_blocking_bucket_keys") or [])
+                    if bucket_key is not None
+                ]
+            )
+        ]
+    changed_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (decision.get("changed_bucket_keys") or [])
+            if bucket_key is not None
+        ]
+    )
+    exact_changed_bucket_lines = [
+        str(line)
+        for line in (decision.get("exact_changed_bucket_lines") or [])
+        if str(line).strip()
+    ]
+    changed_field_profile = str(decision.get("changed_field_profile") or "<none>")
+    contract_change_signal = str(decision.get("contract_change_signal") or "<none>")
+    continuity_status = str(decision.get("continuity_status") or "<none>")
+    freeze_gate_status = str(decision.get("freeze_gate_status") or "<none>")
+    contract_status = str(decision.get("contract_status") or "<none>")
+    required_condition = str(decision.get("required_condition") or "")
+    allow_runtime_retarget = bool(decision.get("allow_runtime_retarget"))
+    allow_freeze = bool(decision.get("allow_freeze"))
+    freeze_ready = bool(decision.get("freeze_ready"))
+
+    explicit_bundle_count_contract_decision = (
+        summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=contract_change_signal
+            in {"metadata_only", "accepted_metadata_only"},
+            changed_field_profile=changed_field_profile,
+            changed_bucket_keys=changed_bucket_keys,
+            exact_changed_bucket_lines=exact_changed_bucket_lines,
+        )
+    )
+    bundle_count_persistence_refresh = (
+        summarize_branch_selector_bundle_count_persistence_refresh(
+            metadata_only_change=contract_change_signal == "metadata_only",
+            changed_field_profile=changed_field_profile,
+            changed_bucket_keys=changed_bucket_keys,
+            exact_changed_bucket_lines=exact_changed_bucket_lines,
+        )
+    )
+
+    if allow_runtime_retarget:
+        status = "runtime_retarget_ready"
+        summary = (
+            "the checked family is stable enough for direct persistent-mismatch runtime review, so no narrower compatibility-target freeze decision needs to come first"
+        )
+        next_action = (
+            "review the surviving persistent mismatch directly instead of freezing a narrower sibling family first"
+        )
+    elif allow_freeze:
+        status = "freeze_narrower_target_runtime_blocked"
+        if (
+            continuity_status == "carried_forward_with_accepted_bundle_count_drift"
+            and explicit_bundle_count_contract_decision["active"]
+        ):
+            summary = (
+                "the narrowed compatibility target can now be frozen under the accepted "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision, but "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels, include_smart_query=True)}"
+            )
+        else:
+            summary = (
+                "the narrowed compatibility target carries forward exactly and can be frozen if needed, but "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels, include_smart_query=True)}"
+            )
+        next_action = (
+            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+        )
+    elif freeze_ready:
+        status = "freeze_candidate_runtime_blocked"
+        if explicit_bundle_count_contract_decision["has_embedded_accepted_bucket_group"]:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but "
+                f"{render_branch_selector_bundle_count_contract_review_blocker_summary(explicit_bundle_count_contract_decision)} "
+                f"and {render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
+            )
+        elif explicit_bundle_count_contract_decision["active"]:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count-only contract review "
+                f"still blocks freezing it and {render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
+            )
+        elif bundle_count_persistence_refresh["active"]:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but "
+                f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only persistence review "
+                f"still blocks freezing it and {render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
+            )
+        elif freeze_gate_status == "blocked_on_contract_change":
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but carried contract drift still blocks freezing it and "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
+            )
+        elif freeze_gate_status == "blocked_on_continuity":
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but exact continuity proof still blocks freezing it and "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
+            )
+        else:
+            summary = (
+                "the family already has a freeze-ready narrower target candidate, but freezing it is still blocked and "
+                f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
+            )
+        next_action = (
+            "finish narrowed-target review before freezing it, and keep runtime fixed until one mismatch survives across siblings"
+        )
+    elif contract_status == "partial_contract":
+        status = "partial_target_runtime_blocked"
+        summary = (
+            "part of the narrower compatibility target is already explicit, but unresolved seam buckets still block freezing it and sibling branch fanout still blocks runtime retarget"
+        )
+        next_action = (
+            "carry the partial narrowed target forward and resolve the remaining seam buckets before freezing or retargeting anything"
+        )
+    else:
+        status = "runtime_blocked_waiting_on_narrowing"
+        summary = (
+            "runtime retarget stays blocked by sibling branch fanout, and no freezeable narrower compatibility target is ready yet"
+        )
+        next_action = (
+            required_condition
+            or "wait for a clearer sibling-family contract before freezing a narrower target or retargeting runtime"
+        )
+
+    return {
+        "status": status,
+        "summary": summary,
+        "next_action": next_action,
+    }
+
+
 def resolve_freeze_vs_runtime_decision_render_fields(
     freeze_vs_runtime_decision: dict[str, Any] | None,
 ) -> dict[str, Any]:
@@ -4754,6 +4904,10 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     decision["post_continuity_checkpoint_runtime_only_blocking_bucket_labels"] = (
         post_continuity_checkpoint.get("runtime_only_blocking_bucket_labels") or []
     )
+    top_level_fields = resolve_freeze_vs_runtime_decision_top_level_fields(decision)
+    decision["status"] = top_level_fields.get("status", str(decision.get("status") or "<none>"))
+    decision["summary"] = top_level_fields.get("summary", str(decision.get("summary") or ""))
+    decision["next_action"] = top_level_fields.get("next_action", str(decision.get("next_action") or ""))
     return decision
 
 
