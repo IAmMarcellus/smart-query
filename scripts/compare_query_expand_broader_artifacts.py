@@ -8766,21 +8766,61 @@ def resolve_compatibility_target_freeze_gate_render_fields(
         continuity_source.setdefault("status", freeze_gate.get("continuity_status"))
     if freeze_gate.get("continuity_reason") is not None:
         continuity_source.setdefault("status_reason", freeze_gate.get("continuity_reason"))
-    if not narrowing_source.get("runtime_only_blocking_bucket_keys"):
-        runtime_only_blocking_bucket_keys = (
-            freeze_gate.get("runtime_only_blocking_bucket_keys")
-            or freeze_vs_runtime_source.get("runtime_only_blocking_bucket_keys")
-            or freeze_vs_runtime_source.get("blocking_bucket_keys")
-            or []
-        )
-        if runtime_only_blocking_bucket_keys:
-            narrowing_source["runtime_only_blocking_bucket_keys"] = runtime_only_blocking_bucket_keys
+
+    runtime_only_blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        [
+            str(bucket_key)
+            for bucket_key in (
+                narrowing_source.get("runtime_only_blocking_bucket_keys")
+                or freeze_gate.get("runtime_only_blocking_bucket_keys")
+                or freeze_vs_runtime_source.get("runtime_only_blocking_bucket_keys")
+                or freeze_vs_runtime_source.get("blocking_bucket_keys")
+                or []
+            )
+            if bucket_key is not None
+        ]
+    )
+    if runtime_only_blocking_bucket_keys and not narrowing_source.get(
+        "runtime_only_blocking_bucket_keys"
+    ):
+        narrowing_source["runtime_only_blocking_bucket_keys"] = runtime_only_blocking_bucket_keys
 
     resolved = summarize_branch_selector_compatibility_target_freeze_gate(
         narrowing_source,
         continuity_source,
     )
+    if runtime_only_blocking_bucket_keys:
+        resolved["runtime_only_blocking_bucket_keys"] = runtime_only_blocking_bucket_keys
+        resolved["runtime_only_blocking_bucket_labels"] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in runtime_only_blocking_bucket_keys
+        ]
     return {**freeze_gate, **resolved}
+
+
+def finalize_split_bundle_branch_selector_summary_fields(
+    summary: dict[str, Any] | None,
+) -> dict[str, Any]:
+    summary = dict(summary or {})
+
+    if summary.get("freeze_vs_runtime_decision"):
+        summary["freeze_vs_runtime_decision"] = resolve_freeze_vs_runtime_decision_render_fields(
+            summary.get("freeze_vs_runtime_decision")
+        )
+
+    if summary.get("compatibility_target_freeze_gate"):
+        summary["compatibility_target_freeze_gate"] = (
+            resolve_compatibility_target_freeze_gate_render_fields(
+                summary.get("compatibility_target_freeze_gate"),
+                compatibility_target_narrowing=summary.get("compatibility_target_narrowing"),
+                compatibility_target_contract_continuity=summary.get(
+                    "compatibility_target_contract_continuity"
+                ),
+                freeze_vs_runtime_decision=summary.get("freeze_vs_runtime_decision"),
+            )
+        )
+
+    return summary
 
 
 def compatibility_target_posture_transition_allows_freeze(
@@ -24191,7 +24231,7 @@ def summarize_split_bundle_branch_selector_reports(
         )
     )
 
-    return {
+    summary = {
         "maintained_report_dir": str(reports[0].get("maintained_report_dir") or "<none>") if reports else "<none>",
         "split_bundle_dirs": [str(report.get("split_bundle_dir") or "<none>") for report in reports],
         "bundle_labels": [split_bundle_label_from_report(report) for report in reports],
@@ -24236,6 +24276,7 @@ def summarize_split_bundle_branch_selector_reports(
         "latest_local_anchor_freeze_vs_runtime_transition": latest_local_anchor_freeze_vs_runtime_transition,
         "notes": notes,
     }
+    return finalize_split_bundle_branch_selector_summary_fields(summary)
 
 
 def render_query_family_summary(summary: dict[str, Any] | None) -> str:
@@ -26653,6 +26694,11 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"- next action: {compatibility_target_contract_continuity.get('next_action')}"
             )
 
+    raw_freeze_vs_runtime_decision = summary.get("freeze_vs_runtime_decision") or {}
+    freeze_vs_runtime_decision = resolve_freeze_vs_runtime_decision_render_fields(
+        raw_freeze_vs_runtime_decision
+    )
+
     raw_compatibility_target_freeze_gate = (
         summary.get("compatibility_target_freeze_gate") or {}
     )
@@ -26660,7 +26706,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         raw_compatibility_target_freeze_gate,
         summary.get("compatibility_target_narrowing"),
         summary.get("compatibility_target_contract_continuity"),
-        summary.get("freeze_vs_runtime_decision"),
+        freeze_vs_runtime_decision,
     )
     if compatibility_target_freeze_gate:
         lines.append(
@@ -27057,20 +27103,16 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if compatibility_target_freeze_gate.get("next_action"):
             lines.append(f"- next action: {compatibility_target_freeze_gate.get('next_action')}")
 
-    raw_freeze_vs_runtime_decision = summary.get("freeze_vs_runtime_decision") or {}
-    freeze_vs_runtime_decision = resolve_freeze_vs_runtime_decision_render_fields(
-        raw_freeze_vs_runtime_decision
-    )
     if freeze_vs_runtime_decision:
         latest_local_anchor_freeze_vs_runtime_relation = (
             resolve_latest_local_anchor_freeze_vs_runtime_relation(
                 summary.get("latest_local_anchor_freeze_vs_runtime_relation") or {},
                 latest_local_smart_query_red_anchor=latest_local_smart_query_red_anchor,
-                freeze_vs_runtime_decision=raw_freeze_vs_runtime_decision,
+                freeze_vs_runtime_decision=freeze_vs_runtime_decision,
             )
             or summarize_latest_local_anchor_freeze_vs_runtime_relation(
                 latest_local_smart_query_red_anchor,
-                raw_freeze_vs_runtime_decision,
+                freeze_vs_runtime_decision,
             )
         )
         lines.append("freeze-vs-runtime decision:")

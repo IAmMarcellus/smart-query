@@ -28426,6 +28426,199 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_freeze_gate_runtime_only_blockers_from_rendered_freeze_vs_runtime_decision(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "freeze_ready": True,
+                },
+                "compatibility_target_contract_continuity": {
+                    "status": "carried_forward_with_accepted_bundle_count_drift",
+                    "status_reason": "accepted_bundle_count_contract_decision",
+                    "exact_match": False,
+                    "contract_change_signal": "accepted_metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 2},
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_count": 2,
+                    "metadata_only_changed_bucket_keys": ["default_order", "query_two"],
+                    "metadata_only_changed_bucket_count": 2,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 97 -> 98)",
+                        "query_two=query-#2 (bundle count: 42 -> 43)",
+                    ],
+                },
+                "compatibility_target_freeze_gate": {
+                    "status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                    "continuity_reason": "accepted_bundle_count_contract_decision",
+                    "allow_freeze": True,
+                    "summary": "stale freeze gate summary",
+                    "contract_change_signal": "accepted_metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 2},
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_count": 2,
+                    "metadata_only_changed_bucket_keys": ["default_order", "query_two"],
+                    "metadata_only_changed_bucket_count": 2,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 97 -> 98)",
+                        "query_two=query-#2 (bundle count: 42 -> 43)",
+                    ],
+                    "next_action": "stale freeze gate next action",
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_runtime_retarget": False,
+                    "allow_freeze": True,
+                    "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                    "contract_status": "ready_to_freeze",
+                    "contract_change_signal": "accepted_metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 2},
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 97 -> 98)",
+                        "query_two=query-#2 (bundle count: 42 -> 43)",
+                    ],
+                    "blocking_bucket_keys": [
+                        "default_order",
+                        "query_two",
+                        "replay_order",
+                        "after_reset_order",
+                        "later_query_drift",
+                    ],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order",
+                        "query_two=query-#2",
+                        "replay_order=replay order",
+                        "after_reset_order=after-reset order",
+                        "later_query_drift=later-query drift",
+                    ],
+                    "runtime_only_blocking_bucket_keys": [
+                        "default_order",
+                        "query_two",
+                        "replay_order",
+                        "after_reset_order",
+                        "later_query_drift",
+                    ],
+                },
+            }
+        )
+
+        self.assertIn(
+            "- next action: freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers replay order, after-reset order, and later-query drift still block runtime retarget across the checked family",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocking bucket keys: replay_order, after_reset_order, later_query_drift",
+            rendered,
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_backfills_freeze_gate_runtime_only_blockers(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "freeze_ready": True,
+                },
+                "compatibility_target_contract_continuity": {
+                    "status": "carried_forward_with_accepted_bundle_count_drift",
+                    "status_reason": "accepted_bundle_count_contract_decision",
+                    "exact_match": False,
+                    "contract_change_signal": "accepted_metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 2},
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_count": 2,
+                    "metadata_only_changed_bucket_keys": ["default_order", "query_two"],
+                    "metadata_only_changed_bucket_count": 2,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 97 -> 98)",
+                        "query_two=query-#2 (bundle count: 42 -> 43)",
+                    ],
+                },
+                "compatibility_target_freeze_gate": {
+                    "status": "ready_to_freeze",
+                    "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                    "continuity_reason": "accepted_bundle_count_contract_decision",
+                    "allow_freeze": True,
+                    "summary": "stale freeze gate summary",
+                    "contract_change_signal": "accepted_metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 2},
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "changed_bucket_count": 2,
+                    "metadata_only_changed_bucket_keys": ["default_order", "query_two"],
+                    "metadata_only_changed_bucket_count": 2,
+                    "representative_state_changed_bucket_keys": [],
+                    "representative_state_changed_bucket_count": 0,
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 97 -> 98)",
+                        "query_two=query-#2 (bundle count: 42 -> 43)",
+                    ],
+                    "next_action": "stale freeze gate next action",
+                },
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_runtime_retarget": False,
+                    "allow_freeze": True,
+                    "continuity_status": "carried_forward_with_accepted_bundle_count_drift",
+                    "contract_status": "ready_to_freeze",
+                    "contract_change_signal": "accepted_metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_field_counts": {"bundle_count": 2},
+                    "changed_bucket_keys": ["default_order", "query_two"],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 97 -> 98)",
+                        "query_two=query-#2 (bundle count: 42 -> 43)",
+                    ],
+                    "blocking_bucket_keys": [
+                        "default_order",
+                        "query_two",
+                        "replay_order",
+                        "after_reset_order",
+                        "later_query_drift",
+                    ],
+                    "blocking_bucket_review_lines": [
+                        "default_order=default order",
+                        "query_two=query-#2",
+                        "replay_order=replay order",
+                        "after_reset_order=after-reset order",
+                        "later_query_drift=later-query drift",
+                    ],
+                    "runtime_only_blocking_bucket_keys": [
+                        "default_order",
+                        "query_two",
+                        "replay_order",
+                        "after_reset_order",
+                        "later_query_drift",
+                    ],
+                },
+            }
+        )
+
+        freeze_gate = summary["compatibility_target_freeze_gate"]
+        self.assertEqual(
+            freeze_gate["runtime_only_blocking_bucket_keys"],
+            ["replay_order", "after_reset_order", "later_query_drift"],
+        )
+        self.assertEqual(
+            freeze_gate["next_action"],
+            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers replay order, after-reset order, and later-query drift still block runtime retarget across the checked family",
+        )
+
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_prior_family_posture_transition(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {

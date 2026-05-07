@@ -1,6 +1,6 @@
-- Fresh 2026-05-07 09:29 UTC builder follow-through stayed on the same broader standalone `expand:` seam, kept smart-query runtime fixed, and closed one more stale-summary honesty gap on the 08:10 family render path instead of touching retrieval behavior.
-- `scripts/compare_query_expand_broader_artifacts.py` now lets accepted-carry freeze-gate render recovery inherit runtime-only blocker keys from narrowing / freeze-gate / freeze-vs-runtime payloads, so stale family rereads keep the same blocker-specific next-action wording as the current decision path when `default_order + query_two` accepted carry coexists with `replay_order + after_reset_order + later_query_drift` runtime-only blockers.
-- `tests/test_compare_query_expand_broader_artifacts.py` now locks that stale-summary render case directly, and focused verification stayed green with `python3 -m py_compile ...`, the 4-test stale-summary shard, and the 33-test broader compare subset.
+- Fresh 2026-05-07 10:32 UTC builder follow-through stayed on the same broader standalone `expand:` seam, kept smart-query runtime fixed, and closed one more stale-summary honesty gap on the 08:10 family render path instead of touching retrieval behavior.
+- `scripts/compare_query_expand_broader_artifacts.py` now finalizes stale `freeze_vs_runtime_decision` and `compatibility_target_freeze_gate` fields before machine-summary write-out, so current-code rereads persist the recomputed runtime-only blocker split and blocker-specific freeze-gate next action inside JSON artifacts instead of only fixing the rendered text path.
+- `tests/test_compare_query_expand_broader_artifacts.py` now locks both the render path and the machine-summary backfill path directly, and focused verification stayed green with `python3 -m py_compile ...`, the 3-test stale-summary shard, and the 34-test broader compare subset.
 
 # Pipeline Run — smart-query
 
@@ -25,20 +25,21 @@
 ## Current state
 
 - Latest authoritative same-mode family refresh: **2026-05-07 08:10 UTC**.
-- Latest builder/testing follow-through: **2026-05-07 08:35 UTC**.
+- Latest builder/testing follow-through: **2026-05-07 10:32 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260507T0616Z.json`.
 - Active current-code family reference: `/tmp/sq-family-20260507T0810Z-current-code.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260507T0616Z.json`.
 - Active local anchor inside the checked family: `1778141377296544179-3288880`.
 - The authoritative same-mode family snapshot is now `/tmp/sq-family-20260507T0810Z.json`: the narrowed compatibility target softens to `carried_forward_with_accepted_bundle_count_drift` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`, accepted carried drift now sits on `default_order + query_two`, the active latest-local red anchor is bundle `1778141377296544179-3288880`, the latest-local relation is `runtime_only_only` with anchor-local `replay_order + after_reset_order`, and family-only runtime-only blocking stays `later_query_drift`.
 - Fresh emitted-bundle evidence is still non-closing in the checked family: newest emitted bundle `1778141377296544179-3288880` is itself the active latest local red anchor, qmd default still re-closes onto smart-query default locally, qmd replay and qmd after-reset both diverge locally, and `stable_surface_count` stays `0`.
-- Fresh builder consequence stays runtime-conservative but more judgeable: the current-code reread at `/tmp/sq-family-20260507T0810Z-current-code.json` now keeps runtime-only blockers explicit inside `freeze_vs_runtime_decision.next_action` even when the narrowed target is already freeze-ready under accepted `default_order + query_two` carry, so the top-level next action no longer hides `replay_order + after_reset_order + later_query_drift` behind generic freeze-ready wording on the active 08:10 family shape.
+- Fresh builder consequence stays runtime-conservative but more judgeable: the current-code reread at `/tmp/sq-family-20260507T0810Z-current-code.json` now keeps runtime-only blockers explicit inside `freeze_vs_runtime_decision.next_action` **and** persists the same blocker split onto `compatibility_target_freeze_gate.runtime_only_blocking_bucket_keys`, so the current-code JSON artifact no longer drops `replay_order + after_reset_order + later_query_drift` even when the narrowed target is already freeze-ready under accepted `default_order + query_two` carry.
 
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
-- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'names_runtime_only_blockers_when_freeze_reopens_under_accepted_default_order_and_query_two_carry or reports_embedded_accepted_default_and_replay_plus_query_two_review or recomputes_stale_freeze_vs_runtime_top_level_fields'`
-- Current result: the targeted current-code reread guard slice is **green** at `4 passed, 442 deselected`, and both direct and stale-summary render paths now keep runtime-only blocker review explicit alongside freeze-ready accepted `default_order + query_two` carry on the active 08:10 family shape.
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'finalize_split_bundle_branch_selector_summary_fields_backfills_freeze_gate_runtime_only_blockers or recomputes_stale_freeze_gate_runtime_only_blockers_from_rendered_freeze_vs_runtime_decision or recomputes_stale_prior_family_posture_transition'`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_bundle_transition or runtime_only_persistence_review_next_action or runtime_only_persistence_review_transition or family_only_runtime_only_persistence_review_ready or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition or render_branch_selector_bundle_count_contract_review_blocker_summary_splits_accepted_carry_from_after_reset_persistence_refresh or render_branch_selector_runtime_retarget_blocker_summary_names_family_only_runtime_blockers or summarize_branch_selector_freeze_vs_runtime_decision_names_runtime_only_blockers_for_default_and_replay_acceptance_plus_after_reset_persistence or recomputes_accepted_carry_freeze_gate_next_action_from_runtime_only_blockers or finalize_split_bundle_branch_selector_summary_fields_backfills_freeze_gate_runtime_only_blockers'`
+- Current result: the targeted current-code reread guard slice is **green** at `3 passed, 446 deselected`, the broader compare subset is **green** at `34 passed, 415 deselected`, and both machine-summary and render paths now keep runtime-only blocker review explicit alongside freeze-ready accepted `default_order + query_two` carry on the active 08:10 family shape.
 
 ## Operating rules
 
