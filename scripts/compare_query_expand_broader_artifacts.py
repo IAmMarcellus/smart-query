@@ -6864,6 +6864,194 @@ def summarize_branch_selector_bundle_count_persistence_refresh(
     }
 
 
+def derive_branch_selector_compatibility_target_contract_continuity_decision_fields(
+    *,
+    has_previous_narrowing: bool,
+    current_state_map_available: bool,
+    previous_state_map_available: bool,
+    missing_context_metadata_bucket_keys: list[str],
+    current_contract_key: Any,
+    previous_contract_key: Any,
+    added_bucket_keys: list[str],
+    removed_bucket_keys: list[str],
+    changed_bucket_keys: list[str],
+    metadata_only_changed_bucket_keys: list[str],
+    representative_state_changed_bucket_keys: list[str],
+    changed_bucket_details: list[dict[str, Any]],
+    changed_field_counts: dict[str, int],
+    changed_field_profile: str,
+    changed_bucket_transition_summaries: list[str],
+    focus_change_review_summary: str,
+    change_review_summary: str,
+    explicit_bundle_count_contract_decision: dict[str, Any],
+    bundle_count_persistence_refresh: dict[str, Any],
+) -> dict[str, Any]:
+    bucket_membership_changed = bool(added_bucket_keys or removed_bucket_keys)
+    changed_bucket_count = len(changed_bucket_keys)
+    metadata_only_changed_bucket_count = len(metadata_only_changed_bucket_keys)
+    metadata_only_change = bool(changed_bucket_keys) and (
+        metadata_only_changed_bucket_count == changed_bucket_count
+    ) and not bucket_membership_changed
+
+    if not has_previous_narrowing:
+        status = "no_prior_contract"
+        status_reason = "missing_prior_narrowing"
+        summary = (
+            "no prior compatibility-target narrowing report was supplied, so exact contract carry-forward is not checked yet"
+        )
+        next_action = (
+            "pass the prior family-summary JSON on the next compatible refresh to verify whether the narrowed contract stayed identical"
+        )
+        exact_match = False
+    elif not current_state_map_available or not previous_state_map_available:
+        status = "no_prior_contract"
+        status_reason = "missing_exact_state_map"
+        summary = (
+            "a prior narrowed contract was supplied, but one side is missing the exact bucket-contract state map, so contract_key alone is not enough to prove exact carry-forward"
+        )
+        next_action = (
+            "rerun the compared family summaries with exact bucket-contract state labels before calling the narrowed contract carried forward"
+        )
+        exact_match = False
+    elif missing_context_metadata_bucket_keys:
+        status = "no_prior_contract"
+        status_reason = "missing_context_metadata"
+        summary = (
+            "a prior narrowed contract was supplied, but one side is missing exact bucket-contract branch context for "
+            f"{render_surface_list(missing_context_metadata_bucket_keys)}, so the carried contract cannot be treated as exact yet"
+        )
+        next_action = (
+            "rerun the compared family summaries with exact branch-context metadata before calling the narrowed contract carried forward"
+        )
+        exact_match = False
+    elif not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
+        status = "carried_forward_exactly"
+        status_reason = "exact_state_map_match"
+        if current_contract_key and previous_contract_key and current_contract_key == previous_contract_key:
+            summary = (
+                "the narrowed compatibility-target contract matches the prior family summary exactly, so the frozen lane can carry it forward without reopening already-resolved buckets"
+            )
+        else:
+            summary = (
+                "the narrowed compatibility-target bucket contract still matches the prior family summary exactly even though one or both rendered contract keys were missing or changed"
+            )
+        next_action = (
+            "keep the carried-forward contract fixed and resolve only the still-uncovered seam buckets before another runtime retarget"
+        )
+        exact_match = True
+    else:
+        changed_parts: list[str] = []
+        if added_bucket_keys:
+            changed_parts.append(f"added {render_surface_list(added_bucket_keys)}")
+        if removed_bucket_keys:
+            changed_parts.append(f"removed {render_surface_list(removed_bucket_keys)}")
+        if changed_bucket_keys:
+            changed_parts.append(f"changed {render_surface_list(changed_bucket_keys)}")
+        change_summary = (
+            render_surface_list(changed_parts)
+            if changed_parts
+            else "the surfaced narrowed contract drifted"
+        )
+        status = "contract_changed"
+        status_reason = "bucket_contract_drift"
+        if metadata_only_change and explicit_bundle_count_contract_decision["accepted_by_policy"]:
+            status = "carried_forward_with_accepted_bundle_count_drift"
+            status_reason = "accepted_bundle_count_contract_decision"
+            summary = (
+                "the narrowed compatibility-target contract kept the same representative state labels, and "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata is now accepted inside the carried target"
+            )
+            next_action = (
+                "treat the carried target as freezeable under the accepted "
+                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision "
+                f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
+            )
+            exact_match = False
+        elif metadata_only_change:
+            changed_bucket_labels = render_surface_list(
+                [
+                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
+                    for detail in changed_bucket_details
+                ]
+            )
+            changed_field_labels = render_branch_selector_compatibility_target_contract_changed_fields(
+                sorted(changed_field_counts)
+            )
+            if explicit_bundle_count_contract_decision["active"]:
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    "and the only exact carry drift is "
+                    f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata; "
+                    f"{render_branch_selector_bundle_count_contract_review_status_summary(explicit_bundle_count_contract_decision)}"
+                )
+            elif bundle_count_persistence_refresh["active"]:
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    "and the only exact carry drift is "
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle count metadata; "
+                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary"
+                )
+            elif changed_field_profile == "bundle_count_only":
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    f"but exact carried bundle counts drifted across {changed_bucket_labels}"
+                )
+            else:
+                summary = (
+                    "the narrowed compatibility-target contract kept the same representative state labels, "
+                    f"but exact bucket metadata drifted across {changed_bucket_labels}: {changed_field_labels}"
+                )
+        elif representative_state_changed_bucket_keys:
+            representative_bucket_labels = render_surface_list(
+                [
+                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
+                    for detail in changed_bucket_details
+                    if str(detail.get("bucket_key") or "")
+                    in representative_state_changed_bucket_keys
+                ]
+            )
+            metadata_only_bucket_labels = render_surface_list(
+                [
+                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
+                    for detail in changed_bucket_details
+                    if str(detail.get("bucket_key") or "")
+                    in metadata_only_changed_bucket_keys
+                ]
+            )
+            summary = (
+                "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
+                f"representative state changed across {representative_bucket_labels}"
+            )
+            if bucket_membership_changed:
+                summary += f", and {change_summary}"
+            elif metadata_only_changed_bucket_keys:
+                summary += (
+                    f", while exact bucket metadata also drifted across {metadata_only_bucket_labels}"
+                )
+        else:
+            summary = (
+                "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
+                f"{change_summary}"
+            )
+        if status != "carried_forward_with_accepted_bundle_count_drift":
+            next_action = render_branch_selector_compatibility_target_contract_change_next_action(
+                explicit_bundle_count_contract_decision=explicit_bundle_count_contract_decision,
+                bundle_count_persistence_refresh=bundle_count_persistence_refresh,
+                changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+                focus_change_review_summary=focus_change_review_summary,
+                change_review_summary=change_review_summary,
+            )
+        exact_match = False
+
+    return {
+        "status": status,
+        "status_reason": status_reason,
+        "summary": summary,
+        "next_action": next_action,
+        "exact_match": exact_match,
+    }
+
+
 def summarize_branch_selector_compatibility_target_contract_exact_changed_bucket_line_is_generic(
     bucket_key: str,
     line: str,
@@ -7455,144 +7643,34 @@ def summarize_branch_selector_compatibility_target_contract_continuity(
         exact_changed_bucket_lines=exact_changed_bucket_lines,
     )
 
-    if not previous_narrowing:
-        status = "no_prior_contract"
-        status_reason = "missing_prior_narrowing"
-        summary = (
-            "no prior compatibility-target narrowing report was supplied, so exact contract carry-forward is not checked yet"
+    decision_fields = (
+        derive_branch_selector_compatibility_target_contract_continuity_decision_fields(
+            has_previous_narrowing=bool(previous_narrowing),
+            current_state_map_available=current_state_map_available,
+            previous_state_map_available=previous_state_map_available,
+            missing_context_metadata_bucket_keys=missing_context_metadata_bucket_keys,
+            current_contract_key=current_contract_key,
+            previous_contract_key=previous_contract_key,
+            added_bucket_keys=added_bucket_keys,
+            removed_bucket_keys=removed_bucket_keys,
+            changed_bucket_keys=changed_bucket_keys,
+            metadata_only_changed_bucket_keys=metadata_only_changed_bucket_keys,
+            representative_state_changed_bucket_keys=representative_state_changed_bucket_keys,
+            changed_bucket_details=changed_bucket_details,
+            changed_field_counts=changed_field_counts,
+            changed_field_profile=changed_field_profile,
+            changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+            focus_change_review_summary=focus_change_review_summary,
+            change_review_summary=change_review_summary,
+            explicit_bundle_count_contract_decision=explicit_bundle_count_contract_decision,
+            bundle_count_persistence_refresh=bundle_count_persistence_refresh,
         )
-        next_action = (
-            "pass the prior family-summary JSON on the next compatible refresh to verify whether the narrowed contract stayed identical"
-        )
-        exact_match = False
-    elif not current_state_map_available or not previous_state_map_available:
-        status = "no_prior_contract"
-        status_reason = "missing_exact_state_map"
-        summary = (
-            "a prior narrowed contract was supplied, but one side is missing the exact bucket-contract state map, so contract_key alone is not enough to prove exact carry-forward"
-        )
-        next_action = (
-            "rerun the compared family summaries with exact bucket-contract state labels before calling the narrowed contract carried forward"
-        )
-        exact_match = False
-    elif missing_context_metadata_bucket_keys:
-        status = "no_prior_contract"
-        status_reason = "missing_context_metadata"
-        summary = (
-            "a prior narrowed contract was supplied, but one side is missing exact bucket-contract branch context for "
-            f"{render_surface_list(missing_context_metadata_bucket_keys)}, so the carried contract cannot be treated as exact yet"
-        )
-        next_action = (
-            "rerun the compared family summaries with exact branch-context metadata before calling the narrowed contract carried forward"
-        )
-        exact_match = False
-    elif not added_bucket_keys and not removed_bucket_keys and not changed_bucket_keys:
-        status = "carried_forward_exactly"
-        status_reason = "exact_state_map_match"
-        if current_contract_key and previous_contract_key and current_contract_key == previous_contract_key:
-            summary = (
-                "the narrowed compatibility-target contract matches the prior family summary exactly, so the frozen lane can carry it forward without reopening already-resolved buckets"
-            )
-        else:
-            summary = (
-                "the narrowed compatibility-target bucket contract still matches the prior family summary exactly even though one or both rendered contract keys were missing or changed"
-            )
-        next_action = (
-            "keep the carried-forward contract fixed and resolve only the still-uncovered seam buckets before another runtime retarget"
-        )
-        exact_match = True
-    else:
-        changed_parts: list[str] = []
-        if added_bucket_keys:
-            changed_parts.append(f"added {render_surface_list(added_bucket_keys)}")
-        if removed_bucket_keys:
-            changed_parts.append(f"removed {render_surface_list(removed_bucket_keys)}")
-        if changed_bucket_keys:
-            changed_parts.append(f"changed {render_surface_list(changed_bucket_keys)}")
-        change_summary = render_surface_list(changed_parts) if changed_parts else "the surfaced narrowed contract drifted"
-        status = "contract_changed"
-        status_reason = "bucket_contract_drift"
-        if metadata_only_change and explicit_bundle_count_contract_decision["accepted_by_policy"]:
-            status = "carried_forward_with_accepted_bundle_count_drift"
-            status_reason = "accepted_bundle_count_contract_decision"
-            summary = (
-                "the narrowed compatibility-target contract kept the same representative state labels, and "
-                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata is now accepted inside the carried target"
-            )
-            next_action = (
-                "treat the carried target as freezeable under the accepted "
-                f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle-count contract decision "
-                f"({explicit_bundle_count_contract_decision['bundle_count_drift_summary']}), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family"
-            )
-            exact_match = False
-        elif metadata_only_change:
-            changed_bucket_labels = render_surface_list(
-                [detail.get("bucket_label", detail.get("bucket_key", "<none>")) for detail in changed_bucket_details]
-            )
-            changed_field_labels = render_branch_selector_compatibility_target_contract_changed_fields(
-                sorted(changed_field_counts)
-            )
-            if explicit_bundle_count_contract_decision["active"]:
-                summary = (
-                    "the narrowed compatibility-target contract kept the same representative state labels, "
-                    "and the only exact carry drift is "
-                    f"{explicit_bundle_count_contract_decision['bucket_label_summary']} bundle count metadata; "
-                    f"{render_branch_selector_bundle_count_contract_review_status_summary(explicit_bundle_count_contract_decision)}"
-                )
-            elif bundle_count_persistence_refresh["active"]:
-                summary = (
-                    "the narrowed compatibility-target contract kept the same representative state labels, "
-                    "and the only exact carry drift is "
-                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle count metadata; "
-                    f"{bundle_count_persistence_refresh['bucket_label_summary']} bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary"
-                )
-            elif changed_field_profile == "bundle_count_only":
-                summary = (
-                    "the narrowed compatibility-target contract kept the same representative state labels, "
-                    f"but exact carried bundle counts drifted across {changed_bucket_labels}"
-                )
-            else:
-                summary = (
-                    "the narrowed compatibility-target contract kept the same representative state labels, "
-                    f"but exact bucket metadata drifted across {changed_bucket_labels}: {changed_field_labels}"
-                )
-        elif representative_state_changed_bucket_keys:
-            representative_bucket_labels = render_surface_list(
-                [
-                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
-                    for detail in changed_bucket_details
-                    if str(detail.get("bucket_key") or "") in representative_state_changed_bucket_keys
-                ]
-            )
-            metadata_only_bucket_labels = render_surface_list(
-                [
-                    detail.get("bucket_label", detail.get("bucket_key", "<none>"))
-                    for detail in changed_bucket_details
-                    if str(detail.get("bucket_key") or "") in metadata_only_changed_bucket_keys
-                ]
-            )
-            summary = (
-                "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
-                f"representative state changed across {representative_bucket_labels}"
-            )
-            if bucket_membership_changed:
-                summary += f", and {change_summary}"
-            elif metadata_only_changed_bucket_keys:
-                summary += f", while exact bucket metadata also drifted across {metadata_only_bucket_labels}"
-        else:
-            summary = (
-                "the narrowed compatibility-target contract no longer matches the prior family summary exactly: "
-                f"{change_summary}"
-            )
-        if status != "carried_forward_with_accepted_bundle_count_drift":
-            next_action = render_branch_selector_compatibility_target_contract_change_next_action(
-                explicit_bundle_count_contract_decision=explicit_bundle_count_contract_decision,
-                bundle_count_persistence_refresh=bundle_count_persistence_refresh,
-                changed_bucket_transition_summaries=changed_bucket_transition_summaries,
-                focus_change_review_summary=focus_change_review_summary,
-                change_review_summary=change_review_summary,
-            )
-        exact_match = False
+    )
+    status = str(decision_fields["status"])
+    status_reason = str(decision_fields["status_reason"])
+    summary = str(decision_fields["summary"])
+    next_action = str(decision_fields["next_action"])
+    exact_match = bool(decision_fields["exact_match"])
 
     contract_change_signal = summarize_branch_selector_compatibility_target_contract_change_signal(
         status=status,
@@ -9101,9 +9179,47 @@ def resolve_compatibility_target_contract_continuity_render_fields(
             exact_changed_bucket_lines=exact_changed_bucket_lines,
         )
     )
+    decision_fields = (
+        derive_branch_selector_compatibility_target_contract_continuity_decision_fields(
+            has_previous_narrowing=bool(
+                continuity.get("previous_contract_key")
+                or continuity.get("previous_contract_status")
+                or continuity.get("previous_state_map_source")
+                or continuity.get("previous_state_map")
+                or continuity.get("previous_state_map_available")
+            ),
+            current_state_map_available=bool(continuity.get("current_state_map_available")),
+            previous_state_map_available=bool(continuity.get("previous_state_map_available")),
+            missing_context_metadata_bucket_keys=[
+                str(bucket_key)
+                for bucket_key in (continuity.get("missing_context_metadata_bucket_keys") or [])
+                if bucket_key is not None
+            ],
+            current_contract_key=continuity.get("current_contract_key"),
+            previous_contract_key=continuity.get("previous_contract_key"),
+            added_bucket_keys=added_bucket_keys,
+            removed_bucket_keys=removed_bucket_keys,
+            changed_bucket_keys=changed_bucket_keys,
+            metadata_only_changed_bucket_keys=metadata_only_changed_bucket_keys,
+            representative_state_changed_bucket_keys=representative_state_changed_bucket_keys,
+            changed_bucket_details=changed_bucket_details,
+            changed_field_counts=changed_field_counts,
+            changed_field_profile=changed_field_profile,
+            changed_bucket_transition_summaries=changed_bucket_transition_summaries,
+            focus_change_review_summary=focus_change_review_summary,
+            change_review_summary=change_review_summary,
+            explicit_bundle_count_contract_decision=explicit_bundle_count_contract_decision,
+            bundle_count_persistence_refresh=bundle_count_persistence_refresh,
+        )
+    )
 
     return {
         **continuity,
+        "status": decision_fields["status"],
+        "status_reason": decision_fields["status_reason"],
+        "exact_match": decision_fields["exact_match"],
+        "summary": decision_fields["summary"],
+        "next_action": decision_fields["next_action"],
         "contract_change_signal": contract_change_signal,
         "change_classification_source": change_classification_source,
         "change_classification_detail_complete": change_classification_detail_complete,
@@ -28580,7 +28696,13 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         if compatibility_target_narrowing.get("next_action"):
             lines.append(f"- next action: {compatibility_target_narrowing.get('next_action')}")
 
-    compatibility_target_contract_continuity = summary.get("compatibility_target_contract_continuity") or {}
+    compatibility_target_contract_continuity = (
+        resolve_compatibility_target_contract_continuity_render_fields(
+            summary.get("compatibility_target_contract_continuity")
+        )
+        if summary.get("compatibility_target_contract_continuity")
+        else {}
+    )
     if compatibility_target_contract_continuity:
         lines.append("compatibility-target continuity:")
         lines.append(
@@ -28976,7 +29098,7 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
     compatibility_target_freeze_gate = resolve_compatibility_target_freeze_gate_render_fields(
         raw_compatibility_target_freeze_gate,
         summary.get("compatibility_target_narrowing"),
-        summary.get("compatibility_target_contract_continuity"),
+        compatibility_target_contract_continuity,
         freeze_vs_runtime_decision,
     )
     if compatibility_target_freeze_gate:

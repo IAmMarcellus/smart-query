@@ -29256,6 +29256,133 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_stale_continuity_contract_review_fields(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "stale continuity summary",
+                    "next_action": "stale continuity next action",
+                    "current_contract_key": "current-contract",
+                    "previous_contract_key": "previous-contract",
+                    "current_state_map_available": True,
+                    "previous_state_map_available": True,
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "after_reset_order",
+                        "later_query_drift",
+                    ],
+                    "changed_field_counts": {"bundle_count": 99},
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_bucket_transition_summaries": ["stale transition"],
+                    "changed_bucket_transition_summary_map": {
+                        "default_order": "stale default order",
+                        "after_reset_order": "stale after-reset order",
+                        "later_query_drift": "stale later-query drift",
+                    },
+                    "exact_changed_bucket_lines": [
+                        "default_order=stale default order",
+                        "after_reset_order=stale after-reset order",
+                        "later_query_drift=stale later-query drift",
+                    ],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=stale default order",
+                        "after_reset_order=stale after-reset order",
+                        "later_query_drift=stale later-query drift",
+                    ],
+                    "change_review_summary": "stale change review summary",
+                    "focus_change_review_summary": "stale focus review summary",
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "alpha.md, beta.md",
+                            "current_state_label": "alpha.md, beta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 218,
+                            "current_bundle_count": 219,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 218 -> 219"],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "previous_state_label": "beta.md, alpha.md",
+                            "current_state_label": "beta.md, alpha.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 104,
+                            "current_bundle_count": 105,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 104 -> 105"],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "previous_state_label": "tail-a.md, tail-b.md",
+                            "current_state_label": "tail-a.md, tail-b.md",
+                            "previous_context_bucket_label": "query-#2",
+                            "current_context_bucket_label": "query-#2",
+                            "previous_context_state_label": "tail-a.md",
+                            "current_context_state_label": "tail-a.md",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 39,
+                            "current_bundle_count": 40,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 39 -> 40"],
+                            "metadata_only": True,
+                        },
+                    ],
+                }
+            }
+        )
+
+        self.assertIn(
+            "- summary: the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, after-reset order, and later-query drift bundle count metadata;",
+            rendered,
+        )
+        self.assertIn(
+            "default order already matches the accepted carry policy",
+            rendered,
+        )
+        self.assertIn(
+            "after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary",
+            rendered,
+        )
+        self.assertIn(
+            "later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+            rendered,
+        )
+        self.assertIn(
+            "- next action: carry forward the accepted default order bundle-count drift",
+            rendered,
+        )
+        self.assertIn(
+            "judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target",
+            rendered,
+        )
+        self.assertIn(
+            "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_freeze_gate_runtime_only_blockers_from_rendered_freeze_vs_runtime_decision(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -30363,6 +30490,135 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             continuity["focus_change_review_summary"],
             "field-profile=candidate_status_and_bundle_count | field-counts=candidate status=1, bundle count=2 | focus-lines=default_order=default order (candidate status: stable -> dominant; bundle count: 97 -> 98) | outside-focus-lines=replay_order=replay order (bundle count: 75 -> 76)",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_continuity_contract_review_summary_and_next_action(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "compatibility_target_contract_continuity": {
+                    "status": "contract_changed",
+                    "status_reason": "bucket_contract_drift",
+                    "exact_match": False,
+                    "summary": "stale continuity summary",
+                    "next_action": "stale continuity next action",
+                    "current_contract_key": "current-contract",
+                    "previous_contract_key": "previous-contract",
+                    "current_state_map_available": True,
+                    "previous_state_map_available": True,
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "after_reset_order",
+                        "later_query_drift",
+                    ],
+                    "changed_field_counts": {"bundle_count": 99},
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_bucket_transition_summaries": ["stale transition"],
+                    "changed_bucket_transition_summary_map": {
+                        "default_order": "stale default order",
+                        "after_reset_order": "stale after-reset order",
+                        "later_query_drift": "stale later-query drift",
+                    },
+                    "exact_changed_bucket_lines": [
+                        "default_order=stale default order",
+                        "after_reset_order=stale after-reset order",
+                        "later_query_drift=stale later-query drift",
+                    ],
+                    "focus_changed_bucket_transition_lines": [
+                        "default_order=stale default order",
+                        "after_reset_order=stale after-reset order",
+                        "later_query_drift=stale later-query drift",
+                    ],
+                    "change_review_summary": "stale change review summary",
+                    "focus_change_review_summary": "stale focus review summary",
+                    "changed_bucket_details": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "previous_state_label": "alpha.md, beta.md",
+                            "current_state_label": "alpha.md, beta.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 218,
+                            "current_bundle_count": 219,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 218 -> 219"],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "previous_state_label": "beta.md, alpha.md",
+                            "current_state_label": "beta.md, alpha.md",
+                            "previous_context_bucket_label": "<none>",
+                            "current_context_bucket_label": "<none>",
+                            "previous_context_state_label": "<none>",
+                            "current_context_state_label": "<none>",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 104,
+                            "current_bundle_count": 105,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 104 -> 105"],
+                            "metadata_only": True,
+                        },
+                        {
+                            "bucket_key": "later_query_drift",
+                            "bucket_label": "later-query drift",
+                            "previous_state_label": "tail-a.md, tail-b.md",
+                            "current_state_label": "tail-a.md, tail-b.md",
+                            "previous_context_bucket_label": "query-#2",
+                            "current_context_bucket_label": "query-#2",
+                            "previous_context_state_label": "tail-a.md",
+                            "current_context_state_label": "tail-a.md",
+                            "previous_candidate_status": "dominant",
+                            "current_candidate_status": "dominant",
+                            "previous_bundle_count": 39,
+                            "current_bundle_count": 40,
+                            "changed_fields": ["bundle_count"],
+                            "changed_field_labels": "bundle count",
+                            "changed_field_transitions": ["bundle count: 39 -> 40"],
+                            "metadata_only": True,
+                        },
+                    ],
+                }
+            }
+        )
+
+        continuity = summary["compatibility_target_contract_continuity"]
+        self.assertEqual(continuity["status"], "contract_changed")
+        self.assertEqual(continuity["status_reason"], "bucket_contract_drift")
+        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertNotEqual(continuity["summary"], "stale continuity summary")
+        self.assertIn(
+            "default order already matches the accepted carry policy",
+            continuity["summary"],
+        )
+        self.assertIn(
+            "after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary",
+            continuity["summary"],
+        )
+        self.assertIn(
+            "later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
+            continuity["summary"],
+        )
+        self.assertNotEqual(continuity["next_action"], "stale continuity next action")
+        self.assertIn(
+            "carry forward the accepted default order bundle-count drift",
+            continuity["next_action"],
+        )
+        self.assertIn(
+            "judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target",
+            continuity["next_action"],
+        )
+        self.assertIn(
+            "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target",
+            continuity["next_action"],
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_posture_transition(self) -> None:
