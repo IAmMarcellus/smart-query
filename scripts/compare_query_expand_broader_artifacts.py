@@ -15091,6 +15091,16 @@ def resolve_newest_emitted_split_bundle_transition_summary(
     current_relation_summary = str(
         transition.get("current_relation_summary") or ""
     ).strip()
+    previous_reopened_local_bucket_labels = [
+        str(label)
+        for label in (transition.get("previous_reopened_local_bucket_labels") or [])
+        if str(label).strip()
+    ]
+    current_reopened_local_bucket_labels = [
+        str(label)
+        for label in (transition.get("current_reopened_local_bucket_labels") or [])
+        if str(label).strip()
+    ]
     (
         active_anchor_transition_status,
         active_anchor_transition_summary,
@@ -15104,6 +15114,64 @@ def resolve_newest_emitted_split_bundle_transition_summary(
         return (
             "no prior family report recorded the newest emitted split bundle, so treat "
             f"{current_relation_summary or current_bundle_label} as the new exact sibling anchor"
+        )
+
+    reopened_local_transition_summary = ""
+    if (
+        previous_status == current_status
+        and previous_reopened_local_bucket_labels != current_reopened_local_bucket_labels
+    ):
+        previous_reopened_local_bucket_key_set = set(
+            transition.get("previous_reopened_local_bucket_keys") or []
+        )
+        current_reopened_local_bucket_key_set = set(
+            transition.get("current_reopened_local_bucket_keys") or []
+        )
+        shared_reopened_local_bucket_labels = [
+            label
+            for key, label in zip(
+                transition.get("previous_reopened_local_bucket_keys") or [],
+                previous_reopened_local_bucket_labels,
+                strict=False,
+            )
+            if key in current_reopened_local_bucket_key_set
+        ]
+        previous_only_reopened_local_bucket_labels = [
+            label
+            for key, label in zip(
+                transition.get("previous_reopened_local_bucket_keys") or [],
+                previous_reopened_local_bucket_labels,
+                strict=False,
+            )
+            if key not in current_reopened_local_bucket_key_set
+        ]
+        current_only_reopened_local_bucket_labels = [
+            label
+            for key, label in zip(
+                transition.get("current_reopened_local_bucket_keys") or [],
+                current_reopened_local_bucket_labels,
+                strict=False,
+            )
+            if key not in previous_reopened_local_bucket_key_set
+        ]
+        reopened_local_transition_parts: list[str] = []
+        if shared_reopened_local_bucket_labels:
+            reopened_local_transition_parts.append(
+                "local reopened seams still shared: "
+                + render_surface_list(shared_reopened_local_bucket_labels)
+            )
+        if previous_only_reopened_local_bucket_labels:
+            reopened_local_transition_parts.append(
+                "local reopened seams no longer present: "
+                + render_surface_list(previous_only_reopened_local_bucket_labels)
+            )
+        if current_only_reopened_local_bucket_labels:
+            reopened_local_transition_parts.append(
+                "newly reopened local seams: "
+                + render_surface_list(current_only_reopened_local_bucket_labels)
+            )
+        reopened_local_transition_summary = "; ".join(
+            reopened_local_transition_parts
         )
 
     if previous_bundle_label == current_bundle_label and previous_status == current_status:
@@ -15122,6 +15190,8 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} while keeping the same relation to the active latest local red anchor "
             f"({current_status or '<none>'}); {current_relation_summary or current_bundle_label}"
         )
+        if reopened_local_transition_summary:
+            summary = f"{summary}; {reopened_local_transition_summary}"
     else:
         summary = (
             f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} and changed relation to the active latest local red anchor "

@@ -29433,7 +29433,40 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         )
         self.assertEqual(
             transition["summary"],
-            "newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order; active latest local red anchor moved 1778105607043420172-2326522 -> 1778106192049360351-2341978",
+            "newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order; local reopened seams still shared: default order; local reopened seams no longer present: replay order; newly reopened local seams: after-reset order; active latest local red anchor moved 1778105607043420172-2326522 -> 1778106192049360351-2341978",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_transition_same_relation_local_reopened_seam_shift(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_same_relation",
+                    "previous_bundle_label": "split-red-prior",
+                    "current_bundle_label": "split-red-current",
+                    "previous_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "previous_relation_summary": "newest emitted bundle split-red-prior is itself the active latest local red anchor on replay order and after-reset order",
+                    "current_relation_summary": "newest emitted bundle split-red-current is itself the active latest local red anchor on default order and replay order",
+                    "previous_reopened_local_bucket_keys": ["replay_order", "after_reset_order"],
+                    "previous_reopened_local_bucket_labels": [
+                        "replay order",
+                        "after-reset order",
+                    ],
+                    "current_reopened_local_bucket_keys": ["default_order", "replay_order"],
+                    "current_reopened_local_bucket_labels": [
+                        "default order",
+                        "replay order",
+                    ],
+                    "previous_active_latest_local_red_anchor_bundle_label": "split-red-prior",
+                    "current_active_latest_local_red_anchor_bundle_label": "split-red-current",
+                }
+            }
+        )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["summary"],
+            "newest emitted split bundle advanced split-red-prior -> split-red-current while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle split-red-current is itself the active latest local red anchor on default order and replay order; local reopened seams still shared: replay order; local reopened seams no longer present: after-reset order; newly reopened local seams: default order; active latest local red anchor moved split-red-prior -> split-red-current",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_split_bundle_fields(self) -> None:
