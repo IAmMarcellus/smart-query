@@ -15101,6 +15101,16 @@ def resolve_newest_emitted_split_bundle_transition_summary(
         for label in (transition.get("current_reopened_local_bucket_labels") or [])
         if str(label).strip()
     ]
+    previous_local_qmd_internal_bucket_labels = [
+        str(label)
+        for label in (transition.get("previous_local_qmd_internal_bucket_labels") or [])
+        if str(label).strip()
+    ]
+    current_local_qmd_internal_bucket_labels = [
+        str(label)
+        for label in (transition.get("current_local_qmd_internal_bucket_labels") or [])
+        if str(label).strip()
+    ]
     (
         active_anchor_transition_status,
         active_anchor_transition_summary,
@@ -15174,6 +15184,65 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             reopened_local_transition_parts
         )
 
+    local_qmd_internal_transition_summary = ""
+    if (
+        previous_status == current_status
+        and previous_local_qmd_internal_bucket_labels
+        != current_local_qmd_internal_bucket_labels
+    ):
+        previous_local_qmd_internal_bucket_key_set = set(
+            transition.get("previous_local_qmd_internal_bucket_keys") or []
+        )
+        current_local_qmd_internal_bucket_key_set = set(
+            transition.get("current_local_qmd_internal_bucket_keys") or []
+        )
+        shared_local_qmd_internal_bucket_labels = [
+            label
+            for key, label in zip(
+                transition.get("previous_local_qmd_internal_bucket_keys") or [],
+                previous_local_qmd_internal_bucket_labels,
+                strict=False,
+            )
+            if key in current_local_qmd_internal_bucket_key_set
+        ]
+        previous_only_local_qmd_internal_bucket_labels = [
+            label
+            for key, label in zip(
+                transition.get("previous_local_qmd_internal_bucket_keys") or [],
+                previous_local_qmd_internal_bucket_labels,
+                strict=False,
+            )
+            if key not in current_local_qmd_internal_bucket_key_set
+        ]
+        current_only_local_qmd_internal_bucket_labels = [
+            label
+            for key, label in zip(
+                transition.get("current_local_qmd_internal_bucket_keys") or [],
+                current_local_qmd_internal_bucket_labels,
+                strict=False,
+            )
+            if key not in previous_local_qmd_internal_bucket_key_set
+        ]
+        local_qmd_internal_transition_parts: list[str] = []
+        if shared_local_qmd_internal_bucket_labels:
+            local_qmd_internal_transition_parts.append(
+                "local qmd-internal seams still shared: "
+                + render_surface_list(shared_local_qmd_internal_bucket_labels)
+            )
+        if previous_only_local_qmd_internal_bucket_labels:
+            local_qmd_internal_transition_parts.append(
+                "local qmd-internal seams no longer present: "
+                + render_surface_list(previous_only_local_qmd_internal_bucket_labels)
+            )
+        if current_only_local_qmd_internal_bucket_labels:
+            local_qmd_internal_transition_parts.append(
+                "newly qmd-internal local seams: "
+                + render_surface_list(current_only_local_qmd_internal_bucket_labels)
+            )
+        local_qmd_internal_transition_summary = "; ".join(
+            local_qmd_internal_transition_parts
+        )
+
     if previous_bundle_label == current_bundle_label and previous_status == current_status:
         summary = (
             f"newest emitted split bundle stayed on {current_bundle_label}; "
@@ -15192,6 +15261,8 @@ def resolve_newest_emitted_split_bundle_transition_summary(
         )
         if reopened_local_transition_summary:
             summary = f"{summary}; {reopened_local_transition_summary}"
+        if local_qmd_internal_transition_summary:
+            summary = f"{summary}; {local_qmd_internal_transition_summary}"
     else:
         summary = (
             f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} and changed relation to the active latest local red anchor "
