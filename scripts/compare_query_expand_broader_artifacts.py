@@ -14707,6 +14707,101 @@ def resolve_newest_emitted_split_bundle_render_fields(
     return resolved
 
 
+def count_known_compatibility_target_bucket_labels_in_summary(summary: str | None) -> int:
+    normalized_summary = str(summary or "").strip().lower()
+    if not normalized_summary:
+        return 0
+    return sum(
+        1
+        for bucket_label in COMPATIBILITY_TARGET_BUCKET_LABELS.values()
+        if str(bucket_label).strip().lower() in normalized_summary
+    )
+
+
+def newest_emitted_split_bundle_relation_summary_matches_payload(
+    summary: str | None,
+    *,
+    bundle_label: str | None,
+    relation_status: str | None,
+    active_red_anchor_bundle_label: str | None,
+) -> bool:
+    normalized_summary = str(summary or "").strip()
+    normalized_bundle_label = str(bundle_label or "").strip()
+    normalized_relation_status = str(relation_status or "").strip()
+    normalized_active_red_anchor_bundle_label = str(
+        active_red_anchor_bundle_label or ""
+    ).strip()
+
+    if not normalized_summary:
+        return False
+    if normalized_bundle_label and normalized_bundle_label not in normalized_summary:
+        return False
+    if (
+        normalized_relation_status
+        in {
+            "locally_green_newest_bundle_keeps_older_red_anchor_active",
+            "locally_red_newest_bundle_differs_from_active_red_anchor",
+        }
+        and normalized_active_red_anchor_bundle_label
+        and normalized_active_red_anchor_bundle_label != normalized_bundle_label
+        and normalized_active_red_anchor_bundle_label not in normalized_summary
+    ):
+        return False
+    return True
+
+
+def resolve_preferred_newest_emitted_split_bundle_relation_summary(
+    *,
+    stored_summary: str | None,
+    recomputed_summary: str | None,
+    relation_status: str | None,
+    bundle_label: str | None,
+    active_red_anchor_bundle_label: str | None,
+    reopened_local_bucket_keys: list[str] | None,
+    reopened_local_bucket_labels: list[str] | None,
+    active_red_anchor_reopened_local_bucket_keys: list[str] | None,
+    active_red_anchor_reopened_local_bucket_labels: list[str] | None,
+) -> str:
+    normalized_stored_summary = str(stored_summary or "").strip()
+    normalized_recomputed_summary = str(recomputed_summary or "").strip()
+
+    if not normalized_recomputed_summary:
+        return normalized_stored_summary
+    if not normalized_stored_summary:
+        return normalized_recomputed_summary
+
+    if any(
+        [
+            list(reopened_local_bucket_keys or []),
+            list(reopened_local_bucket_labels or []),
+            list(active_red_anchor_reopened_local_bucket_keys or []),
+            list(active_red_anchor_reopened_local_bucket_labels or []),
+        ]
+    ):
+        return normalized_recomputed_summary
+
+    if not newest_emitted_split_bundle_relation_summary_matches_payload(
+        normalized_stored_summary,
+        bundle_label=bundle_label,
+        relation_status=relation_status,
+        active_red_anchor_bundle_label=active_red_anchor_bundle_label,
+    ):
+        return normalized_recomputed_summary
+
+    stored_bucket_label_count = count_known_compatibility_target_bucket_labels_in_summary(
+        normalized_stored_summary
+    )
+    recomputed_bucket_label_count = (
+        count_known_compatibility_target_bucket_labels_in_summary(
+            normalized_recomputed_summary
+        )
+    )
+    if stored_bucket_label_count > recomputed_bucket_label_count:
+        return normalized_stored_summary
+
+    return normalized_recomputed_summary
+
+
 def resolve_newest_emitted_split_bundle_active_anchor_transition(
     transition: dict[str, Any] | None,
 ) -> tuple[str, str]:
@@ -14761,6 +14856,48 @@ def resolve_newest_emitted_split_bundle_active_anchor_transition(
         "no_active_red_anchor_in_either_report",
         "neither family report exposed an active latest local red anchor",
     )
+
+
+def resolve_newest_emitted_split_bundle_transition_relation_fields(
+    transition: dict[str, Any] | None,
+    *,
+    prefix: str,
+) -> dict[str, Any]:
+    if not isinstance(transition, dict):
+        return {}
+
+    relation_payload = {
+        "bundle_label": str(transition.get(f"{prefix}_bundle_label") or "").strip(),
+        "status": str(transition.get(f"{prefix}_relation_status") or "").strip(),
+        "local_status": str(transition.get(f"{prefix}_local_status") or "").strip(),
+        "active_latest_local_red_anchor_bundle_label": str(
+            transition.get(f"{prefix}_active_latest_local_red_anchor_bundle_label") or ""
+        ).strip(),
+        "relation_to_active_latest_local_red_anchor_summary": str(
+            transition.get(f"{prefix}_relation_summary") or ""
+        ).strip(),
+        "summary": str(transition.get(f"{prefix}_relation_summary") or "").strip(),
+        "reopened_local_bucket_keys": list(
+            transition.get(f"{prefix}_reopened_local_bucket_keys") or []
+        ),
+        "reopened_local_bucket_labels": list(
+            transition.get(f"{prefix}_reopened_local_bucket_labels") or []
+        ),
+        "active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+            transition.get(
+                f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            )
+            or []
+        ),
+        "active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+            transition.get(
+                f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            )
+            or []
+        ),
+    }
+
+    return resolve_newest_emitted_split_bundle_render_fields(relation_payload)
 
 
 def resolve_newest_emitted_split_bundle_transition_summary(
@@ -14827,6 +14964,66 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
         return {}
 
     resolved = dict(transition)
+
+    for prefix in ("previous", "current"):
+        relation_fields = resolve_newest_emitted_split_bundle_transition_relation_fields(
+            resolved,
+            prefix=prefix,
+        )
+        if relation_fields:
+            relation_status = str(relation_fields.get("status") or "").strip()
+            recomputed_relation_summary = str(
+                relation_fields.get("relation_to_active_latest_local_red_anchor_summary")
+                or relation_fields.get("summary")
+                or ""
+            ).strip()
+            relation_summary = resolve_preferred_newest_emitted_split_bundle_relation_summary(
+                stored_summary=resolved.get(f"{prefix}_relation_summary"),
+                recomputed_summary=recomputed_relation_summary,
+                relation_status=relation_status,
+                bundle_label=resolved.get(f"{prefix}_bundle_label"),
+                active_red_anchor_bundle_label=resolved.get(
+                    f"{prefix}_active_latest_local_red_anchor_bundle_label"
+                ),
+                reopened_local_bucket_keys=relation_fields.get(
+                    "reopened_local_bucket_keys"
+                ),
+                reopened_local_bucket_labels=relation_fields.get(
+                    "reopened_local_bucket_labels"
+                ),
+                active_red_anchor_reopened_local_bucket_keys=relation_fields.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ),
+                active_red_anchor_reopened_local_bucket_labels=relation_fields.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ),
+            )
+            local_status = str(relation_fields.get("local_status") or "").strip()
+            if relation_status:
+                resolved[f"{prefix}_relation_status"] = relation_status
+            if relation_summary:
+                resolved[f"{prefix}_relation_summary"] = relation_summary
+            if local_status:
+                resolved[f"{prefix}_local_status"] = local_status
+
+            for relation_field, transition_field in (
+                ("reopened_local_bucket_keys", f"{prefix}_reopened_local_bucket_keys"),
+                (
+                    "reopened_local_bucket_labels",
+                    f"{prefix}_reopened_local_bucket_labels",
+                ),
+                (
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys",
+                    f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_keys",
+                ),
+                (
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels",
+                    f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_labels",
+                ),
+            ):
+                if relation_fields.get(relation_field):
+                    resolved[transition_field] = list(relation_fields.get(relation_field) or [])
+
     (
         active_anchor_transition_status,
         active_anchor_transition_summary,
@@ -14879,11 +15076,13 @@ def summarize_newest_emitted_split_bundle_transition(
         or current.get("summary")
         or ""
     ).strip()
+    current_local_status = str(current.get("local_status") or "").strip()
     previous_relation_summary = str(
         previous.get("relation_to_active_latest_local_red_anchor_summary")
         or previous.get("summary")
         or ""
     ).strip()
+    previous_local_status = str(previous.get("local_status") or "").strip()
 
     if current_active_anchor_bundle_label and previous_active_anchor_bundle_label:
         if current_active_anchor_bundle_label == previous_active_anchor_bundle_label:
@@ -14927,6 +15126,44 @@ def summarize_newest_emitted_split_bundle_transition(
             "active_latest_local_red_anchor_transition_summary": active_anchor_transition_summary,
             "previous_relation_summary": previous_relation_summary,
             "current_relation_summary": current_relation_summary,
+            "previous_local_status": previous_local_status,
+            "current_local_status": current_local_status,
+            "previous_reopened_local_bucket_keys": list(
+                previous.get("reopened_local_bucket_keys") or []
+            ),
+            "previous_reopened_local_bucket_labels": list(
+                previous.get("reopened_local_bucket_labels") or []
+            ),
+            "current_reopened_local_bucket_keys": list(
+                current.get("reopened_local_bucket_keys") or []
+            ),
+            "current_reopened_local_bucket_labels": list(
+                current.get("reopened_local_bucket_labels") or []
+            ),
+            "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+                previous.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys"
+                )
+                or []
+            ),
+            "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+                previous.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels"
+                )
+                or []
+            ),
+            "current_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+                current.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys"
+                )
+                or []
+            ),
+            "current_active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+                current.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels"
+                )
+                or []
+            ),
         }
         transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
             transition
@@ -14946,6 +15183,44 @@ def summarize_newest_emitted_split_bundle_transition(
             "active_latest_local_red_anchor_transition_summary": active_anchor_transition_summary,
             "previous_relation_summary": previous_relation_summary,
             "current_relation_summary": current_relation_summary,
+            "previous_local_status": previous_local_status,
+            "current_local_status": current_local_status,
+            "previous_reopened_local_bucket_keys": list(
+                previous.get("reopened_local_bucket_keys") or []
+            ),
+            "previous_reopened_local_bucket_labels": list(
+                previous.get("reopened_local_bucket_labels") or []
+            ),
+            "current_reopened_local_bucket_keys": list(
+                current.get("reopened_local_bucket_keys") or []
+            ),
+            "current_reopened_local_bucket_labels": list(
+                current.get("reopened_local_bucket_labels") or []
+            ),
+            "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+                previous.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys"
+                )
+                or []
+            ),
+            "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+                previous.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels"
+                )
+                or []
+            ),
+            "current_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+                current.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys"
+                )
+                or []
+            ),
+            "current_active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+                current.get(
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels"
+                )
+                or []
+            ),
         }
         transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
             transition
@@ -14973,6 +15248,40 @@ def summarize_newest_emitted_split_bundle_transition(
         "active_latest_local_red_anchor_transition_summary": active_anchor_transition_summary,
         "previous_relation_summary": previous_relation_summary,
         "current_relation_summary": current_relation_summary,
+        "previous_local_status": previous_local_status,
+        "current_local_status": current_local_status,
+        "previous_reopened_local_bucket_keys": list(
+            previous.get("reopened_local_bucket_keys") or []
+        ),
+        "previous_reopened_local_bucket_labels": list(
+            previous.get("reopened_local_bucket_labels") or []
+        ),
+        "current_reopened_local_bucket_keys": list(
+            current.get("reopened_local_bucket_keys") or []
+        ),
+        "current_reopened_local_bucket_labels": list(
+            current.get("reopened_local_bucket_labels") or []
+        ),
+        "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+            previous.get("active_latest_local_red_anchor_reopened_local_bucket_keys")
+            or []
+        ),
+        "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+            previous.get(
+                "active_latest_local_red_anchor_reopened_local_bucket_labels"
+            )
+            or []
+        ),
+        "current_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
+            current.get("active_latest_local_red_anchor_reopened_local_bucket_keys")
+            or []
+        ),
+        "current_active_latest_local_red_anchor_reopened_local_bucket_labels": list(
+            current.get(
+                "active_latest_local_red_anchor_reopened_local_bucket_labels"
+            )
+            or []
+        ),
     }
     transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
         transition
@@ -26444,7 +26753,9 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 f"- authority note: {newest_emitted_authority_note}"
             )
     newest_emitted_split_bundle_transition = (
-        summary.get("newest_emitted_split_bundle_transition") or {}
+        resolve_newest_emitted_split_bundle_transition_render_fields(
+            summary.get("newest_emitted_split_bundle_transition") or {}
+        )
     )
     if newest_emitted_split_bundle_transition:
         lines.append("newest emitted split-bundle transition:")

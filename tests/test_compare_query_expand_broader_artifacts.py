@@ -9489,6 +9489,43 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_newest_emitted_transition_relation_summaries_from_label_only_payload(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_relation_changed",
+                    "summary": "stale newest-emitted transition summary without recomputed relation prose",
+                    "previous_bundle_label": "1778105607043420172-2326522",
+                    "current_bundle_label": "1778106192049360351-2341978",
+                    "previous_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "current_relation_status": "locally_red_newest_bundle_differs_from_active_red_anchor",
+                    "previous_local_status": "local_green",
+                    "current_local_status": "local_red",
+                    "previous_active_latest_local_red_anchor_bundle_label": "1778105607043420100-2326500",
+                    "current_active_latest_local_red_anchor_bundle_label": "1778106192049360300-2341900",
+                    "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "replay order",
+                        "default order",
+                    ],
+                    "current_active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "after-reset order",
+                    ],
+                    "current_reopened_local_bucket_labels": ["replay order"],
+                    "previous_relation_summary": "stale previous relation summary",
+                    "current_relation_summary": "stale current relation summary",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- summary: newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 and changed relation to the active latest local red anchor (locally_green_newest_bundle_keeps_older_red_anchor_active -> locally_red_newest_bundle_differs_from_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is locally red on replay order, but the active latest local red anchor is still reported as 1778106192049360300-2341900 reopening after-reset order; active latest local red anchor moved 1778105607043420100-2326500 -> 1778106192049360300-2341900",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale newest-emitted transition summary without recomputed relation prose",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_newest_emitted_bundle_separately_from_active_red_anchor(self) -> None:
         reports = [
             self._report(
@@ -29161,6 +29198,88 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             transition["summary"],
             "newest emitted split bundle advanced split-red-prior -> split-red-current and changed relation to the active latest local red anchor (runtime_only_only -> carried_drift_only); the newest bundle is now the active latest local red anchor; active latest local red anchor moved split-red-prior -> split-red-current",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_transition_relation_fields_from_label_only_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_relation_changed",
+                    "summary": "stale newest-emitted transition summary",
+                    "previous_bundle_label": "1778105607043420172-2326522",
+                    "current_bundle_label": "1778106192049360351-2341978",
+                    "previous_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "current_relation_status": "locally_red_newest_bundle_differs_from_active_red_anchor",
+                    "previous_local_status": "local_green",
+                    "current_local_status": "local_red",
+                    "previous_active_latest_local_red_anchor_bundle_label": "1778105607043420100-2326500",
+                    "current_active_latest_local_red_anchor_bundle_label": "1778106192049360300-2341900",
+                    "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "replay order",
+                        "default order",
+                    ],
+                    "current_active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "after-reset order",
+                    ],
+                    "current_reopened_local_bucket_labels": ["replay order"],
+                    "previous_relation_summary": "stale previous relation summary",
+                    "current_relation_summary": "stale current relation summary",
+                }
+            }
+        )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["previous_active_latest_local_red_anchor_reopened_local_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            transition["current_active_latest_local_red_anchor_reopened_local_bucket_keys"],
+            ["after_reset_order"],
+        )
+        self.assertEqual(
+            transition["current_reopened_local_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            transition["previous_relation_summary"],
+            "newest emitted bundle 1778105607043420172-2326522 is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling 1778105607043420100-2326500 reopening default order and replay order",
+        )
+        self.assertEqual(
+            transition["current_relation_summary"],
+            "newest emitted bundle 1778106192049360351-2341978 is locally red on replay order, but the active latest local red anchor is still reported as 1778106192049360300-2341900 reopening after-reset order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 and changed relation to the active latest local red anchor (locally_green_newest_bundle_keeps_older_red_anchor_active -> locally_red_newest_bundle_differs_from_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is locally red on replay order, but the active latest local red anchor is still reported as 1778106192049360300-2341900 reopening after-reset order; active latest local red anchor moved 1778105607043420100-2326500 -> 1778106192049360300-2341900",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_preserves_specific_newest_emitted_transition_relation_summary_without_bucket_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_same_relation",
+                    "summary": "stale newest-emitted transition summary without the active anchor move",
+                    "previous_bundle_label": "1778105607043420172-2326522",
+                    "current_bundle_label": "1778106192049360351-2341978",
+                    "previous_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "previous_active_latest_local_red_anchor_bundle_label": "1778105607043420172-2326522",
+                    "current_active_latest_local_red_anchor_bundle_label": "1778106192049360351-2341978",
+                    "previous_relation_summary": "newest emitted bundle 1778105607043420172-2326522 is itself the active latest local red anchor on default order and replay order",
+                    "current_relation_summary": "newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order",
+                }
+            }
+        )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["current_relation_summary"],
+            "newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is itself the active latest local red anchor on default order and after-reset order; active latest local red anchor moved 1778105607043420172-2326522 -> 1778106192049360351-2341978",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_split_bundle_fields(self) -> None:
