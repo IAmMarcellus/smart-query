@@ -14962,6 +14962,68 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "judge whether latest-local runtime-only reopen on after-reset order persists while accepted carried drift stays fixed on default order, replay order, and query-#2 and later-query drift still needs explicit contract review",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_keeps_persistence_and_explicit_review_context_for_current_authoritative_contract_drift(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "1778264193493481144-2380739",
+                "reopened_local_bucket_keys": ["default_order"],
+            },
+            {
+                "changed_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_bucket_keys": ["default_order"],
+                "runtime_only_blocking_ready_bucket_keys": ["default_order"],
+                "runtime_only_blocking_ready_bucket_review_lines": [
+                    "default_order=default order -> epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                ],
+                "runtime_only_blocking_ready_bucket_next_actions": [
+                    "default_order=default order: carry default order forward on its dominant representative state epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md",
+                ],
+                "runtime_only_blocking_bucket_coverage_lines": [
+                    "default_order=default order -> epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                ],
+                "exact_changed_bucket_lines": [
+                    "default_order=default order (bundle count: 237 -> 238)",
+                    "replay_order=replay order (bundle count: 160 -> 162)",
+                    "after_reset_order=after-reset order (bundle count: 220 -> 222)",
+                    "query_two=query-#2 (bundle count: 174 -> 175)",
+                    "later_query_drift=later-query drift (bundle count: 37 -> 38)",
+                ],
+                "bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 237 -> 238)",
+                    "replay_order=replay order (bundle count: 160 -> 162)",
+                    "after_reset_order=after-reset order (bundle count: 220 -> 222)",
+                    "query_two=query-#2 (bundle count: 174 -> 175)",
+                    "later_query_drift=later-query drift (bundle count: 37 -> 38)",
+                ],
+                "focus_bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 237 -> 238)",
+                    "replay_order=replay order (bundle count: 160 -> 162)",
+                    "after_reset_order=after-reset order (bundle count: 220 -> 222)",
+                    "query_two=query-#2 (bundle count: 174 -> 175)",
+                    "later_query_drift=later-query drift (bundle count: 37 -> 38)",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            relation["runtime_only_persistence_review_status"],
+            "ready_for_persistence_review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_summary"],
+            "every runtime-only seam on the latest local anchor already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly and later-query drift still needs explicit contract review",
+        )
+        self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "judge whether latest-local runtime-only reopen on default order persists while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly and later-query drift still needs explicit contract review",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
         transition = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_transition(
             {

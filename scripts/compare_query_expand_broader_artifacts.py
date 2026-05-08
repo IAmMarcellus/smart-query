@@ -6720,6 +6720,9 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
     if explicit_bundle_count_contract_decision.get("accepted_by_policy") and accepted_labels:
         return f"while accepted carried drift stays fixed on {accepted_labels}"
     if explicit_bundle_count_contract_decision.get("has_embedded_accepted_bucket_group"):
+        carried_drift_clauses = [
+            f"accepted carried drift stays fixed on {accepted_labels}"
+        ]
         if explicit_bundle_count_contract_decision.get("has_pending_persistence_refresh"):
             pending_labels = render_surface_list(
                 explicit_bundle_count_contract_decision.get(
@@ -6727,9 +6730,8 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
                 )
                 or []
             )
-            return (
-                f"while accepted carried drift stays fixed on {accepted_labels} "
-                f"and {pending_labels} bundle-count-only drift persists cleanly"
+            carried_drift_clauses.append(
+                f"{pending_labels} bundle-count-only drift persists cleanly"
             )
         if explicit_bundle_count_contract_decision.get("has_pending_explicit_review"):
             pending_labels = render_surface_list(
@@ -6743,11 +6745,10 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
                     "pending_explicit_review_bucket_keys"
                 )
             )
-            return (
-                f"while accepted carried drift stays fixed on {accepted_labels} "
-                f"and {pending_labels} still {pending_review_verb} explicit contract review"
+            carried_drift_clauses.append(
+                f"{pending_labels} still {pending_review_verb} explicit contract review"
             )
-        return f"while accepted carried drift stays fixed on {accepted_labels}"
+        return "while " + " and ".join(carried_drift_clauses)
     if changed_bucket_labels:
         return (
             "while carried drift stays fixed on "
