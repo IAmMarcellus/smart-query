@@ -9290,6 +9290,7 @@ def finalize_split_bundle_branch_selector_summary_fields(
             resolve_newest_emitted_split_bundle_transition_render_fields(
                 summary.get("newest_emitted_split_bundle_transition"),
                 summary_context=summary,
+                allow_relation_summary_bucket_inference=True,
             )
         )
 
@@ -14582,6 +14583,12 @@ def resolve_newest_emitted_split_bundle_render_fields(
             local_status = "local_red"
     local_green = local_status == "local_green"
 
+    relation_summary = str(
+        resolved.get("relation_to_active_latest_local_red_anchor_summary")
+        or resolved.get("summary")
+        or ""
+    ).strip()
+
     reopened_local_bucket_keys = normalize_compatibility_target_bucket_key_label_fields(
         resolved,
         key_field="reopened_local_bucket_keys",
@@ -14626,11 +14633,6 @@ def resolve_newest_emitted_split_bundle_render_fields(
         )
 
     relation_status = stored_status
-    relation_summary = str(
-        resolved.get("relation_to_active_latest_local_red_anchor_summary")
-        or resolved.get("summary")
-        or ""
-    ).strip()
     authority_note = str(resolved.get("authority_note") or "").strip()
 
     if local_status:
@@ -14717,6 +14719,76 @@ def count_known_compatibility_target_bucket_labels_in_summary(summary: str | Non
         for bucket_label in COMPATIBILITY_TARGET_BUCKET_LABELS.values()
         if str(bucket_label).strip().lower() in normalized_summary
     )
+
+
+def infer_compatibility_target_bucket_keys_from_summary_text(
+    summary_text: str | None,
+) -> list[str]:
+    normalized_summary_text = str(summary_text or "").strip().lower()
+    if not normalized_summary_text:
+        return []
+
+    return order_compatibility_target_bucket_keys(
+        bucket_key
+        for bucket_key, bucket_label in COMPATIBILITY_TARGET_BUCKET_LABELS.items()
+        if str(bucket_label).strip().lower() in normalized_summary_text
+    )
+
+
+def infer_newest_emitted_relation_bucket_fields_from_summary(
+    relation_summary: str | None,
+) -> dict[str, Any]:
+    normalized_relation_summary = str(relation_summary or "").strip()
+    if not normalized_relation_summary:
+        return {}
+
+    inferred_fields: dict[str, Any] = {}
+
+    current_reopened_fragment = ""
+    if " is itself the active latest local red anchor on " in normalized_relation_summary:
+        current_reopened_fragment = normalized_relation_summary.split(
+            " is itself the active latest local red anchor on ", 1
+        )[1]
+    elif " is locally red on " in normalized_relation_summary:
+        current_reopened_fragment = normalized_relation_summary.split(
+            " is locally red on ", 1
+        )[1].split(
+            ", but the active latest local red anchor is still reported as ", 1
+        )[0]
+
+    active_anchor_reopened_fragment = ""
+    if " reopening " in normalized_relation_summary:
+        active_anchor_reopened_fragment = normalized_relation_summary.split(
+            " reopening ", 1
+        )[1]
+
+    current_reopened_bucket_keys = infer_compatibility_target_bucket_keys_from_summary_text(
+        current_reopened_fragment
+    )
+    if current_reopened_bucket_keys:
+        inferred_fields["reopened_local_bucket_keys"] = current_reopened_bucket_keys
+        inferred_fields["reopened_local_bucket_labels"] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in current_reopened_bucket_keys
+        ]
+
+    active_anchor_reopened_bucket_keys = (
+        infer_compatibility_target_bucket_keys_from_summary_text(
+            active_anchor_reopened_fragment
+        )
+    )
+    if active_anchor_reopened_bucket_keys:
+        inferred_fields[
+            "active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ] = active_anchor_reopened_bucket_keys
+        inferred_fields[
+            "active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ] = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in active_anchor_reopened_bucket_keys
+        ]
+
+    return inferred_fields
 
 
 def newest_emitted_split_bundle_relation_summary_matches_payload(
@@ -15029,6 +15101,7 @@ def resolve_newest_emitted_split_bundle_transition_relation_fields(
     *,
     prefix: str,
     summary_context: dict[str, Any] | None = None,
+    allow_relation_summary_bucket_inference: bool = False,
 ) -> dict[str, Any]:
     if not isinstance(transition, dict):
         return {}
@@ -15074,6 +15147,29 @@ def resolve_newest_emitted_split_bundle_transition_relation_fields(
         relation_payload,
         summary_context=summary_context,
     )
+
+    if allow_relation_summary_bucket_inference and not any(
+        relation_payload.get(field_name)
+        for field_name in (
+            "reopened_local_bucket_keys",
+            "reopened_local_bucket_labels",
+            "local_qmd_internal_bucket_keys",
+            "local_qmd_internal_bucket_labels",
+        )
+    ):
+        inferred_relation_bucket_fields = (
+            infer_newest_emitted_relation_bucket_fields_from_summary(
+                relation_payload.get("relation_to_active_latest_local_red_anchor_summary")
+                or relation_payload.get("summary")
+            )
+        )
+        for field_name, field_value in inferred_relation_bucket_fields.items():
+            if relation_payload.get(field_name):
+                continue
+            if isinstance(field_value, list):
+                relation_payload[field_name] = list(field_value)
+            elif field_value:
+                relation_payload[field_name] = field_value
 
     return resolve_newest_emitted_split_bundle_render_fields(relation_payload)
 
@@ -15297,6 +15393,7 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
     transition: dict[str, Any] | None,
     *,
     summary_context: dict[str, Any] | None = None,
+    allow_relation_summary_bucket_inference: bool = False,
 ) -> dict[str, Any]:
     if not isinstance(transition, dict):
         return {}
@@ -15308,6 +15405,9 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
             resolved,
             prefix=prefix,
             summary_context=summary_context,
+            allow_relation_summary_bucket_inference=(
+                allow_relation_summary_bucket_inference
+            ),
         )
         if relation_fields:
             relation_status = str(relation_fields.get("status") or "").strip()
@@ -27244,7 +27344,8 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             )
     newest_emitted_split_bundle_transition = (
         resolve_newest_emitted_split_bundle_transition_render_fields(
-            summary.get("newest_emitted_split_bundle_transition") or {}
+            summary.get("newest_emitted_split_bundle_transition") or {},
+            summary_context=summary,
         )
     )
     if newest_emitted_split_bundle_transition:

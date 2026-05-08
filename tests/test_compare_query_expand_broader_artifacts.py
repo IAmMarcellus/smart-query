@@ -9597,6 +9597,54 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_backfills_newest_emitted_transition_fields_from_summary_context(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "current-bundle",
+                    "local_status": "local_red",
+                    "reopened_local_bucket_keys": ["after_reset_order"],
+                    "reopened_local_bucket_labels": ["after-reset order"],
+                    "local_qmd_internal_bucket_keys": [
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                    "local_qmd_internal_bucket_labels": [
+                        "replay order",
+                        "after-reset order",
+                    ],
+                    "active_latest_local_red_anchor_bundle_label": "current-bundle",
+                },
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_relation_changed",
+                    "summary": "stale newest-emitted transition summary without summary-context backfill",
+                    "previous_bundle_label": "prior-bundle",
+                    "current_bundle_label": "current-bundle",
+                    "previous_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "previous_local_status": "local_green",
+                    "current_local_status": "local_red",
+                    "previous_active_latest_local_red_anchor_bundle_label": "older-red-anchor",
+                    "current_active_latest_local_red_anchor_bundle_label": "current-bundle",
+                    "previous_relation_summary": "stored previous relation summary",
+                    "current_relation_summary": "stored current relation summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- current newest-emitted same-row qmd-only seams: replay order and after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "newest emitted bundle current-bundle is itself the active latest local red anchor on after-reset order",
+            rendered,
+        )
+        self.assertNotIn(
+            "stale newest-emitted transition summary without summary-context backfill",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_newest_emitted_bundle_separately_from_active_red_anchor(self) -> None:
         reports = [
             self._report(
