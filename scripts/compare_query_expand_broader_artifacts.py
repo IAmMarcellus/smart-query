@@ -6318,21 +6318,12 @@ def branch_selector_bundle_count_contract_group_can_embed_in_broader_decision(
     decision_bucket_keys: Iterable[str] | None,
     bucket_group: Iterable[str] | None,
 ) -> bool:
-    ordered_decision_bucket_keys = order_compatibility_target_bucket_keys(decision_bucket_keys)
+    _ = order_compatibility_target_bucket_keys(decision_bucket_keys)
     ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
-    decision_bucket_key_set = set(ordered_decision_bucket_keys)
-
-    if ordered_bucket_group == ["query_two"]:
-        return True
-    if ordered_bucket_group == ["default_order", "replay_order"]:
-        return True
-    if ordered_bucket_group == ["default_order"]:
-        return (
-            "replay_order" not in decision_bucket_key_set
-            and "after_reset_order" in decision_bucket_key_set
-            and "later_query_drift" not in decision_bucket_key_set
-        )
-    return False
+    return ordered_bucket_group in [
+        order_compatibility_target_bucket_keys(candidate_bucket_group)
+        for candidate_bucket_group in COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS
+    ]
 
 
 
