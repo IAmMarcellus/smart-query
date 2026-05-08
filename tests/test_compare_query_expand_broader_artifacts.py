@@ -9395,6 +9395,55 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["after-reset order"],
         )
 
+    def test_summarize_newest_emitted_split_bundle_transition_reports_latest_local_role_shift_with_same_relation(self) -> None:
+        transition = MODULE.summarize_newest_emitted_split_bundle_transition(
+            {
+                "bundle_label": "1778258483931046724-2226714",
+                "status": "locally_red_newest_bundle_is_active_red_anchor",
+                "reopened_local_bucket_keys": ["default_order", "replay_order"],
+                "reopened_local_bucket_labels": ["default order", "replay order"],
+                "local_qmd_internal_bucket_keys": ["after_reset_order"],
+                "local_qmd_internal_bucket_labels": ["after-reset order"],
+                "active_latest_local_red_anchor_bundle_label": "1778258483931046724-2226714",
+                "relation_to_active_latest_local_red_anchor_summary": (
+                    "newest emitted bundle 1778258483931046724-2226714 is the active latest local red anchor on default order and replay order"
+                ),
+            },
+            previous_summary={
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "1778257101647154527-2192888",
+                    "status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "reopened_local_bucket_keys": ["default_order", "replay_order"],
+                    "reopened_local_bucket_labels": ["default order", "replay order"],
+                    "local_qmd_internal_bucket_keys": ["after_reset_order", "replay_order"],
+                    "local_qmd_internal_bucket_labels": ["after-reset order", "replay order"],
+                    "active_latest_local_red_anchor_bundle_label": "1778257101647154527-2192888",
+                    "relation_to_active_latest_local_red_anchor_summary": (
+                        "newest emitted bundle 1778257101647154527-2192888 is the active latest local red anchor on default order and replay order"
+                    ),
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                    "remaining_changed_bucket_keys": ["after_reset_order"],
+                    "remaining_runtime_only_bucket_keys": ["query_two", "later_query_drift"],
+                },
+            },
+            current_latest_local_anchor_freeze_vs_runtime_relation={
+                "anchor_runtime_only_bucket_keys": ["default_order", "replay_order"],
+                "remaining_changed_bucket_keys": ["after_reset_order", "query_two"],
+                "remaining_runtime_only_bucket_keys": ["later_query_drift"],
+            },
+        )
+
+        self.assertEqual(
+            transition["latest_local_anchor_bucket_role_transition_summary"],
+            "query-#2 moved from family-only runtime-only remainder to family-only carried remainder",
+        )
+        self.assertIn(
+            "latest-local seam roles shifted too: query-#2 moved from family-only runtime-only remainder to family-only carried remainder",
+            transition["summary"],
+        )
+
     def test_render_split_bundle_branch_selector_summary_includes_newest_emitted_bundle_transition(self) -> None:
         prior_reports = [
             self._report(

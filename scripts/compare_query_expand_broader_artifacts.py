@@ -15115,6 +15115,9 @@ def resolve_newest_emitted_split_bundle_transition_summary(
         active_anchor_transition_status,
         active_anchor_transition_summary,
     ) = resolve_newest_emitted_split_bundle_active_anchor_transition(transition)
+    latest_local_anchor_bucket_role_transition_summary = str(
+        transition.get("latest_local_anchor_bucket_role_transition_summary") or ""
+    ).strip()
     status = str(transition.get("status") or "").strip()
 
     if status == "no_current_newest_emitted_split_bundle":
@@ -15243,11 +15246,23 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             local_qmd_internal_transition_parts
         )
 
+    latest_local_anchor_bucket_role_transition_detail = ""
+    if latest_local_anchor_bucket_role_transition_summary:
+        latest_local_anchor_bucket_role_transition_detail = (
+            "latest-local seam roles shifted too: "
+            f"{latest_local_anchor_bucket_role_transition_summary}"
+        )
+
     if previous_bundle_label == current_bundle_label and previous_status == current_status:
         summary = (
             f"newest emitted split bundle stayed on {current_bundle_label}; "
             f"{current_relation_summary or current_status or 'relation unchanged'}"
         )
+        if latest_local_anchor_bucket_role_transition_detail:
+            summary = (
+                f"{summary}; "
+                f"{latest_local_anchor_bucket_role_transition_detail}"
+            )
     elif previous_bundle_label == current_bundle_label:
         summary = (
             f"newest emitted split bundle stayed on {current_bundle_label} but changed relation to the active latest local red anchor "
@@ -15259,6 +15274,8 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} while keeping the same relation to the active latest local red anchor "
             f"({current_status or '<none>'}); {current_relation_summary or current_bundle_label}"
         )
+        if latest_local_anchor_bucket_role_transition_detail:
+            summary = f"{summary}; {latest_local_anchor_bucket_role_transition_detail}"
         if reopened_local_transition_summary:
             summary = f"{summary}; {reopened_local_transition_summary}"
         if local_qmd_internal_transition_summary:
@@ -15377,6 +15394,7 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
 def summarize_newest_emitted_split_bundle_transition(
     current_newest_emitted_split_bundle: dict[str, Any] | None,
     previous_summary: dict[str, Any] | None,
+    current_latest_local_anchor_freeze_vs_runtime_relation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     current = (
         current_newest_emitted_split_bundle
@@ -15413,6 +15431,108 @@ def summarize_newest_emitted_split_bundle_transition(
         or ""
     ).strip()
     previous_local_status = str(previous.get("local_status") or "").strip()
+
+    previous_latest_local_anchor_freeze_vs_runtime_relation = {}
+    if isinstance(previous_summary, dict):
+        previous_latest_local_anchor_freeze_vs_runtime_relation = (
+            previous_summary.get("latest_local_anchor_freeze_vs_runtime_relation") or {}
+        )
+
+    latest_local_anchor_bucket_role_transition_summary = ""
+    if isinstance(current_latest_local_anchor_freeze_vs_runtime_relation, dict) and isinstance(
+        previous_latest_local_anchor_freeze_vs_runtime_relation, dict
+    ):
+        previous_latest_local_anchor_freeze_vs_runtime_relation = (
+            _normalize_latest_local_anchor_relation_bucket_keys_from_labels(
+                previous_latest_local_anchor_freeze_vs_runtime_relation
+            )
+        )
+        current_latest_local_anchor_freeze_vs_runtime_relation = (
+            _normalize_latest_local_anchor_relation_bucket_keys_from_labels(
+                current_latest_local_anchor_freeze_vs_runtime_relation
+            )
+        )
+
+        def remaining_carried_drift_bucket_keys(
+            relation: dict[str, Any],
+        ) -> list[str]:
+            remaining_runtime_only_bucket_key_set = set(
+                order_compatibility_target_bucket_keys(
+                    [
+                        str(bucket_key)
+                        for bucket_key in (
+                            relation.get("remaining_runtime_only_bucket_keys") or []
+                        )
+                        if str(bucket_key).strip()
+                    ]
+                )
+            )
+            return [
+                bucket_key
+                for bucket_key in order_compatibility_target_bucket_keys(
+                    [
+                        str(bucket_key)
+                        for bucket_key in (
+                            relation.get("remaining_changed_bucket_keys") or []
+                        )
+                        if str(bucket_key).strip()
+                    ]
+                )
+                if bucket_key not in remaining_runtime_only_bucket_key_set
+            ]
+
+        latest_local_anchor_bucket_role_transition_summary = (
+            render_latest_local_anchor_bucket_role_transition_summary(
+                summarize_latest_local_anchor_bucket_role_transitions(
+                    previous_anchor_carried_drift_bucket_keys=(
+                        previous_latest_local_anchor_freeze_vs_runtime_relation.get(
+                            "anchor_changed_bucket_keys"
+                        )
+                        or []
+                    ),
+                    previous_remaining_carried_drift_bucket_keys=(
+                        remaining_carried_drift_bucket_keys(
+                            previous_latest_local_anchor_freeze_vs_runtime_relation
+                        )
+                    ),
+                    previous_anchor_runtime_only_bucket_keys=(
+                        previous_latest_local_anchor_freeze_vs_runtime_relation.get(
+                            "anchor_runtime_only_bucket_keys"
+                        )
+                        or []
+                    ),
+                    previous_remaining_runtime_only_bucket_keys=(
+                        previous_latest_local_anchor_freeze_vs_runtime_relation.get(
+                            "remaining_runtime_only_bucket_keys"
+                        )
+                        or []
+                    ),
+                    current_anchor_carried_drift_bucket_keys=(
+                        current_latest_local_anchor_freeze_vs_runtime_relation.get(
+                            "anchor_changed_bucket_keys"
+                        )
+                        or []
+                    ),
+                    current_remaining_carried_drift_bucket_keys=(
+                        remaining_carried_drift_bucket_keys(
+                            current_latest_local_anchor_freeze_vs_runtime_relation
+                        )
+                    ),
+                    current_anchor_runtime_only_bucket_keys=(
+                        current_latest_local_anchor_freeze_vs_runtime_relation.get(
+                            "anchor_runtime_only_bucket_keys"
+                        )
+                        or []
+                    ),
+                    current_remaining_runtime_only_bucket_keys=(
+                        current_latest_local_anchor_freeze_vs_runtime_relation.get(
+                            "remaining_runtime_only_bucket_keys"
+                        )
+                        or []
+                    ),
+                )
+            )
+        )
 
     if current_active_anchor_bundle_label and previous_active_anchor_bundle_label:
         if current_active_anchor_bundle_label == previous_active_anchor_bundle_label:
@@ -15647,6 +15767,9 @@ def summarize_newest_emitted_split_bundle_transition(
                 "active_latest_local_red_anchor_reopened_local_bucket_labels"
             )
             or []
+        ),
+        "latest_local_anchor_bucket_role_transition_summary": (
+            latest_local_anchor_bucket_role_transition_summary
         ),
     }
     transition["summary"] = resolve_newest_emitted_split_bundle_transition_summary(
@@ -26026,6 +26149,12 @@ def summarize_split_bundle_branch_selector_reports(
     latest_local_smart_query_red_anchor = summarize_latest_local_smart_query_red_anchor(
         reports
     )
+    latest_local_anchor_freeze_vs_runtime_relation = (
+        summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            latest_local_smart_query_red_anchor,
+            freeze_vs_runtime_decision,
+        )
+    )
     newest_emitted_split_bundle = summarize_newest_emitted_split_bundle(
         reports,
         latest_local_smart_query_red_anchor,
@@ -26034,12 +26163,7 @@ def summarize_split_bundle_branch_selector_reports(
         summarize_newest_emitted_split_bundle_transition(
             newest_emitted_split_bundle,
             previous_summary,
-        )
-    )
-    latest_local_anchor_freeze_vs_runtime_relation = (
-        summarize_latest_local_anchor_freeze_vs_runtime_relation(
-            latest_local_smart_query_red_anchor,
-            freeze_vs_runtime_decision,
+            latest_local_anchor_freeze_vs_runtime_relation,
         )
     )
     latest_local_anchor_freeze_vs_runtime_transition = (
