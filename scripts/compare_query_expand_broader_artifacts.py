@@ -14456,6 +14456,12 @@ def summarize_newest_emitted_split_bundle(
         compatibility_target_bucket_label(bucket_key)
         for bucket_key in reopened_local_bucket_keys
     ]
+    active_anchor_reopened_local_summary = ""
+    if active_red_anchor_reopened_local_bucket_labels:
+        active_anchor_reopened_local_summary = (
+            " reopening "
+            + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
+        )
 
     relation_status = "locally_green_newest_bundle_no_red_anchor"
     relation_summary = (
@@ -14463,12 +14469,6 @@ def summarize_newest_emitted_split_bundle(
     )
     authority_note = "record the exact newest emitted bundle separately from any active latest local red anchor"
     if local_green and active_red_anchor_bundle_label:
-        active_anchor_reopened_local_summary = ""
-        if active_red_anchor_reopened_local_bucket_labels:
-            active_anchor_reopened_local_summary = (
-                " reopening "
-                + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
-            )
         if active_red_anchor_bundle_label == bundle_label:
             relation_status = "locally_green_newest_bundle_is_active_red_anchor"
             relation_summary = (
@@ -14511,6 +14511,7 @@ def summarize_newest_emitted_split_bundle(
             relation_summary = (
                 f"newest emitted bundle {bundle_label} is locally red{reopened_local_summary}, "
                 f"but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
+                f"{active_anchor_reopened_local_summary}"
             )
             authority_note = (
                 "keep the exact newest emitted bundle separate from the active latest local red anchor "
@@ -14616,6 +14617,12 @@ def resolve_newest_emitted_split_bundle_render_fields(
         )
         if str(label).strip()
     ]
+    active_anchor_reopened_local_summary = ""
+    if active_red_anchor_reopened_local_bucket_labels:
+        active_anchor_reopened_local_summary = (
+            " reopening "
+            + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
+        )
 
     relation_status = stored_status
     relation_summary = str(
@@ -14634,12 +14641,6 @@ def resolve_newest_emitted_split_bundle_render_fields(
             "record the exact newest emitted bundle separately from any active latest local red anchor"
         )
         if local_green and active_red_anchor_bundle_label:
-            active_anchor_reopened_local_summary = ""
-            if active_red_anchor_reopened_local_bucket_labels:
-                active_anchor_reopened_local_summary = (
-                    " reopening "
-                    + render_surface_list(active_red_anchor_reopened_local_bucket_labels)
-                )
             if active_red_anchor_bundle_label == bundle_label:
                 relation_status = "locally_green_newest_bundle_is_active_red_anchor"
                 relation_summary = (
@@ -14686,6 +14687,7 @@ def resolve_newest_emitted_split_bundle_render_fields(
                 relation_summary = (
                     f"newest emitted bundle {bundle_label} is locally red{reopened_local_summary}, "
                     f"but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
+                    f"{active_anchor_reopened_local_summary}"
                 )
                 authority_note = (
                     "keep the exact newest emitted bundle separate from the active latest local red anchor "

@@ -9154,7 +9154,49 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             summary["relation_to_active_latest_local_red_anchor_summary"],
-            "newest emitted bundle 1778055126504344287-964853 is locally red on default order, but the active latest local red anchor is still reported as 1777551016467431498-36416",
+            "newest emitted bundle 1778055126504344287-964853 is locally red on default order, but the active latest local red anchor is still reported as 1777551016467431498-36416 reopening default order and replay order",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_red_newest_emitted_older_anchor_summary_from_label_only_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "1778055126504344287-964853",
+                    "status": "stale_newest_bundle_status",
+                    "local_status": "local_red",
+                    "reopened_local_bucket_labels": ["default order"],
+                    "relation_to_active_latest_local_red_anchor_summary": "stale newest emitted relation",
+                    "summary": "stale newest emitted summary",
+                    "active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "replay order",
+                        "after-reset order",
+                    ],
+                    "authority_note": "stale newest emitted note",
+                }
+            }
+        )
+
+        newest_emitted = summary["newest_emitted_split_bundle"]
+        self.assertEqual(
+            newest_emitted["status"],
+            "locally_red_newest_bundle_differs_from_active_red_anchor",
+        )
+        self.assertEqual(
+            newest_emitted["reopened_local_bucket_keys"],
+            ["default_order"],
+        )
+        self.assertEqual(
+            newest_emitted["active_latest_local_red_anchor_reopened_local_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            newest_emitted["relation_to_active_latest_local_red_anchor_summary"],
+            "newest emitted bundle 1778055126504344287-964853 is locally red on default order, but the active latest local red anchor is still reported as 1777551016467431498-36416 reopening replay order and after-reset order",
+        )
+        self.assertEqual(
+            newest_emitted["summary"],
+            newest_emitted["relation_to_active_latest_local_red_anchor_summary"],
         )
 
     def test_summarize_split_bundle_branch_selector_reports_marks_green_newest_bundle_when_same_bundle_is_active_red_anchor(self) -> None:

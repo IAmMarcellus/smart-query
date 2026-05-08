@@ -21,11 +21,12 @@
 ## Current state
 
 - Latest authoritative same-mode family refresh: **2026-05-08 05:19 UTC**.
-- Latest builder/testing follow-through: **2026-05-08 05:19 UTC**.
+- Latest builder/testing follow-through: **2026-05-08 05:45 UTC**.
 - Active last-live same-mode family reference: `/tmp/sq-family-20260508T0519Z.json`.
 - Active prior same-mode family reference: `/tmp/sq-family-20260508T0415Z.json`.
 - Active local anchor inside the checked family: `1778217537318785179-1131691`.
 - The authoritative same-mode family snapshot is `/tmp/sq-family-20260508T0519Z.json`: it keeps `selection_mode=requested_selection_mode=require-command-capture-compatible`, reads `455` provided / `436` compatible / `430` selected bundles, rehardened to `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked`, with family-only carried drift on `default_order + after_reset_order`, latest-local runtime-only reopen on `replay_order`, and family-only runtime-only blockers on `query_two + later_query_drift`.
+- Latest builder follow-through at 05:45 UTC stayed non-authoritative and compare-harness-only: current-tree summaries/finalization now keep the older active red anchor's reopened seam list explicit when a newer emitted sibling is also locally red, so the red-newest / older-anchor split no longer underreports seam ownership during direct summaries or current-code rereads.
 - Latest builder follow-through tightened newest-emitted authority-note honesty on the red-newest/older-anchor path before the next live refresh. The compare harness now keeps the exact newest emitted bundle explicitly separate from an older active latest local red anchor when both are locally red, so current-code rereads and fresh family summaries no longer flatten that two-authority case.
 - Fresh emitted-bundle evidence is now the 05:19 non-closing sibling: newest emitted bundle `1778217537318785179-1131691` is itself the active latest local red anchor; qmd default and qmd after-reset match smart-query locally again, while qmd replay reopens locally on that same bundle.
 - Fresh verification consequence is that the current compare-harness slice stayed green without changing runtime posture: `py_compile` stayed green, the focused newest-emitted authority-note shard stayed green at `3 passed, 468 deselected`, the full Python compare suite stayed green at `471 passed`, the exact Rust replay guard stayed green, the ignored-live broader qmd guard passed in `28.59s`, and no smart-query runtime change is justified while `/tmp/sq-family-20260508T0519Z.json` remains authoritative.
@@ -33,13 +34,14 @@
 ## Verified gates
 
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`
+- `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_split_bundle_marks_red_newest_bundle_with_older_active_anchor_as_separate_authority or recomputes_red_newest_emitted_older_anchor_summary_from_label_only_payload or newest_emitted_bundle_transition'`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'newest_emitted_split_bundle_marks_red_newest_bundle_with_older_active_anchor_as_separate_authority or newest_emitted_bundle_transition'`
 - `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` *(rechecked at 05:19 UTC)*
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture` *(rechecked at 05:19 UTC)*
 - `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260508T0519Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778217537318785179-1131691`
 - `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260508T0519Z.json --prior-family-report-json /tmp/sq-family-20260508T0415Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260508T0519Z.txt`
-- Current result: the 05:19 builder/testing slice is **green** (`py_compile`, the focused newest-emitted authority-note shard, the full Python compare suite, the exact Rust replay guard, and the ignored-live broader qmd guard), emitted bundle `1778217537318785179-1131691` is the active latest local red anchor, and `/tmp/sq-family-20260508T0519Z.json` is the authoritative family evidence.
+- Current result: the 05:45 builder follow-through slice is **green** (`py_compile`, the focused newest-emitted reread shard, and the full Python compare suite); `/tmp/sq-family-20260508T0519Z.json` remains the authoritative family evidence, emitted bundle `1778217537318785179-1131691` remains the active latest local red anchor, and no smart-query runtime change is justified.
 
 ## Operating rules
 
@@ -71,6 +73,12 @@
 - because the newest emitted bundle is itself the active latest local red anchor and only qmd replay still diverges locally, that lone local replay reopen is still not enough to justify runtime retargeting by itself while the checked family keeps off-anchor runtime blockers alive
 
 ## Latest evidence snapshot
+
+### 2026-05-08 05:45 UTC — red-newest / older-anchor summaries now keep the older anchor's reopened seams explicit
+- Re-ran `py_compile`, the focused newest-emitted reread pytest shard, and the full Python compare suite; all verification stayed green and the full compare suite advanced to `472 passed`.
+- Tightened `scripts/compare_query_expand_broader_artifacts.py` so both direct summary generation and finalize-time reread recovery now append the older active red anchor's reopened seam list when the newest emitted bundle is locally red but the checked family still keeps an older sibling as the active latest local red anchor.
+- Tightened `tests/test_compare_query_expand_broader_artifacts.py` to lock both the direct red-newest / older-anchor summary path and the label-only finalize-time reread recovery path together with the existing newest-emitted transition coverage.
+- No new family refresh was needed for this honesty-only slice; `/tmp/sq-family-20260508T0519Z.json` stays authoritative, smart-query runtime stays fixed, and the next parity-capable move remains the next comparable sibling/family refresh.
 
 ### 2026-05-08 05:19 UTC — newest-emitted red-vs-anchor authority stays explicit, and the checked family rehardened around a replay-only latest-local reopen
 - Re-ran `py_compile`, the focused newest-emitted authority-note pytest shard, the full Python compare suite, the exact Rust replay guard, the ignored-live broader qmd guard, and refreshed `/tmp/sq-pair-20260508T0519Z.json` plus `/tmp/sq-family-20260508T0519Z.json` against `/tmp/sq-family-20260508T0415Z.json`; all verification stayed green, the ignored-live broader guard passed in `28.59s`, and the new emitted bundle was `1778217537318785179-1131691`.
