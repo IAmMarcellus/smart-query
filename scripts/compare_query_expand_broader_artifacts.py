@@ -9288,7 +9288,8 @@ def finalize_split_bundle_branch_selector_summary_fields(
     if summary.get("newest_emitted_split_bundle_transition"):
         summary["newest_emitted_split_bundle_transition"] = (
             resolve_newest_emitted_split_bundle_transition_render_fields(
-                summary.get("newest_emitted_split_bundle_transition")
+                summary.get("newest_emitted_split_bundle_transition"),
+                summary_context=summary,
             )
         )
 
@@ -14858,10 +14859,176 @@ def resolve_newest_emitted_split_bundle_active_anchor_transition(
     )
 
 
+def resolve_summary_context_bundle_dir_entry(
+    summary_context: dict[str, Any] | None,
+    bundle_label: str | None,
+) -> tuple[pathlib.Path | None, int]:
+    if not isinstance(summary_context, dict):
+        return None, -1
+
+    normalized_bundle_label = str(bundle_label or "").strip()
+    if not normalized_bundle_label:
+        return None, -1
+
+    bundle_dirs = [
+        str(path).strip()
+        for path in (
+            summary_context.get("selected_bundle_dirs")
+            or summary_context.get("split_bundle_dirs")
+            or []
+        )
+        if str(path).strip()
+    ]
+    bundle_labels = [
+        str(label).strip()
+        for label in (summary_context.get("bundle_labels") or [])
+        if str(label).strip()
+    ]
+
+    if bundle_labels and len(bundle_labels) == len(bundle_dirs):
+        for fallback_index, (candidate_label, candidate_dir) in enumerate(
+            zip(bundle_labels, bundle_dirs)
+        ):
+            if candidate_label == normalized_bundle_label:
+                return pathlib.Path(candidate_dir), fallback_index
+
+    for fallback_index, candidate_dir in enumerate(bundle_dirs):
+        if pathlib.Path(candidate_dir).name == normalized_bundle_label:
+            return pathlib.Path(candidate_dir), fallback_index
+
+    return None, -1
+
+
+def summarize_transition_relation_backfill_from_bundle_report(
+    summary_context: dict[str, Any] | None,
+    *,
+    bundle_label: str | None,
+) -> dict[str, Any]:
+    bundle_dir, fallback_index = resolve_summary_context_bundle_dir_entry(
+        summary_context,
+        bundle_label,
+    )
+    maintained_report_dir_text = str(
+        (summary_context or {}).get("maintained_report_dir") or ""
+    ).strip()
+    if bundle_dir is None or fallback_index < 0 or not maintained_report_dir_text:
+        return {}
+    maintained_report_dir = pathlib.Path(maintained_report_dir_text)
+
+    try:
+        report = build_report(maintained_report_dir, bundle_dir)
+        evaluated_report = evaluate_local_split_bundle_report(report, fallback_index)
+    except Exception:
+        return {}
+
+    local_green = bool(evaluated_report.get("local_smart_query_green"))
+    return {
+        "local_status": "local_green" if local_green else "local_red",
+        "reopened_local_bucket_keys": list(
+            evaluated_report.get("reopened_local_bucket_keys") or []
+        ),
+        "reopened_local_bucket_labels": list(
+            evaluated_report.get("reopened_local_bucket_labels") or []
+        ),
+        "local_qmd_internal_bucket_keys": list(
+            evaluated_report.get("qmd_internal_bucket_keys") or []
+        ),
+        "local_qmd_internal_bucket_labels": list(
+            evaluated_report.get("qmd_internal_bucket_labels") or []
+        ),
+    }
+
+
+def backfill_newest_emitted_split_bundle_transition_relation_fields(
+    relation_payload: dict[str, Any] | None,
+    *,
+    summary_context: dict[str, Any] | None,
+) -> dict[str, Any]:
+    payload = dict(relation_payload or {})
+    bundle_label = str(payload.get("bundle_label") or "").strip()
+    if not bundle_label:
+        return payload
+
+    current_newest_emitted = (
+        (summary_context or {}).get("newest_emitted_split_bundle")
+        if isinstance(summary_context, dict)
+        else {}
+    )
+    if isinstance(current_newest_emitted, dict):
+        current_newest_emitted_bundle_label = str(
+            current_newest_emitted.get("bundle_label") or ""
+        ).strip()
+        current_active_red_anchor_bundle_label = str(
+            current_newest_emitted.get("active_latest_local_red_anchor_bundle_label")
+            or ""
+        ).strip()
+        payload_active_red_anchor_bundle_label = str(
+            payload.get("active_latest_local_red_anchor_bundle_label") or ""
+        ).strip()
+
+        if current_newest_emitted_bundle_label == bundle_label:
+            for field_name in (
+                "local_status",
+                "reopened_local_bucket_keys",
+                "reopened_local_bucket_labels",
+                "local_qmd_internal_bucket_keys",
+                "local_qmd_internal_bucket_labels",
+                "active_latest_local_red_anchor_reopened_local_bucket_keys",
+                "active_latest_local_red_anchor_reopened_local_bucket_labels",
+            ):
+                if payload.get(field_name):
+                    continue
+                field_value = current_newest_emitted.get(field_name)
+                if isinstance(field_value, list):
+                    payload[field_name] = list(field_value)
+                elif field_value:
+                    payload[field_name] = field_value
+
+        if (
+            current_active_red_anchor_bundle_label
+            and payload_active_red_anchor_bundle_label
+            and current_active_red_anchor_bundle_label
+            == payload_active_red_anchor_bundle_label
+        ):
+            for field_name in (
+                "active_latest_local_red_anchor_reopened_local_bucket_keys",
+                "active_latest_local_red_anchor_reopened_local_bucket_labels",
+            ):
+                if payload.get(field_name):
+                    continue
+                field_value = current_newest_emitted.get(field_name)
+                if isinstance(field_value, list):
+                    payload[field_name] = list(field_value)
+                elif field_value:
+                    payload[field_name] = field_value
+
+    missing_field_groups = [
+        "reopened_local_bucket_keys",
+        "reopened_local_bucket_labels",
+        "local_qmd_internal_bucket_keys",
+        "local_qmd_internal_bucket_labels",
+    ]
+    if any(not payload.get(field_name) for field_name in missing_field_groups):
+        recovered_fields = summarize_transition_relation_backfill_from_bundle_report(
+            summary_context,
+            bundle_label=bundle_label,
+        )
+        for field_name, field_value in recovered_fields.items():
+            if payload.get(field_name):
+                continue
+            if isinstance(field_value, list):
+                payload[field_name] = list(field_value)
+            elif field_value:
+                payload[field_name] = field_value
+
+    return payload
+
+
 def resolve_newest_emitted_split_bundle_transition_relation_fields(
     transition: dict[str, Any] | None,
     *,
     prefix: str,
+    summary_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not isinstance(transition, dict):
         return {}
@@ -14902,6 +15069,11 @@ def resolve_newest_emitted_split_bundle_transition_relation_fields(
             or []
         ),
     }
+
+    relation_payload = backfill_newest_emitted_split_bundle_transition_relation_fields(
+        relation_payload,
+        summary_context=summary_context,
+    )
 
     return resolve_newest_emitted_split_bundle_render_fields(relation_payload)
 
@@ -14965,6 +15137,8 @@ def resolve_newest_emitted_split_bundle_transition_summary(
 
 def resolve_newest_emitted_split_bundle_transition_render_fields(
     transition: dict[str, Any] | None,
+    *,
+    summary_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not isinstance(transition, dict):
         return {}
@@ -14975,6 +15149,7 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
         relation_fields = resolve_newest_emitted_split_bundle_transition_relation_fields(
             resolved,
             prefix=prefix,
+            summary_context=summary_context,
         )
         if relation_fields:
             relation_status = str(relation_fields.get("status") or "").strip()

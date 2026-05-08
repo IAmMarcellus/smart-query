@@ -29276,6 +29276,138 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 and changed relation to the active latest local red anchor (locally_green_newest_bundle_keeps_older_red_anchor_active -> locally_red_newest_bundle_differs_from_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is locally red on replay order, but the active latest local red anchor is still reported as 1778106192049360300-2341900 reopening after-reset order; active latest local red anchor moved 1778105607043420100-2326500 -> 1778106192049360300-2341900",
         )
 
+    def test_finalize_split_bundle_branch_selector_summary_fields_backfills_missing_newest_emitted_transition_qmd_only_fields_from_summary_context(self) -> None:
+        with mock.patch.object(MODULE, "build_report", return_value={"split_bundle_dir": "/tmp/prior-bundle"}) as build_report:
+            with mock.patch.object(
+                MODULE,
+                "evaluate_local_split_bundle_report",
+                return_value={
+                    "local_smart_query_green": True,
+                    "reopened_local_bucket_keys": [],
+                    "reopened_local_bucket_labels": [],
+                    "qmd_internal_bucket_keys": ["replay_order"],
+                    "qmd_internal_bucket_labels": ["replay order"],
+                },
+            ) as evaluate_report:
+                summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+                    {
+                        "maintained_report_dir": "/tmp/maintained-report",
+                        "bundle_labels": ["prior-bundle", "current-bundle"],
+                        "selected_bundle_dirs": ["/tmp/prior-bundle", "/tmp/current-bundle"],
+                        "newest_emitted_split_bundle": {
+                            "bundle_label": "current-bundle",
+                            "local_status": "local_red",
+                            "reopened_local_bucket_keys": ["after_reset_order"],
+                            "reopened_local_bucket_labels": ["after-reset order"],
+                            "local_qmd_internal_bucket_keys": ["replay_order", "after_reset_order"],
+                            "local_qmd_internal_bucket_labels": [
+                                "replay order",
+                                "after-reset order",
+                            ],
+                        },
+                        "newest_emitted_split_bundle_transition": {
+                            "status": "newer_bundle_relation_changed",
+                            "previous_bundle_label": "prior-bundle",
+                            "current_bundle_label": "current-bundle",
+                            "previous_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                            "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                            "previous_local_status": "local_green",
+                            "current_local_status": "local_red",
+                            "previous_active_latest_local_red_anchor_bundle_label": "older-red-anchor",
+                            "current_active_latest_local_red_anchor_bundle_label": "current-bundle",
+                            "previous_relation_summary": "stored previous relation summary",
+                            "current_relation_summary": "stored current relation summary",
+                            "summary": "stale newest-emitted transition summary",
+                        },
+                    }
+                )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["previous_local_qmd_internal_bucket_keys"],
+            ["replay_order"],
+        )
+        self.assertEqual(
+            transition["previous_local_qmd_internal_bucket_labels"],
+            ["replay order"],
+        )
+        self.assertEqual(
+            transition["current_local_qmd_internal_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            transition["current_local_qmd_internal_bucket_labels"],
+            ["replay order", "after-reset order"],
+        )
+        self.assertEqual(
+            transition["current_reopened_local_bucket_keys"],
+            ["after_reset_order"],
+        )
+        build_report.assert_called_once_with(
+            pathlib.Path("/tmp/maintained-report"),
+            pathlib.Path("/tmp/prior-bundle"),
+        )
+        evaluate_report.assert_called_once()
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_backfills_missing_newest_emitted_transition_active_anchor_fields_from_summary_context(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "current-bundle",
+                    "local_status": "local_green",
+                    "active_latest_local_red_anchor_bundle_label": "older-red-anchor",
+                    "active_latest_local_red_anchor_reopened_local_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                    ],
+                    "active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                        "default order",
+                        "replay order",
+                    ],
+                },
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_same_relation",
+                    "previous_bundle_label": "prior-bundle",
+                    "current_bundle_label": "current-bundle",
+                    "previous_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "current_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "previous_local_status": "local_green",
+                    "current_local_status": "local_green",
+                    "previous_active_latest_local_red_anchor_bundle_label": "older-red-anchor",
+                    "current_active_latest_local_red_anchor_bundle_label": "older-red-anchor",
+                    "previous_relation_summary": "stored previous relation summary",
+                    "current_relation_summary": "stored current relation summary",
+                    "summary": "stale newest-emitted transition summary",
+                },
+            }
+        )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["previous_active_latest_local_red_anchor_reopened_local_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            transition["previous_active_latest_local_red_anchor_reopened_local_bucket_labels"],
+            ["default order", "replay order"],
+        )
+        self.assertEqual(
+            transition["current_active_latest_local_red_anchor_reopened_local_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            transition["current_active_latest_local_red_anchor_reopened_local_bucket_labels"],
+            ["default order", "replay order"],
+        )
+        self.assertEqual(
+            transition["previous_relation_summary"],
+            "newest emitted bundle prior-bundle is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling older-red-anchor reopening default order and replay order",
+        )
+        self.assertEqual(
+            transition["current_relation_summary"],
+            "newest emitted bundle current-bundle is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling older-red-anchor reopening default order and replay order",
+        )
+
     def test_finalize_split_bundle_branch_selector_summary_fields_preserves_specific_newest_emitted_transition_relation_summary_without_bucket_payload(self) -> None:
         summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
             {
