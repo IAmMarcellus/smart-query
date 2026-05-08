@@ -9444,6 +9444,69 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             transition["summary"],
         )
 
+    def test_summarize_newest_emitted_split_bundle_transition_reports_local_qmd_internal_role_shift_with_same_relation(self) -> None:
+        transition = MODULE.summarize_newest_emitted_split_bundle_transition(
+            {
+                "bundle_label": "1778278762967231657-2768108",
+                "status": "locally_red_newest_bundle_is_active_red_anchor",
+                "reopened_local_bucket_keys": ["replay_order"],
+                "reopened_local_bucket_labels": ["replay order"],
+                "active_latest_local_red_anchor_bundle_label": "1778278762967231657-2768108",
+                "relation_to_active_latest_local_red_anchor_summary": (
+                    "newest emitted bundle 1778278762967231657-2768108 is itself the active latest local red anchor on replay order"
+                ),
+            },
+            previous_summary={
+                "newest_emitted_split_bundle": {
+                    "bundle_label": "1778264193493481144-2380739",
+                    "status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "reopened_local_bucket_keys": ["default_order"],
+                    "reopened_local_bucket_labels": ["default order"],
+                    "local_qmd_internal_bucket_keys": [
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                    "local_qmd_internal_bucket_labels": [
+                        "replay order",
+                        "after-reset order",
+                    ],
+                    "active_latest_local_red_anchor_bundle_label": "1778264193493481144-2380739",
+                    "relation_to_active_latest_local_red_anchor_summary": (
+                        "newest emitted bundle 1778264193493481144-2380739 is itself the active latest local red anchor on default order"
+                    ),
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "anchor_changed_bucket_keys": ["default_order"],
+                    "remaining_changed_bucket_keys": [
+                        "replay_order",
+                        "after_reset_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                },
+            },
+            current_latest_local_anchor_freeze_vs_runtime_relation={
+                "anchor_runtime_only_bucket_keys": ["replay_order"],
+                "remaining_changed_bucket_keys": [
+                    "default_order",
+                    "after_reset_order",
+                ],
+                "remaining_runtime_only_bucket_keys": [
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            transition["local_qmd_internal_bucket_role_transition_summary"],
+            "replay order moved from local qmd-internal seam to anchor-local runtime-only reopen; after-reset order moved from local qmd-internal seam to family-only carried remainder",
+        )
+        self.assertIn(
+            "local qmd-internal seam roles shifted too: replay order moved from local qmd-internal seam to anchor-local runtime-only reopen; after-reset order moved from local qmd-internal seam to family-only carried remainder",
+            transition["summary"],
+        )
+
     def test_render_split_bundle_branch_selector_summary_includes_newest_emitted_bundle_transition(self) -> None:
         prior_reports = [
             self._report(
@@ -29659,6 +29722,39 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             transition["summary"],
             "newest emitted split bundle advanced split-red-prior -> split-red-current while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle split-red-current is itself the active latest local red anchor on default order and replay order; local qmd-internal seams still shared: after-reset order; newly qmd-internal local seams: replay order; active latest local red anchor moved split-red-prior -> split-red-current",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_preserves_newest_emitted_transition_local_qmd_internal_role_shift(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "newest_emitted_split_bundle_transition": {
+                    "status": "newer_bundle_same_relation",
+                    "previous_bundle_label": "split-red-prior",
+                    "current_bundle_label": "split-red-current",
+                    "previous_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "current_relation_summary": "newest emitted bundle split-red-current is itself the active latest local red anchor on replay order",
+                    "previous_local_qmd_internal_bucket_keys": [
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                    "previous_local_qmd_internal_bucket_labels": [
+                        "replay order",
+                        "after-reset order",
+                    ],
+                    "current_local_qmd_internal_bucket_keys": [],
+                    "current_local_qmd_internal_bucket_labels": [],
+                    "local_qmd_internal_bucket_role_transition_summary": "replay order moved from local qmd-internal seam to anchor-local runtime-only reopen; after-reset order moved from local qmd-internal seam to family-only carried remainder",
+                    "previous_active_latest_local_red_anchor_bundle_label": "split-red-prior",
+                    "current_active_latest_local_red_anchor_bundle_label": "split-red-current",
+                }
+            }
+        )
+
+        transition = summary["newest_emitted_split_bundle_transition"]
+        self.assertEqual(
+            transition["summary"],
+            "newest emitted split bundle advanced split-red-prior -> split-red-current while keeping the same relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor); newest emitted bundle split-red-current is itself the active latest local red anchor on replay order; newly reopened local seams: replay order; local qmd-internal seams no longer present: replay order and after-reset order; local qmd-internal seam roles shifted too: replay order moved from local qmd-internal seam to anchor-local runtime-only reopen; after-reset order moved from local qmd-internal seam to family-only carried remainder; active latest local red anchor moved split-red-prior -> split-red-current",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_split_bundle_fields(self) -> None:

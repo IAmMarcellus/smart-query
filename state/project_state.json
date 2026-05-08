@@ -2,8 +2,8 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the authoritative 18:13 UTC same-mode family refresh; newest emitted bundle 1778264193493481144-2380739 remains the active latest local red anchor, default_order remains the only reopened local runtime-only seam, and the latest compare-harness follow-through now keeps accepted carry plus after_reset_order persistence review plus later_query_drift explicit-review wording together on runtime-only persistence summaries.",
-  "nextPriority": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+  "currentFocus": "Broader standalone expand parity remains open after the authoritative 18:13 UTC same-mode family refresh; newest emitted bundle 1778264193493481144-2380739 remains the active latest local red anchor, default_order remains the only reopened local runtime-only seam, and the latest compare-harness follow-through now preserves local_qmd_internal seam role shifts when same-relation newest-emitted transitions move those seams into carried-drift or reopened latest-local roles.",
+  "nextPriority": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -20,15 +20,15 @@
       "query_two",
       "later_query_drift"
     ],
-    "lastUpdate": "2026-05-08T21:56:39Z",
-    "lastCompletedWork": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
-    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'keeps_persistence_and_explicit_review_context_for_current_authoritative_contract_drift or keeps_explicit_review_context_for_family_only_later_query_drift or marks_family_only_runtime_only_persistence_review_ready or marks_exact_accepted_carried_drift_in_persistence_review_next_action'; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
-    "lastOutcome": "runtime_only_persistence_review_clause_keeps_persistence_and_explicit_review_context",
+    "lastUpdate": "2026-05-08T22:30:00Z",
+    "lastCompletedWork": "2026-05-08 22:30 UTC: tightened same-relation newest-emitted transition reporting so local_qmd_internal seams now keep their carried-drift/runtime-role shifts explicit, and kept smart-query runtime fixed.",
+    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'local_qmd_internal_role_shift_with_same_relation or preserves_newest_emitted_transition_local_qmd_internal_role_shift or newest_emitted_transition_same_relation_local_qmd_internal_seam_shift or newest_emitted_transition_same_relation_local_reopened_seam_shift or latest_local_role_shift_with_same_relation'",
+    "lastOutcome": "newest_emitted_local_qmd_internal_role_shift_reporting",
     "activeFamilyReference": "/tmp/sq-family-20260508T1813Z.json",
-    "currentTask": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "currentTask": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
     "latestFamilyReference": "/tmp/sq-family-20260508T1813Z.json",
-    "verificationSummary": "py_compile stayed green; the new targeted clause-coverage shard stayed green at 4 passed, 478 deselected; the broader persistence/transition shard stayed green at 23 passed, 459 deselected; and no smart-query runtime change is justified because default_order remains the only latest-local runtime-only seam while the checked family still sits in metadata-only contract drift across accepted carry plus after_reset/later_query review.",
-    "lastUpdateNote": "Builder follow-through tightened runtime-only persistence-review carried-drift wording without changing runtime.",
+    "verificationSummary": "py_compile stayed green; the focused newest-emitted role-shift shard stayed green at 5 passed, 479 deselected in 0.07s; and no smart-query runtime change is justified because default_order remains the only latest-local runtime-only seam while the checked family still needs after_reset_order persistence and later_query_drift contract judgment.",
+    "lastUpdateNote": "Builder/testing follow-through tightened same-relation newest-emitted local_qmd_internal role-shift reporting without changing runtime.",
     "currentCodeReread": "/tmp/sq-family-20260508T1813Z-current-code-reread.json",
     "renderedCurrentCodeSummary": "The latest live parity decision remains /tmp/sq-family-20260508T1813Z.json; /tmp/sq-family-20260508T1813Z-current-code-reread.json is the current-tree honesty proof for the same seam.",
     "activeParitySeams": {
@@ -42,20 +42,20 @@
         "default_order"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the authoritative 18:13 UTC same-mode family refresh; newest emitted bundle 1778264193493481144-2380739 remains the active latest local red anchor, default_order remains the only reopened local runtime-only seam, and the latest compare-harness follow-through now keeps accepted carry plus after_reset_order persistence review plus later_query_drift explicit-review wording together on runtime-only persistence summaries.",
-    "nextPriority": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "currentFocus": "Broader standalone expand parity remains open after the authoritative 18:13 UTC same-mode family refresh; newest emitted bundle 1778264193493481144-2380739 remains the active latest local red anchor, default_order remains the only reopened local runtime-only seam, and the latest compare-harness follow-through now preserves local_qmd_internal seam role shifts when same-relation newest-emitted transitions move those seams into carried-drift or reopened latest-local roles.",
+    "nextPriority": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
     "activePairReport": "/tmp/sq-pair-20260508T1813Z.json",
     "authoritativeFamilyReport": "/tmp/sq-family-20260508T1813Z.json",
     "authoritativePairReport": "/tmp/sq-pair-20260508T1813Z.json",
     "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778264193493481144-2380739",
     "activeBundle": "1778264193493481144-2380739",
     "currentCodeFamilyReport": "/tmp/sq-family-20260508T1813Z-current-code-reread.json",
-    "notes": "Runtime-only persistence-review summaries now keep accepted carry, after_reset_order persistence review, and later_query_drift explicit review together on the authoritative 18:13 family without changing the underlying parity call.",
-    "summary": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
-    "lastRunSummary": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
-    "nextCheck": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-    "currentObjective": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-    "latestEvidence": "2026-05-08 21:56 UTC builder follow-through: /tmp/sq-family-20260508T1813Z.json remains authoritative, runtime-only persistence-review prose now keeps accepted carry plus after_reset_order persistence review plus later_query_drift explicit review together, and smart-query runtime stayed fixed.",
+    "notes": "Same-relation newest-emitted summaries/finalization now keep local_qmd_internal seam role shifts explicit when those seams move into carried-drift or reopened latest-local roles.",
+    "summary": "2026-05-08 22:30 UTC: tightened same-relation newest-emitted transition reporting so local_qmd_internal seams now keep their carried-drift/runtime-role shifts explicit, and kept smart-query runtime fixed.",
+    "lastRunSummary": "2026-05-08 22:30 UTC: tightened same-relation newest-emitted transition reporting so local_qmd_internal seams now keep their carried-drift/runtime-role shifts explicit, and kept smart-query runtime fixed.",
+    "nextCheck": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "currentObjective": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "latestEvidence": "2026-05-08 22:30 UTC builder/testing follow-through: /tmp/sq-family-20260508T1813Z.json remains authoritative, /tmp/sq-family-20260508T2218Z.json remains useful non-authoritative current-family context, same-relation newest-emitted summaries now keep local_qmd_internal role shifts explicit, and smart-query runtime stayed fixed.",
     "latestLocalRelation": "runtime_only_only",
     "latestLocalRuntimeOnly": [
       "default_order"
@@ -66,47 +66,48 @@
       "later_query_drift"
     ],
     "familyOnlyRuntimeOnly": [],
-    "lastUpdated": "2026-05-08 21:56 UTC",
-    "lastRunAt": "2026-05-08T21:56:39Z",
+    "lastUpdated": "2026-05-08 22:30 UTC",
+    "lastRunAt": "2026-05-08T22:30:00Z",
     "latestArtifacts": [
       "/tmp/sq-family-20260508T1813Z.json",
       "/tmp/sq-pair-20260508T1813Z.json",
       "/tmp/sq-family-20260508T1813Z.txt",
       "/tmp/sq-family-20260508T1813Z-current-code-reread.json",
       "/tmp/sq-family-20260508T1813Z-current-code-reread.txt",
-      "/tmp/sq-family-20260508T1640Z.json"
+      "/tmp/sq-family-20260508T2218Z.json",
+      "/tmp/sq-family-20260508T2218Z.txt"
     ],
     "evidence": "/tmp/sq-family-20260508T1813Z.json",
     "lastCommandSet": [
       "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'keeps_persistence_and_explicit_review_context_for_current_authoritative_contract_drift or keeps_explicit_review_context_for_family_only_later_query_drift or marks_family_only_runtime_only_persistence_review_ready or marks_exact_accepted_carried_drift_in_persistence_review_next_action'",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'"
+      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'local_qmd_internal_role_shift_with_same_relation or preserves_newest_emitted_transition_local_qmd_internal_role_shift or newest_emitted_transition_same_relation_local_qmd_internal_seam_shift or newest_emitted_transition_same_relation_local_reopened_seam_shift or latest_local_role_shift_with_same_relation'"
     ],
     "latestLocalCarried": [
       "replay_order",
       "after_reset_order"
     ],
     "recentProgress": [
-      "Updated render_branch_selector_runtime_only_persistence_with_carried_drift_clause(...) so carried-drift-aware persistence review prose accumulates all applicable accepted/persistence/explicit-review clauses instead of returning after the first one.",
-      "Added focused tests that lock both the current authoritative default_order path and the family-only later_query_drift path when persistence review and explicit contract review must appear together.",
-      "Revalidated py_compile, the new targeted clause-coverage shard (4 passed, 478 deselected), and the broader persistence/transition shard (23 passed, 459 deselected) while keeping /tmp/sq-family-20260508T1813Z.json authoritative."
+      "Added LATEST_LOCAL_ANCHOR_AND_LOCAL_QMD_INTERNAL_BUCKET_ROLE_LABELS plus summarize_local_qmd_internal_bucket_role_transitions(...) so newest-emitted same-relation transitions can describe qmd-internal seams moving into carried-drift or runtime-only latest-local roles.",
+      "Threaded local_qmd_internal_bucket_role_transition_summary through newest-emitted transition summary/finalization so rendered summaries now say local qmd-internal seam roles shifted too: ... when that seam changes role instead of disappearing silently.",
+      "Revalidated py_compile and the focused newest-emitted role-shift shard (5 passed, 479 deselected in 0.07s) while keeping /tmp/sq-family-20260508T1813Z.json authoritative and treating /tmp/sq-family-20260508T2218Z.json as non-authoritative current-family context."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
-      "Keep /tmp/sq-family-20260508T1813Z.json authoritative for parity decisions and treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice.",
+      "Keep /tmp/sq-family-20260508T1813Z.json authoritative for parity decisions, keep /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, and treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context.",
       "Run the next comparable same-mode sibling refresh and rebuild the required-command-capture-compatible family against /tmp/sq-family-20260508T1813Z.json.",
-      "Judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift; only reopen runtime retargeting if a mismatch survives across siblings again."
+      "Judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift; only reopen runtime retargeting if a mismatch survives across siblings again.",
+      "If needed, regenerate a fresh current-code reread/family proof so local_qmd_internal_bucket_role_transition_summary appears in emitted JSON/text evidence."
     ]
   },
   "laneState": {
     "builder": {
       "status": "active",
-      "lastRunAt": "2026-05-08T21:56:39Z",
-      "currentObjective": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-      "lastUpdate": "2026-05-08T21:56:39Z",
-      "lastCompletedWork": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
-      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'keeps_persistence_and_explicit_review_context_for_current_authoritative_contract_drift or keeps_explicit_review_context_for_family_only_later_query_drift or marks_family_only_runtime_only_persistence_review_ready or marks_exact_accepted_carried_drift_in_persistence_review_next_action'; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
-      "lastOutcome": "runtime_only_persistence_review_clause_keeps_persistence_and_explicit_review_context",
+      "lastRunAt": "2026-05-08T22:30:00Z",
+      "currentObjective": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "lastUpdate": "2026-05-08T22:30:00Z",
+      "lastCompletedWork": "2026-05-08 22:30 UTC: tightened same-relation newest-emitted transition reporting so local_qmd_internal seams now keep their carried-drift/runtime-role shifts explicit, and kept smart-query runtime fixed.",
+      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'local_qmd_internal_role_shift_with_same_relation or preserves_newest_emitted_transition_local_qmd_internal_role_shift or newest_emitted_transition_same_relation_local_qmd_internal_seam_shift or newest_emitted_transition_same_relation_local_reopened_seam_shift or latest_local_role_shift_with_same_relation'",
+      "lastOutcome": "newest_emitted_local_qmd_internal_role_shift_reporting",
       "activeFamilyReference": "/tmp/sq-family-20260508T1813Z.json",
       "activeLocalAnchor": "1778264193493481144-2380739",
       "activeParitySeams": {
@@ -120,16 +121,16 @@
           "default_order"
         ]
       },
-      "latestEvidence": "2026-05-08 21:56 UTC builder follow-through: /tmp/sq-family-20260508T1813Z.json remains authoritative, runtime-only persistence-review prose now keeps accepted carry plus after_reset_order persistence review plus later_query_drift explicit review together, and smart-query runtime stayed fixed.",
-      "currentTask": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "latestEvidence": "2026-05-08 22:30 UTC builder/testing follow-through: /tmp/sq-family-20260508T1813Z.json remains authoritative, /tmp/sq-family-20260508T2218Z.json remains useful non-authoritative current-family context, same-relation newest-emitted summaries now keep local_qmd_internal role shifts explicit, and smart-query runtime stayed fixed.",
+      "currentTask": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
       "latestFamilyReference": "/tmp/sq-family-20260508T1813Z.json",
-      "verificationSummary": "py_compile stayed green; the new targeted clause-coverage shard stayed green at 4 passed, 478 deselected; the broader persistence/transition shard stayed green at 23 passed, 459 deselected; and no smart-query runtime change is justified because default_order remains the only latest-local runtime-only seam while the checked family still sits in metadata-only contract drift across accepted carry plus after_reset/later_query review.",
+      "verificationSummary": "py_compile stayed green; the focused newest-emitted role-shift shard stayed green at 5 passed, 479 deselected in 0.07s; and no smart-query runtime change is justified because default_order remains the only latest-local runtime-only seam while the checked family still needs after_reset_order persistence and later_query_drift contract judgment.",
       "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778264193493481144-2380739",
-      "currentFocus": "Broader standalone expand parity remains open after the authoritative 18:13 UTC same-mode family refresh; newest emitted bundle 1778264193493481144-2380739 remains the active latest local red anchor, default_order remains the only reopened local runtime-only seam, and the latest compare-harness follow-through now keeps accepted carry plus after_reset_order persistence review plus later_query_drift explicit-review wording together on runtime-only persistence summaries.",
+      "currentFocus": "Broader standalone expand parity remains open after the authoritative 18:13 UTC same-mode family refresh; newest emitted bundle 1778264193493481144-2380739 remains the active latest local red anchor, default_order remains the only reopened local runtime-only seam, and the latest compare-harness follow-through now preserves local_qmd_internal seam role shifts when same-relation newest-emitted transitions move those seams into carried-drift or reopened latest-local roles.",
       "lastUpdateNote": "Builder follow-through tightened runtime-only persistence-review carried-drift wording without changing runtime.",
       "summary": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
       "lastRunSummary": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
-      "nextPriority": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "nextPriority": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
       "activePairReport": "/tmp/sq-pair-20260508T1813Z.json",
       "authoritativeFamilyReport": "/tmp/sq-family-20260508T1813Z.json",
       "authoritativePairReport": "/tmp/sq-pair-20260508T1813Z.json",
@@ -226,5 +227,6 @@
   ],
   "lastCompletedWork": "2026-05-08 21:56 UTC: tightened runtime-only persistence-review carried-drift clause rendering so the authoritative 18:13 family keeps accepted carry, after_reset_order persistence review, and later_query_drift explicit-review work visible together, and kept smart-query runtime fixed.",
   "lastRunAt": "2026-05-08T21:56:39Z",
-  "currentObjective": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the current-tree honesty proof for this builder slice, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again."
+  "currentObjective": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+  "currentTask": "Keep /tmp/sq-family-20260508T1813Z.json as the authoritative same-mode family, treat /tmp/sq-family-20260508T1813Z-current-code-reread.json as the last current-tree honesty proof, treat /tmp/sq-family-20260508T2218Z.json as useful non-authoritative current-family context, keep smart-query runtime fixed, and on the next narrow pass judge whether after_reset_order bundle-count-only drift persists while later_query_drift should be accepted or rejected as contract drift. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again."
 }
