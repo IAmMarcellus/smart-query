@@ -14883,6 +14883,12 @@ def resolve_newest_emitted_split_bundle_transition_relation_fields(
         "reopened_local_bucket_labels": list(
             transition.get(f"{prefix}_reopened_local_bucket_labels") or []
         ),
+        "local_qmd_internal_bucket_keys": list(
+            transition.get(f"{prefix}_local_qmd_internal_bucket_keys") or []
+        ),
+        "local_qmd_internal_bucket_labels": list(
+            transition.get(f"{prefix}_local_qmd_internal_bucket_labels") or []
+        ),
         "active_latest_local_red_anchor_reopened_local_bucket_keys": list(
             transition.get(
                 f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_keys"
@@ -15013,6 +15019,14 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
                     f"{prefix}_reopened_local_bucket_labels",
                 ),
                 (
+                    "local_qmd_internal_bucket_keys",
+                    f"{prefix}_local_qmd_internal_bucket_keys",
+                ),
+                (
+                    "local_qmd_internal_bucket_labels",
+                    f"{prefix}_local_qmd_internal_bucket_labels",
+                ),
+                (
                     "active_latest_local_red_anchor_reopened_local_bucket_keys",
                     f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_keys",
                 ),
@@ -15134,11 +15148,23 @@ def summarize_newest_emitted_split_bundle_transition(
             "previous_reopened_local_bucket_labels": list(
                 previous.get("reopened_local_bucket_labels") or []
             ),
+            "previous_local_qmd_internal_bucket_keys": list(
+                previous.get("local_qmd_internal_bucket_keys") or []
+            ),
+            "previous_local_qmd_internal_bucket_labels": list(
+                previous.get("local_qmd_internal_bucket_labels") or []
+            ),
             "current_reopened_local_bucket_keys": list(
                 current.get("reopened_local_bucket_keys") or []
             ),
             "current_reopened_local_bucket_labels": list(
                 current.get("reopened_local_bucket_labels") or []
+            ),
+            "current_local_qmd_internal_bucket_keys": list(
+                current.get("local_qmd_internal_bucket_keys") or []
+            ),
+            "current_local_qmd_internal_bucket_labels": list(
+                current.get("local_qmd_internal_bucket_labels") or []
             ),
             "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
                 previous.get(
@@ -15191,11 +15217,23 @@ def summarize_newest_emitted_split_bundle_transition(
             "previous_reopened_local_bucket_labels": list(
                 previous.get("reopened_local_bucket_labels") or []
             ),
+            "previous_local_qmd_internal_bucket_keys": list(
+                previous.get("local_qmd_internal_bucket_keys") or []
+            ),
+            "previous_local_qmd_internal_bucket_labels": list(
+                previous.get("local_qmd_internal_bucket_labels") or []
+            ),
             "current_reopened_local_bucket_keys": list(
                 current.get("reopened_local_bucket_keys") or []
             ),
             "current_reopened_local_bucket_labels": list(
                 current.get("reopened_local_bucket_labels") or []
+            ),
+            "current_local_qmd_internal_bucket_keys": list(
+                current.get("local_qmd_internal_bucket_keys") or []
+            ),
+            "current_local_qmd_internal_bucket_labels": list(
+                current.get("local_qmd_internal_bucket_labels") or []
             ),
             "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
                 previous.get(
@@ -15256,11 +15294,23 @@ def summarize_newest_emitted_split_bundle_transition(
         "previous_reopened_local_bucket_labels": list(
             previous.get("reopened_local_bucket_labels") or []
         ),
+        "previous_local_qmd_internal_bucket_keys": list(
+            previous.get("local_qmd_internal_bucket_keys") or []
+        ),
+        "previous_local_qmd_internal_bucket_labels": list(
+            previous.get("local_qmd_internal_bucket_labels") or []
+        ),
         "current_reopened_local_bucket_keys": list(
             current.get("reopened_local_bucket_keys") or []
         ),
         "current_reopened_local_bucket_labels": list(
             current.get("reopened_local_bucket_labels") or []
+        ),
+        "current_local_qmd_internal_bucket_keys": list(
+            current.get("local_qmd_internal_bucket_keys") or []
+        ),
+        "current_local_qmd_internal_bucket_labels": list(
+            current.get("local_qmd_internal_bucket_labels") or []
         ),
         "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": list(
             previous.get("active_latest_local_red_anchor_reopened_local_bucket_keys")
@@ -26772,6 +26822,36 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             f"prior={newest_emitted_split_bundle_transition.get('previous_relation_status', '<none>') or '<none>'}, "
             f"current={newest_emitted_split_bundle_transition.get('current_relation_status', '<none>') or '<none>'}"
         )
+        previous_newest_emitted_qmd_only_labels = [
+            str(label)
+            for label in (
+                newest_emitted_split_bundle_transition.get(
+                    "previous_local_qmd_internal_bucket_labels"
+                )
+                or []
+            )
+            if str(label).strip()
+        ]
+        if previous_newest_emitted_qmd_only_labels:
+            lines.append(
+                "- prior newest-emitted same-row qmd-only seams: "
+                + render_surface_list(previous_newest_emitted_qmd_only_labels)
+            )
+        current_newest_emitted_qmd_only_labels = [
+            str(label)
+            for label in (
+                newest_emitted_split_bundle_transition.get(
+                    "current_local_qmd_internal_bucket_labels"
+                )
+                or []
+            )
+            if str(label).strip()
+        ]
+        if current_newest_emitted_qmd_only_labels:
+            lines.append(
+                "- current newest-emitted same-row qmd-only seams: "
+                + render_surface_list(current_newest_emitted_qmd_only_labels)
+            )
         (
             active_anchor_transition_status,
             active_anchor_transition_summary,

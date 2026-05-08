@@ -9350,6 +9350,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             {
                 "bundle_label": "1778085167330667984-1771629",
                 "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                "local_qmd_internal_bucket_keys": ["after_reset_order"],
+                "local_qmd_internal_bucket_labels": ["after-reset order"],
                 "active_latest_local_red_anchor_bundle_label": "1778085167330667900-1771620",
                 "relation_to_active_latest_local_red_anchor_summary": (
                     "newest emitted bundle 1778085167330667984-1771629 is locally green on smart-query default/replay, "
@@ -9360,6 +9362,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "newest_emitted_split_bundle": {
                     "bundle_label": "1778055126504344287-964853",
                     "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "local_qmd_internal_bucket_keys": ["replay_order"],
+                    "local_qmd_internal_bucket_labels": ["replay order"],
                     "active_latest_local_red_anchor_bundle_label": "1778055126504344200-964850",
                     "relation_to_active_latest_local_red_anchor_summary": (
                         "newest emitted bundle 1778055126504344287-964853 is locally green on smart-query default/replay, "
@@ -9381,6 +9385,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn(
             "active latest local red anchor moved 1778055126504344200-964850 -> 1778085167330667900-1771620",
             transition["summary"],
+        )
+        self.assertEqual(
+            transition["previous_local_qmd_internal_bucket_labels"],
+            ["replay order"],
+        )
+        self.assertEqual(
+            transition["current_local_qmd_internal_bucket_labels"],
+            ["after-reset order"],
         )
 
     def test_render_split_bundle_branch_selector_summary_includes_newest_emitted_bundle_transition(self) -> None:
@@ -9507,9 +9519,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         "replay order",
                         "default order",
                     ],
+                    "previous_local_qmd_internal_bucket_labels": ["after-reset order"],
                     "current_active_latest_local_red_anchor_reopened_local_bucket_labels": [
                         "after-reset order",
                     ],
+                    "current_local_qmd_internal_bucket_labels": ["replay order"],
                     "current_reopened_local_bucket_labels": ["replay order"],
                     "previous_relation_summary": "stale previous relation summary",
                     "current_relation_summary": "stale current relation summary",
@@ -9519,6 +9533,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn(
             "- summary: newest emitted split bundle advanced 1778105607043420172-2326522 -> 1778106192049360351-2341978 and changed relation to the active latest local red anchor (locally_green_newest_bundle_keeps_older_red_anchor_active -> locally_red_newest_bundle_differs_from_active_red_anchor); newest emitted bundle 1778106192049360351-2341978 is locally red on replay order, but the active latest local red anchor is still reported as 1778106192049360300-2341900 reopening after-reset order; active latest local red anchor moved 1778105607043420100-2326500 -> 1778106192049360300-2341900",
+            rendered,
+        )
+        self.assertIn(
+            "- prior newest-emitted same-row qmd-only seams: after-reset order",
+            rendered,
+        )
+        self.assertIn(
+            "- current newest-emitted same-row qmd-only seams: replay order",
             rendered,
         )
         self.assertNotIn(
