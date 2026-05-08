@@ -9112,6 +9112,51 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["default_order"],
         )
 
+    def test_summarize_newest_emitted_split_bundle_marks_red_newest_bundle_with_older_active_anchor_as_separate_authority(self) -> None:
+        summary = MODULE.summarize_newest_emitted_split_bundle(
+            [
+                self._report(
+                    bundle_label="1777551016467431498-36416",
+                    default_order=["zeta.md", "epsilon.md", "beta.md"],
+                    replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                    smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                    smart_query_replay_order=["zeta.md", "beta.md", "epsilon.md"],
+                    request_query_two="vec:definition+retrieval+significance",
+                    revealed_query_two="vec: definition of retrieval and its significance",
+                    typed_plan_query_two="vec: definition of retrieval and its significance",
+                    default_order_divergence="#1: zeta.md != epsilon.md",
+                ),
+                self._report(
+                    bundle_label="1778055126504344287-964853",
+                    default_order=["beta.md", "epsilon.md", "zeta.md"],
+                    replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                    smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                    smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md"],
+                    request_query_two="vec:definition+importance+retrieval",
+                    revealed_query_two="vec: definition of retrieval and its importance",
+                    typed_plan_query_two="vec: definition of retrieval and its importance",
+                    default_order_divergence="#1: beta.md != epsilon.md",
+                ),
+            ],
+            latest_local_smart_query_red_anchor={
+                "bundle_label": "1777551016467431498-36416",
+                "reopened_local_bucket_keys": ["default_order", "replay_order"],
+            },
+        )
+
+        self.assertEqual(
+            summary["status"],
+            "locally_red_newest_bundle_differs_from_active_red_anchor",
+        )
+        self.assertEqual(
+            summary["authority_note"],
+            "keep the exact newest emitted bundle separate from the active latest local red anchor when the checked family still reports an older sibling as the authoritative red anchor",
+        )
+        self.assertEqual(
+            summary["relation_to_active_latest_local_red_anchor_summary"],
+            "newest emitted bundle 1778055126504344287-964853 is locally red on default order, but the active latest local red anchor is still reported as 1777551016467431498-36416",
+        )
+
     def test_summarize_split_bundle_branch_selector_reports_marks_green_newest_bundle_when_same_bundle_is_active_red_anchor(self) -> None:
         reports = [
             self._report(

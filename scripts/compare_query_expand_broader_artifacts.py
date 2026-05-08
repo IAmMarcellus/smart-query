@@ -14512,6 +14512,10 @@ def summarize_newest_emitted_split_bundle(
                 f"newest emitted bundle {bundle_label} is locally red{reopened_local_summary}, "
                 f"but the active latest local red anchor is still reported as {active_red_anchor_bundle_label}"
             )
+            authority_note = (
+                "keep the exact newest emitted bundle separate from the active latest local red anchor "
+                "when the checked family still reports an older sibling as the authoritative red anchor"
+            )
 
     return {
         "bundle_label": bundle_label,
