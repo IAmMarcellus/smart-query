@@ -6782,6 +6782,8 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_next_acti
     changed_bucket_review_lines: list[str],
     anchor_runtime_only_present: bool,
     family_only_runtime_only_present: bool,
+    anchor_runtime_only_bucket_labels: list[str] | None = None,
+    family_only_runtime_only_bucket_labels: list[str] | None = None,
 ) -> str:
     carried_drift_clause = (
         render_branch_selector_runtime_only_persistence_with_carried_drift_clause(
@@ -6791,16 +6793,50 @@ def render_branch_selector_runtime_only_persistence_with_carried_drift_next_acti
         )
     )
 
+    anchor_runtime_only_labels = [
+        str(label)
+        for label in (anchor_runtime_only_bucket_labels or [])
+        if str(label).strip()
+    ]
+    family_only_runtime_only_labels = [
+        str(label)
+        for label in (family_only_runtime_only_bucket_labels or [])
+        if str(label).strip()
+    ]
+    anchor_runtime_only_detail = render_surface_list(anchor_runtime_only_labels)
+    family_only_runtime_only_detail = render_surface_list(
+        family_only_runtime_only_labels
+    )
+
     if anchor_runtime_only_present and family_only_runtime_only_present:
-        base = (
-            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor"
-        )
+        if anchor_runtime_only_detail and family_only_runtime_only_detail:
+            base = (
+                "judge whether latest-local runtime-only reopen on "
+                f"{anchor_runtime_only_detail} persists and whether family-only runtime-only blockers "
+                f"{family_only_runtime_only_detail} stay off the latest local anchor"
+            )
+        else:
+            base = (
+                "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor"
+            )
     elif anchor_runtime_only_present:
-        base = "judge whether this latest-local runtime-only reopen persists"
+        if anchor_runtime_only_detail:
+            base = (
+                "judge whether latest-local runtime-only reopen on "
+                f"{anchor_runtime_only_detail} persists"
+            )
+        else:
+            base = "judge whether this latest-local runtime-only reopen persists"
     elif family_only_runtime_only_present:
-        base = (
-            "judge whether the family-only runtime-only blockers stay off the latest local anchor"
-        )
+        if family_only_runtime_only_detail:
+            base = (
+                "judge whether family-only runtime-only blockers "
+                f"{family_only_runtime_only_detail} stay off the latest local anchor"
+            )
+        else:
+            base = (
+                "judge whether the family-only runtime-only blockers stay off the latest local anchor"
+            )
     else:
         return "focus the next review on carried drift or any still-unclassified local seam instead"
 
@@ -17322,6 +17358,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
                         changed_bucket_review_lines=changed_bucket_review_lines,
                         anchor_runtime_only_present=True,
                         family_only_runtime_only_present=True,
+                        anchor_runtime_only_bucket_labels=anchor_runtime_only_bucket_labels,
+                        family_only_runtime_only_bucket_labels=remaining_runtime_only_bucket_labels,
                     )
                 )
             else:
@@ -17347,6 +17385,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
                         changed_bucket_review_lines=changed_bucket_review_lines,
                         anchor_runtime_only_present=True,
                         family_only_runtime_only_present=False,
+                        anchor_runtime_only_bucket_labels=anchor_runtime_only_bucket_labels,
+                        family_only_runtime_only_bucket_labels=remaining_runtime_only_bucket_labels,
                     )
                 )
             else:
@@ -17372,6 +17412,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
                         changed_bucket_review_lines=changed_bucket_review_lines,
                         anchor_runtime_only_present=False,
                         family_only_runtime_only_present=True,
+                        anchor_runtime_only_bucket_labels=anchor_runtime_only_bucket_labels,
+                        family_only_runtime_only_bucket_labels=remaining_runtime_only_bucket_labels,
                     )
                 )
             else:
@@ -20150,6 +20192,74 @@ def resolve_latest_local_anchor_freeze_vs_runtime_transition_render_fields(
     return normalized
 
 
+def _normalize_latest_local_anchor_relation_bucket_keys_from_labels(
+    relation: dict[str, Any],
+) -> dict[str, Any]:
+    normalized = dict(relation)
+    for field_prefix in (
+        "anchor_bucket",
+        "anchor_changed_bucket",
+        "anchor_runtime_only_bucket",
+        "anchor_runtime_only_ready_bucket",
+        "anchor_runtime_only_unresolved_bucket",
+        "anchor_runtime_only_missing_candidate_bucket",
+        "anchor_unclassified_bucket",
+        "remaining_changed_bucket",
+        "remaining_runtime_only_bucket",
+        "remaining_runtime_only_ready_bucket",
+        "remaining_runtime_only_unresolved_bucket",
+        "remaining_runtime_only_missing_candidate_bucket",
+    ):
+        key_field = f"{field_prefix}_keys"
+        label_field = f"{field_prefix}_labels"
+        bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                str(bucket_key)
+                for bucket_key in (normalized.get(key_field) or [])
+                if str(bucket_key).strip()
+            ]
+        )
+        if not bucket_keys:
+            bucket_keys = order_compatibility_target_bucket_keys(
+                compatibility_target_bucket_key_from_label(label)
+                for label in (normalized.get(label_field) or [])
+            )
+        if bucket_keys:
+            normalized[key_field] = bucket_keys
+            normalized[label_field] = [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in bucket_keys
+            ]
+
+    if not normalized.get("anchor_bucket_keys"):
+        anchor_bucket_keys = order_compatibility_target_bucket_keys(
+            [
+                *[
+                    str(bucket_key)
+                    for bucket_key in (
+                        normalized.get("anchor_changed_bucket_keys") or []
+                    )
+                    if str(bucket_key).strip()
+                ],
+                *[
+                    str(bucket_key)
+                    for bucket_key in (
+                        normalized.get("anchor_runtime_only_bucket_keys") or []
+                    )
+                    if str(bucket_key).strip()
+                ],
+            ]
+        )
+        if anchor_bucket_keys:
+            normalized["anchor_bucket_keys"] = anchor_bucket_keys
+            normalized["anchor_bucket_labels"] = [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in anchor_bucket_keys
+            ]
+
+    return normalized
+
+
 def resolve_latest_local_anchor_freeze_vs_runtime_relation(
     relation: dict[str, Any] | None,
     *,
@@ -20158,6 +20268,10 @@ def resolve_latest_local_anchor_freeze_vs_runtime_relation(
 ) -> dict[str, Any]:
     if not isinstance(relation, dict):
         relation = {}
+    else:
+        relation = _normalize_latest_local_anchor_relation_bucket_keys_from_labels(
+            relation
+        )
 
     reconstructed_anchor = (
         dict(latest_local_smart_query_red_anchor)
@@ -25970,18 +26084,25 @@ def _normalize_latest_local_anchor_transition_bucket_keys_from_labels(
     ):
         key_field = f"{field_prefix}_keys"
         label_field = f"{field_prefix}_labels"
-        if normalized.get(key_field):
-            continue
-        label_values = normalized.get(label_field) or []
         key_values = order_compatibility_target_bucket_keys(
-            compatibility_target_bucket_key_from_label(label)
-            for label in label_values
+            [
+                str(bucket_key)
+                for bucket_key in (normalized.get(key_field) or [])
+                if str(bucket_key).strip()
+            ]
         )
+        if not key_values:
+            key_values = order_compatibility_target_bucket_keys(
+                compatibility_target_bucket_key_from_label(label)
+                for label in (normalized.get(label_field) or [])
+            )
         if key_values:
             normalized[key_field] = key_values
+            normalized[label_field] = [
+                compatibility_target_bucket_label(bucket_key)
+                for bucket_key in key_values
+            ]
     return normalized
-
-    return resolved
 
 
 def summarize_prior_family_report_selection_relation(

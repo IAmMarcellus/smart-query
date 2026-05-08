@@ -14482,7 +14482,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
+            "judge whether latest-local runtime-only reopen on default order, replay order, and after-reset order persists and whether family-only runtime-only blockers later-query drift stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_keeps_full_carried_drift_context_when_runtime_only_is_split(self) -> None:
@@ -14550,7 +14550,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+            "judge whether latest-local runtime-only reopen on replay order persists and whether family-only runtime-only blockers later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order and query-#2 and after-reset order bundle-count-only drift persists cleanly",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_family_only_runtime_only_persistence_review_ready(self) -> None:
@@ -14595,7 +14595,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
+            "judge whether family-only runtime-only blockers query-#2 and later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_marks_exact_accepted_carried_drift_in_persistence_review_next_action(self) -> None:
@@ -14658,7 +14658,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order",
+            "judge whether latest-local runtime-only reopen on replay order and after-reset order persists and whether family-only runtime-only blockers query-#2 and later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_keeps_explicit_review_context_for_family_only_later_query_drift(self) -> None:
@@ -14716,7 +14716,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether this latest-local runtime-only reopen persists while accepted carried drift stays fixed on default order, replay order, and query-#2 and later-query drift still needs explicit contract review",
+            "judge whether latest-local runtime-only reopen on after-reset order persists while accepted carried drift stays fixed on default order, replay order, and query-#2 and later-query drift still needs explicit contract review",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
@@ -21055,7 +21055,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "latest_local_anchor_freeze_vs_runtime_relation": {
                     "runtime_only_persistence_review_status": "ready_for_persistence_review",
                     "runtime_only_persistence_review_summary": "every runtime-only seam on the latest local anchor and in the family-only remainder already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage while accepted carried drift stays fixed on query-#2",
-                    "runtime_only_persistence_review_next_action": "judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
+                    "runtime_only_persistence_review_next_action": "judge whether latest-local runtime-only reopen on default order, replay order, and after-reset order persists and whether family-only runtime-only blockers later-query drift stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
                 },
             }
         )
@@ -21069,7 +21069,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor runtime-only persistence review next action: judge whether this latest-local runtime-only reopen persists and whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
+            "- latest local anchor runtime-only persistence review next action: judge whether latest-local runtime-only reopen on default order, replay order, and after-reset order persists and whether family-only runtime-only blockers later-query drift stay off the latest local anchor while accepted carried drift stays fixed on query-#2",
             rendered,
         )
 
@@ -21079,7 +21079,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "latest_local_anchor_freeze_vs_runtime_relation": {
                     "runtime_only_persistence_review_status": "ready_for_persistence_review",
                     "runtime_only_persistence_review_summary": "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
-                    "runtime_only_persistence_review_next_action": "judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
+                    "runtime_only_persistence_review_next_action": "judge whether family-only runtime-only blockers query-#2 and later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
                 },
             }
         )
@@ -21093,7 +21093,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- latest local anchor runtime-only persistence review next action: judge whether the family-only runtime-only blockers stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
+            "- latest local anchor runtime-only persistence review next action: judge whether family-only runtime-only blockers query-#2 and later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order and replay order and after-reset order bundle-count-only drift persists cleanly",
             rendered,
         )
 
@@ -23663,6 +23663,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            "- latest local anchor runtime-only persistence review next action: judge whether family-only runtime-only blockers later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+            rendered,
+        )
+        self.assertIn(
             "- latest local anchor drift summary: latest local red anchor 1778112927656305503-2523025 reopens only carried-drift seams: replay order; family-only carried remainder still open elsewhere in the family: default order, after-reset order, and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
             rendered,
         )
@@ -23711,6 +23715,66 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "latest_local_anchor_freeze_vs_runtime_relation": {
                     "status": "stale",
                     "summary": "stale latest-local relation summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- latest local anchor drift relation: runtime_only_only",
+            rendered,
+        )
+        self.assertIn(
+            "- latest local anchor drift summary: latest local red anchor 1778192128437051207-452766 reopens only runtime-only seams outside the carried drift: after-reset order; family-only carried remainder still open elsewhere in the family: default order, replay order, query-#2, and later-query drift",
+            rendered,
+        )
+        self.assertNotIn("stale latest-local relation summary", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_latest_local_anchor_relation_fields_from_label_only_relation_payload(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "after_reset_order=after-reset order already has a narrowed-target representative in this report"
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "after_reset_order=judge whether after-reset order stays on the latest local anchor on the next comparable family refresh"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "stale",
+                    "summary": "stale latest-local relation summary",
+                    "anchor_bundle_label": "1778192128437051207-452766",
+                    "anchor_bucket_labels": ["after-reset order"],
+                    "anchor_runtime_only_bucket_labels": ["after-reset order"],
+                    "remaining_changed_bucket_labels": [
+                        "default order",
+                        "replay order",
+                        "query-#2",
+                        "later-query drift",
+                    ],
                 },
             }
         )
@@ -29193,6 +29257,10 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "every remaining family-only runtime-only blocker already has a narrowed-target representative, so the next review can focus on whether that blocker set stays off the latest local anchor instead of on candidate coverage while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly",
         )
         self.assertEqual(
+            relation["runtime_only_persistence_review_next_action"],
+            "judge whether family-only runtime-only blockers later-query drift stay off the latest local anchor while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly",
+        )
+        self.assertEqual(
             relation["summary"],
             "latest local red anchor 1778112927656305503-2523025 reopens only carried-drift seams: replay order; family-only carried remainder still open elsewhere in the family: default order, after-reset order, and query-#2; other runtime-only blockers still open elsewhere in the family: later-query drift",
         )
@@ -29251,6 +29319,116 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             summary["latest_local_smart_query_red_anchor"]["reopened_local_bucket_keys"],
             ["after_reset_order"],
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_latest_local_anchor_relation_fields_from_label_only_relation_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "changed_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "query_two",
+                        "later_query_drift",
+                    ],
+                    "runtime_blocking_changed_bucket_keys": [],
+                    "blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_keys": ["after_reset_order"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "after_reset_order=after-reset order already has a narrowed-target representative in this report"
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "after_reset_order=judge whether after-reset order stays on the latest local anchor on the next comparable family refresh"
+                    ],
+                    "exact_changed_bucket_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 212 -> 214)",
+                        "replay_order=replay order (bundle count: 147 -> 148)",
+                        "query_two=query-#2 (bundle count: 157 -> 158)",
+                        "later_query_drift=later-query drift (bundle count: 32 -> 33)",
+                    ],
+                },
+                "latest_local_anchor_freeze_vs_runtime_relation": {
+                    "status": "stale",
+                    "summary": "stale latest-local relation summary",
+                    "anchor_bundle_label": "1778192128437051207-452766",
+                    "anchor_bucket_labels": ["after-reset order"],
+                    "anchor_runtime_only_bucket_labels": ["after-reset order"],
+                    "remaining_changed_bucket_labels": [
+                        "default order",
+                        "replay order",
+                        "query-#2",
+                        "later-query drift",
+                    ],
+                },
+            }
+        )
+
+        relation = summary["latest_local_anchor_freeze_vs_runtime_relation"]
+        self.assertEqual(relation["status"], "runtime_only_only")
+        self.assertEqual(relation["anchor_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(
+            relation["summary"],
+            "latest local red anchor 1778192128437051207-452766 reopens only runtime-only seams outside the carried drift: after-reset order; family-only carried remainder still open elsewhere in the family: default order, replay order, query-#2, and later-query drift",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_latest_local_anchor_transition_fields_from_label_only_legacy_payload(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "latest_local_anchor_freeze_vs_runtime_transition": {
+                    "status": "runtime_only_persists_new_anchor_changed_seams",
+                    "summary": "stale latest-local transition summary without the seam-role shift",
+                    "anchor_seam_overlap_summary": "stale latest-local seam overlap summary",
+                    "runtime_only_persistence_review_transition_summary": "stale runtime-only persistence review summary",
+                    "previous_relation_status": "runtime_only_only",
+                    "current_relation_status": "runtime_only_only",
+                    "previous_anchor_bundle_label": "1778105607043420172-2326522",
+                    "current_anchor_bundle_label": "1778106192049360351-2341978",
+                    "previous_carried_drift_relation_status": "family_only",
+                    "current_carried_drift_relation_status": "no_carried_drift",
+                    "previous_anchor_bucket_labels": ["default order", "replay order"],
+                    "current_anchor_bucket_labels": ["default order", "after-reset order"],
+                    "previous_anchor_carried_drift_bucket_labels": [],
+                    "current_anchor_carried_drift_bucket_labels": [],
+                    "previous_remaining_carried_drift_bucket_labels": ["after-reset order"],
+                    "current_remaining_carried_drift_bucket_labels": [],
+                    "previous_anchor_runtime_only_bucket_labels": ["default order", "replay order"],
+                    "current_anchor_runtime_only_bucket_labels": ["default order", "after-reset order"],
+                    "previous_remaining_runtime_only_bucket_labels": ["query-#2", "later-query drift"],
+                    "current_remaining_runtime_only_bucket_labels": ["replay order", "query-#2", "later-query drift"],
+                    "previous_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                    "current_runtime_only_persistence_review_status": "ready_for_persistence_review",
+                },
+            }
+        )
+
+        transition = summary["latest_local_anchor_freeze_vs_runtime_transition"]
+        self.assertEqual(
+            transition["previous_anchor_bucket_keys"],
+            ["default_order", "replay_order"],
+        )
+        self.assertEqual(
+            transition["current_anchor_bucket_keys"],
+            ["default_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            transition["anchor_seam_overlap_summary"],
+            "the latest local anchor kept some latest-local seams, dropped others, and picked up new ones",
+        )
+        self.assertEqual(
+            transition["runtime_only_persistence_review_transition_summary"],
+            "latest-local and family-only runtime-only persistence review stayed ready across comparable family reports, but the underlying runtime-only blockers shifted: anchor-local runtime-only seams still shared: default order; newly anchor-local runtime-only seams: after-reset order; runtime-only seams no longer reopened on latest local anchor: replay order; family-only runtime-only remainder still shared: query-#2 and later-query drift; newly family-only runtime-only remainder seams: replay order; runtime-only blocker set shifted too: runtime-only seams still shared: default order, replay order, query-#2, and later-query drift; newly runtime-only seams: after-reset order",
+        )
+        self.assertEqual(
+            transition["summary"],
+            "the latest-local runtime-only reopen persists across a new local anchor (1778105607043420172-2326522 -> 1778106192049360351-2341978), but its seam set shifted from default order and replay order to default order and after-reset order (seam roles shifted too: replay order moved from anchor-local runtime-only reopen to family-only runtime-only remainder; after-reset order moved from family-only carried remainder to anchor-local runtime-only reopen; latest-local and family-only runtime-only persistence review stayed ready across comparable family reports, but the underlying runtime-only blockers shifted)",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_latest_local_anchor_lineage_fields_without_previous_query_family_summary(self) -> None:
