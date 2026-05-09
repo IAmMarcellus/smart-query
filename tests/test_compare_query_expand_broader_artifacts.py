@@ -20557,6 +20557,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "previous_selection_mode": "require-command-capture-compatible",
                     "current_requested_selection_mode": "require-command-capture-compatible",
                     "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "current_selected_bundle_dirs": ["/tmp/current-a", "/tmp/current-b"],
+                    "previous_selected_bundle_dirs": ["/tmp/current-a", "/tmp/current-b"],
                     "summary": "the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed",
                 },
             }
@@ -20576,6 +20578,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- requested selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
             rendered,
         )
+        self.assertIn("- selected bundle counts: current=2, prior=2", rendered)
+        self.assertIn("- prior frozen subset reuse: yes (2 bundles)", rendered)
         self.assertIn(
             "- summary: the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed",
             rendered,
@@ -20629,6 +20633,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "previous_selection_mode": "prefer-command-capture-compatible",
                     "current_requested_selection_mode": "prefer-command-capture-compatible",
                     "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                        "/tmp/current-c",
+                    ],
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                    ],
                     "summary": "stale selection summary",
                 },
             }
@@ -20646,8 +20659,48 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- requested selection modes: current=require-command-capture-compatible, prior=prefer-command-capture-compatible",
             rendered,
         )
+        self.assertIn("- selected bundle counts: current=3, prior=2", rendered)
         self.assertIn(
             "- summary: the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+            rendered,
+        )
+        self.assertNotIn("stale selection summary", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_recomputes_selection_match_with_bundle_delta(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                        "/tmp/current-c",
+                    ],
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                    ],
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- selection relation: selection_mode_match (continuity comparable=yes)",
+            rendered,
+        )
+        self.assertIn("- selected bundle counts: current=3, prior=2", rendered)
+        self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
+        self.assertIn(
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The live selected bundle list changed though, so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)

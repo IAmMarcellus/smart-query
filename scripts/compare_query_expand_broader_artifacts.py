@@ -9400,9 +9400,11 @@ def resolve_prior_family_report_selection_relation_render_fields(
         previous_summary={
             "selection_mode": previous_selection_mode,
             "requested_selection_mode": previous_requested_selection_mode,
+            "selected_bundle_dirs": relation.get("previous_selected_bundle_dirs") or [],
         },
         current_selection_mode=current_selection_mode,
         current_requested_selection_mode=current_requested_selection_mode,
+        current_selected_bundle_dirs=relation.get("current_selected_bundle_dirs") or [],
     )
     return {**relation, **resolved}
 
@@ -27586,6 +27588,55 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                 "- requested selection modes: "
                 f"current={current_requested_selection_mode}, prior={previous_requested_selection_mode}"
             )
+            current_selected_bundle_count = int(
+                prior_family_report_selection_relation.get(
+                    "current_selected_bundle_count"
+                )
+                or 0
+            )
+            previous_selected_bundle_count = int(
+                prior_family_report_selection_relation.get(
+                    "previous_selected_bundle_count"
+                )
+                or 0
+            )
+            if current_selected_bundle_count or previous_selected_bundle_count:
+                lines.append(
+                    "- selected bundle counts: "
+                    f"current={current_selected_bundle_count}, prior={previous_selected_bundle_count}"
+                )
+            if prior_family_report_selection_relation.get(
+                "reuse_prior_selected_bundle_dirs"
+            ):
+                reused_selected_bundle_count = int(
+                    prior_family_report_selection_relation.get(
+                        "reused_selected_bundle_count"
+                    )
+                    or previous_selected_bundle_count
+                    or 0
+                )
+                lines.append(
+                    "- prior frozen subset reuse: "
+                    f"yes ({reused_selected_bundle_count} bundle{'s' if reused_selected_bundle_count != 1 else ''})"
+                )
+            else:
+                added_selected_bundle_count = int(
+                    prior_family_report_selection_relation.get(
+                        "added_selected_bundle_count"
+                    )
+                    or 0
+                )
+                removed_selected_bundle_count = int(
+                    prior_family_report_selection_relation.get(
+                        "removed_selected_bundle_count"
+                    )
+                    or 0
+                )
+                if added_selected_bundle_count or removed_selected_bundle_count:
+                    lines.append(
+                        "- selected bundle delta: "
+                        f"added={added_selected_bundle_count}, removed={removed_selected_bundle_count}"
+                    )
             if prior_family_report_selection_relation.get("summary"):
                 lines.append(
                     f"- summary: {prior_family_report_selection_relation.get('summary')}"
