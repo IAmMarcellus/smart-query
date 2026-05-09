@@ -27633,23 +27633,25 @@ def summarize_prior_family_report_selection_relation(
         )
 
     if previous_selected_bundle_dirs and current_selected_bundle_dirs:
-        if previous_selected_bundle_dirs == current_selected_bundle_dirs:
+        if sorted(previous_selected_bundle_dirs) == sorted(current_selected_bundle_dirs):
             relation["reuse_prior_selected_bundle_dirs"] = True
             relation["reused_selected_bundle_count"] = len(previous_selected_bundle_dirs)
             relation["summary"] = append_summary_sentence(
                 relation["summary"],
-                "The selected bundle list also matches exactly, so a current-tree reread can safely reuse the same frozen subset.",
+                "The selected bundle set also matches exactly, so a current-tree reread can safely reuse the same frozen subset.",
             )
         else:
+            previous_selected_bundle_dir_set = set(previous_selected_bundle_dirs)
+            current_selected_bundle_dir_set = set(current_selected_bundle_dirs)
             added_bundle_dirs = [
                 bundle_dir
                 for bundle_dir in current_selected_bundle_dirs
-                if bundle_dir not in previous_selected_bundle_dirs
+                if bundle_dir not in previous_selected_bundle_dir_set
             ]
             removed_bundle_dirs = [
                 bundle_dir
                 for bundle_dir in previous_selected_bundle_dirs
-                if bundle_dir not in current_selected_bundle_dirs
+                if bundle_dir not in current_selected_bundle_dir_set
             ]
             relation["added_selected_bundle_dirs"] = added_bundle_dirs
             relation["removed_selected_bundle_dirs"] = removed_bundle_dirs
