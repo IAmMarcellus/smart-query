@@ -14466,6 +14466,59 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "latest local red anchor 1778098879916500758-2145761 reopens only runtime-only seams outside the carried drift: after-reset order; family-only carried remainder still open elsewhere in the family: accepted carried drift on default order, replay order, and query-#2 and explicit contract review on later-query drift",
         )
 
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_reports_family_only_explicit_replay_after_reset_review(self) -> None:
+        relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            {
+                "bundle_label": "1778314752759129163-3736963",
+                "reopened_local_bucket_keys": ["default_order"],
+            },
+            {
+                "changed_bucket_keys": ["replay_order", "after_reset_order"],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "explicit_bundle_count_contract_decision": {
+                    "accepted_bucket_group_keys": [],
+                    "pending_persistence_refresh_bucket_keys": [],
+                    "pending_explicit_review_bucket_keys": [
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                },
+                "bundle_count_drift_lines": [
+                    "replay_order=replay order (bundle count: 169 -> 170)",
+                    "after_reset_order=after-reset order (bundle count: 229 -> 230)",
+                ],
+            },
+        )
+
+        self.assertEqual(relation["status"], "runtime_only_only")
+        self.assertEqual(relation["carried_drift_relation_status"], "family_only")
+        self.assertEqual(relation["runtime_only_relation_status"], "split_between_anchor_and_family")
+        self.assertEqual(relation["anchor_runtime_only_bucket_keys"], ["default_order"])
+        self.assertEqual(
+            relation["remaining_changed_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            relation["remaining_runtime_only_bucket_keys"],
+            ["query_two", "later_query_drift"],
+        )
+        self.assertEqual(
+            relation["carried_drift_relation_summary"],
+            "carried drift remains only in the family-only carried remainder outside latest local red anchor 1778314752759129163-3736963: explicit contract review on replay order and after-reset order",
+        )
+        self.assertEqual(
+            relation["runtime_only_relation_summary"],
+            "runtime-only blockers split between latest local red anchor 1778314752759129163-3736963 (default order) and family-only remainder (query-#2 and later-query drift)",
+        )
+        self.assertEqual(
+            relation["summary"],
+            "latest local red anchor 1778314752759129163-3736963 reopens only runtime-only seams outside the carried drift: default order; family-only carried remainder still open elsewhere in the family: explicit contract review on replay order and after-reset order; other runtime-only blockers still open elsewhere in the family: query-#2 and later-query drift",
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_filters_carried_drift_review_lines(self) -> None:
         relation = MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
             {
@@ -15146,11 +15199,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_summary"],
-            "every runtime-only seam on the latest local anchor already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly and later-query drift still needs explicit contract review",
+            "every runtime-only seam on the latest local anchor already has a narrowed-target representative, so the next review can focus on whether this local reopen persists instead of on candidate coverage while accepted carried drift stays fixed on default order, replay order, query-#2, and later-query drift and after-reset order bundle-count-only drift persists cleanly",
         )
         self.assertEqual(
             relation["runtime_only_persistence_review_next_action"],
-            "judge whether latest-local runtime-only reopen on default order persists while accepted carried drift stays fixed on default order, replay order, and query-#2 and after-reset order bundle-count-only drift persists cleanly and later-query drift still needs explicit contract review",
+            "judge whether latest-local runtime-only reopen on default order persists while accepted carried drift stays fixed on default order, replay order, query-#2, and later-query drift and after-reset order bundle-count-only drift persists cleanly",
         )
 
     def test_summarize_latest_local_anchor_freeze_vs_runtime_transition_tracks_persistent_runtime_only_reopen_on_new_anchor(self) -> None:
