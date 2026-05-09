@@ -2,6 +2,24 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-05-09 22:18 UTC):
+  - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/doc-state pass, made no smart-query runtime change, and corrected the earlier 22:05 read by fully waiting the ignored-live rerun before refreshing one more comparable same-mode sibling/family plus a matching frozen-subset current-tree reread.
+  - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate'`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, `cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture`, `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T2218Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778365211032627519-883599`, `python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T2218Z.json --prior-family-report-json /tmp/sq-family-20260509T2205Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T2218Z.txt`, and the matching frozen-subset reread to `/tmp/sq-family-20260509T2218Z-current-code-reread.json`.
+  - Results:
+    - `py_compile` stayed green.
+    - Focused Python compare shard stayed green at `59 passed, 458 deselected in 0.11s`.
+    - Exact Rust replay guard stayed green at `1 passed`.
+    - Ignored-live broader qmd guard failed with code `101` while still emitting bundle `1778365211032627519-883599`.
+    - Refreshed authoritative artifacts are `/tmp/sq-pair-20260509T2218Z.json`, `/tmp/sq-family-20260509T2218Z.json`, `/tmp/sq-family-20260509T2218Z.txt`, and `/tmp/sq-family-20260509T2218Z-current-code-reread.json`.
+  - Current parity read after the refresh:
+    - Newest emitted bundle `1778365211032627519-883599` is itself the active latest local red anchor.
+    - Local qmd default diverges from the smart-query default row immediately at `#1` (`zeta.md` vs `epsilon.md`).
+    - Local qmd replay matches the smart-query replay row exactly.
+    - Local qmd after-reset diverges from the smart-query default row at `#2` (`epsilon.md` vs `beta.md`).
+    - The refreshed same-mode family summary now reads `495` selected bundles and softens to `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`, but still leaves `default_order + replay_order + after_reset_order + query_two + later_query_drift` explicit as checked-family runtime-only blockers.
+    - The matching frozen-subset reread matches the live-family posture exactly on the same `495` bundles.
+  - Conclusion: keep smart-query runtime fixed, promote `/tmp/sq-family-20260509T2218Z.json` as the authoritative same-mode family snapshot, keep `/tmp/sq-family-20260509T2218Z-current-code-reread.json` as the current-tree honesty proof, and on the next comparable sibling/family refresh judge whether local `default_order + after_reset_order` reopening persists while `replay_order + query_two + later_query_drift` remain explicit blockers.
+
 - Testing/review follow-up (2026-05-09 21:15 UTC):
   - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required memory/doc-state pass, made no smart-query runtime change, and only tightened count-only prior-family selection-relation recovery inside the compare harness.
   - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py` and `python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or recomputes_selection_match_with_bundle_delta or preserves_count_only_selection_relation_delta_evidence or drops_zero_only_count_delta_evidence or defaults_missing_zero_side_of_count_only_selection_delta or drops_inferred_zero_only_count_delta_when_current_count_is_present or drops_inferred_zero_only_count_delta_when_previous_count_is_present or drops_stale_reuse_marker_when_counts_differ'`.
