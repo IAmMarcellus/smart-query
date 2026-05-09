@@ -18227,13 +18227,16 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     anchor_runtime_only_narrowing_summary = anchor_runtime_only_summary[
         "narrowing_summary"
     ]
-    anchor_runtime_only_next_action = (
-        anchor_runtime_only_summary["next_action"]
-        if anchor_runtime_only_unresolved_bucket_count > 0
-        else render_surface_list(anchor_runtime_only_missing_candidate_bucket_next_actions)
-        if anchor_runtime_only_ready_bucket_count > 0
-        else anchor_runtime_only_missing_candidate_only_next_action
-    )
+    if anchor_runtime_only_unresolved_bucket_count > 0:
+        anchor_runtime_only_next_action = anchor_runtime_only_summary["next_action"]
+    elif anchor_runtime_only_missing_candidate_bucket_count > 0:
+        anchor_runtime_only_next_action = (
+            render_surface_list(anchor_runtime_only_missing_candidate_bucket_next_actions)
+            if anchor_runtime_only_ready_bucket_count > 0
+            else anchor_runtime_only_missing_candidate_only_next_action
+        )
+    else:
+        anchor_runtime_only_next_action = anchor_runtime_only_summary["next_action"]
 
     remaining_runtime_only_ready_bucket_keys = remaining_runtime_only_summary[
         "ready_bucket_keys"

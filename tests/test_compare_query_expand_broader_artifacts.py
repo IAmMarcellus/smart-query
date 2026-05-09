@@ -15013,6 +15013,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(
+            relation["anchor_runtime_only_next_action"],
+            "latest-local-anchor runtime-only seams already have narrowed-target representatives, so focus next review on whether this local reopen persists rather than on candidate coverage",
+        )
+        self.assertEqual(
             relation["runtime_only_persistence_review_status"],
             "ready_for_persistence_review",
         )
