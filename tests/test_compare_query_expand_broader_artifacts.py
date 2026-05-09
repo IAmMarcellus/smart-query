@@ -20700,7 +20700,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle counts: current=3, prior=2", rendered)
         self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The live selected bundle list changed though, so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The live selected bundle list changed (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -20730,7 +20730,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle counts: current=484, prior=483", rendered)
         self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -20760,7 +20760,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle counts: current=484, prior=484", rendered)
         self.assertIn("- prior frozen subset reuse: yes (484 bundles)", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -20792,7 +20792,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
         self.assertNotIn("- prior frozen subset reuse:", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -20821,7 +20821,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle counts: current=484, prior=483", rendered)
         self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -20851,7 +20851,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle counts: current=484, prior=483", rendered)
         self.assertNotIn("- prior frozen subset reuse:", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts differ, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts differ (current=484, prior=483), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -20879,7 +20879,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertIn("- selected bundle counts: current=484, prior=484", rendered)
         self.assertIn("- prior frozen subset reuse: yes (484 bundles)", rendered)
         self.assertIn(
-            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
             rendered,
         )
         self.assertNotIn("stale selection summary", rendered)
@@ -30136,7 +30136,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(relation["removed_selected_bundle_count"], 0)
         self.assertEqual(
             relation["summary"],
-            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_preserves_count_only_selection_relation_reuse_evidence(self) -> None:
@@ -30167,7 +30167,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(relation["reused_selected_bundle_count"], 484)
         self.assertEqual(
             relation["summary"],
-            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_prefers_delta_evidence_over_stale_exact_reuse_marker(self) -> None:
@@ -30201,7 +30201,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertNotIn("reused_selected_bundle_count", relation)
         self.assertEqual(
             relation["summary"],
-            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_derives_count_only_selection_delta_from_dir_lists(self) -> None:
@@ -30231,7 +30231,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(relation["removed_selected_bundle_count"], 0)
         self.assertEqual(
             relation["summary"],
-            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_reuse_marker_when_counts_differ(self) -> None:
@@ -30262,7 +30262,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertNotIn("reused_selected_bundle_count", relation)
         self.assertEqual(
             relation["summary"],
-            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle counts differ, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts differ (current=484, prior=483), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_derives_count_only_selection_reuse_from_current_count(self) -> None:
@@ -30291,7 +30291,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(relation["reused_selected_bundle_count"], 484)
         self.assertEqual(
             relation["summary"],
-            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_transition_fields(self) -> None:

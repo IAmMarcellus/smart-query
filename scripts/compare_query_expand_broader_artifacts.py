@@ -9359,6 +9359,18 @@ def resolve_compatibility_target_freeze_gate_render_fields(
     return {**freeze_gate, **resolved}
 
 
+def append_summary_sentence(base_summary: str, sentence: str) -> str:
+    normalized_base = str(base_summary or "").strip()
+    normalized_sentence = str(sentence or "").strip()
+    if not normalized_sentence:
+        return normalized_base
+    if normalized_base and normalized_base[-1] not in ".!?":
+        normalized_base += "."
+    if not normalized_base:
+        return normalized_sentence
+    return f"{normalized_base} {normalized_sentence}"
+
+
 def resolve_prior_family_report_selection_relation_render_fields(
     relation: dict[str, Any] | None,
     *,
@@ -9543,20 +9555,27 @@ def resolve_prior_family_report_selection_relation_render_fields(
     if str(merged.get("status") or "") == "selection_mode_match":
         base_summary = str(merged.get("summary") or "").strip()
         if stored_reuse_prior_selected_bundle_dirs:
-            merged["summary"] = (
-                f"{base_summary} The stored selected bundle evidence still marks the prior frozen subset as reusable."
-            ).strip()
+            merged["summary"] = append_summary_sentence(
+                base_summary,
+                "The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+            )
         elif (
             (stored_added_selected_bundle_count or 0)
             or (stored_removed_selected_bundle_count or 0)
         ):
-            merged["summary"] = (
-                f"{base_summary} The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root."
-            ).strip()
+            merged["summary"] = append_summary_sentence(
+                base_summary,
+                "The stored selected bundle counts still show a comparable-subset delta "
+                f"(added={stored_added_selected_bundle_count or 0}, removed={stored_removed_selected_bundle_count or 0}), "
+                "so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            )
         elif has_count_mismatch_evidence:
-            merged["summary"] = (
-                f"{base_summary} The stored selected bundle counts differ, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root."
-            ).strip()
+            merged["summary"] = append_summary_sentence(
+                base_summary,
+                "The stored selected bundle counts differ "
+                f"(current={stored_current_selected_bundle_count}, prior={stored_previous_selected_bundle_count}), "
+                "so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            )
 
     return merged
 
@@ -27572,7 +27591,10 @@ def summarize_prior_family_report_selection_relation(
         if previous_selected_bundle_dirs == current_selected_bundle_dirs:
             relation["reuse_prior_selected_bundle_dirs"] = True
             relation["reused_selected_bundle_count"] = len(previous_selected_bundle_dirs)
-            relation["summary"] += " The selected bundle list also matches exactly, so a current-tree reread can safely reuse the same frozen subset."
+            relation["summary"] = append_summary_sentence(
+                relation["summary"],
+                "The selected bundle list also matches exactly, so a current-tree reread can safely reuse the same frozen subset.",
+            )
         else:
             added_bundle_dirs = [
                 bundle_dir
@@ -27588,8 +27610,11 @@ def summarize_prior_family_report_selection_relation(
             relation["removed_selected_bundle_dirs"] = removed_bundle_dirs
             relation["added_selected_bundle_count"] = len(added_bundle_dirs)
             relation["removed_selected_bundle_count"] = len(removed_bundle_dirs)
-            relation["summary"] += (
-                " The live selected bundle list changed though, so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root."
+            relation["summary"] = append_summary_sentence(
+                relation["summary"],
+                "The live selected bundle list changed "
+                f"(added={len(added_bundle_dirs)}, removed={len(removed_bundle_dirs)}), "
+                "so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root.",
             )
 
     return relation
