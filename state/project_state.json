@@ -2,240 +2,228 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the authoritative 00:50 UTC same-mode family refresh; newest emitted bundle 1778287762531571419-3011051 is now the active latest local red anchor on default_order + after_reset_order runtime-only reopening, query_two + later_query_drift stay off-anchor as family-only runtime blockers, replay_order is the lone exact contract-review carry, and smart-query runtime still stays fixed.",
-  "nextPriority": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+  "currentFocus": "Broader standalone expand parity remains open after the authoritative 01:22 UTC same-mode family refresh; newest emitted bundle 1778289746091017565-3064954 is now the active latest local red anchor on default_order + after_reset_order runtime-only reopening, query_two moved into accepted family-only carried drift, later_query_drift is the lone family-only runtime blocker, replay_order is the lone exact contract-review carry, and smart-query runtime still stays fixed.",
+  "nextPriority": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-family-20260509T0050Z.json",
-    "activeLocalAnchor": "1778287762531571419-3011051",
+    "activeFamilyReport": "/tmp/sq-family-20260509T0122Z.json",
+    "activeLocalAnchor": "1778289746091017565-3064954",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "after_reset_order",
-      "query_two",
       "later_query_drift"
     ],
     "carriedDriftBuckets": [
-      "replay_order"
+      "replay_order",
+      "query_two"
     ],
-    "lastUpdate": "2026-05-09T00:50:00Z",
-    "lastCompletedWork": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'anchor_runtime_only_next_action_follows_summary_when_runtime_only_scope_widens or runtime_only_persistence_review_next_action or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or compatibility_target_contract_continuity or compatibility_target_freeze_gate or runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'; cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0050Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z.txt; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z-current-code-reread.txt",
-    "lastOutcome": "broader_expand_same_mode_refresh_rewidens_latest_local_anchor_to_default_and_after_reset_runtime_only",
-    "activeFamilyReference": "/tmp/sq-family-20260509T0050Z.json",
-    "currentTask": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-    "latestFamilyReference": "/tmp/sq-family-20260509T0050Z.json",
-    "verificationSummary": "py_compile stayed green; the new next-action guard shard stayed green at 23 passed, 465 deselected in 0.43s; the focused compare shard stayed green at 76 passed, 412 deselected in 0.11s; the exact Rust replay guard stayed green; the ignored-live broader guard failed while still emitting bundle 1778287762531571419-3011051; and no smart-query runtime change is justified because the refreshed same-mode family re-widens the active latest-local runtime-only reopen to default_order + after_reset_order while replay_order still needs explicit contract review.",
-    "lastUpdateNote": "Builder/testing follow-through tightened anchor_runtime_only_next_action recovery, refreshed same-mode family evidence, and re-widened the active latest-local runtime-only reopen to default_order + after_reset_order.",
-    "currentCodeReread": "/tmp/sq-family-20260509T0050Z-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The latest live parity decision is /tmp/sq-family-20260509T0050Z.json; /tmp/sq-family-20260509T0050Z-current-code-reread.json is the matching current-tree honesty proof for this seam.",
+    "lastUpdate": "2026-05-09T01:22:00Z",
+    "lastCompletedWork": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+    "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0122Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954; required-command-capture-compatible family rebuild against /tmp/sq-family-20260509T0050Z.json using the prior selected compatible bundle set plus new bundle 1778289746091017565-3064954 -> /tmp/sq-family-20260509T0122Z.json; matching current-tree reread of that same selected bundle set -> /tmp/sq-family-20260509T0122Z-current-code-reread.json",
+    "lastOutcome": "broader_expand_same_mode_refresh_keeps_default_and_after_reset_runtime_only_while_query_two_moves_to_carried_drift",
+    "activeFamilyReference": "/tmp/sq-family-20260509T0122Z.json",
+    "currentTask": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "latestFamilyReference": "/tmp/sq-family-20260509T0122Z.json",
+    "verificationSummary": "the exact Rust replay guard stayed green; the ignored-live broader guard failed while still emitting bundle 1778289746091017565-3064954; the refreshed required-command-capture-compatible family stayed contract_changed / blocked_on_contract_change / freeze_candidate_runtime_blocked; query_two moved into accepted carried drift; later_query_drift narrowed to the lone family-only runtime blocker; and no smart-query runtime change is justified.",
+    "lastUpdateNote": "Builder/testing follow-through refreshed the same-mode family, kept default_order + after_reset_order as the active latest-local runtime-only reopen, and moved query_two into accepted carried drift.",
+    "currentCodeReread": "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The latest live parity decision is /tmp/sq-family-20260509T0122Z.json; /tmp/sq-family-20260509T0122Z-current-code-reread.json is the matching current-tree honesty proof for this seam.",
     "activeParitySeams": {
       "carried": [
-        "replay_order"
+        "replay_order",
+        "query_two"
       ],
       "runtime_only": [
         "default_order",
         "after_reset_order",
-        "query_two",
         "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the authoritative 00:50 UTC same-mode family refresh; newest emitted bundle 1778287762531571419-3011051 is now the active latest local red anchor on default_order + after_reset_order runtime-only reopening, query_two + later_query_drift stay off-anchor as family-only runtime blockers, replay_order is the lone exact contract-review carry, and smart-query runtime still stays fixed.",
-    "nextPriority": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-    "activePairReport": "/tmp/sq-pair-20260509T0050Z.json",
-    "authoritativeFamilyReport": "/tmp/sq-family-20260509T0050Z.json",
-    "authoritativePairReport": "/tmp/sq-pair-20260509T0050Z.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051",
-    "activeBundle": "1778287762531571419-3011051",
-    "currentCodeFamilyReport": "/tmp/sq-family-20260509T0050Z-current-code-reread.json",
-    "notes": "The active latest local red anchor now reopens default_order + after_reset_order; query_two + later_query_drift stay family-only runtime blockers; replay_order is the lone exact contract-review carry.",
-    "summary": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-    "lastRunSummary": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-    "nextCheck": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-    "currentObjective": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-    "latestEvidence": "2026-05-09 00:50 UTC builder/testing follow-through: /tmp/sq-family-20260509T0050Z.json is now authoritative, bundle 1778287762531571419-3011051 is the active latest local red anchor on default_order + after_reset_order, query_two + later_query_drift remain family-only runtime blockers, replay_order is now the explicit contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed.",
+    "currentFocus": "Broader standalone expand parity remains open after the authoritative 01:22 UTC same-mode family refresh; newest emitted bundle 1778289746091017565-3064954 is now the active latest local red anchor on default_order + after_reset_order runtime-only reopening, query_two moved into accepted family-only carried drift, later_query_drift is the lone family-only runtime blocker, replay_order is the lone exact contract-review carry, and smart-query runtime still stays fixed.",
+    "nextPriority": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "activePairReport": "/tmp/sq-pair-20260509T0122Z.json",
+    "authoritativeFamilyReport": "/tmp/sq-family-20260509T0122Z.json",
+    "authoritativePairReport": "/tmp/sq-pair-20260509T0122Z.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954",
+    "activeBundle": "1778289746091017565-3064954",
+    "currentCodeFamilyReport": "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+    "notes": "The active latest local red anchor still reopens default_order + after_reset_order; query_two now sits in accepted family-only carried drift; later_query_drift stays the lone family-only runtime blocker; replay_order is the lone exact contract-review carry.",
+    "summary": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+    "lastRunSummary": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+    "nextCheck": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "currentObjective": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+    "latestEvidence": "2026-05-09 01:22 UTC builder/testing follow-through: /tmp/sq-family-20260509T0122Z.json is now authoritative, bundle 1778289746091017565-3064954 is the active latest local red anchor on default_order + after_reset_order, query_two moved into accepted family-only carried drift, later_query_drift remains the lone family-only runtime blocker, replay_order is now the explicit contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed.",
     "latestLocalRelation": "runtime_only_only",
     "latestLocalRuntimeOnly": [
       "default_order",
       "after_reset_order"
     ],
     "familyOnlyCarried": [
-      "replay_order"
+      "replay_order",
+      "query_two"
     ],
     "familyOnlyRuntimeOnly": [
-      "query_two",
       "later_query_drift"
     ],
-    "lastUpdated": "2026-05-09 00:50 UTC",
-    "lastRunAt": "2026-05-09T00:50:00Z",
+    "lastUpdated": "2026-05-09 01:22 UTC",
+    "lastRunAt": "2026-05-09T01:22:00Z",
     "latestArtifacts": [
-      "/tmp/sq-family-20260509T0050Z.json",
-      "/tmp/sq-pair-20260509T0050Z.json",
-      "/tmp/sq-family-20260509T0050Z.txt",
-      "/tmp/sq-family-20260509T0050Z-current-code-reread.json",
-      "/tmp/sq-family-20260509T0006Z.json"
+      "/tmp/sq-family-20260509T0122Z.json",
+      "/tmp/sq-pair-20260509T0122Z.json",
+      "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+      "/tmp/sq-family-20260509T0050Z.json"
     ],
-    "evidence": "/tmp/sq-family-20260509T0050Z.json",
+    "evidence": "/tmp/sq-family-20260509T0122Z.json",
     "lastCommandSet": [
-      "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'anchor_runtime_only_next_action_follows_summary_when_runtime_only_scope_widens or runtime_only_persistence_review_next_action or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or compatibility_target_contract_continuity or compatibility_target_freeze_gate or runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
       "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
       "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0050Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051",
-      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z.txt",
-      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z-current-code-reread.txt"
+      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0122Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954",
+      "required-command-capture-compatible family rebuild against /tmp/sq-family-20260509T0050Z.json using the prior selected compatible bundle set plus new bundle 1778289746091017565-3064954 -> /tmp/sq-family-20260509T0122Z.json",
+      "matching current-tree reread of that same selected bundle set -> /tmp/sq-family-20260509T0122Z-current-code-reread.json"
     ],
     "latestLocalCarried": [],
     "recentProgress": [
-      "Tightened compare-harness next-action recovery so anchor_runtime_only_next_action follows the already-derived runtime-only summary next action when the active latest-local review widens away from a missing-candidate seam.",
-      "Refreshed same-mode pair/family evidence to /tmp/sq-pair-20260509T0050Z.json plus /tmp/sq-family-20260509T0050Z.json and confirmed the next sibling moved the active latest local red anchor to 1778287762531571419-3011051.",
-      "Verified that the active latest-local runtime-only reopen widened back to default_order + after_reset_order, family-only runtime-only blockers now sit on query_two + later_query_drift, replay_order narrowed to the lone exact contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed."
+      "Refreshed same-mode pair/family evidence to /tmp/sq-pair-20260509T0122Z.json plus /tmp/sq-family-20260509T0122Z.json and confirmed the next sibling moved the active latest local red anchor to 1778289746091017565-3064954.",
+      "Verified that the active latest-local runtime-only reopen stays on default_order + after_reset_order while query_two moved from family-only runtime-only remainder to accepted carried drift and later_query_drift narrowed to the lone family-only runtime blocker.",
+      "Wrote /tmp/sq-family-20260509T0122Z-current-code-reread.json to confirm the refreshed 01:22 family posture still matches the current tree."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
-      "Keep /tmp/sq-family-20260509T0050Z.json authoritative for parity decisions and treat bundle 1778287762531571419-3011051 as the active latest local red anchor.",
-      "Run the next comparable same-mode sibling refresh and rebuild the required-command-capture-compatible family against /tmp/sq-family-20260509T0050Z.json.",
-      "Judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject narrowed-target contract decision; only reopen runtime retargeting if a mismatch survives across siblings again."
+      "Keep /tmp/sq-family-20260509T0122Z.json authoritative for parity decisions and treat bundle 1778289746091017565-3064954 as the active latest local red anchor.",
+      "Carry forward accepted query_two and run the next comparable same-mode sibling refresh against /tmp/sq-family-20260509T0122Z.json.",
+      "Judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject narrowed-target contract decision; only reopen runtime retargeting if a mismatch survives across siblings again."
     ]
   },
   "laneState": {
     "builder": {
       "status": "active",
-      "lastRunAt": "2026-05-09T00:50:00Z",
-      "currentObjective": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-      "lastUpdate": "2026-05-09T00:50:00Z",
-      "lastCompletedWork": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'anchor_runtime_only_next_action_follows_summary_when_runtime_only_scope_widens or runtime_only_persistence_review_next_action or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or compatibility_target_contract_continuity or compatibility_target_freeze_gate or runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'; cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0050Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z.txt; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z-current-code-reread.txt",
-      "lastOutcome": "broader_expand_same_mode_refresh_rewidens_latest_local_anchor_to_default_and_after_reset_runtime_only",
-      "activeFamilyReference": "/tmp/sq-family-20260509T0050Z.json",
-      "activeLocalAnchor": "1778287762531571419-3011051",
+      "lastRunAt": "2026-05-09T01:22:00Z",
+      "currentObjective": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "lastUpdate": "2026-05-09T01:22:00Z",
+      "lastCompletedWork": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+      "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0122Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954; required-command-capture-compatible family rebuild against /tmp/sq-family-20260509T0050Z.json using the prior selected compatible bundle set plus new bundle 1778289746091017565-3064954 -> /tmp/sq-family-20260509T0122Z.json; matching current-tree reread of that same selected bundle set -> /tmp/sq-family-20260509T0122Z-current-code-reread.json",
+      "lastOutcome": "broader_expand_same_mode_refresh_keeps_default_and_after_reset_runtime_only_while_query_two_moves_to_carried_drift",
+      "activeFamilyReference": "/tmp/sq-family-20260509T0122Z.json",
+      "activeLocalAnchor": "1778289746091017565-3064954",
       "activeParitySeams": {
         "carried": [
-          "replay_order"
+          "replay_order",
+          "query_two"
         ],
         "runtime_only": [
           "default_order",
           "after_reset_order",
-          "query_two",
           "later_query_drift"
         ]
       },
-      "latestEvidence": "2026-05-09 00:50 UTC builder/testing follow-through: /tmp/sq-family-20260509T0050Z.json is now authoritative, bundle 1778287762531571419-3011051 is the active latest local red anchor on default_order + after_reset_order, query_two + later_query_drift remain family-only runtime blockers, replay_order is now the explicit contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed.",
-      "currentTask": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-      "latestFamilyReference": "/tmp/sq-family-20260509T0050Z.json",
-      "verificationSummary": "py_compile stayed green; the new next-action guard shard stayed green at 23 passed, 465 deselected in 0.43s; the focused compare shard stayed green at 76 passed, 412 deselected in 0.11s; the exact Rust replay guard stayed green; the ignored-live broader guard failed while still emitting bundle 1778287762531571419-3011051; and no smart-query runtime change is justified because the refreshed same-mode family re-widens the active latest-local runtime-only reopen to default_order + after_reset_order while replay_order still needs explicit contract review.",
-      "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051",
-      "currentFocus": "Broader standalone expand parity remains open after the authoritative 00:50 UTC same-mode family refresh; newest emitted bundle 1778287762531571419-3011051 is now the active latest local red anchor on default_order + after_reset_order runtime-only reopening, query_two + later_query_drift stay off-anchor as family-only runtime blockers, replay_order is the lone exact contract-review carry, and smart-query runtime still stays fixed.",
-      "lastUpdateNote": "Builder/testing follow-through tightened anchor_runtime_only_next_action recovery, refreshed same-mode family evidence, and re-widened the active latest-local runtime-only reopen to default_order + after_reset_order.",
-      "summary": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-      "lastRunSummary": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-      "nextPriority": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-      "activePairReport": "/tmp/sq-pair-20260509T0050Z.json",
-      "authoritativeFamilyReport": "/tmp/sq-family-20260509T0050Z.json",
-      "authoritativePairReport": "/tmp/sq-pair-20260509T0050Z.json",
-      "notes": "The active latest local red anchor now reopens default_order + after_reset_order; query_two + later_query_drift stay family-only runtime blockers; replay_order is the lone exact contract-review carry.",
+      "latestEvidence": "2026-05-09 01:22 UTC builder/testing follow-through: /tmp/sq-family-20260509T0122Z.json is now authoritative, bundle 1778289746091017565-3064954 is the active latest local red anchor on default_order + after_reset_order, query_two moved into accepted family-only carried drift, later_query_drift remains the lone family-only runtime blocker, replay_order is now the explicit contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed.",
+      "currentTask": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "latestFamilyReference": "/tmp/sq-family-20260509T0122Z.json",
+      "verificationSummary": "the exact Rust replay guard stayed green; the ignored-live broader guard failed while still emitting bundle 1778289746091017565-3064954; the refreshed required-command-capture-compatible family stayed contract_changed / blocked_on_contract_change / freeze_candidate_runtime_blocked; query_two moved into accepted carried drift; later_query_drift narrowed to the lone family-only runtime blocker; and no smart-query runtime change is justified.",
+      "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954",
+      "currentFocus": "Broader standalone expand parity remains open after the authoritative 01:22 UTC same-mode family refresh; newest emitted bundle 1778289746091017565-3064954 is now the active latest local red anchor on default_order + after_reset_order runtime-only reopening, query_two moved into accepted family-only carried drift, later_query_drift is the lone family-only runtime blocker, replay_order is the lone exact contract-review carry, and smart-query runtime still stays fixed.",
+      "lastUpdateNote": "Builder/testing follow-through refreshed the same-mode family, kept default_order + after_reset_order as the active latest-local runtime-only reopen, and moved query_two into accepted carried drift.",
+      "summary": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+      "lastRunSummary": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+      "nextPriority": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "activePairReport": "/tmp/sq-pair-20260509T0122Z.json",
+      "authoritativeFamilyReport": "/tmp/sq-family-20260509T0122Z.json",
+      "authoritativePairReport": "/tmp/sq-pair-20260509T0122Z.json",
+      "notes": "The active latest local red anchor still reopens default_order + after_reset_order; query_two now sits in accepted family-only carried drift; later_query_drift stays the lone family-only runtime blocker; replay_order is the lone exact contract-review carry.",
       "latestLocalRelation": "runtime_only_only",
       "latestLocalRuntimeOnly": [
         "default_order",
         "after_reset_order"
       ],
       "familyOnlyCarried": [
-        "replay_order"
+        "replay_order",
+        "query_two"
       ],
       "familyOnlyRuntimeOnly": [
-        "query_two",
         "later_query_drift"
       ],
-      "lastUpdated": "2026-05-09 00:50 UTC",
+      "lastUpdated": "2026-05-09 01:22 UTC",
       "latestArtifacts": [
-        "/tmp/sq-family-20260509T0050Z.json",
-        "/tmp/sq-pair-20260509T0050Z.json",
-        "/tmp/sq-family-20260509T0050Z.txt",
-        "/tmp/sq-family-20260509T0050Z-current-code-reread.json",
-        "/tmp/sq-family-20260509T0006Z.json"
+        "/tmp/sq-family-20260509T0122Z.json",
+        "/tmp/sq-pair-20260509T0122Z.json",
+        "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+        "/tmp/sq-family-20260509T0050Z.json"
       ],
-      "evidence": "/tmp/sq-family-20260509T0050Z.json",
+      "evidence": "/tmp/sq-family-20260509T0122Z.json",
       "lastCommandSet": [
-        "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-        "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'anchor_runtime_only_next_action_follows_summary_when_runtime_only_scope_widens or runtime_only_persistence_review_next_action or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
-        "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or compatibility_target_contract_continuity or compatibility_target_freeze_gate or runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
         "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
         "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-        "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0050Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051",
-        "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z.txt",
-        "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z-current-code-reread.txt"
+        "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0122Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954",
+        "required-command-capture-compatible family rebuild against /tmp/sq-family-20260509T0050Z.json using the prior selected compatible bundle set plus new bundle 1778289746091017565-3064954 -> /tmp/sq-family-20260509T0122Z.json",
+        "matching current-tree reread of that same selected bundle set -> /tmp/sq-family-20260509T0122Z-current-code-reread.json"
       ],
       "latestLocalCarried": [],
-      "currentCodeReread": "/tmp/sq-family-20260509T0050Z-current-code-reread.json",
-      "renderedCurrentCodeSummary": "The latest live parity decision is /tmp/sq-family-20260509T0050Z.json; /tmp/sq-family-20260509T0050Z-current-code-reread.json is the matching current-tree honesty proof for this seam.",
-      "currentCodeFamilyReport": "/tmp/sq-family-20260509T0050Z-current-code-reread.json",
-      "nextCheck": "Keep /tmp/sq-family-20260509T0050Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-      "activeBundle": "1778287762531571419-3011051",
+      "currentCodeReread": "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+      "renderedCurrentCodeSummary": "The latest live parity decision is /tmp/sq-family-20260509T0122Z.json; /tmp/sq-family-20260509T0122Z-current-code-reread.json is the matching current-tree honesty proof for this seam.",
+      "currentCodeFamilyReport": "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+      "nextCheck": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+      "activeBundle": "1778289746091017565-3064954",
       "runtimeOnlyBlockingBuckets": [
         "default_order",
         "after_reset_order",
-        "query_two",
         "later_query_drift"
       ],
       "carriedDriftBuckets": [
-        "replay_order"
+        "replay_order",
+        "query_two"
       ],
-      "activeFamilyReport": "/tmp/sq-family-20260509T0050Z.json",
+      "activeFamilyReport": "/tmp/sq-family-20260509T0122Z.json",
       "recentProgress": [
-        "Tightened compare-harness next-action recovery so anchor_runtime_only_next_action follows the already-derived runtime-only summary next action when the active latest-local review widens away from a missing-candidate seam.",
-        "Refreshed same-mode pair/family evidence to /tmp/sq-pair-20260509T0050Z.json plus /tmp/sq-family-20260509T0050Z.json and confirmed the next sibling moved the active latest local red anchor to 1778287762531571419-3011051.",
-        "Verified that the active latest-local runtime-only reopen widened back to default_order + after_reset_order, family-only runtime-only blockers now sit on query_two + later_query_drift, replay_order narrowed to the lone exact contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed."
+        "Refreshed same-mode pair/family evidence to /tmp/sq-pair-20260509T0122Z.json plus /tmp/sq-family-20260509T0122Z.json and confirmed the next sibling moved the active latest local red anchor to 1778289746091017565-3064954.",
+        "Verified that the active latest-local runtime-only reopen stays on default_order + after_reset_order while query_two moved from family-only runtime-only remainder to accepted carried drift and later_query_drift narrowed to the lone family-only runtime blocker.",
+        "Wrote /tmp/sq-family-20260509T0122Z-current-code-reread.json to confirm the refreshed 01:22 family posture still matches the current tree."
       ],
       "nextActions": [
         "Keep smart-query runtime fixed.",
-        "Keep /tmp/sq-family-20260509T0050Z.json authoritative for parity decisions and treat bundle 1778287762531571419-3011051 as the active latest local red anchor.",
-        "Run the next comparable same-mode sibling refresh and rebuild the required-command-capture-compatible family against /tmp/sq-family-20260509T0050Z.json.",
-        "Judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject narrowed-target contract decision; only reopen runtime retargeting if a mismatch survives across siblings again."
+        "Keep /tmp/sq-family-20260509T0122Z.json authoritative for parity decisions and treat bundle 1778289746091017565-3064954 as the active latest local red anchor.",
+        "Carry forward accepted query_two and run the next comparable same-mode sibling refresh against /tmp/sq-family-20260509T0122Z.json.",
+        "Judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject narrowed-target contract decision; only reopen runtime retargeting if a mismatch survives across siblings again."
       ]
     }
   },
-  "lastUpdate": "2026-05-09T00:50:00Z",
-  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'anchor_runtime_only_next_action_follows_summary_when_runtime_only_scope_widens or runtime_only_persistence_review_next_action or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or compatibility_target_contract_continuity or compatibility_target_freeze_gate or runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'; cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0050Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z.txt; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z-current-code-reread.txt",
-  "lastOutcome": "broader_expand_same_mode_refresh_rewidens_latest_local_anchor_to_default_and_after_reset_runtime_only",
-  "verificationSummary": "py_compile stayed green; the new next-action guard shard stayed green at 23 passed, 465 deselected in 0.43s; the focused compare shard stayed green at 76 passed, 412 deselected in 0.11s; the exact Rust replay guard stayed green; the ignored-live broader guard failed while still emitting bundle 1778287762531571419-3011051; and no smart-query runtime change is justified because the refreshed same-mode family re-widens the active latest-local runtime-only reopen to default_order + after_reset_order while replay_order still needs explicit contract review.",
-  "lastUpdateNote": "Builder/testing follow-through tightened anchor_runtime_only_next_action recovery, refreshed same-mode family evidence, and re-widened the active latest-local runtime-only reopen to default_order + after_reset_order.",
-  "summary": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-  "lastRunSummary": "2026-05-09 00:50 UTC: tightened anchor_runtime_only_next_action recovery, refreshed same-mode pair/family evidence, re-widened the active latest-local runtime-only reopen to default_order + after_reset_order, and kept smart-query runtime fixed.",
-  "latestEvidence": "2026-05-09 00:50 UTC builder/testing follow-through: /tmp/sq-family-20260509T0050Z.json is now authoritative, bundle 1778287762531571419-3011051 is the active latest local red anchor on default_order + after_reset_order, query_two + later_query_drift remain family-only runtime blockers, replay_order is now the explicit contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed.",
-  "lastUpdated": "2026-05-09 00:50 UTC",
+  "lastUpdate": "2026-05-09T01:22:00Z",
+  "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0122Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954; required-command-capture-compatible family rebuild against /tmp/sq-family-20260509T0050Z.json using the prior selected compatible bundle set plus new bundle 1778289746091017565-3064954 -> /tmp/sq-family-20260509T0122Z.json; matching current-tree reread of that same selected bundle set -> /tmp/sq-family-20260509T0122Z-current-code-reread.json",
+  "lastOutcome": "broader_expand_same_mode_refresh_keeps_default_and_after_reset_runtime_only_while_query_two_moves_to_carried_drift",
+  "verificationSummary": "the exact Rust replay guard stayed green; the ignored-live broader guard failed while still emitting bundle 1778289746091017565-3064954; the refreshed required-command-capture-compatible family stayed contract_changed / blocked_on_contract_change / freeze_candidate_runtime_blocked; query_two moved into accepted carried drift; later_query_drift narrowed to the lone family-only runtime blocker; and no smart-query runtime change is justified.",
+  "lastUpdateNote": "Builder/testing follow-through refreshed the same-mode family, kept default_order + after_reset_order as the active latest-local runtime-only reopen, and moved query_two into accepted carried drift.",
+  "summary": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+  "lastRunSummary": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+  "latestEvidence": "2026-05-09 01:22 UTC builder/testing follow-through: /tmp/sq-family-20260509T0122Z.json is now authoritative, bundle 1778289746091017565-3064954 is the active latest local red anchor on default_order + after_reset_order, query_two moved into accepted family-only carried drift, later_query_drift remains the lone family-only runtime blocker, replay_order is now the explicit contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed.",
+  "lastUpdated": "2026-05-09 01:22 UTC",
   "recentProgress": [
-    "Tightened compare-harness next-action recovery so anchor_runtime_only_next_action follows the already-derived runtime-only summary next action when the active latest-local review widens away from a missing-candidate seam.",
-    "Refreshed same-mode pair/family evidence to /tmp/sq-pair-20260509T0050Z.json plus /tmp/sq-family-20260509T0050Z.json and confirmed the next sibling moved the active latest local red anchor to 1778287762531571419-3011051.",
-    "Verified that the active latest-local runtime-only reopen widened back to default_order + after_reset_order, family-only runtime-only blockers now sit on query_two + later_query_drift, replay_order narrowed to the lone exact contract-review carry, the ignored-live broader guard still failed on that rerun, and smart-query runtime stayed fixed."
+    "Refreshed same-mode pair/family evidence to /tmp/sq-pair-20260509T0122Z.json plus /tmp/sq-family-20260509T0122Z.json and confirmed the next sibling moved the active latest local red anchor to 1778289746091017565-3064954.",
+    "Verified that the active latest-local runtime-only reopen stays on default_order + after_reset_order while query_two moved from family-only runtime-only remainder to accepted carried drift and later_query_drift narrowed to the lone family-only runtime blocker.",
+    "Wrote /tmp/sq-family-20260509T0122Z-current-code-reread.json to confirm the refreshed 01:22 family posture still matches the current tree."
   ],
   "nextActions": [
     "Keep smart-query runtime fixed.",
-    "Keep /tmp/sq-family-20260509T0050Z.json authoritative for parity decisions and treat bundle 1778287762531571419-3011051 as the active latest local red anchor.",
-    "Run the next comparable same-mode sibling refresh and rebuild the required-command-capture-compatible family against /tmp/sq-family-20260509T0050Z.json.",
-    "Judge whether latest-local default_order + after_reset_order persist while query_two + later_query_drift stay off-anchor and replay_order receives an explicit accept/reject narrowed-target contract decision; only reopen runtime retargeting if a mismatch survives across siblings again."
+    "Keep /tmp/sq-family-20260509T0122Z.json authoritative for parity decisions and treat bundle 1778289746091017565-3064954 as the active latest local red anchor.",
+    "Carry forward accepted query_two and run the next comparable same-mode sibling refresh against /tmp/sq-family-20260509T0122Z.json.",
+    "Judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject narrowed-target contract decision; only reopen runtime retargeting if a mismatch survives across siblings again."
   ],
   "lastCommandSet": [
-    "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-    "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'anchor_runtime_only_next_action_follows_summary_when_runtime_only_scope_widens or runtime_only_persistence_review_next_action or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
-    "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'bundle_count_contract_decision or compatibility_target_contract_continuity or compatibility_target_freeze_gate or runtime_only_persistence_review_next_action or runtime_only_persistence_review_summary or latest_local_anchor_freeze_vs_runtime_transition or freeze_vs_runtime_transition'",
     "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
     "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0050Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778287762531571419-3011051",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z.txt",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260509T0050Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260509T0006Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side > /tmp/sq-family-20260509T0050Z-current-code-reread.txt"
+    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260509T0122Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778289746091017565-3064954",
+    "required-command-capture-compatible family rebuild against /tmp/sq-family-20260509T0050Z.json using the prior selected compatible bundle set plus new bundle 1778289746091017565-3064954 -> /tmp/sq-family-20260509T0122Z.json",
+    "matching current-tree reread of that same selected bundle set -> /tmp/sq-family-20260509T0122Z-current-code-reread.json"
   ],
   "latestArtifacts": [
-    "/tmp/sq-family-20260509T0006Z.json",
-    "/tmp/sq-pair-20260509T0006Z.json",
-    "/tmp/sq-family-20260509T0006Z.txt",
-    "/tmp/sq-family-20260508T2347Z.json",
-    "/tmp/sq-family-20260508T2347Z-current-code-reread.json"
+    "/tmp/sq-family-20260509T0122Z.json",
+    "/tmp/sq-pair-20260509T0122Z.json",
+    "/tmp/sq-family-20260509T0122Z-current-code-reread.json",
+    "/tmp/sq-family-20260509T0050Z.json"
   ],
-  "lastCompletedWork": "2026-05-09 00:06 UTC: refreshed same-mode pair/family evidence, re-closed local default/replay, isolated after_reset_order as the lone anchor-local runtime-only reopen, and kept smart-query runtime fixed.",
-  "lastRunAt": "2026-05-09T00:06:00Z",
-  "currentObjective": "Keep /tmp/sq-family-20260509T0006Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local after_reset_order persists while accepted default_order + replay_order + query_two carry stays fixed and later_query_drift receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
-  "currentTask": "Keep /tmp/sq-family-20260509T0006Z.json as the authoritative same-mode family, keep smart-query runtime fixed, and on the next narrow pass judge whether latest-local after_reset_order persists while accepted default_order + replay_order + query_two carry stays fixed and later_query_drift receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again."
+  "lastCompletedWork": "2026-05-09 01:22 UTC: refreshed same-mode pair/family evidence, kept default_order + after_reset_order as the active latest-local runtime-only reopen, moved query_two into accepted carried drift, and kept smart-query runtime fixed.",
+  "lastRunAt": "2026-05-09T01:22:00Z",
+  "currentObjective": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again.",
+  "currentTask": "Keep /tmp/sq-family-20260509T0122Z.json as the authoritative same-mode family, keep smart-query runtime fixed, carry forward accepted query_two, and on the next narrow pass judge whether latest-local default_order + after_reset_order persist while later_query_drift stays off-anchor and replay_order receives an explicit accept/reject contract decision. Do not reopen freeze or runtime-retarget talk unless a mismatch survives across siblings again."
 }
