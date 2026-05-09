@@ -19367,6 +19367,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 92 -> 93)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
+    def test_render_branch_selector_bundle_count_contract_review_next_action_splits_accepted_carry_from_explicit_review(self) -> None:
+        next_action = MODULE.render_branch_selector_bundle_count_contract_review_next_action(
+            {
+                "has_embedded_accepted_bucket_group": True,
+                "accepted_bucket_label_summary": "default order, replay order, and query-#2",
+                "accepted_bundle_count_drift_summary": "default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), and query_two=query-#2 (bundle count: 115 -> 116)",
+                "has_pending_persistence_refresh": False,
+                "has_pending_explicit_review": True,
+                "pending_explicit_review_bucket_keys": ["later_query_drift"],
+                "pending_explicit_review_bucket_label_summary": "later-query drift",
+                "pending_explicit_review_bundle_count_drift_summary": "later_query_drift=later-query drift (bundle count: 8 -> 9)",
+            }
+        )
+
+        self.assertEqual(
+            next_action,
+            "carry forward the accepted default order, replay order, and query-#2 bundle-count drift (default_order=default order (bundle count: 149 -> 152), replay_order=replay order (bundle count: 104 -> 106), and query_two=query-#2 (bundle count: 115 -> 116)), then make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target (later_query_drift=later-query drift (bundle count: 8 -> 9)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+        )
+
     def test_render_branch_selector_bundle_count_contract_review_blocker_summary_splits_accepted_carry_from_after_reset_persistence_refresh(self) -> None:
         blocker_summary = MODULE.render_branch_selector_bundle_count_contract_review_blocker_summary(
             {
