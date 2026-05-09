@@ -3768,9 +3768,27 @@ def resolve_freeze_vs_runtime_decision_top_level_fields(
                 "the family already has a freeze-ready narrower target candidate, but freezing it is still blocked and "
                 f"{render_branch_selector_runtime_retarget_blocker_summary(runtime_only_blocking_bucket_labels)}"
             )
-        next_action = (
-            "finish narrowed-target review before freezing it, and keep runtime fixed until one mismatch survives across siblings"
-        )
+        if explicit_bundle_count_contract_decision["active"]:
+            next_action = render_branch_selector_bundle_count_contract_review_next_action(
+                explicit_bundle_count_contract_decision,
+                runtime_only_blocking_bucket_labels=(
+                    runtime_only_blocking_bucket_labels
+                    if runtime_only_blocking_bucket_labels
+                    and explicit_bundle_count_contract_decision.get(
+                        "has_pending_persistence_refresh"
+                    )
+                    else None
+                ),
+            )
+        elif bundle_count_persistence_refresh["active"]:
+            next_action = render_branch_selector_bundle_count_persistence_refresh_next_action(
+                bundle_count_persistence_refresh,
+                runtime_only_blocking_bucket_labels=runtime_only_blocking_bucket_labels,
+            )
+        else:
+            next_action = (
+                "finish narrowed-target review before freezing it, and keep runtime fixed until one mismatch survives across siblings"
+            )
     elif contract_status == "partial_contract":
         status = "partial_target_runtime_blocked"
         summary = (

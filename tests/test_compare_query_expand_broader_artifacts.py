@@ -20322,6 +20322,39 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_bundle_count_persistence_next_action(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_candidate_runtime_blocked",
+                    "summary": "stale freeze-vs-runtime summary",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "blocked_on_contract_change",
+                    "allow_freeze": False,
+                    "freeze_ready": True,
+                    "contract_status": "ready_to_freeze",
+                    "contract_change_signal": "metadata_only",
+                    "changed_field_profile": "bundle_count_only",
+                    "changed_bucket_keys": ["after_reset_order"],
+                    "exact_changed_bucket_lines": [
+                        "after_reset_order=after-reset order (bundle count: 228 -> 229)"
+                    ],
+                    "runtime_only_blocking_bucket_labels": [
+                        "default order",
+                        "replay order",
+                    ],
+                    "next_action": "stale freeze-vs-runtime next action",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- next action: use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 228 -> 229)), then use that same comparable sibling/family refresh to judge whether runtime-only blockers default order and replay order still block runtime retarget across the checked family before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            rendered,
+        )
+        self.assertNotIn("stale freeze-vs-runtime next action", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_match(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
