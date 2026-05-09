@@ -9428,7 +9428,6 @@ def resolve_prior_family_report_selection_relation_render_fields(
         current_selected_bundle_dirs=relation.get("current_selected_bundle_dirs") or [],
     )
 
-    merged = {**relation, **resolved}
     relation_current_selected_bundle_dirs = [
         str(bundle_dir).strip()
         for bundle_dir in (relation.get("current_selected_bundle_dirs") or [])
@@ -9440,7 +9439,34 @@ def resolve_prior_family_report_selection_relation_render_fields(
         if str(bundle_dir).strip()
     ]
     if relation_current_selected_bundle_dirs or relation_previous_selected_bundle_dirs:
+        recomputed_selection_relation_fields = {
+            "status",
+            "allow_continuity_comparison",
+            "current_selection_mode",
+            "previous_selection_mode",
+            "current_requested_selection_mode",
+            "previous_requested_selection_mode",
+            "current_selected_bundle_count",
+            "previous_selected_bundle_count",
+            "current_selected_bundle_dirs",
+            "previous_selected_bundle_dirs",
+            "added_selected_bundle_dirs",
+            "removed_selected_bundle_dirs",
+            "added_selected_bundle_count",
+            "removed_selected_bundle_count",
+            "reuse_prior_selected_bundle_dirs",
+            "reused_selected_bundle_count",
+            "summary",
+        }
+        merged = {
+            key: value
+            for key, value in relation.items()
+            if key not in recomputed_selection_relation_fields
+        }
+        merged.update(resolved)
         return merged
+
+    merged = {**relation, **resolved}
 
     def count_non_empty_bundle_dirs(value: Any) -> int | None:
         if not isinstance(value, list):
@@ -9468,6 +9494,25 @@ def resolve_prior_family_report_selection_relation_render_fields(
         stored_removed_selected_bundle_count = count_non_empty_bundle_dirs(
             relation.get("removed_selected_bundle_dirs")
         )
+
+    if (
+        stored_added_selected_bundle_count is not None
+        and stored_removed_selected_bundle_count is None
+        and (
+            stored_current_selected_bundle_count is not None
+            or stored_previous_selected_bundle_count is not None
+        )
+    ):
+        stored_removed_selected_bundle_count = 0
+    elif (
+        stored_removed_selected_bundle_count is not None
+        and stored_added_selected_bundle_count is None
+        and (
+            stored_current_selected_bundle_count is not None
+            or stored_previous_selected_bundle_count is not None
+        )
+    ):
+        stored_added_selected_bundle_count = 0
 
     stored_reuse_prior_selected_bundle_dirs = bool(
         relation.get("reuse_prior_selected_bundle_dirs")

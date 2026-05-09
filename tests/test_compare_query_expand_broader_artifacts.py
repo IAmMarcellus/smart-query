@@ -20642,6 +20642,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                         "/tmp/previous-a",
                         "/tmp/previous-b",
                     ],
+                    "added_selected_bundle_count": 9,
+                    "removed_selected_bundle_count": 8,
                     "summary": "stale selection summary",
                 },
             }
@@ -20664,6 +20666,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- summary: the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
             rendered,
         )
+        self.assertNotIn("- selected bundle delta:", rendered)
         self.assertNotIn("stale selection summary", rendered)
 
     def test_render_split_bundle_branch_selector_summary_recomputes_selection_match_with_bundle_delta(self) -> None:
@@ -20813,6 +20816,34 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "current_selected_bundle_count": 484,
                     "added_selected_bundle_dirs": ["/tmp/current-c"],
                     "removed_selected_bundle_dirs": [],
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn("- selected bundle counts: current=484, prior=483", rendered)
+        self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
+        self.assertIn(
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            rendered,
+        )
+        self.assertNotIn("stale selection summary", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_defaults_missing_zero_side_of_count_only_selection_delta(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_count": 484,
+                    "added_selected_bundle_count": 1,
                     "summary": "stale selection summary",
                 },
             }
@@ -30108,6 +30139,45 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
         )
 
+    def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_count_only_selection_delta_when_dir_lists_drive_exact_reuse(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                    ],
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                    ],
+                    "added_selected_bundle_count": 7,
+                    "removed_selected_bundle_count": 3,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["current_selected_bundle_count"], 2)
+        self.assertEqual(relation["previous_selected_bundle_count"], 2)
+        self.assertTrue(relation["reuse_prior_selected_bundle_dirs"])
+        self.assertEqual(relation["reused_selected_bundle_count"], 2)
+        self.assertNotIn("added_selected_bundle_count", relation)
+        self.assertNotIn("removed_selected_bundle_count", relation)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The selected bundle list also matches exactly, so a current-tree reread can safely reuse the same frozen subset.",
+        )
+
     def test_finalize_split_bundle_branch_selector_summary_fields_preserves_count_only_selection_relation_delta_evidence(self) -> None:
         summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
             {
@@ -30219,6 +30289,35 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
                     "current_selected_bundle_count": 484,
                     "added_selected_bundle_dirs": ["/tmp/current-c"],
                     "removed_selected_bundle_dirs": [],
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["current_selected_bundle_count"], 484)
+        self.assertEqual(relation["previous_selected_bundle_count"], 483)
+        self.assertEqual(relation["added_selected_bundle_count"], 1)
+        self.assertEqual(relation["removed_selected_bundle_count"], 0)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_defaults_missing_zero_side_of_count_only_selection_delta(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_count": 484,
+                    "added_selected_bundle_count": 1,
                     "summary": "stale selection summary",
                 },
             }
