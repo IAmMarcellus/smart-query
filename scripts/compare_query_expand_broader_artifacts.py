@@ -27338,6 +27338,7 @@ def summarize_prior_family_report_selection_relation(
     previous_summary: dict[str, Any] | None,
     current_selection_mode: str,
     current_requested_selection_mode: str,
+    current_selected_bundle_dirs: list[str] | None = None,
 ) -> dict[str, Any]:
     previous_summary = previous_summary if isinstance(previous_summary, dict) else {}
     previous_input_compatibility = previous_summary.get("input_split_bundle_compatibility") or {}
@@ -27354,6 +27355,21 @@ def summarize_prior_family_report_selection_relation(
         or ""
     ).strip()
 
+    current_selected_bundle_dirs = [
+        canonicalize_filesystem_path(str(bundle_dir))
+        for bundle_dir in (current_selected_bundle_dirs or [])
+        if str(bundle_dir).strip()
+    ]
+    previous_selected_bundle_dirs = [
+        canonicalize_filesystem_path(str(bundle_dir))
+        for bundle_dir in (
+            previous_summary.get("selected_bundle_dirs")
+            or previous_input_compatibility.get("selected_bundle_dirs")
+            or []
+        )
+        if str(bundle_dir).strip()
+    ]
+
     relation = {
         "status": "selection_mode_match",
         "allow_continuity_comparison": True,
@@ -27361,6 +27377,12 @@ def summarize_prior_family_report_selection_relation(
         "previous_selection_mode": previous_selection_mode,
         "current_requested_selection_mode": current_requested_selection_mode,
         "previous_requested_selection_mode": previous_requested_selection_mode,
+        "current_selected_bundle_count": len(current_selected_bundle_dirs),
+        "previous_selected_bundle_count": len(previous_selected_bundle_dirs),
+        "current_selected_bundle_dirs": current_selected_bundle_dirs,
+        "previous_selected_bundle_dirs": previous_selected_bundle_dirs,
+        "reuse_prior_selected_bundle_dirs": False,
+        "reused_selected_bundle_count": 0,
         "summary": "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable",
     }
 
@@ -27391,6 +27413,30 @@ def summarize_prior_family_report_selection_relation(
         relation["summary"] = (
             "the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed"
         )
+
+    if previous_selected_bundle_dirs and current_selected_bundle_dirs:
+        if previous_selected_bundle_dirs == current_selected_bundle_dirs:
+            relation["reuse_prior_selected_bundle_dirs"] = True
+            relation["reused_selected_bundle_count"] = len(previous_selected_bundle_dirs)
+            relation["summary"] += " The selected bundle list also matches exactly, so a current-tree reread can safely reuse the same frozen subset."
+        else:
+            added_bundle_dirs = [
+                bundle_dir
+                for bundle_dir in current_selected_bundle_dirs
+                if bundle_dir not in previous_selected_bundle_dirs
+            ]
+            removed_bundle_dirs = [
+                bundle_dir
+                for bundle_dir in previous_selected_bundle_dirs
+                if bundle_dir not in current_selected_bundle_dirs
+            ]
+            relation["added_selected_bundle_dirs"] = added_bundle_dirs
+            relation["removed_selected_bundle_dirs"] = removed_bundle_dirs
+            relation["added_selected_bundle_count"] = len(added_bundle_dirs)
+            relation["removed_selected_bundle_count"] = len(removed_bundle_dirs)
+            relation["summary"] += (
+                " The live selected bundle list changed though, so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root."
+            )
 
     return relation
 
@@ -31838,6 +31884,14 @@ def main() -> int:
             "current narrowed compatibility-target contract matches the prior report exactly"
         ),
     )
+    parser.add_argument(
+        "--reuse-prior-selected-bundle-dirs",
+        action="store_true",
+        help=(
+            "when the prior family report is selection-mode comparable, reuse its frozen selected bundle "
+            "subset instead of rescanning the current expanded root; intended for current-tree rereads"
+        ),
+    )
     command_capture_group = parser.add_mutually_exclusive_group()
     command_capture_group.add_argument(
         "--prefer-command-capture-compatible",
@@ -31957,9 +32011,39 @@ def main() -> int:
                 previous_summary=previous_summary,
                 current_selection_mode=selection_mode,
                 current_requested_selection_mode=requested_selection_mode,
+                current_selected_bundle_dirs=[
+                    str(bundle_dir.resolve(strict=False))
+                    for bundle_dir in selected_split_bundle_dirs
+                ],
             )
             if not prior_family_report_selection_relation.get("allow_continuity_comparison"):
                 previous_summary = None
+            elif (
+                args.reuse_prior_selected_bundle_dirs
+                and prior_family_report_selection_relation.get("previous_selected_bundle_dirs")
+            ):
+                selected_split_bundle_dirs = [
+                    pathlib.Path(bundle_dir)
+                    for bundle_dir in (
+                        prior_family_report_selection_relation.get("previous_selected_bundle_dirs") or []
+                    )
+                ]
+                input_split_bundle_compatibility["selected_bundle_count"] = len(selected_split_bundle_dirs)
+                input_split_bundle_compatibility["selected_bundle_dirs"] = [
+                    str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
+                ]
+                selection_metadata["selected_bundle_count"] = len(selected_split_bundle_dirs)
+                selection_metadata["selected_bundle_dirs"] = [
+                    str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
+                ]
+                selection_metadata["selected_bundle_source"] = "prior-family-report"
+                selection_metadata["selected_bundle_source_reason"] = (
+                    "reuse prior frozen selected bundle subset for selection-mode-comparable continuity"
+                )
+                input_split_bundle_compatibility["selected_bundle_source"] = "prior-family-report"
+                input_split_bundle_compatibility["selected_bundle_source_reason"] = (
+                    "reuse prior frozen selected bundle subset for selection-mode-comparable continuity"
+                )
         reports = [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in selected_split_bundle_dirs]
         if previous_summary is None:
             report = summarize_split_bundle_branch_selector_reports(reports)

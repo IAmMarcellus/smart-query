@@ -604,6 +604,7 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                     "--require-command-capture-compatible",
                     "--prior-family-report-json",
                     str(prior_report_path),
+                    "--reuse-prior-selected-bundle-dirs",
                 ],
             ):
                 with contextlib.redirect_stdout(stdout):
@@ -678,6 +679,7 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                     "--require-command-capture-compatible",
                     "--prior-family-report-json",
                     str(prior_report_path),
+                    "--reuse-prior-selected-bundle-dirs",
                 ],
             ):
                 with contextlib.redirect_stdout(stdout):
@@ -704,6 +706,83 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered_summary["prior_family_report_selection_relation"]["summary"],
             "the selected bundle-subset mode still matches the prior family report, so continuity comparison remains allowed even though the requested selection mode changed",
         )
+
+    def test_main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/tmp/legacy-compatible-bundle",
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+                "/tmp/newer-bundle-c",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+                "/tmp/newer-bundle-c",
+            ],
+            "compatible_bundle_count": 4,
+            "provided_bundle_count": 4,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [
+                {
+                    "bundle_label": "legacy-compatible-bundle",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                }
+            ],
+        }
+        prior_report_path = pathlib.Path("/tmp/prior-family-report.json")
+        prior_summary = {
+            "selection_mode": "require-command-capture-compatible",
+            "requested_selection_mode": "require-command-capture-compatible",
+            "selected_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility),              mock.patch.object(MODULE, "read_json", return_value=prior_summary),              mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name, "split_bundle_dir": str(split)}) as build_report,              mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports, previous_summary=None: {"bundle_labels": [report["bundle"] for report in reports], "previous_summary": previous_summary} ) as summarize_reports,              mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/tmp/root",
+                    "--require-command-capture-compatible",
+                    "--prior-family-report-json",
+                    str(prior_report_path),
+                    "--reuse-prior-selected-bundle-dirs",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            [call.args[1] for call in build_report.call_args_list],
+            [pathlib.Path("/tmp/modern-bundle-a"), pathlib.Path("/tmp/modern-bundle-b")],
+        )
+        self.assertEqual(
+            summarize_reports.call_args.kwargs.get("previous_summary"),
+            prior_summary,
+        )
+        rendered_summary = render_summary.call_args.args[0]
+        self.assertEqual(
+            rendered_summary["selected_bundle_dirs"],
+            ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b"],
+        )
+        self.assertEqual(rendered_summary["selected_bundle_source"], "prior-family-report")
+        relation = rendered_summary["prior_family_report_selection_relation"]
+        self.assertTrue(relation["allow_continuity_comparison"])
+        self.assertFalse(relation["reuse_prior_selected_bundle_dirs"])
+        self.assertEqual(relation["added_selected_bundle_count"], 1)
+        self.assertEqual(relation["removed_selected_bundle_count"], 0)
+        self.assertEqual(relation["previous_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b"])
+        self.assertEqual(relation["current_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b", "/tmp/newer-bundle-c"])
 
     def test_main_errors_when_required_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {
