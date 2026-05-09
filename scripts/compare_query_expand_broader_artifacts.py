@@ -4043,6 +4043,15 @@ def resolve_freeze_vs_runtime_decision_render_fields(
             if bucket_key is not None
         ]
     )
+    stored_runtime_only_blocking_bucket_labels = [
+        str(label).strip()
+        for label in (decision.get("runtime_only_blocking_bucket_labels") or [])
+        if str(label).strip()
+    ]
+    label_backed_runtime_only_blocking_bucket_keys = order_compatibility_target_bucket_keys(
+        compatibility_target_bucket_key_from_label(label)
+        for label in stored_runtime_only_blocking_bucket_labels
+    )
 
     if blocking_bucket_keys or changed_bucket_keys:
         runtime_blocking_changed_bucket_keys = summarize_compatibility_target_bucket_key_overlap(
@@ -4068,6 +4077,12 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         and not blocking_bucket_keys
     ):
         runtime_only_blocking_bucket_keys = stored_runtime_only_blocking_bucket_keys
+    if (
+        not runtime_only_blocking_bucket_keys
+        and label_backed_runtime_only_blocking_bucket_keys
+        and not blocking_bucket_keys
+    ):
+        runtime_only_blocking_bucket_keys = label_backed_runtime_only_blocking_bucket_keys
 
     blocking_bucket_line_map = summarize_bucket_key_prefixed_surface_line_map(
         blocking_bucket_review_lines
@@ -4695,6 +4710,10 @@ def resolve_freeze_vs_runtime_decision_render_fields(
     runtime_only_blocking_missing_candidate_bucket_count = len(
         missing_candidate_bucket_keys
     )
+    changed_bucket_labels = [
+        compatibility_target_bucket_label(bucket_key)
+        for bucket_key in changed_bucket_keys
+    ]
 
     if not runtime_only_blocking_bucket_keys:
         runtime_only_blocking_candidate_coverage_status = "no_runtime_only_blockers"
@@ -4764,9 +4783,20 @@ def resolve_freeze_vs_runtime_decision_render_fields(
         runtime_only_blocking_narrowing_summary = (
             "every runtime-only seam blocker outside the carried drift already has a stable or dominant narrowed-target representative"
         )
-        runtime_only_blocking_next_action = (
-            "runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift or the surviving family mismatch instead"
-        )
+        carried_drift_label_summary = render_surface_list(changed_bucket_labels)
+        if len(changed_bucket_labels) > 1:
+            runtime_only_blocking_next_action = (
+                "runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift "
+                f"({carried_drift_label_summary}) or the surviving family mismatch instead"
+            )
+        elif changed_bucket_labels:
+            runtime_only_blocking_next_action = (
+                "runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift or the surviving family mismatch instead"
+            )
+        else:
+            runtime_only_blocking_next_action = (
+                "runtime-only blockers already have narrowed-target representatives, so focus next review on the surviving family mismatch instead"
+            )
     elif runtime_only_blocking_missing_candidate_bucket_count > 0:
         runtime_only_blocking_narrowing_status = "runtime_only_blockers_incomplete_candidate_coverage"
         if (

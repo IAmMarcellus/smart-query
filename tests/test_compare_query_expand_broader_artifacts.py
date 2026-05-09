@@ -21935,6 +21935,49 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_recomputes_all_ready_runtime_only_next_action_from_label_only_blockers(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "freeze_vs_runtime_decision": {
+                    "status": "freeze_narrower_target_runtime_blocked",
+                    "summary": "stale summary",
+                    "runtime_retarget_status": "blocked_by_branch_fanout",
+                    "allow_runtime_retarget": False,
+                    "freeze_gate_status": "ready_to_freeze",
+                    "allow_freeze": True,
+                    "contract_status": "ready_to_freeze",
+                    "changed_bucket_keys": ["after_reset_order", "later_query_drift"],
+                    "runtime_only_blocking_bucket_labels": ["default order", "query-#2"],
+                    "runtime_only_blocking_ready_bucket_review_lines": [
+                        "default_order=default order -> epsilon.md, beta.md, zeta.md [dominant; 3 bundles] (default order already has one dominant representative state)",
+                        "query_two=query-#2 -> aligned importance branch [dominant; 2 bundles] (query-#2 already has one dominant aligned branch)",
+                    ],
+                    "runtime_only_blocking_ready_bucket_next_actions": [
+                        "default_order=default order: carry default order forward on its dominant representative state epsilon.md, beta.md, zeta.md",
+                        "query_two=query-#2: carry query-#2 forward on its dominant aligned branch aligned importance branch",
+                    ],
+                    "runtime_only_blocking_next_action": "stale next action",
+                }
+            }
+        )
+
+        self.assertIn(
+            "- runtime blockers outside narrowed drift: default order, query-#2",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocking bucket keys: default_order, query_two",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker narrowing status: all_runtime_only_blockers_ready",
+            rendered,
+        )
+        self.assertIn(
+            "- runtime-only blocker next action: runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift (after-reset order and later-query drift) or the surviving family mismatch instead",
+            rendered,
+        )
+    
     def test_render_split_bundle_branch_selector_summary_prefers_line_backed_blocking_and_changed_bucket_keys_over_stale_top_level_arrays(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
