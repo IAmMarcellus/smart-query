@@ -15386,10 +15386,7 @@ def resolve_newest_emitted_split_bundle_transition_summary(
         )
 
     reopened_local_transition_summary = ""
-    if (
-        previous_status == current_status
-        and previous_reopened_local_bucket_labels != current_reopened_local_bucket_labels
-    ):
+    if previous_reopened_local_bucket_labels != current_reopened_local_bucket_labels:
         previous_reopened_local_bucket_key_set = set(
             transition.get("previous_reopened_local_bucket_keys") or []
         )
@@ -15444,11 +15441,7 @@ def resolve_newest_emitted_split_bundle_transition_summary(
         )
 
     local_qmd_internal_transition_summary = ""
-    if (
-        previous_status == current_status
-        and previous_local_qmd_internal_bucket_labels
-        != current_local_qmd_internal_bucket_labels
-    ):
+    if previous_local_qmd_internal_bucket_labels != current_local_qmd_internal_bucket_labels:
         previous_local_qmd_internal_bucket_key_set = set(
             transition.get("previous_local_qmd_internal_bucket_keys") or []
         )
@@ -15516,16 +15509,21 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             f"{local_qmd_internal_bucket_role_transition_summary}"
         )
 
+    transition_details: list[str] = []
+    if latest_local_anchor_bucket_role_transition_detail:
+        transition_details.append(latest_local_anchor_bucket_role_transition_detail)
+    if reopened_local_transition_summary:
+        transition_details.append(reopened_local_transition_summary)
+    if local_qmd_internal_transition_summary:
+        transition_details.append(local_qmd_internal_transition_summary)
+    if local_qmd_internal_bucket_role_transition_detail:
+        transition_details.append(local_qmd_internal_bucket_role_transition_detail)
+
     if previous_bundle_label == current_bundle_label and previous_status == current_status:
         summary = (
             f"newest emitted split bundle stayed on {current_bundle_label}; "
             f"{current_relation_summary or current_status or 'relation unchanged'}"
         )
-        if latest_local_anchor_bucket_role_transition_detail:
-            summary = (
-                f"{summary}; "
-                f"{latest_local_anchor_bucket_role_transition_detail}"
-            )
     elif previous_bundle_label == current_bundle_label:
         summary = (
             f"newest emitted split bundle stayed on {current_bundle_label} but changed relation to the active latest local red anchor "
@@ -15537,20 +15535,15 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} while keeping the same relation to the active latest local red anchor "
             f"({current_status or '<none>'}); {current_relation_summary or current_bundle_label}"
         )
-        if latest_local_anchor_bucket_role_transition_detail:
-            summary = f"{summary}; {latest_local_anchor_bucket_role_transition_detail}"
-        if reopened_local_transition_summary:
-            summary = f"{summary}; {reopened_local_transition_summary}"
-        if local_qmd_internal_transition_summary:
-            summary = f"{summary}; {local_qmd_internal_transition_summary}"
-        if local_qmd_internal_bucket_role_transition_detail:
-            summary = f"{summary}; {local_qmd_internal_bucket_role_transition_detail}"
     else:
         summary = (
             f"newest emitted split bundle advanced {previous_bundle_label} -> {current_bundle_label} and changed relation to the active latest local red anchor "
             f"({previous_status or '<none>'} -> {current_status or '<none>'}); "
             f"{current_relation_summary or current_bundle_label}"
         )
+
+    for detail in transition_details:
+        summary = f"{summary}; {detail}"
 
     if active_anchor_transition_status == "active_red_anchor_changed":
         summary = f"{summary}; {active_anchor_transition_summary}"
