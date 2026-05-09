@@ -30471,6 +30471,64 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
         )
 
+    def test_finalize_split_bundle_branch_selector_summary_fields_drops_inferred_zero_only_count_delta_when_current_count_is_present(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_count": 490,
+                    "added_selected_bundle_count": 0,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["current_selected_bundle_count"], 490)
+        self.assertEqual(relation["previous_selected_bundle_count"], 490)
+        self.assertNotIn("added_selected_bundle_count", relation)
+        self.assertNotIn("removed_selected_bundle_count", relation)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_drops_inferred_zero_only_count_delta_when_previous_count_is_present(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_selected_bundle_count": 490,
+                    "removed_selected_bundle_count": 0,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["current_selected_bundle_count"], 490)
+        self.assertEqual(relation["previous_selected_bundle_count"], 490)
+        self.assertNotIn("added_selected_bundle_count", relation)
+        self.assertNotIn("removed_selected_bundle_count", relation)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable",
+        )
+
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_reuse_marker_when_counts_differ(self) -> None:
         summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
             {

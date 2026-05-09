@@ -9514,15 +9514,21 @@ def resolve_prior_family_report_selection_relation_render_fields(
     ):
         stored_added_selected_bundle_count = 0
 
-    if (
-        stored_current_selected_bundle_count is not None
-        and stored_previous_selected_bundle_count is not None
-        and stored_current_selected_bundle_count == stored_previous_selected_bundle_count
-        and (stored_added_selected_bundle_count or 0) == 0
-        and (stored_removed_selected_bundle_count or 0) == 0
-    ):
-        stored_added_selected_bundle_count = None
-        stored_removed_selected_bundle_count = None
+    def clear_zero_only_count_delta_when_subset_unchanged() -> None:
+        nonlocal stored_added_selected_bundle_count
+        nonlocal stored_removed_selected_bundle_count
+
+        if (
+            stored_current_selected_bundle_count is not None
+            and stored_previous_selected_bundle_count is not None
+            and stored_current_selected_bundle_count == stored_previous_selected_bundle_count
+            and (stored_added_selected_bundle_count or 0) == 0
+            and (stored_removed_selected_bundle_count or 0) == 0
+        ):
+            stored_added_selected_bundle_count = None
+            stored_removed_selected_bundle_count = None
+
+    clear_zero_only_count_delta_when_subset_unchanged()
 
     stored_reuse_prior_selected_bundle_dirs = bool(
         relation.get("reuse_prior_selected_bundle_dirs")
@@ -9590,6 +9596,8 @@ def resolve_prior_family_report_selection_relation_render_fields(
                 stored_current_selected_bundle_count = inferred_reused_selected_bundle_count
             if stored_previous_selected_bundle_count is None:
                 stored_previous_selected_bundle_count = inferred_reused_selected_bundle_count
+
+    clear_zero_only_count_delta_when_subset_unchanged()
 
     if stored_current_selected_bundle_count is not None:
         merged["current_selected_bundle_count"] = stored_current_selected_bundle_count
