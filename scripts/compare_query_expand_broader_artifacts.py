@@ -9365,6 +9365,15 @@ def resolve_prior_family_report_selection_relation_render_fields(
     current_selection_mode: str = "",
     current_requested_selection_mode: str = "",
 ) -> dict[str, Any]:
+    def coerce_non_negative_int(value: Any) -> int | None:
+        try:
+            normalized_value = int(value)
+        except (TypeError, ValueError):
+            return None
+        if normalized_value < 0:
+            return None
+        return normalized_value
+
     if not isinstance(relation, dict):
         return {}
 
@@ -9406,7 +9415,71 @@ def resolve_prior_family_report_selection_relation_render_fields(
         current_requested_selection_mode=current_requested_selection_mode,
         current_selected_bundle_dirs=relation.get("current_selected_bundle_dirs") or [],
     )
-    return {**relation, **resolved}
+
+    merged = {**relation, **resolved}
+    relation_current_selected_bundle_dirs = [
+        str(bundle_dir).strip()
+        for bundle_dir in (relation.get("current_selected_bundle_dirs") or [])
+        if str(bundle_dir).strip()
+    ]
+    relation_previous_selected_bundle_dirs = [
+        str(bundle_dir).strip()
+        for bundle_dir in (relation.get("previous_selected_bundle_dirs") or [])
+        if str(bundle_dir).strip()
+    ]
+    if relation_current_selected_bundle_dirs or relation_previous_selected_bundle_dirs:
+        return merged
+
+    stored_current_selected_bundle_count = coerce_non_negative_int(
+        relation.get("current_selected_bundle_count")
+    )
+    stored_previous_selected_bundle_count = coerce_non_negative_int(
+        relation.get("previous_selected_bundle_count")
+    )
+    if stored_current_selected_bundle_count is not None:
+        merged["current_selected_bundle_count"] = stored_current_selected_bundle_count
+    if stored_previous_selected_bundle_count is not None:
+        merged["previous_selected_bundle_count"] = stored_previous_selected_bundle_count
+
+    stored_added_selected_bundle_count = coerce_non_negative_int(
+        relation.get("added_selected_bundle_count")
+    )
+    stored_removed_selected_bundle_count = coerce_non_negative_int(
+        relation.get("removed_selected_bundle_count")
+    )
+    if stored_added_selected_bundle_count is not None:
+        merged["added_selected_bundle_count"] = stored_added_selected_bundle_count
+    if stored_removed_selected_bundle_count is not None:
+        merged["removed_selected_bundle_count"] = stored_removed_selected_bundle_count
+
+    stored_reuse_prior_selected_bundle_dirs = bool(
+        relation.get("reuse_prior_selected_bundle_dirs")
+    )
+    if stored_reuse_prior_selected_bundle_dirs:
+        merged["reuse_prior_selected_bundle_dirs"] = True
+        stored_reused_selected_bundle_count = coerce_non_negative_int(
+            relation.get("reused_selected_bundle_count")
+        )
+        if stored_reused_selected_bundle_count is not None:
+            merged["reused_selected_bundle_count"] = stored_reused_selected_bundle_count
+        elif stored_previous_selected_bundle_count is not None:
+            merged["reused_selected_bundle_count"] = stored_previous_selected_bundle_count
+
+    if str(merged.get("status") or "") == "selection_mode_match":
+        base_summary = str(merged.get("summary") or "").strip()
+        if stored_reuse_prior_selected_bundle_dirs:
+            merged["summary"] = (
+                f"{base_summary} The stored selected bundle evidence still marks the prior frozen subset as reusable."
+            ).strip()
+        elif (
+            (stored_added_selected_bundle_count or 0)
+            or (stored_removed_selected_bundle_count or 0)
+        ):
+            merged["summary"] = (
+                f"{base_summary} The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root."
+            ).strip()
+
+    return merged
 
 
 def finalize_split_bundle_branch_selector_summary_fields(
