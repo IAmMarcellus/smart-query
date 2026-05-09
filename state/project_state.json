@@ -2,7 +2,7 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the authoritative 16:07 UTC same-mode family refresh: /tmp/sq-family-20260509T1607Z.json keeps the live family contract-changed at 484 selected bundles while newest emitted sibling 1778342817246675581-292019 is again the active latest-local red anchor, reopening local default_order + replay_order; the 16:45 compare-harness repair now infers missing prior-family selected-bundle counts from sparse reuse/delta evidence on stale rereads while the live checked family still isolates after_reset_order as bundle-count-only persistence drift and keeps default_order + replay_order + query_two + later_query_drift explicit as runtime blockers.",
+  "currentFocus": "Broader standalone expand parity remains open after the authoritative 16:07 UTC same-mode family refresh: /tmp/sq-family-20260509T1607Z.json keeps the live family contract-changed at 484 selected bundles while newest emitted sibling 1778342817246675581-292019 is again the active latest-local red anchor, reopening local default_order + replay_order; the 17:50 compare-harness repair now treats bare prior/current selected-bundle count mismatches as changed-subset evidence, drops stale exact-reuse markers, and keeps current-tree reread guidance honest while the live checked family still isolates after_reset_order as bundle-count-only persistence drift and keeps default_order + replay_order + query_two + later_query_drift explicit as runtime blockers.",
   "nextPriority": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
   "architecture": {
     "retrievalEngine": "smart-query",
@@ -20,15 +20,15 @@
     "carriedDriftBuckets": [
       "after_reset_order"
     ],
-    "lastUpdate": "2026-05-09 16:45 UTC",
-    "lastCompletedWork": "2026-05-09 16:45 UTC: inferred missing sparse prior-family selection relation counts on current-tree rereads, revalidated the focused compare shard, and kept /tmp/sq-family-20260509T1607Z.json authoritative without changing smart-query runtime.",
-    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'count_only_selection_relation or recomputes_stale_prior_family_report_selection_relation or recomputes_selection_match_with_bundle_delta or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
-    "lastOutcome": "compare_harness_sparse_prior_family_selection_relation_count_inference",
+    "lastUpdate": "2026-05-09 17:50 UTC",
+    "lastCompletedWork": "2026-05-09 17:50 UTC: treated bare prior/current selected-bundle count mismatches as changed-subset evidence in count-only prior-family selection recovery, revalidated the focused compare shard, and kept /tmp/sq-family-20260509T1607Z.json authoritative without changing smart-query runtime.",
+    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'drops_stale_reuse_marker_when_counts_differ or prefers_delta_evidence_over_stale_exact_reuse_marker or count_only_selection_relation or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
+    "lastOutcome": "compare_harness_count_only_prior_family_selection_count_mismatch_reuse_guard",
     "activeFamilyReference": "/tmp/sq-family-20260509T1607Z.json",
     "currentTask": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
     "latestFamilyReference": "/tmp/sq-family-20260509T1607Z.json",
-    "verificationSummary": "py_compile and the focused sparse prior-family selection relation compare shard passed; stale current-tree rereads now infer missing selected-bundle counts from stored reuse/delta evidence so selected-bundle counts, frozen-subset reuse, and comparable-subset deltas stay honest, while the authoritative 16:07 live family call stays unchanged.",
-    "lastUpdateNote": "Builder/testing follow-through repaired sparse prior-family selection relation recovery while keeping the authoritative 16:07 family call and smart-query runtime fixed.",
+    "verificationSummary": "py_compile and the focused prior-family selection relation compare shard passed; stale count-only current-tree rereads now prefer real comparable-subset delta evidence when available, treat bare selected-bundle count mismatches as changed-subset evidence, drop stale exact-reuse markers, and keep frozen-subset reread guidance honest while the authoritative 16:07 live family call stays unchanged.",
+    "lastUpdateNote": "Builder follow-through repaired count-only prior-family selection recovery for bare selected-bundle count mismatches while keeping the authoritative 16:07 family call and smart-query runtime fixed.",
     "currentCodeReread": "/tmp/sq-family-20260509T1607Z-current-code-reread.json",
     "renderedCurrentCodeSummary": "The latest live parity decision is still /tmp/sq-family-20260509T1607Z.json, and /tmp/sq-family-20260509T1607Z-current-code-reread.json remains the matching current-tree honesty proof on the same 484 selected bundles.",
     "activeParitySeams": {
@@ -42,7 +42,7 @@
         "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the authoritative 16:07 UTC same-mode family refresh: /tmp/sq-family-20260509T1607Z.json keeps the live family contract-changed at 484 selected bundles while newest emitted sibling 1778342817246675581-292019 is again the active latest-local red anchor, reopening local default_order + replay_order; the 16:45 compare-harness repair now infers missing prior-family selected-bundle counts from sparse reuse/delta evidence on stale rereads while the live checked family still isolates after_reset_order as bundle-count-only persistence drift and keeps default_order + replay_order + query_two + later_query_drift explicit as runtime blockers.",
+    "currentFocus": "Broader standalone expand parity remains open after the authoritative 16:07 UTC same-mode family refresh: /tmp/sq-family-20260509T1607Z.json keeps the live family contract-changed at 484 selected bundles while newest emitted sibling 1778342817246675581-292019 is again the active latest-local red anchor, reopening local default_order + replay_order; the 17:50 compare-harness repair now treats bare prior/current selected-bundle count mismatches as changed-subset evidence, drops stale exact-reuse markers, and keeps current-tree reread guidance honest while the live checked family still isolates after_reset_order as bundle-count-only persistence drift and keeps default_order + replay_order + query_two + later_query_drift explicit as runtime blockers.",
     "nextPriority": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
     "activePairReport": "/tmp/sq-pair-20260509T1607Z.json",
     "authoritativeFamilyReport": "/tmp/sq-family-20260509T1607Z.json",
@@ -50,12 +50,12 @@
     "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778342817246675581-292019",
     "activeBundle": "1778342817246675581-292019",
     "currentCodeFamilyReport": "/tmp/sq-family-20260509T1607Z-current-code-reread.json",
-    "notes": "The authoritative live family remains /tmp/sq-family-20260509T1607Z.json: newest emitted bundle 1778342817246675581-292019 is still the active red anchor on default_order + replay_order, after_reset_order remains the lone live persistence-review drift bucket, and current-tree rereads now infer missing sparse prior-family selected-bundle counts honestly from stored reuse/delta evidence.",
-    "summary": "2026-05-09 16:45 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed sparse prior-family selection relation recovery so stale rereads infer missing selected-bundle counts from stored reuse/delta evidence, revalidated the focused compare shard, and kept smart-query runtime fixed.",
-    "lastRunSummary": "2026-05-09 16:45 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed sparse prior-family selection relation recovery so stale rereads infer missing selected-bundle counts from stored reuse/delta evidence, revalidated the focused compare shard, and kept smart-query runtime fixed.",
+    "notes": "The authoritative live family remains /tmp/sq-family-20260509T1607Z.json: newest emitted bundle 1778342817246675581-292019 is still the active red anchor on default_order + replay_order, after_reset_order remains the lone live persistence-review drift bucket, and current-tree rereads now treat bare selected-bundle count mismatches as changed-subset evidence instead of trusting stale exact-reuse markers.",
+    "summary": "2026-05-09 17:50 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so bare selected-bundle count mismatches now drop stale exact-reuse markers and redirect current-tree rereads to the prior frozen subset, revalidated the focused compare shard, and kept smart-query runtime fixed.",
+    "lastRunSummary": "2026-05-09 17:50 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so bare selected-bundle count mismatches now drop stale exact-reuse markers and redirect current-tree rereads to the prior frozen subset, revalidated the focused compare shard, and kept smart-query runtime fixed.",
     "nextCheck": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
     "currentObjective": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
-    "latestEvidence": "2026-05-09 16:45 UTC follow-through: /tmp/sq-family-20260509T1607Z.json remains authoritative, newest emitted bundle 1778342817246675581-292019 stays the active latest local red anchor reopening default_order + replay_order, the compare harness now infers missing prior-family selected-bundle counts from sparse reuse/delta evidence on stale rereads, after_reset_order remains the live family's bundle-count-only persistence-review drift, and smart-query runtime stays fixed.",
+    "latestEvidence": "2026-05-09 17:50 UTC follow-through: /tmp/sq-family-20260509T1607Z.json remains authoritative, newest emitted bundle 1778342817246675581-292019 stays the active latest local red anchor reopening default_order + replay_order, the compare harness now treats bare selected-bundle count mismatches as changed-subset evidence and drops stale exact-reuse markers on count-only prior-family selection rereads, after_reset_order remains the live family's bundle-count-only persistence-review drift, and smart-query runtime stays fixed.",
     "latestLocalRelation": "runtime_only_only",
     "latestLocalRuntimeOnly": [
       "default_order",
@@ -68,8 +68,8 @@
       "query_two",
       "later_query_drift"
     ],
-    "lastUpdated": "2026-05-09 16:45 UTC",
-    "lastRunAt": "2026-05-09T16:45:00Z",
+    "lastUpdated": "2026-05-09 17:50 UTC",
+    "lastRunAt": "2026-05-09T17:50:26Z",
     "latestArtifacts": [
       "/tmp/sq-family-20260509T1607Z.json",
       "/tmp/sq-pair-20260509T1607Z.json",
@@ -78,13 +78,12 @@
     ],
     "evidence": "/tmp/sq-family-20260509T1607Z.json",
     "lastCommandSet": [
-      "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'count_only_selection_relation or recomputes_stale_prior_family_report_selection_relation or recomputes_selection_match_with_bundle_delta or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'"
+      "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'drops_stale_reuse_marker_when_counts_differ or prefers_delta_evidence_over_stale_exact_reuse_marker or count_only_selection_relation or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'"
     ],
     "latestLocalCarried": [],
     "recentProgress": [
-      "Fixed compare-harness prior-family selection relation recovery so sparse stale payloads infer missing selected-bundle counts from stored reuse flags or selected-bundle dir deltas instead of dropping back to incomplete count evidence during current-tree rereads.",
-      "Revalidated that recovery slice with py_compile plus the focused selection-mode/current-tree compare shard at 7 passed, 497 deselected.",
+      "Fixed compare-harness prior-family selection relation recovery so sparse stale count-only payloads now also treat bare current/prior selected-bundle count mismatches as changed-subset evidence and drop stale exact-reuse markers when no explicit add/remove counts survive.",
+      "Revalidated that recovery slice with py_compile plus the focused selection-mode/current-tree compare shard at 9 passed, 499 deselected.",
       "Kept /tmp/sq-family-20260509T1607Z.json authoritative: newest emitted bundle 1778342817246675581-292019 remains the active latest local red anchor, after_reset_order remains the live persistence-review seam, and smart-query runtime stays fixed."
     ],
     "nextActions": [
@@ -98,12 +97,12 @@
   "laneState": {
     "builder": {
       "status": "active",
-      "lastRunAt": "2026-05-09T16:45:00Z",
+      "lastRunAt": "2026-05-09T17:50:26Z",
       "currentObjective": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
-      "lastUpdate": "2026-05-09 16:45 UTC",
-      "lastCompletedWork": "2026-05-09 16:45 UTC: inferred missing sparse prior-family selection relation counts on current-tree rereads, revalidated the focused compare shard, and kept /tmp/sq-family-20260509T1607Z.json authoritative without changing smart-query runtime.",
-      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'count_only_selection_relation or recomputes_stale_prior_family_report_selection_relation or recomputes_selection_match_with_bundle_delta or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
-      "lastOutcome": "compare_harness_sparse_prior_family_selection_relation_count_inference",
+      "lastUpdate": "2026-05-09 17:50 UTC",
+      "lastCompletedWork": "2026-05-09 17:50 UTC: treated bare prior/current selected-bundle count mismatches as changed-subset evidence in count-only prior-family selection recovery, revalidated the focused compare shard, and kept /tmp/sq-family-20260509T1607Z.json authoritative without changing smart-query runtime.",
+      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'drops_stale_reuse_marker_when_counts_differ or prefers_delta_evidence_over_stale_exact_reuse_marker or count_only_selection_relation or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
+      "lastOutcome": "compare_harness_count_only_prior_family_selection_count_mismatch_reuse_guard",
       "activeFamilyReference": "/tmp/sq-family-20260509T1607Z.json",
       "activeLocalAnchor": "1778342817246675581-292019",
       "activeParitySeams": {
@@ -117,20 +116,20 @@
           "later_query_drift"
         ]
       },
-      "latestEvidence": "2026-05-09 16:45 UTC follow-through: /tmp/sq-family-20260509T1607Z.json remains authoritative, newest emitted bundle 1778342817246675581-292019 stays the active latest local red anchor reopening default_order + replay_order, the compare harness now infers missing prior-family selected-bundle counts from sparse reuse/delta evidence on stale rereads, after_reset_order remains the live family's bundle-count-only persistence-review drift, and smart-query runtime stays fixed.",
+      "latestEvidence": "2026-05-09 17:50 UTC follow-through: /tmp/sq-family-20260509T1607Z.json remains authoritative, newest emitted bundle 1778342817246675581-292019 stays the active latest local red anchor reopening default_order + replay_order, the compare harness now treats bare selected-bundle count mismatches as changed-subset evidence and drops stale exact-reuse markers on count-only prior-family selection rereads, after_reset_order remains the live family's bundle-count-only persistence-review drift, and smart-query runtime stays fixed.",
       "currentTask": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
       "latestFamilyReference": "/tmp/sq-family-20260509T1607Z.json",
-      "verificationSummary": "py_compile and the focused prior-family selection relation compare shard passed; stale count-only current-tree rereads now preserve selected-bundle counts, frozen-subset reuse flags, and comparable-subset deltas instead of flattening them to 0/0, while the authoritative 16:07 live family call stays unchanged.",
+      "verificationSummary": "py_compile and the focused prior-family selection relation compare shard passed; stale count-only current-tree rereads now prefer real comparable-subset delta evidence when available, treat bare selected-bundle count mismatches as changed-subset evidence, drop stale exact-reuse markers, and keep frozen-subset reread guidance honest while the authoritative 16:07 live family call stays unchanged.",
       "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778342817246675581-292019",
-      "currentFocus": "Broader standalone expand parity remains open after the authoritative 16:07 UTC same-mode family refresh: /tmp/sq-family-20260509T1607Z.json keeps the live family contract-changed at 484 selected bundles while newest emitted sibling 1778342817246675581-292019 is again the active latest-local red anchor, reopening local default_order + replay_order; the 16:18 compare-harness repair now preserves count-only prior-family selected-bundle evidence on stale rereads while the live checked family still isolates after_reset_order as bundle-count-only persistence drift and keeps default_order + replay_order + query_two + later_query_drift explicit as runtime blockers.",
-      "lastUpdateNote": "Builder/testing follow-through repaired stale count-only prior-family selection relation recovery while keeping the authoritative 16:07 family call and smart-query runtime fixed.",
-      "summary": "2026-05-09 16:18 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so stale rereads preserve selected-bundle counts/reuse/deltas instead of collapsing to 0/0, revalidated the focused compare shard, and kept smart-query runtime fixed.",
-      "lastRunSummary": "2026-05-09 16:18 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so stale rereads preserve selected-bundle counts/reuse/deltas instead of collapsing to 0/0, revalidated the focused compare shard, and kept smart-query runtime fixed.",
+      "currentFocus": "Broader standalone expand parity remains open after the authoritative 16:07 UTC same-mode family refresh: /tmp/sq-family-20260509T1607Z.json keeps the live family contract-changed at 484 selected bundles while newest emitted sibling 1778342817246675581-292019 is again the active latest-local red anchor, reopening local default_order + replay_order; the 17:50 compare-harness repair now treats bare prior/current selected-bundle count mismatches as changed-subset evidence, drops stale exact-reuse markers, and keeps current-tree reread guidance honest while the live checked family still isolates after_reset_order as bundle-count-only persistence drift and keeps default_order + replay_order + query_two + later_query_drift explicit as runtime blockers.",
+      "lastUpdateNote": "Builder follow-through repaired count-only prior-family selection recovery for bare selected-bundle count mismatches while keeping the authoritative 16:07 family call and smart-query runtime fixed.",
+      "summary": "2026-05-09 17:50 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so bare selected-bundle count mismatches now drop stale exact-reuse markers and redirect current-tree rereads to the prior frozen subset, revalidated the focused compare shard, and kept smart-query runtime fixed.",
+      "lastRunSummary": "2026-05-09 17:50 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so bare selected-bundle count mismatches now drop stale exact-reuse markers and redirect current-tree rereads to the prior frozen subset, revalidated the focused compare shard, and kept smart-query runtime fixed.",
       "nextPriority": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
       "activePairReport": "/tmp/sq-pair-20260509T1607Z.json",
       "authoritativeFamilyReport": "/tmp/sq-family-20260509T1607Z.json",
       "authoritativePairReport": "/tmp/sq-pair-20260509T1607Z.json",
-      "notes": "The authoritative live family remains /tmp/sq-family-20260509T1607Z.json: newest emitted bundle 1778342817246675581-292019 is still the active red anchor on default_order + replay_order, after_reset_order remains the lone live persistence-review drift bucket, and current-tree rereads now preserve count-only prior-family selected-bundle evidence honestly.",
+      "notes": "The authoritative live family remains /tmp/sq-family-20260509T1607Z.json: newest emitted bundle 1778342817246675581-292019 is still the active red anchor on default_order + replay_order, after_reset_order remains the lone live persistence-review drift bucket, and current-tree rereads now treat bare selected-bundle count mismatches as changed-subset evidence instead of trusting stale exact-reuse markers.",
       "latestLocalRelation": "runtime_only_only",
       "latestLocalRuntimeOnly": [
         "default_order",
@@ -143,7 +142,7 @@
         "query_two",
         "later_query_drift"
       ],
-      "lastUpdated": "2026-05-09 16:18 UTC",
+      "lastUpdated": "2026-05-09 17:50 UTC",
       "latestArtifacts": [
         "/tmp/sq-family-20260509T1607Z.json",
         "/tmp/sq-pair-20260509T1607Z.json",
@@ -152,8 +151,7 @@
       ],
       "evidence": "/tmp/sq-family-20260509T1607Z.json",
       "lastCommandSet": [
-        "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-        "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or prior_family_report_selection_match or recomputes_stale_prior_family_report_selection_relation or recomputes_selection_match_with_bundle_delta or count_only_selection_relation'"
+        "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'drops_stale_reuse_marker_when_counts_differ or prefers_delta_evidence_over_stale_exact_reuse_marker or count_only_selection_relation or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'"
       ],
       "latestLocalCarried": [],
       "currentCodeReread": "/tmp/sq-family-20260509T1607Z-current-code-reread.json",
@@ -172,8 +170,8 @@
       ],
       "activeFamilyReport": "/tmp/sq-family-20260509T1607Z.json",
       "recentProgress": [
-        "Fixed compare-harness prior-family selection relation recovery so stale count-only payloads keep selected-bundle counts, frozen-subset reuse flags, and added/removed comparable-subset deltas instead of flattening to 0/0 during current-tree rereads.",
-        "Revalidated that recovery slice with py_compile plus the focused selection-mode/current-tree compare shard at 8 passed, 492 deselected.",
+        "Fixed compare-harness prior-family selection relation recovery so sparse stale count-only payloads now also treat bare current/prior selected-bundle count mismatches as changed-subset evidence and drop stale exact-reuse markers when no explicit add/remove counts survive.",
+        "Revalidated that recovery slice with py_compile plus the focused selection-mode/current-tree compare shard at 9 passed, 499 deselected.",
         "Kept /tmp/sq-family-20260509T1607Z.json authoritative: newest emitted bundle 1778342817246675581-292019 remains the active latest local red anchor, after_reset_order remains the live persistence-review seam, and smart-query runtime stays fixed."
       ],
       "nextActions": [
@@ -185,18 +183,18 @@
       "newestEmittedBundle": "1778342817246675581-292019"
     }
   },
-  "lastUpdate": "2026-05-09T16:18:00Z",
-  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py; python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or prior_family_report_selection_match or recomputes_stale_prior_family_report_selection_relation or recomputes_selection_match_with_bundle_delta or count_only_selection_relation'",
-  "lastOutcome": "compare_harness_count_only_prior_family_selection_relation_recovery",
-  "verificationSummary": "py_compile and the focused prior-family selection relation compare shard passed; stale count-only current-tree rereads now preserve selected-bundle counts, frozen-subset reuse flags, and comparable-subset deltas instead of flattening them to 0/0, while the authoritative 16:07 live family call stays unchanged.",
-  "lastUpdateNote": "Builder/testing follow-through repaired stale count-only prior-family selection relation recovery while keeping the authoritative 16:07 family call and smart-query runtime fixed.",
-  "summary": "2026-05-09 16:18 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so stale rereads preserve selected-bundle counts/reuse/deltas instead of collapsing to 0/0, revalidated the focused compare shard, and kept smart-query runtime fixed.",
-  "lastRunSummary": "2026-05-09 16:18 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so stale rereads preserve selected-bundle counts/reuse/deltas instead of collapsing to 0/0, revalidated the focused compare shard, and kept smart-query runtime fixed.",
-  "latestEvidence": "2026-05-09 16:18 UTC follow-through: /tmp/sq-family-20260509T1607Z.json remains authoritative, newest emitted bundle 1778342817246675581-292019 stays the active latest local red anchor reopening default_order + replay_order, the compare harness now preserves count-only prior-family selected-bundle evidence on stale rereads, after_reset_order remains the live family's bundle-count-only persistence-review drift, and smart-query runtime stays fixed.",
-  "lastUpdated": "2026-05-09 16:18 UTC",
+  "lastUpdate": "2026-05-09T17:50:26Z",
+  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'drops_stale_reuse_marker_when_counts_differ or prefers_delta_evidence_over_stale_exact_reuse_marker or count_only_selection_relation or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
+  "lastOutcome": "compare_harness_count_only_prior_family_selection_count_mismatch_reuse_guard",
+  "verificationSummary": "py_compile and the focused prior-family selection relation compare shard passed; stale count-only current-tree rereads now prefer real comparable-subset delta evidence when available, treat bare selected-bundle count mismatches as changed-subset evidence, drop stale exact-reuse markers, and keep frozen-subset reread guidance honest while the authoritative 16:07 live family call stays unchanged.",
+  "lastUpdateNote": "Builder follow-through repaired count-only prior-family selection recovery for bare selected-bundle count mismatches while keeping the authoritative 16:07 family call and smart-query runtime fixed.",
+  "summary": "2026-05-09 17:50 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so bare selected-bundle count mismatches now drop stale exact-reuse markers and redirect current-tree rereads to the prior frozen subset, revalidated the focused compare shard, and kept smart-query runtime fixed.",
+  "lastRunSummary": "2026-05-09 17:50 UTC: kept /tmp/sq-family-20260509T1607Z.json authoritative, fixed count-only prior-family selection relation recovery so bare selected-bundle count mismatches now drop stale exact-reuse markers and redirect current-tree rereads to the prior frozen subset, revalidated the focused compare shard, and kept smart-query runtime fixed.",
+  "latestEvidence": "2026-05-09 17:50 UTC follow-through: /tmp/sq-family-20260509T1607Z.json remains authoritative, newest emitted bundle 1778342817246675581-292019 stays the active latest local red anchor reopening default_order + replay_order, the compare harness now treats bare selected-bundle count mismatches as changed-subset evidence and drops stale exact-reuse markers on count-only prior-family selection rereads, after_reset_order remains the live family's bundle-count-only persistence-review drift, and smart-query runtime stays fixed.",
+  "lastUpdated": "2026-05-09 17:50 UTC",
   "recentProgress": [
-    "Fixed compare-harness prior-family selection relation recovery so stale count-only payloads keep selected-bundle counts, frozen-subset reuse flags, and added/removed comparable-subset deltas instead of flattening to 0/0 during current-tree rereads.",
-    "Revalidated that recovery slice with py_compile plus the focused selection-mode/current-tree compare shard at 8 passed, 492 deselected.",
+    "Fixed compare-harness prior-family selection relation recovery so sparse stale count-only payloads now also treat bare current/prior selected-bundle count mismatches as changed-subset evidence and drop stale exact-reuse markers when no explicit add/remove counts survive.",
+    "Revalidated that recovery slice with py_compile plus the focused selection-mode/current-tree compare shard at 9 passed, 499 deselected.",
     "Kept /tmp/sq-family-20260509T1607Z.json authoritative: newest emitted bundle 1778342817246675581-292019 remains the active latest local red anchor, after_reset_order remains the live persistence-review seam, and smart-query runtime stays fixed."
   ],
   "nextActions": [
@@ -206,8 +204,7 @@
     "Run the next comparable same-mode sibling refresh against /tmp/sq-family-20260509T1607Z.json and judge whether after_reset_order bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit blockers; only reopen runtime retargeting if the checked-family posture materially changes again."
   ],
   "lastCommandSet": [
-    "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-    "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or prior_family_report_selection_match or recomputes_stale_prior_family_report_selection_relation or recomputes_selection_match_with_bundle_delta or count_only_selection_relation'"
+    "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'drops_stale_reuse_marker_when_counts_differ or prefers_delta_evidence_over_stale_exact_reuse_marker or count_only_selection_relation or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'"
   ],
   "latestArtifacts": [
     "/tmp/sq-family-20260509T1607Z.json",
@@ -215,11 +212,11 @@
     "/tmp/sq-family-20260509T1607Z-current-code-reread.json",
     "/tmp/sq-family-20260509T1607Z.txt"
   ],
-  "lastCompletedWork": "2026-05-09 16:18 UTC: fixed count-only prior-family selection relation recovery on current-tree rereads, revalidated the focused compare shard, and kept /tmp/sq-family-20260509T1607Z.json authoritative without changing smart-query runtime.",
-  "lastRunAt": "2026-05-09T16:07:00Z",
+  "lastCompletedWork": "2026-05-09 17:50 UTC: treated bare prior/current selected-bundle count mismatches as changed-subset evidence in count-only prior-family selection recovery, revalidated the focused compare shard, and kept /tmp/sq-family-20260509T1607Z.json authoritative without changing smart-query runtime.",
+  "lastRunAt": "2026-05-09T17:50:26Z",
   "currentObjective": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
   "currentTask": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
-  "notes": "The authoritative live family is now re-hardened locally: newest emitted bundle 1778342817246675581-292019 is the active red anchor on default_order + replay_order, after_reset_order is the lone live family persistence-review drift bucket, and the matching frozen-subset reread still carries the same 484-bundle target forward exactly while leaving current-code runtime blockers explicit.",
+  "notes": "The authoritative live family remains /tmp/sq-family-20260509T1607Z.json: newest emitted bundle 1778342817246675581-292019 is still the active red anchor on default_order + replay_order, after_reset_order remains the lone live persistence-review drift bucket, and current-tree rereads now treat bare selected-bundle count mismatches as changed-subset evidence instead of trusting stale exact-reuse markers.",
   "runtimeOnlyBlockingBuckets": [
     "default_order",
     "replay_order",
@@ -263,7 +260,7 @@
     "query_two",
     "later_query_drift"
   ],
-  "renderedCurrentCodeSummary": "The latest live parity decision is now /tmp/sq-family-20260509T1607Z.json, and /tmp/sq-family-20260509T1607Z-current-code-reread.json is the matching current-tree honesty proof on the same 484 selected bundles.",
+  "renderedCurrentCodeSummary": "The latest live parity decision is still /tmp/sq-family-20260509T1607Z.json, and /tmp/sq-family-20260509T1607Z-current-code-reread.json remains the matching current-tree honesty proof on the same 484 selected bundles.",
   "nextCheck": "Keep /tmp/sq-family-20260509T1607Z.json authoritative and /tmp/sq-family-20260509T1607Z-current-code-reread.json as the matching current-tree honesty proof, keep smart-query runtime fixed, keep after_reset_order in sibling/family persistence review, and on the next narrow pass judge whether that bundle-count-only drift persists while local default_order + replay_order and family-side query_two + later_query_drift stay explicit runtime blockers. Only reopen runtime-retarget talk if the checked-family posture materially changes again.",
   "currentCodeReread": "/tmp/sq-family-20260509T1607Z-current-code-reread.json",
   "currentCodeFamilyReport": "/tmp/sq-family-20260509T1607Z-current-code-reread.json"

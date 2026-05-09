@@ -9466,21 +9466,12 @@ def resolve_prior_family_report_selection_relation_render_fields(
             relation.get("reused_selected_bundle_count")
         )
 
-    if stored_reuse_prior_selected_bundle_dirs:
-        inferred_reused_selected_bundle_count = (
-            stored_reused_selected_bundle_count
-            if stored_reused_selected_bundle_count is not None
-            else stored_previous_selected_bundle_count
-        )
-        if inferred_reused_selected_bundle_count is None:
-            inferred_reused_selected_bundle_count = stored_current_selected_bundle_count
-        if inferred_reused_selected_bundle_count is not None:
-            stored_reused_selected_bundle_count = inferred_reused_selected_bundle_count
-            if stored_current_selected_bundle_count is None:
-                stored_current_selected_bundle_count = inferred_reused_selected_bundle_count
-            if stored_previous_selected_bundle_count is None:
-                stored_previous_selected_bundle_count = inferred_reused_selected_bundle_count
-    elif (
+    has_count_delta_evidence = bool(
+        (stored_added_selected_bundle_count or 0)
+        or (stored_removed_selected_bundle_count or 0)
+    )
+
+    if (
         stored_current_selected_bundle_count is not None
         and stored_previous_selected_bundle_count is None
         and stored_added_selected_bundle_count is not None
@@ -9507,6 +9498,32 @@ def resolve_prior_family_report_selection_relation_render_fields(
         if inferred_current_selected_bundle_count >= 0:
             stored_current_selected_bundle_count = inferred_current_selected_bundle_count
 
+    has_count_mismatch_evidence = (
+        stored_current_selected_bundle_count is not None
+        and stored_previous_selected_bundle_count is not None
+        and stored_current_selected_bundle_count != stored_previous_selected_bundle_count
+    )
+
+    if stored_reuse_prior_selected_bundle_dirs and (
+        has_count_delta_evidence or has_count_mismatch_evidence
+    ):
+        stored_reuse_prior_selected_bundle_dirs = False
+        stored_reused_selected_bundle_count = None
+    elif stored_reuse_prior_selected_bundle_dirs:
+        inferred_reused_selected_bundle_count = (
+            stored_reused_selected_bundle_count
+            if stored_reused_selected_bundle_count is not None
+            else stored_previous_selected_bundle_count
+        )
+        if inferred_reused_selected_bundle_count is None:
+            inferred_reused_selected_bundle_count = stored_current_selected_bundle_count
+        if inferred_reused_selected_bundle_count is not None:
+            stored_reused_selected_bundle_count = inferred_reused_selected_bundle_count
+            if stored_current_selected_bundle_count is None:
+                stored_current_selected_bundle_count = inferred_reused_selected_bundle_count
+            if stored_previous_selected_bundle_count is None:
+                stored_previous_selected_bundle_count = inferred_reused_selected_bundle_count
+
     if stored_current_selected_bundle_count is not None:
         merged["current_selected_bundle_count"] = stored_current_selected_bundle_count
     if stored_previous_selected_bundle_count is not None:
@@ -9520,6 +9537,8 @@ def resolve_prior_family_report_selection_relation_render_fields(
         merged["reuse_prior_selected_bundle_dirs"] = True
         if stored_reused_selected_bundle_count is not None:
             merged["reused_selected_bundle_count"] = stored_reused_selected_bundle_count
+    else:
+        merged.pop("reused_selected_bundle_count", None)
 
     if str(merged.get("status") or "") == "selection_mode_match":
         base_summary = str(merged.get("summary") or "").strip()
@@ -9533,6 +9552,10 @@ def resolve_prior_family_report_selection_relation_render_fields(
         ):
             merged["summary"] = (
                 f"{base_summary} The stored selected bundle counts still show a comparable-subset delta, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root."
+            ).strip()
+        elif has_count_mismatch_evidence:
+            merged["summary"] = (
+                f"{base_summary} The stored selected bundle counts differ, so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root."
             ).strip()
 
     return merged
