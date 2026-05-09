@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-05-09 — Accept lone later-query-drift bundle-count carry once query-#2 context is already settled
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When metadata-only continuity drift is **exactly** lone `later_query_drift`, and the carried representative keeps the same settled `query_two` context plus the same dominant/stable later-query state label, that bundle-count churn is acceptable inside the narrowed compatibility target and may take the accepted-policy / freezeable path.
+- This also permits broader metadata-only carry sets to embed accepted `later_query_drift` alongside already accepted exact slices (`query_two`, lone `default_order`, exact `default_order + query_two`, exact `default_order + replay_order`) while keeping any remaining `after_reset_order` persistence refresh or non-accepted contract-review buckets explicit.
+- Do **not** widen that acceptance beyond the same settled-context bundle-count-only case: if the `query_two` context changes, the later-query representative state changes, or any non-accepted bucket still remains outside embedded accepted carry / persistence refresh, keep the broader carry explicit instead of silently widening acceptance.
+
 ## 2026-05-07 — Accept exact default-order + query-#2 bundle-count carry as an exact accepted contract slice
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When metadata-only continuity drift is **exactly** the carried `default_order` + `query_two` pair, that bundle-count churn is acceptable inside the narrowed compatibility target and may take the accepted-policy / freezeable path.
