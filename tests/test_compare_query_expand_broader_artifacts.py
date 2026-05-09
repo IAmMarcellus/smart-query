@@ -20983,6 +20983,72 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn("stale selection summary", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_keeps_count_only_reuse_when_only_previous_dir_list_survives(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_count": 2,
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                    ],
+                    "reuse_prior_selected_bundle_dirs": True,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn("- selected bundle counts: current=2, prior=2", rendered)
+        self.assertIn("- prior frozen subset reuse: yes (2 bundles)", rendered)
+        self.assertIn(
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+            rendered,
+        )
+        self.assertNotIn("stale selection summary", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_keeps_count_only_delta_when_only_current_dir_list_survives(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/tmp/current-a",
+                        "/tmp/current-b",
+                        "/tmp/current-c",
+                    ],
+                    "previous_selected_bundle_count": 2,
+                    "added_selected_bundle_count": 1,
+                    "removed_selected_bundle_count": 0,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn("- selected bundle counts: current=3, prior=2", rendered)
+        self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
+        self.assertIn(
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+            rendered,
+        )
+        self.assertNotIn("stale selection summary", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_post_continuity_runtime_only_checkpoint(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -30587,6 +30653,74 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             relation["summary"],
             "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_keeps_count_only_reuse_when_only_previous_dir_list_survives(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_count": 2,
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/previous-a",
+                        "/tmp/previous-b",
+                    ],
+                    "reuse_prior_selected_bundle_dirs": True,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["current_selected_bundle_count"], 2)
+        self.assertEqual(relation["previous_selected_bundle_count"], 2)
+        self.assertTrue(relation["reuse_prior_selected_bundle_dirs"])
+        self.assertEqual(relation["reused_selected_bundle_count"], 2)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle evidence still marks the prior frozen subset as reusable.",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_keeps_count_only_delta_when_only_current_dir_list_survives(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/tmp/current-a",
+                        "/tmp/current-b",
+                        "/tmp/current-c",
+                    ],
+                    "previous_selected_bundle_count": 2,
+                    "added_selected_bundle_count": 1,
+                    "removed_selected_bundle_count": 0,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["current_selected_bundle_count"], 3)
+        self.assertEqual(relation["previous_selected_bundle_count"], 2)
+        self.assertEqual(relation["added_selected_bundle_count"], 1)
+        self.assertEqual(relation["removed_selected_bundle_count"], 0)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_transition_fields(self) -> None:

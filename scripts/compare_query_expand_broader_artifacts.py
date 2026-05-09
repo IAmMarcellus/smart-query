@@ -9438,7 +9438,10 @@ def resolve_prior_family_report_selection_relation_render_fields(
         for bundle_dir in (relation.get("previous_selected_bundle_dirs") or [])
         if str(bundle_dir).strip()
     ]
-    if relation_current_selected_bundle_dirs or relation_previous_selected_bundle_dirs:
+    if (
+        relation_current_selected_bundle_dirs
+        and relation_previous_selected_bundle_dirs
+    ):
         recomputed_selection_relation_fields = {
             "status",
             "allow_continuity_comparison",
