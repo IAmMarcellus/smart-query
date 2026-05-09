@@ -9430,40 +9430,96 @@ def resolve_prior_family_report_selection_relation_render_fields(
     if relation_current_selected_bundle_dirs or relation_previous_selected_bundle_dirs:
         return merged
 
+    def count_non_empty_bundle_dirs(value: Any) -> int | None:
+        if not isinstance(value, list):
+            return None
+        return len([entry for entry in value if str(entry).strip()])
+
     stored_current_selected_bundle_count = coerce_non_negative_int(
         relation.get("current_selected_bundle_count")
     )
     stored_previous_selected_bundle_count = coerce_non_negative_int(
         relation.get("previous_selected_bundle_count")
     )
-    if stored_current_selected_bundle_count is not None:
-        merged["current_selected_bundle_count"] = stored_current_selected_bundle_count
-    if stored_previous_selected_bundle_count is not None:
-        merged["previous_selected_bundle_count"] = stored_previous_selected_bundle_count
 
     stored_added_selected_bundle_count = coerce_non_negative_int(
         relation.get("added_selected_bundle_count")
     )
+    if stored_added_selected_bundle_count is None:
+        stored_added_selected_bundle_count = count_non_empty_bundle_dirs(
+            relation.get("added_selected_bundle_dirs")
+        )
     stored_removed_selected_bundle_count = coerce_non_negative_int(
         relation.get("removed_selected_bundle_count")
     )
+    if stored_removed_selected_bundle_count is None:
+        stored_removed_selected_bundle_count = count_non_empty_bundle_dirs(
+            relation.get("removed_selected_bundle_dirs")
+        )
+
+    stored_reuse_prior_selected_bundle_dirs = bool(
+        relation.get("reuse_prior_selected_bundle_dirs")
+    )
+    stored_reused_selected_bundle_count = None
+    if stored_reuse_prior_selected_bundle_dirs:
+        stored_reused_selected_bundle_count = coerce_non_negative_int(
+            relation.get("reused_selected_bundle_count")
+        )
+
+    if stored_reuse_prior_selected_bundle_dirs:
+        inferred_reused_selected_bundle_count = (
+            stored_reused_selected_bundle_count
+            if stored_reused_selected_bundle_count is not None
+            else stored_previous_selected_bundle_count
+        )
+        if inferred_reused_selected_bundle_count is None:
+            inferred_reused_selected_bundle_count = stored_current_selected_bundle_count
+        if inferred_reused_selected_bundle_count is not None:
+            stored_reused_selected_bundle_count = inferred_reused_selected_bundle_count
+            if stored_current_selected_bundle_count is None:
+                stored_current_selected_bundle_count = inferred_reused_selected_bundle_count
+            if stored_previous_selected_bundle_count is None:
+                stored_previous_selected_bundle_count = inferred_reused_selected_bundle_count
+    elif (
+        stored_current_selected_bundle_count is not None
+        and stored_previous_selected_bundle_count is None
+        and stored_added_selected_bundle_count is not None
+        and stored_removed_selected_bundle_count is not None
+    ):
+        inferred_previous_selected_bundle_count = (
+            stored_current_selected_bundle_count
+            - stored_added_selected_bundle_count
+            + stored_removed_selected_bundle_count
+        )
+        if inferred_previous_selected_bundle_count >= 0:
+            stored_previous_selected_bundle_count = inferred_previous_selected_bundle_count
+    elif (
+        stored_previous_selected_bundle_count is not None
+        and stored_current_selected_bundle_count is None
+        and stored_added_selected_bundle_count is not None
+        and stored_removed_selected_bundle_count is not None
+    ):
+        inferred_current_selected_bundle_count = (
+            stored_previous_selected_bundle_count
+            + stored_added_selected_bundle_count
+            - stored_removed_selected_bundle_count
+        )
+        if inferred_current_selected_bundle_count >= 0:
+            stored_current_selected_bundle_count = inferred_current_selected_bundle_count
+
+    if stored_current_selected_bundle_count is not None:
+        merged["current_selected_bundle_count"] = stored_current_selected_bundle_count
+    if stored_previous_selected_bundle_count is not None:
+        merged["previous_selected_bundle_count"] = stored_previous_selected_bundle_count
     if stored_added_selected_bundle_count is not None:
         merged["added_selected_bundle_count"] = stored_added_selected_bundle_count
     if stored_removed_selected_bundle_count is not None:
         merged["removed_selected_bundle_count"] = stored_removed_selected_bundle_count
 
-    stored_reuse_prior_selected_bundle_dirs = bool(
-        relation.get("reuse_prior_selected_bundle_dirs")
-    )
     if stored_reuse_prior_selected_bundle_dirs:
         merged["reuse_prior_selected_bundle_dirs"] = True
-        stored_reused_selected_bundle_count = coerce_non_negative_int(
-            relation.get("reused_selected_bundle_count")
-        )
         if stored_reused_selected_bundle_count is not None:
             merged["reused_selected_bundle_count"] = stored_reused_selected_bundle_count
-        elif stored_previous_selected_bundle_count is not None:
-            merged["reused_selected_bundle_count"] = stored_previous_selected_bundle_count
 
     if str(merged.get("status") or "") == "selection_mode_match":
         base_summary = str(merged.get("summary") or "").strip()
