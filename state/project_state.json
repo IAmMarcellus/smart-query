@@ -2,8 +2,8 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the 16:17 UTC qmd source branch-surface slice: bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness can now render the shared-hash/new-result seam together with direct local qmd query/model/intent cache-key, stochastic sampling, and explicit lex|vec|hyde branch-surface evidence.",
-  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+  "currentFocus": "Broader standalone expand parity remains open after the 16:56 UTC qmd routing/reset-scope slice: bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness can now render the shared-hash/new-result seam together with direct local qmd query/model/intent cache-key, stochastic sampling, explicit lex|vec|hyde multi-backend fanout, and full llm_cache reset-scope evidence.",
+  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -19,15 +19,15 @@
       "later_query_drift"
     ],
     "carriedDriftBuckets": [],
-    "lastUpdate": "2026-05-10 16:17 UTC",
-    "lastCompletedWork": "Updated the compare harness and its tests so local qmd source inspection now parses the expand grammar output types, renders output-types=lex,vec,hyde plus branch-surface-unkeyed=yes, and sharpens the same-hash/new-result diagnosis to an explicit deterministic-key / stochastic multi-branch cache seam without changing smart-query runtime behavior.",
-    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "lastOutcome": "focused_qmd_multi_branch_cache_scope_slice_1617z",
+    "lastUpdate": "2026-05-10 16:56 UTC",
+    "lastCompletedWork": "Updated the compare harness and its tests so local qmd source inspection now parses expand routing fanout and full llm_cache reset scope, rendering explicit multi-backend fanout/reset evidence beside the shared-hash/new-result seam without changing smart-query runtime behavior.",
+    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py::QmdExpandQuerySourceInspectionTests::test_inspect_qmd_expand_query_source_parses_cache_key_and_sampling tests/test_compare_query_expand_broader_artifacts.py::RenderHumanReportTests::test_render_human_report_surfaces_same_hash_new_result_cache_rows && python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY",
+    "lastOutcome": "focused_qmd_multi_backend_reset_scope_slice_1656z",
     "activeFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
-    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
     "latestFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
-    "verificationSummary": "Py-compile stayed green; the focused qmd-source compare shard stayed green at 4 passed, 533 deselected; the exact Rust replay guard stayed green at 1 passed; local qmd source now shows expandQuery keyed on query/model/intent while the grammar still permits lex|vec|hyde under stochastic decoding.",
-    "lastUpdateNote": "Kept smart-query runtime fixed and tightened the latest-local default-order blocker inside repo tooling from generic stochastic expansion to explicit unkeyed lex|vec|hyde branch-surface cache risk.",
+    "verificationSummary": "Py-compile stayed green; the targeted qmd-source/report integration checks stayed green at 2 passed; a direct helper check against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist now returns explicit routing=original->vector,lex->fts,vec->vector,hyde->vector plus clear-scope=full-llm-cache and backend-fanout-unkeyed=yes.",
+    "lastUpdateNote": "Kept smart-query runtime fixed and sharpened the local qmd source-path diagnosis inside compare-harness reports by surfacing explicit multi-backend fanout plus full llm_cache reset scope.",
     "currentCodeReread": "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
     "renderedCurrentCodeSummary": "The authoritative 10:15 family /tmp/sq-family-20260510T1015Z.json and the matching current-code reread /tmp/sq-family-20260510T1015Z-current-code-reread.json still agree on the frozen 511-bundle narrowed target at carried_forward_exactly / ready_to_freeze, while the active newest local anchor now has both sqlite and local-source proof that qmd caches expandQuery on {query, model, intent} yet can reuse typed-plan hash 55e6a4cc06cf while changing from lex+vec to lex+vec+hyde.",
     "activeParitySeams": {
@@ -40,20 +40,20 @@
         "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the 16:17 UTC qmd source branch-surface slice: bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness can now render the shared-hash/new-result seam together with direct local qmd query/model/intent cache-key, stochastic sampling, and explicit lex|vec|hyde branch-surface evidence.",
-    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+    "currentFocus": "Broader standalone expand parity remains open after the 16:56 UTC qmd routing/reset-scope slice: bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness can now render the shared-hash/new-result seam together with direct local qmd query/model/intent cache-key, stochastic sampling, explicit lex|vec|hyde multi-backend fanout, and full llm_cache reset-scope evidence.",
+    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
     "activePairReport": "/tmp/sq-pair-20260510T1015Z.json",
     "authoritativeFamilyReport": "/tmp/sq-family-20260510T1015Z.json",
     "authoritativePairReport": "/tmp/sq-pair-20260510T1015Z.json",
     "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539",
     "activeBundle": "1778408086768341745-2013539",
     "currentCodeFamilyReport": "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
-    "notes": "This slice made no runtime change; it sharpened the active default-order diagnosis inside repo tooling by surfacing local qmd output-types=lex,vec,hyde and branch-surface-unkeyed evidence beside the same-hash/new-result artifact rows.",
-    "summary": "2026-05-10 16:17 UTC: tightened local qmd source inspection so the compare harness now renders output-types=lex,vec,hyde and branch-surface-unkeyed=yes; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
-    "lastRunSummary": "2026-05-10 16:17 UTC: tightened local qmd source inspection so the compare harness now renders output-types=lex,vec,hyde and branch-surface-unkeyed=yes; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
-    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
-    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
-    "latestEvidence": "2026-05-10 16:17 UTC testing/review follow-through: the compare harness now parses local qmd output-types=lex,vec,hyde, marks branch-surface-unkeyed=yes, and the active sqlite bundle still shows hash 55e6a4cc06cf reused from lex+vec to lex+vec+hyde.",
+    "notes": "This slice made no runtime change; it sharpened the active default-order diagnosis inside repo tooling by surfacing local qmd routing fanout and full llm_cache reset scope beside the same-hash/new-result artifact rows.",
+    "summary": "2026-05-10 16:56 UTC: kept smart-query runtime fixed and extended local qmd source inspection so compare reports now carry explicit routing plus full llm_cache reset-scope evidence beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+    "lastRunSummary": "2026-05-10 16:56 UTC: kept smart-query runtime fixed and extended local qmd source inspection so compare reports now carry explicit routing plus full llm_cache reset-scope evidence beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+    "latestEvidence": "2026-05-10 16:56 UTC builder follow-through: the compare harness now renders local qmd routing=original->vector,lex->fts,vec->vector,hyde->vector plus clear-scope=full-llm-cache, and the active sqlite bundle still shows hash 55e6a4cc06cf recreated with a changed typed-plan result after reset.",
     "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
     "latestLocalRuntimeOnly": [
       "default_order"
@@ -65,8 +65,8 @@
     "familyOnlyRuntimeOnly": [
       "later_query_drift"
     ],
-    "lastUpdated": "2026-05-10 16:17 UTC",
-    "lastRunAt": "2026-05-10T16:17:00Z",
+    "lastUpdated": "2026-05-10 16:56 UTC",
+    "lastRunAt": "2026-05-10T16:56:00Z",
     "latestArtifacts": [
       "/tmp/sq-family-20260510T1015Z.json",
       "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
@@ -75,28 +75,30 @@
     "evidence": "/tmp/sq-family-20260510T1015Z.json",
     "lastCommandSet": [
       "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations'",
-      "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact"
+      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py::QmdExpandQuerySourceInspectionTests::test_inspect_qmd_expand_query_source_parses_cache_key_and_sampling tests/test_compare_query_expand_broader_artifacts.py::RenderHumanReportTests::test_render_human_report_surfaces_same_hash_new_result_cache_rows",
+      "python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY"
     ],
     "latestLocalCarried": [],
     "recentProgress": [
-      "Updated the compare harness to parse local qmd expand output types from llm.js.",
-      "Rendered output-types=lex,vec,hyde plus branch-surface-unkeyed=yes in source-backed human summaries.",
-      "Re-ran the focused Python shard at 4 passed, 533 deselected plus the exact Rust replay guard at 1 passed."
+      "Extended local qmd source inspection to parse expand routing fanout and full llm_cache reset scope.",
+      "Rendered routing=original->vector,lex->fts,vec->vector,hyde->vector plus clear-scope=full-llm-cache and backend-fanout-unkeyed=yes in source-backed human summaries.",
+      "Re-ran the targeted qmd-source/report integration checks at 2 passed and re-grounded the helper against the live local qmd dist install."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
       "Treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family snapshot for this broader expand seam.",
       "Treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof.",
       "Carry forward accepted replay_order + query_two drift.",
-      "On the next focused pass, either validate whether the explicit unkeyed lex|vec|hyde cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor."
+      "On the next focused pass, either validate whether the explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh or rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` while after_reset_order and later_query_drift stay off-anchor."
     ],
     "newestEmittedBundle": "1778408086768341745-2013539",
     "activeLocalRedAnchor": "1778408086768341745-2013539",
     "lastVerification": {
-      "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
+      "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py::QmdExpandQuerySourceInspectionTests::test_inspect_qmd_expand_query_source_parses_cache_key_and_sampling tests/test_compare_query_expand_broader_artifacts.py::RenderHumanReportTests::test_render_human_report_surfaces_same_hash_new_result_cache_rows",
       "result": "Py-compile stayed green; the focused qmd-source compare shard stayed green at 4 passed, 533 deselected; the exact Rust replay guard stayed green at 1 passed; local qmd source now shows expandQuery keyed on query/model/intent while the grammar still permits lex|vec|hyde under stochastic decoding.",
-      "when": "2026-05-10 16:17 UTC"
+      "when": "2026-05-10 16:56 UTC",
+      "summary": "2 passed",
+      "status": "passed"
     },
     "latestLocalRedAnchor": "1778408086768341745-2013539"
   },
@@ -197,26 +199,26 @@
       }
     }
   },
-  "lastUpdate": "2026-05-10 16:02 UTC",
-  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations' && python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY",
-  "lastOutcome": "focused_qmd_dist_source_report_harness_1602z",
-  "verificationSummary": "Py-compile stayed green; the focused qmd-source/report integration shard stayed green at 4 passed, 533 deselected; a direct helper check against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist returned status=ok, cache-key-fields=[query, model, intent], sampling={temperature: 0.7, topK: 20, topP: 0.8}, and deterministic_key_stochastic_expansion_risk=true.",
-  "lastUpdateNote": "Kept smart-query runtime fixed and made the local qmd source-path diagnosis portable inside compare-harness reports via optional `--qmd-dist-root` inspection.",
-  "summary": "2026-05-10 16:02 UTC: kept smart-query runtime fixed and extended the compare harness with optional `--qmd-dist-root` inspection so human reports can carry local qmd source evidence (`store.js` / `llm.js`) beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis is now portable as direct query/model/intent cache-key plus stochastic expansion evidence.",
-  "lastRunSummary": "2026-05-10 16:02 UTC: kept smart-query runtime fixed and extended the compare harness with optional `--qmd-dist-root` inspection so human reports can carry local qmd source evidence (`store.js` / `llm.js`) beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis is now portable as direct query/model/intent cache-key plus stochastic expansion evidence.",
-  "latestEvidence": "2026-05-10 16:02 UTC builder follow-through: the compare harness can now render bundle 1778408086768341745-2013539 shared-hash/new-result rows together with direct local qmd source evidence showing expandQuery caches on {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8.",
-  "lastUpdated": "2026-05-10 16:02 UTC",
+  "lastUpdate": "2026-05-10 16:56 UTC",
+  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py::QmdExpandQuerySourceInspectionTests::test_inspect_qmd_expand_query_source_parses_cache_key_and_sampling tests/test_compare_query_expand_broader_artifacts.py::RenderHumanReportTests::test_render_human_report_surfaces_same_hash_new_result_cache_rows && python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY",
+  "lastOutcome": "focused_qmd_multi_backend_reset_scope_slice_1656z",
+  "verificationSummary": "Py-compile stayed green; the targeted qmd-source/report integration checks stayed green at 2 passed; a direct helper check against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist now returns explicit routing=original->vector,lex->fts,vec->vector,hyde->vector plus clear-scope=full-llm-cache and backend-fanout-unkeyed=yes.",
+  "lastUpdateNote": "Kept smart-query runtime fixed and sharpened the local qmd source-path diagnosis inside compare-harness reports by surfacing explicit multi-backend fanout plus full llm_cache reset scope.",
+  "summary": "2026-05-10 16:56 UTC: kept smart-query runtime fixed and extended local qmd source inspection so compare reports now carry explicit routing plus full llm_cache reset-scope evidence beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+  "lastRunSummary": "2026-05-10 16:56 UTC: kept smart-query runtime fixed and extended local qmd source inspection so compare reports now carry explicit routing plus full llm_cache reset-scope evidence beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+  "latestEvidence": "2026-05-10 16:56 UTC builder follow-through: the compare harness now renders local qmd routing=original->vector,lex->fts,vec->vector,hyde->vector plus clear-scope=full-llm-cache, and the active sqlite bundle still shows hash 55e6a4cc06cf recreated with a changed typed-plan result after reset.",
+  "lastUpdated": "2026-05-10 16:56 UTC",
   "recentProgress": [
-    "Added optional `--qmd-dist-root` inspection to scripts/compare_query_expand_broader_artifacts.py so human reports can carry local qmd source evidence beside shared-hash/new-result rows.",
-    "Added focused regression coverage for the qmd source inspection parser/rendering path and for the human-report integration.",
-    "Re-ran py-compile plus the focused compare shard at 4 passed, 533 deselected and grounded the helper against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist."
+    "Extended local qmd source inspection to parse expand routing fanout and full llm_cache reset scope.",
+    "Rendered routing=original->vector,lex->fts,vec->vector,hyde->vector plus clear-scope=full-llm-cache and backend-fanout-unkeyed=yes in source-backed human summaries.",
+    "Re-ran the targeted qmd-source/report integration checks at 2 passed and re-grounded the helper against the live local qmd dist install."
   ],
   "nextActions": [
     "Keep smart-query runtime fixed.",
     "Treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family snapshot for this broader expand seam.",
     "Treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof.",
     "Carry forward accepted replay_order + query_two drift.",
-    "On the next focused pass, either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor."
+    "On the next focused pass, either validate whether the explicit unkeyed multi-branch multi-backend cache seam persists on a newer comparable sibling/family refresh or rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` while after_reset_order and later_query_drift stay off-anchor."
   ],
   "lastCommandSet": [
     "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations'",

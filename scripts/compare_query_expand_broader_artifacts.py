@@ -57,14 +57,20 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
     resolved_root = dist_root.resolve(strict=False)
     store_js_path = resolved_root / "store.js"
     llm_js_path = resolved_root / "llm.js"
+    index_js_path = resolved_root / "index.js"
+    maintenance_js_path = resolved_root / "maintenance.js"
     inspection: dict[str, Any] = {
         "dist_root": str(resolved_root),
         "store_js_path": str(store_js_path),
         "llm_js_path": str(llm_js_path),
+        "index_js_path": str(index_js_path),
+        "maintenance_js_path": str(maintenance_js_path),
     }
 
     store_js_text = read_text_if_exists(store_js_path)
     llm_js_text = read_text_if_exists(llm_js_path)
+    index_js_text = read_text_if_exists(index_js_path)
+    maintenance_js_text = read_text_if_exists(maintenance_js_path)
     missing_files = []
     if store_js_text is None:
         missing_files.append("store.js")
@@ -114,10 +120,68 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
         if output_types:
             inspection["expand_query_output_types"] = output_types
 
+    routing: dict[str, str] = {}
+    if re.search(r"if\s*\(q\.type === 'lex'\)\s*\{.*?store\.searchFTS\(", store_js_text, re.S):
+        routing["lex"] = "fts"
+    if re.search(
+        r"if\s*\(q\.type === 'vec' \|\| q\.type === 'hyde'\)\s*\{.*?vecQueries\.push\(",
+        store_js_text,
+        re.S,
+    ):
+        routing["vec"] = "vector"
+        routing["hyde"] = "vector"
+    if re.search(
+        r'const\s+vecQueries\s*=\s*\[\s*\{\s*text\s*:\s*query\s*,\s*queryType\s*:\s*"original"\s*\}',
+        store_js_text,
+        re.S,
+    ):
+        routing["original"] = "vector"
+    if routing:
+        inspection["expand_query_routing"] = routing
+        routed_targets = []
+        for query_type in ("original", "lex", "vec", "hyde"):
+            target = routing.get(query_type)
+            if target is not None and target not in routed_targets:
+                routed_targets.append(target)
+        if routed_targets:
+            inspection["expand_query_routing_targets"] = routed_targets
+
+    if re.search(
+        r"export function clearCache\(db\)\s*\{.*?DELETE FROM llm_cache.*?\}",
+        store_js_text,
+        re.S,
+    ):
+        inspection["clear_cache_deletes_llm_cache"] = True
+    if re.search(
+        r"export function deleteLLMCache\(db\)\s*\{.*?DELETE FROM llm_cache.*?\}",
+        store_js_text,
+        re.S,
+    ):
+        inspection["delete_llm_cache_deletes_llm_cache"] = True
+    if inspection.get("clear_cache_deletes_llm_cache") and inspection.get(
+        "delete_llm_cache_deletes_llm_cache"
+    ):
+        inspection["llm_cache_clear_scope"] = "full-table"
+
+    if index_js_text is not None and re.search(
+        r"update\s*:\s*async\s*\(.*?internal\.clearCache\(\)",
+        index_js_text,
+        re.S,
+    ):
+        inspection["update_path_clears_llm_cache"] = True
+
+    if maintenance_js_text is not None and re.search(
+        r"clearLLMCache\(\)\s*\{\s*return deleteLLMCache\(this\.store\.db\);\s*\}",
+        maintenance_js_text,
+        re.S,
+    ):
+        inspection["maintenance_clear_llm_cache_calls_delete"] = True
+
     cache_key_fields = inspection.get("expand_query_cache_key_fields") or []
     sampling = inspection.get("expand_query_sampling") or {}
     output_types = inspection.get("expand_query_output_types") or []
-    if cache_key_fields or sampling or output_types:
+    routed_targets = inspection.get("expand_query_routing_targets") or []
+    if cache_key_fields or sampling or output_types or routed_targets or inspection.get("llm_cache_clear_scope"):
         inspection["status"] = "ok"
     if cache_key_fields == ["query", "model", "intent"] and all(
         key in sampling for key in ("temperature", "topK", "topP")
@@ -125,6 +189,8 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
         inspection["deterministic_key_stochastic_expansion_risk"] = True
     if cache_key_fields == ["query", "model", "intent"] and len(output_types) > 1:
         inspection["deterministic_key_multi_branch_output_surface"] = True
+    if cache_key_fields == ["query", "model", "intent"] and len(routed_targets) > 1:
+        inspection["deterministic_key_multi_backend_fanout_risk"] = True
 
     return inspection
 
@@ -13069,12 +13135,27 @@ def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str
     output_types = inspection.get("expand_query_output_types") or []
     if output_types:
         parts.append("output-types=" + ",".join(str(output_type) for output_type in output_types))
+    routing = inspection.get("expand_query_routing") or {}
+    if routing:
+        ordered_routes = []
+        for query_type in ("original", "lex", "vec", "hyde"):
+            target = routing.get(query_type)
+            if target is not None:
+                ordered_routes.append(f"{query_type}->{target}")
+        if ordered_routes:
+            parts.append("routing=" + ",".join(ordered_routes))
+    if inspection.get("llm_cache_clear_scope") == "full-table":
+        parts.append("clear-scope=full-llm-cache")
     if inspection.get("deterministic_key_multi_branch_output_surface"):
         parts.append("branch-surface-unkeyed=yes")
+    if inspection.get("deterministic_key_multi_backend_fanout_risk"):
+        parts.append("backend-fanout-unkeyed=yes")
     if inspection.get("deterministic_key_stochastic_expansion_risk"):
         diagnosis = "deterministic-key / stochastic-expansion cache-risk"
         if inspection.get("deterministic_key_multi_branch_output_surface"):
             diagnosis = "deterministic-key / stochastic multi-branch cache-risk"
+        if inspection.get("deterministic_key_multi_backend_fanout_risk"):
+            diagnosis = diagnosis.replace(" cache-risk", " multi-backend cache-risk")
         parts.append(f"diagnosis={diagnosis}")
     return "; ".join(parts) or "<none>"
 
@@ -14010,6 +14091,12 @@ def render_human_report(report: dict[str, Any]) -> str:
         ):
             lines.append(
                 "  source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking."
+            )
+        if qmd_source_inspection.get("llm_cache_clear_scope") == "full-table" and split_cache_reset_typed.get(
+            "same_hash_different_result_digest"
+        ):
+            lines.append(
+                "  source-reset note: local qmd clearCache/deleteLLMCache both wipe the full llm_cache table, so the default/reset same-hash seam is consistent with regenerated same-key typed plans or result materialization rather than stale retained cache rows."
             )
     if split_cache_reset_typed.get("same_hash_different_result_digest"):
         divergence = split_cache_reset.get("typed_plan_signature_first_divergence", "<none>")
