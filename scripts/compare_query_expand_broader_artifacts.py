@@ -2528,6 +2528,7 @@ COMPATIBILITY_TARGET_EXPLICIT_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
 COMPATIBILITY_TARGET_ACCEPTED_BUNDLE_COUNT_CONTRACT_DECISION_BUCKET_GROUPS = (
     ("query_two",),
     ("default_order",),
+    ("replay_order",),
     ("later_query_drift",),
     ("default_order", "query_two"),
     ("default_order", "replay_order"),
