@@ -2,6 +2,18 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-05-10 14:06 UTC):
+  - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/doc-state pass, made no smart-query runtime change, and finished the direct local qmd source-path reread for the active red-anchor diagnosis instead of forcing another live-family refresh.
+  - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details or render_human_report_surfaces_same_hash_new_result_cache_rows'`, and directly reread local qmd `dist/store.js` plus `dist/llm.js` alongside the sqlite snapshots in bundle `1778408086768341745-2013539`.
+  - Results:
+    - Exact Rust replay guard stayed green at `1 passed`.
+    - Focused Python compare shard stayed green at `4 passed, 532 deselected in 0.07s`.
+    - Bundle `1778408086768341745-2013539` still splits locally the same way: smart-query default starts `epsilon.md, beta.md`, qmd default starts `beta.md, epsilon.md`, and qmd after-reset starts `epsilon.md, beta.md`.
+    - Local qmd source now makes the mechanism explicit: `expandQuery` caches under `getCacheKey("expandQuery", { query, model, ...(intent && { intent }) })`, while expansion still samples with `temperature: 0.7`, `topK: 20`, and `topP: 0.8`.
+    - The active bundle still shows that exact seam reusing hash prefix `55e6a4cc06cf` from `rowid 1` (`lex + vec`) to `rowid 7` (`lex + vec + hyde`) after a zero-row reset-before snapshot.
+    - `/tmp/sq-family-20260510T1015Z.json` remains the authoritative live family, and `/tmp/sq-family-20260510T1015Z-current-code-reread.json` remains the matching frozen-subset honesty proof.
+  - Conclusion: keep smart-query runtime fixed; latest-local `default_order` is still open, and the open mechanism is now explicitly a qmd deterministic-key / stochastic-expansion cache seam rather than a smart-query ranking defect.
+
 - Testing/review follow-up (2026-05-10 10:29 UTC):
   - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/doc-state pass, made no smart-query runtime change, and used the already-promoted 10:15 artifacts to sharpen the remaining latest-local `default_order` diagnosis instead of forcing another live-family refresh.
   - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` and then ran one focused artifact-state check over bundle `1778408086768341745-2013539` that compared smart-query default, qmd default, qmd after-reset, and the qmd llm-cache typed-plan rows from `qmd-state-after-default-query` vs `qmd-state-after-llm-cache-reset-query`.
