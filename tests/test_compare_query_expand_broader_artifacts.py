@@ -18127,7 +18127,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "carry forward the accepted default order, query-#2, and later-query drift bundle-count drift (default_order=default order (bundle count: 164 -> 166), query_two=query-#2 (bundle count: 121 -> 122), and later_query_drift=later-query drift (bundle count: 31 -> 32)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 145 -> 146)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
-    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_promotes_after_reset_persistence_to_explicit_review_after_comparable_refresh(self) -> None:
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_accepts_persisted_after_reset_inside_embedded_accepted_carry(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
             metadata_only_change=True,
             changed_field_profile="bundle_count_only",
@@ -18141,21 +18141,21 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
 
         self.assertTrue(decision["active"])
-        self.assertEqual(decision["scope"], "embedded_accepted_plus_explicit_review")
-        self.assertEqual(decision["accepted_bucket_group_keys"], ["default_order", "replay_order"])
+        self.assertEqual(decision["scope"], "accepted_supported_groups")
+        self.assertTrue(decision["accepted_by_policy"])
+        self.assertEqual(
+            decision["accepted_bucket_group_keys"],
+            ["default_order", "replay_order", "after_reset_order"],
+        )
         self.assertEqual(decision["pending_persistence_refresh_bucket_keys"], [])
-        self.assertEqual(decision["promoted_persistence_refresh_bucket_keys"], ["after_reset_order"])
-        self.assertEqual(decision["pending_explicit_review_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(decision["promoted_persistence_refresh_bucket_keys"], [])
+        self.assertEqual(decision["pending_explicit_review_bucket_keys"], [])
         self.assertFalse(decision["has_pending_persistence_refresh"])
         self.assertFalse(decision["has_pending_explicit_review"])
-        self.assertTrue(decision["has_promoted_persistence_refresh"])
+        self.assertFalse(decision["has_promoted_persistence_refresh"])
         self.assertEqual(
-            MODULE.render_branch_selector_bundle_count_contract_review_status_summary(decision),
-            "default order and replay order already match the accepted carry policy and after-reset order bundle-count-only drift has now persisted across comparable sibling/family refreshes and still needs an explicit accept/reject contract decision against the prior family summary",
-        )
-        self.assertEqual(
-            MODULE.render_branch_selector_bundle_count_contract_review_next_action(decision),
-            "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 206 -> 207) and replay_order=replay order (bundle count: 154 -> 155)), then make an explicit accept/reject contract decision on whether after-reset order bundle-count-only drift belongs inside the narrowed compatibility target now that it persisted cleanly across comparable sibling/family refreshes (after_reset_order=after-reset order (bundle count: 246 -> 247)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            decision["accepted_bundle_count_drift_summary"],
+            "default_order=default order (bundle count: 206 -> 207), replay_order=replay order (bundle count: 154 -> 155), and after_reset_order=after-reset order (bundle count: 246 -> 247)",
         )
 
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_accepts_lone_default_order_by_policy(self) -> None:
@@ -20117,7 +20117,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 98 -> 99) and replay_order=replay order (bundle count: 75 -> 76)), then use the next comparable sibling/family refresh to judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target (after_reset_order=after-reset order (bundle count: 92 -> 93)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
         )
 
-    def test_summarize_branch_selector_compatibility_target_contract_continuity_promotes_lone_after_reset_persistence_to_explicit_review_after_comparable_refresh(self) -> None:
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_accepts_lone_persisted_after_reset_bundle_count_drift_by_policy(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
                 "contract_status": "ready_to_freeze",
@@ -20154,24 +20154,27 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             },
         )
 
-        self.assertEqual(continuity["status"], "contract_changed")
-        self.assertEqual(continuity["contract_change_signal"], "metadata_only")
+        self.assertEqual(
+            continuity["status"],
+            "carried_forward_with_accepted_bundle_count_drift",
+        )
+        self.assertEqual(continuity["contract_change_signal"], "accepted_metadata_only")
         self.assertEqual(continuity["changed_bucket_keys"], ["after_reset_order"])
         self.assertEqual(
             continuity["bundle_count_persistence_refresh"]["persistence_status"],
-            "ready_for_explicit_review",
+            "accepted_by_policy",
         )
-        self.assertTrue(continuity["bundle_count_persistence_refresh"]["ready_for_explicit_review"])
+        self.assertFalse(continuity["bundle_count_persistence_refresh"]["ready_for_explicit_review"])
         self.assertEqual(
             continuity["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is after-reset order bundle count metadata; after-reset order bundle-count-only drift has now persisted across comparable sibling/family refreshes and still needs an explicit accept/reject contract decision against the prior family summary",
+            "the narrowed compatibility-target contract kept the same representative state labels, and after-reset order bundle count metadata is now accepted inside the carried target",
         )
         self.assertEqual(
             continuity["next_action"],
-            "make an explicit accept/reject contract decision on whether after-reset order bundle-count-only drift belongs inside the narrowed compatibility target now that it persisted cleanly across comparable sibling/family refreshes (after_reset_order=after-reset order (bundle count: 246 -> 247)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            "treat the carried target as freezeable under the accepted after-reset order bundle-count contract decision (after_reset_order=after-reset order (bundle count: 246 -> 247)), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
         )
 
-    def test_resolve_compatibility_target_contract_continuity_render_fields_preserves_ready_for_explicit_review_after_comparable_refresh(self) -> None:
+    def test_resolve_compatibility_target_contract_continuity_render_fields_preserves_accepted_lone_persisted_after_reset_bundle_count_drift(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
                 "contract_status": "ready_to_freeze",
@@ -20214,17 +20217,17 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             resolved["bundle_count_persistence_refresh"]["prior_pending_persistence_refresh_bucket_keys"],
             ["after_reset_order"],
         )
-        self.assertTrue(resolved["bundle_count_persistence_refresh"]["ready_for_explicit_review"])
+        self.assertFalse(resolved["bundle_count_persistence_refresh"]["ready_for_explicit_review"])
         self.assertEqual(
             resolved["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is after-reset order bundle count metadata; after-reset order bundle-count-only drift has now persisted across comparable sibling/family refreshes and still needs an explicit accept/reject contract decision against the prior family summary",
+            "the narrowed compatibility-target contract kept the same representative state labels, and after-reset order bundle count metadata is now accepted inside the carried target",
         )
         self.assertEqual(
             resolved["next_action"],
-            "make an explicit accept/reject contract decision on whether after-reset order bundle-count-only drift belongs inside the narrowed compatibility target now that it persisted cleanly across comparable sibling/family refreshes (after_reset_order=after-reset order (bundle count: 246 -> 247)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            "treat the carried target as freezeable under the accepted after-reset order bundle-count contract decision (after_reset_order=after-reset order (bundle count: 246 -> 247)), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
         )
 
-    def test_resolve_compatibility_target_contract_continuity_render_fields_preserves_promoted_after_reset_review_with_embedded_accepted_carry(self) -> None:
+    def test_resolve_compatibility_target_contract_continuity_render_fields_accepts_persisted_after_reset_with_embedded_accepted_carry(self) -> None:
         continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
             {
                 "contract_status": "ready_to_freeze",
@@ -20293,25 +20296,25 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(
             resolved["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
-            ["default_order", "replay_order"],
+            ["default_order", "replay_order", "after_reset_order"],
         )
         self.assertEqual(
             resolved["explicit_bundle_count_contract_decision"]["promoted_persistence_refresh_bucket_keys"],
-            ["after_reset_order"],
+            [],
         )
-        self.assertTrue(
+        self.assertFalse(
             resolved["explicit_bundle_count_contract_decision"]["has_promoted_persistence_refresh"]
         )
         self.assertEqual(
             resolved["summary"],
-            "the narrowed compatibility-target contract kept the same representative state labels, and the only exact carry drift is default order, replay order, and after-reset order bundle count metadata; default order and replay order already match the accepted carry policy and after-reset order bundle-count-only drift has now persisted across comparable sibling/family refreshes and still needs an explicit accept/reject contract decision against the prior family summary",
+            "the narrowed compatibility-target contract kept the same representative state labels, and default order, replay order, and after-reset order bundle count metadata is now accepted inside the carried target",
         )
         self.assertEqual(
             resolved["next_action"],
-            "carry forward the accepted default order and replay order bundle-count drift (default_order=default order (bundle count: 206 -> 207) and replay_order=replay order (bundle count: 154 -> 155)), then make an explicit accept/reject contract decision on whether after-reset order bundle-count-only drift belongs inside the narrowed compatibility target now that it persisted cleanly across comparable sibling/family refreshes (after_reset_order=after-reset order (bundle count: 246 -> 247)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            "treat the carried target as freezeable under the accepted default order, replay order, and after-reset order bundle-count contract decision (default_order=default order (bundle count: 206 -> 207), replay_order=replay order (bundle count: 154 -> 155), and after_reset_order=after-reset order (bundle count: 246 -> 247)), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
         )
 
-    def test_resolve_freeze_gate_and_freeze_vs_runtime_render_fields_preserve_after_reset_explicit_review_promotion(self) -> None:
+    def test_resolve_freeze_gate_and_freeze_vs_runtime_render_fields_accept_persisted_after_reset_bundle_count_drift(self) -> None:
         current_narrowing = {
             "freeze_ready": True,
             "contract_status": "ready_to_freeze",
@@ -20378,15 +20381,102 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(
             resolved_freeze_gate["summary"],
-            "freeze-ready is not enough by itself because after-reset order bundle-count-only drift has now persisted across comparable sibling/family refreshes and still needs an explicit accept/reject contract decision against the prior family summary",
+            "freeze-ready is backed by the accepted after-reset order bundle-count contract decision, so this narrower compatibility target can now be frozen without reopening the same metadata-only carry",
         )
         self.assertEqual(
             resolved_freeze_gate["next_action"],
-            "make an explicit accept/reject contract decision on whether after-reset order bundle-count-only drift belongs inside the narrowed compatibility target now that it persisted cleanly across comparable sibling/family refreshes (after_reset_order=after-reset order (bundle count: 246 -> 247)) before carrying this narrower target forward or freezing it for OpenMem; keep smart-query runtime fixed either way",
+            "freeze the carried-forward narrowed target only if OpenMem needs this sibling qmd family; otherwise keep smart-query runtime fixed and use the next comparable sibling/family refresh to judge whether runtime-only blockers default order, replay order, query-#2, and later-query drift still block runtime retarget across the checked family",
         )
         self.assertEqual(
             resolved_decision["summary"],
-            "the family already has a freeze-ready narrower target candidate, but after-reset order bundle-count-only contract review still blocks freezing it and runtime-only blockers default order, replay order, query-#2, and later-query drift still block runtime retarget across the checked family",
+            "the narrowed compatibility target can now be frozen under the accepted after-reset order bundle-count contract decision, but runtime-only blockers default order, replay order, query-#2, and later-query drift still block any smart-query runtime retarget across the checked family",
+        )
+
+    def test_summarize_branch_selector_compatibility_target_contract_continuity_accepts_live_default_query_two_after_reset_mix_after_persistence_refresh(self) -> None:
+        continuity = MODULE.summarize_branch_selector_compatibility_target_contract_continuity(
+            {
+                "contract_status": "ready_to_freeze",
+                "contract_key": "default_order=alpha | query_two=beta | after_reset_order=gamma",
+                "bucket_contracts": [
+                    {
+                        "bucket_key": "default_order",
+                        "bucket_label": "default order",
+                        "state_label": "alpha",
+                        "candidate_status": "dominant",
+                        "bundle_count": 257,
+                    },
+                    {
+                        "bucket_key": "query_two",
+                        "bucket_label": "query-#2",
+                        "state_label": "beta",
+                        "candidate_status": "dominant",
+                        "bundle_count": 257,
+                    },
+                    {
+                        "bucket_key": "after_reset_order",
+                        "bucket_label": "after-reset order",
+                        "state_label": "gamma",
+                        "candidate_status": "dominant",
+                        "bundle_count": 257,
+                    },
+                ],
+            },
+            {
+                "compatibility_target_narrowing": {
+                    "contract_status": "ready_to_freeze",
+                    "contract_key": "default_order=alpha | query_two=beta | after_reset_order=gamma",
+                    "bucket_contracts": [
+                        {
+                            "bucket_key": "default_order",
+                            "bucket_label": "default order",
+                            "state_label": "alpha",
+                            "candidate_status": "dominant",
+                            "bundle_count": 256,
+                        },
+                        {
+                            "bucket_key": "query_two",
+                            "bucket_label": "query-#2",
+                            "state_label": "beta",
+                            "candidate_status": "dominant",
+                            "bundle_count": 256,
+                        },
+                        {
+                            "bucket_key": "after_reset_order",
+                            "bucket_label": "after-reset order",
+                            "state_label": "gamma",
+                            "candidate_status": "dominant",
+                            "bundle_count": 256,
+                        },
+                    ],
+                },
+                "compatibility_target_contract_continuity": {
+                    "explicit_bundle_count_contract_decision": {
+                        "pending_persistence_refresh_bucket_keys": ["after_reset_order"],
+                    }
+                },
+            },
+        )
+
+        self.assertEqual(
+            continuity["status"],
+            "carried_forward_with_accepted_bundle_count_drift",
+        )
+        self.assertEqual(continuity["contract_change_signal"], "accepted_metadata_only")
+        self.assertEqual(
+            continuity["explicit_bundle_count_contract_decision"]["accepted_bucket_group_keys"],
+            ["default_order", "after_reset_order", "query_two"],
+        )
+        self.assertEqual(
+            continuity["summary"],
+            "the narrowed compatibility-target contract kept the same representative state labels, and default order, after-reset order, and query-#2 bundle count metadata is now accepted inside the carried target",
+        )
+        self.assertEqual(
+            continuity["next_action"],
+            "treat the carried target as freezeable under the accepted default order, after-reset order, and query-#2 bundle-count contract decision (default_order=default order (bundle count: 256 -> 257), after_reset_order=after-reset order (bundle count: 256 -> 257), and query_two=query-#2 (bundle count: 256 -> 257)), and keep smart-query runtime fixed until one mismatch survives across the checked qmd family",
+        )
+        self.assertEqual(
+            continuity["focus_change_review_summary"],
+            "field-profile=bundle_count_only | field-counts=bundle count=3 | accepted-carry-lines=default_order=default order (bundle count: 256 -> 257), after_reset_order=after-reset order (bundle count: 256 -> 257), and query_two=query-#2 (bundle count: 256 -> 257)",
         )
 
     def test_render_branch_selector_bundle_count_contract_review_next_action_splits_accepted_carry_from_after_reset_persistence_refresh(self) -> None:
@@ -32929,27 +33019,27 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(continuity["contract_change_signal"], "metadata_only")
         self.assertNotEqual(continuity["summary"], "stale continuity summary")
         self.assertIn(
-            "default order already matches the accepted carry policy",
+            "default order and later-query drift already match the accepted carry policy",
             continuity["summary"],
         )
         self.assertIn(
             "after-reset order bundle-count-only drift still needs one more comparable sibling/family persistence check against the prior family summary",
             continuity["summary"],
         )
-        self.assertIn(
+        self.assertNotIn(
             "later-query drift bundle-count-only drift still needs an explicit accept/reject contract decision against the prior family summary",
             continuity["summary"],
         )
         self.assertNotEqual(continuity["next_action"], "stale continuity next action")
         self.assertIn(
-            "carry forward the accepted default order bundle-count drift",
+            "carry forward the accepted default order and later-query drift bundle-count drift",
             continuity["next_action"],
         )
         self.assertIn(
             "judge whether after-reset order bundle-count-only drift persists cleanly inside the narrowed compatibility target",
             continuity["next_action"],
         )
-        self.assertIn(
+        self.assertNotIn(
             "make an explicit accept/reject contract decision on whether later-query drift bundle-count-only drift belongs inside the narrowed compatibility target",
             continuity["next_action"],
         )
