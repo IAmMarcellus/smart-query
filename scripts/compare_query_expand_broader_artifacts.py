@@ -177,6 +177,25 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
     ):
         inspection["maintenance_clear_llm_cache_calls_delete"] = True
 
+    if re.search(
+        r"if\s*\(cached\)\s*\{.*?if\s*\(parsed\.length\s*>\s*0\s*&&\s*parsed\[0\]\.query\)\s*\{\s*return parsed;",
+        store_js_text,
+        re.S,
+    ):
+        inspection["expand_query_cache_hit_returns_typed_json_directly"] = True
+    if re.search(
+        r"else\s+if\s*\(parsed\.length\s*>\s*0\s*&&\s*parsed\[0\]\.text\)\s*\{\s*return parsed\.map\(",
+        store_js_text,
+        re.S,
+    ):
+        inspection["expand_query_legacy_text_cache_migrates_to_query"] = True
+    if re.search(
+        r"setCachedResult\(db,\s*cacheKey,\s*JSON\.stringify\(expanded\)\)",
+        store_js_text,
+        re.S,
+    ):
+        inspection["expand_query_cache_write_format"] = "typed-json"
+
     cache_key_fields = inspection.get("expand_query_cache_key_fields") or []
     sampling = inspection.get("expand_query_sampling") or {}
     output_types = inspection.get("expand_query_output_types") or []
@@ -191,6 +210,12 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
         inspection["deterministic_key_multi_branch_output_surface"] = True
     if cache_key_fields == ["query", "model", "intent"] and len(routed_targets) > 1:
         inspection["deterministic_key_multi_backend_fanout_risk"] = True
+    if (
+        cache_key_fields == ["query", "model", "intent"]
+        and inspection.get("expand_query_cache_hit_returns_typed_json_directly")
+        and inspection.get("expand_query_cache_write_format") == "typed-json"
+    ):
+        inspection["deterministic_key_direct_typed_cache_reuse"] = True
 
     return inspection
 
@@ -13144,6 +13169,12 @@ def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str
                 ordered_routes.append(f"{query_type}->{target}")
         if ordered_routes:
             parts.append("routing=" + ",".join(ordered_routes))
+    if inspection.get("expand_query_cache_hit_returns_typed_json_directly"):
+        parts.append("typed-cache=direct-json-reuse")
+    if inspection.get("expand_query_legacy_text_cache_migrates_to_query"):
+        parts.append("legacy-cache=text->query-migration")
+    if inspection.get("expand_query_cache_write_format") == "typed-json":
+        parts.append("cache-write=typed-json")
     if inspection.get("llm_cache_clear_scope") == "full-table":
         parts.append("clear-scope=full-llm-cache")
     if inspection.get("deterministic_key_multi_branch_output_surface"):
@@ -13152,8 +13183,12 @@ def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str
         parts.append("backend-fanout-unkeyed=yes")
     if inspection.get("deterministic_key_stochastic_expansion_risk"):
         diagnosis = "deterministic-key / stochastic-expansion cache-risk"
+        if inspection.get("deterministic_key_direct_typed_cache_reuse"):
+            diagnosis = diagnosis.replace(" / stochastic", " / direct typed-cache reuse / stochastic")
         if inspection.get("deterministic_key_multi_branch_output_surface"):
             diagnosis = "deterministic-key / stochastic multi-branch cache-risk"
+            if inspection.get("deterministic_key_direct_typed_cache_reuse"):
+                diagnosis = diagnosis.replace(" / stochastic", " / direct typed-cache reuse / stochastic")
         if inspection.get("deterministic_key_multi_backend_fanout_risk"):
             diagnosis = diagnosis.replace(" cache-risk", " multi-backend cache-risk")
         parts.append(f"diagnosis={diagnosis}")
@@ -14086,6 +14121,12 @@ def render_human_report(report: dict[str, Any]) -> str:
             "  local qmd expandQuery source: "
             + render_qmd_expand_query_source_inspection(qmd_source_inspection)
         )
+        if qmd_source_inspection.get("deterministic_key_direct_typed_cache_reuse") and split_hash_reuse.get(
+            "same_hash_different_result_count", 0
+        ):
+            lines.append(
+                "  source-cache note: local qmd returns cached typed expandQuery JSON as-is and writes the same typed JSON shape back under the same query/model/intent key, so the shared-hash new-result seam is consistent with direct typed-cache reuse or result materialization rather than smart-query ranking."
+            )
         if qmd_source_inspection.get("deterministic_key_stochastic_expansion_risk") and split_hash_reuse.get(
             "same_hash_different_result_count", 0
         ):

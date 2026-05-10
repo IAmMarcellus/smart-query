@@ -1944,6 +1944,17 @@ class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
             (dist_root / "store.js").write_text(
                 'export async function expandQuery(query, model, db, intent) {\n'
                 '  const cacheKey = getCacheKey("expandQuery", { query, model, ...(intent && { intent }) });\n'
+                '  const cached = getCachedResult(db, cacheKey);\n'
+                '  if (cached) {\n'
+                '    const parsed = JSON.parse(cached);\n'
+                '    if (parsed.length > 0 && parsed[0].query) {\n'
+                '      return parsed;\n'
+                '    }\n'
+                '    else if (parsed.length > 0 && parsed[0].text) {\n'
+                '      return parsed.map((r) => ({ type: r.type, query: r.text }));\n'
+                '    }\n'
+                '  }\n'
+                '  setCachedResult(db, cacheKey, JSON.stringify(expanded));\n'
                 '}\n'
                 'export function clearCache(db) {\n'
                 '  db.exec(`DELETE FROM llm_cache`);\n'
@@ -2027,15 +2038,19 @@ class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
         )
         self.assertEqual(inspection["expand_query_routing_targets"], ["vector", "fts"])
         self.assertTrue(inspection["expand_query_cache_key_uses_intent_guard"])
+        self.assertTrue(inspection["expand_query_cache_hit_returns_typed_json_directly"])
+        self.assertTrue(inspection["expand_query_legacy_text_cache_migrates_to_query"])
+        self.assertEqual(inspection["expand_query_cache_write_format"], "typed-json")
         self.assertEqual(inspection["llm_cache_clear_scope"], "full-table")
         self.assertTrue(inspection["update_path_clears_llm_cache"])
         self.assertTrue(inspection["maintenance_clear_llm_cache_calls_delete"])
         self.assertTrue(inspection["deterministic_key_stochastic_expansion_risk"])
         self.assertTrue(inspection["deterministic_key_multi_branch_output_surface"])
         self.assertTrue(inspection["deterministic_key_multi_backend_fanout_risk"])
+        self.assertTrue(inspection["deterministic_key_direct_typed_cache_reuse"])
         self.assertEqual(
             MODULE.render_qmd_expand_query_source_inspection(inspection),
-            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; clear-scope=full-llm-cache; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / stochastic multi-branch multi-backend cache-risk",
+            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; typed-cache=direct-json-reuse; legacy-cache=text->query-migration; cache-write=typed-json; clear-scope=full-llm-cache; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / direct typed-cache reuse / stochastic multi-branch multi-backend cache-risk",
         )
 
     def test_summarize_llm_cache_non_typed_row_snapshot_pair_surfaces_shared_numeric_tail(self) -> None:
@@ -4689,7 +4704,11 @@ class RenderHumanReportTests(unittest.TestCase):
                     "vec": "vector",
                     "hyde": "vector",
                 },
+                "expand_query_cache_hit_returns_typed_json_directly": True,
+                "expand_query_legacy_text_cache_migrates_to_query": True,
+                "expand_query_cache_write_format": "typed-json",
                 "llm_cache_clear_scope": "full-table",
+                "deterministic_key_direct_typed_cache_reuse": True,
                 "deterministic_key_multi_branch_output_surface": True,
                 "deterministic_key_multi_backend_fanout_risk": True,
                 "deterministic_key_stochastic_expansion_risk": True,
@@ -4856,7 +4875,8 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("split typed-plan llm-cache extra columns: same; default=<none> | reset=<none>", rendered)
         self.assertIn("split non-typed llm-cache rows: same; shared=2; default-only=0; reset-only=0; kinds=same (default=numeric-text×2 | reset=numeric-text×2)", rendered)
         self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both; classification=query-drift; signature=#2: vec:definition+importance+retrieval != lex:importance+retrieval]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
-        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; clear-scope=full-llm-cache; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / stochastic multi-branch multi-backend cache-risk", rendered)
+        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; typed-cache=direct-json-reuse; legacy-cache=text->query-migration; cache-write=typed-json; clear-scope=full-llm-cache; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / direct typed-cache reuse / stochastic multi-branch multi-backend cache-risk", rendered)
+        self.assertIn("source-cache note: local qmd returns cached typed expandQuery JSON as-is and writes the same typed JSON shape back under the same query/model/intent key, so the shared-hash new-result seam is consistent with direct typed-cache reuse or result materialization rather than smart-query ranking.", rendered)
         self.assertIn("source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking.", rendered)
         self.assertIn("source-reset note: local qmd clearCache/deleteLLMCache both wipe the full llm_cache table, so the default/reset same-hash seam is consistent with regenerated same-key typed plans or result materialization rather than stale retained cache rows.", rendered)
         self.assertIn("cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, but the typed-plan signature still diverges at #2: vec:a != vec:b, and the non-typed llm_cache tail still exact-matches, so this now points at qmd typed-plan cache reuse or result materialization instead of smart-query ranking.", rendered)
