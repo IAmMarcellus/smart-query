@@ -9979,6 +9979,10 @@ def resolve_prior_family_report_reference_render_fields(
     if not prior_family_report_json and not relation and not reference:
         return {}
 
+    sanitized_reference = dict(reference)
+    sanitized_reference.pop("selected_bundle_source", None)
+    sanitized_reference.pop("selected_bundle_source_reason", None)
+
     if relation:
         if relation.get("allow_continuity_comparison"):
             if selected_bundle_source == "prior-family-report":
@@ -10007,13 +10011,13 @@ def resolve_prior_family_report_reference_render_fields(
                 "selected_bundle_source_reason": selected_bundle_source_reason,
             }
         return {
-            **reference,
+            **sanitized_reference,
             "status": "noncomparable_prior_family_reference",
             "summary": (
                 "the prior family report is present only as a non-comparable reference because the selected bundle-subset modes do not match"
             ),
-            "selected_bundle_source": selected_bundle_source,
-            "selected_bundle_source_reason": selected_bundle_source_reason,
+            "selected_bundle_source": "",
+            "selected_bundle_source_reason": "",
         }
 
     if selected_bundle_source == "prior-family-report":
@@ -10064,6 +10068,17 @@ def finalize_split_bundle_branch_selector_summary_fields(
                 current_requested_selection_mode=requested_selection_mode,
             )
         )
+        if not summary["prior_family_report_selection_relation"].get(
+            "allow_continuity_comparison"
+        ):
+            summary.pop("selected_bundle_source", None)
+            summary.pop("selected_bundle_source_reason", None)
+            input_compatibility = summary.get("input_split_bundle_compatibility")
+            if isinstance(input_compatibility, dict):
+                input_compatibility = dict(input_compatibility)
+                input_compatibility.pop("selected_bundle_source", None)
+                input_compatibility.pop("selected_bundle_source_reason", None)
+                summary["input_split_bundle_compatibility"] = input_compatibility
 
     if summary.get("prior_family_report_json") or summary.get(
         "prior_family_report_selection_relation"

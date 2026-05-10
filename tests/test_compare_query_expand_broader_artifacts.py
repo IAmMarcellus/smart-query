@@ -30837,6 +30837,56 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             summary["prior_family_report_reference"]["status"],
             "noncomparable_prior_family_reference",
         )
+        self.assertEqual(
+            summary["prior_family_report_reference"]["selected_bundle_source"],
+            "",
+        )
+        self.assertEqual(
+            summary["prior_family_report_reference"]["selected_bundle_source_reason"],
+            "",
+        )
+        self.assertNotIn("selected_bundle_source", summary)
+        self.assertNotIn("selected_bundle_source_reason", summary)
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_drop_stale_prior_family_selected_bundle_source_from_stored_reference(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "input_split_bundle_compatibility": {
+                    "selected_bundle_source": "prior-family-report",
+                    "selected_bundle_source_reason": "reuse prior frozen selected bundle subset for selection-mode-comparable continuity",
+                },
+                "prior_family_report_reference": {
+                    "selected_bundle_source": "prior-family-report",
+                    "selected_bundle_source_reason": "reuse prior frozen selected bundle subset for selection-mode-comparable continuity",
+                    "summary": "stale stored comparison summary",
+                },
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "prefer-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "prefer-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        reference = summary["prior_family_report_reference"]
+        self.assertEqual(reference["status"], "noncomparable_prior_family_reference")
+        self.assertEqual(reference["selected_bundle_source"], "")
+        self.assertEqual(reference["selected_bundle_source_reason"], "")
+        self.assertNotIn(
+            "selected_bundle_source",
+            summary["input_split_bundle_compatibility"],
+        )
+        self.assertNotIn(
+            "selected_bundle_source_reason",
+            summary["input_split_bundle_compatibility"],
+        )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drop_count_only_subset_evidence_for_noncomparable_prior_family_reference(self) -> None:
         summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
