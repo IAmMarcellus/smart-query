@@ -120,6 +120,17 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
         if output_types:
             inspection["expand_query_output_types"] = output_types
 
+    if re.search(
+        r"const\s+hasQueryTerm\s*=\s*\(text\)\s*=>\s*\{.*?queryTerms\.some\(term\s*=>\s*lower\.includes\(term\)\);\s*\}",
+        llm_js_text,
+        re.S,
+    ) and re.search(
+        r"if\s*\s*\(!hasQueryTerm\(text\)\)\s*return\s+null;",
+        llm_js_text,
+        re.S,
+    ):
+        inspection["expand_query_generated_text_requires_query_terms"] = True
+
     routing: dict[str, str] = {}
     if re.search(r"if\s*\(q\.type === 'lex'\)\s*\{.*?store\.searchFTS\(", store_js_text, re.S):
         routing["lex"] = "fts"
@@ -13160,6 +13171,8 @@ def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str
     output_types = inspection.get("expand_query_output_types") or []
     if output_types:
         parts.append("output-types=" + ",".join(str(output_type) for output_type in output_types))
+    if inspection.get("expand_query_generated_text_requires_query_terms"):
+        parts.append("query-term-filter=yes")
     routing = inspection.get("expand_query_routing") or {}
     if routing:
         ordered_routes = []
@@ -13177,6 +13190,10 @@ def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str
         parts.append("cache-write=typed-json")
     if inspection.get("llm_cache_clear_scope") == "full-table":
         parts.append("clear-scope=full-llm-cache")
+    if inspection.get("update_path_clears_llm_cache"):
+        parts.append("update-clears-llm-cache=yes")
+    if inspection.get("maintenance_clear_llm_cache_calls_delete"):
+        parts.append("maintenance-clear-calls-delete=yes")
     if inspection.get("deterministic_key_multi_branch_output_surface"):
         parts.append("branch-surface-unkeyed=yes")
     if inspection.get("deterministic_key_multi_backend_fanout_risk"):
@@ -14133,11 +14150,23 @@ def render_human_report(report: dict[str, Any]) -> str:
             lines.append(
                 "  source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking."
             )
+        if qmd_source_inspection.get("expand_query_generated_text_requires_query_terms") and split_hash_reuse.get(
+            "same_hash_different_result_count", 0
+        ):
+            lines.append(
+                "  source-filter note: local qmd also drops generated expandQuery lines that omit the original query terms before caching, so the shared-hash seam can widen or narrow through post-generation filtering under the same query/model/intent key."
+            )
         if qmd_source_inspection.get("llm_cache_clear_scope") == "full-table" and split_cache_reset_typed.get(
             "same_hash_different_result_digest"
         ):
             lines.append(
                 "  source-reset note: local qmd clearCache/deleteLLMCache both wipe the full llm_cache table, so the default/reset same-hash seam is consistent with regenerated same-key typed plans or result materialization rather than stale retained cache rows."
+            )
+        if qmd_source_inspection.get("update_path_clears_llm_cache") and qmd_source_inspection.get(
+            "maintenance_clear_llm_cache_calls_delete"
+        ) and split_hash_reuse.get("same_hash_different_result_count", 0):
+            lines.append(
+                "  source-invalidation note: local qmd update also calls clearCache and maintenance clearLLMCache routes through deleteLLMCache, so explicit invalidation paths already exist; the surviving same-hash seam therefore still points at same-key branch regeneration or result materialization rather than a missing public cache-clear entry point."
             )
     if split_cache_reset_typed.get("same_hash_different_result_digest"):
         divergence = split_cache_reset.get("typed_plan_signature_first_divergence", "<none>")
