@@ -33,6 +33,90 @@ def read_text_if_exists(path: pathlib.Path) -> str | None:
     return path.read_text(encoding="utf-8")
 
 
+def normalize_inline_whitespace(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_js_numeric_literal(value: str) -> int | float | str:
+    value = value.strip()
+    if not value:
+        return value
+    try:
+        numeric = float(value)
+    except ValueError:
+        return value
+    if numeric.is_integer():
+        return int(numeric)
+    return numeric
+
+
+def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str, Any]:
+    if dist_root is None:
+        return {}
+
+    resolved_root = dist_root.resolve(strict=False)
+    store_js_path = resolved_root / "store.js"
+    llm_js_path = resolved_root / "llm.js"
+    inspection: dict[str, Any] = {
+        "dist_root": str(resolved_root),
+        "store_js_path": str(store_js_path),
+        "llm_js_path": str(llm_js_path),
+    }
+
+    store_js_text = read_text_if_exists(store_js_path)
+    llm_js_text = read_text_if_exists(llm_js_path)
+    missing_files = []
+    if store_js_text is None:
+        missing_files.append("store.js")
+    if llm_js_text is None:
+        missing_files.append("llm.js")
+    if missing_files:
+        inspection["status"] = "missing-source-files"
+        inspection["missing_files"] = missing_files
+        return inspection
+
+    cache_key_match = re.search(
+        r'getCacheKey\("expandQuery",\s*\{.*?\}\s*\)',
+        store_js_text,
+        re.S,
+    )
+    if cache_key_match:
+        cache_key_expression = normalize_inline_whitespace(cache_key_match.group(0))
+        cache_key_fields = []
+        if re.search(r"(^|[^A-Za-z0-9_])query([^A-Za-z0-9_]|$)", cache_key_expression):
+            cache_key_fields.append("query")
+        if re.search(r"(^|[^A-Za-z0-9_])model([^A-Za-z0-9_]|$)", cache_key_expression):
+            cache_key_fields.append("model")
+        if re.search(r"intent\s*&&\s*\{\s*intent\s*\}", cache_key_expression):
+            cache_key_fields.append("intent")
+            inspection["expand_query_cache_key_uses_intent_guard"] = True
+        inspection["expand_query_cache_key_fields"] = cache_key_fields
+        inspection["expand_query_cache_key_expression"] = cache_key_expression
+
+    sampling_match = re.search(
+        r"temperature\s*:\s*([^,\n]+).*?topK\s*:\s*([^,\n]+).*?topP\s*:\s*([^,\n]+)",
+        llm_js_text,
+        re.S,
+    )
+    if sampling_match is not None:
+        sampling: dict[str, Any] = {}
+        for index, label in enumerate(("temperature", "topK", "topP"), start=1):
+            sampling[label] = parse_js_numeric_literal(sampling_match.group(index))
+        if sampling:
+            inspection["expand_query_sampling"] = sampling
+
+    cache_key_fields = inspection.get("expand_query_cache_key_fields") or []
+    sampling = inspection.get("expand_query_sampling") or {}
+    if cache_key_fields or sampling:
+        inspection["status"] = "ok"
+    if cache_key_fields == ["query", "model", "intent"] and all(
+        key in sampling for key in ("temperature", "topK", "topP")
+    ):
+        inspection["deterministic_key_stochastic_expansion_risk"] = True
+
+    return inspection
+
+
 def read_json_if_exists(path: pathlib.Path) -> Any:
     if not path.exists():
         return None
@@ -11156,6 +11240,22 @@ def llm_cache_row_kind(row: dict[str, Any] | None) -> str | None:
     return None
 
 
+def llm_cache_row_query_signature(row: dict[str, Any] | None) -> list[str]:
+    if not isinstance(row, dict):
+        return []
+
+    result_summary = row.get("result_summary")
+    if isinstance(result_summary, dict):
+        signature = result_summary.get("query_signature")
+        if isinstance(signature, list):
+            return [str(item) for item in signature]
+        query_plan = result_summary.get("query_plan")
+        if isinstance(query_plan, list):
+            return [str(item) for item in normalize_expansion_signature(query_plan)]
+
+    return []
+
+
 def llm_cache_non_typed_rows(snapshot: Snapshot | None) -> list[dict[str, Any]]:
     if snapshot is None:
         return []
@@ -11668,6 +11768,9 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
     same_hash_different_result_rows: list[dict[str, Any]] = []
     same_hash_same_result_count = 0
     ambiguous_shared_hash_prefixes: list[str] = []
+    query_signature_drift_count = 0
+    stable_input_query_signature_drift_count = 0
+    same_signature_new_result_count = 0
 
     for hash_value in shared_hashes:
         default_rows = default_rows_by_hash[hash_value]
@@ -11688,9 +11791,39 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
         reset_input_columns = llm_cache_preserved_input_columns(reset_row)
         default_input_summary = llm_cache_preserved_input_summary(default_row)
         reset_input_summary = llm_cache_preserved_input_summary(reset_row)
+        default_query_signature = llm_cache_row_query_signature(default_row)
+        reset_query_signature = llm_cache_row_query_signature(reset_row)
         if default_digest == reset_digest:
             same_hash_same_result_count += 1
             continue
+
+        query_signature_relation = relation(default_query_signature, reset_query_signature)
+        query_signature_first_divergence = (
+            first_divergence(default_query_signature, reset_query_signature)
+            if default_query_signature or reset_query_signature
+            else "none"
+        )
+        stable_input = (
+            default_input_digest == reset_input_digest
+            and default_input_columns == reset_input_columns
+            and default_input_summary == reset_input_summary
+        )
+        drift_classification = None
+        if llm_cache_row_kind(default_row) == "typed-query-plan" and llm_cache_row_kind(reset_row) == "typed-query-plan":
+            if query_signature_relation == "different":
+                query_signature_drift_count += 1
+                if stable_input:
+                    stable_input_query_signature_drift_count += 1
+                    drift_classification = "same-hash-query-signature-drift-under-stable-input"
+                else:
+                    drift_classification = "same-hash-query-signature-drift"
+            else:
+                same_signature_new_result_count += 1
+                drift_classification = (
+                    "same-hash-same-signature-new-result-under-stable-input"
+                    if stable_input
+                    else "same-hash-same-signature-new-result"
+                )
 
         same_hash_different_result_rows.append(
             {
@@ -11718,6 +11851,10 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
                     default_input_summary,
                     reset_input_summary,
                 ),
+                "query_signature_relation": query_signature_relation,
+                "query_signature_first_divergence": query_signature_first_divergence,
+                "stable_input_relation": "same" if stable_input else "different",
+                "drift_classification": drift_classification,
                 "result_digest_relation": relation(default_digest, reset_digest),
             }
         )
@@ -11727,6 +11864,9 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
         "same_hash_same_result_count": same_hash_same_result_count,
         "same_hash_different_result_count": len(same_hash_different_result_rows),
         "same_hash_different_result_rows": same_hash_different_result_rows,
+        "query_signature_drift_count": query_signature_drift_count,
+        "stable_input_query_signature_drift_count": stable_input_query_signature_drift_count,
+        "same_signature_new_result_count": same_signature_new_result_count,
         "new_hash_count": len(set(reset_rows_by_hash) - set(default_rows_by_hash)),
         "removed_hash_count": len(set(default_rows_by_hash) - set(reset_rows_by_hash)),
         "ambiguous_shared_hash_count": len(ambiguous_shared_hash_prefixes),
@@ -12890,6 +13030,35 @@ def render_llm_cache_row_brief(brief: dict[str, Any]) -> str:
     return "; ".join(parts)
 
 
+def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str:
+    if not isinstance(inspection, dict) or not inspection:
+        return "<none>"
+
+    if inspection.get("status") == "missing-source-files":
+        missing_files = ", ".join(inspection.get("missing_files") or []) or "<none>"
+        return f"missing source files: {missing_files}"
+
+    parts = []
+    cache_key_fields = inspection.get("expand_query_cache_key_fields") or []
+    if cache_key_fields:
+        parts.append("cache-key-fields=" + ",".join(str(field) for field in cache_key_fields))
+    if inspection.get("expand_query_cache_key_uses_intent_guard"):
+        parts.append("intent-guard=yes")
+    sampling = inspection.get("expand_query_sampling") or {}
+    if sampling:
+        parts.append(
+            "sampling="
+            + ", ".join(
+                f"{label}={sampling.get(label)}"
+                for label in ("temperature", "topK", "topP")
+                if label in sampling
+            )
+        )
+    if inspection.get("deterministic_key_stochastic_expansion_risk"):
+        parts.append("diagnosis=deterministic-key / stochastic-expansion cache-risk")
+    return "; ".join(parts) or "<none>"
+
+
 def format_relation_best_match(best_match: dict[str, Any] | None) -> str:
     if not isinstance(best_match, dict):
         return "<none>"
@@ -13010,6 +13179,18 @@ def render_llm_cache_hash_reuse_rows(hash_reuse: dict[str, Any]) -> str:
             relation_parts.append(f"input-columns={row.get('preserved_input_columns_relation')}")
         if input_capture_state != "missing-both" and (default_brief.get("preserved_input_kinds") or reset_brief.get("preserved_input_kinds")) and row.get("preserved_input_summary_relation"):
             relation_parts.append(f"input-summary={row.get('preserved_input_summary_relation')}")
+        drift_classification = row.get("drift_classification")
+        if drift_classification == "same-hash-query-signature-drift-under-stable-input":
+            relation_parts.append("classification=stable-input query-drift")
+        elif drift_classification == "same-hash-query-signature-drift":
+            relation_parts.append("classification=query-drift")
+        elif drift_classification == "same-hash-same-signature-new-result-under-stable-input":
+            relation_parts.append("classification=stable-input same-signature new-result")
+        elif drift_classification == "same-hash-same-signature-new-result":
+            relation_parts.append("classification=same-signature new-result")
+        signature_first_divergence = row.get("query_signature_first_divergence")
+        if signature_first_divergence and signature_first_divergence != "none":
+            relation_parts.append(f"signature={signature_first_divergence}")
         relation_label = f" [{'; '.join(relation_parts)}]" if relation_parts else ""
         entries.append(
             f"{row.get('hash_prefix', '<none>')}{relation_label}: default={render_llm_cache_row_brief(default_brief)} -> reset={render_llm_cache_row_brief(reset_brief)}"
@@ -13794,6 +13975,22 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             f"  split same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(split_hash_reuse)}"
         )
+    if split_hash_reuse.get("stable_input_query_signature_drift_count", 0):
+        lines.append(
+            "  split shared-hash note: at least one llm_cache row keeps the same hash while the typed-plan signature drifts under stable captured input, so the surviving seam already sits in cache-key scope or result materialization before smart-query ranking can be blamed."
+        )
+    qmd_source_inspection = report.get("qmd_source_inspection") or {}
+    if qmd_source_inspection:
+        lines.append(
+            "  local qmd expandQuery source: "
+            + render_qmd_expand_query_source_inspection(qmd_source_inspection)
+        )
+        if qmd_source_inspection.get("deterministic_key_stochastic_expansion_risk") and split_hash_reuse.get(
+            "same_hash_different_result_count", 0
+        ):
+            lines.append(
+                "  source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking."
+            )
     if split_cache_reset_typed.get("same_hash_different_result_digest"):
         divergence = split_cache_reset.get("typed_plan_signature_first_divergence", "<none>")
         if split_non_typed_llm_cache.get("relation") == "same" and (
@@ -13833,7 +14030,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         typed_plan = run.get("typed_plan_comparison") or {}
         hash_reuse = run.get("llm_cache_hash_reuse") or {}
         lines.append(
-            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('reset_revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={hash_reuse.get('same_hash_different_result_count', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; workspace-manifest-structure={run.get('canonical_workspace_manifest_structure_relation', '<none>')}; workspace-manifest-content={run.get('canonical_workspace_manifest_content_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
+            f"- {run.get('run_label', '<none>')}: order-divergence={run.get('order_first_divergence', '<none>')}; revealed-query-divergence={run.get('revealed_typed_query_first_divergence', '<none>')}; revealed-hyde={run.get('reset_revealed_hyde_text_relation', '<none>')}; typed-plan-divergence={run.get('typed_plan_signature_first_divergence', '<none>')}; typed-plan-source={run.get('typed_plan_source', '<none>')}; same-hash-different-result={'yes' if typed_plan.get('same_hash_different_result_digest') else 'no'}; llm-cache-rows={run.get('llm_cache_row_counts', {}).get('after_default_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_before_query', 0)}->{run.get('llm_cache_row_counts', {}).get('after_reset_query', 0)}; removed={run.get('llm_cache_result_delta', {}).get('removed_after_reset', 0)}; regenerated={run.get('llm_cache_result_delta', {}).get('new_after_reset_post_snapshot', 0)}; shared-hashes={hash_reuse.get('shared_hash_count', 0)}; shared-hash-different-result={hash_reuse.get('same_hash_different_result_count', 0)}; shared-hash-query-drift={hash_reuse.get('query_signature_drift_count', 0)}; stable-input-query-drift={hash_reuse.get('stable_input_query_signature_drift_count', 0)}; manifest-structure={run.get('canonical_manifest_structure_relation', '<none>')}; workspace-manifest-structure={run.get('canonical_workspace_manifest_structure_relation', '<none>')}; workspace-manifest-content={run.get('canonical_workspace_manifest_content_relation', '<none>')}; post-models={run.get('canonical_models_relation', '<none>')}; command-context={run.get('canonical_command_context_relation', '<none>')}; semantic-command-context={run.get('semantic_command_context_relation', '<none>')}; post-config={run.get('canonical_parsed_config_relation', '<none>')}; post-store-config={run.get('canonical_store_config_relation', '<none>')}; store-config-hash={run.get('store_config_hash_match') or '<none>'}"
         )
         manifest_content_diff_paths = run.get("canonical_manifest_content_diff_paths") or []
         if manifest_content_diff_paths:
@@ -28175,6 +28372,12 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
         f"maintained report: {summary.get('maintained_report_dir', '<none>')}",
         f"split bundles: {', '.join(summary.get('bundle_labels') or ['<none>'])}",
     ]
+    qmd_source_inspection = summary.get("qmd_source_inspection") or {}
+    if qmd_source_inspection:
+        lines.append(
+            "local qmd expandQuery source: "
+            + render_qmd_expand_query_source_inspection(qmd_source_inspection)
+        )
 
     def render_contract_detail_suffix(status: Any, bundle_count: Any) -> str:
         normalized_status = str(status or "<none>")
@@ -32668,6 +32871,14 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", dest="json_output", help="emit JSON instead of the human summary")
     parser.add_argument("--write-json", type=pathlib.Path, help="also write the JSON report to this path")
     parser.add_argument(
+        "--qmd-dist-root",
+        type=pathlib.Path,
+        help=(
+            "optional local qmd dist directory to inspect store.js / llm.js cache-key and sampling behavior "
+            "alongside artifact evidence"
+        ),
+    )
+    parser.add_argument(
         "--prior-family-report-json",
         type=pathlib.Path,
         help=(
@@ -32761,6 +32972,7 @@ def main() -> int:
     input_split_bundle_compatibility["selected_bundle_dirs"] = [
         str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
     ]
+    qmd_source_inspection = inspect_qmd_expand_query_source(args.qmd_dist_root)
 
     selection_metadata = {
         "requested_selection_mode": requested_selection_mode,
@@ -32779,6 +32991,8 @@ def main() -> int:
         report = build_report(args.maintained_report_dir, selected_split_bundle_dirs[0])
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         report.update(selection_metadata)
+        if qmd_source_inspection:
+            report["qmd_source_inspection"] = qmd_source_inspection
         rendered = render_human_report(report)
     else:
         if not selected_split_bundle_dirs:
@@ -32845,6 +33059,8 @@ def main() -> int:
             )
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         report.update(selection_metadata)
+        if qmd_source_inspection:
+            report["qmd_source_inspection"] = qmd_source_inspection
         if args.prior_family_report_json is not None:
             report["prior_family_report_json"] = str(args.prior_family_report_json.resolve(strict=False))
             report["prior_family_report_selection_relation"] = prior_family_report_selection_relation

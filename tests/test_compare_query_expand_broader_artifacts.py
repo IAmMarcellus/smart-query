@@ -1815,6 +1815,9 @@ class CacheResetHashReuseTests(unittest.TestCase):
         self.assertEqual(summary["shared_hash_count"], 2)
         self.assertEqual(summary["same_hash_same_result_count"], 1)
         self.assertEqual(summary["same_hash_different_result_count"], 1)
+        self.assertEqual(summary["query_signature_drift_count"], 1)
+        self.assertEqual(summary["stable_input_query_signature_drift_count"], 1)
+        self.assertEqual(summary["same_signature_new_result_count"], 0)
         self.assertEqual(summary["new_hash_count"], 1)
         self.assertEqual(summary["removed_hash_count"], 0)
         self.assertEqual(
@@ -1858,6 +1861,10 @@ class CacheResetHashReuseTests(unittest.TestCase):
                     "rowid_relation": "different",
                     "preserved_input_columns_relation": "same",
                     "preserved_input_summary_relation": "same",
+                    "query_signature_relation": "different",
+                    "query_signature_first_divergence": "#2: vec:definition+importance+retrieval != lex:importance+retrieval",
+                    "stable_input_relation": "same",
+                    "drift_classification": "same-hash-query-signature-drift-under-stable-input",
                     "result_digest_relation": "different",
                 }
             ],
@@ -1876,6 +1883,8 @@ class CacheResetHashReuseTests(unittest.TestCase):
                         "preserved_input_digest_relation": "same",
                         "rowid_relation": "different",
                         "preserved_input_columns_relation": "same",
+                        "query_signature_first_divergence": "#1: lex:definition+retrieval != lex:importance+retrieval",
+                        "drift_classification": "same-hash-query-signature-drift-under-stable-input",
                         "default": {
                             "rowid": 7,
                             "kind": "typed-query-plan",
@@ -1901,9 +1910,51 @@ class CacheResetHashReuseTests(unittest.TestCase):
         self.assertIn("input=same", rendered)
         self.assertIn("rowid=different", rendered)
         self.assertIn("input-columns=same", rendered)
+        self.assertIn("classification=stable-input query-drift", rendered)
+        self.assertIn("signature=#1: lex:definition+retrieval != lex:importance+retrieval", rendered)
         self.assertIn("rowid=7", rendered)
         self.assertIn("rowid=3", rendered)
         self.assertIn("input-columns=prompt", rendered)
+
+
+class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
+    def test_inspect_qmd_expand_query_source_parses_cache_key_and_sampling(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            dist_root = pathlib.Path(tmp_dir)
+            (dist_root / "store.js").write_text(
+                'export async function expandQuery(query, model, db, intent) {\n'
+                '  const cacheKey = getCacheKey("expandQuery", { query, model, ...(intent && { intent }) });\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            (dist_root / "llm.js").write_text(
+                'async function expand(prompt) {\n'
+                '  return session.prompt(prompt, {\n'
+                '    temperature: 0.7,\n'
+                '    topK: 20,\n'
+                '    topP: 0.8,\n'
+                '  });\n'
+                '}\n',
+                encoding="utf-8",
+            )
+
+            inspection = MODULE.inspect_qmd_expand_query_source(dist_root)
+
+        self.assertEqual(inspection["status"], "ok")
+        self.assertEqual(
+            inspection["expand_query_cache_key_fields"],
+            ["query", "model", "intent"],
+        )
+        self.assertEqual(
+            inspection["expand_query_sampling"],
+            {"temperature": 0.7, "topK": 20, "topP": 0.8},
+        )
+        self.assertTrue(inspection["expand_query_cache_key_uses_intent_guard"])
+        self.assertTrue(inspection["deterministic_key_stochastic_expansion_risk"])
+        self.assertEqual(
+            MODULE.render_qmd_expand_query_source_inspection(inspection),
+            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; diagnosis=deterministic-key / stochastic-expansion cache-risk",
+        )
 
     def test_summarize_llm_cache_non_typed_row_snapshot_pair_surfaces_shared_numeric_tail(self) -> None:
         maintained_snapshot = self._snapshot(
@@ -4540,6 +4591,17 @@ class RenderHumanReportTests(unittest.TestCase):
         report = {
             "split_bundle_dir": "split-bundle",
             "maintained_report_dir": "maintained-report",
+            "qmd_source_inspection": {
+                "status": "ok",
+                "expand_query_cache_key_fields": ["query", "model", "intent"],
+                "expand_query_cache_key_uses_intent_guard": True,
+                "expand_query_sampling": {
+                    "temperature": 0.7,
+                    "topK": 20,
+                    "topP": 0.8,
+                },
+                "deterministic_key_stochastic_expansion_risk": True,
+            },
             "split": {
                 "order": [],
                 "replay_order": [],
@@ -4631,6 +4693,8 @@ class RenderHumanReportTests(unittest.TestCase):
                         "same_hash_different_result_rows": [
                             {
                                 "hash_prefix": "55e6a4cc06cf",
+                                "query_signature_first_divergence": "#2: vec:definition+importance+retrieval != lex:importance+retrieval",
+                                "drift_classification": "same-hash-query-signature-drift",
                                 "default": {
                                     "kind": "typed-query-plan",
                                     "query_signature": [
@@ -4699,7 +4763,9 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("split typed-plan llm-cache row columns: different; default=['created_at', 'hash', 'result'] | reset=['created_at', 'hash', 'result', 'rowid']", rendered)
         self.assertIn("split typed-plan llm-cache extra columns: same; default=<none> | reset=<none>", rendered)
         self.assertIn("split non-typed llm-cache rows: same; shared=2; default-only=0; reset-only=0; kinds=same (default=numeric-text×2 | reset=numeric-text×2)", rendered)
-        self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
+        self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both; classification=query-drift; signature=#2: vec:definition+importance+retrieval != lex:importance+retrieval]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
+        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; diagnosis=deterministic-key / stochastic-expansion cache-risk", rendered)
+        self.assertIn("source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking.", rendered)
         self.assertIn("cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, but the typed-plan signature still diverges at #2: vec:a != vec:b, and the non-typed llm_cache tail still exact-matches, so this now points at qmd typed-plan cache reuse or result materialization instead of smart-query ranking.", rendered)
 
     def test_render_human_report_surfaces_cache_reset_family_note_for_order_only_match(self) -> None:

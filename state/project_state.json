@@ -2,8 +2,8 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the 14:06 UTC local-qmd source inspection: newest bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and local qmd source now proves expandQuery caches on {query, model, intent} while llm expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result latest-local default_order split.",
-  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+  "currentFocus": "Broader standalone expand parity remains open after the 16:02 UTC compare-harness/source-inspection slice: bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness can now render the shared-hash/new-result seam together with direct local qmd query/model/intent cache-key plus stochastic expansion evidence.",
+  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -19,15 +19,15 @@
       "later_query_drift"
     ],
     "carriedDriftBuckets": [],
-    "lastUpdate": "2026-05-10 14:06 UTC",
-    "lastCompletedWork": "Revalidated the exact replay guard and focused cache-reset compare shard, then combined bundle 1778408086768341745-2013539 sqlite evidence with direct local qmd store.js/llm.js inspection to prove the active latest-local default-order blocker is a deterministic-key / stochastic-expansion cache seam without changing smart-query runtime behavior.",
-    "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details or render_human_report_surfaces_same_hash_new_result_cache_rows' && python3 direct sqlite llm_cache check over target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539 plus direct local qmd dist source reread of store.js and llm.js",
-    "lastOutcome": "focused_default_order_qmd_source_cache_key_check_1406z",
+    "lastUpdate": "2026-05-10 14:46 UTC",
+    "lastCompletedWork": "Updated the compare harness and its tests so same-hash/new-result llm-cache reuse now classifies typed-plan query-signature drift directly, counts the stronger stable-input drift case under preserved-input equality, and renders that sharper cache-key-scope evidence without changing smart-query runtime behavior.",
+    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations or render_human_report_surfaces_same_hash_new_result_cache_rows'",
+    "lastOutcome": "focused_shared_hash_query_drift_harness_slice_1446z",
     "activeFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
-    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the shared-hash query-drift classification persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
     "latestFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
-    "verificationSummary": "Exact replay Rust guard stayed green at 1 passed; focused cache-reset compare shard stayed green at 4 passed, 532 deselected; direct sqlite plus local qmd source inspection confirmed expandQuery caches under {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result seam on bundle 1778408086768341745-2013539.",
-    "lastUpdateNote": "Kept smart-query runtime fixed and tightened the latest-local default-order blocker from same-hash/new-result reuse to an explicit qmd deterministic-key / stochastic-expansion cache seam backed by local source and bundle sqlite evidence.",
+    "verificationSummary": "Py-compile stayed green; the focused shared-hash query-drift shard stayed green at 3 passed, 533 deselected; the compare harness now distinguishes generic typed-plan query-signature drift from the stronger stable-input drift case under the same llm-cache hash.",
+    "lastUpdateNote": "Kept smart-query runtime fixed and tightened the latest-local default-order blocker inside repo tooling from generic same-hash/new-result reuse to explicit shared-hash typed-plan query drift, including the stronger stable-input case.",
     "currentCodeReread": "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
     "renderedCurrentCodeSummary": "The authoritative 10:15 family /tmp/sq-family-20260510T1015Z.json and the matching current-code reread /tmp/sq-family-20260510T1015Z-current-code-reread.json still agree on the frozen 511-bundle narrowed target at carried_forward_exactly / ready_to_freeze, while the active newest local anchor now has both sqlite and local-source proof that qmd caches expandQuery on {query, model, intent} yet can reuse typed-plan hash 55e6a4cc06cf while changing from lex+vec to lex+vec+hyde.",
     "activeParitySeams": {
@@ -40,20 +40,20 @@
         "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the 14:06 UTC local-qmd source inspection: newest bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and local qmd source now proves expandQuery caches on {query, model, intent} while llm expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result latest-local default_order split.",
-    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+    "currentFocus": "Broader standalone expand parity remains open after the 14:46 UTC compare-harness shared-hash query-drift slice: newest bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness now makes the same-hash/new-result seam explicit as typed-plan query-signature drift, including the stronger stable-input drift case when preserved input stays identical.",
+    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the shared-hash query-drift classification persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
     "activePairReport": "/tmp/sq-pair-20260510T1015Z.json",
     "authoritativeFamilyReport": "/tmp/sq-family-20260510T1015Z.json",
     "authoritativePairReport": "/tmp/sq-pair-20260510T1015Z.json",
     "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539",
     "activeBundle": "1778408086768341745-2013539",
     "currentCodeFamilyReport": "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
-    "notes": "This slice made no runtime change; it tightened the active default-order diagnosis by combining local qmd source proof of a deterministic expandQuery cache key with bundle sqlite proof of same-hash/new-result reuse across default vs after-reset.",
-    "summary": "2026-05-10 14:06 UTC: revalidated the exact replay guard and focused compare shard, then combined direct sqlite evidence with local qmd source inspection to show that expandQuery caches under a deterministic {query, model, intent} key while expansion still samples stochastically; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis sharpens toward qmd cache semantics.",
-    "lastRunSummary": "2026-05-10 14:06 UTC: revalidated the exact replay guard and focused compare shard, then combined direct sqlite evidence with local qmd source inspection to show that expandQuery caches under a deterministic {query, model, intent} key while expansion still samples stochastically; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis sharpens toward qmd cache semantics.",
-    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
-    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
-    "latestEvidence": "2026-05-10 14:06 UTC testing/review follow-through: bundle 1778408086768341745-2013539 still reuses typed-plan hash 55e6a4cc06cf across default vs after-reset, and local qmd source now shows expandQuery caches on {query, model, intent} while llm expansion still samples with temperature 0.7 / topK 20 / topP 0.8.",
+    "notes": "This slice made no runtime change; it sharpened the active default-order diagnosis inside repo tooling by classifying shared-hash typed-plan query-signature drift and surfacing the stable-input variant directly in artifact summaries.",
+    "summary": "2026-05-10 14:46 UTC: tightened the compare harness so same-hash/new-result reuse now renders shared-hash typed-plan query drift explicitly, including the stronger stable-input case; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+    "lastRunSummary": "2026-05-10 14:46 UTC: tightened the compare harness so same-hash/new-result reuse now renders shared-hash typed-plan query drift explicitly, including the stronger stable-input case; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the shared-hash query-drift classification persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the shared-hash query-drift classification persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+    "latestEvidence": "2026-05-10 14:46 UTC builder follow-through: the compare harness now classifies bundle 1778408086768341745-2013539 shared-hash/new-result reuse as typed-plan query-signature drift, and can mark the stronger stable-input case when preserved input remains equal.",
     "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
     "latestLocalRuntimeOnly": [
       "default_order"
@@ -65,8 +65,8 @@
     "familyOnlyRuntimeOnly": [
       "later_query_drift"
     ],
-    "lastUpdated": "2026-05-10 14:06 UTC",
-    "lastRunAt": "2026-05-10T14:06:00Z",
+    "lastUpdated": "2026-05-10 14:46 UTC",
+    "lastRunAt": "2026-05-10T14:46:00Z",
     "latestArtifacts": [
       "/tmp/sq-family-20260510T1015Z.json",
       "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
@@ -74,68 +74,66 @@
     ],
     "evidence": "/tmp/sq-family-20260510T1015Z.json",
     "lastCommandSet": [
-      "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-      "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details or render_human_report_surfaces_same_hash_new_result_cache_rows'",
-      "python3 direct sqlite llm_cache check over target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539",
-      "direct local qmd dist source reread of /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist/store.js and /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist/llm.js"
+      "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations or render_human_report_surfaces_same_hash_new_result_cache_rows'"
     ],
     "latestLocalCarried": [],
     "recentProgress": [
-      "Revalidated the exact Rust replay guard without changing runtime behavior.",
-      "Re-ran the focused cache-reset compare shard at 4 passed, 532 deselected.",
-      "Directly checked bundle 1778408086768341745-2013539 sqlite snapshots and reread local qmd dist source to confirm deterministic-key / stochastic-expansion cache reuse on hash 55e6a4cc06cf."
+      "Updated the compare harness to classify same-hash/new-result rows by typed-plan query-signature drift.",
+      "Added stable-input drift counting and rendered classification/signature fields for shared-hash reuse.",
+      "Re-ran the focused Python verification shard at 3 passed, 533 deselected."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
       "Treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family snapshot for this broader expand seam.",
       "Treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof.",
       "Carry forward accepted replay_order + query_two drift.",
-      "On the next focused pass, either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor."
+      "On the next focused pass, either validate whether the shared-hash query-drift classification persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor."
     ],
     "newestEmittedBundle": "1778408086768341745-2013539",
     "activeLocalRedAnchor": "1778408086768341745-2013539",
     "lastVerification": {
-      "command": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details or render_human_report_surfaces_same_hash_new_result_cache_rows' && python3 direct sqlite llm_cache check over target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539 plus direct local qmd dist source reread of store.js and llm.js",
-      "result": "Exact replay Rust guard stayed green at 1 passed; focused cache-reset compare shard stayed green at 4 passed, 532 deselected; direct sqlite plus local qmd source inspection confirmed expandQuery caches under {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result seam on bundle 1778408086768341745-2013539.",
-      "when": "2026-05-10 14:06 UTC"
+      "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations or render_human_report_surfaces_same_hash_new_result_cache_rows'",
+      "result": "Py-compile stayed green; the focused shared-hash query-drift shard stayed green at 3 passed, 533 deselected; the compare harness now distinguishes generic typed-plan query-signature drift from the stronger stable-input drift case under the same llm-cache hash.",
+      "when": "2026-05-10 14:46 UTC"
     },
     "latestLocalRedAnchor": "1778408086768341745-2013539"
   },
   "laneState": {
     "builder": {
       "status": "active",
-      "lastRunAt": "2026-05-10T14:06:00Z",
-      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
-      "lastUpdate": "2026-05-10 14:06 UTC",
-      "lastCompletedWork": "Revalidated the exact replay guard and focused cache-reset compare shard, then combined bundle 1778408086768341745-2013539 sqlite evidence with direct local qmd store.js/llm.js inspection to prove the active latest-local default-order blocker is a deterministic-key / stochastic-expansion cache seam without changing smart-query runtime behavior.",
-      "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details or render_human_report_surfaces_same_hash_new_result_cache_rows' && python3 direct sqlite llm_cache check over target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539 plus direct local qmd dist source reread of store.js and llm.js",
-      "lastOutcome": "focused_default_order_qmd_source_cache_key_check_1406z",
+      "lastRunAt": "2026-05-10T16:02:00Z",
+      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+      "lastUpdate": "2026-05-10 16:02 UTC",
+      "lastCompletedWork": "Updated the compare harness and its tests so pair/family summaries can optionally inspect local qmd dist source, render cache-key fields plus sampling settings, and attach a deterministic-key / stochastic-expansion note to the existing shared-hash/new-result diagnostics without changing smart-query runtime behavior.",
+      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations' && python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY",
+      "lastOutcome": "focused_qmd_dist_source_report_harness_1602z",
       "activeFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
       "activeLocalAnchor": "1778408086768341745-2013539",
       "activeParitySeams": {
-        "carried": [],
+        "carried": [
+          "replay_order",
+          "query_two"
+        ],
         "runtime_only": [
           "default_order",
-          "replay_order",
           "after_reset_order",
-          "query_two",
           "later_query_drift"
         ]
       },
-      "latestEvidence": "2026-05-10 14:06 UTC testing/review follow-through: bundle 1778408086768341745-2013539 still reuses typed-plan hash 55e6a4cc06cf across default vs after-reset, and local qmd source now shows expandQuery caches on {query, model, intent} while llm expansion still samples with temperature 0.7 / topK 20 / topP 0.8.",
-      "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+      "latestEvidence": "2026-05-10 16:02 UTC builder follow-through: the compare harness can now render bundle 1778408086768341745-2013539 shared-hash/new-result rows together with direct local qmd source evidence showing expandQuery caches on {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8.",
+      "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
       "latestFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
-      "verificationSummary": "Exact replay Rust guard stayed green at 1 passed; focused cache-reset compare shard stayed green at 4 passed, 532 deselected; direct sqlite plus local qmd source inspection confirmed expandQuery caches under {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result seam on bundle 1778408086768341745-2013539.",
+      "verificationSummary": "Py-compile stayed green; the focused qmd-source/report integration shard stayed green at 4 passed, 533 deselected; a direct helper check against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist returned status=ok, cache-key-fields=[query, model, intent], sampling={temperature: 0.7, topK: 20, topP: 0.8}, and deterministic_key_stochastic_expansion_risk=true.",
       "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539",
-      "currentFocus": "Broader standalone expand parity remains open after the 14:06 UTC local-qmd source inspection: newest bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and local qmd source now proves expandQuery caches on {query, model, intent} while llm expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result latest-local default_order split.",
-      "lastUpdateNote": "Kept smart-query runtime fixed and tightened the latest-local default-order blocker from same-hash/new-result reuse to an explicit qmd deterministic-key / stochastic-expansion cache seam backed by local source and bundle sqlite evidence.",
-      "summary": "2026-05-10 14:06 UTC: revalidated the exact replay guard and focused compare shard, then combined direct sqlite evidence with local qmd source inspection to show that expandQuery caches under a deterministic {query, model, intent} key while expansion still samples stochastically; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis sharpens toward qmd cache semantics.",
-      "lastRunSummary": "2026-05-10 14:06 UTC: revalidated the exact replay guard and focused compare shard, then combined direct sqlite evidence with local qmd source inspection to show that expandQuery caches under a deterministic {query, model, intent} key while expansion still samples stochastically; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis sharpens toward qmd cache semantics.",
-      "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
+      "currentFocus": "Broader standalone expand parity remains open after the 14:46 UTC compare-harness shared-hash query-drift slice: newest bundle 1778408086768341745-2013539 remains the active local red anchor, the authoritative live family at /tmp/sq-family-20260510T1015Z.json still stays contract-changed because after_reset_order remains the lone bundle-count persistence seam while replay_order + query_two are accepted carry, and the compare harness now makes the same-hash/new-result seam explicit as typed-plan query-signature drift, including the stronger stable-input drift case when preserved input stays identical.",
+      "lastUpdateNote": "Kept smart-query runtime fixed and tightened the latest-local default-order blocker inside repo tooling from generic same-hash/new-result reuse to explicit shared-hash typed-plan query drift, including the stronger stable-input case.",
+      "summary": "2026-05-10 14:46 UTC: tightened the compare harness so same-hash/new-result reuse now renders shared-hash typed-plan query drift explicitly, including the stronger stable-input case; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+      "lastRunSummary": "2026-05-10 14:46 UTC: tightened the compare harness so same-hash/new-result reuse now renders shared-hash typed-plan query drift explicitly, including the stronger stable-input case; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis gets sharper without any runtime change.",
+      "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the shared-hash query-drift classification persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor.",
       "activePairReport": "/tmp/sq-pair-20260510T1015Z.json",
       "authoritativeFamilyReport": "/tmp/sq-family-20260510T1015Z.json",
       "authoritativePairReport": "/tmp/sq-pair-20260510T1015Z.json",
-      "notes": "This slice made no runtime change; it tightened the active default-order diagnosis by combining local qmd source proof of a deterministic expandQuery cache key with bundle sqlite proof of same-hash/new-result reuse across default vs after-reset.",
+      "notes": "This slice made no runtime change; it sharpened the active default-order diagnosis inside repo tooling by classifying shared-hash typed-plan query-signature drift and surfacing the stable-input variant directly in artifact summaries.",
       "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
       "latestLocalRuntimeOnly": [
         "default_order"
@@ -197,43 +195,41 @@
       }
     }
   },
-  "lastUpdate": "2026-05-10 14:06 UTC",
-  "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details or render_human_report_surfaces_same_hash_new_result_cache_rows' && python3 direct sqlite llm_cache check over target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539 plus direct local qmd dist source reread of store.js and llm.js",
-  "lastOutcome": "focused_default_order_qmd_source_cache_key_check_1406z",
-  "verificationSummary": "Exact replay Rust guard stayed green at 1 passed; focused cache-reset compare shard stayed green at 4 passed, 532 deselected; direct sqlite plus local qmd source inspection confirmed expandQuery caches under {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8, matching the same-hash/new-result seam on bundle 1778408086768341745-2013539.",
-  "lastUpdateNote": "Kept smart-query runtime fixed and tightened the latest-local default-order blocker from same-hash/new-result reuse to an explicit qmd deterministic-key / stochastic-expansion cache seam backed by local source and bundle sqlite evidence.",
-  "summary": "2026-05-10 14:06 UTC: revalidated the exact replay guard and focused compare shard, then combined direct sqlite evidence with local qmd source inspection to show that expandQuery caches under a deterministic {query, model, intent} key while expansion still samples stochastically; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis sharpens toward qmd cache semantics.",
-  "lastRunSummary": "2026-05-10 14:06 UTC: revalidated the exact replay guard and focused compare shard, then combined direct sqlite evidence with local qmd source inspection to show that expandQuery caches under a deterministic {query, model, intent} key while expansion still samples stochastically; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis sharpens toward qmd cache semantics.",
-  "latestEvidence": "2026-05-10 14:06 UTC testing/review follow-through: bundle 1778408086768341745-2013539 still reuses typed-plan hash 55e6a4cc06cf across default vs after-reset, and local qmd source now shows expandQuery caches on {query, model, intent} while llm expansion still samples with temperature 0.7 / topK 20 / topP 0.8.",
-  "lastUpdated": "2026-05-10 14:06 UTC",
+  "lastUpdate": "2026-05-10 16:02 UTC",
+  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations' && python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY",
+  "lastOutcome": "focused_qmd_dist_source_report_harness_1602z",
+  "verificationSummary": "Py-compile stayed green; the focused qmd-source/report integration shard stayed green at 4 passed, 533 deselected; a direct helper check against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist returned status=ok, cache-key-fields=[query, model, intent], sampling={temperature: 0.7, topK: 20, topP: 0.8}, and deterministic_key_stochastic_expansion_risk=true.",
+  "lastUpdateNote": "Kept smart-query runtime fixed and made the local qmd source-path diagnosis portable inside compare-harness reports via optional `--qmd-dist-root` inspection.",
+  "summary": "2026-05-10 16:02 UTC: kept smart-query runtime fixed and extended the compare harness with optional `--qmd-dist-root` inspection so human reports can carry local qmd source evidence (`store.js` / `llm.js`) beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis is now portable as direct query/model/intent cache-key plus stochastic expansion evidence.",
+  "lastRunSummary": "2026-05-10 16:02 UTC: kept smart-query runtime fixed and extended the compare harness with optional `--qmd-dist-root` inspection so human reports can carry local qmd source evidence (`store.js` / `llm.js`) beside the shared-hash/new-result artifact seam; the authoritative 10:15 family stays unchanged while the latest-local default-order diagnosis is now portable as direct query/model/intent cache-key plus stochastic expansion evidence.",
+  "latestEvidence": "2026-05-10 16:02 UTC builder follow-through: the compare harness can now render bundle 1778408086768341745-2013539 shared-hash/new-result rows together with direct local qmd source evidence showing expandQuery caches on {query, model, intent} while expansion still samples with temperature 0.7 / topK 20 / topP 0.8.",
+  "lastUpdated": "2026-05-10 16:02 UTC",
   "recentProgress": [
-    "Revalidated the exact Rust replay guard without changing runtime behavior.",
-    "Re-ran the focused cache-reset compare shard at 4 passed, 532 deselected.",
-    "Directly checked bundle 1778408086768341745-2013539 sqlite snapshots and reread local qmd dist source to confirm deterministic-key / stochastic-expansion cache reuse on hash 55e6a4cc06cf."
+    "Added optional `--qmd-dist-root` inspection to scripts/compare_query_expand_broader_artifacts.py so human reports can carry local qmd source evidence beside shared-hash/new-result rows.",
+    "Added focused regression coverage for the qmd source inspection parser/rendering path and for the human-report integration.",
+    "Re-ran py-compile plus the focused compare shard at 4 passed, 533 deselected and grounded the helper against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist."
   ],
   "nextActions": [
     "Keep smart-query runtime fixed.",
     "Treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family snapshot for this broader expand seam.",
     "Treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof.",
     "Carry forward accepted replay_order + query_two drift.",
-    "On the next focused pass, either validate whether the deterministic-key / stochastic-expansion cache seam persists on a newer comparable sibling/family refresh or inspect more qmd invalidation/search-routing code locally while after_reset_order and later_query_drift stay off-anchor."
+    "On the next focused pass, either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor."
   ],
   "lastCommandSet": [
-    "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_exposes_reset_query_signature_for_branch_alignment or summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_human_report_surfaces_cache_reset_diff_details'",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260510T1209Z-cache-split.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539",
-    "python3 sqlite llm_cache check over target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539"
+    "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations'",
+    "python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY"
   ],
   "latestArtifacts": [
     "/tmp/sq-family-20260510T1015Z.json",
     "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
     "/tmp/sq-pair-20260510T1209Z-cache-split.json"
   ],
-  "lastCompletedWork": "Updated the compare harness so cache-reset summaries/rendering now carry the non-typed llm_cache tail comparison together with same-hash/new-result typed-plan reuse, then verified the focused shard stays green without changing smart-query runtime behavior.",
-  "lastRunAt": "2026-05-10T13:46:00Z",
-  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the same-hash/new-result plus matching-non-typed-tail pattern persists on a newer comparable sibling/family refresh or inspect qmd's typed-plan hash construction / invalidation path directly while after_reset_order and later_query_drift stay off-anchor.",
-  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the same-hash/new-result default-vs-reset pattern persists on a newer comparable sibling/family refresh or inspect qmd's typed-plan hash construction / invalidation path directly while after_reset_order and later_query_drift stay off-anchor.",
-  "notes": "This slice made no runtime change; it tightened the cache-reset diagnostic output so same-hash/new-result typed-plan reuse now explicitly composes with a matching non-typed llm_cache tail in the active local red-anchor report.",
+  "lastCompletedWork": "Updated the compare harness and its tests so pair/family summaries can optionally inspect local qmd dist source, render cache-key fields plus sampling settings, and attach a deterministic-key / stochastic-expansion note to the existing shared-hash/new-result diagnostics without changing smart-query runtime behavior.",
+  "lastRunAt": "2026-05-10T16:02:00Z",
+  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
+  "notes": "This slice made no runtime change; it taught the compare harness to preserve the local qmd source-path diagnosis inside emitted reports so future pair/family evidence can carry the same cache-key / stochastic-expansion explanation without a separate manual reread.",
   "runtimeOnlyBlockingBuckets": [
     "default_order",
     "replay_order",
@@ -241,7 +237,10 @@
     "query_two",
     "later_query_drift"
   ],
-  "carriedDriftBuckets": [],
+  "carriedDriftBuckets": [
+    "replay_order",
+    "query_two"
+  ],
   "activeFamilyReference": "/tmp/sq-family-20260510T1015Z.json",
   "activeFamilyReport": "/tmp/sq-family-20260510T1015Z.json",
   "authoritativeFamilyReport": "/tmp/sq-family-20260510T1015Z.json",
@@ -253,12 +252,13 @@
   "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778408086768341745-2013539",
   "evidence": "/tmp/sq-family-20260510T1015Z.json",
   "activeParitySeams": {
-    "carried": [],
+    "carried": [
+      "replay_order",
+      "query_two"
+    ],
     "runtime_only": [
       "default_order",
-      "replay_order",
       "after_reset_order",
-      "query_two",
       "later_query_drift"
     ]
   },
@@ -275,15 +275,15 @@
     "later_query_drift"
   ],
   "renderedCurrentCodeSummary": "The authoritative 10:15 family /tmp/sq-family-20260510T1015Z.json and the matching current-code reread /tmp/sq-family-20260510T1015Z-current-code-reread.json still agree on the frozen 511-bundle narrowed target at carried_forward_exactly / ready_to_freeze, while the active newest local anchor now has direct sqlite proof that qmd default rowid 1 and qmd after-reset rowid 7 reuse typed-plan hash 55e6a4cc06cf while changing from lex+vec to lex+vec+hyde.",
-  "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either validate whether the same-hash/new-result plus matching-non-typed-tail pattern persists on a newer comparable sibling/family refresh or inspect qmd's typed-plan hash construction / invalidation path directly while after_reset_order and later_query_drift stay off-anchor.",
+  "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T1015Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T1015Z-current-code-reread.json as the matching frozen-subset honesty proof, carry forward accepted replay_order + query_two drift, and on the next focused pass either rerender the active pair/family with `--qmd-dist-root /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist` or validate whether the same source-backed seam persists on a newer comparable sibling/family refresh while after_reset_order and later_query_drift stay off-anchor.",
   "currentCodeReread": "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
   "currentCodeFamilyReport": "/tmp/sq-family-20260510T1015Z-current-code-reread.json",
   "newestEmittedBundle": "1778408086768341745-2013539",
   "activeLocalRedAnchor": "1778408086768341745-2013539",
   "latestLocalRedAnchor": "1778408086768341745-2013539",
   "lastVerification": {
-    "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations or render_human_report_surfaces_same_hash_new_result_cache_rows'",
-    "result": "Focused compare-harness verification stayed green at 4 passed, 532 deselected in 0.25s; cache-reset reporting now states directly when the non-typed llm_cache tail still exact-matches while the reused typed-plan hash changes result payload across default vs reset.",
-    "when": "2026-05-10 13:46 UTC"
+    "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'inspect_qmd_expand_query_source_parses_cache_key_and_sampling or render_human_report_surfaces_same_hash_new_result_cache_rows or summarize_llm_cache_hash_reuse_surfaces_same_hash_new_result or render_llm_cache_hash_reuse_rows_includes_preserved_input_relations' && python3 - <<'PY' ... inspect_qmd_expand_query_source(pathlib.Path('/home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist')) ... PY",
+    "result": "Py-compile stayed green; the focused qmd-source/report integration shard stayed green at 4 passed, 533 deselected; a direct helper check against /home/marcellus/.bun/install/global/node_modules/@tobilu/qmd/dist returned status=ok, cache-key-fields=[query, model, intent], sampling={temperature: 0.7, topK: 20, topP: 0.8}, and deterministic_key_stochastic_expansion_risk=true.",
+    "when": "2026-05-10 16:02 UTC"
   }
 }
