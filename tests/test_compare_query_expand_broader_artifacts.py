@@ -788,6 +788,61 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
         self.assertEqual(relation["previous_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b"])
         self.assertEqual(relation["current_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b", "/tmp/newer-bundle-c"])
 
+    def test_main_single_bundle_writes_json_and_attaches_qmd_source_inspection(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": ["/tmp/solo-bundle"],
+            "command_capture_compatible_bundle_dirs": ["/tmp/solo-bundle"],
+            "compatible_bundle_count": 1,
+            "provided_bundle_count": 1,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [],
+        }
+        qmd_dist_root = pathlib.Path("/tmp/qmd-dist")
+        qmd_source_inspection = {
+            "status": "ok",
+            "expand_query_cache_key_fields": ["query", "model", "intent"],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            write_json_path = pathlib.Path(tmp_dir) / "report.json"
+            with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+                 mock.patch.object(MODULE, "inspect_qmd_expand_query_source", return_value=qmd_source_inspection) as inspect_qmd, \
+                 mock.patch.object(MODULE, "build_report", return_value={"bundle": "solo-bundle"}), \
+                 mock.patch.object(MODULE, "render_human_report", return_value="ok") as render_human_report:
+                stdout = io.StringIO()
+                with mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "compare_query_expand_broader_artifacts.py",
+                        "/tmp/maintained",
+                        "/tmp/root",
+                        "--qmd-dist-root",
+                        str(qmd_dist_root),
+                        "--write-json",
+                        str(write_json_path),
+                    ],
+                ):
+                    with contextlib.redirect_stdout(stdout):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            inspect_qmd.assert_called_once_with(qmd_dist_root)
+            rendered_report = render_human_report.call_args.args[0]
+            self.assertEqual(rendered_report["qmd_source_inspection"], qmd_source_inspection)
+            self.assertEqual(rendered_report["selection_mode"], "required-layout")
+            self.assertEqual(rendered_report["requested_selection_mode"], "required-layout")
+            self.assertEqual(rendered_report["selected_bundle_count"], 1)
+            self.assertEqual(
+                rendered_report["selected_bundle_dirs"],
+                [str(pathlib.Path("/tmp/solo-bundle").resolve(strict=False))],
+            )
+
+            written_report = json.loads(write_json_path.read_text(encoding="utf-8"))
+            self.assertEqual(written_report["qmd_source_inspection"], qmd_source_inspection)
+            self.assertEqual(written_report["selected_bundle_count"], 1)
+            self.assertEqual(written_report["bundle"], "solo-bundle")
+
     def test_main_errors_when_required_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": [
@@ -2050,7 +2105,7 @@ class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
         self.assertTrue(inspection["deterministic_key_direct_typed_cache_reuse"])
         self.assertEqual(
             MODULE.render_qmd_expand_query_source_inspection(inspection),
-            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; typed-cache=direct-json-reuse; legacy-cache=text->query-migration; cache-write=typed-json; clear-scope=full-llm-cache; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / direct typed-cache reuse / stochastic multi-branch multi-backend cache-risk",
+            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; typed-cache=direct-json-reuse; legacy-cache=text->query-migration; cache-write=typed-json; clear-scope=full-llm-cache; update-clears-llm-cache=yes; maintenance-clear-calls-delete=yes; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / direct typed-cache reuse / stochastic multi-branch multi-backend cache-risk",
         )
 
     def test_summarize_llm_cache_non_typed_row_snapshot_pair_surfaces_shared_numeric_tail(self) -> None:
@@ -4708,6 +4763,8 @@ class RenderHumanReportTests(unittest.TestCase):
                 "expand_query_legacy_text_cache_migrates_to_query": True,
                 "expand_query_cache_write_format": "typed-json",
                 "llm_cache_clear_scope": "full-table",
+                "update_path_clears_llm_cache": True,
+                "maintenance_clear_llm_cache_calls_delete": True,
                 "deterministic_key_direct_typed_cache_reuse": True,
                 "deterministic_key_multi_branch_output_surface": True,
                 "deterministic_key_multi_backend_fanout_risk": True,
@@ -4875,10 +4932,11 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("split typed-plan llm-cache extra columns: same; default=<none> | reset=<none>", rendered)
         self.assertIn("split non-typed llm-cache rows: same; shared=2; default-only=0; reset-only=0; kinds=same (default=numeric-text×2 | reset=numeric-text×2)", rendered)
         self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both; classification=query-drift; signature=#2: vec:definition+importance+retrieval != lex:importance+retrieval]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
-        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; typed-cache=direct-json-reuse; legacy-cache=text->query-migration; cache-write=typed-json; clear-scope=full-llm-cache; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / direct typed-cache reuse / stochastic multi-branch multi-backend cache-risk", rendered)
+        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; routing=original->vector,lex->fts,vec->vector,hyde->vector; typed-cache=direct-json-reuse; legacy-cache=text->query-migration; cache-write=typed-json; clear-scope=full-llm-cache; update-clears-llm-cache=yes; maintenance-clear-calls-delete=yes; branch-surface-unkeyed=yes; backend-fanout-unkeyed=yes; diagnosis=deterministic-key / direct typed-cache reuse / stochastic multi-branch multi-backend cache-risk", rendered)
         self.assertIn("source-cache note: local qmd returns cached typed expandQuery JSON as-is and writes the same typed JSON shape back under the same query/model/intent key, so the shared-hash new-result seam is consistent with direct typed-cache reuse or result materialization rather than smart-query ranking.", rendered)
         self.assertIn("source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking.", rendered)
         self.assertIn("source-reset note: local qmd clearCache/deleteLLMCache both wipe the full llm_cache table, so the default/reset same-hash seam is consistent with regenerated same-key typed plans or result materialization rather than stale retained cache rows.", rendered)
+        self.assertIn("source-invalidation note: local qmd update also calls clearCache and maintenance clearLLMCache routes through deleteLLMCache, so explicit invalidation paths already exist; the surviving same-hash seam therefore still points at same-key branch regeneration or result materialization rather than a missing public cache-clear entry point.", rendered)
         self.assertIn("cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, but the typed-plan signature still diverges at #2: vec:a != vec:b, and the non-typed llm_cache tail still exact-matches, so this now points at qmd typed-plan cache reuse or result materialization instead of smart-query ranking.", rendered)
 
     def test_render_human_report_surfaces_cache_reset_family_note_for_order_only_match(self) -> None:
