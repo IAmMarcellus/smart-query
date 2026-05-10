@@ -11771,6 +11771,10 @@ def summarize_cache_reset_transition(*, label: str, default_order: list[str], re
             default_snapshot,
             reset_post_snapshot,
         ),
+        "non_typed_llm_cache_rows_comparison": summarize_llm_cache_non_typed_row_snapshot_pair(
+            default_snapshot,
+            reset_post_snapshot,
+        ),
         "llm_cache_column_inventory_comparison": summarize_llm_cache_column_inventory_snapshot_pair(
             default_snapshot,
             reset_post_snapshot,
@@ -13710,6 +13714,21 @@ def render_human_report(report: dict[str, Any]) -> str:
             right_label="reset",
         )
     )
+    split_non_typed_llm_cache = split_cache_reset.get("non_typed_llm_cache_rows_comparison") or {}
+    if (
+        split_non_typed_llm_cache.get("shared_count", 0)
+        or split_non_typed_llm_cache.get("left_only_count", 0)
+        or split_non_typed_llm_cache.get("right_only_count", 0)
+    ):
+        lines.append(
+            "  "
+            + render_non_typed_llm_cache_rows_line(
+                split_non_typed_llm_cache,
+                label="split non-typed llm-cache rows",
+                left_label="default",
+                right_label="reset",
+            )
+        )
     split_snapshot_column_inventory = split_cache_reset.get("llm_cache_column_inventory_comparison") or {}
     split_snapshot_row_columns = (split_snapshot_column_inventory.get("llm_cache_row_columns") or {})
     if split_snapshot_row_columns.get("left") or split_snapshot_row_columns.get("right"):
@@ -13775,6 +13794,23 @@ def render_human_report(report: dict[str, Any]) -> str:
         lines.append(
             f"  split same-hash/new-result rows: {render_llm_cache_hash_reuse_rows(split_hash_reuse)}"
         )
+    if split_cache_reset_typed.get("same_hash_different_result_digest"):
+        divergence = split_cache_reset.get("typed_plan_signature_first_divergence", "<none>")
+        if split_non_typed_llm_cache.get("relation") == "same" and (
+            split_non_typed_llm_cache.get("shared_count", 0)
+            or split_non_typed_llm_cache.get("left_only_count", 0)
+            or split_non_typed_llm_cache.get("right_only_count", 0)
+        ):
+            lines.append(
+                "  cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, "
+                f"but the typed-plan signature still diverges at {divergence}, and the non-typed llm_cache tail still exact-matches, "
+                "so this now points at qmd typed-plan cache reuse or result materialization instead of smart-query ranking."
+            )
+        else:
+            lines.append(
+                "  cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, "
+                f"but the typed-plan signature still diverges at {divergence}, so this now points at qmd typed-plan cache reuse or result materialization before downstream score rows can be trusted as the lead."
+            )
     split_manifest_content_diff_paths = split_cache_reset.get("canonical_manifest_content_diff_paths") or []
     if split_manifest_content_diff_paths:
         lines.append(

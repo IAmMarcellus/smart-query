@@ -4614,6 +4614,17 @@ class RenderHumanReportTests(unittest.TestCase):
                         "removed_after_reset": 7,
                         "new_after_reset_post_snapshot": 13,
                     },
+                    "non_typed_llm_cache_rows_comparison": {
+                        "relation": "same",
+                        "shared_count": 2,
+                        "left_only_count": 0,
+                        "right_only_count": 0,
+                        "kind_counts_relation": "same",
+                        "kind_counts": {
+                            "left": {"numeric-text": 2},
+                            "right": {"numeric-text": 2},
+                        },
+                    },
                     "llm_cache_hash_reuse": {
                         "shared_hash_count": 7,
                         "same_hash_different_result_count": 1,
@@ -4687,7 +4698,9 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("split llm-cache extra columns inventory: different; default=<none> | reset=['request_json']", rendered)
         self.assertIn("split typed-plan llm-cache row columns: different; default=['created_at', 'hash', 'result'] | reset=['created_at', 'hash', 'result', 'rowid']", rendered)
         self.assertIn("split typed-plan llm-cache extra columns: same; default=<none> | reset=<none>", rendered)
+        self.assertIn("split non-typed llm-cache rows: same; shared=2; default-only=0; reset-only=0; kinds=same (default=numeric-text×2 | reset=numeric-text×2)", rendered)
         self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
+        self.assertIn("cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, but the typed-plan signature still diverges at #2: vec:a != vec:b, and the non-typed llm_cache tail still exact-matches, so this now points at qmd typed-plan cache reuse or result materialization instead of smart-query ranking.", rendered)
 
     def test_render_human_report_surfaces_cache_reset_family_note_for_order_only_match(self) -> None:
         report = {
@@ -8721,6 +8734,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(summary["typed_plan_comparison"]["rowid_relation"], "different")
         self.assertEqual(summary["typed_plan_comparison"]["preserved_input_digest_relation"], "same")
         self.assertEqual(summary["typed_plan_comparison"]["hyde_query_relation"], "different")
+        self.assertEqual(summary["non_typed_llm_cache_rows_comparison"]["relation"], "same")
+        self.assertEqual(summary["non_typed_llm_cache_rows_comparison"]["shared_count"], 0)
         self.assertEqual(
             summary["typed_plan_comparison"]["query_plan_first_divergence"],
             "length: left=2 right=3",
