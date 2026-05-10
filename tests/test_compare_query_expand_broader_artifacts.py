@@ -802,6 +802,11 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             "status": "ok",
             "expand_query_cache_key_fields": ["query", "model", "intent"],
         }
+        expected_qmd_source_inspection = {
+            "status": "ok",
+            "expand_query_cache_key_fields": ["query", "model", "intent"],
+            "dist_root_source": "argument",
+        }
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             write_json_path = pathlib.Path(tmp_dir) / "report.json"
@@ -829,7 +834,7 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             inspect_qmd.assert_called_once_with(qmd_dist_root)
             rendered_report = render_human_report.call_args.args[0]
-            self.assertEqual(rendered_report["qmd_source_inspection"], qmd_source_inspection)
+            self.assertEqual(rendered_report["qmd_source_inspection"], expected_qmd_source_inspection)
             self.assertEqual(rendered_report["selection_mode"], "required-layout")
             self.assertEqual(rendered_report["requested_selection_mode"], "required-layout")
             self.assertEqual(rendered_report["selected_bundle_count"], 1)
@@ -837,11 +842,63 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                 rendered_report["selected_bundle_dirs"],
                 [str(pathlib.Path("/tmp/solo-bundle").resolve(strict=False))],
             )
+            self.assertEqual(rendered_report["qmd_dist_root"], str(qmd_dist_root.resolve(strict=False)))
+            self.assertEqual(rendered_report["qmd_dist_root_source"], "argument")
 
             written_report = json.loads(write_json_path.read_text(encoding="utf-8"))
-            self.assertEqual(written_report["qmd_source_inspection"], qmd_source_inspection)
+            self.assertEqual(written_report["qmd_source_inspection"], expected_qmd_source_inspection)
             self.assertEqual(written_report["selected_bundle_count"], 1)
             self.assertEqual(written_report["bundle"], "solo-bundle")
+            self.assertEqual(written_report["qmd_dist_root"], str(qmd_dist_root.resolve(strict=False)))
+            self.assertEqual(written_report["qmd_dist_root_source"], "argument")
+
+    def test_main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": ["/tmp/solo-bundle"],
+            "command_capture_compatible_bundle_dirs": ["/tmp/solo-bundle"],
+            "compatible_bundle_count": 1,
+            "provided_bundle_count": 1,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [],
+        }
+        auto_qmd_dist_root = pathlib.Path("/tmp/auto-qmd-dist")
+        qmd_source_inspection = {
+            "status": "ok",
+            "expand_query_cache_key_fields": ["query", "model", "intent"],
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "resolve_qmd_dist_root", return_value=(auto_qmd_dist_root, "default-bun-global-install")) as resolve_qmd_dist_root, \
+             mock.patch.object(MODULE, "inspect_qmd_expand_query_source", return_value=qmd_source_inspection) as inspect_qmd, \
+             mock.patch.object(MODULE, "build_report", return_value={"bundle": "solo-bundle"}), \
+             mock.patch.object(MODULE, "render_human_report", return_value="ok") as render_human_report:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/tmp/root",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        resolve_qmd_dist_root.assert_called_once_with(None)
+        inspect_qmd.assert_called_once_with(auto_qmd_dist_root)
+        rendered_report = render_human_report.call_args.args[0]
+        self.assertEqual(rendered_report["qmd_dist_root"], str(auto_qmd_dist_root.resolve(strict=False)))
+        self.assertEqual(rendered_report["qmd_dist_root_source"], "default-bun-global-install")
+        self.assertEqual(
+            rendered_report["qmd_source_inspection"],
+            {
+                "status": "ok",
+                "expand_query_cache_key_fields": ["query", "model", "intent"],
+                "dist_root_source": "default-bun-global-install",
+            },
+        )
 
     def test_main_errors_when_required_command_capture_subset_is_unavailable(self) -> None:
         compatibility = {
@@ -1992,6 +2049,27 @@ class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
             workspace_root=None,
             qmd_home=None,
         )
+
+    def test_resolve_qmd_dist_root_prefers_explicit_argument(self) -> None:
+        resolved, source = MODULE.resolve_qmd_dist_root(pathlib.Path("~/custom-qmd-dist"))
+
+        self.assertEqual(resolved, pathlib.Path("~/custom-qmd-dist").expanduser())
+        self.assertEqual(source, "argument")
+
+    def test_resolve_qmd_dist_root_uses_default_bun_install_when_store_and_llm_js_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            fake_home = pathlib.Path(tmp_dir)
+            dist_root = fake_home / ".bun" / "install" / "global" / "node_modules" / "@tobilu" / "qmd" / "dist"
+            dist_root.mkdir(parents=True)
+            (dist_root / "store.js").write_text("export {}\n", encoding="utf-8")
+            (dist_root / "llm.js").write_text("export {}\n", encoding="utf-8")
+
+            with mock.patch.object(MODULE.pathlib.Path, "home", return_value=fake_home), \
+                 mock.patch.dict(MODULE.os.environ, {}, clear=True):
+                resolved, source = MODULE.resolve_qmd_dist_root(None)
+
+        self.assertEqual(resolved, dist_root.resolve(strict=False))
+        self.assertEqual(source, "default-bun-global-install")
 
     def test_inspect_qmd_expand_query_source_parses_cache_key_and_sampling(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

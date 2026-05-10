@@ -50,6 +50,57 @@ def parse_js_numeric_literal(value: str) -> int | float | str:
     return numeric
 
 
+def resolve_qmd_dist_root(explicit_dist_root: pathlib.Path | None) -> tuple[pathlib.Path | None, str | None]:
+    if explicit_dist_root is not None:
+        return explicit_dist_root.expanduser(), "argument"
+
+    candidates: list[tuple[str, pathlib.Path]] = []
+    qmd_dist_root_env = os.environ.get("QMD_DIST_ROOT")
+    if qmd_dist_root_env:
+        candidates.append(("env:QMD_DIST_ROOT", pathlib.Path(qmd_dist_root_env).expanduser()))
+
+    bun_install_env = os.environ.get("BUN_INSTALL")
+    if bun_install_env:
+        candidates.append(
+            (
+                "env:BUN_INSTALL",
+                pathlib.Path(bun_install_env).expanduser()
+                / "install"
+                / "global"
+                / "node_modules"
+                / "@tobilu"
+                / "qmd"
+                / "dist",
+            )
+        )
+
+    candidates.append(
+        (
+            "default-bun-global-install",
+            pathlib.Path.home()
+            / ".bun"
+            / "install"
+            / "global"
+            / "node_modules"
+            / "@tobilu"
+            / "qmd"
+            / "dist",
+        )
+    )
+
+    seen_candidates: set[str] = set()
+    for source, candidate in candidates:
+        resolved_candidate = candidate.expanduser().resolve(strict=False)
+        resolved_key = str(resolved_candidate)
+        if resolved_key in seen_candidates:
+            continue
+        seen_candidates.add(resolved_key)
+        if (resolved_candidate / "store.js").exists() and (resolved_candidate / "llm.js").exists():
+            return resolved_candidate, source
+
+    return None, None
+
+
 def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str, Any]:
     if dist_root is None:
         return {}
@@ -33052,7 +33103,8 @@ def main() -> int:
         type=pathlib.Path,
         help=(
             "optional local qmd dist directory to inspect store.js / llm.js cache-key and sampling behavior "
-            "alongside artifact evidence"
+            "alongside artifact evidence; when omitted, the helper will try QMD_DIST_ROOT, BUN_INSTALL, "
+            "and ~/.bun/install/global/node_modules/@tobilu/qmd/dist"
         ),
     )
     parser.add_argument(
@@ -33149,7 +33201,10 @@ def main() -> int:
     input_split_bundle_compatibility["selected_bundle_dirs"] = [
         str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
     ]
-    qmd_source_inspection = inspect_qmd_expand_query_source(args.qmd_dist_root)
+    resolved_qmd_dist_root, qmd_dist_root_source = resolve_qmd_dist_root(args.qmd_dist_root)
+    qmd_source_inspection = inspect_qmd_expand_query_source(resolved_qmd_dist_root)
+    if qmd_source_inspection and qmd_dist_root_source is not None:
+        qmd_source_inspection["dist_root_source"] = qmd_dist_root_source
 
     selection_metadata = {
         "requested_selection_mode": requested_selection_mode,
@@ -33161,6 +33216,10 @@ def main() -> int:
     }
     if selection_fallback_reason is not None:
         selection_metadata["selection_fallback_reason"] = selection_fallback_reason
+    if resolved_qmd_dist_root is not None:
+        selection_metadata["qmd_dist_root"] = str(resolved_qmd_dist_root.resolve(strict=False))
+    if qmd_dist_root_source is not None:
+        selection_metadata["qmd_dist_root_source"] = qmd_dist_root_source
 
     if len(selected_split_bundle_dirs) == 1:
         if args.prior_family_report_json is not None:
