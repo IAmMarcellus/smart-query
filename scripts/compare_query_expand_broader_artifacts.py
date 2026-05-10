@@ -132,6 +132,29 @@ def typed_plan_row_from_prelude(prelude: list[str]) -> dict[str, Any] | None:
     }
 
 
+def merge_typed_plan_capture_row(
+    llm_cache_row: dict[str, Any] | None,
+    capture_row: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    if not isinstance(capture_row, dict):
+        return llm_cache_row
+    if not isinstance(llm_cache_row, dict):
+        return capture_row
+
+    merged = dict(llm_cache_row)
+    for key in ("query_plan", "query_signature"):
+        value = capture_row.get(key)
+        if isinstance(value, list) and value:
+            merged[key] = value
+
+    if "result_digest" not in merged:
+        result_digest = capture_row.get("result_digest")
+        if isinstance(result_digest, str) and result_digest:
+            merged["result_digest"] = result_digest
+
+    return merged
+
+
 def revealed_typed_query_steps_from_prelude(prelude: list[str]) -> list[str]:
     steps: list[str] = []
     seen: set[str] = set()
@@ -11714,7 +11737,11 @@ def summarize_llm_cache_hash_reuse(default_snapshot: Snapshot | None, reset_post
 def summarize_cache_reset_transition(*, label: str, default_order: list[str], reset_order: list[str], default_snapshot: Snapshot | None, reset_pre_snapshot: Snapshot | None, reset_post_snapshot: Snapshot | None, default_revealed_typed_query: list[str] | None = None, reset_revealed_typed_query: list[str] | None = None, reset_typed_row_override: dict[str, Any] | None = None, post_reset_snapshot_includes_qmd_replay_rows: bool = False) -> dict[str, Any]:
     default_typed_rows = default_snapshot.typed_plan_rows() if default_snapshot else []
     reset_typed_rows = reset_post_snapshot.typed_plan_rows() if reset_post_snapshot else []
-    effective_reset_typed_rows = [reset_typed_row_override] if reset_typed_row_override else reset_typed_rows
+    effective_reset_typed_rows = (
+        [merge_typed_plan_capture_row(reset_typed_rows[0] if reset_typed_rows else None, reset_typed_row_override)]
+        if reset_typed_row_override
+        else reset_typed_rows
+    )
     default_result_digests = llm_cache_result_digests(default_snapshot)
     reset_pre_result_digests = llm_cache_result_digests(reset_pre_snapshot)
     reset_post_result_digests = llm_cache_result_digests(reset_post_snapshot)

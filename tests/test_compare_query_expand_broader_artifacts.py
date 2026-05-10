@@ -8613,6 +8613,119 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "vec:definition+importance+retrieval",
         )
 
+    def test_summarize_cache_reset_transition_merges_command_capture_plan_with_llm_cache_metadata(self) -> None:
+        def snapshot(rows: list[dict]) -> object:
+            return MODULE.Snapshot(
+                source="split",
+                label="split",
+                phase="after-default-query",
+                summary_path=pathlib.Path("summary.json"),
+                summary={},
+                raw_config_text=None,
+                parsed_config=None,
+                normalized_parsed_config=None,
+                store_config_rows=[],
+                store_collections_rows=[],
+                llm_cache_rows=rows,
+                table_rows={},
+                vector_index_semantics=None,
+                collection_name=None,
+                workspace_root=None,
+                qmd_home=None,
+            )
+
+        default_snapshot = snapshot(
+            [
+                {
+                    "rowid": 4,
+                    "hash": "typed-plan-hash",
+                    "preserved_input_columns": ["prompt", "request"],
+                    "preserved_input_digest": "input-digest-shared",
+                    "result": "[]",
+                    "result_digest": "digest-default",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_plan": [
+                            "lex: definition of retrieval",
+                            "vec: definition of retrieval and its importance",
+                        ],
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                    },
+                }
+            ]
+        )
+        reset_snapshot = snapshot(
+            [
+                {
+                    "rowid": 1,
+                    "hash": "typed-plan-hash",
+                    "preserved_input_columns": ["prompt", "request"],
+                    "preserved_input_digest": "input-digest-shared",
+                    "result": "[]",
+                    "result_digest": "digest-reset",
+                    "result_summary": {
+                        "kind": "typed-query-plan",
+                        "query_plan": [
+                            "lex: definition of retrieval",
+                            "vec: definition of retrieval and its importance",
+                        ],
+                        "query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                    },
+                }
+            ]
+        )
+
+        summary = MODULE.summarize_cache_reset_transition(
+            label="split",
+            default_order=["epsilon.md", "beta.md", "zeta.md"],
+            reset_order=["epsilon.md", "beta.md", "zeta.md"],
+            default_snapshot=default_snapshot,
+            reset_pre_snapshot=None,
+            reset_post_snapshot=reset_snapshot,
+            reset_typed_row_override={
+                "query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                    "hyde:definition+importance+retrieval",
+                ],
+                "query_plan": [
+                    "lex: definition of retrieval",
+                    "vec: definition of retrieval and its importance",
+                    "hyde: The topic of expand: retrieval covers definition of retrieval and its importance.",
+                ],
+                "result_digest": "capture-only-digest",
+            },
+        )
+
+        self.assertEqual(summary["typed_plan_source"], "command-capture")
+        self.assertEqual(summary["typed_plan_rows"][0]["hash"], "typed-plan-hash")
+        self.assertEqual(summary["typed_plan_rows"][0]["rowid"], 1)
+        self.assertEqual(summary["typed_plan_rows"][0]["result_digest"], "digest-reset")
+        self.assertEqual(summary["typed_plan_rows"][0]["preserved_input_digest"], "input-digest-shared")
+        self.assertEqual(
+            summary["typed_plan_rows"][0]["query_plan"],
+            [
+                "lex: definition of retrieval",
+                "vec: definition of retrieval and its importance",
+                "hyde: The topic of expand: retrieval covers definition of retrieval and its importance.",
+            ],
+        )
+        self.assertTrue(summary["typed_plan_comparison"]["same_hash_different_result_digest"])
+        self.assertEqual(summary["typed_plan_comparison"]["hash_relation"], "same")
+        self.assertEqual(summary["typed_plan_comparison"]["rowid_relation"], "different")
+        self.assertEqual(summary["typed_plan_comparison"]["preserved_input_digest_relation"], "same")
+        self.assertEqual(summary["typed_plan_comparison"]["hyde_query_relation"], "different")
+        self.assertEqual(
+            summary["typed_plan_comparison"]["query_plan_first_divergence"],
+            "length: left=2 right=3",
+        )
+
     def test_summarize_split_bundle_query_two_later_query_reset_query_two_fanout_tracks_reset_query_two_drift_after_tail_alignment(self) -> None:
         reports = [
             self._report(
