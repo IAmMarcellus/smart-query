@@ -21121,6 +21121,37 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertNotIn("- comparison kind: frozen_subset_reread", rendered)
 
+    def test_render_split_bundle_branch_selector_summary_drops_count_only_subset_evidence_for_noncomparable_prior_family_reference(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "prefer-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "prefer-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "current_selected_bundle_count": 484,
+                    "previous_selected_bundle_count": 483,
+                    "added_selected_bundle_count": 1,
+                    "removed_selected_bundle_count": 0,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- selection relation: selection_mode_mismatch (continuity comparable=no)",
+            rendered,
+        )
+        self.assertNotIn("- selected bundle counts:", rendered)
+        self.assertNotIn("- selected bundle delta:", rendered)
+        self.assertNotIn("- prior frozen subset reuse:", rendered)
+        self.assertNotIn("stale selection summary", rendered)
+
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_prior_family_report_selection_relation(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -30805,6 +30836,43 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             summary["prior_family_report_reference"]["status"],
             "noncomparable_prior_family_reference",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_drop_count_only_subset_evidence_for_noncomparable_prior_family_reference(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "prefer-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "prefer-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "current_selected_bundle_count": 484,
+                    "previous_selected_bundle_count": 483,
+                    "added_selected_bundle_count": 1,
+                    "removed_selected_bundle_count": 0,
+                    "reuse_prior_selected_bundle_dirs": True,
+                    "reused_selected_bundle_count": 484,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        relation = summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["status"], "selection_mode_mismatch")
+        self.assertFalse(relation["allow_continuity_comparison"])
+        self.assertNotIn("current_selected_bundle_count", relation)
+        self.assertNotIn("previous_selected_bundle_count", relation)
+        self.assertNotIn("added_selected_bundle_count", relation)
+        self.assertNotIn("removed_selected_bundle_count", relation)
+        self.assertNotIn("reuse_prior_selected_bundle_dirs", relation)
+        self.assertNotIn("reused_selected_bundle_count", relation)
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_count_only_selection_delta_when_dir_lists_drive_exact_reuse(self) -> None:

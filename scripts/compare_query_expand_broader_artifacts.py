@@ -9748,6 +9748,22 @@ def resolve_prior_family_report_selection_relation_render_fields(
 
     merged = {**relation, **resolved}
 
+    if not merged.get("allow_continuity_comparison"):
+        for key in (
+            "current_selected_bundle_count",
+            "previous_selected_bundle_count",
+            "current_selected_bundle_dirs",
+            "previous_selected_bundle_dirs",
+            "added_selected_bundle_dirs",
+            "removed_selected_bundle_dirs",
+            "added_selected_bundle_count",
+            "removed_selected_bundle_count",
+            "reuse_prior_selected_bundle_dirs",
+            "reused_selected_bundle_count",
+        ):
+            merged.pop(key, None)
+        return merged
+
     def count_non_empty_bundle_dirs(value: Any) -> int | None:
         if not isinstance(value, list):
             return None
