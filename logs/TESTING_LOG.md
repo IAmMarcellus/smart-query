@@ -2,6 +2,16 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-05-10 10:29 UTC):
+  - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/doc-state pass, made no smart-query runtime change, and used the already-promoted 10:15 artifacts to sharpen the remaining latest-local `default_order` diagnosis instead of forcing another live-family refresh.
+  - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` and then ran one focused artifact-state check over bundle `1778408086768341745-2013539` that compared smart-query default, qmd default, qmd after-reset, and the qmd llm-cache typed-plan rows from `qmd-state-after-default-query` vs `qmd-state-after-llm-cache-reset-query`.
+  - Results:
+    - Exact Rust replay guard stayed green at `1 passed`.
+    - Bundle `1778408086768341745-2013539` still splits locally the same way: smart-query default starts `epsilon.md, beta.md`, qmd default starts `beta.md, epsilon.md`, and qmd after-reset starts `epsilon.md, beta.md`.
+    - qmd default reused a cached typed plan with only `lex: definition of retrieval` plus `vec: definition of retrieval and its importance`, while qmd after-reset recomputed a typed plan for the same query hash that adds `hyde: The topic of expand: retrieval covers definition of retrieval and its importance. Proper implementation follows established patterns and best practices.`.
+    - `/tmp/sq-family-20260510T1015Z.json` remains the authoritative live family, and `/tmp/sq-family-20260510T1015Z-current-code-reread.json` remains the matching frozen-subset honesty proof.
+  - Conclusion: keep smart-query runtime fixed; latest-local `default_order` is still open, but the open mechanism is now specifically a qmd cached-typed-plan vs reset/current-runtime branch split, not just a generic order diff.
+
 - Testing/review follow-up (2026-05-10 08:07 UTC):
   - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, reused the required light-context/doc-state pass, made no smart-query runtime change, and completed one more comparable sibling/family refresh plus matching frozen-subset reread from the already-running live qmd rerun.
   - Re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate'`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, confirmed the already-started live rerun emitted bundle `1778400499619552138-1813764`, then refreshed `/tmp/sq-pair-20260510T0807Z.json`, `/tmp/sq-family-20260510T0807Z.json`, and `/tmp/sq-family-20260510T0807Z-current-code-reread.json`.
