@@ -21097,6 +21097,30 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_does_not_call_noncomparable_prior_source_a_frozen_subset_reread(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "selected_bundle_source": "prior-family-report",
+                "selected_bundle_source_reason": "reuse prior frozen selected bundle subset for selection-mode-comparable continuity",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_mismatch",
+                    "allow_continuity_comparison": False,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- comparison kind: noncomparable_prior_family_reference",
+            rendered,
+        )
+        self.assertNotIn("- comparison kind: frozen_subset_reread", rendered)
+
     def test_render_split_bundle_branch_selector_summary_recomputes_stale_prior_family_report_selection_relation(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -30756,6 +30780,31 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             relation["summary"],
             "the prior family report used a different selected bundle-subset mode (prefer-command-capture-compatible -> require-command-capture-compatible), so continuity stays blocked across these non-comparable family reports",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_does_not_call_noncomparable_prior_source_a_frozen_subset_reread(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "selected_bundle_source": "prior-family-report",
+                "selected_bundle_source_reason": "reuse prior frozen selected bundle subset for selection-mode-comparable continuity",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "prefer-command-capture-compatible",
+                    "previous_selection_mode": "prefer-command-capture-compatible",
+                    "current_requested_selection_mode": "prefer-command-capture-compatible",
+                    "previous_requested_selection_mode": "prefer-command-capture-compatible",
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertEqual(
+            summary["prior_family_report_reference"]["status"],
+            "noncomparable_prior_family_reference",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_stale_count_only_selection_delta_when_dir_lists_drive_exact_reuse(self) -> None:

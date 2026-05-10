@@ -2,8 +2,8 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-family-branch-fanout-open",
-  "currentFocus": "Broader standalone expand parity remains open after the 02:35 UTC comparable sibling/family refresh: prior-family report summaries now explicitly distinguish live comparable-family refreshes from frozen-subset rereads, so smart-query runtime stays fixed while the live after_reset_order contract decision and branch-fanout blockers remain open.",
-  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
+  "currentFocus": "Broader standalone expand parity remains open after the 02:35 UTC comparable sibling/family refresh: compare-harness now refuses to mislabel non-comparable prior-family-report sources as frozen-subset rereads, so smart-query runtime stays fixed while the live after_reset_order contract decision and branch-fanout blockers remain open.",
+  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, and use the next comparable sibling/family refresh to judge the live after_reset_order seam and later_query_drift blocker.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -19,15 +19,15 @@
       "replay_order",
       "query_two"
     ],
-    "lastUpdate": "2026-05-10 04:26 UTC",
-    "lastCompletedWork": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds in scripts/compare_query_expand_broader_artifacts.py, added regression coverage, and kept the 02:35 authoritative live family unchanged while making frozen-subset rereads read honestly.",
-    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'prior_family_report_selection_match or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_selection_match_with_bundle_delta or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or selection_mode_match or compatibility_target_contract_continuity or compatibility_target_freeze_gate'",
-    "lastOutcome": "prior_family_report_reference_honesty_fix",
+    "lastUpdate": "2026-05-10 05:15 UTC",
+    "lastCompletedWork": "Tightened compare_query_expand_broader_artifacts prior-family-reference precedence so stale selected_bundle_source=prior-family-report markers cannot override a recomputed non-comparable selection relation; added focused coverage proving those reports stay on noncomparable_prior_family_reference instead of frozen_subset_reread.",
+    "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'noncomparable_prior_source_a_frozen_subset_reread or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_prior_family_report_selection_relation or selection_mode_match'",
+    "lastOutcome": "compare_harness_prior_family_reference_precedence_repaired",
     "activeFamilyReference": "/tmp/sq-family-20260510T0235Z.json",
-    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
+    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, and use the next comparable sibling/family refresh to judge the live after_reset_order seam and later_query_drift blocker.",
     "latestFamilyReference": "/tmp/sq-family-20260510T0235Z.json",
-    "verificationSummary": "Focused compare-harness coverage passed at 46 passed / 484 deselected, and the render/report path now labels live comparable-family refreshes vs frozen-subset rereads explicitly while leaving the 02:35 authoritative family call unchanged.",
-    "lastUpdateNote": "Made prior-family report references explicit so live comparable-family refreshes and frozen-subset current-tree rereads no longer look like conflicting parity evidence.",
+    "verificationSummary": "Focused compare-harness coverage passed at 5 passed / 527 deselected, and the prior-family reference resolver now lets recomputed non-comparable selection relations override stale prior-family bundle-source markers while leaving the 02:35 authoritative family call unchanged.",
+    "lastUpdateNote": "Kept the live 02:35 family authoritative, kept runtime fixed, and repaired one more prior-family-report honesty edge so non-comparable saved/current-tree summaries no longer self-label as frozen_subset_reread.",
     "currentCodeReread": "/tmp/sq-family-20260510T0235Z-current-code-reread.json",
     "renderedCurrentCodeSummary": "The authoritative 02:35 family /tmp/sq-family-20260510T0235Z.json still carries accepted default_order + replay_order + query_two drift and leaves after_reset_order in explicit review, while current-code rereads now say explicitly when they are frozen-subset rereads against that family.",
     "activeParitySeams": {
@@ -40,8 +40,8 @@
         "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the 02:35 UTC comparable sibling/family refresh: prior-family report summaries now explicitly distinguish live comparable-family refreshes from frozen-subset rereads, so smart-query runtime stays fixed while the live after_reset_order contract decision and branch-fanout blockers remain open.",
-    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
+    "currentFocus": "Broader standalone expand parity remains open after the 02:35 UTC comparable sibling/family refresh: compare-harness now refuses to mislabel non-comparable prior-family-report sources as frozen-subset rereads, so smart-query runtime stays fixed while the live after_reset_order contract decision and branch-fanout blockers remain open.",
+    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, and use the next comparable sibling/family refresh to judge the live after_reset_order seam and later_query_drift blocker.",
     "activePairReport": "/tmp/sq-pair-20260510T0235Z.json",
     "authoritativeFamilyReport": "/tmp/sq-family-20260510T0235Z.json",
     "authoritativePairReport": "/tmp/sq-pair-20260510T0235Z.json",
@@ -49,11 +49,11 @@
     "activeBundle": "1778380086278406939-1275682",
     "currentCodeFamilyReport": "/tmp/sq-family-20260510T0235Z-current-code-reread.json",
     "notes": "This slice only repaired compare-harness prior-family-reference honesty: the authoritative 02:35 live family call is unchanged, but current code now labels frozen-subset rereads explicitly while smart-query runtime stays fixed.",
-    "summary": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds so /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now read plainly as frozen-subset honesty proofs against /tmp/sq-family-20260510T0235Z.json while the authoritative live-family parity call remains unchanged.",
-    "lastRunSummary": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds so /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now read plainly as frozen-subset honesty proofs against /tmp/sq-family-20260510T0235Z.json while the authoritative live-family parity call remains unchanged.",
+    "summary": "2026-05-10 05:15 UTC: repaired prior-family-report reference precedence so non-comparable saved/current-tree summaries stay on noncomparable_prior_family_reference instead of frozen_subset_reread while /tmp/sq-family-20260510T0235Z.json remains the authoritative live-family parity call.",
+    "lastRunSummary": "2026-05-10 05:15 UTC: repaired prior-family-report reference precedence so non-comparable saved/current-tree summaries stay on noncomparable_prior_family_reference instead of frozen_subset_reread while /tmp/sq-family-20260510T0235Z.json remains the authoritative live-family parity call.",
     "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
     "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
-    "latestEvidence": "2026-05-10 04:26 UTC compare-harness follow-through: /tmp/sq-family-20260510T0235Z.json remains the authoritative live family while /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now label themselves explicitly as frozen-subset rereads.",
+    "latestEvidence": "2026-05-10 05:15 UTC compare-harness follow-through: /tmp/sq-family-20260510T0235Z.json remains the authoritative live family while non-comparable saved/current-tree summaries no longer label themselves as frozen_subset_reread.",
     "latestLocalRelation": "carried_drift_only",
     "latestLocalRuntimeOnly": [
       "after_reset_order"
@@ -66,8 +66,8 @@
     "familyOnlyRuntimeOnly": [
       "later_query_drift"
     ],
-    "lastUpdated": "2026-05-10 04:26 UTC",
-    "lastRunAt": "2026-05-10T04:26:00Z",
+    "lastUpdated": "2026-05-10 05:15 UTC",
+    "lastRunAt": "2026-05-10T05:15:00Z",
     "latestArtifacts": [
       "/tmp/sq-family-20260510T0235Z.json",
       "/tmp/sq-family-20260510T0235Z-current-code-reread.json",
@@ -95,17 +95,22 @@
       "Wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question."
     ],
     "newestEmittedBundle": "1778380086278406939-1275682",
-    "activeLocalRedAnchor": "1778380086278406939-1275682"
+    "activeLocalRedAnchor": "1778380086278406939-1275682",
+    "lastVerification": {
+      "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'noncomparable_prior_source_a_frozen_subset_reread or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_prior_family_report_selection_relation or selection_mode_match'",
+      "result": "5 passed, 527 deselected in 0.27s",
+      "when": "2026-05-10 05:15 UTC"
+    }
   },
   "laneState": {
     "builder": {
       "status": "active",
-      "lastRunAt": "2026-05-10T04:26:00Z",
-      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
-      "lastUpdate": "2026-05-10 04:26 UTC",
-      "lastCompletedWork": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds in scripts/compare_query_expand_broader_artifacts.py, added regression coverage, and kept the 02:35 authoritative live family unchanged while making frozen-subset rereads read honestly.",
-      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'prior_family_report_selection_match or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_selection_match_with_bundle_delta or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or selection_mode_match or compatibility_target_contract_continuity or compatibility_target_freeze_gate'",
-      "lastOutcome": "prior_family_report_reference_honesty_fix",
+      "lastRunAt": "2026-05-10T05:15:00Z",
+      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, and use the next comparable sibling/family refresh to judge the live after_reset_order seam and later_query_drift blocker.",
+      "lastUpdate": "2026-05-10 05:15 UTC",
+      "lastCompletedWork": "Tightened compare_query_expand_broader_artifacts prior-family-reference precedence so stale selected_bundle_source=prior-family-report markers cannot override a recomputed non-comparable selection relation; added focused coverage proving those reports stay on noncomparable_prior_family_reference instead of frozen_subset_reread.",
+      "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'noncomparable_prior_source_a_frozen_subset_reread or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_prior_family_report_selection_relation or selection_mode_match'",
+      "lastOutcome": "compare_harness_prior_family_reference_precedence_repaired",
       "activeFamilyReference": "/tmp/sq-family-20260510T0235Z.json",
       "activeLocalAnchor": "1778380086278406939-1275682",
       "activeParitySeams": {
@@ -118,16 +123,16 @@
           "later_query_drift"
         ]
       },
-      "latestEvidence": "2026-05-10 04:26 UTC compare-harness follow-through: /tmp/sq-family-20260510T0235Z.json remains the authoritative live family while /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now label themselves explicitly as frozen-subset rereads.",
+      "latestEvidence": "2026-05-10 05:15 UTC compare-harness follow-through: /tmp/sq-family-20260510T0235Z.json remains the authoritative live family while non-comparable saved/current-tree summaries no longer label themselves as frozen_subset_reread.",
       "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
       "latestFamilyReference": "/tmp/sq-family-20260510T0235Z.json",
-      "verificationSummary": "Focused compare-harness coverage passed at 46 passed / 484 deselected, and the render/report path now labels live comparable-family refreshes vs frozen-subset rereads explicitly while leaving the 02:35 authoritative family call unchanged.",
+      "verificationSummary": "Focused compare-harness coverage passed at 5 passed / 527 deselected, and the prior-family reference resolver now lets recomputed non-comparable selection relations override stale prior-family bundle-source markers while leaving the 02:35 authoritative family call unchanged.",
       "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778380086278406939-1275682",
-      "currentFocus": "Broader standalone expand parity remains open after the 02:35 UTC comparable sibling/family refresh: prior-family report summaries now explicitly distinguish live comparable-family refreshes from frozen-subset rereads, so smart-query runtime stays fixed while the live after_reset_order contract decision and branch-fanout blockers remain open.",
-      "lastUpdateNote": "Made prior-family report references explicit so live comparable-family refreshes and frozen-subset current-tree rereads no longer look like conflicting parity evidence.",
-      "summary": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds so /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now read plainly as frozen-subset honesty proofs against /tmp/sq-family-20260510T0235Z.json while the authoritative live-family parity call remains unchanged.",
-      "lastRunSummary": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds so /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now read plainly as frozen-subset honesty proofs against /tmp/sq-family-20260510T0235Z.json while the authoritative live-family parity call remains unchanged.",
-      "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
+      "currentFocus": "Broader standalone expand parity remains open after the 02:35 UTC comparable sibling/family refresh: compare-harness now refuses to mislabel non-comparable prior-family-report sources as frozen-subset rereads, so smart-query runtime stays fixed while the live after_reset_order contract decision and branch-fanout blockers remain open.",
+      "lastUpdateNote": "Kept the live 02:35 family authoritative, kept runtime fixed, and repaired one more prior-family-report honesty edge so non-comparable saved/current-tree summaries no longer self-label as frozen_subset_reread.",
+      "summary": "2026-05-10 05:15 UTC: repaired prior-family-report reference precedence so non-comparable saved/current-tree summaries stay on noncomparable_prior_family_reference instead of frozen_subset_reread while /tmp/sq-family-20260510T0235Z.json remains the authoritative live-family parity call.",
+      "lastRunSummary": "2026-05-10 05:15 UTC: repaired prior-family-report reference precedence so non-comparable saved/current-tree summaries stay on noncomparable_prior_family_reference instead of frozen_subset_reread while /tmp/sq-family-20260510T0235Z.json remains the authoritative live-family parity call.",
+      "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, and use the next comparable sibling/family refresh to judge the live after_reset_order seam and later_query_drift blocker.",
       "activePairReport": "/tmp/sq-pair-20260510T0235Z.json",
       "authoritativeFamilyReport": "/tmp/sq-family-20260510T0235Z.json",
       "authoritativePairReport": "/tmp/sq-pair-20260510T0235Z.json",
@@ -144,7 +149,7 @@
       "familyOnlyRuntimeOnly": [
         "later_query_drift"
       ],
-      "lastUpdated": "2026-05-10 04:26 UTC",
+      "lastUpdated": "2026-05-10 05:15 UTC",
       "latestArtifacts": [
         "/tmp/sq-family-20260510T0235Z.json",
         "/tmp/sq-family-20260510T0235Z-current-code-reread.json",
@@ -187,18 +192,23 @@
       ],
       "newestEmittedBundle": "1778380086278406939-1275682",
       "activeLocalRedAnchor": "1778380086278406939-1275682",
-      "latestLocalRedAnchor": "1778380086278406939-1275682"
+      "latestLocalRedAnchor": "1778380086278406939-1275682",
+      "lastVerification": {
+        "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'noncomparable_prior_source_a_frozen_subset_reread or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_prior_family_report_selection_relation or selection_mode_match'",
+        "result": "5 passed, 527 deselected in 0.27s",
+        "when": "2026-05-10 05:15 UTC"
+      }
     }
   },
-  "lastUpdate": "2026-05-10 04:26 UTC",
-  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'prior_family_report_selection_match or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_selection_match_with_bundle_delta or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or selection_mode_match or compatibility_target_contract_continuity or compatibility_target_freeze_gate'",
-  "lastOutcome": "prior_family_report_reference_honesty_fix",
-  "verificationSummary": "Focused compare-harness coverage passed at 46 passed / 484 deselected, and the render/report path now labels live comparable-family refreshes vs frozen-subset rereads explicitly while leaving the 02:35 authoritative family call unchanged.",
-  "lastUpdateNote": "Made prior-family report references explicit so live comparable-family refreshes and frozen-subset current-tree rereads no longer look like conflicting parity evidence.",
-  "summary": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds so /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now read plainly as frozen-subset honesty proofs against /tmp/sq-family-20260510T0235Z.json while the authoritative live-family parity call remains unchanged.",
-  "lastRunSummary": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds so /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now read plainly as frozen-subset honesty proofs against /tmp/sq-family-20260510T0235Z.json while the authoritative live-family parity call remains unchanged.",
-  "latestEvidence": "2026-05-10 04:26 UTC compare-harness follow-through: /tmp/sq-family-20260510T0235Z.json remains the authoritative live family while /tmp/sq-family-20260510T0235Z-current-code-reread.json and /tmp/sq-family-20260510T0405Z-after-reset-reread.json now label themselves explicitly as frozen-subset rereads.",
-  "lastUpdated": "2026-05-10 04:26 UTC",
+  "lastUpdate": "2026-05-10 05:15 UTC",
+  "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'noncomparable_prior_source_a_frozen_subset_reread or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_prior_family_report_selection_relation or selection_mode_match'",
+  "lastOutcome": "compare_harness_prior_family_reference_precedence_repaired",
+  "verificationSummary": "Focused compare-harness coverage passed at 5 passed / 527 deselected, and the prior-family reference resolver now lets recomputed non-comparable selection relations override stale prior-family bundle-source markers while leaving the 02:35 authoritative family call unchanged.",
+  "lastUpdateNote": "Kept the live 02:35 family authoritative, kept runtime fixed, and repaired one more prior-family-report honesty edge so non-comparable saved/current-tree summaries no longer self-label as frozen_subset_reread.",
+  "summary": "2026-05-10 05:15 UTC: repaired prior-family-report reference precedence so non-comparable saved/current-tree summaries stay on noncomparable_prior_family_reference instead of frozen_subset_reread while /tmp/sq-family-20260510T0235Z.json remains the authoritative live-family parity call.",
+  "lastRunSummary": "2026-05-10 05:15 UTC: repaired prior-family-report reference precedence so non-comparable saved/current-tree summaries stay on noncomparable_prior_family_reference instead of frozen_subset_reread while /tmp/sq-family-20260510T0235Z.json remains the authoritative live-family parity call.",
+  "latestEvidence": "2026-05-10 05:15 UTC compare-harness follow-through: /tmp/sq-family-20260510T0235Z.json remains the authoritative live family while non-comparable saved/current-tree summaries no longer label themselves as frozen_subset_reread.",
+  "lastUpdated": "2026-05-10 05:15 UTC",
   "recentProgress": [
     "Added prior_family_report_reference render/report fields so summaries now distinguish comparable live-family refreshes from frozen-subset rereads.",
     "Added focused regression coverage for comparable-family refresh, frozen-subset reread, and non-comparable prior-family reference rendering.",
@@ -219,8 +229,8 @@
     "/tmp/sq-family-20260510T0405Z-after-reset-reread.json",
     "/tmp/sq-pair-20260510T0235Z.json"
   ],
-  "lastCompletedWork": "2026-05-10 04:26 UTC: added explicit prior-family reference kinds in scripts/compare_query_expand_broader_artifacts.py, added regression coverage, and kept the 02:35 authoritative live family unchanged while making frozen-subset rereads read honestly.",
-  "lastRunAt": "2026-05-10T04:26:00Z",
+  "lastCompletedWork": "Tightened compare_query_expand_broader_artifacts prior-family-reference precedence so stale selected_bundle_source=prior-family-report markers cannot override a recomputed non-comparable selection relation; added focused coverage proving those reports stay on noncomparable_prior_family_reference instead of frozen_subset_reread.",
+  "lastRunAt": "2026-05-10T05:15:00Z",
   "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
   "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260510T0235Z.json as authoritative, treat /tmp/sq-family-20260510T0235Z-current-code-reread.json plus /tmp/sq-family-20260510T0405Z-after-reset-reread.json as frozen-subset honesty proofs only, carry forward accepted bundle-count drift on default_order + replay_order + query_two, and wait for a later comparable sibling/family refresh before reopening the live after_reset_order contract question.",
   "notes": "This slice only repaired compare-harness prior-family-reference honesty: the authoritative 02:35 live family call is unchanged, but current code now labels frozen-subset rereads explicitly while smart-query runtime stays fixed.",
@@ -275,5 +285,10 @@
   "currentCodeFamilyReport": "/tmp/sq-family-20260510T0235Z-current-code-reread.json",
   "newestEmittedBundle": "1778380086278406939-1275682",
   "activeLocalRedAnchor": "1778380086278406939-1275682",
-  "latestLocalRedAnchor": "1778380086278406939-1275682"
+  "latestLocalRedAnchor": "1778380086278406939-1275682",
+  "lastVerification": {
+    "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'noncomparable_prior_source_a_frozen_subset_reread or frozen_subset_reread_reference or prior_family_report_selection_mismatch or recomputes_prior_family_report_selection_relation or selection_mode_match'",
+    "result": "5 passed, 527 deselected in 0.27s",
+    "when": "2026-05-10 05:15 UTC"
+  }
 }

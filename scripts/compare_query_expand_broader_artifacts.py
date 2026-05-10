@@ -9963,20 +9963,19 @@ def resolve_prior_family_report_reference_render_fields(
     if not prior_family_report_json and not relation and not reference:
         return {}
 
-    if selected_bundle_source == "prior-family-report":
-        return {
-            **reference,
-            "status": "frozen_subset_reread",
-            "summary": (
-                selected_bundle_source_reason
-                or "this report reuses the prior family report's frozen selected bundle subset, so it is a frozen-subset reread instead of the active comparable family refresh"
-            ),
-            "selected_bundle_source": selected_bundle_source,
-            "selected_bundle_source_reason": selected_bundle_source_reason,
-        }
-
     if relation:
         if relation.get("allow_continuity_comparison"):
+            if selected_bundle_source == "prior-family-report":
+                return {
+                    **reference,
+                    "status": "frozen_subset_reread",
+                    "summary": (
+                        selected_bundle_source_reason
+                        or "this report reuses the prior family report's frozen selected bundle subset, so it is a frozen-subset reread instead of the active comparable family refresh"
+                    ),
+                    "selected_bundle_source": selected_bundle_source,
+                    "selected_bundle_source_reason": selected_bundle_source_reason,
+                }
             summary_text = (
                 "this report uses the current selected bundle set as the active comparable family refresh against the prior family report"
             )
@@ -9996,6 +9995,18 @@ def resolve_prior_family_report_reference_render_fields(
             "status": "noncomparable_prior_family_reference",
             "summary": (
                 "the prior family report is present only as a non-comparable reference because the selected bundle-subset modes do not match"
+            ),
+            "selected_bundle_source": selected_bundle_source,
+            "selected_bundle_source_reason": selected_bundle_source_reason,
+        }
+
+    if selected_bundle_source == "prior-family-report":
+        return {
+            **reference,
+            "status": "frozen_subset_reread",
+            "summary": (
+                selected_bundle_source_reason
+                or "this report reuses the prior family report's frozen selected bundle subset, so it is a frozen-subset reread instead of the active comparable family refresh"
             ),
             "selected_bundle_source": selected_bundle_source,
             "selected_bundle_source_reason": selected_bundle_source_reason,
