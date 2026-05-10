@@ -9927,6 +9927,89 @@ def resolve_prior_family_report_selection_relation_render_fields(
     return merged
 
 
+def resolve_prior_family_report_reference_render_fields(
+    summary: dict[str, Any] | None,
+    *,
+    prior_family_report_selection_relation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    summary = summary if isinstance(summary, dict) else {}
+    stored_reference = summary.get("prior_family_report_reference")
+    reference = dict(stored_reference) if isinstance(stored_reference, dict) else {}
+    relation = (
+        prior_family_report_selection_relation
+        if isinstance(prior_family_report_selection_relation, dict)
+        else {}
+    )
+    input_compatibility = summary.get("input_split_bundle_compatibility") or {}
+
+    prior_family_report_json = str(
+        summary.get("prior_family_report_json")
+        or reference.get("prior_family_report_json")
+        or ""
+    ).strip()
+    selected_bundle_source = str(
+        summary.get("selected_bundle_source")
+        or input_compatibility.get("selected_bundle_source")
+        or reference.get("selected_bundle_source")
+        or ""
+    ).strip()
+    selected_bundle_source_reason = str(
+        summary.get("selected_bundle_source_reason")
+        or input_compatibility.get("selected_bundle_source_reason")
+        or reference.get("selected_bundle_source_reason")
+        or ""
+    ).strip()
+
+    if not prior_family_report_json and not relation and not reference:
+        return {}
+
+    if selected_bundle_source == "prior-family-report":
+        return {
+            **reference,
+            "status": "frozen_subset_reread",
+            "summary": (
+                selected_bundle_source_reason
+                or "this report reuses the prior family report's frozen selected bundle subset, so it is a frozen-subset reread instead of the active comparable family refresh"
+            ),
+            "selected_bundle_source": selected_bundle_source,
+            "selected_bundle_source_reason": selected_bundle_source_reason,
+        }
+
+    if relation:
+        if relation.get("allow_continuity_comparison"):
+            summary_text = (
+                "this report uses the current selected bundle set as the active comparable family refresh against the prior family report"
+            )
+            if relation.get("reuse_prior_selected_bundle_dirs"):
+                summary_text = (
+                    "this report still uses the current selected bundle set as the comparable family refresh; that set just happens to match the prior frozen subset exactly, so a reread could reuse the same bundle set"
+                )
+            return {
+                **reference,
+                "status": "comparable_family_refresh",
+                "summary": summary_text,
+                "selected_bundle_source": selected_bundle_source,
+                "selected_bundle_source_reason": selected_bundle_source_reason,
+            }
+        return {
+            **reference,
+            "status": "noncomparable_prior_family_reference",
+            "summary": (
+                "the prior family report is present only as a non-comparable reference because the selected bundle-subset modes do not match"
+            ),
+            "selected_bundle_source": selected_bundle_source,
+            "selected_bundle_source_reason": selected_bundle_source_reason,
+        }
+
+    return {
+        **reference,
+        "status": "prior_family_reference",
+        "summary": "the prior family report is recorded as the continuity reference for this summary",
+        "selected_bundle_source": selected_bundle_source,
+        "selected_bundle_source_reason": selected_bundle_source_reason,
+    }
+
+
 def finalize_split_bundle_branch_selector_summary_fields(
     summary: dict[str, Any] | None,
 ) -> dict[str, Any]:
@@ -9952,6 +10035,18 @@ def finalize_split_bundle_branch_selector_summary_fields(
                 summary.get("prior_family_report_selection_relation"),
                 current_selection_mode=selection_mode,
                 current_requested_selection_mode=requested_selection_mode,
+            )
+        )
+
+    if summary.get("prior_family_report_json") or summary.get(
+        "prior_family_report_selection_relation"
+    ):
+        summary["prior_family_report_reference"] = (
+            resolve_prior_family_report_reference_render_fields(
+                summary,
+                prior_family_report_selection_relation=summary.get(
+                    "prior_family_report_selection_relation"
+                ),
             )
         )
 
@@ -28085,10 +28180,24 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             current_requested_selection_mode=summary_requested_selection_mode,
         )
     )
+    prior_family_report_reference = resolve_prior_family_report_reference_render_fields(
+        summary,
+        prior_family_report_selection_relation=prior_family_report_selection_relation,
+    )
     if prior_family_report_json or prior_family_report_selection_relation:
         lines.append("prior family report reference:")
         if prior_family_report_json:
             lines.append(f"- path: {prior_family_report_json}")
+        if prior_family_report_reference:
+            lines.append(
+                "- comparison kind: "
+                f"{prior_family_report_reference.get('status', '<none>')}"
+            )
+            if prior_family_report_reference.get("summary"):
+                lines.append(
+                    "- comparison summary: "
+                    f"{prior_family_report_reference.get('summary')}"
+                )
         if prior_family_report_selection_relation:
             lines.append(
                 "- selection relation: "
@@ -32634,6 +32743,12 @@ def main() -> int:
         if args.prior_family_report_json is not None:
             report["prior_family_report_json"] = str(args.prior_family_report_json.resolve(strict=False))
             report["prior_family_report_selection_relation"] = prior_family_report_selection_relation
+            report["prior_family_report_reference"] = (
+                resolve_prior_family_report_reference_render_fields(
+                    report,
+                    prior_family_report_selection_relation=prior_family_report_selection_relation,
+                )
+            )
         rendered = render_split_bundle_branch_selector_summary(report)
 
     if args.write_json:

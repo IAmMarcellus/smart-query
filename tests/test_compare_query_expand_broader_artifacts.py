@@ -776,6 +776,10 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b"],
         )
         self.assertEqual(rendered_summary["selected_bundle_source"], "prior-family-report")
+        self.assertEqual(
+            rendered_summary["prior_family_report_reference"]["status"],
+            "frozen_subset_reread",
+        )
         relation = rendered_summary["prior_family_report_selection_relation"]
         self.assertTrue(relation["allow_continuity_comparison"])
         self.assertFalse(relation["reuse_prior_selected_bundle_dirs"])
@@ -20994,6 +20998,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("prior family report reference:", rendered)
         self.assertIn("- path: /tmp/sq-family-previous.json", rendered)
+        self.assertIn("- comparison kind: comparable_family_refresh", rendered)
+        self.assertIn(
+            "- comparison summary: this report still uses the current selected bundle set as the comparable family refresh; that set just happens to match the prior frozen subset exactly, so a reread could reuse the same bundle set",
+            rendered,
+        )
         self.assertIn(
             "- selection relation: selection_mode_match (continuity comparable=yes)",
             rendered,
@@ -21013,6 +21022,38 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_frozen_subset_reread_reference(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "selected_bundle_source": "prior-family-report",
+                "selected_bundle_source_reason": "reuse prior frozen selected bundle subset for selection-mode-comparable continuity",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/tmp/current-a",
+                        "/tmp/current-b",
+                        "/tmp/current-c",
+                    ],
+                    "previous_selected_bundle_dirs": ["/tmp/current-a", "/tmp/current-b"],
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn("- comparison kind: frozen_subset_reread", rendered)
+        self.assertIn(
+            "- comparison summary: reuse prior frozen selected bundle subset for selection-mode-comparable continuity",
+            rendered,
+        )
+        self.assertIn("- selected bundle counts: current=3, prior=2", rendered)
+        self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
+
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_mismatch(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -21031,6 +21072,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertIn("prior family report reference:", rendered)
         self.assertIn("- path: /tmp/sq-family-previous.json", rendered)
+        self.assertIn(
+            "- comparison kind: noncomparable_prior_family_reference",
+            rendered,
+        )
+        self.assertIn(
+            "- comparison summary: the prior family report is present only as a non-comparable reference because the selected bundle-subset modes do not match",
+            rendered,
+        )
         self.assertIn(
             "- selection relation: selection_mode_mismatch (continuity comparable=no)",
             rendered,
@@ -21124,6 +21173,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             }
         )
 
+        self.assertIn(
+            "- comparison kind: comparable_family_refresh",
+            rendered,
+        )
+        self.assertIn(
+            "- comparison summary: this report uses the current selected bundle set as the active comparable family refresh against the prior family report",
+            rendered,
+        )
         self.assertIn(
             "- selection relation: selection_mode_match (continuity comparable=yes)",
             rendered,
