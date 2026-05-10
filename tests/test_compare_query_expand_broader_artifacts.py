@@ -1929,7 +1929,11 @@ class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
             )
             (dist_root / "llm.js").write_text(
                 'async function expand(prompt) {\n'
+                '  const grammar = `\n'
+                '    type ::= "lex" | "vec" | "hyde"\n'
+                '  `;\n'
                 '  return session.prompt(prompt, {\n'
+                '    grammar,\n'
                 '    temperature: 0.7,\n'
                 '    topK: 20,\n'
                 '    topP: 0.8,\n'
@@ -1949,11 +1953,16 @@ class QmdExpandQuerySourceInspectionTests(unittest.TestCase):
             inspection["expand_query_sampling"],
             {"temperature": 0.7, "topK": 20, "topP": 0.8},
         )
+        self.assertEqual(
+            inspection["expand_query_output_types"],
+            ["lex", "vec", "hyde"],
+        )
         self.assertTrue(inspection["expand_query_cache_key_uses_intent_guard"])
         self.assertTrue(inspection["deterministic_key_stochastic_expansion_risk"])
+        self.assertTrue(inspection["deterministic_key_multi_branch_output_surface"])
         self.assertEqual(
             MODULE.render_qmd_expand_query_source_inspection(inspection),
-            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; diagnosis=deterministic-key / stochastic-expansion cache-risk",
+            "cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; branch-surface-unkeyed=yes; diagnosis=deterministic-key / stochastic multi-branch cache-risk",
         )
 
     def test_summarize_llm_cache_non_typed_row_snapshot_pair_surfaces_shared_numeric_tail(self) -> None:
@@ -4600,6 +4609,8 @@ class RenderHumanReportTests(unittest.TestCase):
                     "topK": 20,
                     "topP": 0.8,
                 },
+                "expand_query_output_types": ["lex", "vec", "hyde"],
+                "deterministic_key_multi_branch_output_surface": True,
                 "deterministic_key_stochastic_expansion_risk": True,
             },
             "split": {
@@ -4764,7 +4775,7 @@ class RenderHumanReportTests(unittest.TestCase):
         self.assertIn("split typed-plan llm-cache extra columns: same; default=<none> | reset=<none>", rendered)
         self.assertIn("split non-typed llm-cache rows: same; shared=2; default-only=0; reset-only=0; kinds=same (default=numeric-text×2 | reset=numeric-text×2)", rendered)
         self.assertIn("split same-hash/new-result rows: 55e6a4cc06cf [input-capture=missing-both; classification=query-drift; signature=#2: vec:definition+importance+retrieval != lex:importance+retrieval]: default=typed-query-plan; signature=lex:definition+retrieval | vec:definition+importance+retrieval; digest=e853d1b86b40 -> reset=typed-query-plan; signature=lex:definition+retrieval | lex:importance+retrieval | vec:definition+retrieval+data; digest=90e2400a00cf", rendered)
-        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; diagnosis=deterministic-key / stochastic-expansion cache-risk", rendered)
+        self.assertIn("local qmd expandQuery source: cache-key-fields=query,model,intent; intent-guard=yes; sampling=temperature=0.7, topK=20, topP=0.8; output-types=lex,vec,hyde; branch-surface-unkeyed=yes; diagnosis=deterministic-key / stochastic multi-branch cache-risk", rendered)
         self.assertIn("source-path note: local qmd keys expandQuery on query/model/intent while the expansion prompt still samples, so the shared-hash new-result seam is consistent with qmd cache-key scope or cache invalidation rather than smart-query ranking.", rendered)
         self.assertIn("cache-reset note: the split default/reset pair already reuses the same llm_cache typed-plan hash, but the typed-plan signature still diverges at #2: vec:a != vec:b, and the non-typed llm_cache tail still exact-matches, so this now points at qmd typed-plan cache reuse or result materialization instead of smart-query ranking.", rendered)
 

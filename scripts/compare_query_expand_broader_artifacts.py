@@ -105,14 +105,26 @@ def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str,
         if sampling:
             inspection["expand_query_sampling"] = sampling
 
+    output_types_match = re.search(r'type\s*::=\s*((?:"[^"]+"\s*(?:\|\s*)?)+)', llm_js_text)
+    if output_types_match is not None:
+        output_types = []
+        for output_type in re.findall(r'"([^"]+)"', output_types_match.group(1)):
+            if output_type not in output_types:
+                output_types.append(output_type)
+        if output_types:
+            inspection["expand_query_output_types"] = output_types
+
     cache_key_fields = inspection.get("expand_query_cache_key_fields") or []
     sampling = inspection.get("expand_query_sampling") or {}
-    if cache_key_fields or sampling:
+    output_types = inspection.get("expand_query_output_types") or []
+    if cache_key_fields or sampling or output_types:
         inspection["status"] = "ok"
     if cache_key_fields == ["query", "model", "intent"] and all(
         key in sampling for key in ("temperature", "topK", "topP")
     ):
         inspection["deterministic_key_stochastic_expansion_risk"] = True
+    if cache_key_fields == ["query", "model", "intent"] and len(output_types) > 1:
+        inspection["deterministic_key_multi_branch_output_surface"] = True
 
     return inspection
 
@@ -13054,8 +13066,16 @@ def render_qmd_expand_query_source_inspection(inspection: dict[str, Any]) -> str
                 if label in sampling
             )
         )
+    output_types = inspection.get("expand_query_output_types") or []
+    if output_types:
+        parts.append("output-types=" + ",".join(str(output_type) for output_type in output_types))
+    if inspection.get("deterministic_key_multi_branch_output_surface"):
+        parts.append("branch-surface-unkeyed=yes")
     if inspection.get("deterministic_key_stochastic_expansion_risk"):
-        parts.append("diagnosis=deterministic-key / stochastic-expansion cache-risk")
+        diagnosis = "deterministic-key / stochastic-expansion cache-risk"
+        if inspection.get("deterministic_key_multi_branch_output_surface"):
+            diagnosis = "deterministic-key / stochastic multi-branch cache-risk"
+        parts.append(f"diagnosis={diagnosis}")
     return "; ".join(parts) or "<none>"
 
 
