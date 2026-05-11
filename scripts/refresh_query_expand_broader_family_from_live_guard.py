@@ -11,6 +11,7 @@ from typing import Sequence
 DEFAULT_TEST_NAME = (
     "query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set"
 )
+DEFAULT_SELECTION_MODE = "require-command-capture-compatible"
 DEFAULT_MAINTAINED_REPORT_DIR = pathlib.Path(
     "target/probe-artifacts/query-expand-broader/20260424T065009Z-67964"
 )
@@ -72,6 +73,53 @@ def run_command(argv: Sequence[str], *, capture_output: bool) -> subprocess.Comp
 def write_transcript(path: pathlib.Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
+
+
+def load_json_object(path: pathlib.Path) -> dict[str, object]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"expected top-level object in json file {path}")
+    return payload
+
+
+def resolve_selection_mode(
+    requested_selection_mode: str | None,
+    *,
+    prior_family_report: dict[str, object],
+) -> tuple[str, str]:
+    if requested_selection_mode:
+        return requested_selection_mode, "explicit"
+
+    prior_requested_selection_mode = str(prior_family_report.get("requested_selection_mode") or "").strip()
+    if prior_requested_selection_mode:
+        return prior_requested_selection_mode, "prior_family_report.requested_selection_mode"
+
+    prior_selection_mode = str(prior_family_report.get("selection_mode") or "").strip()
+    if prior_selection_mode:
+        return prior_selection_mode, "prior_family_report.selection_mode"
+
+    return DEFAULT_SELECTION_MODE, "default"
+
+
+def resolve_qmd_dist_root(
+    requested_qmd_dist_root: pathlib.Path | None,
+    *,
+    prior_family_report: dict[str, object],
+) -> tuple[pathlib.Path | None, str | None]:
+    if requested_qmd_dist_root is not None:
+        return requested_qmd_dist_root.expanduser().resolve(), "explicit"
+
+    prior_qmd_dist_root = str(prior_family_report.get("qmd_dist_root") or "").strip()
+    if not prior_qmd_dist_root:
+        return None, None
+
+    candidate = pathlib.Path(prior_qmd_dist_root).expanduser().resolve()
+    if not candidate.exists():
+        raise FileNotFoundError(
+            "prior family report recorded qmd_dist_root "
+            f"{candidate}, but that path no longer exists; pass --qmd-dist-root explicitly or rebuild the lane from a valid qmd install"
+        )
+    return candidate, "prior_family_report.qmd_dist_root"
 
 
 def extract_bundle_label(stdout: str, stderr: str) -> str | None:
@@ -140,6 +188,11 @@ def annotate_rebuilt_report(
             "live_guard_exit_code": summary["exit_code"],
             "live_guard_bundle_label": summary["bundle_label"],
             "live_guard_bundle_path": summary["bundle_path"],
+            "live_guard_prior_family_report_json": summary["prior_family_report_json"],
+            "live_guard_selection_mode": summary["selection_mode"],
+            "live_guard_selection_mode_source": summary["selection_mode_source"],
+            "live_guard_qmd_dist_root": summary["qmd_dist_root"],
+            "live_guard_qmd_dist_root_source": summary["qmd_dist_root_source"],
             "bundle_discovery_method": summary["bundle_discovery_method"],
             "bundle_discovery_candidate_count": summary["bundle_discovery_candidate_count"],
             "bundle_discovery_candidates": summary["bundle_discovery_candidates"],
@@ -205,8 +258,10 @@ def main() -> int:
             "prefer-command-capture-compatible",
             "require-command-capture-compatible",
         ),
-        default="require-command-capture-compatible",
-        help="bundle family selection mode for the family and current-code reread reports",
+        help=(
+            "bundle family selection mode for the family and current-code reread reports "
+            f"(default: reuse prior family report when available, else {DEFAULT_SELECTION_MODE})"
+        ),
     )
     parser.add_argument(
         "--qmd-dist-root",
@@ -230,6 +285,16 @@ def main() -> int:
         raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
     if not prior_family_report_json.exists():
         raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
+
+    prior_family_report = load_json_object(prior_family_report_json)
+    effective_selection_mode, selection_mode_source = resolve_selection_mode(
+        args.selection_mode,
+        prior_family_report=prior_family_report,
+    )
+    effective_qmd_dist_root, qmd_dist_root_source = resolve_qmd_dist_root(
+        args.qmd_dist_root,
+        prior_family_report=prior_family_report,
+    )
 
     live_guard_command = build_live_guard_command(args.test_name)
     preexisting_bundle_dirs = set(list_split_bundle_dirs(split_root))
@@ -268,6 +333,11 @@ def main() -> int:
     summary["bundle_discovery_candidate_count"] = len(bundle_discovery_candidates)
     summary["bundle_discovery_candidates"] = bundle_discovery_candidates
     summary["preexisting_split_bundle_count"] = len(preexisting_bundle_dirs)
+    summary["prior_family_report_json"] = str(prior_family_report_json)
+    summary["selection_mode"] = effective_selection_mode
+    summary["selection_mode_source"] = selection_mode_source
+    summary["qmd_dist_root"] = str(effective_qmd_dist_root) if effective_qmd_dist_root is not None else None
+    summary["qmd_dist_root_source"] = qmd_dist_root_source
     pair_json, family_json, current_code_reread_json = build_report_paths(output_prefix)
 
     if bundle_label is None:
@@ -293,10 +363,10 @@ def main() -> int:
         "--split-root",
         str(split_root),
         "--selection-mode",
-        args.selection_mode,
+        effective_selection_mode,
     ]
-    if args.qmd_dist_root is not None:
-        rebuild_command.extend(["--qmd-dist-root", str(args.qmd_dist_root.expanduser())])
+    if effective_qmd_dist_root is not None:
+        rebuild_command.extend(["--qmd-dist-root", str(effective_qmd_dist_root)])
 
     summary["rebuild_command"] = rebuild_command
     summary["pair_json"] = str(pair_json)

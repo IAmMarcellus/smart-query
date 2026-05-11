@@ -39,7 +39,151 @@ class ExtractBundleLabelTests(unittest.TestCase):
         )
 
 
+class ResolveHelperTests(unittest.TestCase):
+    def test_resolve_selection_mode_prefers_prior_requested_mode_then_selection_mode_then_default(self) -> None:
+        self.assertEqual(
+            MODULE.resolve_selection_mode(
+                None,
+                prior_family_report={"requested_selection_mode": "prefer-command-capture-compatible"},
+            ),
+            (
+                "prefer-command-capture-compatible",
+                "prior_family_report.requested_selection_mode",
+            ),
+        )
+        self.assertEqual(
+            MODULE.resolve_selection_mode(
+                None,
+                prior_family_report={"selection_mode": "required-layout"},
+            ),
+            ("required-layout", "prior_family_report.selection_mode"),
+        )
+        self.assertEqual(
+            MODULE.resolve_selection_mode(None, prior_family_report={}),
+            (MODULE.DEFAULT_SELECTION_MODE, "default"),
+        )
+
+    def test_resolve_qmd_dist_root_reuses_existing_prior_family_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            qmd_dist_root = pathlib.Path(temp_dir) / "qmd-dist"
+            qmd_dist_root.mkdir()
+
+            self.assertEqual(
+                MODULE.resolve_qmd_dist_root(
+                    None,
+                    prior_family_report={"qmd_dist_root": str(qmd_dist_root)},
+                ),
+                (qmd_dist_root.resolve(), "prior_family_report.qmd_dist_root"),
+            )
+
+    def test_resolve_qmd_dist_root_raises_when_prior_family_path_is_missing(self) -> None:
+        missing_root = pathlib.Path("/tmp/nonexistent-qmd-dist-root-for-refresh-helper")
+        with self.assertRaisesRegex(FileNotFoundError, "prior family report recorded qmd_dist_root"):
+            MODULE.resolve_qmd_dist_root(
+                None,
+                prior_family_report={"qmd_dist_root": str(missing_root)},
+            )
+
+
 class MainFlowTests(unittest.TestCase):
+    def test_main_reuses_prior_family_selection_mode_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            qmd_dist_root = root / "qmd-dist"
+            qmd_dist_root.mkdir()
+            prior_family = root / "prior-family.json"
+            prior_family.write_text(
+                json.dumps(
+                    {
+                        "requested_selection_mode": "prefer-command-capture-compatible",
+                        "qmd_dist_root": str(qmd_dist_root),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout=(
+                    "replay-aware artifact bundle: /tmp/query-expand-side-by-side/1778485829212727259-4064885\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["selection_mode"], "prefer-command-capture-compatible")
+            self.assertEqual(
+                summary["selection_mode_source"],
+                "prior_family_report.requested_selection_mode",
+            )
+            self.assertEqual(summary["qmd_dist_root"], str(qmd_dist_root.resolve()))
+            self.assertEqual(
+                summary["qmd_dist_root_source"],
+                "prior_family_report.qmd_dist_root",
+            )
+
+            for report_path in MODULE.build_report_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    report["live_guard_selection_mode"],
+                    "prefer-command-capture-compatible",
+                )
+                self.assertEqual(
+                    report["live_guard_selection_mode_source"],
+                    "prior_family_report.requested_selection_mode",
+                )
+                self.assertEqual(report["live_guard_qmd_dist_root"], str(qmd_dist_root.resolve()))
+                self.assertEqual(
+                    report["live_guard_qmd_dist_root_source"],
+                    "prior_family_report.qmd_dist_root",
+                )
+                self.assertEqual(
+                    report["rebuild_command"],
+                    [
+                        MODULE.sys.executable,
+                        str(rebuild_script),
+                        "1778485829212727259-4064885",
+                        str(prior_family.resolve()),
+                        str(output_prefix),
+                        "--maintained-report-dir",
+                        str(MODULE.DEFAULT_MAINTAINED_REPORT_DIR.expanduser()),
+                        "--split-root",
+                        str(MODULE.DEFAULT_SPLIT_ROOT.expanduser().resolve()),
+                        "--selection-mode",
+                        "prefer-command-capture-compatible",
+                        "--qmd-dist-root",
+                        str(qmd_dist_root.resolve()),
+                    ],
+                )
+
     def test_main_propagates_discovered_bundle_metadata_into_rebuilt_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
