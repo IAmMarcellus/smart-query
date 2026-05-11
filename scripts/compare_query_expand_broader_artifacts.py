@@ -16363,6 +16363,7 @@ def summarize_transition_relation_backfill_from_bundle_report(
 
     local_green = bool(evaluated_report.get("local_smart_query_green"))
     return {
+        "split_bundle_dir": str(bundle_dir.resolve(strict=False)),
         "local_status": "local_green" if local_green else "local_red",
         "reopened_local_bucket_keys": list(
             evaluated_report.get("reopened_local_bucket_keys") or []
@@ -16408,6 +16409,7 @@ def backfill_newest_emitted_split_bundle_transition_relation_fields(
 
         if current_newest_emitted_bundle_label == bundle_label:
             for field_name in (
+                "split_bundle_dir",
                 "local_status",
                 "reopened_local_bucket_keys",
                 "reopened_local_bucket_labels",
@@ -16476,6 +16478,11 @@ def resolve_newest_emitted_split_bundle_transition_relation_fields(
 
     relation_payload = {
         "bundle_label": str(transition.get(f"{prefix}_bundle_label") or "").strip(),
+        "split_bundle_dir": str(
+            transition.get(f"{prefix}_split_bundle_dir")
+            or transition.get(f"{prefix}_bundle_dir")
+            or ""
+        ).strip(),
         "status": str(transition.get(f"{prefix}_relation_status") or "").strip(),
         "local_status": str(transition.get(f"{prefix}_local_status") or "").strip(),
         "active_latest_local_red_anchor_bundle_label": str(
@@ -16832,6 +16839,8 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
                 resolved[f"{prefix}_local_status"] = local_status
 
             for relation_field, transition_field in (
+                ("split_bundle_dir", f"{prefix}_split_bundle_dir"),
+                ("split_bundle_dir", f"{prefix}_bundle_dir"),
                 ("reopened_local_bucket_keys", f"{prefix}_reopened_local_bucket_keys"),
                 (
                     "reopened_local_bucket_labels",
@@ -16854,8 +16863,13 @@ def resolve_newest_emitted_split_bundle_transition_render_fields(
                     f"{prefix}_active_latest_local_red_anchor_reopened_local_bucket_labels",
                 ),
             ):
-                if relation_fields.get(relation_field):
-                    resolved[transition_field] = list(relation_fields.get(relation_field) or [])
+                field_value = relation_fields.get(relation_field)
+                if not field_value:
+                    continue
+                if isinstance(field_value, list):
+                    resolved[transition_field] = list(field_value)
+                else:
+                    resolved[transition_field] = field_value
 
     (
         active_anchor_transition_status,

@@ -32223,6 +32223,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
                         "selected_bundle_dirs": ["/tmp/prior-bundle", "/tmp/current-bundle"],
                         "newest_emitted_split_bundle": {
                             "bundle_label": "current-bundle",
+                            "split_bundle_dir": "/tmp/current-bundle",
                             "local_status": "local_red",
                             "reopened_local_bucket_keys": ["after_reset_order"],
                             "reopened_local_bucket_labels": ["after-reset order"],
@@ -32270,6 +32271,10 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             transition["current_reopened_local_bucket_keys"],
             ["after_reset_order"],
         )
+        self.assertEqual(transition["previous_split_bundle_dir"], "/tmp/prior-bundle")
+        self.assertEqual(transition["previous_bundle_dir"], "/tmp/prior-bundle")
+        self.assertEqual(transition["current_split_bundle_dir"], "/tmp/current-bundle")
+        self.assertEqual(transition["current_bundle_dir"], "/tmp/current-bundle")
         build_report.assert_called_once_with(
             pathlib.Path("/tmp/maintained-report"),
             pathlib.Path("/tmp/prior-bundle"),
