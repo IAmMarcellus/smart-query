@@ -135,6 +135,7 @@ def annotate_rebuilt_report(
 
     report.update(
         {
+            "live_guard_command": summary["command"],
             "live_guard_status": summary["status"],
             "live_guard_exit_code": summary["exit_code"],
             "live_guard_bundle_label": summary["bundle_label"],
@@ -143,6 +144,9 @@ def annotate_rebuilt_report(
             "bundle_discovery_candidate_count": summary["bundle_discovery_candidate_count"],
             "bundle_discovery_candidates": summary["bundle_discovery_candidates"],
             "preexisting_split_bundle_count": summary["preexisting_split_bundle_count"],
+            "rebuild_command": summary["rebuild_command"],
+            "rebuild_status": summary["rebuild_status"],
+            "rebuild_exit_code": summary["rebuild_exit_code"],
             "live_guard_stdout_path": summary["stdout_path"],
             "live_guard_stderr_path": summary["stderr_path"],
             "live_guard_summary_path": str(summary_path),

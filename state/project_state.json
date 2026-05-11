@@ -1,241 +1,231 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "broader-expand-parity-green-newest-bundle-older-carried-anchor",
-  "currentFocus": "Broader standalone expand parity remains open; /tmp/sq-20260511T1315Z-live-refresh-family.json is the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze, newest emitted bundle 1778505581096512806-397620 is locally green, older sibling 1778503891073197025-352766 remains the active latest local red anchor only as carried drift, and runtime retargeting stays blocked by sibling branch fanout because no mismatch survives cleanly across the checked qmd family.",
-  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+  "currentStage": "broader-expand-parity-red-newest-bundle-replay-after-reset-anchor",
+  "currentFocus": "Broader standalone expand parity remains open; /tmp/sq-20260511T1354Z-live-refresh-family.json is now the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze, newest emitted bundle 1778507721693961206-454028 is itself the active latest local red anchor on replay_order + after_reset_order, accepted carried drift now narrows to default_order + query_two, and runtime retargeting stays blocked by checked-family fanout because later_query_drift still survives elsewhere in the family.",
+  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive across another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-    "activeLocalAnchor": "1778503891073197025-352766",
-    "runtimeOnlyBlockingBuckets": [],
-    "carriedDriftBuckets": [
-      "default_order",
+    "activeFamilyReport": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+    "activeLocalAnchor": "1778507721693961206-454028",
+    "runtimeOnlyBlockingBuckets": [
       "replay_order",
       "after_reset_order",
-      "query_two",
       "later_query_drift"
     ],
-    "lastUpdate": "2026-05-11 13:15 UTC",
-    "lastCompletedWork": "Ran the 13:15 helper-backed refresh from /tmp/sq-20260511T1220Z-live-refresh-family.json to /tmp/sq-20260511T1315Z-live-refresh, confirmed newest emitted bundle 1778505581096512806-397620 is locally green while older sibling 1778503891073197025-352766 remains only carried drift, and propagated live-guard / bundle_discovery metadata into rebuilt report JSONs with focused helper tests.",
+    "carriedDriftBuckets": [
+      "default_order",
+      "query_two"
+    ],
+    "lastUpdate": "2026-05-11 13:54 UTC",
+    "lastCompletedWork": "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now also carry live_guard_command plus rebuild_command/status/exit-code provenance, verified that path at 8 passed, and then ran the next helper-backed refresh from /tmp/sq-20260511T1315Z-live-refresh-family.json to /tmp/sq-20260511T1354Z-live-refresh, which emitted bundle 1778507721693961206-454028 and rebuilt the pair/family/current-code-reread chain.",
     "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-    "lastOutcome": "broader_expand_green_newest_bundle_older_carried_anchor_1315z",
-    "activeFamilyReference": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
-    "latestFamilyReference": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-    "verificationSummary": "The helper tests stayed green at 8 passed, and the 13:15 helper-backed family refresh showed a locally green newest sibling with only carried-drift branch fanout remaining on the checked family.",
-    "lastUpdateNote": "The 13:15 helper-backed refresh advanced the authoritative family to /tmp/sq-20260511T1315Z-live-refresh-family.json, moved the newest emitted sibling to locally green, and left the older active anchor as carried drift only.",
-    "currentCodeReread": "/tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 543-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and remains honesty proof rather than runtime-retarget authority because the reread still is not proof that one mismatch survives cleanly across the checked qmd family.",
+    "lastOutcome": "broader_expand_newest_bundle_replay_after_reset_anchor_1354z",
+    "activeFamilyReference": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+    "latestFamilyReference": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+    "verificationSummary": "The helper tests stayed green at 8 passed, the refreshed reports now carry both live-guard and rebuild command/status provenance, and the 13:54 helper-backed family refresh narrowed accepted carried drift to default_order + query_two while leaving replay_order + after_reset_order + later_query_drift runtime-blocking across the checked family.",
+    "lastUpdateNote": "The 13:54 helper-backed refresh advanced the authoritative family to /tmp/sq-20260511T1354Z-live-refresh-family.json, moved the newest emitted bundle to active latest local red anchor 1778507721693961206-454028, and narrowed accepted carried drift to default_order + query_two.",
+    "currentCodeReread": "/tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 545-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and remains honesty proof rather than runtime-retarget authority because replay_order + after_reset_order still reopen locally while default_order + query_two + later_query_drift remain elsewhere in the checked family.",
     "activeParitySeams": {
       "carried": [
         "default_order",
+        "query_two"
+      ],
+      "runtime_only": [
         "replay_order",
         "after_reset_order",
-        "query_two",
         "later_query_drift"
-      ],
-      "runtime_only": []
+      ]
     },
-    "activePairReport": "/tmp/sq-20260511T1315Z-live-refresh-pair.json",
-    "authoritativeFamilyReport": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-    "authoritativePairReport": "/tmp/sq-20260511T1315Z-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778503891073197025-352766",
-    "activeBundle": "1778503891073197025-352766",
-    "currentCodeFamilyReport": "/tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json",
+    "activePairReport": "/tmp/sq-20260511T1354Z-live-refresh-pair.json",
+    "authoritativeFamilyReport": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+    "authoritativePairReport": "/tmp/sq-20260511T1354Z-live-refresh-pair.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778507721693961206-454028",
+    "activeBundle": "1778507721693961206-454028",
+    "currentCodeFamilyReport": "/tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json",
     "notes": [
+      "2026-05-11 13:54 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py so rebuilt reports now also carry live_guard_command plus rebuild_command/status/exit-code provenance, and locked that path with 8 green helper tests.",
+      "2026-05-11 13:54 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1315Z-live-refresh-family.json /tmp/sq-20260511T1354Z-live-refresh --selection-mode require-command-capture-compatible and rebuilt /tmp/sq-20260511T1354Z-live-refresh-pair.json, /tmp/sq-20260511T1354Z-live-refresh-family.json, and /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json from emitted bundle 1778507721693961206-454028.",
+      "2026-05-11 13:54 UTC: the authoritative family advanced to 545 selected bundles; accepted carried drift narrowed to default_order + query_two, replay_order + after_reset_order reopened on the newest local anchor, and later_query_drift remains family-only runtime blocking.",
       "2026-05-11 13:15 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1220Z-live-refresh-family.json /tmp/sq-20260511T1315Z-live-refresh --selection-mode require-command-capture-compatible and rebuilt /tmp/sq-20260511T1315Z-live-refresh-pair.json, /tmp/sq-20260511T1315Z-live-refresh-family.json, and /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json from auto-discovered bundle 1778505581096512806-397620.",
       "2026-05-11 13:15 UTC: newest emitted bundle 1778505581096512806-397620 is locally green on smart-query default/replay, while older sibling 1778503891073197025-352766 remains the active latest local red anchor only as carried drift.",
-      "2026-05-11 13:15 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py so rebuilt reports now carry live-guard / bundle_discovery provenance directly, and locked that path with 8 green helper tests.",
       "2026-05-11 12:33 UTC: fixed compare-layer prior-pending persistence recovery and re-rendered /tmp/sq-20260511T1220Z-fixed-pair.json, /tmp/sq-20260511T1220Z-fixed-family.json, and /tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json from bundle 1778502421528354579-313954.",
       "2026-05-11 12:33 UTC: the repaired family now keeps after_reset_order=after-reset order (bundle count: 273 -> 274) inside accepted carried metadata instead of reopening compatibility_target_freeze_gate.",
-      "2026-05-11 12:33 UTC: latest-local runtime-only reopening rotated to default_order, while replay_order + query_two + later_query_drift remain family-only runtime blockers and after_reset_order remains family-only carried drift.",
-      "2026-05-11 12:20 UTC: the helper-backed live refresh emitted bundle 1778502421528354579-313954 even though the ignored-live guard itself failed, which kept the comparable family evidence chain available for re-rendering.",
-      "Matching frozen-subset proof: /tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json reuses the same selected subset, stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code, and still leaves runtime fanout across default_order + replay_order + after_reset_order + query_two + later_query_drift."
+      "2026-05-11 12:33 UTC: latest-local runtime-only reopening rotated to default_order, while replay_order + query_two + later_query_drift remain family-only runtime blockers and after_reset_order remains family-only carried drift."
     ],
-    "summary": "2026-05-11 13:15 UTC: the helper-backed family refresh produced a locally green newest sibling, left only carried-drift branch fanout on the checked family, and kept smart-query runtime fixed while helper-built reports learned to carry live-guard provenance directly.",
-    "lastRunSummary": "2026-05-11 13:15 UTC: green helper tests plus a fresh live-family refresh advanced the authoritative family to 543 selected bundles, with newest emitted bundle 1778505581096512806-397620 locally green and older anchor 1778503891073197025-352766 reduced to carried drift only.",
-    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
-    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
-    "latestEvidence": "2026-05-11 13:15 UTC live-family refresh: /tmp/sq-20260511T1315Z-live-refresh-family.json is authoritative at 543 selected bundles, newest emitted bundle 1778505581096512806-397620 is locally green, and older anchor 1778503891073197025-352766 remains carried drift only.",
-    "latestLocalRelation": "carried_drift_only",
-    "latestLocalRuntimeOnly": [],
+    "summary": "2026-05-11 13:54 UTC: the helper-built reports learned to carry both live-guard and rebuild command/status provenance, and the next helper-backed family refresh advanced the authoritative family to 545 selected bundles with the newest emitted bundle reopening replay_order + after_reset_order while accepted carried drift narrowed to default_order + query_two.",
+    "lastRunSummary": "2026-05-11 13:54 UTC: green helper tests plus a fresh live-family refresh advanced the authoritative family to 545 selected bundles, made bundle 1778507721693961206-454028 the active latest local red anchor on replay_order + after_reset_order, and left default_order + query_two as accepted carried metadata while later_query_drift stayed family-only runtime blocking.",
+    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+    "latestEvidence": "2026-05-11 13:54 UTC live-family refresh: /tmp/sq-20260511T1354Z-live-refresh-family.json is authoritative at 545 selected bundles, bundle 1778507721693961206-454028 is the active latest local red anchor on replay_order + after_reset_order, accepted carried drift now narrows to default_order + query_two, and later_query_drift remains family-only runtime blocking.",
+    "latestLocalRelation": "runtime_only_only",
+    "latestLocalRuntimeOnly": [
+      "replay_order",
+      "after_reset_order"
+    ],
     "familyOnlyCarried": [
-      "after_reset_order",
-      "query_two",
+      "default_order",
+      "query_two"
+    ],
+    "familyOnlyRuntimeOnly": [
       "later_query_drift"
     ],
-    "familyOnlyRuntimeOnly": [],
-    "lastUpdated": "2026-05-11 13:15 UTC",
-    "lastRunAt": "2026-05-11T13:15:00Z",
+    "lastUpdated": "2026-05-11 13:54 UTC",
+    "lastRunAt": "2026-05-11T13:54:00Z",
     "latestArtifacts": [
-      "/tmp/sq-20260511T1315Z-live-refresh-pair.json",
-      "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-      "/tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json"
+      "/tmp/sq-20260511T1354Z-live-refresh-pair.json",
+      "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+      "/tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json"
     ],
-    "evidence": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
+    "evidence": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
     "lastCommandSet": [
       "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-      "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1220Z-live-refresh-family.json /tmp/sq-20260511T1315Z-live-refresh --selection-mode require-command-capture-compatible"
+      "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1315Z-live-refresh-family.json /tmp/sq-20260511T1354Z-live-refresh --selection-mode require-command-capture-compatible"
     ],
-    "latestLocalCarried": [
-      "default_order",
-      "replay_order"
-    ],
+    "latestLocalCarried": [],
     "recentProgress": [
-      "Ran the next helper-backed comparable family refresh and captured passing ignored-live bundle 1778505581096512806-397620 via split_root_scan.",
-      "Confirmed the newest emitted sibling is locally green on smart-query default/replay while the older active anchor is now carried-drift-only.",
-      "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now carry live-guard and bundle-discovery provenance directly."
+      "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now also carry live_guard_command plus rebuild command/status provenance directly.",
+      "Re-verified the helper at 8 passed in tests/test_refresh_query_expand_broader_family_from_live_guard.py.",
+      "Ran the next helper-backed comparable family refresh and advanced the authoritative family to bundle 1778507721693961206-454028, with replay_order + after_reset_order reopening locally while default_order + query_two narrowed into accepted carried metadata."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
-      "Treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison.",
-      "Treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
-      "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green.",
+      "Treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison.",
+      "Treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
+      "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether replay_order + after_reset_order survive while default_order + query_two remain accepted carried metadata and later_query_drift stays family-only runtime blocking.",
       "Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family."
     ],
-    "newestEmittedBundle": "1778505581096512806-397620",
-    "activeLocalRedAnchor": "1778503891073197025-352766",
+    "newestEmittedBundle": "1778507721693961206-454028",
+    "activeLocalRedAnchor": "1778507721693961206-454028",
     "lastVerification": {
       "command": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-      "result": "PASSED: 8 helper tests passed after live-guard provenance propagation landed in rebuilt pair/family/current-code-reread JSONs.",
-      "when": "2026-05-11 13:15 UTC",
-      "summary": "The 13:15 refresh advanced the authoritative family to /tmp/sq-20260511T1315Z-live-refresh-family.json while the helper tests locked the new report-provenance path.",
+      "result": "PASSED: 8 helper tests passed after live_guard_command and rebuild command/status provenance landed in rebuilt pair/family/current-code-reread JSONs.",
+      "when": "2026-05-11 13:54 UTC",
+      "summary": "The helper tests locked the richer report-provenance path before the 13:54 refresh advanced the authoritative family to /tmp/sq-20260511T1354Z-live-refresh-family.json.",
       "status": "passed"
     },
-    "latestLocalRedAnchor": "1778503891073197025-352766",
-    "parityWorkstream": "broader-expand-parity-green-newest-bundle-older-carried-anchor",
-    "latestAsyncVerificationNote": "13:15 helper-backed family refresh advanced the authoritative family to 543 selected bundles, left the newest emitted sibling locally green, and reduced the older active anchor to carried drift only.",
-    "lastAsyncIgnoredRerunStatus": "helper_refresh_passed_newest_bundle_green_1315z",
+    "latestLocalRedAnchor": "1778507721693961206-454028",
+    "parityWorkstream": "broader-expand-parity-red-newest-bundle-replay-after-reset-anchor",
+    "latestAsyncVerificationNote": "13:54 helper-backed family refresh advanced the authoritative family to 545 selected bundles, made bundle 1778507721693961206-454028 the active local replay/after-reset anchor, and narrowed accepted carried drift to default_order + query_two.",
+    "lastAsyncIgnoredRerunStatus": "helper_refresh_passed_newest_bundle_runtime_only_replay_after_reset_1354z",
     "architecture": null,
-    "currentStage": "broader-expand-parity-green-newest-bundle-older-carried-anchor"
+    "currentStage": "broader-expand-parity-red-newest-bundle-replay-after-reset-anchor"
   },
   "laneState": {
     "builder": {
-      "lastRunAt": "2026-05-11T13:15:00Z",
-      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
-      "lastUpdate": "2026-05-11 13:15 UTC",
-      "lastCompletedWork": "Ran the 13:15 helper-backed refresh from /tmp/sq-20260511T1220Z-live-refresh-family.json to /tmp/sq-20260511T1315Z-live-refresh, confirmed newest emitted bundle 1778505581096512806-397620 is locally green while older sibling 1778503891073197025-352766 remains only carried drift, and propagated live-guard / bundle_discovery metadata into rebuilt report JSONs with focused helper tests.",
+      "lastRunAt": "2026-05-11T13:54:00Z",
+      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+      "lastUpdate": "2026-05-11 13:54 UTC",
+      "lastCompletedWork": "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now also carry live_guard_command plus rebuild_command/status/exit-code provenance, verified that path at 8 passed, and then ran the next helper-backed refresh from /tmp/sq-20260511T1315Z-live-refresh-family.json to /tmp/sq-20260511T1354Z-live-refresh, which emitted bundle 1778507721693961206-454028 and rebuilt the pair/family/current-code-reread chain.",
       "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-      "lastOutcome": "broader_expand_green_newest_bundle_older_carried_anchor_1315z",
-      "activeFamilyReference": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-      "activeLocalAnchor": "1778503891073197025-352766",
+      "lastOutcome": "broader_expand_newest_bundle_replay_after_reset_anchor_1354z",
+      "activeFamilyReference": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+      "activeLocalAnchor": "1778507721693961206-454028",
       "activeParitySeams": {
         "carried": [
           "default_order",
+          "query_two"
+        ],
+        "runtime_only": [
           "replay_order",
           "after_reset_order",
-          "query_two",
           "later_query_drift"
-        ],
-        "runtime_only": []
+        ]
       }
     }
   },
-  "lastUpdate": "2026-05-11 13:15 UTC",
+  "lastUpdate": "2026-05-11 13:54 UTC",
   "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-  "lastOutcome": "broader_expand_green_newest_bundle_older_carried_anchor_1315z",
-  "verificationSummary": "The helper tests stayed green at 8 passed, and the 13:15 helper-backed family refresh showed a locally green newest sibling with only carried-drift branch fanout remaining on the checked family.",
-  "lastUpdateNote": "The 13:15 helper-backed refresh advanced the authoritative family to /tmp/sq-20260511T1315Z-live-refresh-family.json, moved the newest emitted sibling to locally green, and left the older active anchor as carried drift only.",
-  "summary": "2026-05-11 13:15 UTC: the helper-backed family refresh produced a locally green newest sibling, left only carried-drift branch fanout on the checked family, and kept smart-query runtime fixed while helper-built reports learned to carry live-guard provenance directly.",
-  "lastRunSummary": "2026-05-11 13:15 UTC: green helper tests plus a fresh live-family refresh advanced the authoritative family to 543 selected bundles, with newest emitted bundle 1778505581096512806-397620 locally green and older anchor 1778503891073197025-352766 reduced to carried drift only.",
-  "latestEvidence": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-  "lastUpdated": "2026-05-11 13:15 UTC",
+  "lastOutcome": "broader_expand_newest_bundle_replay_after_reset_anchor_1354z",
+  "verificationSummary": "The helper tests stayed green at 8 passed, the refreshed reports now carry both live-guard and rebuild command/status provenance, and the 13:54 helper-backed family refresh narrowed accepted carried drift to default_order + query_two while leaving replay_order + after_reset_order + later_query_drift runtime-blocking across the checked family.",
+  "lastUpdateNote": "The 13:54 helper-backed refresh advanced the authoritative family to /tmp/sq-20260511T1354Z-live-refresh-family.json, moved the newest emitted bundle to active latest local red anchor 1778507721693961206-454028, and narrowed accepted carried drift to default_order + query_two.",
+  "summary": "2026-05-11 13:54 UTC: the helper-built reports learned to carry both live-guard and rebuild command/status provenance, and the next helper-backed family refresh advanced the authoritative family to 545 selected bundles with the newest emitted bundle reopening replay_order + after_reset_order while accepted carried drift narrowed to default_order + query_two.",
+  "lastRunSummary": "2026-05-11 13:54 UTC: green helper tests plus a fresh live-family refresh advanced the authoritative family to 545 selected bundles, made bundle 1778507721693961206-454028 the active latest local red anchor on replay_order + after_reset_order, and left default_order + query_two as accepted carried metadata while later_query_drift stayed family-only runtime blocking.",
+  "latestEvidence": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+  "lastUpdated": "2026-05-11 13:54 UTC",
   "recentProgress": [
-    "Ran the next helper-backed comparable family refresh and captured passing ignored-live bundle 1778505581096512806-397620 via split_root_scan.",
-    "Confirmed the newest emitted sibling is locally green on smart-query default/replay while the older active anchor is now carried-drift-only.",
-    "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now carry live-guard and bundle-discovery provenance directly."
+    "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now also carry live_guard_command plus rebuild command/status provenance directly.",
+    "Re-verified the helper at 8 passed in tests/test_refresh_query_expand_broader_family_from_live_guard.py.",
+    "Ran the next helper-backed comparable family refresh and advanced the authoritative family to bundle 1778507721693961206-454028, with replay_order + after_reset_order reopening locally while default_order + query_two narrowed into accepted carried metadata."
   ],
   "nextActions": [
     "Keep smart-query runtime fixed.",
-    "Treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison.",
-    "Treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
-    "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green.",
+    "Treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison.",
+    "Treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
+    "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether replay_order + after_reset_order survive while default_order + query_two remain accepted carried metadata and later_query_drift stays family-only runtime blocking.",
     "Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family."
   ],
   "lastCommandSet": [
     "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-    "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1220Z-live-refresh-family.json /tmp/sq-20260511T1315Z-live-refresh --selection-mode require-command-capture-compatible"
+    "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1315Z-live-refresh-family.json /tmp/sq-20260511T1354Z-live-refresh --selection-mode require-command-capture-compatible"
   ],
   "latestArtifacts": [
-    "/tmp/sq-20260511T1315Z-live-refresh-pair.json",
-    "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-    "/tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json"
+    "/tmp/sq-20260511T1354Z-live-refresh-pair.json",
+    "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+    "/tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json"
   ],
-  "lastCompletedWork": "Ran the 13:15 helper-backed refresh from /tmp/sq-20260511T1220Z-live-refresh-family.json to /tmp/sq-20260511T1315Z-live-refresh, confirmed newest emitted bundle 1778505581096512806-397620 is locally green while older sibling 1778503891073197025-352766 remains only carried drift, and propagated live-guard / bundle_discovery metadata into rebuilt report JSONs with focused helper tests.",
-  "lastRunAt": "2026-05-11T13:15:00Z",
-  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
-  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1315Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+  "lastCompletedWork": "Updated the live-refresh helper so rebuilt pair/family/current-code-reread JSONs now also carry live_guard_command plus rebuild_command/status/exit-code provenance, verified that path at 8 passed, and then ran the next helper-backed refresh from /tmp/sq-20260511T1315Z-live-refresh-family.json to /tmp/sq-20260511T1354Z-live-refresh, which emitted bundle 1778507721693961206-454028 and rebuilt the pair/family/current-code-reread chain.",
+  "lastRunAt": "2026-05-11T13:54:00Z",
+  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
+  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1354Z-live-refresh-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether replay_order + after_reset_order survive another comparable sibling/family refresh while default_order + query_two remain only accepted carried metadata and later_query_drift stays family-only runtime blocking. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
   "notes": [
+    "2026-05-11 13:54 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py so rebuilt reports now also carry live_guard_command plus rebuild_command/status/exit-code provenance, and locked that path with 8 green helper tests.",
+    "2026-05-11 13:54 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1315Z-live-refresh-family.json /tmp/sq-20260511T1354Z-live-refresh --selection-mode require-command-capture-compatible and rebuilt /tmp/sq-20260511T1354Z-live-refresh-pair.json, /tmp/sq-20260511T1354Z-live-refresh-family.json, and /tmp/sq-20260511T1354Z-live-refresh-family-current-code-reread.json from emitted bundle 1778507721693961206-454028.",
+    "2026-05-11 13:54 UTC: the authoritative family advanced to 545 selected bundles; accepted carried drift narrowed to default_order + query_two, replay_order + after_reset_order reopened on the newest local anchor, and later_query_drift remains family-only runtime blocking.",
     "2026-05-11 13:15 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1220Z-live-refresh-family.json /tmp/sq-20260511T1315Z-live-refresh --selection-mode require-command-capture-compatible and rebuilt /tmp/sq-20260511T1315Z-live-refresh-pair.json, /tmp/sq-20260511T1315Z-live-refresh-family.json, and /tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json from auto-discovered bundle 1778505581096512806-397620.",
     "2026-05-11 13:15 UTC: newest emitted bundle 1778505581096512806-397620 is locally green on smart-query default/replay, while older sibling 1778503891073197025-352766 remains the active latest local red anchor only as carried drift.",
-    "2026-05-11 13:15 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py so rebuilt reports now carry live-guard / bundle_discovery provenance directly, and locked that path with 8 green helper tests.",
     "2026-05-11 13:00 UTC: completed helper-backed live-refresh rebuild from emitted bundle 1778503891073197025-352766 and promoted /tmp/sq-20260511T1220Z-live-refresh-family.json plus /tmp/sq-20260511T1220Z-live-refresh-family-current-code-reread.json as the active family/proof pair.",
     "2026-05-11 13:00 UTC: the new anchor reopens local default/replay order, but it is not a clean runtime-only survivor because qmd also shifted to a different revealed/typed replay family (vec:data-processing, no third vec query, different hyde tail).",
     "2026-05-11 13:00 UTC: keep smart-query runtime fixed; treat the new evidence as mixed-case branch movement, not justification for a ranking tweak.",
     "2026-05-11 12:33 UTC: fixed compare-layer prior-pending persistence recovery and re-rendered /tmp/sq-20260511T1220Z-fixed-pair.json, /tmp/sq-20260511T1220Z-fixed-family.json, and /tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json from bundle 1778502421528354579-313954.",
-    "2026-05-11 12:33 UTC: the repaired family now keeps after_reset_order=after-reset order (bundle count: 273 -> 274) inside accepted carried metadata instead of reopening compatibility_target_freeze_gate.",
-    "2026-05-11 12:33 UTC: latest-local runtime-only reopening rotated to default_order, while replay_order + query_two + later_query_drift remain family-only runtime blockers and after_reset_order remains family-only carried drift.",
-    "2026-05-11 12:20 UTC: the helper-backed live refresh emitted bundle 1778502421528354579-313954 even though the ignored-live guard itself failed, which kept the comparable family evidence chain available for re-rendering."
+    "2026-05-11 12:33 UTC: the repaired family now keeps after_reset_order=after-reset order (bundle count: 273 -> 274) inside accepted carried metadata instead of reopening compatibility_target_freeze_gate."
   ],
-  "runtimeOnlyBlockingBuckets": [],
-  "carriedDriftBuckets": [
-    "default_order",
+  "runtimeOnlyBlockingBuckets": [
     "replay_order",
     "after_reset_order",
-    "query_two",
     "later_query_drift"
   ],
-  "activeFamilyReference": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-  "activeFamilyReport": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-  "authoritativeFamilyReport": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-  "latestFamilyReference": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
-  "activePairReport": "/tmp/sq-20260511T1315Z-live-refresh-pair.json",
-  "authoritativePairReport": "/tmp/sq-20260511T1315Z-live-refresh-pair.json",
-  "activeLocalAnchor": "1778503891073197025-352766",
-  "activeBundle": "1778503891073197025-352766",
-  "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778503891073197025-352766",
-  "evidence": "/tmp/sq-20260511T1315Z-live-refresh-family.json",
+  "carriedDriftBuckets": [
+    "default_order",
+    "query_two"
+  ],
+  "activeFamilyReference": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+  "activeFamilyReport": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+  "authoritativeFamilyReport": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+  "latestFamilyReference": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+  "activePairReport": "/tmp/sq-20260511T1354Z-live-refresh-pair.json",
+  "authoritativePairReport": "/tmp/sq-20260511T1354Z-live-refresh-pair.json",
+  "activeLocalAnchor": "1778507721693961206-454028",
+  "activeBundle": "1778507721693961206-454028",
+  "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778507721693961206-454028",
+  "evidence": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
   "activeParitySeams": {
     "carried": [
       "default_order",
+      "query_two"
+    ],
+    "runtime_only": [
       "replay_order",
       "after_reset_order",
-      "query_two",
       "later_query_drift"
-    ],
-    "runtime_only": []
+    ]
   },
-  "latestLocalRelation": "carried_drift_only",
-  "latestLocalRuntimeOnly": [],
-  "latestLocalCarried": [
-    "default_order",
-    "replay_order"
+  "latestLocalRelation": "runtime_only_only",
+  "latestLocalRuntimeOnly": [
+    "replay_order",
+    "after_reset_order"
   ],
+  "latestLocalCarried": [],
   "familyOnlyCarried": [
-    "after_reset_order",
-    "query_two",
-    "later_query_drift"
+    "default_order",
+    "query_two"
   ],
-  "familyOnlyRuntimeOnly": [],
-  "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 543-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and remains honesty proof rather than runtime-retarget authority because the reread still is not proof that one mismatch survives cleanly across the checked qmd family.",
-  "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T1220Z-fixed-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the helper-backed live-refresh path again to judge whether latest-local default_order persists while family-only replay_order + query_two + later_query_drift stay runtime-only blockers and after_reset_order remains accepted carried metadata.",
-  "currentCodeReread": "/tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json",
-  "currentCodeFamilyReport": "/tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json",
-  "newestEmittedBundle": "1778502421528354579-313954",
-  "activeLocalRedAnchor": "1778502421528354579-313954",
-  "latestLocalRedAnchor": "1778502421528354579-313954",
-  "lastVerification": {
-    "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'prior_pending_bundle_count_persistence_refresh_bucket_keys_recovers_inactive_prior_pending_keys or accepts_lone_persisted_after_reset_bundle_count_drift_by_policy or accepts_lone_persisted_after_reset_from_inactive_prior_refresh_payload or accepts_persisted_after_reset_with_embedded_accepted_carry or accept_persisted_after_reset_bundle_count_drift' && python3 scripts/rebuild_query_expand_broader_family_reports.py 1778502421528354579-313954 /tmp/sq-20260511T1206Z-family.json /tmp/sq-20260511T1220Z-fixed --maintained-report-dir target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 --split-root /home/marcellus/.openclaw/workspace/repos/memory-projects/smart-query/target/probe-artifacts/query-expand-side-by-side --selection-mode require-command-capture-compatible",
-    "result": "PASSED: 5 focused compare tests passed, and the repaired family re-render restored carried_forward_with_accepted_bundle_count_drift / ready_to_freeze on the 12:20 comparable family.",
-    "when": "2026-05-11 12:33 UTC",
-    "summary": "The authoritative family moved to /tmp/sq-20260511T1220Z-fixed-family.json, after_reset_order persistence stayed accepted by policy, and latest-local default_order became the active reopen.",
-    "status": "passed"
-  },
-  "latestAsyncVerificationNote": "12:33 compare-layer fix and family re-render restored accepted after_reset carry on the 12:20 comparable family while the active local reopen rotated to default_order.",
-  "lastAsyncIgnoredRerunStatus": "helper_refresh_failed_but_bundle_rebuilt_1220z_repaired",
-  "parityWorkstream": "broader-expand-parity-default-order-local-reopen-after-reset-carry-repaired"
+  "familyOnlyRuntimeOnly": [
+    "later_query_drift"
+  ]
 }

@@ -95,6 +95,10 @@ class MainFlowTests(unittest.TestCase):
             for report_path in (pair_json, family_json, reread_json):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
                 self.assertTrue(report["seed"])
+                self.assertEqual(
+                    report["live_guard_command"],
+                    MODULE.build_live_guard_command(MODULE.DEFAULT_TEST_NAME),
+                )
                 self.assertEqual(report["live_guard_status"], "passed")
                 self.assertEqual(report["live_guard_exit_code"], 0)
                 self.assertEqual(report["live_guard_bundle_label"], discovered_bundle.name)
@@ -106,6 +110,24 @@ class MainFlowTests(unittest.TestCase):
                     [str(discovered_bundle.resolve())],
                 )
                 self.assertEqual(report["preexisting_split_bundle_count"], 1)
+                self.assertEqual(
+                    report["rebuild_command"],
+                    [
+                        MODULE.sys.executable,
+                        str(rebuild_script),
+                        discovered_bundle.name,
+                        str(prior_family.resolve()),
+                        str(output_prefix),
+                        "--maintained-report-dir",
+                        str(MODULE.DEFAULT_MAINTAINED_REPORT_DIR.expanduser()),
+                        "--split-root",
+                        str(split_root.resolve()),
+                        "--selection-mode",
+                        "require-command-capture-compatible",
+                    ],
+                )
+                self.assertEqual(report["rebuild_status"], "passed")
+                self.assertEqual(report["rebuild_exit_code"], 0)
                 self.assertTrue(report["live_guard_stdout_path"].endswith("-live-guard.stdout.txt"))
                 self.assertTrue(report["live_guard_stderr_path"].endswith("-live-guard.stderr.txt"))
                 self.assertTrue(report["live_guard_summary_path"].endswith("-live-guard-summary.json"))
@@ -175,6 +197,25 @@ class MainFlowTests(unittest.TestCase):
                     "sq-refresh-family-current-code-reread.json"
                 )
             )
+
+            for report_path in MODULE.build_report_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    report["live_guard_command"],
+                    MODULE.build_live_guard_command(MODULE.DEFAULT_TEST_NAME),
+                )
+                self.assertEqual(report["live_guard_status"], "failed")
+                self.assertEqual(report["live_guard_exit_code"], 101)
+                self.assertEqual(
+                    report["live_guard_bundle_label"],
+                    "1778485829212727259-4064885",
+                )
+                self.assertEqual(report["bundle_discovery_method"], "bundle_line")
+                self.assertEqual(report["bundle_discovery_candidate_count"], 0)
+                self.assertEqual(report["bundle_discovery_candidates"], [])
+                self.assertEqual(report["rebuild_status"], "passed")
+                self.assertEqual(report["rebuild_exit_code"], 0)
+                self.assertTrue(report["rebuild_command"][0].endswith("python") or report["rebuild_command"][0].endswith("python3"))
 
     def test_main_raises_when_live_guard_emits_no_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
