@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-posture-transition-no-gate-summary-locked
+- current_stage: broader-expand-parity-local-pair-green-after-reset-persistence-review
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -20,19 +20,20 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-11 09:45 UTC**.
-- Latest builder/testing follow-through: **2026-05-11 09:45 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-20260511T0945Z-family.json`.
-- Active prior same-mode family reference: `/tmp/sq-20260511T0821Z-family.json`.
-- Active local anchor inside the checked family: `1778492856800691457-58911`.
-- The authoritative same-mode family snapshot is `/tmp/sq-20260511T0945Z-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `536` command-capture-compatible selected bundles, preserves `prior_family_report_selection_relation.status=selection_mode_match`, tightens to `compatibility_target_contract_continuity.status=carried_forward_exactly` while staying `compatibility_target_freeze_gate.status=ready_to_freeze` and `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, and now renders the softened posture honestly even though the freeze/runtime gates themselves did not change.
-- Latest builder/testing follow-through at 09:45 UTC tightened `scripts/compare_query_expand_broader_artifacts.py` so `compatibility_target_posture_transition.effect_summary` no longer goes blank on softened/hardened no-gate-change family transitions, then rebuilt the 09:45 pair/family/current-code-reread reports from the newest emitted bundle.
-- The active checked-family anchor is now bundle `1778492856800691457-58911`: relative to the prior 08:21 family, the newest emitted bundle is itself the active latest local red anchor and reopens `default_order + replay_order + after_reset_order` locally.
-- The matching current-code honesty proof is `/tmp/sq-20260511T0945Z-family-current-code-reread.json`; it reuses the same frozen `536`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
-- Runtime posture is still blocked: this slice improved family-summary honesty and tightened the live-family continuity call, but runtime retargeting still stays blocked while the checked family keeps seam fanout open across `default_order + replay_order + after_reset_order + query_two + later_query_drift`.
+- Latest authoritative same-mode family refresh: **2026-05-11 10:29 UTC**.
+- Latest builder/testing follow-through: **2026-05-11 10:29 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-20260511T1029Z-family.json`.
+- Active prior same-mode family reference: `/tmp/sq-20260511T1018Z-family.json`.
+- Active local anchor inside the checked family: `1778494691785501101-108484`.
+- The authoritative same-mode family snapshot is `/tmp/sq-20260511T1029Z-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `539` command-capture-compatible selected bundles, preserves `prior_family_report_selection_relation.status=selection_mode_match`, and re-hardens to `compatibility_target_contract_continuity.status=contract_changed`, `compatibility_target_freeze_gate.status=blocked_on_contract_change`, and `freeze_vs_runtime_decision.status=freeze_candidate_runtime_blocked` because bundle-count drift now spans `default_order + replay_order + after_reset_order + query_two`, with `after_reset_order` newly entering pending persistence review while `later_query_drift` stays the lone family runtime-only blocker.
+- Latest builder/testing follow-through at 10:29 UTC reused the helper-backed live-refresh path on the next comparable family, rebuilt the 10:29 pair/family/current-code-reread reports from emitted bundle `1778495562129264923-132093`, and confirmed that the newest local pair itself is now green on default/replay.
+- The active checked-family anchor remains bundle `1778494691785501101-108484`: relative to the new 10:29 family, the newest emitted sibling is greener than the still-active anchor, and `latest_local_anchor_freeze_vs_runtime_relation.status=carried_drift_only` means the anchor now only carries `after_reset_order` drift locally instead of reopening any latest-local runtime-only seam.
+- The matching current-code honesty proof is `/tmp/sq-20260511T1029Z-family-current-code-reread.json`; it reuses the same frozen `539`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
+- Runtime posture is still blocked: the newest local pair is green, but runtime retargeting still stays blocked while the live family hardens on family-side `default_order + replay_order + after_reset_order + query_two` drift, `later_query_drift` remains runtime-only on the live family, and the frozen-subset reread still fans out across all five broader-expand seams.
 
 ## Verified gates
 
+- `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1018Z-family.json /tmp/sq-20260511T1029Z`
 - `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'compatibility_target_posture_transition or reports_no_gate_change_posture_effect_summary_when_statuses_shift'`
 - `python3 scripts/rebuild_query_expand_broader_family_reports.py 1778492856800691457-58911 /tmp/sq-20260511T0821Z-family.json /tmp/sq-20260511T0945Z`
 - `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py`
