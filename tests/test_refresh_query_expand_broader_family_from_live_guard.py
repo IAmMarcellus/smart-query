@@ -76,6 +76,22 @@ class ResolveHelperTests(unittest.TestCase):
                 (qmd_dist_root.resolve(), "prior_family_report.qmd_dist_root"),
             )
 
+    def test_resolve_qmd_dist_root_uses_env_qmd_dist_root_when_prior_family_has_no_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            qmd_dist_root = pathlib.Path(temp_dir) / "qmd-dist"
+            qmd_dist_root.mkdir()
+            (qmd_dist_root / "store.js").write_text("// stub\n", encoding="utf-8")
+            (qmd_dist_root / "llm.js").write_text("// stub\n", encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"QMD_DIST_ROOT": str(qmd_dist_root)}, clear=False):
+                self.assertEqual(
+                    MODULE.resolve_qmd_dist_root(
+                        None,
+                        prior_family_report={},
+                    ),
+                    (qmd_dist_root.resolve(), "env:QMD_DIST_ROOT"),
+                )
+
     def test_resolve_qmd_dist_root_raises_when_prior_family_path_is_missing(self) -> None:
         missing_root = pathlib.Path("/tmp/nonexistent-qmd-dist-root-for-refresh-helper")
         with self.assertRaisesRegex(FileNotFoundError, "prior family report recorded qmd_dist_root"):
@@ -184,6 +200,64 @@ class MainFlowTests(unittest.TestCase):
                     ],
                 )
 
+    def test_main_records_auto_detected_qmd_dist_root_in_summary_and_rebuild_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            qmd_dist_root = root / "qmd-dist"
+            qmd_dist_root.mkdir()
+            (qmd_dist_root / "store.js").write_text("// stub\n", encoding="utf-8")
+            (qmd_dist_root / "llm.js").write_text("// stub\n", encoding="utf-8")
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout=(
+                    "replay-aware artifact bundle: /tmp/query-expand-side-by-side/1778485829212727259-4064885\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                with mock.patch.dict(os.environ, {"QMD_DIST_ROOT": str(qmd_dist_root)}, clear=False):
+                    argv = [
+                        "refresh",
+                        str(prior_family),
+                        str(output_prefix),
+                        "--rebuild-script",
+                        str(rebuild_script),
+                    ]
+                    with mock.patch.object(MODULE.sys, "argv", argv):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["qmd_dist_root"], str(qmd_dist_root.resolve()))
+            self.assertEqual(summary["qmd_dist_root_source"], "env:QMD_DIST_ROOT")
+            self.assertIn("--qmd-dist-root", summary["rebuild_command"])
+            self.assertEqual(summary["rebuild_command"][-1], str(qmd_dist_root.resolve()))
+
+            for report_path in MODULE.build_report_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["live_guard_qmd_dist_root"], str(qmd_dist_root.resolve()))
+                self.assertEqual(report["live_guard_qmd_dist_root_source"], "env:QMD_DIST_ROOT")
+
     def test_main_propagates_discovered_bundle_metadata_into_rebuilt_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -222,17 +296,18 @@ class MainFlowTests(unittest.TestCase):
             run_side_effect.call_count = 0
 
             with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
-                argv = [
-                    "refresh",
-                    str(prior_family),
-                    str(output_prefix),
-                    "--rebuild-script",
-                    str(rebuild_script),
-                    "--split-root",
-                    str(split_root),
-                ]
-                with mock.patch.object(MODULE.sys, "argv", argv):
-                    exit_code = MODULE.main()
+                with mock.patch.object(MODULE, "autodetect_qmd_dist_root", return_value=(None, None)):
+                    argv = [
+                        "refresh",
+                        str(prior_family),
+                        str(output_prefix),
+                        "--rebuild-script",
+                        str(rebuild_script),
+                        "--split-root",
+                        str(split_root),
+                    ]
+                    with mock.patch.object(MODULE.sys, "argv", argv):
+                        exit_code = MODULE.main()
 
             self.assertEqual(exit_code, 0)
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -101,6 +102,54 @@ def resolve_selection_mode(
     return DEFAULT_SELECTION_MODE, "default"
 
 
+def autodetect_qmd_dist_root() -> tuple[pathlib.Path | None, str | None]:
+    candidates: list[tuple[str, pathlib.Path]] = []
+    qmd_dist_root_env = os.environ.get("QMD_DIST_ROOT")
+    if qmd_dist_root_env:
+        candidates.append(("env:QMD_DIST_ROOT", pathlib.Path(qmd_dist_root_env).expanduser()))
+
+    bun_install_env = os.environ.get("BUN_INSTALL")
+    if bun_install_env:
+        candidates.append(
+            (
+                "env:BUN_INSTALL",
+                pathlib.Path(bun_install_env).expanduser()
+                / "install"
+                / "global"
+                / "node_modules"
+                / "@tobilu"
+                / "qmd"
+                / "dist",
+            )
+        )
+
+    candidates.append(
+        (
+            "default-bun-global-install",
+            pathlib.Path.home()
+            / ".bun"
+            / "install"
+            / "global"
+            / "node_modules"
+            / "@tobilu"
+            / "qmd"
+            / "dist",
+        )
+    )
+
+    seen_candidates: set[str] = set()
+    for source, candidate in candidates:
+        resolved_candidate = candidate.expanduser().resolve(strict=False)
+        resolved_key = str(resolved_candidate)
+        if resolved_key in seen_candidates:
+            continue
+        seen_candidates.add(resolved_key)
+        if (resolved_candidate / "store.js").exists() and (resolved_candidate / "llm.js").exists():
+            return resolved_candidate, source
+
+    return None, None
+
+
 def resolve_qmd_dist_root(
     requested_qmd_dist_root: pathlib.Path | None,
     *,
@@ -110,16 +159,16 @@ def resolve_qmd_dist_root(
         return requested_qmd_dist_root.expanduser().resolve(), "explicit"
 
     prior_qmd_dist_root = str(prior_family_report.get("qmd_dist_root") or "").strip()
-    if not prior_qmd_dist_root:
-        return None, None
+    if prior_qmd_dist_root:
+        candidate = pathlib.Path(prior_qmd_dist_root).expanduser().resolve()
+        if not candidate.exists():
+            raise FileNotFoundError(
+                "prior family report recorded qmd_dist_root "
+                f"{candidate}, but that path no longer exists; pass --qmd-dist-root explicitly or rebuild the lane from a valid qmd install"
+            )
+        return candidate, "prior_family_report.qmd_dist_root"
 
-    candidate = pathlib.Path(prior_qmd_dist_root).expanduser().resolve()
-    if not candidate.exists():
-        raise FileNotFoundError(
-            "prior family report recorded qmd_dist_root "
-            f"{candidate}, but that path no longer exists; pass --qmd-dist-root explicitly or rebuild the lane from a valid qmd install"
-        )
-    return candidate, "prior_family_report.qmd_dist_root"
+    return autodetect_qmd_dist_root()
 
 
 def extract_bundle_label(stdout: str, stderr: str) -> str | None:
