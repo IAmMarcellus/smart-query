@@ -21,6 +21,12 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
 
 
+def write_stub_rebuilt_reports(output_prefix: pathlib.Path) -> None:
+    for path in MODULE.build_report_paths(output_prefix):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"seed": true}\n', encoding="utf-8")
+
+
 class ExtractBundleLabelTests(unittest.TestCase):
     def test_extracts_latest_bundle_label_from_stdout_or_stderr(self) -> None:
         stdout = "replay-aware artifact bundle: /tmp/query-expand-side-by-side/111-old\n"
@@ -34,6 +40,76 @@ class ExtractBundleLabelTests(unittest.TestCase):
 
 
 class MainFlowTests(unittest.TestCase):
+    def test_main_propagates_discovered_bundle_metadata_into_rebuilt_reports(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "split-root"
+            split_root.mkdir(parents=True)
+            preexisting_bundle = split_root / "1778494525989976863-103736"
+            preexisting_bundle.mkdir()
+            output_prefix = root / "artifacts" / "sq-refresh"
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout="running 1 test\n.\n",
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+            discovered_bundle = split_root / "1778494525989976863-103737"
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    discovered_bundle.mkdir()
+                    return live_guard
+
+                for path in (pair_json, family_json, reread_json):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text('{"seed": true}\n', encoding="utf-8")
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+
+            for report_path in (pair_json, family_json, reread_json):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertTrue(report["seed"])
+                self.assertEqual(report["live_guard_status"], "passed")
+                self.assertEqual(report["live_guard_exit_code"], 0)
+                self.assertEqual(report["live_guard_bundle_label"], discovered_bundle.name)
+                self.assertEqual(report["live_guard_bundle_path"], str(discovered_bundle.resolve()))
+                self.assertEqual(report["bundle_discovery_method"], "split_root_scan")
+                self.assertEqual(report["bundle_discovery_candidate_count"], 1)
+                self.assertEqual(
+                    report["bundle_discovery_candidates"],
+                    [str(discovered_bundle.resolve())],
+                )
+                self.assertEqual(report["preexisting_split_bundle_count"], 1)
+                self.assertTrue(report["live_guard_stdout_path"].endswith("-live-guard.stdout.txt"))
+                self.assertTrue(report["live_guard_stderr_path"].endswith("-live-guard.stderr.txt"))
+                self.assertTrue(report["live_guard_summary_path"].endswith("-live-guard-summary.json"))
+
     def test_main_rebuilds_reports_after_failed_live_guard_when_bundle_is_present(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -54,7 +130,17 @@ class MainFlowTests(unittest.TestCase):
             )
             rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
 
-            with mock.patch.object(MODULE.subprocess, "run", side_effect=[live_guard, rebuild]) as run_mock:
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
                 argv = [
                     "refresh",
                     str(prior_family),
@@ -144,7 +230,17 @@ class MainFlowTests(unittest.TestCase):
             )
             rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
 
-            with mock.patch.object(MODULE.subprocess, "run", side_effect=[live_guard, rebuild]):
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
                 argv = [
                     "refresh",
                     str(prior_family),
@@ -187,6 +283,7 @@ class MainFlowTests(unittest.TestCase):
                     os.utime(preexisting_bundle, None)
                     discovered_bundle.mkdir()
                     return live_guard
+                write_stub_rebuilt_reports(output_prefix)
                 return rebuild
 
             run_side_effect.call_count = 0

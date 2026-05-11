@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-local-pair-green-after-reset-persistence-review
+- current_stage: broader-expand-parity-green-newest-bundle-older-carried-anchor
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -20,17 +20,18 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-11 12:20 UTC** (re-rendered/fixed at **12:33 UTC** from the same emitted bundle).
-- Latest builder/testing follow-through: **2026-05-11 12:33 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-20260511T1220Z-fixed-family.json`.
-- Active prior same-mode family reference: `/tmp/sq-20260511T1206Z-family.json`.
-- Active local anchor inside the checked family: `1778502421528354579-313954`.
-- The authoritative same-mode family snapshot is `/tmp/sq-20260511T1220Z-fixed-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `541` command-capture-compatible selected bundles, preserves `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, `compatibility_target_freeze_gate.status=ready_to_freeze`, and `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, and correctly keeps `after_reset_order=after-reset order (bundle count: 273 -> 274)` inside accepted carried metadata instead of reopening the freeze gate.
-- Latest builder/testing follow-through at 12:20 UTC used the helper-backed live-refresh path from `/tmp/sq-20260511T1206Z-family.json`; the ignored-live guard itself failed (`exit_code=101`) but still emitted bundle `1778502421528354579-313954`, which the helper rebuilt into the next pair/family/current-code-reread chain.
-- Latest builder/testing follow-through at 12:33 UTC fixed the compare layer so prior pending persistence-review state is recovered from inactive `bundle_count_persistence_refresh.prior_pending_persistence_refresh_bucket_keys` metadata as well as active review payloads, then re-rendered the 12:20 family off the same emitted bundle to restore the intended accepted-carry posture.
-- The active checked-family anchor is now bundle `1778502421528354579-313954`: `latest_local_anchor_freeze_vs_runtime_relation.status=runtime_only_only` means the newest local reopen is now only `default_order`, while accepted carried drift remains family-only on `after_reset_order` and family-only runtime blockers remain `replay_order + query_two + later_query_drift`.
-- The matching current-code honesty proof is `/tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json`; it reuses the same frozen `541`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
-- Runtime posture is still blocked: the repaired live family is freeze-ready again, but runtime retargeting still stays blocked while the latest local anchor reopens `default_order`, family-only runtime blockers remain on `replay_order + query_two + later_query_drift`, and the frozen-subset reread still fans out across all five broader-expand seams.
+- Latest authoritative same-mode family refresh: **2026-05-11 13:15 UTC**.
+- Latest builder/testing follow-through: **2026-05-11 13:15 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-20260511T1315Z-live-refresh-family.json`.
+- Active prior same-mode family reference: `/tmp/sq-20260511T1220Z-live-refresh-family.json`.
+- Active local anchor inside the checked family: `1778503891073197025-352766`.
+- The authoritative same-mode family snapshot is `/tmp/sq-20260511T1315Z-live-refresh-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `543` command-capture-compatible selected bundles, preserves `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, preserves `compatibility_target_freeze_gate.status=ready_to_freeze`, and keeps `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, but the blocker shape is now narrower and more honest: accepted bundle-count carry spans `default order + replay order + after-reset order + query-#2 + later-query drift`, so runtime retarget stays blocked by sibling branch fanout rather than a surviving runtime-only seam.
+- Latest builder/testing follow-through at 13:15 UTC ran `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1220Z-live-refresh-family.json /tmp/sq-20260511T1315Z-live-refresh --selection-mode require-command-capture-compatible`; the ignored-live guard passed, auto-discovered bundle `1778505581096512806-397620` via `split_root_scan`, and rebuilt the pair/family/current-code-reread chain successfully.
+- The newest emitted bundle is greener than the checked-family anchor now: `newest_emitted_split_bundle.status=locally_green_newest_bundle_keeps_older_red_anchor_active` says bundle `1778505581096512806-397620` is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling `1778503891073197025-352766`.
+- The active checked-family anchor is therefore older and narrower: `latest_local_anchor_freeze_vs_runtime_relation.status=carried_drift_only` means older bundle `1778503891073197025-352766` now reopens only carried-drift seams (`default_order + replay_order`), while family-only carried remainder sits on `after_reset_order + query_two + later_query_drift`.
+- The matching current-code honesty proof is `/tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json`; it reuses the same frozen `543`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
+- Latest helper integrity slice: `scripts/refresh_query_expand_broader_family_from_live_guard.py` now also writes live-guard / `bundle_discovery_*` provenance directly into rebuilt pair/family/current-code-reread JSONs instead of leaving that metadata only in the helper summary JSON; `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py` stayed green at `8 passed`.
+- Runtime posture is still blocked, but for a better reason: the newest emitted sibling is locally green and no mismatch currently survives cleanly across the checked qmd family, so smart-query runtime stays fixed until a future comparable sibling/family refresh produces a stable survivor instead of more branch fanout.
 
 ## Verified gates
 
@@ -109,9 +110,9 @@
 ## Immediate next move
 
 - Keep smart-query runtime fixed.
-- Treat `/tmp/sq-20260511T1220Z-fixed-family.json` as the authoritative same-mode family snapshot and `/tmp/sq-20260511T1220Z-fixed-family-current-code-reread.json` as the newest matching frozen-subset honesty proof for this seam.
-- Treat bundle `1778502421528354579-313954` as the active latest local red anchor, keep the current split explicit (anchor-local runtime-only reopen on `default_order`; family-only accepted carried drift on `after_reset_order`; family-only runtime blockers on `replay_order + query_two + later_query_drift`; frozen-subset reread carry-forward on the same 541-bundle subset with runtime still blocked across `default_order + replay_order + after_reset_order + query_two + later_query_drift`), and use that exact split as the concrete evidence surface for the next pass.
-- Keep the next parity-capable move runtime-conservative: run the next comparable sibling/family refresh with `scripts/refresh_query_expand_broader_family_from_live_guard.py` (or `make refresh-query-expand-broader-family-live QUERY_EXPAND_BROADER_PRIOR_FAMILY=... QUERY_EXPAND_BROADER_OUTPUT_PREFIX=...`) and judge whether latest-local `default_order` persists while family-only `replay_order + query_two + later_query_drift` stay off-anchor and `after_reset_order` remains accepted carried metadata before any runtime-retarget talk; the helper still refuses ambiguous green split-root discovery and records `bundle_discovery_*` metadata in its summary JSON.
+- Treat `/tmp/sq-20260511T1315Z-live-refresh-family.json` as the authoritative same-mode family snapshot and `/tmp/sq-20260511T1315Z-live-refresh-family-current-code-reread.json` as the newest matching frozen-subset honesty proof for this seam.
+- Treat bundle `1778503891073197025-352766` as the active latest local red anchor and bundle `1778505581096512806-397620` as the newest emitted locally green sibling; keep that split explicit (older-anchor carried drift on `default_order + replay_order`, family-only carried remainder on `after_reset_order + query_two + later_query_drift`, newest emitted bundle locally green on smart-query default/replay, and frozen-subset reread carry-forward on the same 543-bundle subset), and use that exact split as the concrete evidence surface for the next pass.
+- Keep the next parity-capable move runtime-conservative: run the next comparable sibling/family refresh with `scripts/refresh_query_expand_broader_family_from_live_guard.py` (or `make refresh-query-expand-broader-family-live QUERY_EXPAND_BROADER_PRIOR_FAMILY=... QUERY_EXPAND_BROADER_OUTPUT_PREFIX=...`) and judge whether the older carried-drift-only anchor ages out while the newest emitted sibling stays locally green before any runtime-retarget talk; the helper now also propagates live-guard / `bundle_discovery_*` provenance into rebuilt reports, still refuses ambiguous green split-root discovery, and keeps the summary JSON as the authoritative command transcript.
 - Keep `scripts/rebuild_query_expand_broader_family_reports.py` for explicit anchor-follow-up when a bundle label is already known, but prefer the live-refresh wrapper when the next pass needs to rerun the ignored-live guard and rebuild the evidence chain together.
 - Use the `prior_family_report_reference` comparison-kind signal when reading future current-tree rereads: `comparable_family_refresh` is live-family evidence, while `frozen_subset_reread` is only a current-tree honesty proof. Do not reopen freeze or runtime-retarget talk unless the checked-family posture materially changes again.
 
@@ -119,10 +120,10 @@
 
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
-- the authoritative checked family is `/tmp/sq-20260511T1029Z-family.json`, and it now re-hardens the maintained contract call while the full checked-family seam bucket set remains open across `default_order + replay_order + after_reset_order + query_two + later_query_drift`
-- the narrowed target stays freeze-ready only on the frozen-subset reread (`carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`), but that honesty proof still is not runtime-retarget authority because no mismatch yet survives cleanly across the checked qmd default/replay/reset sibling set
-- active anchor `1778494691785501101-108484` now only carries `after_reset_order` drift locally while newer emitted sibling `1778495562129264923-132093` is greener, yet the family-level blocker fanout still does not collapse and `later_query_drift` remains runtime-only
-- the 11:45 helper hardening removed one more ambiguous evidence risk on green reruns, but it did not change the authoritative family posture or justify runtime retargeting
+- the authoritative checked family is `/tmp/sq-20260511T1315Z-live-refresh-family.json`, and it now carries accepted bundle-count drift across `default_order + replay_order + after_reset_order + query_two + later_query_drift` rather than exposing a clean runtime-only survivor
+- the narrowed target stays freeze-ready on both the live family and the frozen-subset reread (`carried_forward_with_accepted_bundle_count_drift` on the live family, `carried_forward_exactly` on the reread), but neither report is runtime-retarget authority because no mismatch currently survives cleanly across the checked qmd default/replay/reset sibling set
+- active anchor `1778503891073197025-352766` now reopens only carried-drift seams locally while newer emitted sibling `1778505581096512806-397620` is locally green, so the remaining block is sibling branch fanout rather than a stable runtime-only seam
+- the 13:15 helper metadata propagation removed one more provenance gap in rebuilt reports, but it still did not justify any smart-query runtime change
 
 ## Latest evidence snapshot
 

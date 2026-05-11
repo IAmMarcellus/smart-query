@@ -48,6 +48,17 @@ def build_transcript_paths(output_prefix: pathlib.Path) -> tuple[pathlib.Path, p
     )
 
 
+def build_report_paths(output_prefix: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
+    prefix = output_prefix.expanduser()
+    parent = prefix.parent
+    stem = prefix.name
+    return (
+        parent / f"{stem}-pair.json",
+        parent / f"{stem}-family.json",
+        parent / f"{stem}-family-current-code-reread.json",
+    )
+
+
 def run_command(argv: Sequence[str], *, capture_output: bool) -> subprocess.CompletedProcess[str]:
     print("+", " ".join(str(arg) for arg in argv))
     return subprocess.run(
@@ -110,6 +121,34 @@ def discover_new_bundle_dirs(
     preexisting_bundle_dirs: set[pathlib.Path],
 ) -> list[pathlib.Path]:
     return [path for path in list_split_bundle_dirs(split_root) if path not in preexisting_bundle_dirs]
+
+
+def annotate_rebuilt_report(
+    report_path: pathlib.Path,
+    *,
+    summary: dict[str, object],
+    summary_path: pathlib.Path,
+) -> None:
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not isinstance(report, dict):
+        raise ValueError(f"expected top-level object in rebuilt report {report_path}")
+
+    report.update(
+        {
+            "live_guard_status": summary["status"],
+            "live_guard_exit_code": summary["exit_code"],
+            "live_guard_bundle_label": summary["bundle_label"],
+            "live_guard_bundle_path": summary["bundle_path"],
+            "bundle_discovery_method": summary["bundle_discovery_method"],
+            "bundle_discovery_candidate_count": summary["bundle_discovery_candidate_count"],
+            "bundle_discovery_candidates": summary["bundle_discovery_candidates"],
+            "preexisting_split_bundle_count": summary["preexisting_split_bundle_count"],
+            "live_guard_stdout_path": summary["stdout_path"],
+            "live_guard_stderr_path": summary["stderr_path"],
+            "live_guard_summary_path": str(summary_path),
+        }
+    )
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -225,6 +264,7 @@ def main() -> int:
     summary["bundle_discovery_candidate_count"] = len(bundle_discovery_candidates)
     summary["bundle_discovery_candidates"] = bundle_discovery_candidates
     summary["preexisting_split_bundle_count"] = len(preexisting_bundle_dirs)
+    pair_json, family_json, current_code_reread_json = build_report_paths(output_prefix)
 
     if bundle_label is None:
         summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -255,11 +295,9 @@ def main() -> int:
         rebuild_command.extend(["--qmd-dist-root", str(args.qmd_dist_root.expanduser())])
 
     summary["rebuild_command"] = rebuild_command
-    summary["pair_json"] = str(output_prefix.parent / f"{output_prefix.name}-pair.json")
-    summary["family_json"] = str(output_prefix.parent / f"{output_prefix.name}-family.json")
-    summary["current_code_reread_json"] = str(
-        output_prefix.parent / f"{output_prefix.name}-family-current-code-reread.json"
-    )
+    summary["pair_json"] = str(pair_json)
+    summary["family_json"] = str(family_json)
+    summary["current_code_reread_json"] = str(current_code_reread_json)
 
     rebuild_completed = run_command(rebuild_command, capture_output=False)
     summary["rebuild_exit_code"] = rebuild_completed.returncode
@@ -267,6 +305,9 @@ def main() -> int:
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if rebuild_completed.returncode != 0:
         raise subprocess.CalledProcessError(rebuild_completed.returncode, rebuild_command)
+
+    for report_path in (pair_json, family_json, current_code_reread_json):
+        annotate_rebuilt_report(report_path, summary=summary, summary_path=summary_path)
 
     print(f"live_guard_status={summary['status']}")
     print(f"live_guard_exit_code={summary['exit_code']}")
