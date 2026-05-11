@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-family-branch-fanout-open
+- current_stage: broader-expand-parity-after-reset-persistence-review-open
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
