@@ -503,6 +503,70 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(summary["bundle_discovery_candidates"], [str(discovered_bundle.resolve())])
             self.assertEqual(summary["preexisting_split_bundle_count"], 1)
 
+    def test_main_discovers_only_new_bundle_from_split_root_after_failed_live_guard_without_bundle_line(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "split-root"
+            split_root.mkdir(parents=True)
+            preexisting_bundle = split_root / "1778494525989976863-103736"
+            preexisting_bundle.mkdir()
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout="running 1 test\n",
+                stderr="error: test failed\n",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+            discovered_bundle = split_root / "1778494525989976863-103737"
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    os.utime(preexisting_bundle, None)
+                    discovered_bundle.mkdir()
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(run_mock.call_count, 2)
+
+            stdout_path, stderr_path, summary_path = MODULE.build_transcript_paths(output_prefix)
+            self.assertEqual(stdout_path.read_text(encoding="utf-8"), live_guard.stdout)
+            self.assertEqual(stderr_path.read_text(encoding="utf-8"), live_guard.stderr)
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "failed")
+            self.assertEqual(summary["exit_code"], 101)
+            self.assertEqual(summary["bundle_label"], discovered_bundle.name)
+            self.assertEqual(summary["bundle_path"], str(discovered_bundle.resolve()))
+            self.assertEqual(summary["bundle_discovery_method"], "split_root_scan")
+            self.assertEqual(summary["bundle_discovery_candidate_count"], 1)
+            self.assertEqual(summary["bundle_discovery_candidates"], [str(discovered_bundle.resolve())])
+            self.assertEqual(summary["preexisting_split_bundle_count"], 1)
+
     def test_main_raises_when_green_live_guard_creates_multiple_new_split_bundles_without_bundle_line(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -539,7 +603,7 @@ class MainFlowTests(unittest.TestCase):
                     str(split_root),
                 ]
                 with mock.patch.object(MODULE.sys, "argv", argv):
-                    with self.assertRaisesRegex(RuntimeError, "created multiple new split bundles"):
+                    with self.assertRaisesRegex(RuntimeError, "did not emit a replay-aware artifact bundle line and created multiple new split bundles"):
                         MODULE.main()
 
             stdout_path, stderr_path, summary_path = MODULE.build_transcript_paths(output_prefix)

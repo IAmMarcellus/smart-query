@@ -308,7 +308,7 @@ def main() -> int:
     bundle_path = extract_bundle_path(stdout, stderr)
     bundle_discovery_method = "bundle_line" if bundle_label is not None else None
     bundle_discovery_candidates: list[str] = []
-    if bundle_label is None and completed.returncode == 0:
+    if bundle_label is None:
         discovered_bundle_dirs = discover_new_bundle_dirs(split_root, preexisting_bundle_dirs)
         bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
         if len(discovered_bundle_dirs) == 1:
@@ -344,7 +344,7 @@ def main() -> int:
         summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         if bundle_discovery_method == "ambiguous_split_root_scan":
             raise RuntimeError(
-                "ignored-live broader expand guard passed without a replay-aware artifact bundle line and created multiple new split bundles; "
+                "ignored-live broader expand guard did not emit a replay-aware artifact bundle line and created multiple new split bundles; "
                 f"settle concurrent emitters or rebuild explicitly from one anchor via {args.rebuild_script.expanduser()} (candidates: {', '.join(bundle_discovery_candidates)})"
             )
         raise RuntimeError(
