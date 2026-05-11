@@ -672,9 +672,10 @@ class MainFlowTests(unittest.TestCase):
                     "1778485829212727259-4064885",
                 )
                 self.assertTrue(report["live_guard_emitted_bundle_line_present"])
-                self.assertEqual(report["bundle_discovery_method"], "bundle_line")
+                self.assertEqual(report["bundle_discovery_method"], "bundle_line_missing_path")
                 self.assertEqual(report["bundle_discovery_candidate_count"], 0)
                 self.assertEqual(report["bundle_discovery_candidates"], [])
+                self.assertFalse(report["live_guard_emitted_bundle_matches_discovered_bundle"])
                 self.assertEqual(report["rebuild_status"], "passed")
                 self.assertEqual(report["rebuild_exit_code"], 0)
                 self.assertTrue(report["rebuild_command"][0].endswith("python") or report["rebuild_command"][0].endswith("python3"))
@@ -963,6 +964,193 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(report["live_guard_emitted_bundle_label"], stale_bundle_label)
                 self.assertEqual(report["live_guard_emitted_bundle_path"], stale_bundle_path)
                 self.assertFalse(report["live_guard_emitted_bundle_path_exists"])
+                self.assertFalse(report["live_guard_emitted_bundle_matches_discovered_bundle"])
+
+    def test_main_raises_when_emitted_bundle_path_is_missing_and_multiple_new_split_bundles_appear(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "split-root"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            stale_bundle_label = "1778494525989976863-103700"
+            stale_bundle_path = f"/tmp/query-expand-side-by-side/{stale_bundle_label}"
+            new_bundle_a = split_root / "1778494525989976863-103737"
+            new_bundle_b = split_root / "1778494525989976863-103738"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout=(
+                    f"replay-aware artifact bundle: {stale_bundle_path}\n"
+                    "error: test failed\n"
+                ),
+                stderr="",
+            )
+
+            def run_side_effect(*args, **kwargs):
+                new_bundle_a.mkdir()
+                new_bundle_b.mkdir()
+                return live_guard
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaisesRegex(RuntimeError, "emitted a replay-aware artifact bundle line, but that emitted bundle path no longer exists and multiple new split bundles appeared"):
+                        MODULE.main()
+
+            self.assertEqual(run_mock.call_count, 1)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "failed")
+            self.assertEqual(summary["exit_code"], 101)
+            self.assertTrue(summary["emitted_bundle_line_present"])
+            self.assertIsNone(summary["bundle_label"])
+            self.assertIsNone(summary["bundle_path"])
+            self.assertEqual(
+                summary["bundle_discovery_method"],
+                "missing_emitted_bundle_path_ambiguous_split_root_scan",
+            )
+            self.assertEqual(summary["bundle_discovery_candidate_count"], 2)
+            self.assertEqual(
+                summary["bundle_discovery_candidates"],
+                [str(new_bundle_a.resolve()), str(new_bundle_b.resolve())],
+            )
+            self.assertFalse(summary["emitted_bundle_matches_discovered_bundle"])
+
+    def test_main_raises_when_emitted_bundle_line_conflicts_with_new_split_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "query-expand-side-by-side"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            emitted_bundle = split_root / "1778494525989976863-103700"
+            emitted_bundle.mkdir()
+            discovered_bundle = split_root / "1778494525989976863-103737"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: {emitted_bundle}\n"
+                ),
+                stderr="",
+            )
+
+            def run_side_effect(*args, **kwargs):
+                if run_side_effect.call_count == 0:
+                    discovered_bundle.mkdir()
+                run_side_effect.call_count += 1
+                return live_guard
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaisesRegex(RuntimeError, "emitted a replay-aware artifact bundle line, but split_root recorded a different newly created split bundle"):
+                        MODULE.main()
+
+            self.assertEqual(run_mock.call_count, 1)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "passed")
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertIsNone(summary["bundle_label"])
+            self.assertIsNone(summary["bundle_path"])
+            self.assertEqual(
+                summary["bundle_discovery_method"],
+                "conflicting_emitted_bundle_line_split_root_scan",
+            )
+            self.assertEqual(summary["bundle_discovery_candidates"], [str(discovered_bundle.resolve())])
+            self.assertFalse(summary["emitted_bundle_matches_discovered_bundle"])
+
+    def test_main_records_when_emitted_bundle_line_matches_single_new_split_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "query-expand-side-by-side"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            bundle_label = "1778494525989976863-103737"
+            bundle_dir = split_root / bundle_label
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: {bundle_dir}\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    bundle_dir.mkdir()
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(run_mock.call_count, 2)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "passed")
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertEqual(summary["bundle_label"], bundle_label)
+            self.assertEqual(summary["bundle_path"], str(bundle_dir.resolve()))
+            self.assertEqual(summary["bundle_discovery_method"], "bundle_line_and_split_root_match")
+            self.assertEqual(summary["bundle_discovery_candidates"], [str(bundle_dir.resolve())])
+            self.assertTrue(summary["emitted_bundle_matches_discovered_bundle"])
 
     def test_main_raises_when_green_live_guard_creates_multiple_new_split_bundles_without_bundle_line(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

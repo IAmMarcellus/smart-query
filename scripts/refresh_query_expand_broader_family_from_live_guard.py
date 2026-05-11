@@ -294,6 +294,28 @@ def emitted_bundle_path_exists(bundle_path: str | None) -> bool | None:
     return pathlib.Path(bundle_path).expanduser().resolve(strict=False).exists()
 
 
+def resolved_bundle_path(bundle_path: str | None) -> pathlib.Path | None:
+    if bundle_path is None:
+        return None
+    return pathlib.Path(bundle_path).expanduser().resolve(strict=False)
+
+
+def matching_discovered_bundle_dirs(
+    emitted_bundle_label: str | None,
+    emitted_bundle_path: str | None,
+    discovered_bundle_dirs: Sequence[pathlib.Path],
+) -> list[pathlib.Path]:
+    resolved_emitted_bundle_path = resolved_bundle_path(emitted_bundle_path)
+    matches: list[pathlib.Path] = []
+    for discovered_bundle_dir in discovered_bundle_dirs:
+        if resolved_emitted_bundle_path is not None and discovered_bundle_dir == resolved_emitted_bundle_path:
+            matches.append(discovered_bundle_dir)
+            continue
+        if emitted_bundle_label is not None and discovered_bundle_dir.name == emitted_bundle_label:
+            matches.append(discovered_bundle_dir)
+    return matches
+
+
 def annotate_rebuilt_report(
     report_path: pathlib.Path,
     *,
@@ -315,6 +337,9 @@ def annotate_rebuilt_report(
             "live_guard_emitted_bundle_label": summary.get("emitted_bundle_label"),
             "live_guard_emitted_bundle_path": summary.get("emitted_bundle_path"),
             "live_guard_emitted_bundle_path_exists": summary.get("emitted_bundle_path_exists"),
+            "live_guard_emitted_bundle_matches_discovered_bundle": summary.get(
+                "emitted_bundle_matches_discovered_bundle"
+            ),
             "live_guard_prior_family_report_json": summary["prior_family_report_json"],
             "live_guard_selection_mode": summary["selection_mode"],
             "live_guard_selection_mode_source": summary["selection_mode_source"],
@@ -591,9 +616,17 @@ def main() -> int:
     discovered_bundle_dirs = discover_new_bundle_dirs(effective_split_root, preexisting_bundle_dirs)
     bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
 
+    matching_discovered_bundles = matching_discovered_bundle_dirs(
+        emitted_bundle_label,
+        emitted_bundle_path,
+        discovered_bundle_dirs,
+    )
+    emitted_bundle_matches_discovered_bundle = len(matching_discovered_bundles) > 0
+
     bundle_label = emitted_bundle_label
     bundle_path = emitted_bundle_path
     bundle_discovery_method = "bundle_line" if bundle_label is not None else None
+    bundle_resolution_error: str | None = None
     if bundle_label is None:
         if len(discovered_bundle_dirs) == 1:
             discovered_bundle_dir = discovered_bundle_dirs[0]
@@ -605,11 +638,69 @@ def main() -> int:
         else:
             bundle_discovery_method = "split_root_scan_no_candidates"
     elif emitted_bundle_path_exists_value is False:
-        if len(discovered_bundle_dirs) == 1:
+        if len(matching_discovered_bundles) == 1:
+            discovered_bundle_dir = matching_discovered_bundles[0]
+            bundle_label = discovered_bundle_dir.name
+            bundle_path = str(discovered_bundle_dir)
+            bundle_discovery_method = "missing_emitted_bundle_path_label_matched_split_root_scan"
+        elif len(matching_discovered_bundles) > 1:
+            bundle_label = None
+            bundle_path = None
+            bundle_discovery_method = "missing_emitted_bundle_path_ambiguous_label_match"
+            bundle_resolution_error = (
+                "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but that emitted bundle label matched multiple new split bundles under split_root; "
+                f"settle concurrent emitters or rebuild explicitly from one anchor via {rebuild_script} (emitted label: {emitted_bundle_label}; candidates: {', '.join(bundle_discovery_candidates)})"
+            )
+        elif len(discovered_bundle_dirs) == 1:
             discovered_bundle_dir = discovered_bundle_dirs[0]
             bundle_label = discovered_bundle_dir.name
             bundle_path = str(discovered_bundle_dir)
             bundle_discovery_method = "missing_emitted_bundle_path_split_root_scan"
+        elif len(discovered_bundle_dirs) > 1:
+            bundle_label = None
+            bundle_path = None
+            bundle_discovery_method = "missing_emitted_bundle_path_ambiguous_split_root_scan"
+            bundle_resolution_error = (
+                "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but that emitted bundle path no longer exists and multiple new split bundles appeared under split_root; "
+                f"settle concurrent emitters or rebuild explicitly from one anchor via {rebuild_script} (emitted: {emitted_bundle_path}; candidates: {', '.join(bundle_discovery_candidates)})"
+            )
+        else:
+            bundle_discovery_method = "bundle_line_missing_path"
+    elif len(discovered_bundle_dirs) == 1:
+        discovered_bundle_dir = discovered_bundle_dirs[0]
+        if discovered_bundle_dir in matching_discovered_bundles:
+            bundle_label = discovered_bundle_dir.name
+            bundle_path = str(discovered_bundle_dir)
+            bundle_discovery_method = "bundle_line_and_split_root_match"
+        else:
+            bundle_label = None
+            bundle_path = None
+            bundle_discovery_method = "conflicting_emitted_bundle_line_split_root_scan"
+            bundle_resolution_error = (
+                "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but split_root recorded a different newly created split bundle; "
+                f"settle stale bundle labeling before rebuilding (emitted: {emitted_bundle_path}; discovered: {discovered_bundle_dir})"
+            )
+    elif len(discovered_bundle_dirs) > 1:
+        if len(matching_discovered_bundles) == 1:
+            discovered_bundle_dir = matching_discovered_bundles[0]
+            bundle_label = discovered_bundle_dir.name
+            bundle_path = str(discovered_bundle_dir)
+            bundle_discovery_method = "bundle_line_and_ambiguous_split_root_scan"
+        else:
+            bundle_label = None
+            bundle_path = None
+            if emitted_bundle_matches_discovered_bundle:
+                bundle_discovery_method = "bundle_line_and_ambiguous_split_root_scan"
+                bundle_resolution_error = (
+                    "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but split_root recorded multiple newly created split bundles in the same window; "
+                    f"settle concurrent emitters before rebuilding from the emitted anchor {emitted_bundle_path} (candidates: {', '.join(bundle_discovery_candidates)})"
+                )
+            else:
+                bundle_discovery_method = "conflicting_emitted_bundle_line_ambiguous_split_root_scan"
+                bundle_resolution_error = (
+                    "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but split_root recorded multiple different newly created split bundles; "
+                    f"settle concurrent emitters or rebuild explicitly from one anchor via {rebuild_script} (emitted: {emitted_bundle_path}; candidates: {', '.join(bundle_discovery_candidates)})"
+                )
 
     summary = summarize_completed_process(
         completed,
@@ -627,6 +718,7 @@ def main() -> int:
     summary["emitted_bundle_label"] = emitted_bundle_label
     summary["emitted_bundle_path"] = emitted_bundle_path
     summary["emitted_bundle_path_exists"] = emitted_bundle_path_exists_value
+    summary["emitted_bundle_matches_discovered_bundle"] = emitted_bundle_matches_discovered_bundle
     summary["prior_family_report_json"] = str(prior_family_report_json)
     summary["selection_mode"] = effective_selection_mode
     summary["selection_mode_source"] = selection_mode_source
@@ -637,6 +729,10 @@ def main() -> int:
     summary["qmd_dist_root"] = str(effective_qmd_dist_root) if effective_qmd_dist_root is not None else None
     summary["qmd_dist_root_source"] = qmd_dist_root_source
     pair_json, family_json, current_code_reread_json = build_report_paths(output_prefix)
+
+    if bundle_resolution_error is not None:
+        summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        raise RuntimeError(bundle_resolution_error)
 
     if bundle_label is None:
         summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
