@@ -10232,7 +10232,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             transition["summary"],
         )
         self.assertIn(
-            "local reopened seams no longer present: default order and replay order",
+            "newest emitted bundle no longer reopens local seams: default order and replay order",
             transition["summary"],
         )
         self.assertIn(
@@ -32490,7 +32490,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         transition = summary["newest_emitted_split_bundle_transition"]
         self.assertEqual(
             transition["summary"],
-            "newest emitted split bundle advanced split-red-prior -> split-green-current and changed relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor -> locally_green_newest_bundle_keeps_older_red_anchor_active); newest emitted bundle split-green-current is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling split-anchor-current reopening after-reset order; latest-local seam roles shifted too: default order and replay order moved from anchor-local runtime-only reopen to family-only carried remainder; later-query drift moved from family-only runtime-only remainder to family-only carried remainder; local reopened seams no longer present: default order and replay order; active latest local red anchor moved split-red-prior -> split-anchor-current",
+            "newest emitted split bundle advanced split-red-prior -> split-green-current and changed relation to the active latest local red anchor (locally_red_newest_bundle_is_active_red_anchor -> locally_green_newest_bundle_keeps_older_red_anchor_active); newest emitted bundle split-green-current is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling split-anchor-current reopening after-reset order; latest-local seam roles shifted too: default order and replay order moved from anchor-local runtime-only reopen to family-only carried remainder; later-query drift moved from family-only runtime-only remainder to family-only carried remainder; newest emitted bundle no longer reopens local seams: default order and replay order; active latest local red anchor moved split-red-prior -> split-anchor-current",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_split_bundle_fields(self) -> None:

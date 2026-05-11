@@ -16631,20 +16631,33 @@ def resolve_newest_emitted_split_bundle_transition_summary(
             )
             if key not in previous_reopened_local_bucket_key_set
         ]
+        reopened_local_shared_prefix = "local reopened seams still shared: "
+        reopened_local_previous_only_prefix = "local reopened seams no longer present: "
+        reopened_local_current_only_prefix = "newly reopened local seams: "
+        if current_status == "locally_green_newest_bundle_keeps_older_red_anchor_active":
+            reopened_local_shared_prefix = (
+                "newest emitted bundle still reopens local seams: "
+            )
+            reopened_local_previous_only_prefix = (
+                "newest emitted bundle no longer reopens local seams: "
+            )
+            reopened_local_current_only_prefix = (
+                "newest emitted bundle newly reopens local seams: "
+            )
         reopened_local_transition_parts: list[str] = []
         if shared_reopened_local_bucket_labels:
             reopened_local_transition_parts.append(
-                "local reopened seams still shared: "
+                reopened_local_shared_prefix
                 + render_surface_list(shared_reopened_local_bucket_labels)
             )
         if previous_only_reopened_local_bucket_labels:
             reopened_local_transition_parts.append(
-                "local reopened seams no longer present: "
+                reopened_local_previous_only_prefix
                 + render_surface_list(previous_only_reopened_local_bucket_labels)
             )
         if current_only_reopened_local_bucket_labels:
             reopened_local_transition_parts.append(
-                "newly reopened local seams: "
+                reopened_local_current_only_prefix
                 + render_surface_list(current_only_reopened_local_bucket_labels)
             )
         reopened_local_transition_summary = "; ".join(
