@@ -5,7 +5,6 @@ import pathlib
 import re
 import subprocess
 import sys
-import time
 from typing import Sequence
 
 
@@ -99,21 +98,18 @@ def summarize_completed_process(
     }
 
 
-def discover_new_bundle_from_split_root(split_root: pathlib.Path, command_started_at: float) -> tuple[str, str] | None:
+def list_split_bundle_dirs(split_root: pathlib.Path) -> list[pathlib.Path]:
     if not split_root.exists():
-        return None
+        return []
+    return sorted((path.resolve() for path in split_root.iterdir() if path.is_dir()), key=lambda path: path.name)
 
-    candidates = [
-        path.resolve()
-        for path in split_root.iterdir()
-        if path.is_dir() and path.stat().st_mtime >= command_started_at
-    ]
-    if not candidates:
-        return None
 
-    candidates.sort(key=lambda path: (path.stat().st_mtime, path.name))
-    newest = candidates[-1]
-    return newest.name, str(newest)
+
+def discover_new_bundle_dirs(
+    split_root: pathlib.Path,
+    preexisting_bundle_dirs: set[pathlib.Path],
+) -> list[pathlib.Path]:
+    return [path for path in list_split_bundle_dirs(split_root) if path not in preexisting_bundle_dirs]
 
 
 def main() -> int:
@@ -193,7 +189,7 @@ def main() -> int:
         raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
 
     live_guard_command = build_live_guard_command(args.test_name)
-    live_guard_started_at = time.time()
+    preexisting_bundle_dirs = set(list_split_bundle_dirs(split_root))
     completed = run_command(live_guard_command, capture_output=True)
     stdout = completed.stdout or ""
     stderr = completed.stderr or ""
@@ -202,10 +198,20 @@ def main() -> int:
 
     bundle_label = extract_bundle_label(stdout, stderr)
     bundle_path = extract_bundle_path(stdout, stderr)
+    bundle_discovery_method = "bundle_line" if bundle_label is not None else None
+    bundle_discovery_candidates: list[str] = []
     if bundle_label is None and completed.returncode == 0:
-        discovered_bundle = discover_new_bundle_from_split_root(split_root, live_guard_started_at)
-        if discovered_bundle is not None:
-            bundle_label, bundle_path = discovered_bundle
+        discovered_bundle_dirs = discover_new_bundle_dirs(split_root, preexisting_bundle_dirs)
+        bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
+        if len(discovered_bundle_dirs) == 1:
+            discovered_bundle_dir = discovered_bundle_dirs[0]
+            bundle_label = discovered_bundle_dir.name
+            bundle_path = str(discovered_bundle_dir)
+            bundle_discovery_method = "split_root_scan"
+        elif len(discovered_bundle_dirs) > 1:
+            bundle_discovery_method = "ambiguous_split_root_scan"
+        else:
+            bundle_discovery_method = "split_root_scan_no_candidates"
 
     summary = summarize_completed_process(
         completed,
@@ -215,11 +221,20 @@ def main() -> int:
         stderr_path,
         live_guard_command,
     )
+    summary["bundle_discovery_method"] = bundle_discovery_method
+    summary["bundle_discovery_candidate_count"] = len(bundle_discovery_candidates)
+    summary["bundle_discovery_candidates"] = bundle_discovery_candidates
+    summary["preexisting_split_bundle_count"] = len(preexisting_bundle_dirs)
 
     if bundle_label is None:
         summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        if bundle_discovery_method == "ambiguous_split_root_scan":
+            raise RuntimeError(
+                "ignored-live broader expand guard passed without a replay-aware artifact bundle line and created multiple new split bundles; "
+                f"settle concurrent emitters or rebuild explicitly from one anchor via {args.rebuild_script.expanduser()} (candidates: {', '.join(bundle_discovery_candidates)})"
+            )
         raise RuntimeError(
-            "ignored-live broader expand guard did not emit a replay-aware artifact bundle line or create a newer split bundle; "
+            "ignored-live broader expand guard did not emit a replay-aware artifact bundle line or create exactly one new split bundle; "
             f"see {stdout_path} and {stderr_path}"
         )
 

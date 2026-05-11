@@ -158,7 +158,7 @@ class MainFlowTests(unittest.TestCase):
 
             self.assertEqual(exit_code, 101)
 
-    def test_main_discovers_new_bundle_from_split_root_after_green_live_guard(self) -> None:
+    def test_main_discovers_only_new_bundle_from_split_root_after_green_live_guard(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
             prior_family = root / "prior-family.json"
@@ -167,9 +167,8 @@ class MainFlowTests(unittest.TestCase):
             rebuild_script.write_text("# stub\n", encoding="utf-8")
             split_root = root / "split-root"
             split_root.mkdir(parents=True)
-            newest_bundle = split_root / "1778494525989976863-103737"
-            newest_bundle.mkdir()
-            os.utime(newest_bundle, (200.0, 200.0))
+            preexisting_bundle = split_root / "1778494525989976863-103736"
+            preexisting_bundle.mkdir()
             output_prefix = root / "artifacts" / "sq-refresh"
 
             live_guard = subprocess.CompletedProcess(
@@ -179,8 +178,20 @@ class MainFlowTests(unittest.TestCase):
                 stderr="",
             )
             rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+            discovered_bundle = split_root / "1778494525989976863-103737"
 
-            with mock.patch.object(MODULE.subprocess, "run", side_effect=[live_guard, rebuild]) as run_mock:
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    os.utime(preexisting_bundle, None)
+                    discovered_bundle.mkdir()
+                    return live_guard
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
                 argv = [
                     "refresh",
                     str(prior_family),
@@ -190,9 +201,8 @@ class MainFlowTests(unittest.TestCase):
                     "--split-root",
                     str(split_root),
                 ]
-                with mock.patch.object(MODULE.time, "time", return_value=100.0):
-                    with mock.patch.object(MODULE.sys, "argv", argv):
-                        exit_code = MODULE.main()
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
 
             self.assertEqual(exit_code, 0)
             self.assertEqual(run_mock.call_count, 2)
@@ -204,8 +214,66 @@ class MainFlowTests(unittest.TestCase):
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
             self.assertEqual(summary["status"], "passed")
             self.assertEqual(summary["exit_code"], 0)
-            self.assertEqual(summary["bundle_label"], newest_bundle.name)
-            self.assertEqual(summary["bundle_path"], str(newest_bundle.resolve()))
+            self.assertEqual(summary["bundle_label"], discovered_bundle.name)
+            self.assertEqual(summary["bundle_path"], str(discovered_bundle.resolve()))
+            self.assertEqual(summary["bundle_discovery_method"], "split_root_scan")
+            self.assertEqual(summary["bundle_discovery_candidate_count"], 1)
+            self.assertEqual(summary["bundle_discovery_candidates"], [str(discovered_bundle.resolve())])
+            self.assertEqual(summary["preexisting_split_bundle_count"], 1)
+
+    def test_main_raises_when_green_live_guard_creates_multiple_new_split_bundles_without_bundle_line(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "split-root"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout="running 1 test\n.\n",
+                stderr="",
+            )
+            new_bundle_a = split_root / "1778494525989976863-103737"
+            new_bundle_b = split_root / "1778494525989976863-103738"
+
+            def run_side_effect(*args, **kwargs):
+                new_bundle_a.mkdir()
+                new_bundle_b.mkdir()
+                return live_guard
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaisesRegex(RuntimeError, "created multiple new split bundles"):
+                        MODULE.main()
+
+            stdout_path, stderr_path, summary_path = MODULE.build_transcript_paths(output_prefix)
+            self.assertEqual(stdout_path.read_text(encoding="utf-8"), live_guard.stdout)
+            self.assertEqual(stderr_path.read_text(encoding="utf-8"), live_guard.stderr)
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "passed")
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertIsNone(summary["bundle_label"])
+            self.assertEqual(summary["bundle_discovery_method"], "ambiguous_split_root_scan")
+            self.assertEqual(summary["bundle_discovery_candidate_count"], 2)
+            self.assertEqual(
+                summary["bundle_discovery_candidates"],
+                [str(new_bundle_a.resolve()), str(new_bundle_b.resolve())],
+            )
 
     def test_main_writes_summary_before_raising_when_rebuild_fails(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
