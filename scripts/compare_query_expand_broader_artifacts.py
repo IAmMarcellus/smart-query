@@ -10712,7 +10712,20 @@ def summarize_branch_selector_compatibility_target_posture_transition(
         )
     else:
         effect_status = "no_gate_change"
-        effect_summary = ""
+        if changed_component_count == 0:
+            effect_summary = ""
+        elif status == "softened":
+            effect_summary = (
+                "the narrower target tightened inside the same freeze/runtime gates, so carry-forward evidence improved even though smart-query runtime still stays fixed on the checked family"
+            )
+        elif status == "hardened":
+            effect_summary = (
+                "the narrower target weakened inside the same freeze/runtime gates, so review the changed bucket split directly even though the top-level freeze/runtime gates did not change"
+            )
+        else:
+            effect_summary = (
+                "continuity/freeze/runtime details shifted underneath the same freeze/runtime gates, so keep smart-query runtime fixed and review the changed bucket split directly"
+            )
 
     if status == "softened":
         lead = "family posture softened since the prior family summary"

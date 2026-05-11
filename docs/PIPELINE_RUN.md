@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-live-refresh-failure-summary-guarded
+- current_stage: broader-expand-parity-posture-transition-no-gate-summary-locked
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -20,19 +20,21 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-11 08:21 UTC**.
-- Latest builder/testing follow-through: **2026-05-11 09:05 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-20260511T0821Z-family.json`.
-- Active prior same-mode family reference: `/tmp/sq-20260511T0744Z-family.json`.
-- Active local anchor inside the checked family: `1778487792355679232-4118459`.
-- The authoritative same-mode family snapshot is `/tmp/sq-20260511T0821Z-family.json`: it keeps `selection_mode=require-command-capture-compatible`, reads `535` command-capture-compatible selected bundles, preserves `prior_family_report_selection_relation.status=selection_mode_match`, softens to `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, `compatibility_target_freeze_gate.status=ready_to_freeze`, and `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, carries accepted `after_reset_order` bundle-count drift, and still blocks runtime retargeting with runtime-only blockers on `default_order + replay_order + query_two + later_query_drift`.
-- Latest builder/testing follow-through at 09:05 UTC kept that 08:21 family authoritative and tightened `scripts/refresh_query_expand_broader_family_from_live_guard.py` so future helper-backed reruns still write their summary JSON when the downstream rebuild step fails after emitting the decisive bundle.
-- The active checked-family anchor is now bundle `1778487792355679232-4118459`: relative to the prior 07:44 family, the helper-backed rerun advanced to the newer locally red anchor while keeping the active latest-local reopen narrowed to `default_order + replay_order`.
-- The matching current-code honesty proof is `/tmp/sq-20260511T0821Z-family-current-code-reread.json`; it reuses the same frozen `535`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`. On current code, the checked seam still spans runtime-only `default_order + replay_order + query_two + later_query_drift` across the frozen subset.
-- Runtime posture is still blocked: this slice preserved the authoritative 08:21 family, kept the newest red anchor explicit, and hardened the rerun-to-rebuild evidence path, but runtime retargeting still stays blocked while the checked family keeps live runtime-only fanout on `default_order + replay_order + query_two + later_query_drift`.
+- Latest authoritative same-mode family refresh: **2026-05-11 09:45 UTC**.
+- Latest builder/testing follow-through: **2026-05-11 09:45 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-20260511T0945Z-family.json`.
+- Active prior same-mode family reference: `/tmp/sq-20260511T0821Z-family.json`.
+- Active local anchor inside the checked family: `1778492856800691457-58911`.
+- The authoritative same-mode family snapshot is `/tmp/sq-20260511T0945Z-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `536` command-capture-compatible selected bundles, preserves `prior_family_report_selection_relation.status=selection_mode_match`, tightens to `compatibility_target_contract_continuity.status=carried_forward_exactly` while staying `compatibility_target_freeze_gate.status=ready_to_freeze` and `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, and now renders the softened posture honestly even though the freeze/runtime gates themselves did not change.
+- Latest builder/testing follow-through at 09:45 UTC tightened `scripts/compare_query_expand_broader_artifacts.py` so `compatibility_target_posture_transition.effect_summary` no longer goes blank on softened/hardened no-gate-change family transitions, then rebuilt the 09:45 pair/family/current-code-reread reports from the newest emitted bundle.
+- The active checked-family anchor is now bundle `1778492856800691457-58911`: relative to the prior 08:21 family, the newest emitted bundle is itself the active latest local red anchor and reopens `default_order + replay_order + after_reset_order` locally.
+- The matching current-code honesty proof is `/tmp/sq-20260511T0945Z-family-current-code-reread.json`; it reuses the same frozen `536`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
+- Runtime posture is still blocked: this slice improved family-summary honesty and tightened the live-family continuity call, but runtime retargeting still stays blocked while the checked family keeps seam fanout open across `default_order + replay_order + after_reset_order + query_two + later_query_drift`.
 
 ## Verified gates
 
+- `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'compatibility_target_posture_transition or reports_no_gate_change_posture_effect_summary_when_statuses_shift'`
+- `python3 scripts/rebuild_query_expand_broader_family_reports.py 1778492856800691457-58911 /tmp/sq-20260511T0821Z-family.json /tmp/sq-20260511T0945Z`
 - `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py`
 - `python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py`
 - `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py`
@@ -103,9 +105,9 @@
 ## Immediate next move
 
 - Keep smart-query runtime fixed.
-- Treat `/tmp/sq-20260511T0821Z-family.json` as the authoritative same-mode family snapshot and `/tmp/sq-20260511T0821Z-family-current-code-reread.json` as the newest matching frozen-subset honesty proof for this seam.
-- Treat bundle `1778487792355679232-4118459` as the active latest local red anchor, keep the current split explicit (anchor-local runtime-only reopen `default_order + replay_order`; live-family accepted carry on `after_reset_order`; live-family runtime-only blockers `default_order + replay_order + query_two + later_query_drift`; frozen-subset reread carry-forward on the same 535-bundle subset with runtime still blocked across `default_order + replay_order + query_two + later_query_drift`), and use that exact split as the concrete evidence surface for the next pass.
-- Keep the next parity-capable move runtime-conservative: run the next comparable sibling/family refresh with `scripts/refresh_query_expand_broader_family_from_live_guard.py` (or `make refresh-query-expand-broader-family-live QUERY_EXPAND_BROADER_PRIOR_FAMILY=... QUERY_EXPAND_BROADER_OUTPUT_PREFIX=...`) and judge whether latest-local `default_order + replay_order` settle while family-only `query_two + later_query_drift` narrow before any runtime-retarget talk; if the rebuild handoff fails after the rerun emits a decisive bundle, rely on the now-persisted summary JSON to keep the exact failure evidence intact.
+- Treat `/tmp/sq-20260511T0945Z-family.json` as the authoritative same-mode family snapshot and `/tmp/sq-20260511T0945Z-family-current-code-reread.json` as the newest matching frozen-subset honesty proof for this seam.
+- Treat bundle `1778492856800691457-58911` as the active latest local red anchor, keep the current split explicit (anchor-local runtime-only reopen `default_order + replay_order + after_reset_order`; checked-family seam fanout `default_order + replay_order + after_reset_order + query_two + later_query_drift`; frozen-subset reread carry-forward on the same 536-bundle subset with runtime still blocked across that same seam set), and use that exact split as the concrete evidence surface for the next pass.
+- Keep the next parity-capable move runtime-conservative: run the next comparable sibling/family refresh with `scripts/refresh_query_expand_broader_family_from_live_guard.py` (or `make refresh-query-expand-broader-family-live QUERY_EXPAND_BROADER_PRIOR_FAMILY=... QUERY_EXPAND_BROADER_OUTPUT_PREFIX=...`) and judge whether latest-local `default_order + replay_order + after_reset_order` settle while family-wide `query_two + later_query_drift` narrow before any runtime-retarget talk; the compare harness now also preserves an explicit no-gate-change posture summary when the family only softens or hardens inside the same freeze/runtime gates.
 - Keep `scripts/rebuild_query_expand_broader_family_reports.py` for explicit anchor-follow-up when a bundle label is already known, but prefer the new live-refresh wrapper when the next pass needs to rerun the ignored-live guard and rebuild the evidence chain together.
 - Use the `prior_family_report_reference` comparison-kind signal when reading future current-tree rereads: `comparable_family_refresh` is live-family evidence, while `frozen_subset_reread` is only a current-tree honesty proof. Do not reopen freeze or runtime-retarget talk unless the checked-family posture materially changes again.
 
@@ -113,10 +115,10 @@
 
 - `runtime_retarget_gate.status=blocked_by_branch_fanout`
 - `stable_surface_count=0`
-- the authoritative checked family is `/tmp/sq-20260511T0821Z-family.json`, and it now carries accepted `after_reset_order` bundle-count drift while `default_order + replay_order + query_two + later_query_drift` remain the live family runtime-only blockers across the checked sibling set
-- the narrowed target is freeze-ready again on this live family (`carried_forward_with_accepted_bundle_count_drift` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`), but freeze-readiness still is not runtime-retarget authority because no mismatch yet survives cleanly across the checked qmd default/replay/reset sibling set
-- newest bundle `1778487792355679232-4118459` is itself locally red and keeps the active latest-local reopen explicit on `default_order + replay_order`, while the matching frozen-subset reread keeps the same 535-bundle narrowed target forward exactly only as an honesty proof rather than a new live-family runtime verdict
-- this refresh kept trustworthy family evidence on the corrected red anchor and now also preserves helper summary evidence even if the rerun-to-rebuild handoff fails, but it did not collapse the checked-family blocker fanout or justify runtime retargeting
+- the authoritative checked family is `/tmp/sq-20260511T0945Z-family.json`, and it now carries the narrowed target forward exactly while the full checked-family seam bucket set remains open across `default_order + replay_order + after_reset_order + query_two + later_query_drift`
+- the narrowed target stays freeze-ready on this live family (`carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`), but freeze-readiness still is not runtime-retarget authority because no mismatch yet survives cleanly across the checked qmd default/replay/reset sibling set
+- newest bundle `1778492856800691457-58911` is itself locally red and keeps the active latest-local reopen explicit on `default_order + replay_order + after_reset_order`, while the matching frozen-subset reread keeps the same 536-bundle narrowed target forward exactly only as an honesty proof rather than a new runtime verdict
+- this refresh tightened the authoritative family and the compare-harness posture wording, but it did not collapse the checked-family blocker fanout or justify runtime retargeting
 
 ## Latest evidence snapshot
 
