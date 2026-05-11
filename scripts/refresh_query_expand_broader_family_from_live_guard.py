@@ -102,6 +102,74 @@ def resolve_selection_mode(
     return DEFAULT_SELECTION_MODE, "default"
 
 
+def resolve_maintained_report_dir(
+    requested_maintained_report_dir: pathlib.Path | None,
+    *,
+    prior_family_report: dict[str, object],
+) -> tuple[pathlib.Path, str]:
+    if requested_maintained_report_dir is not None:
+        return requested_maintained_report_dir.expanduser().resolve(), "explicit"
+
+    prior_maintained_report_dir = str(prior_family_report.get("maintained_report_dir") or "").strip()
+    if prior_maintained_report_dir:
+        candidate = pathlib.Path(prior_maintained_report_dir).expanduser().resolve()
+        if not candidate.exists():
+            raise FileNotFoundError(
+                "prior family report recorded maintained_report_dir "
+                f"{candidate}, but that path no longer exists; pass --maintained-report-dir explicitly or rebuild the lane from a valid maintained artifact set"
+            )
+        return candidate, "prior_family_report.maintained_report_dir"
+
+    return DEFAULT_MAINTAINED_REPORT_DIR.expanduser().resolve(), "default"
+
+
+def _extract_prior_selected_bundle_dirs(prior_family_report: dict[str, object]) -> list[pathlib.Path]:
+    selected_bundle_dirs = prior_family_report.get("selected_bundle_dirs")
+    if not isinstance(selected_bundle_dirs, list):
+        input_compatibility = prior_family_report.get("input_split_bundle_compatibility")
+        if isinstance(input_compatibility, dict):
+            selected_bundle_dirs = input_compatibility.get("selected_bundle_dirs")
+
+    if not isinstance(selected_bundle_dirs, list):
+        return []
+
+    resolved_bundle_dirs: list[pathlib.Path] = []
+    for bundle_dir in selected_bundle_dirs:
+        bundle_dir_text = str(bundle_dir or "").strip()
+        if not bundle_dir_text:
+            continue
+        resolved_bundle_dirs.append(pathlib.Path(bundle_dir_text).expanduser().resolve(strict=False))
+    return resolved_bundle_dirs
+
+
+def resolve_split_root(
+    requested_split_root: pathlib.Path | None,
+    *,
+    prior_family_report: dict[str, object],
+) -> tuple[pathlib.Path, str]:
+    if requested_split_root is not None:
+        return requested_split_root.expanduser().resolve(), "explicit"
+
+    prior_selected_bundle_dirs = _extract_prior_selected_bundle_dirs(prior_family_report)
+    if prior_selected_bundle_dirs:
+        parent_dirs = {bundle_dir.parent.resolve(strict=False) for bundle_dir in prior_selected_bundle_dirs}
+        if len(parent_dirs) != 1:
+            parent_dir_list = ", ".join(sorted(str(path) for path in parent_dirs))
+            raise ValueError(
+                "prior family report selected_bundle_dirs span multiple parents, so split_root cannot be inferred uniquely: "
+                f"{parent_dir_list}; pass --split-root explicitly"
+            )
+        candidate = next(iter(parent_dirs))
+        if not candidate.exists():
+            raise FileNotFoundError(
+                "prior family report implied split_root "
+                f"{candidate} from selected_bundle_dirs, but that path no longer exists; pass --split-root explicitly or rebuild the lane from a valid split bundle root"
+            )
+        return candidate, "prior_family_report.selected_bundle_dirs_common_parent"
+
+    return DEFAULT_SPLIT_ROOT.expanduser().resolve(), "default"
+
+
 def autodetect_qmd_dist_root() -> tuple[pathlib.Path | None, str | None]:
     candidates: list[tuple[str, pathlib.Path]] = []
     qmd_dist_root_env = os.environ.get("QMD_DIST_ROOT")
@@ -240,6 +308,10 @@ def annotate_rebuilt_report(
             "live_guard_prior_family_report_json": summary["prior_family_report_json"],
             "live_guard_selection_mode": summary["selection_mode"],
             "live_guard_selection_mode_source": summary["selection_mode_source"],
+            "live_guard_maintained_report_dir": summary["maintained_report_dir"],
+            "live_guard_maintained_report_dir_source": summary["maintained_report_dir_source"],
+            "live_guard_split_root": summary["split_root"],
+            "live_guard_split_root_source": summary["split_root_source"],
             "live_guard_qmd_dist_root": summary["qmd_dist_root"],
             "live_guard_qmd_dist_root_source": summary["qmd_dist_root_source"],
             "bundle_discovery_method": summary["bundle_discovery_method"],
@@ -252,9 +324,137 @@ def annotate_rebuilt_report(
             "live_guard_stdout_path": summary["stdout_path"],
             "live_guard_stderr_path": summary["stderr_path"],
             "live_guard_summary_path": str(summary_path),
+            "live_guard_evidence_claims": summary.get("evidence_claims"),
         }
     )
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _normalize_order(value: object) -> list[str] | None:
+    if not isinstance(value, list):
+        return None
+    return [str(item) for item in value]
+
+
+def _compute_first_divergence(left: object, right: object) -> str | None:
+    left_order = _normalize_order(left)
+    right_order = _normalize_order(right)
+    if left_order is None or right_order is None:
+        return None
+
+    shared_length = min(len(left_order), len(right_order))
+    for index in range(shared_length):
+        left_item = left_order[index]
+        right_item = right_order[index]
+        if left_item != right_item:
+            return f"#{index + 1}: {left_item} != {right_item}"
+
+    if len(left_order) == len(right_order):
+        return "none"
+    if len(left_order) > len(right_order):
+        return f"#{shared_length + 1}: {left_order[shared_length]} != <missing>"
+    return f"#{shared_length + 1}: <missing> != {right_order[shared_length]}"
+
+
+def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, object]:
+    split = pair_report.get("split")
+    split_dict = split if isinstance(split, dict) else {}
+    cache_reset = pair_report.get("cache_reset")
+    cache_reset_dict = cache_reset if isinstance(cache_reset, dict) else {}
+    cache_reset_split = cache_reset_dict.get("split")
+    cache_reset_split_dict = cache_reset_split if isinstance(cache_reset_split, dict) else {}
+
+    default_order_first_divergence = str(split_dict.get("order_vs_smart_query_first_divergence") or "unknown")
+    replay_order_first_divergence = str(
+        split_dict.get("replay_vs_smart_query_replay_first_divergence") or "unknown"
+    )
+    after_reset_order_first_divergence = _compute_first_divergence(
+        cache_reset_split_dict.get("reset_order"),
+        split_dict.get("smart_query_order"),
+    )
+
+    if default_order_first_divergence == "none" and replay_order_first_divergence == "none":
+        if after_reset_order_first_divergence == "none":
+            status = "green_on_default_and_replay_after_reset_closed"
+        elif after_reset_order_first_divergence is None:
+            status = "green_on_default_and_replay_after_reset_not_captured"
+        else:
+            status = "green_on_default_and_replay_after_reset_open"
+    else:
+        status = "not_green_on_default_and_replay"
+
+    split_bundle_dir = str(pair_report.get("split_bundle_dir") or "").strip()
+    bundle_label = str(pair_report.get("live_guard_bundle_label") or "").strip()
+    if not bundle_label and split_bundle_dir:
+        bundle_label = pathlib.Path(split_bundle_dir).name
+
+    return {
+        "status": status,
+        "bundle_label": bundle_label or None,
+        "split_bundle_dir": split_bundle_dir or None,
+        "default_order_first_divergence": default_order_first_divergence,
+        "replay_order_first_divergence": replay_order_first_divergence,
+        "after_reset_order_first_divergence": after_reset_order_first_divergence,
+        "order_vs_replay_first_divergence": split_dict.get("order_vs_replay_first_divergence"),
+        "qmd_source_dist_root": (
+            pair_report.get("qmd_source_inspection", {}).get("dist_root")
+            if isinstance(pair_report.get("qmd_source_inspection"), dict)
+            else None
+        ),
+    }
+
+
+def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
+    continuity = report.get("compatibility_target_contract_continuity")
+    continuity_dict = continuity if isinstance(continuity, dict) else {}
+    freeze_gate = report.get("compatibility_target_freeze_gate")
+    freeze_gate_dict = freeze_gate if isinstance(freeze_gate, dict) else {}
+    freeze_vs_runtime = report.get("freeze_vs_runtime_decision")
+    freeze_vs_runtime_dict = freeze_vs_runtime if isinstance(freeze_vs_runtime, dict) else {}
+    runtime_retarget_gate = report.get("runtime_retarget_gate")
+    runtime_retarget_gate_dict = runtime_retarget_gate if isinstance(runtime_retarget_gate, dict) else {}
+    newest_emitted_split_bundle = report.get("newest_emitted_split_bundle")
+    newest_emitted_split_bundle_dict = (
+        newest_emitted_split_bundle if isinstance(newest_emitted_split_bundle, dict) else {}
+    )
+
+    blocking_bucket_keys = runtime_retarget_gate_dict.get("blocking_bucket_keys")
+    return {
+        "status": str(freeze_vs_runtime_dict.get("status") or "unknown"),
+        "continuity_status": str(continuity_dict.get("status") or "unknown"),
+        "freeze_gate_status": str(freeze_gate_dict.get("status") or "unknown"),
+        "runtime_retarget_gate_status": str(runtime_retarget_gate_dict.get("status") or "unknown"),
+        "selected_bundle_count": report.get("selected_bundle_count"),
+        "selected_bundle_source": report.get("selected_bundle_source"),
+        "runtime_blocking_bucket_keys": blocking_bucket_keys if isinstance(blocking_bucket_keys, list) else [],
+        "newest_emitted_split_bundle_status": str(
+            newest_emitted_split_bundle_dict.get("status") or "unknown"
+        ),
+        "summary": str(
+            freeze_vs_runtime_dict.get("summary")
+            or freeze_gate_dict.get("summary")
+            or continuity_dict.get("summary")
+            or ""
+        ),
+        "next_action": str(
+            freeze_vs_runtime_dict.get("next_action")
+            or freeze_gate_dict.get("next_action")
+            or continuity_dict.get("next_action")
+            or ""
+        ),
+    }
+
+
+def build_evidence_claims(
+    pair_report: dict[str, object],
+    family_report: dict[str, object],
+    current_code_reread_report: dict[str, object],
+) -> dict[str, object]:
+    return {
+        "newest_local_pair": derive_newest_local_pair_claim(pair_report),
+        "authoritative_family": derive_family_claim(family_report),
+        "matching_current_code_reread": derive_family_claim(current_code_reread_report),
+    }
 
 
 def main() -> int:
@@ -291,14 +491,18 @@ def main() -> int:
     parser.add_argument(
         "--maintained-report-dir",
         type=pathlib.Path,
-        default=DEFAULT_MAINTAINED_REPORT_DIR,
-        help=f"maintained broader probe report directory (default: {DEFAULT_MAINTAINED_REPORT_DIR})",
+        help=(
+            "maintained broader probe report directory "
+            f"(default: reuse prior family report when available, else {DEFAULT_MAINTAINED_REPORT_DIR})"
+        ),
     )
     parser.add_argument(
         "--split-root",
         type=pathlib.Path,
-        default=DEFAULT_SPLIT_ROOT,
-        help=f"split bundle root directory (default: {DEFAULT_SPLIT_ROOT})",
+        help=(
+            "split bundle root directory "
+            f"(default: infer from prior family selected_bundle_dirs when available, else {DEFAULT_SPLIT_ROOT})"
+        ),
     )
     parser.add_argument(
         "--selection-mode",
@@ -328,7 +532,6 @@ def main() -> int:
     stdout_path, stderr_path, summary_path = build_transcript_paths(output_prefix)
     rebuild_script = args.rebuild_script.expanduser()
     prior_family_report_json = args.prior_family_report_json.expanduser().resolve()
-    split_root = args.split_root.expanduser().resolve()
 
     if not rebuild_script.exists():
         raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
@@ -340,13 +543,21 @@ def main() -> int:
         args.selection_mode,
         prior_family_report=prior_family_report,
     )
+    effective_maintained_report_dir, maintained_report_dir_source = resolve_maintained_report_dir(
+        args.maintained_report_dir,
+        prior_family_report=prior_family_report,
+    )
+    effective_split_root, split_root_source = resolve_split_root(
+        args.split_root,
+        prior_family_report=prior_family_report,
+    )
     effective_qmd_dist_root, qmd_dist_root_source = resolve_qmd_dist_root(
         args.qmd_dist_root,
         prior_family_report=prior_family_report,
     )
 
     live_guard_command = build_live_guard_command(args.test_name)
-    preexisting_bundle_dirs = set(list_split_bundle_dirs(split_root))
+    preexisting_bundle_dirs = set(list_split_bundle_dirs(effective_split_root))
     completed = run_command(live_guard_command, capture_output=True)
     stdout = completed.stdout or ""
     stderr = completed.stderr or ""
@@ -358,7 +569,7 @@ def main() -> int:
     bundle_discovery_method = "bundle_line" if bundle_label is not None else None
     bundle_discovery_candidates: list[str] = []
     if bundle_label is None:
-        discovered_bundle_dirs = discover_new_bundle_dirs(split_root, preexisting_bundle_dirs)
+        discovered_bundle_dirs = discover_new_bundle_dirs(effective_split_root, preexisting_bundle_dirs)
         bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
         if len(discovered_bundle_dirs) == 1:
             discovered_bundle_dir = discovered_bundle_dirs[0]
@@ -385,6 +596,10 @@ def main() -> int:
     summary["prior_family_report_json"] = str(prior_family_report_json)
     summary["selection_mode"] = effective_selection_mode
     summary["selection_mode_source"] = selection_mode_source
+    summary["maintained_report_dir"] = str(effective_maintained_report_dir)
+    summary["maintained_report_dir_source"] = maintained_report_dir_source
+    summary["split_root"] = str(effective_split_root)
+    summary["split_root_source"] = split_root_source
     summary["qmd_dist_root"] = str(effective_qmd_dist_root) if effective_qmd_dist_root is not None else None
     summary["qmd_dist_root_source"] = qmd_dist_root_source
     pair_json, family_json, current_code_reread_json = build_report_paths(output_prefix)
@@ -394,7 +609,7 @@ def main() -> int:
         if bundle_discovery_method == "ambiguous_split_root_scan":
             raise RuntimeError(
                 "ignored-live broader expand guard did not emit a replay-aware artifact bundle line and created multiple new split bundles; "
-                f"settle concurrent emitters or rebuild explicitly from one anchor via {args.rebuild_script.expanduser()} (candidates: {', '.join(bundle_discovery_candidates)})"
+                f"settle concurrent emitters or rebuild explicitly from one anchor via {rebuild_script} (candidates: {', '.join(bundle_discovery_candidates)})"
             )
         raise RuntimeError(
             "ignored-live broader expand guard did not emit a replay-aware artifact bundle line or create exactly one new split bundle; "
@@ -408,9 +623,9 @@ def main() -> int:
         str(prior_family_report_json),
         str(output_prefix),
         "--maintained-report-dir",
-        str(args.maintained_report_dir.expanduser()),
+        str(effective_maintained_report_dir),
         "--split-root",
-        str(split_root),
+        str(effective_split_root),
         "--selection-mode",
         effective_selection_mode,
     ]
@@ -429,6 +644,16 @@ def main() -> int:
     if rebuild_completed.returncode != 0:
         raise subprocess.CalledProcessError(rebuild_completed.returncode, rebuild_command)
 
+    pair_report = load_json_object(pair_json)
+    family_report = load_json_object(family_json)
+    current_code_reread_report = load_json_object(current_code_reread_json)
+    summary["evidence_claims"] = build_evidence_claims(
+        pair_report,
+        family_report,
+        current_code_reread_report,
+    )
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     for report_path in (pair_json, family_json, current_code_reread_json):
         annotate_rebuilt_report(report_path, summary=summary, summary_path=summary_path)
 
@@ -438,6 +663,26 @@ def main() -> int:
     print(f"live_guard_stdout={stdout_path}")
     print(f"live_guard_stderr={stderr_path}")
     print(f"live_guard_summary={summary_path}")
+    print(
+        "newest_local_pair_claim_status="
+        f"{summary['evidence_claims']['newest_local_pair']['status']}"
+    )
+    print(
+        "authoritative_family_claim="
+        f"{summary['evidence_claims']['authoritative_family']['continuity_status']}"
+        "/"
+        f"{summary['evidence_claims']['authoritative_family']['freeze_gate_status']}"
+        "/"
+        f"{summary['evidence_claims']['authoritative_family']['status']}"
+    )
+    print(
+        "matching_current_code_reread_claim="
+        f"{summary['evidence_claims']['matching_current_code_reread']['continuity_status']}"
+        "/"
+        f"{summary['evidence_claims']['matching_current_code_reread']['freeze_gate_status']}"
+        "/"
+        f"{summary['evidence_claims']['matching_current_code_reread']['status']}"
+    )
 
     if args.propagate_live_guard_failure and completed.returncode != 0:
         return completed.returncode

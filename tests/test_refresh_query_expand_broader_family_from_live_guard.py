@@ -27,6 +27,79 @@ def write_stub_rebuilt_reports(output_prefix: pathlib.Path) -> None:
         path.write_text('{"seed": true}\n', encoding="utf-8")
 
 
+def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bundle_label: str) -> None:
+    pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+    split_bundle_dir = f"/tmp/query-expand-side-by-side/{bundle_label}"
+
+    pair_json.parent.mkdir(parents=True, exist_ok=True)
+    pair_json.write_text(
+        json.dumps(
+            {
+                "split_bundle_dir": split_bundle_dir,
+                "split": {
+                    "order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                    "replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                    "order_vs_smart_query_first_divergence": "none",
+                    "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                    "replay_vs_smart_query_replay_first_divergence": "none",
+                },
+                "cache_reset": {
+                    "split": {
+                        "reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    }
+                },
+                "qmd_source_inspection": {
+                    "dist_root": "/tmp/qmd-dist",
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    family_payload = {
+        "selected_bundle_count": 553,
+        "compatibility_target_contract_continuity": {
+            "status": "carried_forward_with_accepted_bundle_count_drift",
+            "summary": "family continuity summary",
+            "next_action": "family next action",
+        },
+        "compatibility_target_freeze_gate": {
+            "status": "ready_to_freeze",
+            "summary": "family freeze summary",
+            "next_action": "family freeze next action",
+        },
+        "freeze_vs_runtime_decision": {
+            "status": "freeze_narrower_target_runtime_blocked",
+            "summary": "family runtime summary",
+            "next_action": "family runtime next action",
+        },
+        "runtime_retarget_gate": {
+            "status": "blocked_by_branch_fanout",
+            "blocking_bucket_keys": ["later_query_drift"],
+        },
+        "newest_emitted_split_bundle": {
+            "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+        },
+    }
+    family_json.write_text(json.dumps(family_payload, indent=2) + "\n", encoding="utf-8")
+
+    reread_payload = dict(family_payload)
+    reread_payload.update(
+        {
+            "selected_bundle_source": "prior-family-report",
+            "compatibility_target_contract_continuity": {
+                "status": "carried_forward_exactly",
+                "summary": "reread continuity summary",
+                "next_action": "reread next action",
+            },
+        }
+    )
+    reread_json.write_text(json.dumps(reread_payload, indent=2) + "\n", encoding="utf-8")
+
+
 class ExtractBundleLabelTests(unittest.TestCase):
     def test_extracts_latest_bundle_label_from_stdout_or_stderr(self) -> None:
         stdout = "replay-aware artifact bundle: /tmp/query-expand-side-by-side/111-old\n"
@@ -63,6 +136,37 @@ class ResolveHelperTests(unittest.TestCase):
             (MODULE.DEFAULT_SELECTION_MODE, "default"),
         )
 
+    def test_resolve_maintained_report_dir_reuses_existing_prior_family_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            maintained_report_dir = pathlib.Path(temp_dir) / "maintained"
+            maintained_report_dir.mkdir()
+
+            self.assertEqual(
+                MODULE.resolve_maintained_report_dir(
+                    None,
+                    prior_family_report={"maintained_report_dir": str(maintained_report_dir)},
+                ),
+                (maintained_report_dir.resolve(), "prior_family_report.maintained_report_dir"),
+            )
+
+    def test_resolve_split_root_reuses_common_parent_from_prior_selected_bundle_dirs(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            split_root = pathlib.Path(temp_dir) / "split-root"
+            bundle_a = split_root / "111"
+            bundle_b = split_root / "222"
+            bundle_a.mkdir(parents=True)
+            bundle_b.mkdir(parents=True)
+
+            self.assertEqual(
+                MODULE.resolve_split_root(
+                    None,
+                    prior_family_report={
+                        "selected_bundle_dirs": [str(bundle_a), str(bundle_b)],
+                    },
+                ),
+                (split_root.resolve(), "prior_family_report.selected_bundle_dirs_common_parent"),
+            )
+
     def test_resolve_qmd_dist_root_reuses_existing_prior_family_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             qmd_dist_root = pathlib.Path(temp_dir) / "qmd-dist"
@@ -92,6 +196,14 @@ class ResolveHelperTests(unittest.TestCase):
                     (qmd_dist_root.resolve(), "env:QMD_DIST_ROOT"),
                 )
 
+    def test_resolve_maintained_report_dir_raises_when_prior_family_path_is_missing(self) -> None:
+        missing_root = pathlib.Path("/tmp/nonexistent-maintained-report-dir-for-refresh-helper")
+        with self.assertRaisesRegex(FileNotFoundError, "prior family report recorded maintained_report_dir"):
+            MODULE.resolve_maintained_report_dir(
+                None,
+                prior_family_report={"maintained_report_dir": str(missing_root)},
+            )
+
     def test_resolve_qmd_dist_root_raises_when_prior_family_path_is_missing(self) -> None:
         missing_root = pathlib.Path("/tmp/nonexistent-qmd-dist-root-for-refresh-helper")
         with self.assertRaisesRegex(FileNotFoundError, "prior family report recorded qmd_dist_root"):
@@ -102,16 +214,101 @@ class ResolveHelperTests(unittest.TestCase):
 
 
 class MainFlowTests(unittest.TestCase):
-    def test_main_reuses_prior_family_selection_mode_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
+    def test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+            bundle_label = "1778529985228726963-1045239"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: /tmp/query-expand-side-by-side/{bundle_label}\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_rebuilt_reports_with_evidence_claims(output_prefix, bundle_label)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["status"],
+                "green_on_default_and_replay_after_reset_closed",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["continuity_status"],
+                "carried_forward_with_accepted_bundle_count_drift",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["matching_current_code_reread"]["continuity_status"],
+                "carried_forward_exactly",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["runtime_blocking_bucket_keys"],
+                ["later_query_drift"],
+            )
+
+            for report_path in MODULE.build_report_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["newest_local_pair"]["status"],
+                    "green_on_default_and_replay_after_reset_closed",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],
+                    "ready_to_freeze",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
+                    "freeze_narrower_target_runtime_blocked",
+                )
+
+    def test_main_reuses_prior_family_selection_mode_lane_roots_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
             qmd_dist_root = root / "qmd-dist"
             qmd_dist_root.mkdir()
+            maintained_report_dir = root / "maintained"
+            maintained_report_dir.mkdir()
+            split_root = root / "split-root"
+            prior_bundle = split_root / "1778485000000000000-1"
+            split_root.mkdir()
+            prior_bundle.mkdir()
             prior_family = root / "prior-family.json"
             prior_family.write_text(
                 json.dumps(
                     {
                         "requested_selection_mode": "prefer-command-capture-compatible",
+                        "maintained_report_dir": str(maintained_report_dir),
+                        "selected_bundle_dirs": [str(prior_bundle)],
                         "qmd_dist_root": str(qmd_dist_root),
                     }
                 ),
@@ -160,6 +357,16 @@ class MainFlowTests(unittest.TestCase):
                 summary["selection_mode_source"],
                 "prior_family_report.requested_selection_mode",
             )
+            self.assertEqual(summary["maintained_report_dir"], str(maintained_report_dir.resolve()))
+            self.assertEqual(
+                summary["maintained_report_dir_source"],
+                "prior_family_report.maintained_report_dir",
+            )
+            self.assertEqual(summary["split_root"], str(split_root.resolve()))
+            self.assertEqual(
+                summary["split_root_source"],
+                "prior_family_report.selected_bundle_dirs_common_parent",
+            )
             self.assertEqual(summary["qmd_dist_root"], str(qmd_dist_root.resolve()))
             self.assertEqual(
                 summary["qmd_dist_root_source"],
@@ -176,6 +383,16 @@ class MainFlowTests(unittest.TestCase):
                     report["live_guard_selection_mode_source"],
                     "prior_family_report.requested_selection_mode",
                 )
+                self.assertEqual(report["live_guard_maintained_report_dir"], str(maintained_report_dir.resolve()))
+                self.assertEqual(
+                    report["live_guard_maintained_report_dir_source"],
+                    "prior_family_report.maintained_report_dir",
+                )
+                self.assertEqual(report["live_guard_split_root"], str(split_root.resolve()))
+                self.assertEqual(
+                    report["live_guard_split_root_source"],
+                    "prior_family_report.selected_bundle_dirs_common_parent",
+                )
                 self.assertEqual(report["live_guard_qmd_dist_root"], str(qmd_dist_root.resolve()))
                 self.assertEqual(
                     report["live_guard_qmd_dist_root_source"],
@@ -190,9 +407,9 @@ class MainFlowTests(unittest.TestCase):
                         str(prior_family.resolve()),
                         str(output_prefix),
                         "--maintained-report-dir",
-                        str(MODULE.DEFAULT_MAINTAINED_REPORT_DIR.expanduser()),
+                        str(maintained_report_dir.resolve()),
                         "--split-root",
-                        str(MODULE.DEFAULT_SPLIT_ROOT.expanduser().resolve()),
+                        str(split_root.resolve()),
                         "--selection-mode",
                         "prefer-command-capture-compatible",
                         "--qmd-dist-root",
@@ -338,7 +555,7 @@ class MainFlowTests(unittest.TestCase):
                         str(prior_family.resolve()),
                         str(output_prefix),
                         "--maintained-report-dir",
-                        str(MODULE.DEFAULT_MAINTAINED_REPORT_DIR.expanduser()),
+                        str(MODULE.DEFAULT_MAINTAINED_REPORT_DIR.expanduser().resolve()),
                         "--split-root",
                         str(split_root.resolve()),
                         "--selection-mode",
