@@ -311,6 +311,7 @@ def annotate_rebuilt_report(
             "live_guard_exit_code": summary["exit_code"],
             "live_guard_bundle_label": summary["bundle_label"],
             "live_guard_bundle_path": summary["bundle_path"],
+            "live_guard_emitted_bundle_line_present": summary.get("emitted_bundle_line_present"),
             "live_guard_emitted_bundle_label": summary.get("emitted_bundle_label"),
             "live_guard_emitted_bundle_path": summary.get("emitted_bundle_path"),
             "live_guard_emitted_bundle_path_exists": summary.get("emitted_bundle_path_exists"),
@@ -585,6 +586,7 @@ def main() -> int:
 
     emitted_bundle_label = extract_bundle_label(stdout, stderr)
     emitted_bundle_path = extract_bundle_path(stdout, stderr)
+    emitted_bundle_line_present = emitted_bundle_label is not None or emitted_bundle_path is not None
     emitted_bundle_path_exists_value = emitted_bundle_path_exists(emitted_bundle_path)
     discovered_bundle_dirs = discover_new_bundle_dirs(effective_split_root, preexisting_bundle_dirs)
     bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
@@ -621,6 +623,7 @@ def main() -> int:
     summary["bundle_discovery_candidate_count"] = len(bundle_discovery_candidates)
     summary["bundle_discovery_candidates"] = bundle_discovery_candidates
     summary["preexisting_split_bundle_count"] = len(preexisting_bundle_dirs)
+    summary["emitted_bundle_line_present"] = emitted_bundle_line_present
     summary["emitted_bundle_label"] = emitted_bundle_label
     summary["emitted_bundle_path"] = emitted_bundle_path
     summary["emitted_bundle_path_exists"] = emitted_bundle_path_exists_value
