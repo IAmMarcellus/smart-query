@@ -83,6 +83,10 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
         "newest_emitted_split_bundle": {
             "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
         },
+        "prior_family_report_reference": {
+            "status": "comparable_family_refresh",
+            "summary": "family uses the active comparable refresh",
+        },
     }
     family_json.write_text(json.dumps(family_payload, indent=2) + "\n", encoding="utf-8")
 
@@ -94,6 +98,10 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
                 "status": "carried_forward_exactly",
                 "summary": "reread continuity summary",
                 "next_action": "reread next action",
+            },
+            "prior_family_report_reference": {
+                "status": "frozen_subset_reread",
+                "summary": "reread reuses the frozen selected bundle subset",
             },
         }
     )
@@ -268,8 +276,16 @@ class MainFlowTests(unittest.TestCase):
                 "carried_forward_with_accepted_bundle_count_drift",
             )
             self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["prior_family_report_reference_status"],
+                "comparable_family_refresh",
+            )
+            self.assertEqual(
                 summary["evidence_claims"]["matching_current_code_reread"]["continuity_status"],
                 "carried_forward_exactly",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_status"],
+                "frozen_subset_reread",
             )
             self.assertEqual(
                 summary["evidence_claims"]["authoritative_family"]["runtime_blocking_bucket_keys"],
@@ -287,8 +303,16 @@ class MainFlowTests(unittest.TestCase):
                     "ready_to_freeze",
                 )
                 self.assertEqual(
+                    report["live_guard_evidence_claims"]["authoritative_family"]["prior_family_report_reference_status"],
+                    "comparable_family_refresh",
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_status"],
+                    "frozen_subset_reread",
                 )
 
     def test_main_reuses_prior_family_selection_mode_lane_roots_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
@@ -858,6 +882,81 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(summary["bundle_discovery_candidate_count"], 1)
             self.assertEqual(summary["bundle_discovery_candidates"], [str(discovered_bundle.resolve())])
             self.assertEqual(summary["preexisting_split_bundle_count"], 1)
+
+    def test_main_falls_back_to_new_split_bundle_when_emitted_bundle_path_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "split-root"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            stale_bundle_label = "1778494525989976863-103700"
+            stale_bundle_path = f"/tmp/query-expand-side-by-side/{stale_bundle_label}"
+            discovered_bundle = split_root / "1778494525989976863-103737"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout=(
+                    f"replay-aware artifact bundle: {stale_bundle_path}\n"
+                    "error: test failed\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    discovered_bundle.mkdir()
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(run_mock.call_count, 2)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "failed")
+            self.assertEqual(summary["exit_code"], 101)
+            self.assertEqual(summary["bundle_label"], discovered_bundle.name)
+            self.assertEqual(summary["bundle_path"], str(discovered_bundle.resolve()))
+            self.assertEqual(summary["bundle_discovery_method"], "missing_emitted_bundle_path_split_root_scan")
+            self.assertEqual(summary["bundle_discovery_candidate_count"], 1)
+            self.assertEqual(summary["bundle_discovery_candidates"], [str(discovered_bundle.resolve())])
+            self.assertEqual(summary["emitted_bundle_label"], stale_bundle_label)
+            self.assertEqual(summary["emitted_bundle_path"], stale_bundle_path)
+            self.assertFalse(summary["emitted_bundle_path_exists"])
+
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+            for report_path in (pair_json, family_json, reread_json):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["live_guard_bundle_label"], discovered_bundle.name)
+                self.assertEqual(report["live_guard_bundle_path"], str(discovered_bundle.resolve()))
+                self.assertEqual(report["live_guard_emitted_bundle_label"], stale_bundle_label)
+                self.assertEqual(report["live_guard_emitted_bundle_path"], stale_bundle_path)
+                self.assertFalse(report["live_guard_emitted_bundle_path_exists"])
 
     def test_main_raises_when_green_live_guard_creates_multiple_new_split_bundles_without_bundle_line(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

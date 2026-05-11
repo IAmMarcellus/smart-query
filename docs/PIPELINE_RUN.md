@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-red-newest-bundle-replay-after-reset-anchor
+- current_stage: broader-expand-parity-red-newest-bundle-default-replay-after-reset-anchor
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -20,21 +20,22 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-11 20:15 UTC**.
-- Latest builder/testing follow-through: **2026-05-11 20:15 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-20260511T2015Z-live-refresh-family.json`.
-- Active prior same-mode family reference: `/tmp/sq-20260511T2005Z-live-refresh-family.json`.
-- Active local anchor inside the checked family: `1778531037749864955-1073372`.
-- The authoritative same-mode family snapshot is `/tmp/sq-20260511T2015Z-live-refresh-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `554` command-capture-compatible selected bundles, preserves `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, preserves `compatibility_target_freeze_gate.status=ready_to_freeze`, and keeps `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`; the only accepted metadata carry is now `default_order (290 -> 291)`, while runtime blocking remains on `replay_order + after_reset_order + query-#2 + later-query drift`.
-- Latest live-family advance is the 20:15 UTC helper rerun: `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T2005Z-live-refresh-family.json /tmp/sq-20260511T2015Z-live-refresh` passed the ignored-live guard at `exit_code=0`, auto-discovered bundle `1778531037749864955-1073372`, and rebuilt the pair/family/current-code-reread chain successfully.
-- The newest emitted bundle is again the checked-family anchor itself: `newest_emitted_split_bundle.status=locally_red_newest_bundle_is_active_red_anchor` says bundle `1778531037749864955-1073372` reopens `replay_order + after_reset_order` locally while default order stays aligned on the newest pair.
-- The matching current-code honesty proof is `/tmp/sq-20260511T2015Z-live-refresh-family-current-code-reread.json`; it reuses the same frozen `554`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
-- Latest helper continuity slice at 20:15 UTC: `scripts/refresh_query_expand_broader_family_from_live_guard.py` now records three separate evidence claims on every helper-backed refresh—newest local pair posture, authoritative family posture, and matching current-code reread posture—and propagates those claims into the rebuilt pair/family/current-code-reread JSON so live helper transcripts no longer blur a green newest-local sibling with family continuity or reread exactness.
-- Latest helper-backed verification slice: `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` stayed green at `19 passed` plus `1 passed`, including the new summary/report propagation regression and the exact Rust replay guard.
-- Runtime posture is still blocked, but this remains useful freeze-lane evidence and tooling: the checked family stays authoritative on the 554-bundle subset, the frozen reread remains exact on current code, and the helper now makes the three separate parity claims explicit on the live evidence path before the next comparable family refresh.
+- Latest authoritative same-mode family refresh: **2026-05-11 22:37 UTC**.
+- Latest builder/testing follow-through: **2026-05-11 22:37 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-20260511T2237Z-live-refresh-family.json`.
+- Active prior same-mode family reference: `/tmp/sq-20260511T2207Z-live-refresh-family.json`.
+- Active local anchor inside the checked family: `1778539391778410349-1293638`.
+- The authoritative same-mode family snapshot is `/tmp/sq-20260511T2237Z-live-refresh-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `556` command-capture-compatible selected bundles, restores `compatibility_target_contract_continuity.status=carried_forward_exactly`, preserves `compatibility_target_freeze_gate.status=ready_to_freeze`, and keeps `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`; runtime blocking now fans out explicitly across `default_order + replay_order + after_reset_order + query-#2 + later-query drift`.
+- Latest live-family advance is the 22:37 UTC helper rerun: `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T2207Z-live-refresh-family.json /tmp/sq-20260511T2237Z-live-refresh` failed the ignored-live guard at `exit_code=101`, still emitted bundle `1778539391778410349-1293638`, and rebuilt the pair/family/current-code-reread chain successfully.
+- The newest emitted bundle is again the checked-family anchor itself: `newest_emitted_split_bundle.status=locally_red_newest_bundle_is_active_red_anchor` says bundle `1778539391778410349-1293638` reopens `default_order + replay_order + after_reset_order` locally.
+- The matching current-code honesty proof is `/tmp/sq-20260511T2237Z-live-refresh-family-current-code-reread.json`; it reuses the same frozen `556`-bundle subset, carries the narrowed target forward exactly on current code, and stays at `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
+- Latest helper continuity slice at 22:37 UTC: `scripts/refresh_query_expand_broader_family_from_live_guard.py` now also records the evidence-lane reference kind on every helper-backed refresh, so the authoritative family claim names itself as `comparable_family_refresh` and the matching reread claim names itself as `frozen_subset_reread` instead of leaving that separation implicit.
+- Latest helper-backed verification slice: `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` stayed green at `20 passed` plus `1 passed`, and the live refresh proved the new helper claims on a real family/current-code-reread rerun.
+- Runtime posture is still blocked, but this remains useful freeze-lane evidence and tooling: the checked family stays authoritative on the 556-bundle subset, the frozen reread remains exact on current code, and the helper now makes both the parity claim *and* the comparable-family-vs-reread evidence split explicit on the live evidence path before the next comparable family refresh.
 
 ## Verified gates
 
+- `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T2207Z-live-refresh-family.json /tmp/sq-20260511T2237Z-live-refresh`
 - `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py`
 - `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`
 - `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`

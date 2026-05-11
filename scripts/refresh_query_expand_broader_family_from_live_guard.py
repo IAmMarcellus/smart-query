@@ -288,6 +288,12 @@ def discover_new_bundle_dirs(
     return [path for path in list_split_bundle_dirs(split_root) if path not in preexisting_bundle_dirs]
 
 
+def emitted_bundle_path_exists(bundle_path: str | None) -> bool | None:
+    if bundle_path is None:
+        return None
+    return pathlib.Path(bundle_path).expanduser().resolve(strict=False).exists()
+
+
 def annotate_rebuilt_report(
     report_path: pathlib.Path,
     *,
@@ -305,6 +311,9 @@ def annotate_rebuilt_report(
             "live_guard_exit_code": summary["exit_code"],
             "live_guard_bundle_label": summary["bundle_label"],
             "live_guard_bundle_path": summary["bundle_path"],
+            "live_guard_emitted_bundle_label": summary.get("emitted_bundle_label"),
+            "live_guard_emitted_bundle_path": summary.get("emitted_bundle_path"),
+            "live_guard_emitted_bundle_path_exists": summary.get("emitted_bundle_path_exists"),
             "live_guard_prior_family_report_json": summary["prior_family_report_json"],
             "live_guard_selection_mode": summary["selection_mode"],
             "live_guard_selection_mode_source": summary["selection_mode_source"],
@@ -417,6 +426,10 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
     newest_emitted_split_bundle_dict = (
         newest_emitted_split_bundle if isinstance(newest_emitted_split_bundle, dict) else {}
     )
+    prior_family_report_reference = report.get("prior_family_report_reference")
+    prior_family_report_reference_dict = (
+        prior_family_report_reference if isinstance(prior_family_report_reference, dict) else {}
+    )
 
     blocking_bucket_keys = runtime_retarget_gate_dict.get("blocking_bucket_keys")
     return {
@@ -424,6 +437,12 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
         "continuity_status": str(continuity_dict.get("status") or "unknown"),
         "freeze_gate_status": str(freeze_gate_dict.get("status") or "unknown"),
         "runtime_retarget_gate_status": str(runtime_retarget_gate_dict.get("status") or "unknown"),
+        "prior_family_report_reference_status": str(
+            prior_family_report_reference_dict.get("status") or "missing"
+        ),
+        "prior_family_report_reference_summary": str(
+            prior_family_report_reference_dict.get("summary") or ""
+        ),
         "selected_bundle_count": report.get("selected_bundle_count"),
         "selected_bundle_source": report.get("selected_bundle_source"),
         "runtime_blocking_bucket_keys": blocking_bucket_keys if isinstance(blocking_bucket_keys, list) else [],
@@ -564,13 +583,16 @@ def main() -> int:
     write_transcript(stdout_path, stdout)
     write_transcript(stderr_path, stderr)
 
-    bundle_label = extract_bundle_label(stdout, stderr)
-    bundle_path = extract_bundle_path(stdout, stderr)
+    emitted_bundle_label = extract_bundle_label(stdout, stderr)
+    emitted_bundle_path = extract_bundle_path(stdout, stderr)
+    emitted_bundle_path_exists_value = emitted_bundle_path_exists(emitted_bundle_path)
+    discovered_bundle_dirs = discover_new_bundle_dirs(effective_split_root, preexisting_bundle_dirs)
+    bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
+
+    bundle_label = emitted_bundle_label
+    bundle_path = emitted_bundle_path
     bundle_discovery_method = "bundle_line" if bundle_label is not None else None
-    bundle_discovery_candidates: list[str] = []
     if bundle_label is None:
-        discovered_bundle_dirs = discover_new_bundle_dirs(effective_split_root, preexisting_bundle_dirs)
-        bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
         if len(discovered_bundle_dirs) == 1:
             discovered_bundle_dir = discovered_bundle_dirs[0]
             bundle_label = discovered_bundle_dir.name
@@ -580,6 +602,12 @@ def main() -> int:
             bundle_discovery_method = "ambiguous_split_root_scan"
         else:
             bundle_discovery_method = "split_root_scan_no_candidates"
+    elif emitted_bundle_path_exists_value is False:
+        if len(discovered_bundle_dirs) == 1:
+            discovered_bundle_dir = discovered_bundle_dirs[0]
+            bundle_label = discovered_bundle_dir.name
+            bundle_path = str(discovered_bundle_dir)
+            bundle_discovery_method = "missing_emitted_bundle_path_split_root_scan"
 
     summary = summarize_completed_process(
         completed,
@@ -593,6 +621,9 @@ def main() -> int:
     summary["bundle_discovery_candidate_count"] = len(bundle_discovery_candidates)
     summary["bundle_discovery_candidates"] = bundle_discovery_candidates
     summary["preexisting_split_bundle_count"] = len(preexisting_bundle_dirs)
+    summary["emitted_bundle_label"] = emitted_bundle_label
+    summary["emitted_bundle_path"] = emitted_bundle_path
+    summary["emitted_bundle_path_exists"] = emitted_bundle_path_exists_value
     summary["prior_family_report_json"] = str(prior_family_report_json)
     summary["selection_mode"] = effective_selection_mode
     summary["selection_mode_source"] = selection_mode_source
@@ -674,6 +705,8 @@ def main() -> int:
         f"{summary['evidence_claims']['authoritative_family']['freeze_gate_status']}"
         "/"
         f"{summary['evidence_claims']['authoritative_family']['status']}"
+        "/"
+        f"{summary['evidence_claims']['authoritative_family']['prior_family_report_reference_status']}"
     )
     print(
         "matching_current_code_reread_claim="
@@ -682,6 +715,8 @@ def main() -> int:
         f"{summary['evidence_claims']['matching_current_code_reread']['freeze_gate_status']}"
         "/"
         f"{summary['evidence_claims']['matching_current_code_reread']['status']}"
+        "/"
+        f"{summary['evidence_claims']['matching_current_code_reread']['prior_family_report_reference_status']}"
     )
 
     if args.propagate_live_guard_failure and completed.returncode != 0:
