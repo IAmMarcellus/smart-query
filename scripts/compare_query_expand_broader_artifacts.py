@@ -6956,12 +6956,21 @@ def summarize_branch_selector_prior_pending_bundle_count_persistence_refresh_buc
     previous_bundle_count_persistence_refresh = previous_continuity.get(
         "bundle_count_persistence_refresh"
     )
-    if isinstance(previous_bundle_count_persistence_refresh, dict) and previous_bundle_count_persistence_refresh.get(
-        "active"
-    ):
-        return order_compatibility_target_bucket_keys(
+    if isinstance(previous_bundle_count_persistence_refresh, dict):
+        active_bucket_keys = order_compatibility_target_bucket_keys(
             previous_bundle_count_persistence_refresh.get("bucket_keys") or []
         )
+        if previous_bundle_count_persistence_refresh.get("active") and active_bucket_keys:
+            return active_bucket_keys
+
+        prior_pending_bucket_keys = order_compatibility_target_bucket_keys(
+            previous_bundle_count_persistence_refresh.get(
+                "prior_pending_persistence_refresh_bucket_keys"
+            )
+            or []
+        )
+        if prior_pending_bucket_keys:
+            return prior_pending_bucket_keys
 
     return []
 
