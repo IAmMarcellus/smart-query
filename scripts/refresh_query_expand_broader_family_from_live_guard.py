@@ -214,17 +214,19 @@ def main() -> int:
     if args.qmd_dist_root is not None:
         rebuild_command.extend(["--qmd-dist-root", str(args.qmd_dist_root.expanduser())])
 
-    rebuild_completed = run_command(rebuild_command, capture_output=False)
-    if rebuild_completed.returncode != 0:
-        raise subprocess.CalledProcessError(rebuild_completed.returncode, rebuild_command)
-
     summary["rebuild_command"] = rebuild_command
     summary["pair_json"] = str(output_prefix.parent / f"{output_prefix.name}-pair.json")
     summary["family_json"] = str(output_prefix.parent / f"{output_prefix.name}-family.json")
     summary["current_code_reread_json"] = str(
         output_prefix.parent / f"{output_prefix.name}-family-current-code-reread.json"
     )
+
+    rebuild_completed = run_command(rebuild_command, capture_output=False)
+    summary["rebuild_exit_code"] = rebuild_completed.returncode
+    summary["rebuild_status"] = "passed" if rebuild_completed.returncode == 0 else "failed"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if rebuild_completed.returncode != 0:
+        raise subprocess.CalledProcessError(rebuild_completed.returncode, rebuild_command)
 
     print(f"live_guard_status={summary['status']}")
     print(f"live_guard_exit_code={summary['exit_code']}")

@@ -1,9 +1,9 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "broader-expand-parity-helper-refresh-softened",
-  "currentFocus": "Broader standalone expand parity remains open; bundle 1778487792355679232-4118459 is the active newest/local red anchor, /tmp/sq-20260511T0821Z-family.json is the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze with accepted after_reset_order carry, and runtime retargeting remains blocked while latest-local runtime-only blockers are default_order + replay_order and family-only runtime-only blockers are query_two + later_query_drift.",
-  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
+  "currentStage": "broader-expand-parity-helper-rebuild-failure-summary-locked",
+  "currentFocus": "Broader standalone expand parity remains open; bundle 1778487792355679232-4118459 is the active newest/local red anchor, /tmp/sq-20260511T0821Z-family.json is still the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze with accepted after_reset_order carry, and runtime retargeting remains blocked while latest-local runtime-only blockers are default_order + replay_order and family-only runtime-only blockers are query_two + later_query_drift.",
+  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
@@ -20,15 +20,15 @@
     "carriedDriftBuckets": [
       "after_reset_order"
     ],
-    "lastUpdate": "2026-05-11 08:21 UTC",
-    "lastCompletedWork": "Used the helper-backed ignored-live rerun to emit bundle 1778487792355679232-4118459, rebuilt the checked family/current-code reread, and confirmed the live family softened back to accepted after_reset_order carry while runtime stayed blocked.",
-    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T0744Z-family.json /tmp/sq-20260511T0821Z",
-    "lastOutcome": "broader_expand_helper_refresh_softened_0821z",
+    "lastUpdate": "2026-05-11 09:05 UTC",
+    "lastCompletedWork": "Hardened the live-refresh helper so rebuild failures still persist summary JSON with the emitted bundle, transcript paths, planned report outputs, and rebuild exit status; added a regression test.",
+    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+    "lastOutcome": "broader_expand_helper_rebuild_failure_summary_locked_0905z",
     "activeFamilyReference": "/tmp/sq-20260511T0821Z-family.json",
-    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
+    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
     "latestFamilyReference": "/tmp/sq-20260511T0821Z-family.json",
-    "verificationSummary": "Live family softened back at 535 selected bundles with accepted after_reset_order carry, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers query_two + later_query_drift; helper transcripts now capture the authoritative failing rerun alongside rebuilt reports.",
-    "lastUpdateNote": "The active red anchor advanced to bundle 1778487792355679232-4118459 and the helper-backed rerun proved the one-prefix transcript/report path on a live failing refresh.",
+    "verificationSummary": "Refresh-helper regression coverage is now 5 passing tests; helper summaries survive rebuild-handoff failures without changing the authoritative 08:21 family call.",
+    "lastUpdateNote": "The live-refresh helper now preserves summary evidence even when the downstream rebuild step fails after a decisive emitted bundle.",
     "currentCodeReread": "/tmp/sq-20260511T0821Z-family-current-code-reread.json",
     "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 535 selected bundles and still carries the narrowed target forward exactly / ready-to-freeze on current code; it remains honesty proof, not runtime-retarget authority.",
     "activeParitySeams": {
@@ -42,8 +42,8 @@
         "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open; bundle 1778487792355679232-4118459 is the active newest/local red anchor, /tmp/sq-20260511T0821Z-family.json is the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze with accepted after_reset_order carry, and runtime retargeting remains blocked while latest-local runtime-only blockers are default_order + replay_order and family-only runtime-only blockers are query_two + later_query_drift.",
-    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
+    "currentFocus": "Broader standalone expand parity remains open; bundle 1778487792355679232-4118459 is the active newest/local red anchor, /tmp/sq-20260511T0821Z-family.json is still the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze with accepted after_reset_order carry, and runtime retargeting remains blocked while latest-local runtime-only blockers are default_order + replay_order and family-only runtime-only blockers are query_two + later_query_drift.",
+    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
     "activePairReport": "/tmp/sq-20260511T0821Z-pair.json",
     "authoritativeFamilyReport": "/tmp/sq-20260511T0821Z-family.json",
     "authoritativePairReport": "/tmp/sq-20260511T0821Z-pair.json",
@@ -51,17 +51,18 @@
     "activeBundle": "1778487792355679232-4118459",
     "currentCodeFamilyReport": "/tmp/sq-20260511T0821Z-family-current-code-reread.json",
     "notes": [
+      "2026-05-11 09:05 UTC: helper hardening now persists live-guard summary JSON before raising on rebuild failure, including rebuild status plus planned pair/family/current-code-reread outputs.",
       "2026-05-11 08:21 UTC: used the helper-backed ignored-live rerun, accepted failure bundle 1778487792355679232-4118459 as authoritative, and rebuilt the checked pair/family/current-code-reread chain against /tmp/sq-20260511T0744Z-family.json.",
       "Authoritative live family: /tmp/sq-20260511T0821Z-family.json (selected_bundle_count=535, selection_mode_match, carried_forward_with_accepted_bundle_count_drift, ready_to_freeze, freeze_narrower_target_runtime_blocked).",
       "Current live-family split: accepted bundle-count carry on after_reset_order, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers on query_two + later_query_drift.",
       "Matching frozen-subset proof: /tmp/sq-20260511T0821Z-family-current-code-reread.json reuses the same 535-bundle subset and stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code.",
       "Helper evidence: /tmp/sq-20260511T0821Z-live-guard.stdout.txt, /tmp/sq-20260511T0821Z-live-guard.stderr.txt, and /tmp/sq-20260511T0821Z-live-guard-summary.json capture the authoritative failed rerun that emitted the rebuilt anchor bundle."
     ],
-    "summary": "2026-05-11 08:21 UTC: used the helper-backed ignored-live broader rerun to new red anchor 1778487792355679232-4118459, rebuilt the checked family to /tmp/sq-20260511T0821Z-family.json, and kept smart-query runtime fixed because the live family softened back to accepted after_reset_order carry while runtime-only blockers remain on default_order + replay_order + query_two + later_query_drift.",
-    "lastRunSummary": "2026-05-11 08:21 UTC: promoted /tmp/sq-20260511T0821Z-family.json plus /tmp/sq-20260511T0821Z-family-current-code-reread.json, advanced the active red anchor to 1778487792355679232-4118459, and proved the helper-backed transcript/report refresh path on a live failing rerun.",
-    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
-    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
-    "latestEvidence": "2026-05-11 08:21 UTC family refresh: /tmp/sq-20260511T0821Z-family.json is carried_forward_with_accepted_bundle_count_drift at 535 selected bundles with accepted after_reset_order carry, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers on query_two + later_query_drift.",
+    "summary": "2026-05-11 09:05 UTC: hardened the live-refresh helper to preserve decisive rerun evidence on rebuild failure, kept /tmp/sq-20260511T0821Z-family.json authoritative, and left smart-query runtime fixed because the checked-family blockers are still default_order + replay_order + query_two + later_query_drift.",
+    "lastRunSummary": "2026-05-11 09:05 UTC: landed rebuild-failure summary persistence for the live-refresh helper, added the regression test, and kept the 08:21 family plus anchor 1778487792355679232-4118459 authoritative.",
+    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+    "latestEvidence": "2026-05-11 09:05 UTC helper hardening: authoritative family remains /tmp/sq-20260511T0821Z-family.json at 535 selected bundles with accepted after_reset_order carry, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers on query_two + later_query_drift.",
     "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
     "latestLocalRuntimeOnly": [
       "default_order",
@@ -74,8 +75,8 @@
       "query_two",
       "later_query_drift"
     ],
-    "lastUpdated": "2026-05-11 08:21 UTC",
-    "lastRunAt": "2026-05-11T08:21:00Z",
+    "lastUpdated": "2026-05-11 09:05 UTC",
+    "lastRunAt": "2026-05-11T09:05:00Z",
     "latestArtifacts": [
       "/tmp/sq-20260511T0821Z-pair.json",
       "/tmp/sq-20260511T0821Z-family.json",
@@ -83,209 +84,204 @@
     ],
     "evidence": "/tmp/sq-20260511T0821Z-family.json",
     "lastCommandSet": [
-      "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py",
-      "python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
-      "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-      "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T0744Z-family.json /tmp/sq-20260511T0821Z"
+      "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+      "python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py"
     ],
     "latestLocalCarried": [],
     "recentProgress": [
-      "Used the helper-backed ignored-live broader expand rerun and accepted replay-aware bundle 1778487792355679232-4118459 as the new authoritative red anchor.",
-      "Promoted /tmp/sq-20260511T0821Z-family.json and /tmp/sq-20260511T0821Z-family-current-code-reread.json as the authoritative live-family and frozen-subset reports.",
-      "Proved the helper transcript path on a live failing rerun while the family softened back to accepted after_reset_order carry."
+      "Hardened the live-refresh helper so rebuild handoff failures still persist summary JSON with emitted bundle and planned report outputs.",
+      "Added regression coverage proving transcript files and summary JSON survive a failed rebuild after a failed ignored-live rerun emits a decisive bundle.",
+      "Kept /tmp/sq-20260511T0821Z-family.json and anchor 1778487792355679232-4118459 authoritative while runtime remains blocked."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
       "Treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison.",
       "Treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
       "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
-      "Use scripts/rebuild_query_expand_broader_family_reports.py only when a specific anchor bundle is already known and needs a direct rebuild."
+      "If the rerun emits a decisive bundle but rebuild fails, use the persisted helper summary JSON to continue from the exact failed handoff instead of losing evidence."
     ],
     "newestEmittedBundle": "1778487792355679232-4118459",
     "activeLocalRedAnchor": "1778487792355679232-4118459",
     "lastVerification": {
-      "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T0744Z-family.json /tmp/sq-20260511T0821Z",
-      "result": "FAILED: 0 passed; 1 failed; helper-backed rerun remains the authoritative anchor and rebuilt the checked family from the emitted bundle.",
-      "when": "2026-05-11 08:21 UTC",
-      "summary": "smart-query default still diverges from qmd default, smart-query replay still diverges from qmd replay, qmd after-reset re-closes onto the smart-query default row, and the live family softened back to accepted after_reset_order carry.",
-      "status": "failed"
+      "command": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+      "result": "PASSED: 5 passed; rebuild-failure summaries now persist without changing the authoritative live family.",
+      "when": "2026-05-11 09:05 UTC",
+      "summary": "The helper now writes summary JSON before raising on rebuild failure, and the authoritative 08:21 family/anchor call remains unchanged.",
+      "status": "passed"
     },
     "latestLocalRedAnchor": "1778487792355679232-4118459",
-    "parityWorkstream": "broader-expand-parity-live-refresh-wrapper-landed",
-    "latestAsyncVerificationNote": "08:21 helper-backed ignored-live rerun is authoritative again; /tmp/sq-20260511T0821Z-family.json rebuilt the checked family from that emitted bundle.",
-    "lastAsyncIgnoredRerunStatus": "helper_backed_ignored_live_rerun_failed_0821z"
+    "parityWorkstream": "broader-expand-parity-helper-rebuild-failure-summary-locked",
+    "latestAsyncVerificationNote": "09:05 helper hardening locked rebuild-failure summary persistence; no new live-family refresh was needed.",
+    "lastAsyncIgnoredRerunStatus": "authoritative_0821_helper_refresh_still_active_summary_persistence_locked_0905z"
   },
   "laneState": {
     "builder": {
-      "lastRunAt": "2026-05-11T07:44:00Z",
-      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0744Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0744Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the new live-refresh helper to judge whether after_reset_order settles while default_order + replay_order + later_query_drift narrow.",
-      "lastUpdate": "2026-05-11 07:44 UTC",
-      "lastCompletedWork": "Reran the direct ignored-live guard to bundle 1778485829212727259-4064885, rebuilt the checked pair/family/current-code-reread chain, and added a one-shot live-refresh wrapper.",
-      "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads' && cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-      "lastOutcome": "broader_expand_live_refresh_wrapper_landed_0744z",
-      "activeFamilyReference": "/tmp/sq-20260511T0744Z-family.json",
-      "activeLocalAnchor": "1778485829212727259-4064885",
+      "lastRunAt": "2026-05-11T09:05:00Z",
+      "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+      "lastUpdate": "2026-05-11 09:05 UTC",
+      "lastCompletedWork": "Hardened the live-refresh helper so rebuild failures still persist summary JSON with emitted bundle, transcript paths, planned report outputs, and rebuild exit status.",
+      "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+      "lastOutcome": "broader_expand_helper_rebuild_failure_summary_locked_0905z",
+      "activeFamilyReference": "/tmp/sq-20260511T0821Z-family.json",
+      "activeLocalAnchor": "1778487792355679232-4118459",
       "activeParitySeams": {
         "carried": [
-          "query_two"
+          "after_reset_order"
         ],
         "runtime_only": [
           "default_order",
           "replay_order",
+          "query_two",
           "later_query_drift"
         ]
       },
-      "latestEvidence": "2026-05-11 07:44 UTC family refresh: /tmp/sq-20260511T0744Z-family.json is contract_changed at 534 selected bundles with accepted query_two carry, after_reset_order persistence review, and live runtime-only blockers on default_order + replay_order + later_query_drift.",
-      "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0744Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0744Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the new live-refresh helper to judge whether after_reset_order settles while default_order + replay_order + later_query_drift narrow.",
-      "latestFamilyReference": "/tmp/sq-20260511T0744Z-family.json",
-      "verificationSummary": "Live family re-hardened at 534 selected bundles with accepted query_two carry, after_reset_order persistence review, and runtime-only blockers default_order + replay_order + later_query_drift; the new wrapper automates rerun transcript capture plus rebuild-chain handoff.",
-      "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778485829212727259-4064885",
-      "currentFocus": "Broader standalone expand parity remains open; bundle 1778485829212727259-4064885 is the active newest/local red anchor, /tmp/sq-20260511T0744Z-family.json is the authoritative live family at contract_changed / blocked_on_contract_change with accepted query_two carry plus after_reset_order persistence review, and runtime retargeting remains blocked while live runtime-only blockers are default_order + replay_order + later_query_drift.",
-      "lastUpdateNote": "The active red anchor advanced to bundle 1778485829212727259-4064885 and the rerun-to-rebuild handoff is now scripted instead of manual.",
-      "summary": "2026-05-11 07:44 UTC: reran the direct ignored-live broader guard to new red anchor 1778485829212727259-4064885, rebuilt the checked family to /tmp/sq-20260511T0744Z-family.json, and kept smart-query runtime fixed because the live family still reads contract_changed with runtime-only blockers on default_order + replay_order + later_query_drift while the frozen-subset reread remains only a ready-to-freeze honesty proof.",
-      "lastRunSummary": "2026-05-11 07:44 UTC: promoted /tmp/sq-20260511T0744Z-family.json plus /tmp/sq-20260511T0744Z-family-current-code-reread.json, advanced the active red anchor to 1778485829212727259-4064885, and landed a one-shot live-refresh wrapper for future rerun-to-rebuild passes.",
-      "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0744Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0744Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the new live-refresh helper to judge whether after_reset_order settles while default_order + replay_order + later_query_drift narrow.",
-      "activePairReport": "/tmp/sq-20260511T0744Z-pair.json",
-      "authoritativeFamilyReport": "/tmp/sq-20260511T0744Z-family.json",
-      "authoritativePairReport": "/tmp/sq-20260511T0744Z-pair.json",
-      "notes": "Direct ignored-live rerun failed again, the family was rebuilt from bundle 1778485829212727259-4064885, and the new live-refresh wrapper now owns the rerun-to-rebuild handoff.",
+      "latestEvidence": "2026-05-11 09:05 UTC helper hardening: authoritative family remains /tmp/sq-20260511T0821Z-family.json at 535 selected bundles with accepted after_reset_order carry, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers on query_two + later_query_drift.",
+      "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+      "latestFamilyReference": "/tmp/sq-20260511T0821Z-family.json",
+      "verificationSummary": "Refresh-helper regression coverage is now 5 passing tests; helper summaries survive rebuild-handoff failures without changing the authoritative 08:21 family call.",
+      "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778487792355679232-4118459",
+      "currentFocus": "Broader standalone expand parity remains open; bundle 1778487792355679232-4118459 is the active newest/local red anchor, /tmp/sq-20260511T0821Z-family.json is still the authoritative live family at carried_forward_with_accepted_bundle_count_drift / ready_to_freeze with accepted after_reset_order carry, and runtime retargeting remains blocked while latest-local runtime-only blockers are default_order + replay_order and family-only runtime-only blockers are query_two + later_query_drift.",
+      "lastUpdateNote": "The live-refresh helper now preserves summary evidence even when the downstream rebuild step fails after a decisive emitted bundle.",
+      "summary": "2026-05-11 09:05 UTC: hardened the live-refresh helper to preserve decisive rerun evidence on rebuild failure, kept /tmp/sq-20260511T0821Z-family.json authoritative, and left smart-query runtime fixed because the checked-family blockers are still default_order + replay_order + query_two + later_query_drift.",
+      "lastRunSummary": "2026-05-11 09:05 UTC: landed rebuild-failure summary persistence for the live-refresh helper, added the regression test, and kept the 08:21 family plus anchor 1778487792355679232-4118459 authoritative.",
+      "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+      "activePairReport": "/tmp/sq-20260511T0821Z-pair.json",
+      "authoritativeFamilyReport": "/tmp/sq-20260511T0821Z-family.json",
+      "authoritativePairReport": "/tmp/sq-20260511T0821Z-pair.json",
+      "notes": "The 08:21 helper-backed family remains authoritative, and helper summary JSON now survives rebuild-handoff failures with explicit rebuild status.",
       "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
       "latestLocalRuntimeOnly": [
         "default_order",
-        "replay_order",
-        "after_reset_order"
+        "replay_order"
       ],
       "familyOnlyCarried": [
-        "query_two"
+        "after_reset_order"
       ],
       "familyOnlyRuntimeOnly": [
+        "query_two",
         "later_query_drift"
       ],
-      "currentCodeReread": "/tmp/sq-20260511T0744Z-family-current-code-reread.json",
-      "lastUpdated": "2026-05-11 07:44 UTC",
+      "currentCodeReread": "/tmp/sq-20260511T0821Z-family-current-code-reread.json",
+      "lastUpdated": "2026-05-11 09:05 UTC",
       "latestArtifacts": [
-        "/tmp/sq-20260511T0744Z-pair.json",
-        "/tmp/sq-20260511T0744Z-family.json",
-        "/tmp/sq-20260511T0744Z-family-current-code-reread.json"
+        "/tmp/sq-20260511T0821Z-pair.json",
+        "/tmp/sq-20260511T0821Z-family.json",
+        "/tmp/sq-20260511T0821Z-family-current-code-reread.json"
       ],
-      "evidence": "/tmp/sq-20260511T0744Z-family.json",
+      "evidence": "/tmp/sq-20260511T0821Z-family.json",
       "lastCommandSet": [
-        "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-        "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778485829212727259-4064885 /tmp/sq-family-20260511T0628Z.json /tmp/sq-20260511T0744Z",
-        "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py",
-        "python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
-        "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'"
+        "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+        "python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py"
       ],
       "latestLocalCarried": [],
-      "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 534 selected bundles and still carries the narrowed target forward exactly / ready-to-freeze on current code; it is honesty proof, not runtime-retarget authority.",
-      "currentCodeFamilyReport": "/tmp/sq-20260511T0744Z-family-current-code-reread.json",
-      "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0744Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0744Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the new live-refresh helper to judge whether after_reset_order settles while default_order + replay_order + later_query_drift narrow.",
-      "activeBundle": "1778485829212727259-4064885",
+      "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 535 selected bundles and still carries the narrowed target forward exactly / ready-to-freeze on current code; it remains honesty proof, not runtime-retarget authority.",
+      "currentCodeFamilyReport": "/tmp/sq-20260511T0821Z-family-current-code-reread.json",
+      "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+      "activeBundle": "1778487792355679232-4118459",
       "runtimeOnlyBlockingBuckets": [
         "default_order",
         "replay_order",
+        "query_two",
         "later_query_drift"
       ],
       "carriedDriftBuckets": [
-        "query_two"
+        "after_reset_order"
       ],
-      "activeFamilyReport": "/tmp/sq-20260511T0744Z-family.json",
+      "activeFamilyReport": "/tmp/sq-20260511T0821Z-family.json",
       "recentProgress": [
-        "Reran the direct ignored-live broader expand guard and accepted replay-aware bundle 1778485829212727259-4064885 as the new authoritative red anchor.",
-        "Promoted /tmp/sq-20260511T0744Z-family.json and /tmp/sq-20260511T0744Z-family-current-code-reread.json as the authoritative live-family and frozen-subset reports.",
-        "Added a one-shot live-refresh helper plus Makefile target so future parity passes can rerun the guard and rebuild the evidence chain from one command."
+        "Hardened the live-refresh helper so rebuild handoff failures still persist summary JSON with emitted bundle and planned report outputs.",
+        "Added regression coverage proving transcript files and summary JSON survive a failed rebuild after a failed ignored-live rerun emits a decisive bundle.",
+        "Kept /tmp/sq-20260511T0821Z-family.json and anchor 1778487792355679232-4118459 authoritative while runtime remains blocked."
       ],
       "nextActions": [
         "Keep smart-query runtime fixed.",
-        "Treat /tmp/sq-20260511T0744Z-family.json as the authoritative live-family comparison.",
-        "Treat /tmp/sq-20260511T0744Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
-        "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether after_reset_order settles while default_order + replay_order + later_query_drift narrow.",
-        "Use scripts/rebuild_query_expand_broader_family_reports.py only when a specific anchor bundle is already known and needs a direct rebuild."
+        "Treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison.",
+        "Treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
+        "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
+        "If the rerun emits a decisive bundle but rebuild fails, use the persisted helper summary JSON to continue from the exact failed handoff instead of losing evidence."
       ],
-      "newestEmittedBundle": "1778485829212727259-4064885",
-      "activeLocalRedAnchor": "1778485829212727259-4064885",
-      "latestLocalRedAnchor": "1778485829212727259-4064885",
+      "newestEmittedBundle": "1778487792355679232-4118459",
+      "activeLocalRedAnchor": "1778487792355679232-4118459",
+      "latestLocalRedAnchor": "1778487792355679232-4118459",
       "lastVerification": {
-        "command": "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-        "result": "FAILED: 0 passed; 1 failed; direct rerun remains the authoritative anchor.",
-        "when": "2026-05-11 07:44 UTC",
-        "summary": "smart-query default diverges from qmd default, smart-query replay diverges from qmd replay, and qmd after-reset stays on the qmd default/replay row instead of the smart-query row.",
-        "status": "failed"
+        "command": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+        "result": "PASSED: 5 passed; rebuild-failure summaries now persist without changing the authoritative live family.",
+        "when": "2026-05-11 09:05 UTC",
+        "summary": "The helper now writes summary JSON before raising on rebuild failure, and the authoritative 08:21 family/anchor call remains unchanged.",
+        "status": "passed"
       },
-      "latestAsyncVerificationNote": "07:44 direct ignored-live rerun is authoritative again; /tmp/sq-20260511T0744Z-family.json rebuilt the checked family from that emitted bundle.",
-      "lastAsyncIgnoredRerunStatus": "direct_ignored_live_rerun_failed_0744z"
+      "latestAsyncVerificationNote": "09:05 helper hardening locked rebuild-failure summary persistence; no new live-family refresh was needed.",
+      "lastAsyncIgnoredRerunStatus": "authoritative_0821_helper_refresh_still_active_summary_persistence_locked_0905z"
     }
   },
-  "lastUpdate": "2026-05-11 08:21 UTC",
-  "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py scripts/rebuild_query_expand_broader_family_reports.py tests/test_refresh_query_expand_broader_family_from_live_guard.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T0744Z-family.json /tmp/sq-20260511T0821Z",
-  "lastOutcome": "broader_expand_helper_refresh_softened_0821z",
-  "verificationSummary": "Live family re-hardened at 534 selected bundles with accepted query_two carry, after_reset_order persistence review, and runtime-only blockers default_order + replay_order + later_query_drift; the new wrapper automates rerun transcript capture plus rebuild-chain handoff.",
-  "lastUpdateNote": "The active red anchor advanced to bundle 1778485829212727259-4064885 and the rerun-to-rebuild handoff is now scripted instead of manual.",
-  "summary": "2026-05-11 07:44 UTC: reran the direct ignored-live broader guard to new red anchor 1778485829212727259-4064885, rebuilt the checked family to /tmp/sq-20260511T0744Z-family.json, and kept smart-query runtime fixed because the live family still reads contract_changed with runtime-only blockers on default_order + replay_order + later_query_drift while the frozen-subset reread remains only a ready-to-freeze honesty proof.",
-  "lastRunSummary": "2026-05-11 07:44 UTC: promoted /tmp/sq-20260511T0744Z-family.json plus /tmp/sq-20260511T0744Z-family-current-code-reread.json, advanced the active red anchor to 1778485829212727259-4064885, and landed a one-shot live-refresh wrapper for future rerun-to-rebuild passes.",
-  "latestEvidence": "2026-05-11 07:44 UTC family refresh: /tmp/sq-20260511T0744Z-family.json is contract_changed at 534 selected bundles with accepted query_two carry, after_reset_order persistence review, and live runtime-only blockers on default_order + replay_order + later_query_drift.",
-  "lastUpdated": "2026-05-11 07:44 UTC",
+  "lastUpdate": "2026-05-11 09:05 UTC",
+  "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+  "lastOutcome": "broader_expand_helper_rebuild_failure_summary_locked_0905z",
+  "verificationSummary": "Refresh-helper regression coverage is now 5 passing tests; helper summaries survive rebuild-handoff failures without changing the authoritative 08:21 family call.",
+  "lastUpdateNote": "The live-refresh helper now preserves summary evidence even when the downstream rebuild step fails after a decisive emitted bundle.",
+  "summary": "2026-05-11 09:05 UTC: hardened the live-refresh helper to preserve decisive rerun evidence on rebuild failure, kept /tmp/sq-20260511T0821Z-family.json authoritative, and left smart-query runtime fixed because the checked-family blockers are still default_order + replay_order + query_two + later_query_drift.",
+  "lastRunSummary": "2026-05-11 09:05 UTC: landed rebuild-failure summary persistence for the live-refresh helper, added the regression test, and kept the 08:21 family plus anchor 1778487792355679232-4118459 authoritative.",
+  "latestEvidence": "2026-05-11 09:05 UTC helper hardening: authoritative family remains /tmp/sq-20260511T0821Z-family.json at 535 selected bundles with accepted after_reset_order carry, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers on query_two + later_query_drift.",
+  "lastUpdated": "2026-05-11 09:05 UTC",
   "recentProgress": [
-    "Reran the direct ignored-live broader expand guard and accepted replay-aware bundle 1778485829212727259-4064885 as the new authoritative red anchor.",
-    "Promoted /tmp/sq-20260511T0744Z-family.json and /tmp/sq-20260511T0744Z-family-current-code-reread.json as the authoritative live-family and frozen-subset reports.",
-    "Added a one-shot live-refresh helper plus Makefile target so future parity passes can rerun the guard and rebuild the evidence chain from one command."
+    "Hardened the live-refresh helper so rebuild handoff failures still persist summary JSON with emitted bundle and planned report outputs.",
+    "Added regression coverage proving transcript files and summary JSON survive a failed rebuild after a failed ignored-live rerun emits a decisive bundle.",
+    "Kept /tmp/sq-20260511T0821Z-family.json and anchor 1778487792355679232-4118459 authoritative while runtime remains blocked."
   ],
   "nextActions": [
     "Keep smart-query runtime fixed.",
-    "Treat /tmp/sq-20260511T0744Z-family.json as the authoritative live-family comparison.",
-    "Treat /tmp/sq-20260511T0744Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
-    "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether after_reset_order settles while default_order + replay_order + later_query_drift narrow.",
-    "Use scripts/rebuild_query_expand_broader_family_reports.py only when a specific anchor bundle is already known and needs a direct rebuild."
+    "Treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison.",
+    "Treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof.",
+    "Run the next comparable sibling/family refresh with scripts/refresh_query_expand_broader_family_from_live_guard.py and judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable.",
+    "If the rerun emits a decisive bundle but rebuild fails, use the persisted helper summary JSON to continue from the exact failed handoff instead of losing evidence."
   ],
   "lastCommandSet": [
-    "python3 -m py_compile scripts/rebuild_query_expand_broader_family_reports.py scripts/compare_query_expand_broader_artifacts.py",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260511T0628Z-red-anchor.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0628Z.json --prior-family-report-json /tmp/sq-family-20260511T0608Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0628Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260511T0628Z.json --reuse-prior-selected-bundle-dirs --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
-    "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778480733760000769-3931873 /tmp/sq-family-20260511T0608Z.json /tmp/sq-20260511T0628Z-rebuild",
-    "make rebuild-query-expand-broader-family QUERY_EXPAND_BROADER_ANCHOR=1778480733760000769-3931873 QUERY_EXPAND_BROADER_PRIOR_FAMILY=/tmp/sq-family-20260511T0608Z.json QUERY_EXPAND_BROADER_OUTPUT_PREFIX=/tmp/sq-20260511T0628Z-make"
+    "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+    "python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py"
   ],
   "latestArtifacts": [
-    "/tmp/sq-20260511T0744Z-pair.json",
-    "/tmp/sq-20260511T0744Z-family.json",
-    "/tmp/sq-20260511T0744Z-family-current-code-reread.json"
+    "/tmp/sq-20260511T0821Z-pair.json",
+    "/tmp/sq-20260511T0821Z-family.json",
+    "/tmp/sq-20260511T0821Z-family-current-code-reread.json"
   ],
-  "lastCompletedWork": "Rebuilt the corrected pair/family/current-code-reread evidence from bundle 1778480733760000769-3931873 and added a one-shot helper to rerun the authoritative family-refresh chain from one bundle label.",
-  "lastRunAt": "2026-05-11T06:28:00Z",
-  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
-  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+  "lastCompletedWork": "Hardened the live-refresh helper so rebuild failures still persist summary JSON with the emitted bundle, transcript paths, planned report outputs, and rebuild exit status; added a regression test.",
+  "lastRunAt": "2026-05-11T09:05:00Z",
+  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
   "notes": [
-    "2026-05-11 06:28 UTC: rebuilt the corrected pair/family/current-code-reread chain from the authoritative 06:24 direct-rerun anchor and verified the helper reproduces that same chain from one bundle label.",
-    "Authoritative live family: /tmp/sq-family-20260511T0628Z.json (selected_bundle_count=532, selection_mode_match, carried_forward_exactly, ready_to_freeze, freeze_narrower_target_runtime_blocked).",
-    "Current live-family split: latest-local runtime-only reopen default_order + replay_order + after_reset_order; family-only runtime blockers query_two + later_query_drift; runtime_retarget_gate=blocked_by_branch_fanout.",
-    "Matching frozen-subset proof: /tmp/sq-family-20260511T0628Z-current-code-reread.json reuses the same 532-bundle subset and stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code.",
-    "Helper path: scripts/rebuild_query_expand_broader_family_reports.py and make rebuild-query-expand-broader-family keep future corrected-anchor rebuilds synchronized."
+    "2026-05-11 09:05 UTC: helper hardening now persists live-guard summary JSON before raising on rebuild failure, including rebuild status plus planned pair/family/current-code-reread outputs.",
+    "2026-05-11 08:21 UTC: used the helper-backed ignored-live rerun, accepted failure bundle 1778487792355679232-4118459 as authoritative, and rebuilt the checked pair/family/current-code-reread chain against /tmp/sq-20260511T0744Z-family.json.",
+    "Authoritative live family: /tmp/sq-20260511T0821Z-family.json (selected_bundle_count=535, selection_mode_match, carried_forward_with_accepted_bundle_count_drift, ready_to_freeze, freeze_narrower_target_runtime_blocked).",
+    "Current live-family split: accepted bundle-count carry on after_reset_order, latest-local runtime-only reopen on default_order + replay_order, and family-only runtime blockers on query_two + later_query_drift.",
+    "Matching frozen-subset proof: /tmp/sq-20260511T0821Z-family-current-code-reread.json reuses the same 535-bundle subset and stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code.",
+    "Helper evidence: /tmp/sq-20260511T0821Z-live-guard.stdout.txt, /tmp/sq-20260511T0821Z-live-guard.stderr.txt, and /tmp/sq-20260511T0821Z-live-guard-summary.json capture the authoritative failed rerun that emitted the rebuilt anchor bundle."
   ],
   "runtimeOnlyBlockingBuckets": [
     "default_order",
     "replay_order",
-    "after_reset_order",
     "query_two",
     "later_query_drift"
   ],
-  "carriedDriftBuckets": [],
-  "activeFamilyReference": "/tmp/sq-family-20260511T0628Z.json",
-  "activeFamilyReport": "/tmp/sq-family-20260511T0628Z.json",
-  "authoritativeFamilyReport": "/tmp/sq-family-20260511T0628Z.json",
-  "latestFamilyReference": "/tmp/sq-family-20260511T0628Z.json",
-  "activePairReport": "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
-  "authoritativePairReport": "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
-  "activeLocalAnchor": "1778480733760000769-3931873",
-  "activeBundle": "1778480733760000769-3931873",
-  "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873",
-  "evidence": "/tmp/sq-family-20260511T0628Z.json",
+  "carriedDriftBuckets": [
+    "after_reset_order"
+  ],
+  "activeFamilyReference": "/tmp/sq-20260511T0821Z-family.json",
+  "activeFamilyReport": "/tmp/sq-20260511T0821Z-family.json",
+  "authoritativeFamilyReport": "/tmp/sq-20260511T0821Z-family.json",
+  "latestFamilyReference": "/tmp/sq-20260511T0821Z-family.json",
+  "activePairReport": "/tmp/sq-20260511T0821Z-pair.json",
+  "authoritativePairReport": "/tmp/sq-20260511T0821Z-pair.json",
+  "activeLocalAnchor": "1778487792355679232-4118459",
+  "activeBundle": "1778487792355679232-4118459",
+  "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778487792355679232-4118459",
+  "evidence": "/tmp/sq-20260511T0821Z-family.json",
   "activeParitySeams": {
-    "carried": [],
+    "carried": [
+      "after_reset_order"
+    ],
     "runtime_only": [
       "default_order",
       "replay_order",
-      "after_reset_order",
       "query_two",
       "later_query_drift"
     ]
@@ -293,29 +289,30 @@
   "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
   "latestLocalRuntimeOnly": [
     "default_order",
-    "replay_order",
-    "after_reset_order"
+    "replay_order"
   ],
   "latestLocalCarried": [],
-  "familyOnlyCarried": [],
+  "familyOnlyCarried": [
+    "after_reset_order"
+  ],
   "familyOnlyRuntimeOnly": [
     "query_two",
     "later_query_drift"
   ],
-  "renderedCurrentCodeSummary": "The authoritative 02:22 family /tmp/sq-family-20260511T0222Z.json is now the live parity call, while the matching current-code reread /tmp/sq-family-20260511T0222Z-current-code-reread.json reuses that same frozen 523-bundle subset and carries forward exactly; the narrower target can still freeze, but current code still leaves runtime retargeting blocked.",
-  "nextCheck": "Keep smart-query runtime fixed, use the helper-backed same-mode family refresh on the next comparable sibling/family pass, and only revisit runtime posture if default_order + replay_order + after_reset_order + query_two + later_query_drift materially narrow across the checked family.",
-  "currentCodeReread": "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
-  "currentCodeFamilyReport": "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
-  "newestEmittedBundle": "1778480733760000769-3931873",
-  "activeLocalRedAnchor": "1778480733760000769-3931873",
-  "latestLocalRedAnchor": "1778480733760000769-3931873",
+  "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 535 selected bundles and still carries the narrowed target forward exactly / ready-to-freeze on current code; it remains honesty proof, not runtime-retarget authority.",
+  "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-20260511T0821Z-family.json as the authoritative live-family comparison, treat /tmp/sq-20260511T0821Z-family-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass use the live-refresh helper again to judge whether latest-local default_order + replay_order persist while family-only query_two + later_query_drift stay off-anchor and accepted after_reset_order carry remains stable; if rebuild fails after emitting the decisive bundle, rely on the persisted helper summary JSON for follow-up.",
+  "currentCodeReread": "/tmp/sq-20260511T0821Z-family-current-code-reread.json",
+  "currentCodeFamilyReport": "/tmp/sq-20260511T0821Z-family-current-code-reread.json",
+  "newestEmittedBundle": "1778487792355679232-4118459",
+  "activeLocalRedAnchor": "1778487792355679232-4118459",
+  "latestLocalRedAnchor": "1778487792355679232-4118459",
   "lastVerification": {
-    "command": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads' && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "result": "Py-compile stayed green; the touched compare shards stayed green at 7 passed / 537 deselected and 65 passed / 479 deselected; the exact CLI guard stayed green at 1 passed; the ignored live guard passed while emitting bundle 1778466409017333844-3549933; the authoritative live family is now /tmp/sq-family-20260511T0222Z.json with accepted bundle-count carry on default_order + replay_order + after_reset_order; and the matching frozen reread /tmp/sq-family-20260511T0222Z-current-code-reread.json still carries forward exactly while runtime retargeting remains blocked.",
-    "when": "2026-05-11 02:22 UTC",
-    "summary": "7 passed / 537 deselected; 65 passed / 479 deselected; 1 passed; ignored live guard passed while emitting bundle 1778466409017333844-3549933; live family softened back to accepted default_order + replay_order + after_reset_order carry",
+    "command": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+    "result": "PASSED: 5 passed; rebuild-failure summaries now persist without changing the authoritative live family.",
+    "when": "2026-05-11 09:05 UTC",
+    "summary": "The helper now writes summary JSON before raising on rebuild failure, and the authoritative 08:21 family/anchor call remains unchanged.",
     "status": "passed"
   },
-  "latestAsyncVerificationNote": "06:24 direct ignored-live rerun is the trusted anchor; 06:28 family refresh and frozen-subset reread rebuilt the trustworthy posture from that anchor.",
-  "lastAsyncIgnoredRerunStatus": "authoritative_live_family_0222z_softened"
+  "latestAsyncVerificationNote": "09:05 helper hardening locked rebuild-failure summary persistence; no new live-family refresh was needed.",
+  "lastAsyncIgnoredRerunStatus": "authoritative_0821_helper_refresh_still_active_summary_persistence_locked_0905z"
 }

@@ -157,6 +157,56 @@ class MainFlowTests(unittest.TestCase):
 
             self.assertEqual(exit_code, 101)
 
+    def test_main_writes_summary_before_raising_when_rebuild_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout=(
+                    "replay-aware artifact bundle: /tmp/query-expand-side-by-side/1778485829212727259-4064885\n"
+                ),
+                stderr="qmd stderr\n",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=23, stdout="", stderr="")
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=[live_guard, rebuild]):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaises(subprocess.CalledProcessError) as raised:
+                        MODULE.main()
+
+            self.assertEqual(raised.exception.returncode, 23)
+            stdout_path, stderr_path, summary_path = MODULE.build_transcript_paths(output_prefix)
+            self.assertEqual(stdout_path.read_text(encoding="utf-8"), live_guard.stdout)
+            self.assertEqual(stderr_path.read_text(encoding="utf-8"), live_guard.stderr)
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "failed")
+            self.assertEqual(summary["exit_code"], 101)
+            self.assertEqual(summary["bundle_label"], "1778485829212727259-4064885")
+            self.assertEqual(summary["rebuild_exit_code"], 23)
+            self.assertEqual(summary["rebuild_status"], "failed")
+            self.assertTrue(summary["pair_json"].endswith("sq-refresh-pair.json"))
+            self.assertTrue(summary["family_json"].endswith("sq-refresh-family.json"))
+            self.assertTrue(
+                summary["current_code_reread_json"].endswith(
+                    "sq-refresh-family-current-code-reread.json"
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
