@@ -2,6 +2,19 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+
+- Testing/review follow-up (2026-05-11 20:05 UTC):
+  - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, kept smart-query runtime fixed, and advanced the helper-backed live-refresh evidence one more comparable step instead of widening scope.
+  - Re-ran `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, and `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1805Z-live-refresh-family.json /tmp/sq-20260511T2005Z-live-refresh`.
+  - Results:
+    - Helper regression tests stayed green at `18 passed in 0.21s`.
+    - Exact Rust replay guard stayed green at `1 passed`.
+    - Helper-backed ignored-live broader qmd guard passed with `exit_code=0`, auto-discovered bundle `1778529985228726963-1045239` via `split_root_scan`, and wrote `/tmp/sq-20260511T2005Z-live-refresh-live-guard.stdout.txt`, `/tmp/sq-20260511T2005Z-live-refresh-live-guard.stderr.txt`, and `/tmp/sq-20260511T2005Z-live-refresh-live-guard-summary.json`.
+    - Newest local pair `/tmp/sq-20260511T2005Z-live-refresh-pair.json` keeps qmd default aligned with the smart-query default row exactly, keeps qmd replay aligned with the smart-query replay row exactly, leaves `order_vs_replay_first_divergence=#1: epsilon.md != beta.md`, and records `after_reset_order=None`.
+    - Refreshed authoritative family `/tmp/sq-20260511T2005Z-live-refresh-family.json` now reads `selected_bundle_count=553`, `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, `compatibility_target_freeze_gate.status=ready_to_freeze`, and `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`, with metadata-only drift on `default_order + replay_order + after_reset_order + query_two` and lone runtime-only blocking on `later_query_drift`.
+    - Matching current-code reread `/tmp/sq-20260511T2005Z-live-refresh-family-current-code-reread.json` reuses the same frozen `553` selected bundles and still carries forward exactly to `carried_forward_exactly` / `ready_to_freeze` / `freeze_narrower_target_runtime_blocked`.
+  - Conclusion: keep smart-query runtime fixed; the authoritative live family is now `/tmp/sq-20260511T2005Z-live-refresh-family.json`, the newest matching frozen-subset honesty proof is `/tmp/sq-20260511T2005Z-live-refresh-family-current-code-reread.json`, the newest sibling is locally green again, older bundle `1778522779886616741-854989` remains the active carried-drift anchor on `default_order + replay_order + after_reset_order`, and the remaining family runtime-only blocker is `later_query_drift`.
+
 - Testing/review follow-up (2026-05-11 18:05 UTC):
   - Kept the slice narrow on the same broader maintained-corpus standalone `expand:` route, kept smart-query runtime fixed, and advanced the helper-backed live-refresh evidence one more comparable step instead of widening scope.
   - Re-ran `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, and `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260511T1645Z-live-refresh-family.json /tmp/sq-20260511T1805Z-live-refresh`.
