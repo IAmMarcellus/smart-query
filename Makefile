@@ -48,6 +48,13 @@ probe-query-broader-order:
 probe-query-expand-broader-order:
 	./scripts/probe_query_expand_broader_order.sh $(QUERY_EXPAND_BROADER_PROBE_RUNS)
 
+refresh-query-expand-broader-family-live:
+	@test -n "$(QUERY_EXPAND_BROADER_PRIOR_FAMILY)" || (echo "set QUERY_EXPAND_BROADER_PRIOR_FAMILY=/tmp/...family.json" && exit 1)
+	@test -n "$(QUERY_EXPAND_BROADER_OUTPUT_PREFIX)" || (echo "set QUERY_EXPAND_BROADER_OUTPUT_PREFIX=/tmp/sq-..." && exit 1)
+	python3 scripts/refresh_query_expand_broader_family_from_live_guard.py \
+		$(QUERY_EXPAND_BROADER_PRIOR_FAMILY) \
+		$(QUERY_EXPAND_BROADER_OUTPUT_PREFIX)
+
 rebuild-query-expand-broader-family:
 	@test -n "$(QUERY_EXPAND_BROADER_ANCHOR)" || (echo "set QUERY_EXPAND_BROADER_ANCHOR=<bundle-label-or-dir>" && exit 1)
 	@test -n "$(QUERY_EXPAND_BROADER_PRIOR_FAMILY)" || (echo "set QUERY_EXPAND_BROADER_PRIOR_FAMILY=/tmp/...family.json" && exit 1)

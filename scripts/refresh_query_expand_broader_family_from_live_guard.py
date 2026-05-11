@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+from typing import Sequence
+
+
+DEFAULT_TEST_NAME = (
+    "query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set"
+)
+DEFAULT_MAINTAINED_REPORT_DIR = pathlib.Path(
+    "target/probe-artifacts/query-expand-broader/20260424T065009Z-67964"
+)
+DEFAULT_SPLIT_ROOT = pathlib.Path("target/probe-artifacts/query-expand-side-by-side")
+BUNDLE_LINE_RE = re.compile(
+    r"replay-aware artifact bundle:\s*(?P<bundle_path>\S*query-expand-side-by-side/(?P<bundle_label>[^/\s]+))"
+)
+
+
+def build_live_guard_command(test_name: str) -> list[str]:
+    return [
+        "cargo",
+        "test",
+        "-q",
+        "-p",
+        "smart-query-cli",
+        "--test",
+        "qmd_side_by_side",
+        "--",
+        "--ignored",
+        "--exact",
+        test_name,
+        "--nocapture",
+    ]
+
+
+def build_transcript_paths(output_prefix: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
+    prefix = output_prefix.expanduser()
+    parent = prefix.parent
+    stem = prefix.name
+    return (
+        parent / f"{stem}-live-guard.stdout.txt",
+        parent / f"{stem}-live-guard.stderr.txt",
+        parent / f"{stem}-live-guard-summary.json",
+    )
+
+
+def run_command(argv: Sequence[str], *, capture_output: bool) -> subprocess.CompletedProcess[str]:
+    print("+", " ".join(str(arg) for arg in argv))
+    return subprocess.run(
+        list(argv),
+        check=False,
+        capture_output=capture_output,
+        text=True,
+    )
+
+
+def write_transcript(path: pathlib.Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def extract_bundle_label(stdout: str, stderr: str) -> str | None:
+    combined = "\n".join(part for part in (stdout, stderr) if part)
+    matches = list(BUNDLE_LINE_RE.finditer(combined))
+    if not matches:
+        return None
+    return matches[-1].group("bundle_label")
+
+
+def extract_bundle_path(stdout: str, stderr: str) -> str | None:
+    combined = "\n".join(part for part in (stdout, stderr) if part)
+    matches = list(BUNDLE_LINE_RE.finditer(combined))
+    if not matches:
+        return None
+    return matches[-1].group("bundle_path")
+
+
+def summarize_completed_process(
+    completed: subprocess.CompletedProcess[str],
+    bundle_label: str | None,
+    bundle_path: str | None,
+    stdout_path: pathlib.Path,
+    stderr_path: pathlib.Path,
+    command: Sequence[str],
+) -> dict[str, object]:
+    return {
+        "command": list(command),
+        "exit_code": completed.returncode,
+        "status": "passed" if completed.returncode == 0 else "failed",
+        "bundle_label": bundle_label,
+        "bundle_path": bundle_path,
+        "stdout_path": str(stdout_path),
+        "stderr_path": str(stderr_path),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Run the authoritative ignored-live broader expand guard, extract the emitted split bundle label, "
+            "and rebuild the pair/family/current-code-reread reports from that anchor."
+        )
+    )
+    parser.add_argument(
+        "prior_family_report_json",
+        type=pathlib.Path,
+        help="prior family summary JSON to compare the rebuilt family against",
+    )
+    parser.add_argument(
+        "output_prefix",
+        type=pathlib.Path,
+        help=(
+            "prefix for generated outputs; also writes <prefix>-live-guard.stdout.txt, "
+            "<prefix>-live-guard.stderr.txt, and <prefix>-live-guard-summary.json"
+        ),
+    )
+    parser.add_argument(
+        "--test-name",
+        default=DEFAULT_TEST_NAME,
+        help=f"ignored live test name to run (default: {DEFAULT_TEST_NAME})",
+    )
+    parser.add_argument(
+        "--rebuild-script",
+        type=pathlib.Path,
+        default=pathlib.Path("scripts/rebuild_query_expand_broader_family_reports.py"),
+        help="path to the rebuild helper script",
+    )
+    parser.add_argument(
+        "--maintained-report-dir",
+        type=pathlib.Path,
+        default=DEFAULT_MAINTAINED_REPORT_DIR,
+        help=f"maintained broader probe report directory (default: {DEFAULT_MAINTAINED_REPORT_DIR})",
+    )
+    parser.add_argument(
+        "--split-root",
+        type=pathlib.Path,
+        default=DEFAULT_SPLIT_ROOT,
+        help=f"split bundle root directory (default: {DEFAULT_SPLIT_ROOT})",
+    )
+    parser.add_argument(
+        "--selection-mode",
+        choices=(
+            "required-layout",
+            "prefer-command-capture-compatible",
+            "require-command-capture-compatible",
+        ),
+        default="require-command-capture-compatible",
+        help="bundle family selection mode for the family and current-code reread reports",
+    )
+    parser.add_argument(
+        "--qmd-dist-root",
+        type=pathlib.Path,
+        help="optional local qmd dist root to pass through to the rebuild helper",
+    )
+    parser.add_argument(
+        "--propagate-live-guard-failure",
+        action="store_true",
+        help="exit with the ignored-live guard status after rebuilding reports instead of succeeding on evidence capture",
+    )
+    args = parser.parse_args()
+
+    output_prefix = args.output_prefix.expanduser()
+    stdout_path, stderr_path, summary_path = build_transcript_paths(output_prefix)
+    rebuild_script = args.rebuild_script.expanduser()
+    prior_family_report_json = args.prior_family_report_json.expanduser().resolve()
+
+    if not rebuild_script.exists():
+        raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
+    if not prior_family_report_json.exists():
+        raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
+
+    live_guard_command = build_live_guard_command(args.test_name)
+    completed = run_command(live_guard_command, capture_output=True)
+    stdout = completed.stdout or ""
+    stderr = completed.stderr or ""
+    write_transcript(stdout_path, stdout)
+    write_transcript(stderr_path, stderr)
+
+    bundle_label = extract_bundle_label(stdout, stderr)
+    bundle_path = extract_bundle_path(stdout, stderr)
+    summary = summarize_completed_process(
+        completed,
+        bundle_label,
+        bundle_path,
+        stdout_path,
+        stderr_path,
+        live_guard_command,
+    )
+
+    if bundle_label is None:
+        summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        raise RuntimeError(
+            "ignored-live broader expand guard did not emit a replay-aware artifact bundle line; "
+            f"see {stdout_path} and {stderr_path}"
+        )
+
+    rebuild_command: list[str] = [
+        sys.executable,
+        str(rebuild_script),
+        bundle_label,
+        str(prior_family_report_json),
+        str(output_prefix),
+        "--maintained-report-dir",
+        str(args.maintained_report_dir.expanduser()),
+        "--split-root",
+        str(args.split_root.expanduser()),
+        "--selection-mode",
+        args.selection_mode,
+    ]
+    if args.qmd_dist_root is not None:
+        rebuild_command.extend(["--qmd-dist-root", str(args.qmd_dist_root.expanduser())])
+
+    rebuild_completed = run_command(rebuild_command, capture_output=False)
+    if rebuild_completed.returncode != 0:
+        raise subprocess.CalledProcessError(rebuild_completed.returncode, rebuild_command)
+
+    summary["rebuild_command"] = rebuild_command
+    summary["pair_json"] = str(output_prefix.parent / f"{output_prefix.name}-pair.json")
+    summary["family_json"] = str(output_prefix.parent / f"{output_prefix.name}-family.json")
+    summary["current_code_reread_json"] = str(
+        output_prefix.parent / f"{output_prefix.name}-family-current-code-reread.json"
+    )
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    print(f"live_guard_status={summary['status']}")
+    print(f"live_guard_exit_code={summary['exit_code']}")
+    print(f"live_guard_bundle_label={bundle_label}")
+    print(f"live_guard_stdout={stdout_path}")
+    print(f"live_guard_stderr={stderr_path}")
+    print(f"live_guard_summary={summary_path}")
+
+    if args.propagate_live_guard_failure and completed.returncode != 0:
+        return completed.returncode
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
