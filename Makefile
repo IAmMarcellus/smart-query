@@ -48,6 +48,15 @@ probe-query-broader-order:
 probe-query-expand-broader-order:
 	./scripts/probe_query_expand_broader_order.sh $(QUERY_EXPAND_BROADER_PROBE_RUNS)
 
+rebuild-query-expand-broader-family:
+	@test -n "$(QUERY_EXPAND_BROADER_ANCHOR)" || (echo "set QUERY_EXPAND_BROADER_ANCHOR=<bundle-label-or-dir>" && exit 1)
+	@test -n "$(QUERY_EXPAND_BROADER_PRIOR_FAMILY)" || (echo "set QUERY_EXPAND_BROADER_PRIOR_FAMILY=/tmp/...family.json" && exit 1)
+	@test -n "$(QUERY_EXPAND_BROADER_OUTPUT_PREFIX)" || (echo "set QUERY_EXPAND_BROADER_OUTPUT_PREFIX=/tmp/sq-..." && exit 1)
+	python3 scripts/rebuild_query_expand_broader_family_reports.py \
+		$(QUERY_EXPAND_BROADER_ANCHOR) \
+		$(QUERY_EXPAND_BROADER_PRIOR_FAMILY) \
+		$(QUERY_EXPAND_BROADER_OUTPUT_PREFIX)
+
 bench:
 	cargo bench -p smart-query-core --bench fixture_retrieval -- $(BENCH_FILTER) --noplot
 

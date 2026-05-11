@@ -1,88 +1,107 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "broader-expand-parity-direct-ignored-rerun-red",
-  "currentFocus": "Broader standalone expand parity is explicitly red again after the 06:24 UTC direct ignored-live rerun: replay-aware bundle 1778480733760000769-3931873 is now the corrected red anchor, smart-query default differs from qmd default, smart-query replay differs from qmd replay, qmd after-reset differs from qmd default, and family-level freeze/runtime posture must be regenerated from this corrected rerun before it is trusted.",
-  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-pair-20260511T0624Z-red-failed-rerun.json as the current authoritative artifact, rebuild comparable family evidence from bundle 1778480733760000769-3931873, and only then restate any freeze/runtime posture.",
+  "currentStage": "broader-expand-parity-corrected-red-anchor-family-rebuilt",
+  "currentFocus": "Broader standalone expand parity remains open, but the corrected 06:24 direct ignored-live rerun anchor now has rebuilt checked-family evidence: bundle 1778480733760000769-3931873 is the active newest/local red anchor, /tmp/sq-family-20260511T0628Z.json is the authoritative live family at carried_forward_exactly / ready_to_freeze, and runtime retargeting remains blocked across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
+  "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": null,
+    "activeFamilyReport": "/tmp/sq-family-20260511T0628Z.json",
     "activeLocalAnchor": "1778480733760000769-3931873",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
-      "replay_order"
+      "replay_order",
+      "after_reset_order",
+      "query_two",
+      "later_query_drift"
     ],
     "carriedDriftBuckets": [],
-    "lastUpdate": "2026-05-11 06:24 UTC",
-    "lastCompletedWork": "Reconciled the async ignored-live banner with a direct rerun, confirmed the ignored live test fails, and reset the authoritative red anchor to bundle 1778480733760000769-3931873.",
+    "lastUpdate": "2026-05-11 06:28 UTC",
+    "lastCompletedWork": "Rebuilt the corrected pair/family/current-code-reread evidence from bundle 1778480733760000769-3931873 and added a one-shot helper to rerun the authoritative family-refresh chain from one bundle label.",
     "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads' && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-    "lastOutcome": "broader_expand_direct_ignored_rerun_failed_0624z",
-    "activeFamilyReference": null,
-    "currentTask": "Keep smart-query runtime fixed and rebuild pair/family evidence from corrected red anchor 1778480733760000769-3931873 before making any family-level freeze/runtime claims.",
-    "latestFamilyReference": null,
-    "verificationSummary": "Direct ignored-live rerun failed at 0 passed / 1 failed; smart-query default differs from qmd default, smart-query replay differs from qmd replay, and qmd after-reset differs from qmd default; 06:08 family framing is superseded until rebuilt from the corrected red anchor.",
-    "lastUpdateNote": "Corrected the earlier overconfident 06:08 family interpretation after the direct ignored-live rerun failed.",
-    "currentCodeReread": null,
+    "lastOutcome": "broader_expand_corrected_red_anchor_family_rebuilt_0628z",
+    "activeFamilyReference": "/tmp/sq-family-20260511T0628Z.json",
+    "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+    "latestFamilyReference": "/tmp/sq-family-20260511T0628Z.json",
+    "verificationSummary": "Rebuilt family evidence now lands carried_forward_exactly / ready_to_freeze at 532 selected bundles while runtime retargeting remains blocked across default_order + replay_order + after_reset_order + query_two + later_query_drift; helper replay reproduces the same pair/family/current-code-reread chain from the authoritative anchor.",
+    "lastUpdateNote": "Family-level freeze/runtime posture is trustworthy again because it has been rebuilt from the corrected 06:24 direct-rerun anchor rather than the superseded 06:08 snapshot.",
+    "currentCodeReread": "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
     "renderedCurrentCodeSummary": "No current family-level reread should be trusted right now; the direct ignored-live rerun itself is red and must anchor the next corrected family refresh.",
     "activeParitySeams": {
       "carried": [],
       "runtime_only": [
         "default_order",
-        "replay_order"
+        "replay_order",
+        "after_reset_order",
+        "query_two",
+        "later_query_drift"
       ]
     },
-    "currentFocus": "Broader standalone expand parity remains open after the 06:08 UTC comparable sibling/family refresh: bundle 1778479709362163573-3904100 is the active local red anchor reopening default_order + replay_order, /tmp/sq-family-20260511T0608Z.json is the authoritative live family with after_reset_order back in freeze-only persistence review, and the matching frozen-subset reread /tmp/sq-family-20260511T0608Z-current-code-reread.json still keeps the narrower target carried_forward_exactly / ready_to_freeze on current code while runtime retargeting stays blocked by query_two + later_query_drift plus the local default/replay reopen.",
-    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0608Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0608Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether latest-local default_order + replay_order, freeze-only after_reset_order, and family-only query_two + later_query_drift persist.",
-    "activePairReport": "/tmp/sq-pair-20260511T0624Z-red-failed-rerun.json",
-    "authoritativeFamilyReport": null,
-    "authoritativePairReport": "/tmp/sq-pair-20260511T0624Z-red-failed-rerun.json",
+    "currentFocus": "Broader standalone expand parity remains open, but the corrected 06:24 direct ignored-live rerun anchor now has rebuilt checked-family evidence: bundle 1778480733760000769-3931873 is the active newest/local red anchor, /tmp/sq-family-20260511T0628Z.json is the authoritative live family at carried_forward_exactly / ready_to_freeze, and runtime retargeting remains blocked across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
+    "nextPriority": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+    "activePairReport": "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
+    "authoritativeFamilyReport": "/tmp/sq-family-20260511T0628Z.json",
+    "authoritativePairReport": "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
     "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873",
     "activeBundle": "1778480733760000769-3931873",
-    "currentCodeFamilyReport": null,
-    "notes": "The direct ignored-live rerun failed and superseded the earlier 06:08 family write-up; family posture must be rebuilt from this corrected red anchor.",
-    "summary": "2026-05-11 06:24 UTC: direct ignored-live rerun failed, reset the red anchor to bundle 1778480733760000769-3931873, and invalidated the earlier 06:08 family-level softness/hardness framing as a settled parity checkpoint.",
-    "lastRunSummary": "2026-05-11 06:24 UTC: direct ignored-live rerun failed, reset the red anchor to bundle 1778480733760000769-3931873, and invalidated the earlier 06:08 family-level softness/hardness framing as a settled parity checkpoint.",
-    "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-pair-20260511T0624Z-red-failed-rerun.json as the current authoritative artifact, rebuild comparable family evidence from bundle 1778480733760000769-3931873, and only then restate any freeze/runtime posture.",
-    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-pair-20260511T0624Z-red-failed-rerun.json as the current authoritative artifact, rebuild comparable family evidence from bundle 1778480733760000769-3931873, and only then restate any freeze/runtime posture.",
-    "latestEvidence": "2026-05-11 06:24 UTC direct ignored-live rerun failed and produced bundle 1778480733760000769-3931873; smart-query default diverges from qmd default, smart-query replay diverges from qmd replay, and qmd after-reset diverges from qmd default.",
-    "latestLocalRelation": "direct_ignored_live_rerun_failed",
+    "currentCodeFamilyReport": "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
+    "notes": [
+      "2026-05-11 06:28 UTC: rebuilt the corrected pair/family/current-code-reread chain from the authoritative 06:24 direct-rerun anchor and verified the helper reproduces that same chain from one bundle label.",
+      "Authoritative live family: /tmp/sq-family-20260511T0628Z.json (selected_bundle_count=532, selection_mode_match, carried_forward_exactly, ready_to_freeze, freeze_narrower_target_runtime_blocked).",
+      "Current live-family split: latest-local runtime-only reopen default_order + replay_order + after_reset_order; family-only runtime blockers query_two + later_query_drift; runtime_retarget_gate=blocked_by_branch_fanout.",
+      "Matching frozen-subset proof: /tmp/sq-family-20260511T0628Z-current-code-reread.json reuses the same 532-bundle subset and stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code.",
+      "Helper path: scripts/rebuild_query_expand_broader_family_reports.py and make rebuild-query-expand-broader-family keep future corrected-anchor rebuilds synchronized."
+    ],
+    "summary": "2026-05-11 06:28 UTC: rebuilt the checked-family evidence from corrected red anchor 1778480733760000769-3931873, restored a trustworthy family-level freeze/runtime posture, and kept smart-query runtime fixed because the checked family still fans out across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
+    "lastRunSummary": "2026-05-11 06:28 UTC: rebuilt the checked-family evidence from corrected red anchor 1778480733760000769-3931873, promoted /tmp/sq-family-20260511T0628Z.json plus /tmp/sq-family-20260511T0628Z-current-code-reread.json, and removed the manual three-command rebuild hazard with a dedicated helper.",
+    "nextCheck": "Keep smart-query runtime fixed, use the helper-backed same-mode family refresh on the next comparable sibling/family pass, and only revisit runtime posture if default_order + replay_order + after_reset_order + query_two + later_query_drift materially narrow across the checked family.",
+    "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+    "latestEvidence": "2026-05-11 06:28 UTC rebuilt family refresh: /tmp/sq-family-20260511T0628Z.json carries the narrowed target forward exactly at 532 selected bundles while bundle 1778480733760000769-3931873 remains the active local red anchor reopening default_order + replay_order + after_reset_order.",
+    "latestLocalRelation": "locally_red_newest_bundle_is_active_red_anchor",
     "latestLocalRuntimeOnly": [
       "default_order",
-      "replay_order"
+      "replay_order",
+      "after_reset_order"
     ],
     "familyOnlyCarried": [],
-    "familyOnlyRuntimeOnly": [],
-    "lastUpdated": "2026-05-11 06:24 UTC",
-    "lastRunAt": "2026-05-11T06:24:00Z",
-    "latestArtifacts": [
-      "/tmp/sq-pair-20260511T0624Z-red-failed-rerun.json",
-      "target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873"
+    "familyOnlyRuntimeOnly": [
+      "query_two",
+      "later_query_drift"
     ],
-    "evidence": "/tmp/sq-pair-20260511T0624Z-red-failed-rerun.json",
+    "lastUpdated": "2026-05-11 06:28 UTC",
+    "lastRunAt": "2026-05-11T06:28:00Z",
+    "latestArtifacts": [
+      "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
+      "/tmp/sq-family-20260511T0628Z.json",
+      "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
+      "/tmp/sq-20260511T0628Z-rebuild-pair.json",
+      "/tmp/sq-20260511T0628Z-rebuild-family.json",
+      "/tmp/sq-20260511T0628Z-rebuild-family-current-code-reread.json"
+    ],
+    "evidence": "/tmp/sq-family-20260511T0628Z.json",
     "lastCommandSet": [
-      "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
-      "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate'",
-      "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-      "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260511T0608Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778479709362163573-3904100",
-      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0608Z.json --prior-family-report-json /tmp/sq-family-20260511T0525Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
-      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0608Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260511T0608Z.json --reuse-prior-selected-bundle-dirs --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side"
+      "python3 -m py_compile scripts/rebuild_query_expand_broader_family_reports.py scripts/compare_query_expand_broader_artifacts.py",
+      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260511T0628Z-red-anchor.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873",
+      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0628Z.json --prior-family-report-json /tmp/sq-family-20260511T0608Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
+      "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0628Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260511T0628Z.json --reuse-prior-selected-bundle-dirs --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
+      "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778480733760000769-3931873 /tmp/sq-family-20260511T0608Z.json /tmp/sq-20260511T0628Z-rebuild",
+      "make rebuild-query-expand-broader-family QUERY_EXPAND_BROADER_ANCHOR=1778480733760000769-3931873 QUERY_EXPAND_BROADER_PRIOR_FAMILY=/tmp/sq-family-20260511T0608Z.json QUERY_EXPAND_BROADER_OUTPUT_PREFIX=/tmp/sq-20260511T0628Z-make"
     ],
     "latestLocalCarried": [],
     "recentProgress": [
-      "Reran the ignored live broader expand test directly instead of trusting the earlier async banner.",
-      "Confirmed the direct rerun fails and emits bundle 1778480733760000769-3931873 as the corrected red anchor.",
-      "Backed out the 06:08 family-level parity confidence pending a rebuilt family refresh from the corrected anchor."
+      "Rebuilt the comparable pair/family/current-code-reread evidence from corrected red anchor bundle 1778480733760000769-3931873.",
+      "Promoted /tmp/sq-family-20260511T0628Z.json and /tmp/sq-family-20260511T0628Z-current-code-reread.json as the authoritative live-family and frozen-subset reports.",
+      "Added a dedicated helper plus Makefile entry so future corrected-anchor follow-through no longer depends on hand-stitched compare commands."
     ],
     "nextActions": [
       "Keep smart-query runtime fixed.",
-      "Treat /tmp/sq-pair-20260511T0624Z-red-failed-rerun.json as the current authoritative artifact.",
-      "Rebuild comparable family evidence from bundle 1778480733760000769-3931873.",
-      "Only after that, restate any freeze/runtime posture."
+      "Treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison.",
+      "Treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof.",
+      "Run the next comparable sibling/family refresh and judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+      "Use scripts/rebuild_query_expand_broader_family_reports.py or make rebuild-query-expand-broader-family whenever the authoritative anchor changes."
     ],
     "newestEmittedBundle": "1778480733760000769-3931873",
     "activeLocalRedAnchor": "1778480733760000769-3931873",
@@ -94,8 +113,8 @@
       "status": "failed"
     },
     "latestLocalRedAnchor": "1778480733760000769-3931873",
-    "parityWorkstream": "broader-expand comparable sibling/family refresh with matching frozen-subset reread; keep smart-query runtime fixed until a mismatch survives across the checked qmd family without sibling branch flips.",
-    "latestAsyncVerificationNote": "The earlier async ignored-live failure banner was real; the direct 06:24 rerun confirmed it and superseded the 06:08 family summary.",
+    "parityWorkstream": "broader-expand-parity-corrected-red-anchor-family-rebuilt",
+    "latestAsyncVerificationNote": "06:24 direct ignored-live rerun is the trusted anchor; 06:28 family refresh and frozen-subset reread rebuilt the trustworthy posture from that anchor.",
     "lastAsyncIgnoredRerunStatus": "direct_ignored_live_rerun_failed_0624z"
   },
   "laneState": {
@@ -183,50 +202,53 @@
       "lastAsyncIgnoredRerunStatus": "direct_ignored_live_rerun_failed_0624z"
     }
   },
-  "lastUpdate": "2026-05-11 06:24 UTC",
+  "lastUpdate": "2026-05-11 06:28 UTC",
   "verification": "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads' && python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-  "lastOutcome": "broader_expand_direct_ignored_rerun_failed_0624z",
-  "verificationSummary": "Direct ignored-live rerun failed at 0 passed / 1 failed; smart-query default differs from qmd default, smart-query replay differs from qmd replay, and qmd after-reset differs from qmd default; 06:08 family framing is superseded until rebuilt from the corrected red anchor.",
-  "lastUpdateNote": "Corrected the earlier overconfident 06:08 family interpretation after the direct ignored-live rerun failed.",
-  "summary": "2026-05-11 06:24 UTC: direct ignored-live rerun failed, reset the red anchor to bundle 1778480733760000769-3931873, and invalidated the earlier 06:08 family-level softness/hardness framing as a settled parity checkpoint.",
-  "lastRunSummary": "2026-05-11 06:24 UTC: direct ignored-live rerun failed, reset the red anchor to bundle 1778480733760000769-3931873, and invalidated the earlier 06:08 family-level softness/hardness framing as a settled parity checkpoint.",
-  "latestEvidence": "2026-05-11 06:24 UTC direct ignored-live rerun failed and produced bundle 1778480733760000769-3931873; smart-query default diverges from qmd default, smart-query replay diverges from qmd replay, and qmd after-reset diverges from qmd default.",
-  "lastUpdated": "2026-05-11T06:24:00Z",
+  "lastOutcome": "broader_expand_corrected_red_anchor_family_rebuilt_0628z",
+  "verificationSummary": "Rebuilt family evidence now lands carried_forward_exactly / ready_to_freeze at 532 selected bundles while runtime retargeting remains blocked across default_order + replay_order + after_reset_order + query_two + later_query_drift; helper replay reproduces the same pair/family/current-code-reread chain from the authoritative anchor.",
+  "lastUpdateNote": "Family-level freeze/runtime posture is trustworthy again because it has been rebuilt from the corrected 06:24 direct-rerun anchor rather than the superseded 06:08 snapshot.",
+  "summary": "2026-05-11 06:28 UTC: rebuilt the checked-family evidence from corrected red anchor 1778480733760000769-3931873, restored a trustworthy family-level freeze/runtime posture, and kept smart-query runtime fixed because the checked family still fans out across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
+  "lastRunSummary": "2026-05-11 06:28 UTC: rebuilt the checked-family evidence from corrected red anchor 1778480733760000769-3931873, promoted /tmp/sq-family-20260511T0628Z.json plus /tmp/sq-family-20260511T0628Z-current-code-reread.json, and removed the manual three-command rebuild hazard with a dedicated helper.",
+  "latestEvidence": "2026-05-11 06:28 UTC rebuilt family refresh: /tmp/sq-family-20260511T0628Z.json carries the narrowed target forward exactly at 532 selected bundles while bundle 1778480733760000769-3931873 remains the active local red anchor reopening default_order + replay_order + after_reset_order.",
+  "lastUpdated": "2026-05-11 06:28 UTC",
   "recentProgress": [
-    "Reran the ignored live broader expand test directly instead of trusting the earlier async banner.",
-    "Confirmed the direct rerun fails and emits bundle 1778480733760000769-3931873 as the corrected red anchor.",
-    "Backed out the 06:08 family-level parity confidence pending a rebuilt family refresh from the corrected anchor."
+    "Rebuilt the comparable pair/family/current-code-reread evidence from corrected red anchor bundle 1778480733760000769-3931873.",
+    "Promoted /tmp/sq-family-20260511T0628Z.json and /tmp/sq-family-20260511T0628Z-current-code-reread.json as the authoritative live-family and frozen-subset reports.",
+    "Added a dedicated helper plus Makefile entry so future corrected-anchor follow-through no longer depends on hand-stitched compare commands."
   ],
   "nextActions": [
     "Keep smart-query runtime fixed.",
-    "Treat /tmp/sq-pair-20260511T0624Z-red-failed-rerun.json as the current authoritative artifact.",
-    "Rebuild comparable family evidence from bundle 1778480733760000769-3931873.",
-    "Only after that, restate any freeze/runtime posture."
+    "Treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison.",
+    "Treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof.",
+    "Run the next comparable sibling/family refresh and judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+    "Use scripts/rebuild_query_expand_broader_family_reports.py or make rebuild-query-expand-broader-family whenever the authoritative anchor changes."
   ],
   "lastCommandSet": [
-    "python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py",
-    "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted or main_family_summary_auto_detects_qmd_dist_root_when_flag_is_omitted or main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted or resolve_qmd_dist_root or main_single_bundle_writes_json_and_attaches_qmd_source_inspection or main_reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads'",
-    "python3 -m pytest -q tests/test_compare_query_expand_broader_artifacts.py -k 'selection_mode_match or reuses_prior_selected_bundle_dirs_for_selection_mode_comparable_rereads or newest_emitted_transition or runtime_only_persistence_review or compatibility_target_contract_continuity or compatibility_target_freeze_gate'",
-    "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260511T0608Z.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778479709362163573-3904100",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0608Z.json --prior-family-report-json /tmp/sq-family-20260511T0525Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
-    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0608Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260511T0608Z.json --reuse-prior-selected-bundle-dirs --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side"
+    "python3 -m py_compile scripts/rebuild_query_expand_broader_family_reports.py scripts/compare_query_expand_broader_artifacts.py",
+    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-pair-20260511T0628Z-red-anchor.json target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873",
+    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0628Z.json --prior-family-report-json /tmp/sq-family-20260511T0608Z.json --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
+    "python3 scripts/compare_query_expand_broader_artifacts.py --json --write-json /tmp/sq-family-20260511T0628Z-current-code-reread.json --prior-family-report-json /tmp/sq-family-20260511T0628Z.json --reuse-prior-selected-bundle-dirs --require-command-capture-compatible target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side",
+    "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778480733760000769-3931873 /tmp/sq-family-20260511T0608Z.json /tmp/sq-20260511T0628Z-rebuild",
+    "make rebuild-query-expand-broader-family QUERY_EXPAND_BROADER_ANCHOR=1778480733760000769-3931873 QUERY_EXPAND_BROADER_PRIOR_FAMILY=/tmp/sq-family-20260511T0608Z.json QUERY_EXPAND_BROADER_OUTPUT_PREFIX=/tmp/sq-20260511T0628Z-make"
   ],
   "latestArtifacts": [
-    "/tmp/sq-pair-20260511T0624Z-red-failed-rerun.json",
-    "target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873"
+    "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
+    "/tmp/sq-family-20260511T0628Z.json",
+    "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
+    "/tmp/sq-20260511T0628Z-rebuild-pair.json",
+    "/tmp/sq-20260511T0628Z-rebuild-family.json",
+    "/tmp/sq-20260511T0628Z-rebuild-family-current-code-reread.json"
   ],
-  "lastCompletedWork": "Ran the next comparable sibling/family refresh plus matching frozen-subset reread, promoted the 05:25 live family, and fixed transition evidence so newest-emitted posture changes now carry exact sibling dirs.",
-  "lastRunAt": "2026-05-11T05:28:00Z",
-  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0525Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0525Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift persist now that the newest emitted sibling itself has become the active red anchor.",
-  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0525Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0525Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift persist now that the newest emitted sibling itself has become the active red anchor.",
+  "lastCompletedWork": "Rebuilt the corrected pair/family/current-code-reread evidence from bundle 1778480733760000769-3931873 and added a one-shot helper to rerun the authoritative family-refresh chain from one bundle label.",
+  "lastRunAt": "2026-05-11T06:28:00Z",
+  "currentObjective": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
+  "currentTask": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0628Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0628Z-current-code-reread.json as the newest matching frozen-subset honesty proof, and on the next focused pass run one more comparable sibling/family refresh to judge whether default_order + replay_order + after_reset_order + query_two + later_query_drift narrow.",
   "notes": [
-    "2026-05-11 05:28 UTC: focused verification stayed green (7 passed / 537 deselected, 65 passed / 479 deselected, exact Rust replay guard 1 passed, ignored live broader guard 1 passed, focused transition-dir shard 64 passed / 480 deselected).",
-    "Authoritative live family: /tmp/sq-family-20260511T0525Z.json (selected_bundle_count=530, selection_mode_match, carried_forward_with_accepted_bundle_count_drift, ready_to_freeze, freeze_narrower_target_runtime_blocked).",
-    "Current live-family split: runtime-only blockers default_order + replay_order + after_reset_order + query_two + later_query_drift, runtime_retarget_gate=blocked_by_branch_fanout.",
-    "Matching frozen-subset proof: /tmp/sq-family-20260511T0525Z-current-code-reread.json reuses the same 530-bundle subset and stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code.",
-    "Newest-emitted transition evidence now carries exact sibling dirs: previous=1778473183118281535-3730695, current=1778476783782751214-3827132."
+    "2026-05-11 06:28 UTC: rebuilt the corrected pair/family/current-code-reread chain from the authoritative 06:24 direct-rerun anchor and verified the helper reproduces that same chain from one bundle label.",
+    "Authoritative live family: /tmp/sq-family-20260511T0628Z.json (selected_bundle_count=532, selection_mode_match, carried_forward_exactly, ready_to_freeze, freeze_narrower_target_runtime_blocked).",
+    "Current live-family split: latest-local runtime-only reopen default_order + replay_order + after_reset_order; family-only runtime blockers query_two + later_query_drift; runtime_retarget_gate=blocked_by_branch_fanout.",
+    "Matching frozen-subset proof: /tmp/sq-family-20260511T0628Z-current-code-reread.json reuses the same 532-bundle subset and stays carried_forward_exactly / ready_to_freeze / freeze_narrower_target_runtime_blocked on current code.",
+    "Helper path: scripts/rebuild_query_expand_broader_family_reports.py and make rebuild-query-expand-broader-family keep future corrected-anchor rebuilds synchronized."
   ],
   "runtimeOnlyBlockingBuckets": [
     "default_order",
@@ -235,27 +257,19 @@
     "query_two",
     "later_query_drift"
   ],
-  "carriedDriftBuckets": [
-    "default_order",
-    "replay_order",
-    "after_reset_order"
-  ],
-  "activeFamilyReference": "/tmp/sq-family-20260511T0525Z.json",
-  "activeFamilyReport": "/tmp/sq-family-20260511T0525Z.json",
-  "authoritativeFamilyReport": "/tmp/sq-family-20260511T0525Z.json",
-  "latestFamilyReference": "/tmp/sq-family-20260511T0525Z.json",
-  "activePairReport": "/tmp/sq-pair-20260511T0520Z.json",
-  "authoritativePairReport": "/tmp/sq-pair-20260511T0520Z.json",
-  "activeLocalAnchor": "1778476783782751214-3827132",
-  "activeBundle": "1778476783782751214-3827132",
-  "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778476783782751214-3827132",
-  "evidence": "/tmp/sq-pair-20260511T0624Z-red-failed-rerun.json",
+  "carriedDriftBuckets": [],
+  "activeFamilyReference": "/tmp/sq-family-20260511T0628Z.json",
+  "activeFamilyReport": "/tmp/sq-family-20260511T0628Z.json",
+  "authoritativeFamilyReport": "/tmp/sq-family-20260511T0628Z.json",
+  "latestFamilyReference": "/tmp/sq-family-20260511T0628Z.json",
+  "activePairReport": "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
+  "authoritativePairReport": "/tmp/sq-pair-20260511T0628Z-red-anchor.json",
+  "activeLocalAnchor": "1778480733760000769-3931873",
+  "activeBundle": "1778480733760000769-3931873",
+  "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778480733760000769-3931873",
+  "evidence": "/tmp/sq-family-20260511T0628Z.json",
   "activeParitySeams": {
-    "carried": [
-      "default_order",
-      "replay_order",
-      "after_reset_order"
-    ],
+    "carried": [],
     "runtime_only": [
       "default_order",
       "replay_order",
@@ -270,21 +284,16 @@
     "replay_order",
     "after_reset_order"
   ],
-  "latestLocalCarried": [
-    "default_order"
-  ],
-  "familyOnlyCarried": [
-    "replay_order",
-    "after_reset_order"
-  ],
+  "latestLocalCarried": [],
+  "familyOnlyCarried": [],
   "familyOnlyRuntimeOnly": [
     "query_two",
     "later_query_drift"
   ],
   "renderedCurrentCodeSummary": "The authoritative 02:22 family /tmp/sq-family-20260511T0222Z.json is now the live parity call, while the matching current-code reread /tmp/sq-family-20260511T0222Z-current-code-reread.json reuses that same frozen 523-bundle subset and carries forward exactly; the narrower target can still freeze, but current code still leaves runtime retargeting blocked.",
-  "nextCheck": "Keep smart-query runtime fixed, treat /tmp/sq-family-20260511T0222Z.json as the authoritative live-family comparison, treat /tmp/sq-family-20260511T0222Z-current-code-reread.json as the newest matching frozen-subset honesty proof, carry forward accepted bundle-count drift on default_order + replay_order + after_reset_order, and on the next focused pass run one more comparable sibling/family refresh to judge whether family-only query_two + later_query_drift persist.",
-  "currentCodeReread": "/tmp/sq-family-20260511T0222Z-current-code-reread.json",
-  "currentCodeFamilyReport": "/tmp/sq-family-20260511T0222Z-current-code-reread.json",
+  "nextCheck": "Keep smart-query runtime fixed, use the helper-backed same-mode family refresh on the next comparable sibling/family pass, and only revisit runtime posture if default_order + replay_order + after_reset_order + query_two + later_query_drift materially narrow across the checked family.",
+  "currentCodeReread": "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
+  "currentCodeFamilyReport": "/tmp/sq-family-20260511T0628Z-current-code-reread.json",
   "newestEmittedBundle": "1778480733760000769-3931873",
   "activeLocalRedAnchor": "1778480733760000769-3931873",
   "latestLocalRedAnchor": "1778480733760000769-3931873",
@@ -295,6 +304,6 @@
     "summary": "7 passed / 537 deselected; 65 passed / 479 deselected; 1 passed; ignored live guard passed while emitting bundle 1778466409017333844-3549933; live family softened back to accepted default_order + replay_order + after_reset_order carry",
     "status": "passed"
   },
-  "latestAsyncVerificationNote": "The ignored live parity rerun for the 02:22 slice passed and emitted a locally green newest sibling; the matching current-code reread still carries forward exactly, and the checked family softened back to accepted bundle-count carry without changing the runtime-blocked call.",
+  "latestAsyncVerificationNote": "06:24 direct ignored-live rerun is the trusted anchor; 06:28 family refresh and frozen-subset reread rebuilt the trustworthy posture from that anchor.",
   "lastAsyncIgnoredRerunStatus": "authoritative_live_family_0222z_softened"
 }
