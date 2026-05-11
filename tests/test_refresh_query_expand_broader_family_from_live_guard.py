@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -156,6 +157,55 @@ class MainFlowTests(unittest.TestCase):
                     exit_code = MODULE.main()
 
             self.assertEqual(exit_code, 101)
+
+    def test_main_discovers_new_bundle_from_split_root_after_green_live_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "split-root"
+            split_root.mkdir(parents=True)
+            newest_bundle = split_root / "1778494525989976863-103737"
+            newest_bundle.mkdir()
+            os.utime(newest_bundle, (200.0, 200.0))
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout="running 1 test\n.\n",
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=[live_guard, rebuild]) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.time, "time", return_value=100.0):
+                    with mock.patch.object(MODULE.sys, "argv", argv):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(run_mock.call_count, 2)
+
+            stdout_path, stderr_path, summary_path = MODULE.build_transcript_paths(output_prefix)
+            self.assertEqual(stdout_path.read_text(encoding="utf-8"), live_guard.stdout)
+            self.assertEqual(stderr_path.read_text(encoding="utf-8"), live_guard.stderr)
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "passed")
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertEqual(summary["bundle_label"], newest_bundle.name)
+            self.assertEqual(summary["bundle_path"], str(newest_bundle.resolve()))
 
     def test_main_writes_summary_before_raising_when_rebuild_fails(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

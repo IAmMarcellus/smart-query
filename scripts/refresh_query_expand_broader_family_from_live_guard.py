@@ -5,6 +5,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 from typing import Sequence
 
 
@@ -98,6 +99,23 @@ def summarize_completed_process(
     }
 
 
+def discover_new_bundle_from_split_root(split_root: pathlib.Path, command_started_at: float) -> tuple[str, str] | None:
+    if not split_root.exists():
+        return None
+
+    candidates = [
+        path.resolve()
+        for path in split_root.iterdir()
+        if path.is_dir() and path.stat().st_mtime >= command_started_at
+    ]
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda path: (path.stat().st_mtime, path.name))
+    newest = candidates[-1]
+    return newest.name, str(newest)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -167,6 +185,7 @@ def main() -> int:
     stdout_path, stderr_path, summary_path = build_transcript_paths(output_prefix)
     rebuild_script = args.rebuild_script.expanduser()
     prior_family_report_json = args.prior_family_report_json.expanduser().resolve()
+    split_root = args.split_root.expanduser().resolve()
 
     if not rebuild_script.exists():
         raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
@@ -174,6 +193,7 @@ def main() -> int:
         raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
 
     live_guard_command = build_live_guard_command(args.test_name)
+    live_guard_started_at = time.time()
     completed = run_command(live_guard_command, capture_output=True)
     stdout = completed.stdout or ""
     stderr = completed.stderr or ""
@@ -182,6 +202,11 @@ def main() -> int:
 
     bundle_label = extract_bundle_label(stdout, stderr)
     bundle_path = extract_bundle_path(stdout, stderr)
+    if bundle_label is None and completed.returncode == 0:
+        discovered_bundle = discover_new_bundle_from_split_root(split_root, live_guard_started_at)
+        if discovered_bundle is not None:
+            bundle_label, bundle_path = discovered_bundle
+
     summary = summarize_completed_process(
         completed,
         bundle_label,
@@ -194,7 +219,7 @@ def main() -> int:
     if bundle_label is None:
         summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         raise RuntimeError(
-            "ignored-live broader expand guard did not emit a replay-aware artifact bundle line; "
+            "ignored-live broader expand guard did not emit a replay-aware artifact bundle line or create a newer split bundle; "
             f"see {stdout_path} and {stderr_path}"
         )
 
@@ -207,7 +232,7 @@ def main() -> int:
         "--maintained-report-dir",
         str(args.maintained_report_dir.expanduser()),
         "--split-root",
-        str(args.split_root.expanduser()),
+        str(split_root),
         "--selection-mode",
         args.selection_mode,
     ]
