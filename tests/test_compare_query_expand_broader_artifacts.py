@@ -788,6 +788,125 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
         self.assertEqual(relation["previous_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b"])
         self.assertEqual(relation["current_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b", "/tmp/newer-bundle-c"])
 
+    def test_main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/tmp/legacy-compatible-bundle",
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+                "/tmp/newer-bundle-c",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+                "/tmp/newer-bundle-c",
+            ],
+            "compatible_bundle_count": 4,
+            "provided_bundle_count": 4,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [
+                {
+                    "bundle_label": "legacy-compatible-bundle",
+                    "missing_command_capture_paths": [
+                        "qmd/summary.json",
+                        "qmd-after-llm-cache-reset/summary.json",
+                    ],
+                }
+            ],
+        }
+        prior_report_path = pathlib.Path("/tmp/prior-family-report.json")
+        prior_summary = {
+            "selection_mode": "require-command-capture-compatible",
+            "requested_selection_mode": "require-command-capture-compatible",
+            "selected_bundle_dirs": [
+                "/tmp/modern-bundle-a",
+                "/tmp/modern-bundle-b",
+            ],
+        }
+        auto_qmd_dist_root = pathlib.Path("/tmp/auto-qmd-dist")
+        qmd_source_inspection = {
+            "status": "ok",
+            "expand_query_cache_key_fields": ["query", "model", "intent"],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            write_json_path = pathlib.Path(tmp_dir) / "family-reread.json"
+            with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+                 mock.patch.object(MODULE, "read_json", return_value=prior_summary), \
+                 mock.patch.object(MODULE, "resolve_qmd_dist_root", return_value=(auto_qmd_dist_root, "default-bun-global-install")) as resolve_qmd_dist_root, \
+                 mock.patch.object(MODULE, "inspect_qmd_expand_query_source", return_value=qmd_source_inspection) as inspect_qmd, \
+                 mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name, "split_bundle_dir": str(split)}) as build_report, \
+                 mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports, previous_summary=None: {"bundle_labels": [report["bundle"] for report in reports], "previous_summary": previous_summary}) as summarize_reports, \
+                 mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+                stdout = io.StringIO()
+                with mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "compare_query_expand_broader_artifacts.py",
+                        "/tmp/maintained",
+                        "/tmp/root",
+                        "--require-command-capture-compatible",
+                        "--prior-family-report-json",
+                        str(prior_report_path),
+                        "--reuse-prior-selected-bundle-dirs",
+                        "--write-json",
+                        str(write_json_path),
+                    ],
+                ):
+                    with contextlib.redirect_stdout(stdout):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            resolve_qmd_dist_root.assert_called_once_with(None)
+            inspect_qmd.assert_called_once_with(auto_qmd_dist_root)
+            self.assertEqual(
+                [call.args[1] for call in build_report.call_args_list],
+                [pathlib.Path("/tmp/modern-bundle-a"), pathlib.Path("/tmp/modern-bundle-b")],
+            )
+            self.assertEqual(
+                summarize_reports.call_args.kwargs.get("previous_summary"),
+                prior_summary,
+            )
+            rendered_summary = render_summary.call_args.args[0]
+            self.assertEqual(rendered_summary["selected_bundle_source"], "prior-family-report")
+            self.assertEqual(rendered_summary["qmd_dist_root"], str(auto_qmd_dist_root.resolve(strict=False)))
+            self.assertEqual(rendered_summary["qmd_dist_root_source"], "default-bun-global-install")
+            self.assertEqual(
+                rendered_summary["qmd_source_inspection"],
+                {
+                    "status": "ok",
+                    "expand_query_cache_key_fields": ["query", "model", "intent"],
+                    "dist_root_source": "default-bun-global-install",
+                },
+            )
+            self.assertEqual(
+                rendered_summary["prior_family_report_reference"]["status"],
+                "frozen_subset_reread",
+            )
+
+            written_report = json.loads(write_json_path.read_text(encoding="utf-8"))
+            self.assertEqual(written_report["bundle_labels"], ["modern-bundle-a", "modern-bundle-b"])
+            self.assertEqual(written_report["selected_bundle_source"], "prior-family-report")
+            self.assertEqual(written_report["qmd_dist_root"], str(auto_qmd_dist_root.resolve(strict=False)))
+            self.assertEqual(written_report["qmd_dist_root_source"], "default-bun-global-install")
+            self.assertEqual(
+                written_report["qmd_source_inspection"],
+                {
+                    "status": "ok",
+                    "expand_query_cache_key_fields": ["query", "model", "intent"],
+                    "dist_root_source": "default-bun-global-install",
+                },
+            )
+
+        self.assertEqual(
+            qmd_source_inspection,
+            {
+                "status": "ok",
+                "expand_query_cache_key_fields": ["query", "model", "intent"],
+            },
+        )
+
     def test_main_single_bundle_writes_json_and_attaches_qmd_source_inspection(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": ["/tmp/solo-bundle"],

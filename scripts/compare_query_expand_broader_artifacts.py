@@ -101,6 +101,18 @@ def resolve_qmd_dist_root(explicit_dist_root: pathlib.Path | None) -> tuple[path
     return None, None
 
 
+def enrich_qmd_source_inspection(
+    qmd_source_inspection: dict[str, Any],
+    qmd_dist_root_source: str | None,
+) -> dict[str, Any]:
+    if not qmd_source_inspection:
+        return {}
+    enriched = dict(qmd_source_inspection)
+    if qmd_dist_root_source is not None:
+        enriched["dist_root_source"] = qmd_dist_root_source
+    return enriched
+
+
 def inspect_qmd_expand_query_source(dist_root: pathlib.Path | None) -> dict[str, Any]:
     if dist_root is None:
         return {}
@@ -33256,9 +33268,10 @@ def main() -> int:
         str(bundle_dir.resolve(strict=False)) for bundle_dir in selected_split_bundle_dirs
     ]
     resolved_qmd_dist_root, qmd_dist_root_source = resolve_qmd_dist_root(args.qmd_dist_root)
-    qmd_source_inspection = inspect_qmd_expand_query_source(resolved_qmd_dist_root)
-    if qmd_source_inspection and qmd_dist_root_source is not None:
-        qmd_source_inspection["dist_root_source"] = qmd_dist_root_source
+    qmd_source_inspection = enrich_qmd_source_inspection(
+        inspect_qmd_expand_query_source(resolved_qmd_dist_root),
+        qmd_dist_root_source,
+    )
 
     selection_metadata = {
         "requested_selection_mode": requested_selection_mode,
