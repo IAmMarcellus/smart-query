@@ -264,7 +264,7 @@ class DerivedClaimTests(unittest.TestCase):
             }
         )
 
-        self.assertEqual(claim["status"], "not_green_on_default_and_replay")
+        self.assertEqual(claim["status"], "not_green_on_replay")
         self.assertEqual(claim["local_open_bucket_keys"], ["replay_order"])
         self.assertEqual(claim["local_closed_bucket_keys"], ["default_order", "after_reset_order"])
         self.assertEqual(claim["after_reset_row_relation"], "matches_smart_query_default_only")
@@ -285,6 +285,55 @@ class DerivedClaimTests(unittest.TestCase):
             "#1: epsilon.md != beta.md",
         )
         self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
+
+    def test_derive_newest_local_pair_claim_marks_default_and_replay_reopen(self) -> None:
+        claim = MODULE.derive_newest_local_pair_claim(
+            {
+                "split": {
+                    "order": ["beta.md", "epsilon.md", "zeta.md"],
+                    "replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "order_vs_smart_query_first_divergence": "#1: beta.md != epsilon.md",
+                    "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+                    "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                },
+                "cache_reset": {
+                    "split": {
+                        "reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    }
+                },
+            }
+        )
+
+        self.assertEqual(claim["status"], "not_green_on_default_and_replay")
+        self.assertEqual(claim["local_open_bucket_keys"], ["default_order", "replay_order"])
+        self.assertEqual(claim["local_closed_bucket_keys"], ["after_reset_order"])
+
+    def test_derive_newest_local_pair_claim_marks_default_replay_and_after_reset_reopen(self) -> None:
+        claim = MODULE.derive_newest_local_pair_claim(
+            {
+                "split": {
+                    "order": ["beta.md", "epsilon.md", "zeta.md"],
+                    "replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "order_vs_smart_query_first_divergence": "#1: beta.md != epsilon.md",
+                    "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+                    "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                },
+                "cache_reset": {
+                    "split": {
+                        "reset_order": ["zeta.md", "epsilon.md", "beta.md"],
+                    }
+                },
+            }
+        )
+
+        self.assertEqual(claim["status"], "not_green_on_default_and_replay_and_after_reset")
+        self.assertEqual(
+            claim["local_open_bucket_keys"],
+            ["default_order", "replay_order", "after_reset_order"],
+        )
+        self.assertEqual(claim["local_closed_bucket_keys"], [])
 
     def test_derive_current_code_honesty_delta_marks_broader_current_code_runtime_only_blockers(self) -> None:
         claim = MODULE.derive_current_code_honesty_delta(

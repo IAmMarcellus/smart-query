@@ -674,6 +674,14 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "after_reset_vs_smart_query_default_first_divergence"
     ]
 
+    local_open_bucket_keys: list[str] = []
+    if default_order_first_divergence not in (None, "none"):
+        local_open_bucket_keys.append("default_order")
+    if replay_order_first_divergence not in (None, "none"):
+        local_open_bucket_keys.append("replay_order")
+    if after_reset_order_first_divergence not in (None, "none"):
+        local_open_bucket_keys.append("after_reset_order")
+
     if default_order_first_divergence == "none" and replay_order_first_divergence == "none":
         if after_reset_order_first_divergence == "none":
             status = "green_on_default_and_replay_after_reset_closed"
@@ -682,15 +690,13 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         else:
             status = "green_on_default_and_replay_after_reset_open"
     else:
-        status = "not_green_on_default_and_replay"
-
-    local_open_bucket_keys: list[str] = []
-    if default_order_first_divergence not in (None, "none"):
-        local_open_bucket_keys.append("default_order")
-    if replay_order_first_divergence not in (None, "none"):
-        local_open_bucket_keys.append("replay_order")
-    if after_reset_order_first_divergence not in (None, "none"):
-        local_open_bucket_keys.append("after_reset_order")
+        bucket_status_labels = {
+            "default_order": "default",
+            "replay_order": "replay",
+            "after_reset_order": "after_reset",
+        }
+        open_status_labels = [bucket_status_labels.get(bucket_key, bucket_key) for bucket_key in local_open_bucket_keys]
+        status = f"not_green_on_{'_and_'.join(open_status_labels)}"
 
     local_closed_bucket_keys: list[str] = []
     if default_order_first_divergence == "none":
