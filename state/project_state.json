@@ -1,66 +1,76 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "broader-expand-parity-replay-query-fallback-fix-live-broader-test-green",
-  "currentFocus": "Broader standalone expand parity improved materially: the ignored-live shaped-corpus broader trio now passes on current code after replay-query construction stopped trusting pathologically long cached hyde: typed-plan lines and fell back to the revealed typed lex/vec steps.",
-  "nextPriority": "Keep smart-query runtime fixed, rebuild the broader family/evidence lane so the authoritative parity snapshot reflects the now-green broader ignored-live trio instead of the stale 03:45 red-anchor evidence.",
+  "currentStage": "broader-expand-parity-latest-live-refresh-default-order-red-after-replay-fallback-fix",
+  "currentFocus": "Broader standalone expand parity is narrower but still open: the latest live-qmd pair now only diverges on default_order (#1 zeta.md != epsilon.md) after the replay-query fallback re-closed replay and after-reset, but the refreshed main ignored-live guard failed again.",
+  "nextPriority": "Keep smart-query runtime fixed and use the helper-backed live-refresh path again to judge whether the surviving latest-local default_order mismatch persists across another comparable refresh while the adjacent ignored-live siblings stay green and the checked family remains freeze-ready only by accepted carry.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260512T0345Z-live-refresh-family.json",
-    "activeLocalAnchor": "1778557674120330058-1780473",
+    "activeFamilyReport": "/tmp/sq-20260512T0410Z-live-refresh-family.json",
+    "activeLocalAnchor": "1778559330920168864-1826853",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "replay_order",
       "after_reset_order",
+      "query_two",
       "later_query_drift"
     ],
     "carriedDriftBuckets": [
-      "query_two"
+      "default_order",
+      "replay_order",
+      "after_reset_order",
+      "query_two",
+      "later_query_drift"
     ],
-    "lastUpdate": "2026-05-12 03:58 UTC",
-    "lastCompletedWork": "Hardened broader replay-query construction so pathological cached hyde: typed-plan lines fall back to revealed typed lex/vec steps, added a regression test for that cache-poisoned case, and flipped the previously failing ignored-live broader parity check green.",
-    "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side full_typed_replay_query_prefers_llm_cache_typed_plan_when_available -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missing -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side replay_query_falls_back_to_revealed_typed_steps_when_cached_hyde_plan_is_pathologically_long -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture",
-    "lastOutcome": "replay_query_fallback_fix_turned_main_broader_live_check_green",
-    "activeFamilyReference": "/tmp/sq-20260512T0324Z-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, rebuild the broader family/evidence lane so the authoritative parity picture reflects the now-green broader ignored-live trio instead of the stale pre-fix 03:45 red-anchor snapshot. Only freeze the narrowed target first if OpenMem explicitly needs this sibling qmd family.",
-    "latestFamilyReference": "/tmp/sq-20260512T0345Z-live-refresh-family.json",
-    "verificationSummary": "The replay-query chooser now rejects pathologically long cached hyde: typed-plan lines, the focused exact Rust slice is green across four tests, and the broader ignored-live shaped-corpus trio now passes on current code.",
-    "lastUpdateNote": "Recorded the replay-query fallback fix as the new top-of-lane fact, kept the 03:45 family artifacts as pre-fix evidence only, and moved next priority to rerunning the adjacent broader ignored-live siblings before refreshing the broader family snapshot.",
-    "currentCodeReread": "/tmp/sq-20260512T0345Z-live-refresh-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 567-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and remains honesty proof rather than runtime-retarget authority because the checked family still blocks on default_order + replay_order + after_reset_order + later_query_drift while current code is broader again on query_two.",
+    "lastUpdate": "2026-05-12 04:20 UTC",
+    "lastCompletedWork": "Re-ran the adjacent ignored-live broader siblings and refreshed the broader family evidence; replay/after-reset now close on the newest local pair, default_order reopened, and the authoritative family advanced to 576 selected bundles with an exact current-code reread blocker match.",
+    "verification": "cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order --nocapture && cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores --nocapture && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0345Z-live-refresh-family.json /tmp/sq-20260512T0410Z-live-refresh",
+    "lastOutcome": "latest_live_refresh_reopened_default_order_only_after_replay_fallback_fix",
+    "activeFamilyReference": "/tmp/sq-20260512T0410Z-live-refresh-family.json",
+    "currentTask": "Keep smart-query runtime fixed and use the refreshed 04:10/04:20 pair/family/current-code-reread artifacts to judge whether newest-local default_order persists while replay/after-reset stay closed. Do not treat the broader ignored-live trio as fully green again unless the main live guard also survives a comparable refresh.",
+    "latestFamilyReference": "/tmp/sq-20260512T0410Z-live-refresh-family.json",
+    "verificationSummary": "The adjacent ignored-live siblings still pass, the refreshed newest local pair now closes replay and after-reset onto the smart-query replay row, but the main live guard is red again on default_order and the checked family remains freeze-ready only by accepted carry across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
+    "lastUpdateNote": "Replaced the stale 03:58 trio-green claim with the newer 04:10/04:20 live-refresh evidence: default_order is red again on the newest local pair, replay/after-reset are closed, and the authoritative family/current-code reread now agree exactly on the same five runtime-blocking buckets.",
+    "currentCodeReread": "/tmp/sq-20260512T0410Z-live-refresh-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 576-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and now matches the authoritative runtime-only blocker set exactly across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
     "activeParitySeams": {
       "carried": [
-        "query_two"
+        "default_order",
+        "replay_order",
+        "after_reset_order",
+        "query_two",
+        "later_query_drift"
       ],
       "runtime_only": [
         "default_order",
         "replay_order",
         "after_reset_order",
+        "query_two",
         "later_query_drift"
       ],
       "local_reopen": [
-        "default_order",
-        "replay_order",
-        "after_reset_order"
+        "default_order"
       ],
-      "current_code_only": [
-        "query_two"
-      ]
+      "current_code_only": []
     },
-    "activePairReport": "/tmp/sq-20260512T0345Z-live-refresh-pair.json",
-    "authoritativeFamilyReport": "/tmp/sq-20260512T0345Z-live-refresh-family.json",
-    "authoritativePairReport": "/tmp/sq-20260512T0345Z-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778557674120330058-1780473",
-    "activeBundle": "1778557674120330058-1780473",
-    "currentCodeFamilyReport": "/tmp/sq-20260512T0345Z-live-refresh-family-current-code-reread.json",
+    "activePairReport": "/tmp/sq-20260512T0410Z-live-refresh-pair.json",
+    "authoritativeFamilyReport": "/tmp/sq-20260512T0410Z-live-refresh-family.json",
+    "authoritativePairReport": "/tmp/sq-20260512T0410Z-live-refresh-pair.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778559330920168864-1826853",
+    "activeBundle": "1778559330920168864-1826853",
+    "currentCodeFamilyReport": "/tmp/sq-20260512T0410Z-live-refresh-family-current-code-reread.json",
     "notes": [
+      "2026-05-12 04:20 UTC: re-ran the adjacent broader ignored-live siblings \u2014 query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores \u2014 and both passed on current code.",
+      "2026-05-12 04:20 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0345Z-live-refresh-family.json /tmp/sq-20260512T0410Z-live-refresh and rebuilt /tmp/sq-20260512T0410Z-live-refresh-pair.json, /tmp/sq-20260512T0410Z-live-refresh-family.json, and /tmp/sq-20260512T0410Z-live-refresh-family-current-code-reread.json from emitted bundle 1778559330920168864-1826853 after an ignored-live rerun that exited 101.",
+      "2026-05-12 04:20 UTC: the newest local pair narrowed to a default_order-only reopen at #1: zeta.md != epsilon.md; qmd replay and qmd after-reset now both match the smart-query replay row exactly.",
+      "2026-05-12 04:20 UTC: the authoritative family advanced to 576 selected bundles, accepted carry now spans default_order + replay_order + after_reset_order + query_two + later_query_drift, and the matching frozen-subset reread now matches the authoritative runtime-blocking bucket set exactly.",
       "2026-05-12 03:58 UTC: updated crates/smart-query-cli/tests/qmd_side_by_side.rs so replay-query construction now rejects pathologically long cached hyde: typed-plan lines from qmd state snapshots and falls back to the revealed typed lex/vec steps instead of replaying degenerate cached prose.",
-      "2026-05-12 03:58 UTC: re-ran the focused replay-query Rust slice — revealed_typed_replay_query_filters_qmd_expand_steps, full_typed_replay_query_prefers_llm_cache_typed_plan_when_available, replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missing, and replay_query_falls_back_to_revealed_typed_steps_when_cached_hyde_plan_is_pathologically_long — and all four exact tests passed.",
+      "2026-05-12 03:58 UTC: re-ran the focused replay-query Rust slice \u2014 revealed_typed_replay_query_filters_qmd_expand_steps, full_typed_replay_query_prefers_llm_cache_typed_plan_when_available, replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missing, and replay_query_falls_back_to_revealed_typed_steps_when_cached_hyde_plan_is_pathologically_long \u2014 and all four exact tests passed.",
       "2026-05-12 03:58 UTC: re-ran cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; the previously failing ignored-live broader parity check now passes cleanly (exit_code=0, stderr empty).",
-      "2026-05-12 04:09 UTC: re-ran the adjacent broader ignored-live siblings — query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores — and both passed, making the full broader shaped-corpus ignored-live trio green on current code.",
+      "2026-05-12 04:09 UTC: re-ran the adjacent broader ignored-live siblings \u2014 query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores \u2014 and both passed, making the full broader shaped-corpus ignored-live trio green on current code.",
       "2026-05-12 03:45 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0324Z-live-refresh-family.json /tmp/sq-20260512T0345Z-live-refresh and rebuilt /tmp/sq-20260512T0345Z-live-refresh-pair.json, /tmp/sq-20260512T0345Z-live-refresh-family.json, and /tmp/sq-20260512T0345Z-live-refresh-family-current-code-reread.json from emitted/discovered bundle 1778557674120330058-1780473 after an ignored-live rerun that exited 101 with bundle_discovery_method=bundle_line_and_split_root_match.",
       "2026-05-12 03:45 UTC: the authoritative family advanced to 567 selected bundles; accepted carry narrowed to query_two, newest-local qmd default/replay/after-reset all reopened against smart-query again, and authoritative runtime-only blocking widened back to default_order + replay_order + after_reset_order + later_query_drift.",
       "2026-05-12 03:45 UTC: the frozen-subset reread carried the same 567-bundle subset forward exactly on current code, but current_code_honesty_delta reopened one-sided blocking on query_two while shared default_order + replay_order + after_reset_order + later_query_drift remained blocked.",
