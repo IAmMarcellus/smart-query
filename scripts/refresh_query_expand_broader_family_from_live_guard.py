@@ -462,6 +462,9 @@ def annotate_rebuilt_report(
             "authoritative_family_selected_bundle_source": summary.get(
                 "authoritative_family_selected_bundle_source"
             ),
+            "authoritative_family_newest_emitted_split_bundle_status": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_status"
+            ),
             "authoritative_family_status": summary.get("authoritative_family_status"),
             "authoritative_family_summary": summary.get("authoritative_family_summary"),
             "authoritative_family_metadata_only_changed_bucket_keys": summary.get(
@@ -500,6 +503,9 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_selected_bundle_source": summary.get(
                 "matching_current_code_reread_selected_bundle_source"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_status": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_status"
             ),
             "matching_current_code_reread_status": summary.get("matching_current_code_reread_status"),
             "matching_current_code_reread_summary": summary.get(
@@ -1002,6 +1008,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_selected_bundle_source": authoritative_family_dict.get(
             "selected_bundle_source"
         ),
+        "authoritative_family_newest_emitted_split_bundle_status": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_status"
+        ),
         "authoritative_family_status": authoritative_family_dict.get("status"),
         "authoritative_family_summary": summarize_family_claim(authoritative_family_dict),
         "authoritative_family_metadata_only_changed_bucket_keys": authoritative_family_dict.get(
@@ -1040,6 +1049,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_selected_bundle_source": matching_current_code_reread_dict.get(
             "selected_bundle_source"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_status": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_status"
         ),
         "matching_current_code_reread_status": matching_current_code_reread_dict.get("status"),
         "matching_current_code_reread_summary": summarize_family_claim(

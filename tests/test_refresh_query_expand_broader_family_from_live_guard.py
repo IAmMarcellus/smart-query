@@ -710,9 +710,17 @@ class MainFlowTests(unittest.TestCase):
                 "selected_bundle_count=553; continuity=carried_forward_with_accepted_bundle_count_drift; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=default_order, after_reset_order; runtime_only=replay_order, query_two, later_query_drift",
                 summary["authoritative_family_summary"],
             )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_status"],
+                summary["evidence_claims"]["authoritative_family"]["newest_emitted_split_bundle_status"],
+            )
             self.assertIn(
                 "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
                 summary["matching_current_code_reread_summary"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_status"],
+                summary["evidence_claims"]["matching_current_code_reread"]["newest_emitted_split_bundle_status"],
             )
             self.assertEqual(
                 summary["current_code_honesty_delta_status"],
@@ -770,6 +778,10 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_prior_family_report_reference_status"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_status"],
+                    summary["authoritative_family_newest_emitted_split_bundle_status"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
                 )
@@ -780,6 +792,10 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_prior_family_report_reference_status"],
                     summary["matching_current_code_reread_prior_family_report_reference_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_status"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_status"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],
