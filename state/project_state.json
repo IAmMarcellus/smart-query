@@ -2,57 +2,60 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-expand-runtime-routing-family-unified",
-  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the 14:51 comparable candidate-limit refresh narrowed newest-local evidence back to replay_order while the checked family/current-code reread split cleanly into order-only shared runtime blockers plus current-code-only query_two + later_query_drift honesty drift.",
-  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper/compare report replay-evidence surface, and use the fresh replay lex-only vs vec-only decomposition from the 14:51 UTC candidate-limit family to target the next replay-order parity slice before widening back out.",
+  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the 16:16 comparable candidate-limit refresh widened newest-local evidence back to default_order + replay_order while the checked family/current-code reread collapsed back to the same five shared runtime blockers and the compare rerender now isolates replay-order drift to the lexical-only branch.",
+  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper/compare replay-evidence surface, and use bundle 1778602725903663630-2980607 plus the qmd-replay vs lexical-only/vector-only split to target the next replay_order parity slice without treating the reopened default_order sibling as runtime-retarget evidence.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json",
-    "activeLocalAnchor": "1778598292296957676-2861978",
+    "activeFamilyReport": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family.json",
+    "activeLocalAnchor": "1778602725903663630-2980607",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "replay_order",
-      "after_reset_order"
-    ],
-    "carriedDriftBuckets": [
+      "after_reset_order",
       "query_two",
       "later_query_drift"
     ],
-    "lastUpdate": "2026-05-12 15:08 UTC",
-    "lastCompletedWork": "Advanced the next comparable candidate-limit refresh from the 14:39 authoritative family and surfaced replay lex-only vs vec-only order decomposition in compare reports without changing smart-query runtime.",
-    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T1439Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T1451Z-candidate-limit-live-refresh && python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py && python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T202307Z-80611 target/probe-artifacts/query-expand-side-by-side/1778598292296957676-2861978",
-    "lastOutcome": "candidate_limit_family_refresh_narrows_newest_local_to_replay_and_surfaces_replay_branch_split",
-    "activeFamilyReference": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper/compare report replay evidence surface, and use the 14:51 UTC replay lex-only vs vec-only split to target the next replay-order parity slice unless an intentional sibling switch supersedes it.",
-    "latestFamilyReference": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json",
-    "verificationSummary": "The focused Python helper checks stayed green at 34 passed, the exact Rust replay guard stayed green, the 14:51 comparable refresh narrowed newest-local evidence back to replay_order, and the compare rerender now exposes smart-query replay lexical-only beta.md,zeta.md vs vector-only zeta.md,epsilon.md directly in the human report.",
-    "lastUpdateNote": "After promoting the 14:51 comparable candidate-limit family, kept runtime fixed because the checked family still runtime-blocks on default_order + replay_order + after_reset_order while the frozen-subset reread still reopens current-code-only query_two + later_query_drift honesty drift.",
-    "currentCodeReread": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 602-bundle subset, keeps the frozen target ready-to-freeze on current code, shares default_order + replay_order + after_reset_order with the authoritative family, and now reopens current-code-only query_two + later_query_drift honesty drift.",
+    "carriedDriftBuckets": [],
+    "lastUpdate": "2026-05-12 16:16 UTC",
+    "lastCompletedWork": "Advanced the next comparable candidate-limit refresh from the 14:51 authoritative family and rerendered the compare report against bundle 1778602725903663630-2980607 to separate replay lexical-only vs vector-only behavior without changing smart-query runtime.",
+    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T1616Z-candidate-limit-live-refresh && python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778602725903663630-2980607",
+    "lastOutcome": "candidate_limit_family_refresh_reopens_default_and_replay_while_vector_only_replay_recloses",
+    "activeFamilyReference": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family.json",
+    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper/compare report replay evidence surface, and use bundle 1778602725903663630-2980607 to target the next replay-order parity slice unless an intentional sibling switch supersedes it.",
+    "latestFamilyReference": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family.json",
+    "verificationSummary": "The focused Python helper checks stayed green at 34 passed in 0.40s, the exact Rust replay guard stayed green, the 16:16 comparable refresh widened newest-local evidence back to default_order + replay_order, and the compare rerender now shows qmd replay matching vector-only replay while lexical-only replay still diverges.",
+    "lastUpdateNote": "After promoting the 16:16 comparable candidate-limit family, kept runtime fixed because the checked family and frozen-subset reread still agree exactly on runtime-only blocking across default_order + replay_order + after_reset_order + query_two + later_query_drift.",
+    "currentCodeReread": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 603-bundle subset, keeps the frozen target ready-to-freeze on current code, and matches the authoritative family exactly on default_order + replay_order + after_reset_order + query_two + later_query_drift with no current-code-only blocker delta.",
     "activeParitySeams": {
       "carried": [],
       "runtime_only": [
         "default_order",
         "replay_order",
-        "after_reset_order"
-      ],
-      "local_reopen": [
-        "replay_order"
-      ],
-      "current_code_only": [
+        "after_reset_order",
         "query_two",
         "later_query_drift"
-      ]
+      ],
+      "local_reopen": [
+        "default_order",
+        "replay_order"
+      ],
+      "current_code_only": []
     },
-    "activePairReport": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-pair.json",
-    "authoritativeFamilyReport": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json",
-    "authoritativePairReport": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778598292296957676-2861978",
-    "activeBundle": "1778598292296957676-2861978",
-    "currentCodeFamilyReport": "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "activePairReport": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-pair.json",
+    "authoritativeFamilyReport": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family.json",
+    "authoritativePairReport": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-pair.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778602725903663630-2980607",
+    "activeBundle": "1778602725903663630-2980607",
+    "currentCodeFamilyReport": "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family-current-code-reread.json",
     "notes": [
+      "2026-05-12 16:16 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (34 passed in 0.40s), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed).",
+      "2026-05-12 16:16 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T1616Z-candidate-limit-live-refresh and rebuilt /tmp/sq-20260512T1616Z-candidate-limit-live-refresh-pair.json, /tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family.json, and /tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family-current-code-reread.json from emitted/discovered bundle 1778602725903663630-2980607 after a failing comparable candidate-limit rerun with bundle_discovery_method=bundle_line_and_split_root_match.",
+      "2026-05-12 16:16 UTC: rerendered python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 target/probe-artifacts/query-expand-side-by-side/1778602725903663630-2980607; qmd replay stayed beta.md,epsilon.md, smart-query replay stayed beta.md,zeta.md, vector-only replay re-closed to beta.md,epsilon.md, and lexical-only replay stayed beta.md,zeta.md.",
+      "2026-05-12 16:16 UTC: the authoritative comparable candidate-limit family advanced to 603 selected bundles with exact carry-forward preserved; newest-local evidence widened back to default_order + replay_order while after_reset_order re-closed onto the smart-query default row, and the frozen-subset reread still matches the authoritative runtime-only blocker set exactly with no current-code-only delta.",
       "2026-05-12 15:08 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (34 passed), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed).",
       "2026-05-12 15:08 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T1439Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T1451Z-candidate-limit-live-refresh and rebuilt /tmp/sq-20260512T1451Z-candidate-limit-live-refresh-pair.json, /tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json, and /tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family-current-code-reread.json from auto-discovered bundle 1778598292296957676-2861978 after a passing comparable candidate-limit rerun with bundle_discovery_method=split_root_scan.",
       "2026-05-12 15:08 UTC: updated scripts/compare_query_expand_broader_artifacts.py so compare reports now surface smart-query replay lexical-only and vector-only order decompositions from replay-aware bundles; verified that with python3 scripts/compare_query_expand_broader_artifacts.py target/probe-artifacts/query-expand-broader/20260423T202307Z-80611 target/probe-artifacts/query-expand-side-by-side/1778598292296957676-2861978, which now prints beta.md,zeta.md for replay lexical-only and zeta.md,epsilon.md for replay vector-only against qmd replay beta.md,epsilon.md.",
