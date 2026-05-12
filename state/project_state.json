@@ -2,15 +2,15 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-expand-runtime-routing-family-unified",
-  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the latest comparable candidate-limit family still narrows newest-local reopening to after_reset only while the helper now also flattens stable top-level evidence aliases for that checked-family lane.",
-  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper's guard-family plus its top-level bundle/report/divergence aliases and smart-query-row/qmd-row after-reset clarity, and continue the next comparable live-refresh pass from the 07:45 UTC candidate-limit family unless there is an intentional sibling switch.",
+  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the latest comparable candidate-limit family now reopens newest-local replay+after-reset while the helper also flattens the remaining authoritative-family/current-code top-level evidence aliases for that checked-family lane.",
+  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper's guard-family plus its full top-level bundle/report/divergence/family/current-code alias surface, and continue the next comparable live-refresh pass from the 08:24 UTC candidate-limit family unless there is an intentional sibling switch.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-family.json",
-    "activeLocalAnchor": "1778572127744655566-2170923",
+    "activeFamilyReport": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family.json",
+    "activeLocalAnchor": "1778574675557312560-2237506",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "replay_order",
@@ -18,38 +18,44 @@
       "query_two",
       "later_query_drift"
     ],
-    "carriedDriftBuckets": [],
-    "lastUpdate": "2026-05-12 07:45 UTC",
-    "lastCompletedWork": "Fixed the narrow helper/reporting gap exposed by the 07:45 artifacts by flattening stable top-level bundle/report/divergence aliases plus concise newest-local/family/current-code summaries into the live-guard summary and rebuilt reports, then re-verified the focused helper/Rust slice.",
-    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "lastOutcome": "candidate_limit_helper_top_level_summary_and_report_aliases_landed",
-    "activeFamilyReference": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper's guard-family, top-level summary/report aliases, and smart-query-row/qmd-row after-reset evidence clarity, and use the next comparable live-refresh pass from the 07:45 UTC candidate-limit family unless intentionally switching siblings.",
-    "latestFamilyReference": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-family.json",
-    "verificationSummary": "The narrow helper/reporting fix landed cleanly: live-guard summaries and rebuilt pair/family/current-code-reread reports now expose selected_bundle_label, report-path aliases, newest-local divergence aliases, and concise newest-local/family/current-code summary strings at top level, while the focused helper Python slice and exact Rust replay guard both stayed green.",
-    "lastUpdateNote": "After promoting the 07:45 comparable candidate-limit family, flattened the helper's top-level evidence aliases so older checked-family extractors stop returning None while runtime stayed fixed.",
-    "currentCodeReread": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The frozen-subset reread still reuses the same 588-bundle subset and matches the authoritative runtime-only blocker set exactly, and the helper now flattens that current-code summary plus bundle/report aliases at top level for easier checked-family inspection.",
+    "carriedDriftBuckets": [
+      "query_two"
+    ],
+    "lastUpdate": "2026-05-12 08:36 UTC",
+    "lastCompletedWork": "Fixed the remaining top-level helper/reporting gap exposed by the 08:24 artifacts by flattening authoritative-family/current-code status and runtime-only bucket aliases plus current-code honesty-delta aliases into the live-guard summary and rebuilt reports, then re-verified the focused helper Python slice.",
+    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py",
+    "lastOutcome": "candidate_limit_helper_family_and_current_code_top_level_aliases_landed",
+    "activeFamilyReference": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family.json",
+    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper's guard-family and full top-level bundle/report/divergence/family/current-code alias surface, and use the next comparable live-refresh pass from the 08:24 UTC candidate-limit family unless intentionally switching siblings.",
+    "latestFamilyReference": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family.json",
+    "verificationSummary": "The narrow helper/reporting follow-through landed cleanly: live-guard summaries and rebuilt pair/family/current-code-reread reports now also expose authoritative-family status/runtime-only+carried aliases, matching-current-code status/runtime-only aliases, and current-code honesty-delta aliases at top level, while the focused helper Python slice stayed green.",
+    "lastUpdateNote": "After promoting the 08:24 comparable candidate-limit family, flattened the helper's remaining authoritative-family/current-code top-level evidence aliases so checked-family extractors no longer need nested-only lookup while runtime stayed fixed.",
+    "currentCodeReread": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 589-bundle subset, carries the narrowed target forward exactly, reopens query_two as the only current-code-only runtime blocker, and now exposes that current-code/runtime-only split at top level for easier checked-family inspection.",
     "activeParitySeams": {
-      "carried": [],
+      "carried": [
+        "query_two"
+      ],
       "runtime_only": [
         "default_order",
         "replay_order",
         "after_reset_order",
-        "query_two",
         "later_query_drift"
       ],
       "local_reopen": [
+        "replay_order",
         "after_reset_order"
       ],
-      "current_code_only": []
+      "current_code_only": [
+        "query_two"
+      ]
     },
-    "activePairReport": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-pair.json",
-    "authoritativeFamilyReport": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-family.json",
-    "authoritativePairReport": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778572127744655566-2170923",
-    "activeBundle": "1778572127744655566-2170923",
-    "currentCodeFamilyReport": "/tmp/sq-20260512T0745Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "activePairReport": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-pair.json",
+    "authoritativeFamilyReport": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family.json",
+    "authoritativePairReport": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-pair.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778574675557312560-2237506",
+    "activeBundle": "1778574675557312560-2237506",
+    "currentCodeFamilyReport": "/tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family-current-code-reread.json",
     "notes": [
       "2026-05-12 07:45 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py so live-guard summaries and rebuilt pair/family/current-code-reread reports now flatten selected_bundle_label, report-path aliases, newest-local divergence aliases, and concise newest-local/family/current-code summary strings alongside nested evidence_claims payloads.",
       "2026-05-12 07:45 UTC: extended tests/test_refresh_query_expand_broader_family_from_live_guard.py to lock the new top-level summary/report aliases end-to-end, including selected bundle aliases, top-level divergence fields, and newest-local/family/current-code summary strings on the rebuilt reports.",

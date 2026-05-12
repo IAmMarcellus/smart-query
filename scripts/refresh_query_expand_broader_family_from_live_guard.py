@@ -441,9 +441,27 @@ def annotate_rebuilt_report(
             "after_reset_vs_qmd_replay_first_divergence": summary.get(
                 "after_reset_vs_qmd_replay_first_divergence"
             ),
+            "authoritative_family_status": summary.get("authoritative_family_status"),
             "authoritative_family_summary": summary.get("authoritative_family_summary"),
+            "authoritative_family_runtime_only_blocking_bucket_keys": summary.get(
+                "authoritative_family_runtime_only_blocking_bucket_keys"
+            ),
+            "authoritative_family_carried_drift_bucket_keys": summary.get(
+                "authoritative_family_carried_drift_bucket_keys"
+            ),
+            "matching_current_code_reread_status": summary.get("matching_current_code_reread_status"),
             "matching_current_code_reread_summary": summary.get(
                 "matching_current_code_reread_summary"
+            ),
+            "matching_current_code_reread_runtime_only_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_runtime_only_blocking_bucket_keys"
+            ),
+            "current_code_honesty_delta_status": summary.get("current_code_honesty_delta_status"),
+            "current_code_runtime_only_blocking_bucket_keys": summary.get(
+                "current_code_runtime_only_blocking_bucket_keys"
+            ),
+            "current_code_only_runtime_only_blocking_bucket_keys": summary.get(
+                "current_code_only_runtime_only_blocking_bucket_keys"
             ),
             "latest_local_anchor_freeze_vs_runtime_relation_summary": summary.get(
                 "latest_local_anchor_freeze_vs_runtime_relation_summary"
@@ -875,10 +893,34 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "after_reset_vs_qmd_replay_first_divergence": newest_local_pair_dict.get(
             "after_reset_vs_qmd_replay_first_divergence"
         ),
+        "authoritative_family_status": authoritative_family_dict.get("status"),
         "authoritative_family_summary": summarize_family_claim(authoritative_family_dict),
+        "authoritative_family_runtime_only_blocking_bucket_keys": authoritative_family_dict.get(
+            "runtime_only_blocking_bucket_keys"
+        ),
+        "authoritative_family_carried_drift_bucket_keys": authoritative_family_dict.get(
+            "carried_drift_bucket_keys"
+        ),
+        "matching_current_code_reread_status": matching_current_code_reread_dict.get("status"),
         "matching_current_code_reread_summary": summarize_family_claim(
             matching_current_code_reread_dict
         ),
+        "matching_current_code_reread_runtime_only_blocking_bucket_keys": matching_current_code_reread_dict.get(
+            "runtime_only_blocking_bucket_keys"
+        ),
+        "current_code_honesty_delta_status": evidence_claims_dict.get("current_code_honesty_delta", {}).get("status")
+        if isinstance(evidence_claims_dict.get("current_code_honesty_delta"), dict)
+        else None,
+        "current_code_runtime_only_blocking_bucket_keys": evidence_claims_dict.get("current_code_honesty_delta", {}).get(
+            "current_code_runtime_only_blocking_bucket_keys"
+        )
+        if isinstance(evidence_claims_dict.get("current_code_honesty_delta"), dict)
+        else None,
+        "current_code_only_runtime_only_blocking_bucket_keys": evidence_claims_dict.get("current_code_honesty_delta", {}).get(
+            "current_code_only_runtime_only_blocking_bucket_keys"
+        )
+        if isinstance(evidence_claims_dict.get("current_code_honesty_delta"), dict)
+        else None,
         "latest_local_anchor_freeze_vs_runtime_relation_summary": summarize_latest_local_anchor_freeze_vs_runtime_relation(
             newest_local_pair_dict,
             authoritative_family_dict,
