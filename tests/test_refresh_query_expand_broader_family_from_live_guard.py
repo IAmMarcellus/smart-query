@@ -95,6 +95,13 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
         },
         "newest_emitted_split_bundle": {
             "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+            "summary": "newest emitted bundle stays green while an older red anchor remains active",
+            "reopened_local_bucket_keys": ["replay_order"],
+            "local_qmd_internal_bucket_keys": ["after_reset_order"],
+            "local_qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
+            "local_smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "local_shape_summary": "default matches smart-query; replay matches smart-query replay; after-reset matches smart-query default",
+            "local_qmd_internal_shape_summary": "qmd replay diverges from qmd default; qmd after-reset matches qmd default",
         },
         "prior_family_report_reference": {
             "status": "comparable_family_refresh",
@@ -768,6 +775,22 @@ class MainFlowTests(unittest.TestCase):
                 summary["authoritative_family_newest_emitted_split_bundle_status"],
                 summary["evidence_claims"]["authoritative_family"]["newest_emitted_split_bundle_status"],
             )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_summary"],
+                summary["evidence_claims"]["authoritative_family"]["newest_emitted_split_bundle_summary"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
+                ["replay_order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"],
+                ["after_reset_order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_shape_summary"],
+                "default matches smart-query; replay matches smart-query replay; after-reset matches smart-query default",
+            )
             self.assertIn(
                 "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
                 summary["matching_current_code_reread_summary"],
@@ -775,6 +798,18 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_status"],
                 summary["evidence_claims"]["matching_current_code_reread"]["newest_emitted_split_bundle_status"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_summary"],
+                summary["evidence_claims"]["matching_current_code_reread"]["newest_emitted_split_bundle_summary"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary"],
+                "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
+                "qmd replay diverges from qmd default; qmd after-reset matches qmd default",
             )
             self.assertEqual(
                 summary["current_code_honesty_delta_status"],
@@ -840,6 +875,18 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_status"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_summary"],
+                    summary["authoritative_family_newest_emitted_split_bundle_summary"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
+                    summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
                 )
@@ -854,6 +901,14 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_status"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],

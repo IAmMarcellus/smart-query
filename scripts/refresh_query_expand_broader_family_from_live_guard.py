@@ -467,6 +467,27 @@ def annotate_rebuilt_report(
             "authoritative_family_newest_emitted_split_bundle_status": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_status"
             ),
+            "authoritative_family_newest_emitted_split_bundle_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_smart_query_order_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_smart_query_order_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_shape_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_shape_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_shape_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
+            ),
             "authoritative_family_status": summary.get("authoritative_family_status"),
             "authoritative_family_summary": summary.get("authoritative_family_summary"),
             "authoritative_family_metadata_only_changed_bucket_keys": summary.get(
@@ -508,6 +529,27 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_status": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_status"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_order_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_order_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_shape_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_shape_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
             ),
             "matching_current_code_reread_status": summary.get("matching_current_code_reread_status"),
             "matching_current_code_reread_summary": summary.get(
@@ -812,6 +854,27 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
         "newest_emitted_split_bundle_status": str(
             newest_emitted_split_bundle_dict.get("status") or "unknown"
         ),
+        "newest_emitted_split_bundle_summary": str(
+            newest_emitted_split_bundle_dict.get("summary") or ""
+        ),
+        "newest_emitted_split_bundle_reopened_local_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_dict.get("reopened_local_bucket_keys")
+        ),
+        "newest_emitted_split_bundle_local_qmd_internal_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_dict.get("local_qmd_internal_bucket_keys")
+        ),
+        "newest_emitted_split_bundle_local_qmd_order_summary": str(
+            newest_emitted_split_bundle_dict.get("local_qmd_order_summary") or ""
+        ),
+        "newest_emitted_split_bundle_local_smart_query_order_summary": str(
+            newest_emitted_split_bundle_dict.get("local_smart_query_order_summary") or ""
+        ),
+        "newest_emitted_split_bundle_local_shape_summary": str(
+            newest_emitted_split_bundle_dict.get("local_shape_summary") or ""
+        ),
+        "newest_emitted_split_bundle_local_qmd_internal_shape_summary": str(
+            newest_emitted_split_bundle_dict.get("local_qmd_internal_shape_summary") or ""
+        ),
         "summary": str(
             freeze_vs_runtime_dict.get("summary")
             or freeze_gate_dict.get("summary")
@@ -1026,6 +1089,27 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_newest_emitted_split_bundle_status": authoritative_family_dict.get(
             "newest_emitted_split_bundle_status"
         ),
+        "authoritative_family_newest_emitted_split_bundle_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_reopened_local_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_qmd_order_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_smart_query_order_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_smart_query_order_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_shape_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_shape_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_shape_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_qmd_internal_shape_summary"
+        ),
         "authoritative_family_status": authoritative_family_dict.get("status"),
         "authoritative_family_summary": summarize_family_claim(authoritative_family_dict),
         "authoritative_family_metadata_only_changed_bucket_keys": authoritative_family_dict.get(
@@ -1067,6 +1151,27 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_status": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_status"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_reopened_local_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_qmd_order_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_order_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_smart_query_order_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_shape_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_shape_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_qmd_internal_shape_summary"
         ),
         "matching_current_code_reread_status": matching_current_code_reread_dict.get("status"),
         "matching_current_code_reread_summary": summarize_family_claim(
