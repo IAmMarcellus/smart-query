@@ -424,8 +424,10 @@ def annotate_rebuilt_report(
             "newest_local_pair_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
             "default_order_first_divergence": summary.get("default_order_first_divergence"),
             "replay_order_first_divergence": summary.get("replay_order_first_divergence"),
+            "order_vs_replay_first_divergence": summary.get("order_vs_replay_first_divergence"),
             "after_reset_order_first_divergence": summary.get("after_reset_order_first_divergence"),
             "after_reset_row_relation": summary.get("after_reset_row_relation"),
+            "qmd_source_dist_root": summary.get("qmd_source_dist_root"),
             "after_reset_matching_smart_query_rows": summary.get("after_reset_matching_smart_query_rows"),
             "after_reset_vs_smart_query_default_first_divergence": summary.get(
                 "after_reset_vs_smart_query_default_first_divergence"
@@ -531,6 +533,9 @@ def annotate_rebuilt_report(
             ),
             "current_code_honesty_delta_status": summary.get("current_code_honesty_delta_status"),
             "current_code_honesty_delta_summary": summary.get("current_code_honesty_delta_summary"),
+            "authoritative_runtime_only_blocking_bucket_keys": summary.get(
+                "authoritative_runtime_only_blocking_bucket_keys"
+            ),
             "current_code_runtime_only_blocking_bucket_keys": summary.get(
                 "current_code_runtime_only_blocking_bucket_keys"
             ),
@@ -976,10 +981,14 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "newest_local_pair_closed_bucket_keys": newest_local_pair_dict.get("local_closed_bucket_keys"),
         "default_order_first_divergence": newest_local_pair_dict.get("default_order_first_divergence"),
         "replay_order_first_divergence": newest_local_pair_dict.get("replay_order_first_divergence"),
+        "order_vs_replay_first_divergence": newest_local_pair_dict.get(
+            "order_vs_replay_first_divergence"
+        ),
         "after_reset_order_first_divergence": newest_local_pair_dict.get(
             "after_reset_order_first_divergence"
         ),
         "after_reset_row_relation": newest_local_pair_dict.get("after_reset_row_relation"),
+        "qmd_source_dist_root": newest_local_pair_dict.get("qmd_source_dist_root"),
         "after_reset_matching_smart_query_rows": newest_local_pair_dict.get(
             "after_reset_matching_smart_query_rows"
         ),
@@ -1084,6 +1093,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "current_code_honesty_delta_status": current_code_honesty_delta_dict.get("status"),
         "current_code_honesty_delta_summary": summarize_current_code_honesty_delta(
             current_code_honesty_delta_dict
+        ),
+        "authoritative_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "authoritative_runtime_only_blocking_bucket_keys"
         ),
         "current_code_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
             "current_code_runtime_only_blocking_bucket_keys"

@@ -747,6 +747,11 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["after_reset_row_relation"], "matches_smart_query_default_only")
             self.assertEqual(summary["after_reset_qmd_row_relation"], "matches_qmd_default_only")
+            self.assertEqual(
+                summary["order_vs_replay_first_divergence"],
+                "#1: epsilon.md != beta.md",
+            )
+            self.assertEqual(summary["qmd_source_dist_root"], "/tmp/qmd-dist")
             self.assertIn(
                 "open=none; closed=default_order, replay_order, after_reset_order",
                 summary["newest_local_pair_summary"],
@@ -778,6 +783,10 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["shared_runtime_only_blocking_bucket_keys"],
                 summary["evidence_claims"]["current_code_honesty_delta"]["shared_runtime_only_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["authoritative_runtime_only_blocking_bucket_keys"],
+                summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_runtime_only_blocking_bucket_keys"],
             )
             self.assertEqual(
                 summary["authoritative_only_runtime_only_blocking_bucket_keys"],
@@ -859,6 +868,10 @@ class MainFlowTests(unittest.TestCase):
                     ["default_order", "after_reset_order"],
                 )
                 self.assertEqual(
+                    report["authoritative_runtime_only_blocking_bucket_keys"],
+                    summary["authoritative_runtime_only_blocking_bucket_keys"],
+                )
+                self.assertEqual(
                     report["authoritative_only_runtime_only_blocking_bucket_keys"],
                     summary["authoritative_only_runtime_only_blocking_bucket_keys"],
                 )
@@ -883,6 +896,10 @@ class MainFlowTests(unittest.TestCase):
                     "none",
                 )
                 self.assertEqual(
+                    report["order_vs_replay_first_divergence"],
+                    "#1: epsilon.md != beta.md",
+                )
+                self.assertEqual(
                     report["after_reset_order_first_divergence"],
                     "none",
                 )
@@ -894,6 +911,7 @@ class MainFlowTests(unittest.TestCase):
                     report["after_reset_vs_qmd_replay_first_divergence"],
                     "#1: epsilon.md != beta.md",
                 )
+                self.assertEqual(report["qmd_source_dist_root"], "/tmp/qmd-dist")
                 self.assertEqual(
                     report["newest_local_pair_summary"],
                     summary["newest_local_pair_summary"],
