@@ -300,6 +300,16 @@ def resolved_bundle_path(bundle_path: str | None) -> pathlib.Path | None:
     return pathlib.Path(bundle_path).expanduser().resolve(strict=False)
 
 
+def emitted_bundle_was_preexisting(
+    bundle_path: str | None,
+    preexisting_bundle_dirs: set[pathlib.Path],
+) -> bool | None:
+    resolved_path = resolved_bundle_path(bundle_path)
+    if resolved_path is None:
+        return None
+    return resolved_path in preexisting_bundle_dirs
+
+
 def matching_discovered_bundle_dirs(
     emitted_bundle_label: str | None,
     emitted_bundle_path: str | None,
@@ -337,6 +347,9 @@ def annotate_rebuilt_report(
             "live_guard_emitted_bundle_label": summary.get("emitted_bundle_label"),
             "live_guard_emitted_bundle_path": summary.get("emitted_bundle_path"),
             "live_guard_emitted_bundle_path_exists": summary.get("emitted_bundle_path_exists"),
+            "live_guard_emitted_bundle_was_preexisting": summary.get(
+                "emitted_bundle_was_preexisting"
+            ),
             "live_guard_emitted_bundle_matches_discovered_bundle": summary.get(
                 "emitted_bundle_matches_discovered_bundle"
             ),
@@ -726,6 +739,10 @@ def main() -> int:
     emitted_bundle_path = extract_bundle_path(stdout, stderr)
     emitted_bundle_line_present = emitted_bundle_label is not None or emitted_bundle_path is not None
     emitted_bundle_path_exists_value = emitted_bundle_path_exists(emitted_bundle_path)
+    emitted_bundle_was_preexisting_value = emitted_bundle_was_preexisting(
+        emitted_bundle_path,
+        preexisting_bundle_dirs,
+    )
     discovered_bundle_dirs = discover_new_bundle_dirs(effective_split_root, preexisting_bundle_dirs)
     bundle_discovery_candidates = [str(path) for path in discovered_bundle_dirs]
 
@@ -750,6 +767,28 @@ def main() -> int:
             bundle_discovery_method = "ambiguous_split_root_scan"
         else:
             bundle_discovery_method = "split_root_scan_no_candidates"
+    elif emitted_bundle_was_preexisting_value is True:
+        if len(discovered_bundle_dirs) == 1:
+            discovered_bundle_dir = discovered_bundle_dirs[0]
+            bundle_label = discovered_bundle_dir.name
+            bundle_path = str(discovered_bundle_dir)
+            bundle_discovery_method = "preexisting_emitted_bundle_path_split_root_scan"
+        elif len(discovered_bundle_dirs) > 1:
+            bundle_label = None
+            bundle_path = None
+            bundle_discovery_method = "preexisting_emitted_bundle_path_ambiguous_split_root_scan"
+            bundle_resolution_error = (
+                "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but that emitted bundle path already existed before the rerun and multiple new split bundles appeared under split_root; "
+                f"settle concurrent emitters or rebuild explicitly from one anchor via {rebuild_script} (emitted: {emitted_bundle_path}; candidates: {', '.join(bundle_discovery_candidates)})"
+            )
+        else:
+            bundle_label = None
+            bundle_path = None
+            bundle_discovery_method = "preexisting_emitted_bundle_path_no_new_split_bundle"
+            bundle_resolution_error = (
+                "ignored-live broader expand guard emitted a replay-aware artifact bundle line, but that emitted bundle path already existed before the rerun and no new split bundle appeared under split_root; "
+                f"treat the emitted anchor as stale and rebuild explicitly from a confirmed new anchor via {rebuild_script} (emitted: {emitted_bundle_path})"
+            )
     elif emitted_bundle_path_exists_value is False:
         if len(matching_discovered_bundles) == 1:
             discovered_bundle_dir = matching_discovered_bundles[0]
@@ -831,6 +870,7 @@ def main() -> int:
     summary["emitted_bundle_label"] = emitted_bundle_label
     summary["emitted_bundle_path"] = emitted_bundle_path
     summary["emitted_bundle_path_exists"] = emitted_bundle_path_exists_value
+    summary["emitted_bundle_was_preexisting"] = emitted_bundle_was_preexisting_value
     summary["emitted_bundle_matches_discovered_bundle"] = emitted_bundle_matches_discovered_bundle
     summary["prior_family_report_json"] = str(prior_family_report_json)
     summary["selection_mode"] = effective_selection_mode

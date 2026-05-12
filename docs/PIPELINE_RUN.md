@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-red-newest-bundle-after-reset-anchor-current-code-broader
+- current_stage: broader-expand-parity-red-newest-bundle-replay-anchor-current-code-exact
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -20,17 +20,18 @@
 
 ## Current state
 
-- Latest authoritative same-mode family refresh: **2026-05-12 02:45 UTC**.
-- Latest builder/testing follow-through: **2026-05-12 02:45 UTC**.
-- Active last-live same-mode family reference: `/tmp/sq-20260512T0245Z-live-refresh-family.json`.
-- Active prior same-mode family reference: `/tmp/sq-20260512T0248Z-live-refresh-family.json`.
-- Active local anchor inside the checked family is now the newest emitted red sibling `1778554036818143963-1683902`.
-- The authoritative same-mode family snapshot is `/tmp/sq-20260512T0245Z-live-refresh-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `565` command-capture-compatible selected bundles, stays at `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, preserves `compatibility_target_freeze_gate.status=ready_to_freeze`, and keeps `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`; accepted carry now shifts to `default_order + replay_order + query_two`, and the checked-family runtime blockers now narrow to `after_reset_order + later_query_drift`.
-- Latest live-family advance is the 02:45 UTC helper rerun: `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0248Z-live-refresh-family.json /tmp/sq-20260512T0245Z-live-refresh` passed the ignored-live guard at `exit_code=0`, auto-discovered bundle `1778554036818143963-1683902` via `split_root_scan`, rebuilt the pair/family/current-code-reread chain successfully, and promoted that newest bundle.
-- The newest local sibling reopens only after-reset now: `/tmp/sq-20260512T0245Z-live-refresh-pair.json` makes qmd default and qmd replay match the smart-query default/replay rows again, while qmd after-reset diverges from the smart-query default row at `#1: zeta.md != epsilon.md`, so bundle `1778554036818143963-1683902` is the active local red anchor only on `after_reset_order`.
-- The matching current-code honesty proof is `/tmp/sq-20260512T0245Z-live-refresh-family-current-code-reread.json`; it reuses the same frozen `565`-bundle subset and carries the narrowed target forward exactly on current code, but `current_code_honesty_delta` is broader again because `default_order + replay_order + query_two` are authoritative accepted carry yet current-code-only runtime blockers, while `after_reset_order + later_query_drift` stay shared blockers.
-- Latest helper-backed verification slice for this lane remains `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, last confirmed green at `25 passed` plus `1 passed` before this follow-through refresh.
-- Runtime posture is still blocked, but the lane rotated again in a useful way: the checked family stays authoritative on the 565-bundle subset, the newest local sibling now reopens only `after_reset_order`, accepted carry moved to `default_order + replay_order + query_two`, and the frozen reread is exact to its frozen subset while still broader than the authoritative family on current code.
+- Latest authoritative same-mode family refresh: **2026-05-12 03:24 UTC**.
+- Latest builder/testing follow-through: **2026-05-12 03:24 UTC**.
+- Active last-live same-mode family reference: `/tmp/sq-20260512T0324Z-live-refresh-family.json`.
+- Active prior same-mode family reference: `/tmp/sq-20260512T0245Z-live-refresh-family.json`.
+- Active local anchor inside the checked family is now the newest emitted red sibling `1778556274654809533-1744115`.
+- The authoritative same-mode family snapshot is `/tmp/sq-20260512T0324Z-live-refresh-family.json`: it keeps `selection_mode=require-command-capture-compatible`, advances to `566` command-capture-compatible selected bundles, stays at `compatibility_target_contract_continuity.status=carried_forward_with_accepted_bundle_count_drift`, preserves `compatibility_target_freeze_gate.status=ready_to_freeze`, and keeps `freeze_vs_runtime_decision.status=freeze_narrower_target_runtime_blocked`; accepted carry now sits on `default_order + after_reset_order + query_two`, and the checked-family runtime blockers now narrow back to `replay_order + later_query_drift`.
+- Latest live-family advance is the 03:24 UTC helper rerun: `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0245Z-live-refresh-family.json /tmp/sq-20260512T0324Z-live-refresh` passed the ignored-live guard at `exit_code=0`, emitted no bundle line, auto-discovered bundle `1778556274654809533-1744115` via `split_root_scan`, rebuilt the pair/family/current-code-reread chain successfully, and promoted that newest bundle.
+- The helper itself tightened before that rerun: `scripts/refresh_query_expand_broader_family_from_live_guard.py` now records `emitted_bundle_was_preexisting`, rejects stale emitted bundle anchors, and only falls back to a new split-root bundle when the rerun actually produced one.
+- The newest local sibling now reopens replay only: `/tmp/sq-20260512T0324Z-live-refresh-pair.json` keeps qmd default aligned with the smart-query default row, while qmd replay diverges from the smart-query replay row again, so bundle `1778556274654809533-1744115` is the active local red anchor on `replay_order`.
+- The matching current-code honesty proof is `/tmp/sq-20260512T0324Z-live-refresh-family-current-code-reread.json`; it reuses the same frozen `566`-bundle subset, carries the narrowed target forward exactly on current code, and collapses the prior current-code-only honesty delta back out entirely.
+- Latest helper-backed verification slice for this lane remains `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, last confirmed green at `28 passed` plus `1 passed` before this follow-through refresh.
+- Runtime posture is still blocked, but the lane rotated again in a useful way: the checked family stays authoritative on the 566-bundle subset, the newest local sibling now reopens only `replay_order`, accepted carry moved to `default_order + after_reset_order + query_two`, and the frozen reread is exact to its frozen subset again on current code.
 
 ## Verified gates
 

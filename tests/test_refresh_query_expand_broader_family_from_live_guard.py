@@ -316,6 +316,27 @@ class ResolveHelperTests(unittest.TestCase):
                 prior_family_report={"qmd_dist_root": str(missing_root)},
             )
 
+    def test_emitted_bundle_was_preexisting_detects_preexisting_split_bundle_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            split_root = pathlib.Path(temp_dir) / "split-root"
+            split_root.mkdir()
+            preexisting_bundle = split_root / "1778494525989976863-103736"
+            preexisting_bundle.mkdir()
+
+            self.assertTrue(
+                MODULE.emitted_bundle_was_preexisting(
+                    str(preexisting_bundle),
+                    {preexisting_bundle.resolve()},
+                )
+            )
+            self.assertFalse(
+                MODULE.emitted_bundle_was_preexisting(
+                    str(split_root / "1778494525989976863-103737"),
+                    {preexisting_bundle.resolve()},
+                )
+            )
+            self.assertIsNone(MODULE.emitted_bundle_was_preexisting(None, {preexisting_bundle.resolve()}))
+
 
 class MainFlowTests(unittest.TestCase):
     def test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports(self) -> None:
@@ -474,7 +495,7 @@ class MainFlowTests(unittest.TestCase):
             qmd_dist_root.mkdir()
             maintained_report_dir = root / "maintained"
             maintained_report_dir.mkdir()
-            split_root = root / "split-root"
+            split_root = root / "query-expand-side-by-side"
             prior_bundle = split_root / "1778485000000000000-1"
             split_root.mkdir()
             prior_bundle.mkdir()
@@ -658,7 +679,7 @@ class MainFlowTests(unittest.TestCase):
             prior_family.write_text("{}", encoding="utf-8")
             rebuild_script = root / "rebuild.py"
             rebuild_script.write_text("# stub\n", encoding="utf-8")
-            split_root = root / "split-root"
+            split_root = root / "query-expand-side-by-side"
             split_root.mkdir(parents=True)
             preexisting_bundle = split_root / "1778494525989976863-103736"
             preexisting_bundle.mkdir()
@@ -917,7 +938,7 @@ class MainFlowTests(unittest.TestCase):
             prior_family.write_text("{}", encoding="utf-8")
             rebuild_script = root / "rebuild.py"
             rebuild_script.write_text("# stub\n", encoding="utf-8")
-            split_root = root / "split-root"
+            split_root = root / "query-expand-side-by-side"
             split_root.mkdir(parents=True)
             preexisting_bundle = split_root / "1778494525989976863-103736"
             preexisting_bundle.mkdir()
@@ -982,7 +1003,7 @@ class MainFlowTests(unittest.TestCase):
             prior_family.write_text("{}", encoding="utf-8")
             rebuild_script = root / "rebuild.py"
             rebuild_script.write_text("# stub\n", encoding="utf-8")
-            split_root = root / "split-root"
+            split_root = root / "query-expand-side-by-side"
             split_root.mkdir(parents=True)
             preexisting_bundle = split_root / "1778494525989976863-103736"
             preexisting_bundle.mkdir()
@@ -1047,7 +1068,7 @@ class MainFlowTests(unittest.TestCase):
             prior_family.write_text("{}", encoding="utf-8")
             rebuild_script = root / "rebuild.py"
             rebuild_script.write_text("# stub\n", encoding="utf-8")
-            split_root = root / "split-root"
+            split_root = root / "query-expand-side-by-side"
             split_root.mkdir(parents=True)
             output_prefix = root / "artifacts" / "sq-refresh"
 
@@ -1117,6 +1138,130 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(report["live_guard_emitted_bundle_path"], stale_bundle_path)
                 self.assertFalse(report["live_guard_emitted_bundle_path_exists"])
                 self.assertFalse(report["live_guard_emitted_bundle_matches_discovered_bundle"])
+
+    def test_main_falls_back_to_new_split_bundle_when_emitted_bundle_path_was_preexisting(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "query-expand-side-by-side"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            stale_bundle = split_root / "1778494525989976863-103700"
+            stale_bundle.mkdir()
+            discovered_bundle = split_root / "1778494525989976863-103737"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: {stale_bundle}\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    discovered_bundle.mkdir()
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(run_mock.call_count, 2)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["status"], "passed")
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertEqual(summary["bundle_label"], discovered_bundle.name)
+            self.assertEqual(summary["bundle_path"], str(discovered_bundle.resolve()))
+            self.assertEqual(
+                summary["bundle_discovery_method"],
+                "preexisting_emitted_bundle_path_split_root_scan",
+            )
+            self.assertTrue(summary["emitted_bundle_path_exists"])
+            self.assertTrue(summary["emitted_bundle_was_preexisting"])
+            self.assertFalse(summary["emitted_bundle_matches_discovered_bundle"])
+
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+            for report_path in (pair_json, family_json, reread_json):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["live_guard_bundle_label"], discovered_bundle.name)
+                self.assertEqual(report["live_guard_bundle_path"], str(discovered_bundle.resolve()))
+                self.assertTrue(report["live_guard_emitted_bundle_path_exists"])
+                self.assertTrue(report["live_guard_emitted_bundle_was_preexisting"])
+
+    def test_main_raises_when_emitted_bundle_path_was_preexisting_and_no_new_split_bundle_appears(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            split_root = root / "query-expand-side-by-side"
+            split_root.mkdir(parents=True)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            stale_bundle = split_root / "1778494525989976863-103700"
+            stale_bundle.mkdir()
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: {stale_bundle}\n"
+                ),
+                stderr="",
+            )
+
+            with mock.patch.object(MODULE.subprocess, "run", return_value=live_guard) as run_mock:
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--split-root",
+                    str(split_root),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaisesRegex(RuntimeError, "emitted bundle path already existed before the rerun and no new split bundle appeared"):
+                        MODULE.main()
+
+            self.assertEqual(run_mock.call_count, 1)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertIsNone(summary["bundle_label"])
+            self.assertIsNone(summary["bundle_path"])
+            self.assertEqual(
+                summary["bundle_discovery_method"],
+                "preexisting_emitted_bundle_path_no_new_split_bundle",
+            )
+            self.assertTrue(summary["emitted_bundle_path_exists"])
+            self.assertTrue(summary["emitted_bundle_was_preexisting"])
 
     def test_main_raises_when_emitted_bundle_path_is_missing_and_multiple_new_split_bundles_appear(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -1194,7 +1339,8 @@ class MainFlowTests(unittest.TestCase):
             split_root.mkdir(parents=True)
             output_prefix = root / "artifacts" / "sq-refresh"
 
-            emitted_bundle = split_root / "1778494525989976863-103700"
+            emitted_bundle = root / "other-query-expand-side-by-side" / "1778494525989976863-103700"
+            emitted_bundle.parent.mkdir(parents=True)
             emitted_bundle.mkdir()
             discovered_bundle = split_root / "1778494525989976863-103737"
 
@@ -1311,7 +1457,7 @@ class MainFlowTests(unittest.TestCase):
             prior_family.write_text("{}", encoding="utf-8")
             rebuild_script = root / "rebuild.py"
             rebuild_script.write_text("# stub\n", encoding="utf-8")
-            split_root = root / "split-root"
+            split_root = root / "query-expand-side-by-side"
             split_root.mkdir(parents=True)
             output_prefix = root / "artifacts" / "sq-refresh"
 
