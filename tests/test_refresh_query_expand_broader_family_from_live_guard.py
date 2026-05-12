@@ -157,6 +157,17 @@ class ExtractBundleLabelTests(unittest.TestCase):
             "/tmp/query-expand-side-by-side/222-new",
         )
 
+    def test_extract_live_guard_test_name_reads_exact_test_from_command(self) -> None:
+        self.assertEqual(
+            MODULE.extract_live_guard_test_name(
+                MODULE.build_live_guard_command(
+                    "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order"
+                )
+            ),
+            "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order",
+        )
+        self.assertIsNone(MODULE.extract_live_guard_test_name(["cargo", "test"]))
+
 
 class DerivedClaimTests(unittest.TestCase):
     def test_derive_newest_local_pair_claim_marks_replay_only_reopen(self) -> None:
@@ -217,6 +228,41 @@ class DerivedClaimTests(unittest.TestCase):
 
 
 class ResolveHelperTests(unittest.TestCase):
+    def test_resolve_test_name_prefers_explicit_then_prior_field_then_prior_command_then_default(self) -> None:
+        explicit_test_name = "query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores"
+        prior_test_name = "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order"
+
+        self.assertEqual(
+            MODULE.resolve_test_name(
+                explicit_test_name,
+                prior_family_report={
+                    "live_guard_test_name": prior_test_name,
+                    "live_guard_command": MODULE.build_live_guard_command(MODULE.DEFAULT_TEST_NAME),
+                },
+            ),
+            (explicit_test_name, "explicit"),
+        )
+        self.assertEqual(
+            MODULE.resolve_test_name(
+                None,
+                prior_family_report={"live_guard_test_name": prior_test_name},
+            ),
+            (prior_test_name, "prior_family_report.live_guard_test_name"),
+        )
+        self.assertEqual(
+            MODULE.resolve_test_name(
+                None,
+                prior_family_report={
+                    "live_guard_command": MODULE.build_live_guard_command(prior_test_name),
+                },
+            ),
+            (prior_test_name, "prior_family_report.live_guard_command"),
+        )
+        self.assertEqual(
+            MODULE.resolve_test_name(None, prior_family_report={}),
+            (MODULE.DEFAULT_TEST_NAME, "default"),
+        )
+
     def test_resolve_selection_mode_prefers_prior_requested_mode_then_selection_mode_then_default(self) -> None:
         self.assertEqual(
             MODULE.resolve_selection_mode(
@@ -676,7 +722,16 @@ class MainFlowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
             prior_family = root / "prior-family.json"
-            prior_family.write_text("{}", encoding="utf-8")
+            prior_family.write_text(
+                json.dumps(
+                    {
+                        "live_guard_command": MODULE.build_live_guard_command(
+                            "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order"
+                        )
+                    }
+                ),
+                encoding="utf-8",
+            )
             rebuild_script = root / "rebuild.py"
             rebuild_script.write_text("# stub\n", encoding="utf-8")
             split_root = root / "query-expand-side-by-side"
@@ -725,12 +780,30 @@ class MainFlowTests(unittest.TestCase):
 
             self.assertEqual(exit_code, 0)
 
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["test_name"],
+                "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order",
+            )
+            self.assertEqual(summary["test_name_source"], "prior_family_report.live_guard_command")
+
             for report_path in (pair_json, family_json, reread_json):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
                 self.assertTrue(report["seed"])
                 self.assertEqual(
                     report["live_guard_command"],
-                    MODULE.build_live_guard_command(MODULE.DEFAULT_TEST_NAME),
+                    MODULE.build_live_guard_command(
+                        "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order"
+                    ),
+                )
+                self.assertEqual(
+                    report["live_guard_test_name"],
+                    "query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order",
+                )
+                self.assertEqual(
+                    report["live_guard_test_name_source"],
+                    "prior_family_report.live_guard_command",
                 )
                 self.assertEqual(report["live_guard_status"], "passed")
                 self.assertEqual(report["live_guard_exit_code"], 0)

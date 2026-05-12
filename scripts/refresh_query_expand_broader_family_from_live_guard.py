@@ -39,6 +39,23 @@ def build_live_guard_command(test_name: str) -> list[str]:
     ]
 
 
+def extract_live_guard_test_name(command: object) -> str | None:
+    if not isinstance(command, (list, tuple)):
+        return None
+
+    normalized_command = [str(part) for part in command]
+    try:
+        exact_index = normalized_command.index("--exact")
+    except ValueError:
+        return None
+
+    if exact_index + 1 >= len(normalized_command):
+        return None
+
+    test_name = normalized_command[exact_index + 1].strip()
+    return test_name or None
+
+
 def build_transcript_paths(output_prefix: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
     prefix = output_prefix.expanduser()
     parent = prefix.parent
@@ -100,6 +117,27 @@ def resolve_selection_mode(
         return prior_selection_mode, "prior_family_report.selection_mode"
 
     return DEFAULT_SELECTION_MODE, "default"
+
+
+def resolve_test_name(
+    requested_test_name: str | None,
+    *,
+    prior_family_report: dict[str, object],
+) -> tuple[str, str]:
+    if requested_test_name:
+        return requested_test_name, "explicit"
+
+    prior_live_guard_test_name = str(prior_family_report.get("live_guard_test_name") or "").strip()
+    if prior_live_guard_test_name:
+        return prior_live_guard_test_name, "prior_family_report.live_guard_test_name"
+
+    prior_live_guard_command_test_name = extract_live_guard_test_name(
+        prior_family_report.get("live_guard_command")
+    )
+    if prior_live_guard_command_test_name:
+        return prior_live_guard_command_test_name, "prior_family_report.live_guard_command"
+
+    return DEFAULT_TEST_NAME, "default"
 
 
 def resolve_maintained_report_dir(
@@ -339,6 +377,8 @@ def annotate_rebuilt_report(
     report.update(
         {
             "live_guard_command": summary["command"],
+            "live_guard_test_name": summary.get("test_name"),
+            "live_guard_test_name_source": summary.get("test_name_source"),
             "live_guard_status": summary["status"],
             "live_guard_exit_code": summary["exit_code"],
             "live_guard_bundle_label": summary["bundle_label"],
@@ -650,8 +690,10 @@ def main() -> int:
     )
     parser.add_argument(
         "--test-name",
-        default=DEFAULT_TEST_NAME,
-        help=f"ignored live test name to run (default: {DEFAULT_TEST_NAME})",
+        help=(
+            "ignored live test name to run "
+            f"(default: reuse prior family report when available, else {DEFAULT_TEST_NAME})"
+        ),
     )
     parser.add_argument(
         "--rebuild-script",
@@ -710,6 +752,10 @@ def main() -> int:
         raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
 
     prior_family_report = load_json_object(prior_family_report_json)
+    effective_test_name, test_name_source = resolve_test_name(
+        args.test_name,
+        prior_family_report=prior_family_report,
+    )
     effective_selection_mode, selection_mode_source = resolve_selection_mode(
         args.selection_mode,
         prior_family_report=prior_family_report,
@@ -727,7 +773,7 @@ def main() -> int:
         prior_family_report=prior_family_report,
     )
 
-    live_guard_command = build_live_guard_command(args.test_name)
+    live_guard_command = build_live_guard_command(effective_test_name)
     preexisting_bundle_dirs = set(list_split_bundle_dirs(effective_split_root))
     completed = run_command(live_guard_command, capture_output=True)
     stdout = completed.stdout or ""
@@ -873,6 +919,8 @@ def main() -> int:
     summary["emitted_bundle_was_preexisting"] = emitted_bundle_was_preexisting_value
     summary["emitted_bundle_matches_discovered_bundle"] = emitted_bundle_matches_discovered_bundle
     summary["prior_family_report_json"] = str(prior_family_report_json)
+    summary["test_name"] = effective_test_name
+    summary["test_name_source"] = test_name_source
     summary["selection_mode"] = effective_selection_mode
     summary["selection_mode_source"] = selection_mode_source
     summary["maintained_report_dir"] = str(effective_maintained_report_dir)
