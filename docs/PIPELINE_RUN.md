@@ -23,7 +23,7 @@
 - Latest authoritative same-mode family refresh: **2026-05-12 03:45 UTC**.
 - Latest builder/testing follow-through: **2026-05-12 03:58 UTC**.
 - Latest code-facing parity fix: replay-query construction in `crates/smart-query-cli/tests/qmd_side_by_side.rs` now rejects pathologically long cached `hyde:` typed-plan lines from qmd state snapshots and falls back to the revealed typed lex/vec steps instead of replaying the degenerate cached plan.
-- Latest focused verification slice: four exact replay-query Rust tests pass, including the new pathological-HYDE regression, and the formerly failing ignored-live broader check `query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set` now passes cleanly on current code.
+- Latest focused verification slice: four exact replay-query Rust tests pass, including the new pathological-HYDE regression, and the full broader ignored-live shaped-corpus trio now passes cleanly on current code: `query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set`, `query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order`, and `query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores`.
 - Active last-live same-mode family reference: `/tmp/sq-20260512T0345Z-live-refresh-family.json`.
 - Active prior same-mode family reference: `/tmp/sq-20260512T0324Z-live-refresh-family.json`.
 - Active local anchor inside the checked family is now the newest emitted red sibling `1778557674120330058-1780473`.
