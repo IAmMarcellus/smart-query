@@ -114,6 +114,31 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
                 "status": "frozen_subset_reread",
                 "summary": "reread reuses the frozen selected bundle subset",
             },
+            "compatibility_target_freeze_gate": {
+                "status": "ready_to_freeze",
+                "summary": "reread freeze summary",
+                "next_action": "reread freeze next action",
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+            "freeze_vs_runtime_decision": {
+                "status": "freeze_narrower_target_runtime_blocked",
+                "summary": "reread runtime summary",
+                "next_action": "reread runtime next action",
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_blocking_changed_bucket_keys": [],
+            },
         }
     )
     reread_json.write_text(json.dumps(reread_payload, indent=2) + "\n", encoding="utf-8")
@@ -153,6 +178,40 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(claim["local_open_bucket_keys"], ["replay_order"])
         self.assertEqual(claim["local_closed_bucket_keys"], ["default_order", "after_reset_order"])
         self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
+
+    def test_derive_current_code_honesty_delta_marks_broader_current_code_runtime_only_blockers(self) -> None:
+        claim = MODULE.derive_current_code_honesty_delta(
+            {
+                "carried_drift_bucket_keys": ["default_order", "replay_order", "after_reset_order"],
+                "runtime_only_blocking_bucket_keys": ["query_two", "later_query_drift"],
+            },
+            {
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            claim["status"],
+            "current_code_reread_broader_runtime_only_blockers",
+        )
+        self.assertEqual(
+            claim["shared_runtime_only_blocking_bucket_keys"],
+            ["query_two", "later_query_drift"],
+        )
+        self.assertEqual(
+            claim["current_code_only_runtime_only_blocking_bucket_keys"],
+            ["default_order", "replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            claim["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
+            ["default_order", "replay_order", "after_reset_order"],
+        )
 
 
 class ResolveHelperTests(unittest.TestCase):
@@ -346,6 +405,18 @@ class MainFlowTests(unittest.TestCase):
                 summary["evidence_claims"]["authoritative_family"]["runtime_blocking_changed_bucket_keys"],
                 ["default_order", "after_reset_order"],
             )
+            self.assertEqual(
+                summary["evidence_claims"]["current_code_honesty_delta"]["status"],
+                "current_code_reread_broader_runtime_only_blockers",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["current_code_honesty_delta"]["current_code_only_runtime_only_blocking_bucket_keys"],
+                ["default_order", "after_reset_order"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
+                ["default_order", "after_reset_order"],
+            )
 
             for report_path in MODULE.build_report_paths(output_prefix):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -372,6 +443,14 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_status"],
                     "frozen_subset_reread",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],
+                    "current_code_reread_broader_runtime_only_blockers",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["current_code_honesty_delta"]["current_code_only_runtime_only_blocking_bucket_keys"],
+                    ["default_order", "after_reset_order"],
                 )
 
     def test_main_reuses_prior_family_selection_mode_lane_roots_and_qmd_dist_root_when_flags_are_omitted(self) -> None:

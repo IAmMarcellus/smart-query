@@ -538,15 +538,80 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
     }
 
 
+def derive_current_code_honesty_delta(
+    authoritative_family_claim: dict[str, object],
+    current_code_reread_claim: dict[str, object],
+) -> dict[str, object]:
+    authoritative_runtime_only = _normalize_string_list(
+        authoritative_family_claim.get("runtime_only_blocking_bucket_keys")
+    )
+    current_code_runtime_only = _normalize_string_list(
+        current_code_reread_claim.get("runtime_only_blocking_bucket_keys")
+    )
+    authoritative_carried_drift = _normalize_string_list(
+        authoritative_family_claim.get("carried_drift_bucket_keys")
+    )
+
+    authoritative_runtime_only_set = set(authoritative_runtime_only)
+    current_code_runtime_only_set = set(current_code_runtime_only)
+
+    shared_runtime_only_blocking_bucket_keys = [
+        bucket_key for bucket_key in authoritative_runtime_only if bucket_key in current_code_runtime_only_set
+    ]
+    current_code_only_runtime_only_blocking_bucket_keys = [
+        bucket_key for bucket_key in current_code_runtime_only if bucket_key not in authoritative_runtime_only_set
+    ]
+    authoritative_only_runtime_only_blocking_bucket_keys = [
+        bucket_key for bucket_key in authoritative_runtime_only if bucket_key not in current_code_runtime_only_set
+    ]
+    authoritative_carried_but_current_code_runtime_only_bucket_keys = [
+        bucket_key for bucket_key in authoritative_carried_drift if bucket_key in current_code_runtime_only_set
+    ]
+
+    if (
+        current_code_only_runtime_only_blocking_bucket_keys
+        and not authoritative_only_runtime_only_blocking_bucket_keys
+    ):
+        status = "current_code_reread_broader_runtime_only_blockers"
+    elif (
+        authoritative_only_runtime_only_blocking_bucket_keys
+        and not current_code_only_runtime_only_blocking_bucket_keys
+    ):
+        status = "current_code_reread_narrower_runtime_only_blockers"
+    elif (
+        current_code_only_runtime_only_blocking_bucket_keys
+        and authoritative_only_runtime_only_blocking_bucket_keys
+    ):
+        status = "current_code_reread_different_runtime_only_blockers"
+    else:
+        status = "current_code_reread_matches_authoritative_runtime_only_blockers"
+
+    return {
+        "status": status,
+        "authoritative_runtime_only_blocking_bucket_keys": authoritative_runtime_only,
+        "current_code_runtime_only_blocking_bucket_keys": current_code_runtime_only,
+        "shared_runtime_only_blocking_bucket_keys": shared_runtime_only_blocking_bucket_keys,
+        "current_code_only_runtime_only_blocking_bucket_keys": current_code_only_runtime_only_blocking_bucket_keys,
+        "authoritative_only_runtime_only_blocking_bucket_keys": authoritative_only_runtime_only_blocking_bucket_keys,
+        "authoritative_carried_but_current_code_runtime_only_bucket_keys": authoritative_carried_but_current_code_runtime_only_bucket_keys,
+    }
+
+
 def build_evidence_claims(
     pair_report: dict[str, object],
     family_report: dict[str, object],
     current_code_reread_report: dict[str, object],
 ) -> dict[str, object]:
+    authoritative_family_claim = derive_family_claim(family_report)
+    current_code_reread_claim = derive_family_claim(current_code_reread_report)
     return {
         "newest_local_pair": derive_newest_local_pair_claim(pair_report),
-        "authoritative_family": derive_family_claim(family_report),
-        "matching_current_code_reread": derive_family_claim(current_code_reread_report),
+        "authoritative_family": authoritative_family_claim,
+        "matching_current_code_reread": current_code_reread_claim,
+        "current_code_honesty_delta": derive_current_code_honesty_delta(
+            authoritative_family_claim,
+            current_code_reread_claim,
+        ),
     }
 
 
@@ -876,6 +941,18 @@ def main() -> int:
     print(
         "authoritative_family_runtime_only_blockers="
         f"{','.join(summary['evidence_claims']['authoritative_family']['runtime_only_blocking_bucket_keys'])}"
+    )
+    print(
+        "current_code_honesty_delta_status="
+        f"{summary['evidence_claims']['current_code_honesty_delta']['status']}"
+    )
+    print(
+        "current_code_only_runtime_only_blockers="
+        f"{','.join(summary['evidence_claims']['current_code_honesty_delta']['current_code_only_runtime_only_blocking_bucket_keys'])}"
+    )
+    print(
+        "authoritative_carried_but_current_code_runtime_only="
+        f"{','.join(summary['evidence_claims']['current_code_honesty_delta']['authoritative_carried_but_current_code_runtime_only_bucket_keys'])}"
     )
 
     if args.propagate_live_guard_failure and completed.returncode != 0:
