@@ -170,6 +170,37 @@ class ExtractBundleLabelTests(unittest.TestCase):
 
 
 class DerivedClaimTests(unittest.TestCase):
+    def test_derive_after_reset_row_relation_distinguishes_default_replay_and_neither(self) -> None:
+        self.assertEqual(
+            MODULE.derive_after_reset_row_relation(
+                ["epsilon.md", "beta.md", "zeta.md"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            ),
+            {
+                "status": "matches_smart_query_default_only",
+                "matching_smart_query_rows": ["smart_query_default"],
+                "after_reset_vs_smart_query_default_first_divergence": "none",
+                "after_reset_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+            },
+        )
+        self.assertEqual(
+            MODULE.derive_after_reset_row_relation(
+                ["beta.md", "epsilon.md", "zeta.md"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )["status"],
+            "matches_smart_query_replay_only",
+        )
+        self.assertEqual(
+            MODULE.derive_after_reset_row_relation(
+                ["beta.md", "zeta.md"],
+                ["epsilon.md", "beta.md"],
+                ["zeta.md", "epsilon.md"],
+            )["status"],
+            "matches_neither_smart_query_row",
+        )
+
     def test_derive_newest_local_pair_claim_marks_replay_only_reopen(self) -> None:
         claim = MODULE.derive_newest_local_pair_claim(
             {
@@ -177,6 +208,7 @@ class DerivedClaimTests(unittest.TestCase):
                     "order_vs_smart_query_first_divergence": "none",
                     "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
                     "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
                 },
                 "cache_reset": {
                     "split": {
@@ -190,6 +222,16 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(claim["status"], "not_green_on_default_and_replay")
         self.assertEqual(claim["local_open_bucket_keys"], ["replay_order"])
         self.assertEqual(claim["local_closed_bucket_keys"], ["default_order", "after_reset_order"])
+        self.assertEqual(claim["after_reset_row_relation"], "matches_smart_query_default_only")
+        self.assertEqual(
+            claim["after_reset_matching_smart_query_rows"],
+            ["smart_query_default"],
+        )
+        self.assertEqual(claim["after_reset_vs_smart_query_default_first_divergence"], "none")
+        self.assertEqual(
+            claim["after_reset_vs_smart_query_replay_first_divergence"],
+            "#1: epsilon.md != beta.md",
+        )
         self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
 
     def test_derive_current_code_honesty_delta_marks_broader_current_code_runtime_only_blockers(self) -> None:
@@ -436,6 +478,14 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "after_reset_row_relation=matches_smart_query_default_only",
+                stdout_text,
+            )
+            self.assertIn(
+                "after_reset_matching_smart_query_rows=smart_query_default",
+                stdout_text,
+            )
+            self.assertIn(
                 "authoritative_only_runtime_only_blockers=",
                 stdout_text,
             )
@@ -471,6 +521,14 @@ class MainFlowTests(unittest.TestCase):
                 ["default_order", "replay_order", "after_reset_order"],
             )
             self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["after_reset_row_relation"],
+                "matches_smart_query_default_only",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["after_reset_matching_smart_query_rows"],
+                ["smart_query_default"],
+            )
+            self.assertEqual(
                 summary["evidence_claims"]["authoritative_family"]["carried_drift_bucket_keys"],
                 ["default_order", "after_reset_order"],
             )
@@ -504,6 +562,10 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["newest_local_pair"]["status"],
                     "green_on_default_and_replay_after_reset_closed",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_row_relation"],
+                    "matches_smart_query_default_only",
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],
