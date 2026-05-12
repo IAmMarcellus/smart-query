@@ -565,12 +565,20 @@ class MainFlowTests(unittest.TestCase):
                 "comparable_family_refresh",
             )
             self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["prior_family_report_reference_summary"],
+                "family uses the active comparable refresh",
+            )
+            self.assertEqual(
                 summary["evidence_claims"]["matching_current_code_reread"]["continuity_status"],
                 "carried_forward_exactly",
             )
             self.assertEqual(
                 summary["evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_status"],
                 "frozen_subset_reread",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_summary"],
+                "reread reuses the frozen selected bundle subset",
             )
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_open_bucket_keys"],
@@ -621,6 +629,14 @@ class MainFlowTests(unittest.TestCase):
                 ["default_order", "after_reset_order"],
             )
             self.assertEqual(
+                summary["evidence_claims"]["current_code_honesty_delta"]["shared_runtime_only_blocking_bucket_keys"],
+                ["replay_order", "query_two", "later_query_drift"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_only_runtime_only_blocking_bucket_keys"],
+                [],
+            )
+            self.assertEqual(
                 summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
                 ["default_order", "after_reset_order"],
             )
@@ -631,6 +647,50 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["current_code_reread_report_json"],
                 summary["current_code_reread_json"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_continuity_status"],
+                summary["evidence_claims"]["authoritative_family"]["continuity_status"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_freeze_gate_status"],
+                summary["evidence_claims"]["authoritative_family"]["freeze_gate_status"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_runtime_retarget_gate_status"],
+                summary["evidence_claims"]["authoritative_family"]["runtime_retarget_gate_status"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_prior_family_report_reference_status"],
+                summary["evidence_claims"]["authoritative_family"]["prior_family_report_reference_status"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_prior_family_report_reference_summary"],
+                summary["evidence_claims"]["authoritative_family"]["prior_family_report_reference_summary"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_runtime_blocking_bucket_keys"],
+                summary["evidence_claims"]["authoritative_family"]["runtime_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_runtime_blocking_changed_bucket_keys"],
+                summary["evidence_claims"]["authoritative_family"]["runtime_blocking_changed_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_prior_family_report_reference_status"],
+                summary["evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_status"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_prior_family_report_reference_summary"],
+                summary["evidence_claims"]["matching_current_code_reread"]["prior_family_report_reference_summary"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_runtime_blocking_bucket_keys"],
+                summary["evidence_claims"]["matching_current_code_reread"]["runtime_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_runtime_only_blocking_bucket_keys"],
+                summary["evidence_claims"]["matching_current_code_reread"]["runtime_only_blocking_bucket_keys"],
             )
             self.assertEqual(
                 summary["newest_local_pair_status"],
@@ -653,6 +713,26 @@ class MainFlowTests(unittest.TestCase):
             self.assertIn(
                 "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
                 summary["matching_current_code_reread_summary"],
+            )
+            self.assertEqual(
+                summary["current_code_honesty_delta_status"],
+                summary["evidence_claims"]["current_code_honesty_delta"]["status"],
+            )
+            self.assertEqual(
+                summary["shared_runtime_only_blocking_bucket_keys"],
+                summary["evidence_claims"]["current_code_honesty_delta"]["shared_runtime_only_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["authoritative_only_runtime_only_blocking_bucket_keys"],
+                summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_only_runtime_only_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
+                summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
+            )
+            self.assertIn(
+                "shared=replay_order, query_two, later_query_drift; current_code_only=default_order, after_reset_order",
+                summary["current_code_honesty_delta_summary"],
             )
             self.assertEqual(
                 summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
@@ -686,6 +766,10 @@ class MainFlowTests(unittest.TestCase):
                     "comparable_family_refresh",
                 )
                 self.assertEqual(
+                    report["authoritative_family_prior_family_report_reference_status"],
+                    summary["authoritative_family_prior_family_report_reference_status"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
                 )
@@ -694,12 +778,28 @@ class MainFlowTests(unittest.TestCase):
                     "frozen_subset_reread",
                 )
                 self.assertEqual(
+                    report["matching_current_code_reread_prior_family_report_reference_status"],
+                    summary["matching_current_code_reread_prior_family_report_reference_status"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],
                     "current_code_reread_broader_runtime_only_blockers",
                 )
                 self.assertEqual(
+                    report["shared_runtime_only_blocking_bucket_keys"],
+                    summary["shared_runtime_only_blocking_bucket_keys"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["current_code_only_runtime_only_blocking_bucket_keys"],
                     ["default_order", "after_reset_order"],
+                )
+                self.assertEqual(
+                    report["authoritative_only_runtime_only_blocking_bucket_keys"],
+                    summary["authoritative_only_runtime_only_blocking_bucket_keys"],
+                )
+                self.assertEqual(
+                    report["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
+                    summary["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
                 )
                 self.assertEqual(report["selected_bundle_label"], summary["bundle_label"])
                 self.assertEqual(report["selected_bundle_dir"], summary["bundle_path"])
@@ -740,6 +840,10 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_summary"],
                     summary["matching_current_code_reread_summary"],
+                )
+                self.assertEqual(
+                    report["current_code_honesty_delta_summary"],
+                    summary["current_code_honesty_delta_summary"],
                 )
                 self.assertEqual(
                     report["latest_local_anchor_freeze_vs_runtime_relation_summary"],

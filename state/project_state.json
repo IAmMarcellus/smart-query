@@ -2,36 +2,35 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-expand-runtime-routing-family-unified",
-  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the latest comparable candidate-limit family now narrows newest-local evidence back to default-order-only while accepted family carry stays on query_two and the frozen-subset reread still keeps query_two as a current-code-only blocker.",
-  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper's guard-family plus its full top-level bundle/report/divergence/family/current-code alias surface, and continue the next comparable live-refresh pass from the 08:50 UTC candidate-limit family unless there is an intentional sibling switch.",
+  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the latest comparable candidate-limit family now re-closes newest-local default/replay while leaving after-reset as the lone local reopen against replay, with accepted family carry still on query_two and the frozen-subset reread still keeping query_two as a current-code-only blocker.",
+  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper's guard-family plus its full top-level bundle/report/divergence/family/current-code alias surface, and continue the next comparable live-refresh pass from the 09:13 UTC candidate-limit family unless there is an intentional sibling switch.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family.json",
-    "activeLocalAnchor": "1778575975511030027-2272721",
+    "activeFamilyReport": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family.json",
+    "activeLocalAnchor": "1778578056836528041-2328151",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "replay_order",
       "after_reset_order",
-      "query_two",
       "later_query_drift"
     ],
     "carriedDriftBuckets": [
       "query_two"
     ],
-    "lastUpdate": "2026-05-12 08:50 UTC",
-    "lastCompletedWork": "Re-ran the comparable candidate-limit live-refresh family from the 08:24 baseline, confirmed the newest local sibling narrowed back to a default-order-only reopen, and promoted the refreshed 591-bundle family plus matching frozen-subset reread without changing smart-query runtime.",
+    "lastUpdate": "2026-05-12 09:13 UTC",
+    "lastCompletedWork": "Extended the live-refresh helper's top-level family/current-code alias surface, re-ran the comparable candidate-limit family from the 08:50 baseline, and promoted the refreshed 592-bundle family plus matching frozen-subset reread without changing smart-query runtime.",
     "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "lastOutcome": "candidate_limit_family_default_only_reopen_confirmed",
-    "activeFamilyReference": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper's guard-family and full top-level bundle/report/divergence/family/current-code alias surface, and use the next comparable live-refresh pass from the 08:50 UTC candidate-limit family unless intentionally switching siblings.",
-    "latestFamilyReference": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family.json",
-    "verificationSummary": "The narrow candidate-limit refresh held the focused helper/Rust checks green, then rebuilt the next comparable family after a failed live-qmd guard; newest-local evidence narrowed to default_order only, authoritative family carry stayed on query_two, and the frozen-subset reread still kept query_two as the lone current-code-only blocker.",
-    "lastUpdateNote": "After promoting the 08:50 comparable candidate-limit family, kept runtime fixed because replay re-closed locally but default_order still reopened on the newest sibling and the family/current-code split remained materially unchanged.",
-    "currentCodeReread": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 591-bundle subset, carries the narrowed target forward exactly, and still leaves query_two as the only current-code-only runtime blocker against shared default/replay/after-reset/later-query blocking.",
+    "lastOutcome": "candidate_limit_family_after_reset_only_local_reopen_confirmed",
+    "activeFamilyReference": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family.json",
+    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper's guard-family and full top-level bundle/report/divergence/family/current-code alias surface, and use the next comparable live-refresh pass from the 09:13 UTC candidate-limit family unless intentionally switching siblings.",
+    "latestFamilyReference": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family.json",
+    "verificationSummary": "The narrow candidate-limit refresh held the focused helper/Rust checks green, then rebuilt the next comparable family after a passing live-qmd guard; newest-local evidence re-closed default/replay and narrowed back to after_reset_order only, authoritative family carry stayed on query_two, and the frozen-subset reread still kept query_two as the lone current-code-only blocker.",
+    "lastUpdateNote": "After promoting the 09:13 comparable candidate-limit family, kept runtime fixed because newest-local after_reset_order still reopens against replay while the family/current-code split remains accepted query_two vs current-code-only query_two.",
+    "currentCodeReread": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 592-bundle subset, carries the narrowed target forward exactly, and still leaves query_two as the only current-code-only runtime blocker against shared default/replay/after-reset/later-query blocking.",
     "activeParitySeams": {
       "carried": [
         "query_two"
@@ -43,19 +42,23 @@
         "later_query_drift"
       ],
       "local_reopen": [
-        "default_order"
+        "after_reset_order"
       ],
       "current_code_only": [
         "query_two"
       ]
     },
-    "activePairReport": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-pair.json",
-    "authoritativeFamilyReport": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family.json",
-    "authoritativePairReport": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778575975511030027-2272721",
-    "activeBundle": "1778575975511030027-2272721",
-    "currentCodeFamilyReport": "/tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "activePairReport": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-pair.json",
+    "authoritativeFamilyReport": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family.json",
+    "authoritativePairReport": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-pair.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778578056836528041-2328151",
+    "activeBundle": "1778578056836528041-2328151",
+    "currentCodeFamilyReport": "/tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family-current-code-reread.json",
     "notes": [
+      "2026-05-12 09:13 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py plus tests/test_refresh_query_expand_broader_family_from_live_guard.py so live-guard summaries and rebuilt pair/family/current-code-reread reports now also flatten the remaining top-level authoritative-family/current-code continuity and prior-reference aliases, selected-bundle count/source aliases, next-action aliases, and the full current-code honesty split.",
+      "2026-05-12 09:13 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (32 passed), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed).",
+      "2026-05-12 09:13 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T0913Z-candidate-limit-live-refresh and rebuilt /tmp/sq-20260512T0913Z-candidate-limit-live-refresh-pair.json, /tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family.json, and /tmp/sq-20260512T0913Z-candidate-limit-live-refresh-family-current-code-reread.json from auto-discovered bundle 1778578056836528041-2328151 after a passing comparable candidate-limit rerun with bundle_discovery_method=split_root_scan.",
+      "2026-05-12 09:13 UTC: the authoritative comparable candidate-limit family advanced to 592 selected bundles; accepted carry stayed narrowed to query_two, newest-local default_order + replay_order re-closed while after_reset_order narrowed back to the lone local reopen, and the frozen-subset reread still keeps query_two as the lone current-code-only blocker.",
       "2026-05-12 08:50 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (32 passed), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed).",
       "2026-05-12 08:50 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0824Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T0850Z-candidate-limit-live-refresh and rebuilt /tmp/sq-20260512T0850Z-candidate-limit-live-refresh-pair.json, /tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family.json, and /tmp/sq-20260512T0850Z-candidate-limit-live-refresh-family-current-code-reread.json from emitted/discovered bundle 1778575975511030027-2272721 after a failing comparable candidate-limit rerun with bundle_discovery_method=bundle_line_and_split_root_match.",
       "2026-05-12 08:50 UTC: the authoritative comparable candidate-limit family advanced to 591 selected bundles; accepted carry stayed narrowed to query_two, newest-local evidence narrowed back to default_order only while qmd after-reset re-closed onto the smart-query default row and still matched neither qmd row, and the frozen-subset reread still reopens query_two as a current-code-only blocker.",

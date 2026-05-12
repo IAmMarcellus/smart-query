@@ -441,27 +441,104 @@ def annotate_rebuilt_report(
             "after_reset_vs_qmd_replay_first_divergence": summary.get(
                 "after_reset_vs_qmd_replay_first_divergence"
             ),
+            "authoritative_family_continuity_status": summary.get(
+                "authoritative_family_continuity_status"
+            ),
+            "authoritative_family_freeze_gate_status": summary.get(
+                "authoritative_family_freeze_gate_status"
+            ),
+            "authoritative_family_runtime_retarget_gate_status": summary.get(
+                "authoritative_family_runtime_retarget_gate_status"
+            ),
+            "authoritative_family_prior_family_report_reference_status": summary.get(
+                "authoritative_family_prior_family_report_reference_status"
+            ),
+            "authoritative_family_prior_family_report_reference_summary": summary.get(
+                "authoritative_family_prior_family_report_reference_summary"
+            ),
+            "authoritative_family_selected_bundle_count": summary.get(
+                "authoritative_family_selected_bundle_count"
+            ),
+            "authoritative_family_selected_bundle_source": summary.get(
+                "authoritative_family_selected_bundle_source"
+            ),
             "authoritative_family_status": summary.get("authoritative_family_status"),
             "authoritative_family_summary": summary.get("authoritative_family_summary"),
+            "authoritative_family_metadata_only_changed_bucket_keys": summary.get(
+                "authoritative_family_metadata_only_changed_bucket_keys"
+            ),
+            "authoritative_family_runtime_blocking_bucket_keys": summary.get(
+                "authoritative_family_runtime_blocking_bucket_keys"
+            ),
             "authoritative_family_runtime_only_blocking_bucket_keys": summary.get(
                 "authoritative_family_runtime_only_blocking_bucket_keys"
             ),
+            "authoritative_family_runtime_blocking_changed_bucket_keys": summary.get(
+                "authoritative_family_runtime_blocking_changed_bucket_keys"
+            ),
             "authoritative_family_carried_drift_bucket_keys": summary.get(
                 "authoritative_family_carried_drift_bucket_keys"
+            ),
+            "authoritative_family_next_action": summary.get("authoritative_family_next_action"),
+            "matching_current_code_reread_continuity_status": summary.get(
+                "matching_current_code_reread_continuity_status"
+            ),
+            "matching_current_code_reread_freeze_gate_status": summary.get(
+                "matching_current_code_reread_freeze_gate_status"
+            ),
+            "matching_current_code_reread_runtime_retarget_gate_status": summary.get(
+                "matching_current_code_reread_runtime_retarget_gate_status"
+            ),
+            "matching_current_code_reread_prior_family_report_reference_status": summary.get(
+                "matching_current_code_reread_prior_family_report_reference_status"
+            ),
+            "matching_current_code_reread_prior_family_report_reference_summary": summary.get(
+                "matching_current_code_reread_prior_family_report_reference_summary"
+            ),
+            "matching_current_code_reread_selected_bundle_count": summary.get(
+                "matching_current_code_reread_selected_bundle_count"
+            ),
+            "matching_current_code_reread_selected_bundle_source": summary.get(
+                "matching_current_code_reread_selected_bundle_source"
             ),
             "matching_current_code_reread_status": summary.get("matching_current_code_reread_status"),
             "matching_current_code_reread_summary": summary.get(
                 "matching_current_code_reread_summary"
             ),
+            "matching_current_code_reread_metadata_only_changed_bucket_keys": summary.get(
+                "matching_current_code_reread_metadata_only_changed_bucket_keys"
+            ),
+            "matching_current_code_reread_runtime_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_runtime_blocking_bucket_keys"
+            ),
             "matching_current_code_reread_runtime_only_blocking_bucket_keys": summary.get(
                 "matching_current_code_reread_runtime_only_blocking_bucket_keys"
             ),
+            "matching_current_code_reread_runtime_blocking_changed_bucket_keys": summary.get(
+                "matching_current_code_reread_runtime_blocking_changed_bucket_keys"
+            ),
+            "matching_current_code_reread_carried_drift_bucket_keys": summary.get(
+                "matching_current_code_reread_carried_drift_bucket_keys"
+            ),
+            "matching_current_code_reread_next_action": summary.get(
+                "matching_current_code_reread_next_action"
+            ),
             "current_code_honesty_delta_status": summary.get("current_code_honesty_delta_status"),
+            "current_code_honesty_delta_summary": summary.get("current_code_honesty_delta_summary"),
             "current_code_runtime_only_blocking_bucket_keys": summary.get(
                 "current_code_runtime_only_blocking_bucket_keys"
             ),
+            "shared_runtime_only_blocking_bucket_keys": summary.get(
+                "shared_runtime_only_blocking_bucket_keys"
+            ),
             "current_code_only_runtime_only_blocking_bucket_keys": summary.get(
                 "current_code_only_runtime_only_blocking_bucket_keys"
+            ),
+            "authoritative_only_runtime_only_blocking_bucket_keys": summary.get(
+                "authoritative_only_runtime_only_blocking_bucket_keys"
+            ),
+            "authoritative_carried_but_current_code_runtime_only_bucket_keys": summary.get(
+                "authoritative_carried_but_current_code_runtime_only_bucket_keys"
             ),
             "latest_local_anchor_freeze_vs_runtime_relation_summary": summary.get(
                 "latest_local_anchor_freeze_vs_runtime_relation_summary"
@@ -848,6 +925,17 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     )
 
 
+def summarize_current_code_honesty_delta(claim: dict[str, object]) -> str:
+    return (
+        f"status={claim.get('status') or 'unknown'}; "
+        f"shared={_format_bucket_keys(claim.get('shared_runtime_only_blocking_bucket_keys'))}; "
+        f"current_code_only={_format_bucket_keys(claim.get('current_code_only_runtime_only_blocking_bucket_keys'))}; "
+        f"authoritative_only={_format_bucket_keys(claim.get('authoritative_only_runtime_only_blocking_bucket_keys'))}; "
+        "authoritative_carried_but_current_code_runtime_only="
+        f"{_format_bucket_keys(claim.get('authoritative_carried_but_current_code_runtime_only_bucket_keys'))}"
+    )
+
+
 def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, object]:
     evidence_claims = summary.get("evidence_claims")
     evidence_claims_dict = evidence_claims if isinstance(evidence_claims, dict) else {}
@@ -858,6 +946,10 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
     matching_current_code_reread = evidence_claims_dict.get("matching_current_code_reread")
     matching_current_code_reread_dict = (
         matching_current_code_reread if isinstance(matching_current_code_reread, dict) else {}
+    )
+    current_code_honesty_delta = evidence_claims_dict.get("current_code_honesty_delta")
+    current_code_honesty_delta_dict = (
+        current_code_honesty_delta if isinstance(current_code_honesty_delta, dict) else {}
     )
 
     return {
@@ -893,34 +985,103 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "after_reset_vs_qmd_replay_first_divergence": newest_local_pair_dict.get(
             "after_reset_vs_qmd_replay_first_divergence"
         ),
+        "authoritative_family_continuity_status": authoritative_family_dict.get("continuity_status"),
+        "authoritative_family_freeze_gate_status": authoritative_family_dict.get("freeze_gate_status"),
+        "authoritative_family_runtime_retarget_gate_status": authoritative_family_dict.get(
+            "runtime_retarget_gate_status"
+        ),
+        "authoritative_family_prior_family_report_reference_status": authoritative_family_dict.get(
+            "prior_family_report_reference_status"
+        ),
+        "authoritative_family_prior_family_report_reference_summary": authoritative_family_dict.get(
+            "prior_family_report_reference_summary"
+        ),
+        "authoritative_family_selected_bundle_count": authoritative_family_dict.get(
+            "selected_bundle_count"
+        ),
+        "authoritative_family_selected_bundle_source": authoritative_family_dict.get(
+            "selected_bundle_source"
+        ),
         "authoritative_family_status": authoritative_family_dict.get("status"),
         "authoritative_family_summary": summarize_family_claim(authoritative_family_dict),
+        "authoritative_family_metadata_only_changed_bucket_keys": authoritative_family_dict.get(
+            "metadata_only_changed_bucket_keys"
+        ),
+        "authoritative_family_runtime_blocking_bucket_keys": authoritative_family_dict.get(
+            "runtime_blocking_bucket_keys"
+        ),
         "authoritative_family_runtime_only_blocking_bucket_keys": authoritative_family_dict.get(
             "runtime_only_blocking_bucket_keys"
         ),
+        "authoritative_family_runtime_blocking_changed_bucket_keys": authoritative_family_dict.get(
+            "runtime_blocking_changed_bucket_keys"
+        ),
         "authoritative_family_carried_drift_bucket_keys": authoritative_family_dict.get(
             "carried_drift_bucket_keys"
+        ),
+        "authoritative_family_next_action": authoritative_family_dict.get("next_action"),
+        "matching_current_code_reread_continuity_status": matching_current_code_reread_dict.get(
+            "continuity_status"
+        ),
+        "matching_current_code_reread_freeze_gate_status": matching_current_code_reread_dict.get(
+            "freeze_gate_status"
+        ),
+        "matching_current_code_reread_runtime_retarget_gate_status": matching_current_code_reread_dict.get(
+            "runtime_retarget_gate_status"
+        ),
+        "matching_current_code_reread_prior_family_report_reference_status": matching_current_code_reread_dict.get(
+            "prior_family_report_reference_status"
+        ),
+        "matching_current_code_reread_prior_family_report_reference_summary": matching_current_code_reread_dict.get(
+            "prior_family_report_reference_summary"
+        ),
+        "matching_current_code_reread_selected_bundle_count": matching_current_code_reread_dict.get(
+            "selected_bundle_count"
+        ),
+        "matching_current_code_reread_selected_bundle_source": matching_current_code_reread_dict.get(
+            "selected_bundle_source"
         ),
         "matching_current_code_reread_status": matching_current_code_reread_dict.get("status"),
         "matching_current_code_reread_summary": summarize_family_claim(
             matching_current_code_reread_dict
         ),
+        "matching_current_code_reread_metadata_only_changed_bucket_keys": matching_current_code_reread_dict.get(
+            "metadata_only_changed_bucket_keys"
+        ),
+        "matching_current_code_reread_runtime_blocking_bucket_keys": matching_current_code_reread_dict.get(
+            "runtime_blocking_bucket_keys"
+        ),
         "matching_current_code_reread_runtime_only_blocking_bucket_keys": matching_current_code_reread_dict.get(
             "runtime_only_blocking_bucket_keys"
         ),
-        "current_code_honesty_delta_status": evidence_claims_dict.get("current_code_honesty_delta", {}).get("status")
-        if isinstance(evidence_claims_dict.get("current_code_honesty_delta"), dict)
-        else None,
-        "current_code_runtime_only_blocking_bucket_keys": evidence_claims_dict.get("current_code_honesty_delta", {}).get(
+        "matching_current_code_reread_runtime_blocking_changed_bucket_keys": matching_current_code_reread_dict.get(
+            "runtime_blocking_changed_bucket_keys"
+        ),
+        "matching_current_code_reread_carried_drift_bucket_keys": matching_current_code_reread_dict.get(
+            "carried_drift_bucket_keys"
+        ),
+        "matching_current_code_reread_next_action": matching_current_code_reread_dict.get(
+            "next_action"
+        ),
+        "current_code_honesty_delta_status": current_code_honesty_delta_dict.get("status"),
+        "current_code_honesty_delta_summary": summarize_current_code_honesty_delta(
+            current_code_honesty_delta_dict
+        ),
+        "current_code_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
             "current_code_runtime_only_blocking_bucket_keys"
-        )
-        if isinstance(evidence_claims_dict.get("current_code_honesty_delta"), dict)
-        else None,
-        "current_code_only_runtime_only_blocking_bucket_keys": evidence_claims_dict.get("current_code_honesty_delta", {}).get(
+        ),
+        "shared_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "shared_runtime_only_blocking_bucket_keys"
+        ),
+        "current_code_only_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
             "current_code_only_runtime_only_blocking_bucket_keys"
-        )
-        if isinstance(evidence_claims_dict.get("current_code_honesty_delta"), dict)
-        else None,
+        ),
+        "authoritative_only_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "authoritative_only_runtime_only_blocking_bucket_keys"
+        ),
+        "authoritative_carried_but_current_code_runtime_only_bucket_keys": current_code_honesty_delta_dict.get(
+            "authoritative_carried_but_current_code_runtime_only_bucket_keys"
+        ),
         "latest_local_anchor_freeze_vs_runtime_relation_summary": summarize_latest_local_anchor_freeze_vs_runtime_relation(
             newest_local_pair_dict,
             authoritative_family_dict,
