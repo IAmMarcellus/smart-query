@@ -12245,6 +12245,14 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
     split_order = [normalize_file_label(value) for value in split.summary.get("qmd_order") or []]
     split_smart_query_order = [normalize_file_label(value) for value in split.summary.get("smart_query_order") or []]
     split_smart_query_replay_order = [normalize_file_label(value) for value in split.summary.get("smart_query_replay_order") or []]
+    split_smart_query_replay_lex_only_order = [
+        normalize_file_label(value)
+        for value in split.summary.get("smart_query_replay_lex_only_order") or []
+    ]
+    split_smart_query_replay_vec_only_order = [
+        normalize_file_label(value)
+        for value in split.summary.get("smart_query_replay_vec_only_order") or []
+    ]
     split_replay_order = [normalize_file_label(value) for value in split.summary.get("qmd_replay_order") or []]
     split_reset_order = [normalize_file_label(value) for value in split.summary.get("qmd_after_llm_cache_reset_order") or []]
     split_revealed_typed_query = [
@@ -12945,6 +12953,8 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order": split_order,
             "smart_query_order": split_smart_query_order,
             "smart_query_replay_order": split_smart_query_replay_order,
+            "smart_query_replay_lex_only_order": split_smart_query_replay_lex_only_order,
+            "smart_query_replay_vec_only_order": split_smart_query_replay_vec_only_order,
             "replay_order": split_replay_order,
             "order_vs_smart_query_first_divergence": first_divergence(split_order, split_smart_query_order),
             "order_vs_replay_first_divergence": first_divergence(split_order, split_replay_order),
@@ -13877,6 +13887,8 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split qmd vs smart-query divergence: {split.get('order_vs_smart_query_first_divergence', '<none>')}",
         f"split replay order: {', '.join(split['replay_order']) or '<none>'}",
         f"split smart-query replay order: {', '.join(split.get('smart_query_replay_order') or []) or '<none>'}",
+        f"split smart-query replay lexical-only order: {', '.join(split.get('smart_query_replay_lex_only_order') or []) or '<none>'}",
+        f"split smart-query replay vector-only order: {', '.join(split.get('smart_query_replay_vec_only_order') or []) or '<none>'}",
         f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
         f"split qmd-replay vs smart-query-replay divergence: {split.get('replay_vs_smart_query_replay_first_divergence', '<none>')}",
         f"split qmd-replay vs smart-query-replay shared prefix length: {split.get('replay_vs_smart_query_replay_shared_prefix_length', 0)}",
@@ -15688,6 +15700,12 @@ def evaluate_local_split_bundle_report(
     smart_query_replay_order = [
         str(item) for item in (split.get("smart_query_replay_order") or [])
     ]
+    smart_query_replay_lex_only_order = [
+        str(item) for item in (split.get("smart_query_replay_lex_only_order") or [])
+    ]
+    smart_query_replay_vec_only_order = [
+        str(item) for item in (split.get("smart_query_replay_vec_only_order") or [])
+    ]
     reset_order = [str(item) for item in (cache_reset_split.get("reset_order") or [])]
 
     default_divergence = first_divergence(default_order, smart_query_order)
@@ -15741,6 +15759,8 @@ def evaluate_local_split_bundle_report(
         "smart_query_order": smart_query_order,
         "replay_order": replay_order,
         "smart_query_replay_order": smart_query_replay_order,
+        "smart_query_replay_lex_only_order": smart_query_replay_lex_only_order,
+        "smart_query_replay_vec_only_order": smart_query_replay_vec_only_order,
         "reset_order": reset_order,
         "default_divergence": default_divergence,
         "replay_divergence": replay_divergence,
@@ -17397,6 +17417,16 @@ def summarize_latest_local_smart_query_red_anchor(
         qmd_replay_order = [
             str(item) for item in (local_report.get("replay_order") or []) if str(item).strip()
         ]
+        smart_query_replay_lex_only_order = [
+            str(item)
+            for item in (local_report.get("smart_query_replay_lex_only_order") or [])
+            if str(item).strip()
+        ]
+        smart_query_replay_vec_only_order = [
+            str(item)
+            for item in (local_report.get("smart_query_replay_vec_only_order") or [])
+            if str(item).strip()
+        ]
         qmd_after_reset_order = [
             str(item) for item in (local_report.get("reset_order") or []) if str(item).strip()
         ]
@@ -17425,10 +17455,22 @@ def summarize_latest_local_smart_query_red_anchor(
             if part
         )
         smart_query_order_summary = "; ".join(
-            [
+            part
+            for part in [
                 f"default={render_split_order_sequence(smart_query_default_order)}",
                 f"replay={render_split_order_sequence(smart_query_replay_order)}",
+                (
+                    f"replay-lex-only={render_split_order_sequence(smart_query_replay_lex_only_order)}"
+                    if smart_query_replay_lex_only_order
+                    else ""
+                ),
+                (
+                    f"replay-vec-only={render_split_order_sequence(smart_query_replay_vec_only_order)}"
+                    if smart_query_replay_vec_only_order
+                    else ""
+                ),
             ]
+            if part
         )
         return qmd_order_summary, smart_query_order_summary
 
@@ -17577,6 +17619,12 @@ def summarize_latest_local_smart_query_red_anchor(
         smart_query_replay_order = [
             str(item) for item in (split.get("smart_query_replay_order") or [])
         ]
+        smart_query_replay_lex_only_order = [
+            str(item) for item in (split.get("smart_query_replay_lex_only_order") or [])
+        ]
+        smart_query_replay_vec_only_order = [
+            str(item) for item in (split.get("smart_query_replay_vec_only_order") or [])
+        ]
         reset_order = [str(item) for item in (cache_reset_split.get("reset_order") or [])]
 
         default_divergence = first_divergence(default_order, smart_query_order)
@@ -17626,6 +17674,8 @@ def summarize_latest_local_smart_query_red_anchor(
             "smart_query_order": smart_query_order,
             "replay_order": replay_order,
             "smart_query_replay_order": smart_query_replay_order,
+            "smart_query_replay_lex_only_order": smart_query_replay_lex_only_order,
+            "smart_query_replay_vec_only_order": smart_query_replay_vec_only_order,
             "reset_order": reset_order,
             "default_divergence": default_divergence,
             "replay_divergence": replay_divergence,
