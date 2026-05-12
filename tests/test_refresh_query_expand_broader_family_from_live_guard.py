@@ -201,10 +201,55 @@ class DerivedClaimTests(unittest.TestCase):
             "matches_neither_smart_query_row",
         )
 
+    def test_derive_two_row_relation_distinguishes_qmd_default_replay_and_neither(self) -> None:
+        self.assertEqual(
+            MODULE.derive_two_row_relation(
+                ["epsilon.md", "beta.md", "zeta.md"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+                default_row_key="qmd_default",
+                replay_row_key="qmd_replay",
+                status_prefix="qmd",
+                divergence_prefix="after_reset_vs_qmd",
+            ),
+            {
+                "status": "matches_qmd_default_only",
+                "matching_qmd_rows": ["qmd_default"],
+                "after_reset_vs_qmd_default_first_divergence": "none",
+                "after_reset_vs_qmd_replay_first_divergence": "#1: epsilon.md != beta.md",
+            },
+        )
+        self.assertEqual(
+            MODULE.derive_two_row_relation(
+                ["beta.md", "epsilon.md", "zeta.md"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+                default_row_key="qmd_default",
+                replay_row_key="qmd_replay",
+                status_prefix="qmd",
+                divergence_prefix="after_reset_vs_qmd",
+            )["status"],
+            "matches_qmd_replay_only",
+        )
+        self.assertEqual(
+            MODULE.derive_two_row_relation(
+                ["beta.md", "zeta.md"],
+                ["epsilon.md", "beta.md"],
+                ["zeta.md", "epsilon.md"],
+                default_row_key="qmd_default",
+                replay_row_key="qmd_replay",
+                status_prefix="qmd",
+                divergence_prefix="after_reset_vs_qmd",
+            )["status"],
+            "matches_neither_qmd_row",
+        )
+
     def test_derive_newest_local_pair_claim_marks_replay_only_reopen(self) -> None:
         claim = MODULE.derive_newest_local_pair_claim(
             {
                 "split": {
+                    "order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "replay_order": ["beta.md", "epsilon.md", "zeta.md"],
                     "order_vs_smart_query_first_divergence": "none",
                     "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
                     "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
@@ -230,6 +275,13 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(claim["after_reset_vs_smart_query_default_first_divergence"], "none")
         self.assertEqual(
             claim["after_reset_vs_smart_query_replay_first_divergence"],
+            "#1: epsilon.md != beta.md",
+        )
+        self.assertEqual(claim["after_reset_qmd_row_relation"], "matches_qmd_default_only")
+        self.assertEqual(claim["after_reset_matching_qmd_rows"], ["qmd_default"])
+        self.assertEqual(claim["after_reset_vs_qmd_default_first_divergence"], "none")
+        self.assertEqual(
+            claim["after_reset_vs_qmd_replay_first_divergence"],
             "#1: epsilon.md != beta.md",
         )
         self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
@@ -486,6 +538,14 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "after_reset_qmd_row_relation=matches_qmd_default_only",
+                stdout_text,
+            )
+            self.assertIn(
+                "after_reset_matching_qmd_rows=qmd_default",
+                stdout_text,
+            )
+            self.assertIn(
                 "authoritative_only_runtime_only_blockers=",
                 stdout_text,
             )
@@ -529,6 +589,14 @@ class MainFlowTests(unittest.TestCase):
                 ["smart_query_default"],
             )
             self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["after_reset_qmd_row_relation"],
+                "matches_qmd_default_only",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["after_reset_matching_qmd_rows"],
+                ["qmd_default"],
+            )
+            self.assertEqual(
                 summary["evidence_claims"]["authoritative_family"]["carried_drift_bucket_keys"],
                 ["default_order", "after_reset_order"],
             )
@@ -566,6 +634,10 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_row_relation"],
                     "matches_smart_query_default_only",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_qmd_row_relation"],
+                    "matches_qmd_default_only",
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],

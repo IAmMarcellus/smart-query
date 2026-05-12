@@ -450,46 +450,58 @@ def _normalize_string_list(value: object) -> list[str]:
     return [str(item) for item in value if item is not None and str(item)]
 
 
+def derive_two_row_relation(
+    probe_order: object,
+    default_order: object,
+    replay_order: object,
+    *,
+    default_row_key: str,
+    replay_row_key: str,
+    status_prefix: str,
+    divergence_prefix: str,
+) -> dict[str, object]:
+    probe_vs_default_first_divergence = _compute_first_divergence(probe_order, default_order)
+    probe_vs_replay_first_divergence = _compute_first_divergence(probe_order, replay_order)
+
+    matching_rows: list[str] = []
+    if probe_vs_default_first_divergence == "none":
+        matching_rows.append(default_row_key)
+    if probe_vs_replay_first_divergence == "none":
+        matching_rows.append(replay_row_key)
+
+    if probe_vs_default_first_divergence is None and probe_vs_replay_first_divergence is None:
+        status = "not_captured"
+    elif len(matching_rows) == 2:
+        status = f"matches_{status_prefix}_default_and_replay"
+    elif matching_rows == [default_row_key]:
+        status = f"matches_{status_prefix}_default_only"
+    elif matching_rows == [replay_row_key]:
+        status = f"matches_{status_prefix}_replay_only"
+    else:
+        status = f"matches_neither_{status_prefix}_row"
+
+    return {
+        "status": status,
+        f"matching_{status_prefix}_rows": matching_rows,
+        f"{divergence_prefix}_default_first_divergence": probe_vs_default_first_divergence,
+        f"{divergence_prefix}_replay_first_divergence": probe_vs_replay_first_divergence,
+    }
+
+
 def derive_after_reset_row_relation(
     reset_order: object,
     smart_query_order: object,
     smart_query_replay_order: object,
 ) -> dict[str, object]:
-    after_reset_vs_smart_query_default_first_divergence = _compute_first_divergence(
+    return derive_two_row_relation(
         reset_order,
         smart_query_order,
-    )
-    after_reset_vs_smart_query_replay_first_divergence = _compute_first_divergence(
-        reset_order,
         smart_query_replay_order,
+        default_row_key="smart_query_default",
+        replay_row_key="smart_query_replay",
+        status_prefix="smart_query",
+        divergence_prefix="after_reset_vs_smart_query",
     )
-
-    matching_smart_query_rows: list[str] = []
-    if after_reset_vs_smart_query_default_first_divergence == "none":
-        matching_smart_query_rows.append("smart_query_default")
-    if after_reset_vs_smart_query_replay_first_divergence == "none":
-        matching_smart_query_rows.append("smart_query_replay")
-
-    if (
-        after_reset_vs_smart_query_default_first_divergence is None
-        and after_reset_vs_smart_query_replay_first_divergence is None
-    ):
-        status = "not_captured"
-    elif len(matching_smart_query_rows) == 2:
-        status = "matches_smart_query_default_and_replay"
-    elif matching_smart_query_rows == ["smart_query_default"]:
-        status = "matches_smart_query_default_only"
-    elif matching_smart_query_rows == ["smart_query_replay"]:
-        status = "matches_smart_query_replay_only"
-    else:
-        status = "matches_neither_smart_query_row"
-
-    return {
-        "status": status,
-        "matching_smart_query_rows": matching_smart_query_rows,
-        "after_reset_vs_smart_query_default_first_divergence": after_reset_vs_smart_query_default_first_divergence,
-        "after_reset_vs_smart_query_replay_first_divergence": after_reset_vs_smart_query_replay_first_divergence,
-    }
 
 
 def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, object]:
@@ -504,12 +516,25 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     replay_order_first_divergence = str(
         split_dict.get("replay_vs_smart_query_replay_first_divergence") or "unknown"
     )
-    after_reset_row_relation = derive_after_reset_row_relation(
+    after_reset_smart_query_row_relation = derive_two_row_relation(
         cache_reset_split_dict.get("reset_order"),
         split_dict.get("smart_query_order"),
         split_dict.get("smart_query_replay_order"),
+        default_row_key="smart_query_default",
+        replay_row_key="smart_query_replay",
+        status_prefix="smart_query",
+        divergence_prefix="after_reset_vs_smart_query",
     )
-    after_reset_order_first_divergence = after_reset_row_relation[
+    after_reset_qmd_row_relation = derive_two_row_relation(
+        cache_reset_split_dict.get("reset_order"),
+        split_dict.get("order"),
+        split_dict.get("replay_order"),
+        default_row_key="qmd_default",
+        replay_row_key="qmd_replay",
+        status_prefix="qmd",
+        divergence_prefix="after_reset_vs_qmd",
+    )
+    after_reset_order_first_divergence = after_reset_smart_query_row_relation[
         "after_reset_vs_smart_query_default_first_divergence"
     ]
 
@@ -551,15 +576,23 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "default_order_first_divergence": default_order_first_divergence,
         "replay_order_first_divergence": replay_order_first_divergence,
         "after_reset_order_first_divergence": after_reset_order_first_divergence,
-        "after_reset_row_relation": after_reset_row_relation["status"],
-        "after_reset_matching_smart_query_rows": after_reset_row_relation[
+        "after_reset_row_relation": after_reset_smart_query_row_relation["status"],
+        "after_reset_matching_smart_query_rows": after_reset_smart_query_row_relation[
             "matching_smart_query_rows"
         ],
-        "after_reset_vs_smart_query_default_first_divergence": after_reset_row_relation[
+        "after_reset_vs_smart_query_default_first_divergence": after_reset_smart_query_row_relation[
             "after_reset_vs_smart_query_default_first_divergence"
         ],
-        "after_reset_vs_smart_query_replay_first_divergence": after_reset_row_relation[
+        "after_reset_vs_smart_query_replay_first_divergence": after_reset_smart_query_row_relation[
             "after_reset_vs_smart_query_replay_first_divergence"
+        ],
+        "after_reset_qmd_row_relation": after_reset_qmd_row_relation["status"],
+        "after_reset_matching_qmd_rows": after_reset_qmd_row_relation["matching_qmd_rows"],
+        "after_reset_vs_qmd_default_first_divergence": after_reset_qmd_row_relation[
+            "after_reset_vs_qmd_default_first_divergence"
+        ],
+        "after_reset_vs_qmd_replay_first_divergence": after_reset_qmd_row_relation[
+            "after_reset_vs_qmd_replay_first_divergence"
         ],
         "local_open_bucket_keys": local_open_bucket_keys,
         "local_closed_bucket_keys": local_closed_bucket_keys,
@@ -1087,12 +1120,28 @@ def main() -> int:
         f"{','.join(summary['evidence_claims']['newest_local_pair']['after_reset_matching_smart_query_rows'])}"
     )
     print(
+        "after_reset_qmd_row_relation="
+        f"{summary['evidence_claims']['newest_local_pair']['after_reset_qmd_row_relation']}"
+    )
+    print(
+        "after_reset_matching_qmd_rows="
+        f"{','.join(summary['evidence_claims']['newest_local_pair']['after_reset_matching_qmd_rows'])}"
+    )
+    print(
         "after_reset_vs_smart_query_default="
         f"{summary['evidence_claims']['newest_local_pair']['after_reset_vs_smart_query_default_first_divergence']}"
     )
     print(
         "after_reset_vs_smart_query_replay="
         f"{summary['evidence_claims']['newest_local_pair']['after_reset_vs_smart_query_replay_first_divergence']}"
+    )
+    print(
+        "after_reset_vs_qmd_default="
+        f"{summary['evidence_claims']['newest_local_pair']['after_reset_vs_qmd_default_first_divergence']}"
+    )
+    print(
+        "after_reset_vs_qmd_replay="
+        f"{summary['evidence_claims']['newest_local_pair']['after_reset_vs_qmd_replay_first_divergence']}"
     )
     print(
         "authoritative_family_carried_drift_buckets="
