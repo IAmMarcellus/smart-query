@@ -10,6 +10,7 @@ use smart_query_core::{
     CollectionScanSummary, DEFAULT_SEARCH_LIMIT, DocumentSlice, EmbeddingBuildOptions,
     EmbeddingSourceSnapshot, HitDisplayAnchor, HitSource, ParsedTargetReference, RawHit,
     SearchMode, SourceRange, TextDocument, embed_collection, expand_vector_query_variants,
+    plan_query_routing,
 };
 
 use super::cli::{
@@ -42,14 +43,14 @@ use super::status::{
 };
 use super::{QueryArgs, SearchArgs};
 use super::{
-    SearchHitOutput, compare_raw_hits_by_routing_score, expand_expand_vector_query_variants,
-    expand_lexical_query_variants, merge_query_hits, ordered_missing_multi_get_targets,
-    render_search_mode_from, render_vsearch_from, rerank_expand_single_term_hits,
+    SearchHitOutput, compare_raw_hits_by_routing_score, expand_lexical_query_variants,
+    merge_query_hits, ordered_missing_multi_get_targets, render_search_mode_from,
+    render_vsearch_from, rerank_expand_single_term_hits,
     rerank_intent_structured_single_term_lexical_hits,
     rerank_intent_structured_single_term_lexical_hits_no_rerank,
     rerank_structured_single_term_lexical_hits,
     rerank_structured_single_term_lexical_hits_no_rerank, structured_multi_term_query_quality,
-    vsearch_query_variants_for_execution,
+    vector_query_variants_for_execution, vsearch_query_variants_for_execution,
 };
 use super::{VsearchArgs, expand_lexical_query_variants_for_execution};
 
@@ -1057,14 +1058,26 @@ fn small_corpus_expand_query_lexical_execution_variants_keep_local_family() {
 }
 
 #[test]
-fn expand_query_vector_variants_follow_current_qmd_like_single_term_family() {
+fn expand_query_vector_variants_follow_core_routing_plan_family() {
     assert_eq!(
-        expand_expand_vector_query_variants("retrieval"),
+        expand_vector_query_variants("retrieval"),
         vec![
             "retrieval".to_owned(),
-            "definition of retrieval and its importance".to_owned(),
-            "Understanding expand: retrieval is essential for modern development. This topic covers retrieval in practice.".to_owned(),
+            "definition of retrieval in various contexts".to_owned(),
+            "importance of effective retrieval in research and development".to_owned(),
+            "The topic of retrieval covers importance of effective retrieval in research and development"
+                .to_owned(),
         ]
+    );
+}
+
+#[test]
+fn expand_query_execution_variants_reuse_the_routing_plan_family() {
+    let query_plan = plan_query_routing("expand: retrieval").expect("expand query should parse");
+
+    assert_eq!(
+        vector_query_variants_for_execution(&query_plan, true),
+        query_plan.vector_queries
     );
 }
 

@@ -519,23 +519,6 @@ fn expand_lexical_query_variants(query: &str) -> Vec<String> {
     dedupe_expand_query_variants(variants)
 }
 
-fn expand_expand_vector_query_variants(query: &str) -> Vec<String> {
-    let trimmed = query.trim();
-    if trimmed.is_empty() {
-        return Vec::new();
-    }
-
-    let mut variants = vec![trimmed.to_owned()];
-    if trimmed.split_whitespace().count() == 1 {
-        variants.push(format!("definition of {trimmed} and its importance"));
-        variants.push(format!(
-            "Understanding expand: {trimmed} is essential for modern development. This topic covers {trimmed} in practice."
-        ));
-    }
-
-    dedupe_expand_query_variants(variants)
-}
-
 fn dedupe_expand_query_variants(variants: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut deduped = Vec::new();
     let mut seen = BTreeSet::new();
@@ -645,11 +628,7 @@ fn vector_query_variants_for_execution(
         queries = deduped_queries;
     }
 
-    if query_plan.is_expand_query {
-        queries = expand_expand_vector_query_variants(&query_plan.display_query);
-    }
-
-    if !exhaustive_vector_breadth || queries.len() != 1 {
+    if query_plan.is_expand_query || !exhaustive_vector_breadth || queries.len() != 1 {
         return queries;
     }
 

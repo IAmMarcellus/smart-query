@@ -14804,21 +14804,14 @@ fn typed_replay_query_lines_from_qmd_state_snapshot(
                     .filter(|line| !line.is_empty())
                     .map(str::to_owned)
                     .collect::<Vec<_>>();
-                if lines.is_empty() {
-                    None
-                } else {
-                    Some(lines)
-                }
+                if lines.is_empty() { None } else { Some(lines) }
             })
         })
 }
 
 fn is_pathologically_long_typed_hyde_line(line: &str) -> bool {
     let trimmed = line.trim();
-    trimmed.len() >= 400
-        && trimmed
-            .to_ascii_lowercase()
-            .starts_with("hyde:")
+    trimmed.len() >= 400 && trimmed.to_ascii_lowercase().starts_with("hyde:")
 }
 
 fn build_full_typed_replay_query_from_qmd_state_snapshot(
