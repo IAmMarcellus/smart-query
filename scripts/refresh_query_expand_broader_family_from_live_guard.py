@@ -413,6 +413,41 @@ def annotate_rebuilt_report(
             "live_guard_stderr_path": summary["stderr_path"],
             "live_guard_summary_path": str(summary_path),
             "live_guard_evidence_claims": summary.get("evidence_claims"),
+            "selected_bundle_label": summary.get("selected_bundle_label"),
+            "selected_bundle_dir": summary.get("selected_bundle_dir"),
+            "pair_report_json": summary.get("pair_report_json"),
+            "family_report_json": summary.get("family_report_json"),
+            "current_code_reread_report_json": summary.get("current_code_reread_report_json"),
+            "newest_local_pair_status": summary.get("newest_local_pair_status"),
+            "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
+            "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
+            "newest_local_pair_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+            "default_order_first_divergence": summary.get("default_order_first_divergence"),
+            "replay_order_first_divergence": summary.get("replay_order_first_divergence"),
+            "after_reset_order_first_divergence": summary.get("after_reset_order_first_divergence"),
+            "after_reset_row_relation": summary.get("after_reset_row_relation"),
+            "after_reset_matching_smart_query_rows": summary.get("after_reset_matching_smart_query_rows"),
+            "after_reset_vs_smart_query_default_first_divergence": summary.get(
+                "after_reset_vs_smart_query_default_first_divergence"
+            ),
+            "after_reset_vs_smart_query_replay_first_divergence": summary.get(
+                "after_reset_vs_smart_query_replay_first_divergence"
+            ),
+            "after_reset_qmd_row_relation": summary.get("after_reset_qmd_row_relation"),
+            "after_reset_matching_qmd_rows": summary.get("after_reset_matching_qmd_rows"),
+            "after_reset_vs_qmd_default_first_divergence": summary.get(
+                "after_reset_vs_qmd_default_first_divergence"
+            ),
+            "after_reset_vs_qmd_replay_first_divergence": summary.get(
+                "after_reset_vs_qmd_replay_first_divergence"
+            ),
+            "authoritative_family_summary": summary.get("authoritative_family_summary"),
+            "matching_current_code_reread_summary": summary.get(
+                "matching_current_code_reread_summary"
+            ),
+            "latest_local_anchor_freeze_vs_runtime_relation_summary": summary.get(
+                "latest_local_anchor_freeze_vs_runtime_relation_summary"
+            ),
         }
     )
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -757,6 +792,100 @@ def build_evidence_claims(
     }
 
 
+def _format_bucket_keys(bucket_keys: object) -> str:
+    values = _normalize_string_list(bucket_keys)
+    return ", ".join(values) if values else "none"
+
+
+def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
+    bundle_label = str(claim.get("bundle_label") or "unknown-bundle")
+    return (
+        f"bundle {bundle_label}: status={claim.get('status') or 'unknown'}; "
+        f"open={_format_bucket_keys(claim.get('local_open_bucket_keys'))}; "
+        f"closed={_format_bucket_keys(claim.get('local_closed_bucket_keys'))}; "
+        f"after_reset_smart_query={claim.get('after_reset_row_relation') or 'unknown'}; "
+        f"after_reset_qmd={claim.get('after_reset_qmd_row_relation') or 'unknown'}"
+    )
+
+
+def summarize_family_claim(claim: dict[str, object]) -> str:
+    return (
+        f"selected_bundle_count={claim.get('selected_bundle_count')}; "
+        f"continuity={claim.get('continuity_status') or 'unknown'}; "
+        f"freeze_gate={claim.get('freeze_gate_status') or 'unknown'}; "
+        f"freeze_vs_runtime={claim.get('status') or 'unknown'}; "
+        f"carried={_format_bucket_keys(claim.get('carried_drift_bucket_keys'))}; "
+        f"runtime_only={_format_bucket_keys(claim.get('runtime_only_blocking_bucket_keys'))}"
+    )
+
+
+def summarize_latest_local_anchor_freeze_vs_runtime_relation(
+    newest_local_pair_claim: dict[str, object],
+    authoritative_family_claim: dict[str, object],
+) -> str:
+    return (
+        f"latest_local_open={_format_bucket_keys(newest_local_pair_claim.get('local_open_bucket_keys'))}; "
+        f"family_runtime_only={_format_bucket_keys(authoritative_family_claim.get('runtime_only_blocking_bucket_keys'))}; "
+        f"family_status={authoritative_family_claim.get('status') or 'unknown'}"
+    )
+
+
+def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, object]:
+    evidence_claims = summary.get("evidence_claims")
+    evidence_claims_dict = evidence_claims if isinstance(evidence_claims, dict) else {}
+    newest_local_pair = evidence_claims_dict.get("newest_local_pair")
+    newest_local_pair_dict = newest_local_pair if isinstance(newest_local_pair, dict) else {}
+    authoritative_family = evidence_claims_dict.get("authoritative_family")
+    authoritative_family_dict = authoritative_family if isinstance(authoritative_family, dict) else {}
+    matching_current_code_reread = evidence_claims_dict.get("matching_current_code_reread")
+    matching_current_code_reread_dict = (
+        matching_current_code_reread if isinstance(matching_current_code_reread, dict) else {}
+    )
+
+    return {
+        "selected_bundle_label": summary.get("bundle_label"),
+        "selected_bundle_dir": summary.get("bundle_path"),
+        "pair_report_json": summary.get("pair_json"),
+        "family_report_json": summary.get("family_json"),
+        "current_code_reread_report_json": summary.get("current_code_reread_json"),
+        "newest_local_pair_status": newest_local_pair_dict.get("status"),
+        "newest_local_pair_summary": summarize_newest_local_pair_claim(newest_local_pair_dict),
+        "newest_local_pair_open_bucket_keys": newest_local_pair_dict.get("local_open_bucket_keys"),
+        "newest_local_pair_closed_bucket_keys": newest_local_pair_dict.get("local_closed_bucket_keys"),
+        "default_order_first_divergence": newest_local_pair_dict.get("default_order_first_divergence"),
+        "replay_order_first_divergence": newest_local_pair_dict.get("replay_order_first_divergence"),
+        "after_reset_order_first_divergence": newest_local_pair_dict.get(
+            "after_reset_order_first_divergence"
+        ),
+        "after_reset_row_relation": newest_local_pair_dict.get("after_reset_row_relation"),
+        "after_reset_matching_smart_query_rows": newest_local_pair_dict.get(
+            "after_reset_matching_smart_query_rows"
+        ),
+        "after_reset_vs_smart_query_default_first_divergence": newest_local_pair_dict.get(
+            "after_reset_vs_smart_query_default_first_divergence"
+        ),
+        "after_reset_vs_smart_query_replay_first_divergence": newest_local_pair_dict.get(
+            "after_reset_vs_smart_query_replay_first_divergence"
+        ),
+        "after_reset_qmd_row_relation": newest_local_pair_dict.get("after_reset_qmd_row_relation"),
+        "after_reset_matching_qmd_rows": newest_local_pair_dict.get("after_reset_matching_qmd_rows"),
+        "after_reset_vs_qmd_default_first_divergence": newest_local_pair_dict.get(
+            "after_reset_vs_qmd_default_first_divergence"
+        ),
+        "after_reset_vs_qmd_replay_first_divergence": newest_local_pair_dict.get(
+            "after_reset_vs_qmd_replay_first_divergence"
+        ),
+        "authoritative_family_summary": summarize_family_claim(authoritative_family_dict),
+        "matching_current_code_reread_summary": summarize_family_claim(
+            matching_current_code_reread_dict
+        ),
+        "latest_local_anchor_freeze_vs_runtime_relation_summary": summarize_latest_local_anchor_freeze_vs_runtime_relation(
+            newest_local_pair_dict,
+            authoritative_family_dict,
+        ),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -1072,6 +1201,7 @@ def main() -> int:
         family_report,
         current_code_reread_report,
     )
+    summary.update(build_convenience_summary_fields(summary))
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     for report_path in (pair_json, family_json, current_code_reread_json):

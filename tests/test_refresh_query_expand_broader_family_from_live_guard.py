@@ -624,6 +624,40 @@ class MainFlowTests(unittest.TestCase):
                 summary["evidence_claims"]["current_code_honesty_delta"]["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
                 ["default_order", "after_reset_order"],
             )
+            self.assertEqual(summary["selected_bundle_label"], summary["bundle_label"])
+            self.assertEqual(summary["selected_bundle_dir"], summary["bundle_path"])
+            self.assertEqual(summary["pair_report_json"], summary["pair_json"])
+            self.assertEqual(summary["family_report_json"], summary["family_json"])
+            self.assertEqual(
+                summary["current_code_reread_report_json"],
+                summary["current_code_reread_json"],
+            )
+            self.assertEqual(
+                summary["newest_local_pair_status"],
+                "green_on_default_and_replay_after_reset_closed",
+            )
+            self.assertEqual(summary["after_reset_row_relation"], "matches_smart_query_default_only")
+            self.assertEqual(summary["after_reset_qmd_row_relation"], "matches_qmd_default_only")
+            self.assertIn(
+                "open=none; closed=default_order, replay_order, after_reset_order",
+                summary["newest_local_pair_summary"],
+            )
+            self.assertIn(
+                "after_reset_qmd=matches_qmd_default_only",
+                summary["newest_local_pair_summary"],
+            )
+            self.assertIn(
+                "selected_bundle_count=553; continuity=carried_forward_with_accepted_bundle_count_drift; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=default_order, after_reset_order; runtime_only=replay_order, query_two, later_query_drift",
+                summary["authoritative_family_summary"],
+            )
+            self.assertIn(
+                "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
+                summary["matching_current_code_reread_summary"],
+            )
+            self.assertEqual(
+                summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
+                "latest_local_open=none; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
+            )
 
             for report_path in MODULE.build_report_paths(output_prefix):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -666,6 +700,50 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["current_code_only_runtime_only_blocking_bucket_keys"],
                     ["default_order", "after_reset_order"],
+                )
+                self.assertEqual(report["selected_bundle_label"], summary["bundle_label"])
+                self.assertEqual(report["selected_bundle_dir"], summary["bundle_path"])
+                self.assertEqual(report["pair_report_json"], summary["pair_json"])
+                self.assertEqual(report["family_report_json"], summary["family_json"])
+                self.assertEqual(
+                    report["current_code_reread_report_json"],
+                    summary["current_code_reread_json"],
+                )
+                self.assertEqual(
+                    report["default_order_first_divergence"],
+                    "none",
+                )
+                self.assertEqual(
+                    report["replay_order_first_divergence"],
+                    "none",
+                )
+                self.assertEqual(
+                    report["after_reset_order_first_divergence"],
+                    "none",
+                )
+                self.assertEqual(
+                    report["after_reset_vs_qmd_default_first_divergence"],
+                    "none",
+                )
+                self.assertEqual(
+                    report["after_reset_vs_qmd_replay_first_divergence"],
+                    "#1: epsilon.md != beta.md",
+                )
+                self.assertEqual(
+                    report["newest_local_pair_summary"],
+                    summary["newest_local_pair_summary"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_summary"],
+                    summary["authoritative_family_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_summary"],
+                    summary["matching_current_code_reread_summary"],
+                )
+                self.assertEqual(
+                    report["latest_local_anchor_freeze_vs_runtime_relation_summary"],
+                    summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
                 )
 
     def test_main_reuses_prior_family_selection_mode_lane_roots_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
