@@ -14779,9 +14779,9 @@ fn build_revealed_typed_replay_query_from_qmd_capture(qmd: &CommandCapture) -> O
     }
 }
 
-fn build_full_typed_replay_query_from_qmd_state_snapshot(
+fn typed_replay_query_lines_from_qmd_state_snapshot(
     snapshot: &QmdHarnessStateSnapshot,
-) -> Option<String> {
+) -> Option<Vec<String>> {
     snapshot
         .summary
         .get("sqlite")
@@ -14807,10 +14807,33 @@ fn build_full_typed_replay_query_from_qmd_state_snapshot(
                 if lines.is_empty() {
                     None
                 } else {
-                    Some(lines.join("\n"))
+                    Some(lines)
                 }
             })
         })
+}
+
+fn is_pathologically_long_typed_hyde_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    trimmed.len() >= 400
+        && trimmed
+            .to_ascii_lowercase()
+            .starts_with("hyde:")
+}
+
+fn build_full_typed_replay_query_from_qmd_state_snapshot(
+    snapshot: &QmdHarnessStateSnapshot,
+) -> Option<String> {
+    typed_replay_query_lines_from_qmd_state_snapshot(snapshot).and_then(|lines| {
+        if lines
+            .iter()
+            .any(|line| is_pathologically_long_typed_hyde_line(line))
+        {
+            None
+        } else {
+            Some(lines.join("\n"))
+        }
+    })
 }
 
 fn build_replay_query_from_qmd_capture_and_state(
@@ -15518,6 +15541,62 @@ fn replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missin
     };
     let snapshot = QmdHarnessStateSnapshot {
         summary: json!({"sqlite": {"summary": {"llm_cache_rows": []}}}),
+        raw_config_text: None,
+        normalized_config_text: None,
+        parsed_config: None,
+        normalized_parsed_config: None,
+        sqlite_bytes: None,
+    };
+
+    assert_eq!(
+        build_replay_query_from_qmd_capture_and_state(&qmd, &snapshot),
+        Some((
+            "lex: definition of retrieval\nvec: definition of retrieval and its importance"
+                .to_owned(),
+            "qmd-output-revealed-typed-query".to_owned(),
+        ))
+    );
+}
+
+#[test]
+fn replay_query_falls_back_to_revealed_typed_steps_when_cached_hyde_plan_is_pathologically_long() {
+    let qmd = CommandCapture {
+        success: true,
+        exit_code: 0,
+        stdout: "[]".to_owned(),
+        stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
+            .to_owned(),
+        raw_stdout: "[]\n".to_owned(),
+        raw_stderr: "Structured search: 4 queries\n├─ expand: retrieval\n├─ lex: definition of retrieval\n└─ vec: definition of retrieval and its importance\n"
+            .to_owned(),
+        command_argv_raw: vec!["qmd".to_owned(), "query".to_owned()],
+        command_argv_effective: vec!["qmd".to_owned(), "query".to_owned()],
+        command_argv: vec!["qmd".to_owned(), "query".to_owned()],
+        command_binary: None,
+        invocation_cwd: "/tmp/test".to_owned(),
+        runtime_env: None,
+        qmd_env: None,
+    };
+    let pathological_hyde = format!("hyde: {}", "recommended. ".repeat(40));
+    let snapshot = QmdHarnessStateSnapshot {
+        summary: json!({
+            "sqlite": {
+                "summary": {
+                    "llm_cache_rows": [
+                        {
+                            "result_summary": {
+                                "kind": "typed-query-plan",
+                                "query_plan": [
+                                    "lex: definition of retrieval",
+                                    "vec: definition of retrieval and its importance",
+                                    pathological_hyde
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        }),
         raw_config_text: None,
         normalized_config_text: None,
         parsed_config: None,
