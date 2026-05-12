@@ -391,6 +391,12 @@ def _compute_first_divergence(left: object, right: object) -> str | None:
     return f"#{shared_length + 1}: <missing> != {right_order[shared_length]}"
 
 
+def _normalize_string_list(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item) for item in value if item is not None and str(item)]
+
+
 def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, object]:
     split = pair_report.get("split")
     split_dict = split if isinstance(split, dict) else {}
@@ -418,6 +424,22 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     else:
         status = "not_green_on_default_and_replay"
 
+    local_open_bucket_keys: list[str] = []
+    if default_order_first_divergence not in (None, "none"):
+        local_open_bucket_keys.append("default_order")
+    if replay_order_first_divergence not in (None, "none"):
+        local_open_bucket_keys.append("replay_order")
+    if after_reset_order_first_divergence not in (None, "none"):
+        local_open_bucket_keys.append("after_reset_order")
+
+    local_closed_bucket_keys: list[str] = []
+    if default_order_first_divergence == "none":
+        local_closed_bucket_keys.append("default_order")
+    if replay_order_first_divergence == "none":
+        local_closed_bucket_keys.append("replay_order")
+    if after_reset_order_first_divergence == "none":
+        local_closed_bucket_keys.append("after_reset_order")
+
     split_bundle_dir = str(pair_report.get("split_bundle_dir") or "").strip()
     bundle_label = str(pair_report.get("live_guard_bundle_label") or "").strip()
     if not bundle_label and split_bundle_dir:
@@ -430,6 +452,8 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "default_order_first_divergence": default_order_first_divergence,
         "replay_order_first_divergence": replay_order_first_divergence,
         "after_reset_order_first_divergence": after_reset_order_first_divergence,
+        "local_open_bucket_keys": local_open_bucket_keys,
+        "local_closed_bucket_keys": local_closed_bucket_keys,
         "order_vs_replay_first_divergence": split_dict.get("order_vs_replay_first_divergence"),
         "qmd_source_dist_root": (
             pair_report.get("qmd_source_inspection", {}).get("dist_root")
@@ -456,8 +480,28 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
     prior_family_report_reference_dict = (
         prior_family_report_reference if isinstance(prior_family_report_reference, dict) else {}
     )
+    compatibility_target_narrowing = report.get("compatibility_target_narrowing")
+    compatibility_target_narrowing_dict = (
+        compatibility_target_narrowing if isinstance(compatibility_target_narrowing, dict) else {}
+    )
 
-    blocking_bucket_keys = runtime_retarget_gate_dict.get("blocking_bucket_keys")
+    blocking_bucket_keys = _normalize_string_list(runtime_retarget_gate_dict.get("blocking_bucket_keys"))
+    runtime_only_blocking_bucket_keys = _normalize_string_list(
+        freeze_vs_runtime_dict.get("runtime_only_blocking_bucket_keys")
+        or freeze_gate_dict.get("runtime_only_blocking_bucket_keys")
+        or compatibility_target_narrowing_dict.get("runtime_only_blocking_bucket_keys")
+    )
+    carried_drift_bucket_keys = _normalize_string_list(
+        continuity_dict.get("changed_bucket_keys")
+        or freeze_gate_dict.get("changed_bucket_keys")
+    )
+    metadata_only_changed_bucket_keys = _normalize_string_list(
+        continuity_dict.get("metadata_only_changed_bucket_keys")
+        or freeze_gate_dict.get("metadata_only_changed_bucket_keys")
+    )
+    runtime_blocking_changed_bucket_keys = _normalize_string_list(
+        freeze_vs_runtime_dict.get("runtime_blocking_changed_bucket_keys")
+    )
     return {
         "status": str(freeze_vs_runtime_dict.get("status") or "unknown"),
         "continuity_status": str(continuity_dict.get("status") or "unknown"),
@@ -471,7 +515,11 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
         ),
         "selected_bundle_count": report.get("selected_bundle_count"),
         "selected_bundle_source": report.get("selected_bundle_source"),
-        "runtime_blocking_bucket_keys": blocking_bucket_keys if isinstance(blocking_bucket_keys, list) else [],
+        "carried_drift_bucket_keys": carried_drift_bucket_keys,
+        "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
+        "runtime_blocking_bucket_keys": blocking_bucket_keys,
+        "runtime_only_blocking_bucket_keys": runtime_only_blocking_bucket_keys,
+        "runtime_blocking_changed_bucket_keys": runtime_blocking_changed_bucket_keys,
         "newest_emitted_split_bundle_status": str(
             newest_emitted_split_bundle_dict.get("status") or "unknown"
         ),
@@ -816,6 +864,18 @@ def main() -> int:
         f"{summary['evidence_claims']['matching_current_code_reread']['status']}"
         "/"
         f"{summary['evidence_claims']['matching_current_code_reread']['prior_family_report_reference_status']}"
+    )
+    print(
+        "newest_local_pair_open_buckets="
+        f"{','.join(summary['evidence_claims']['newest_local_pair']['local_open_bucket_keys'])}"
+    )
+    print(
+        "authoritative_family_carried_drift_buckets="
+        f"{','.join(summary['evidence_claims']['authoritative_family']['carried_drift_bucket_keys'])}"
+    )
+    print(
+        "authoritative_family_runtime_only_blockers="
+        f"{','.join(summary['evidence_claims']['authoritative_family']['runtime_only_blocking_bucket_keys'])}"
     )
 
     if args.propagate_live_guard_failure and completed.returncode != 0:

@@ -65,20 +65,31 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
             "status": "carried_forward_with_accepted_bundle_count_drift",
             "summary": "family continuity summary",
             "next_action": "family next action",
+            "changed_bucket_keys": ["default_order", "after_reset_order"],
+            "metadata_only_changed_bucket_keys": ["default_order", "after_reset_order"],
         },
         "compatibility_target_freeze_gate": {
             "status": "ready_to_freeze",
             "summary": "family freeze summary",
             "next_action": "family freeze next action",
+            "runtime_only_blocking_bucket_keys": ["replay_order", "query_two", "later_query_drift"],
         },
         "freeze_vs_runtime_decision": {
             "status": "freeze_narrower_target_runtime_blocked",
             "summary": "family runtime summary",
             "next_action": "family runtime next action",
+            "runtime_only_blocking_bucket_keys": ["replay_order", "query_two", "later_query_drift"],
+            "runtime_blocking_changed_bucket_keys": ["default_order", "after_reset_order"],
         },
         "runtime_retarget_gate": {
             "status": "blocked_by_branch_fanout",
-            "blocking_bucket_keys": ["later_query_drift"],
+            "blocking_bucket_keys": [
+                "default_order",
+                "replay_order",
+                "after_reset_order",
+                "query_two",
+                "later_query_drift",
+            ],
         },
         "newest_emitted_split_bundle": {
             "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
@@ -118,6 +129,30 @@ class ExtractBundleLabelTests(unittest.TestCase):
             MODULE.extract_bundle_path(stdout, stderr),
             "/tmp/query-expand-side-by-side/222-new",
         )
+
+
+class DerivedClaimTests(unittest.TestCase):
+    def test_derive_newest_local_pair_claim_marks_replay_only_reopen(self) -> None:
+        claim = MODULE.derive_newest_local_pair_claim(
+            {
+                "split": {
+                    "order_vs_smart_query_first_divergence": "none",
+                    "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+                    "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                },
+                "cache_reset": {
+                    "split": {
+                        "reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    }
+                },
+                "split_bundle_dir": "/tmp/query-expand-side-by-side/1778544605085359624-1432715",
+            }
+        )
+
+        self.assertEqual(claim["status"], "not_green_on_default_and_replay")
+        self.assertEqual(claim["local_open_bucket_keys"], ["replay_order"])
+        self.assertEqual(claim["local_closed_bucket_keys"], ["default_order", "after_reset_order"])
+        self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
 
 
 class ResolveHelperTests(unittest.TestCase):
@@ -288,8 +323,28 @@ class MainFlowTests(unittest.TestCase):
                 "frozen_subset_reread",
             )
             self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_open_bucket_keys"],
+                [],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_closed_bucket_keys"],
+                ["default_order", "replay_order", "after_reset_order"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["carried_drift_bucket_keys"],
+                ["default_order", "after_reset_order"],
+            )
+            self.assertEqual(
                 summary["evidence_claims"]["authoritative_family"]["runtime_blocking_bucket_keys"],
-                ["later_query_drift"],
+                ["default_order", "replay_order", "after_reset_order", "query_two", "later_query_drift"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["runtime_only_blocking_bucket_keys"],
+                ["replay_order", "query_two", "later_query_drift"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["runtime_blocking_changed_bucket_keys"],
+                ["default_order", "after_reset_order"],
             )
 
             for report_path in MODULE.build_report_paths(output_prefix):
@@ -301,6 +356,10 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],
                     "ready_to_freeze",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["authoritative_family"]["runtime_only_blocking_bucket_keys"],
+                    ["replay_order", "query_two", "later_query_drift"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["prior_family_report_reference_status"],
