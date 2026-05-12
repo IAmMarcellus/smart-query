@@ -947,8 +947,16 @@ def main() -> int:
         f"{summary['evidence_claims']['current_code_honesty_delta']['status']}"
     )
     print(
+        "shared_runtime_only_blockers="
+        f"{','.join(summary['evidence_claims']['current_code_honesty_delta']['shared_runtime_only_blocking_bucket_keys'])}"
+    )
+    print(
         "current_code_only_runtime_only_blockers="
         f"{','.join(summary['evidence_claims']['current_code_honesty_delta']['current_code_only_runtime_only_blocking_bucket_keys'])}"
+    )
+    print(
+        "authoritative_only_runtime_only_blockers="
+        f"{','.join(summary['evidence_claims']['current_code_honesty_delta']['authoritative_only_runtime_only_blocking_bucket_keys'])}"
     )
     print(
         "authoritative_carried_but_current_code_runtime_only="

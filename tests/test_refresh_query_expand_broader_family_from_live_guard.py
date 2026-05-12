@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -346,6 +348,7 @@ class MainFlowTests(unittest.TestCase):
 
             run_side_effect.call_count = 0
 
+            stdout_buffer = io.StringIO()
             with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
                 argv = [
                     "refresh",
@@ -355,9 +358,20 @@ class MainFlowTests(unittest.TestCase):
                     str(rebuild_script),
                 ]
                 with mock.patch.object(MODULE.sys, "argv", argv):
-                    exit_code = MODULE.main()
+                    with contextlib.redirect_stdout(stdout_buffer):
+                        exit_code = MODULE.main()
 
             self.assertEqual(exit_code, 0)
+
+            stdout_text = stdout_buffer.getvalue()
+            self.assertIn(
+                "shared_runtime_only_blockers=replay_order,query_two,later_query_drift",
+                stdout_text,
+            )
+            self.assertIn(
+                "authoritative_only_runtime_only_blockers=",
+                stdout_text,
+            )
 
             _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
