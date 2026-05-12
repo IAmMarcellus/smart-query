@@ -2,15 +2,15 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-expand-runtime-routing-family-unified",
-  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the latest comparable candidate-limit family now narrows newest-local evidence back to replay-only while softening the authoritative family to accepted query-two carry.",
-  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper's guard-family plus smart-query-row/qmd-row after-reset evidence clarity, and continue the next comparable live-refresh pass from the 06:10 UTC candidate-limit family unless there is an intentional sibling switch.",
+  "currentFocus": "Broader standalone expand parity remains open; smart-query still uses the shared expand-vector routing family between smart-query-core planning and CLI execution, and the latest comparable candidate-limit family widens newest-local evidence back to default/replay while the authoritative family still accepts query_two carry.",
+  "nextPriority": "Keep smart-query runtime fixed, preserve both the unified expand routing family and the helper's guard-family plus smart-query-row/qmd-row after-reset evidence clarity, and continue the next comparable live-refresh pass from the 06:22 UTC candidate-limit family unless there is an intentional sibling switch.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json",
-    "activeLocalAnchor": "1778566306373537118-2016156",
+    "activeFamilyReport": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family.json",
+    "activeLocalAnchor": "1778567026527395691-2035336",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "replay_order",
@@ -20,17 +20,17 @@
     "carriedDriftBuckets": [
       "query_two"
     ],
-    "lastUpdate": "2026-05-12 06:10 UTC",
-    "lastCompletedWork": "Re-ran the focused helper/Rust verification slice and advanced the next comparable candidate-limit live-refresh family from the 06:05 baseline through the 06:10 artifacts.",
-    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0605Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T0610Z-candidate-limit-live-refresh",
-    "lastOutcome": "candidate_limit_helper_family_refresh_replay_only_local_reopen",
-    "activeFamilyReference": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper's guard-family and smart-query-row/qmd-row after-reset evidence clarity, and use the next comparable live-refresh pass from the 06:10 UTC candidate-limit family unless intentionally switching siblings.",
-    "latestFamilyReference": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json",
-    "verificationSummary": "The focused Python helper slice stays green, the exact Rust replay guard stays green, the comparable candidate-limit family advanced to 584 selected bundles with accepted query_two carry, newest-local evidence narrowed to replay_order only, and the frozen-subset reread still keeps query_two in the current-code blocker set for that frozen subset.",
-    "lastUpdateNote": "Advanced the next comparable candidate-limit family from the 06:05 baseline, narrowing newest-local evidence back to replay-only while softening the authoritative family to accepted query_two carry.",
-    "currentCodeReread": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 584-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and still blocks on default_order + replay_order + after_reset_order + query_two + later_query_drift for that frozen subset.",
+    "lastUpdate": "2026-05-12 06:22 UTC",
+    "lastCompletedWork": "Completed the in-flight comparable candidate-limit live-refresh family from the 06:10 baseline and promoted the resulting 06:22 artifacts as the new authoritative family/proof set.",
+    "verification": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T0622Z-candidate-limit-live-refresh",
+    "lastOutcome": "candidate_limit_helper_family_refresh_default_and_replay_local_reopen",
+    "activeFamilyReference": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family.json",
+    "currentTask": "Keep smart-query runtime fixed, preserve the unified expand routing family plus the helper's guard-family and smart-query-row/qmd-row after-reset evidence clarity, and use the next comparable live-refresh pass from the 06:22 UTC candidate-limit family unless intentionally switching siblings.",
+    "latestFamilyReference": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family.json",
+    "verificationSummary": "The in-flight comparable candidate-limit family completed on unchanged code, emitted bundle 1778567026527395691-2035336 after a failing live-qmd rerun, advanced the family to 585 selected bundles with accepted query_two carry, widened newest-local evidence back to default_order + replay_order, and kept query_two as a frozen-subset current-code-only blocker.",
+    "lastUpdateNote": "Completed the next comparable candidate-limit family from the 06:10 baseline, widening newest-local evidence back to default_order + replay_order while leaving the authoritative family on accepted query_two carry.",
+    "currentCodeReread": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The frozen-subset reread reuses the same 585-bundle subset, carries the narrowed target forward exactly / ready-to-freeze on current code, and still blocks on default_order + replay_order + after_reset_order + query_two + later_query_drift for that frozen subset.",
     "activeParitySeams": {
       "carried": [
         "query_two"
@@ -42,17 +42,23 @@
         "later_query_drift"
       ],
       "local_reopen": [
+        "default_order",
         "replay_order"
       ],
-      "current_code_only": []
+      "current_code_only": [
+        "query_two"
+      ]
     },
-    "activePairReport": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-pair.json",
-    "authoritativeFamilyReport": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json",
-    "authoritativePairReport": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778566306373537118-2016156",
-    "activeBundle": "1778566306373537118-2016156",
-    "currentCodeFamilyReport": "/tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family-current-code-reread.json",
+    "activePairReport": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-pair.json",
+    "authoritativeFamilyReport": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family.json",
+    "authoritativePairReport": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-pair.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778567026527395691-2035336",
+    "activeBundle": "1778567026527395691-2035336",
+    "currentCodeFamilyReport": "/tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family-current-code-reread.json",
     "notes": [
+      "2026-05-12 06:22 UTC: completed python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T0622Z-candidate-limit-live-refresh; the comparable candidate-limit guard failed at 0 passed, 1 failed, emitted bundle 1778567026527395691-2035336, and rebuilt /tmp/sq-20260512T0622Z-candidate-limit-live-refresh-pair.json, /tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family.json, and /tmp/sq-20260512T0622Z-candidate-limit-live-refresh-family-current-code-reread.json.",
+      "2026-05-12 06:22 UTC: the authoritative comparable candidate-limit family advanced to 585 selected bundles with carried_forward_with_accepted_bundle_count_drift / ready_to_freeze / freeze_narrower_target_runtime_blocked; accepted carry stayed narrowed to query_two while runtime-only blocking stayed on default_order + replay_order + after_reset_order + later_query_drift.",
+      "2026-05-12 06:22 UTC: newest-local evidence widened back to default_order + replay_order, after_reset_order still closes only onto the smart-query default row while matching neither qmd row, and the frozen-subset reread again reopened query_two as a current-code-only runtime blocker.",
       "2026-05-12 06:10 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (32 passed), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed).",
       "2026-05-12 06:10 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0605Z-candidate-limit-live-refresh-family.json /tmp/sq-20260512T0610Z-candidate-limit-live-refresh and rebuilt /tmp/sq-20260512T0610Z-candidate-limit-live-refresh-pair.json, /tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family.json, and /tmp/sq-20260512T0610Z-candidate-limit-live-refresh-family-current-code-reread.json from auto-discovered bundle 1778566306373537118-2016156 after a passing comparable candidate-limit rerun with no emitted bundle line.",
       "2026-05-12 06:10 UTC: the authoritative comparable candidate-limit family advanced to 584 selected bundles; accepted carry narrowed back to query_two, newest-local evidence narrowed to replay_order only while qmd after-reset now matches both qmd rows and the smart-query default row, and the frozen-subset reread still keeps query_two inside the current-code blocker set for that frozen subset.",
@@ -70,14 +76,14 @@
       "2026-05-12 04:37 UTC: added focused Rust regressions in crates/smart-query-cli/src/tests.rs that lock the core single-term expand vector family and assert expand execution reuses query_plan.vector_queries verbatim.",
       "2026-05-12 04:37 UTC: re-ran cargo test -q -p smart-query-cli expand_query_, query_expand_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window, query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window, query_expand_candidate_limit_on_broader_query_shaped_corpus_tracks_live_qmd_top_pair, and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact; all passed.",
       "2026-05-12 04:37 UTC: a fresh rerun of cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order --nocapture failed on a newly emitted live-qmd bundle while smart-query stayed on its prior local row, so the next comparable helper-backed family refresh needs to absorb that newer drift.",
-      "2026-05-12 04:20 UTC: re-ran the adjacent broader ignored-live siblings — query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores — and both passed on current code.",
+      "2026-05-12 04:20 UTC: re-ran the adjacent broader ignored-live siblings \u2014 query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores \u2014 and both passed on current code.",
       "2026-05-12 04:20 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0345Z-live-refresh-family.json /tmp/sq-20260512T0410Z-live-refresh and rebuilt /tmp/sq-20260512T0410Z-live-refresh-pair.json, /tmp/sq-20260512T0410Z-live-refresh-family.json, and /tmp/sq-20260512T0410Z-live-refresh-family-current-code-reread.json from emitted bundle 1778559330920168864-1826853 after an ignored-live rerun that exited 101.",
       "2026-05-12 04:20 UTC: the newest local pair narrowed to a default_order-only reopen at #1: zeta.md != epsilon.md; qmd replay and qmd after-reset now both match the smart-query replay row exactly.",
       "2026-05-12 04:20 UTC: the authoritative family advanced to 576 selected bundles, accepted carry now spans default_order + replay_order + after_reset_order + query_two + later_query_drift, and the matching frozen-subset reread now matches the authoritative runtime-blocking bucket set exactly.",
       "2026-05-12 03:58 UTC: updated crates/smart-query-cli/tests/qmd_side_by_side.rs so replay-query construction now rejects pathologically long cached hyde: typed-plan lines from qmd state snapshots and falls back to the revealed typed lex/vec steps instead of replaying degenerate cached prose.",
-      "2026-05-12 03:58 UTC: re-ran the focused replay-query Rust slice — revealed_typed_replay_query_filters_qmd_expand_steps, full_typed_replay_query_prefers_llm_cache_typed_plan_when_available, replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missing, and replay_query_falls_back_to_revealed_typed_steps_when_cached_hyde_plan_is_pathologically_long — and all four exact tests passed.",
+      "2026-05-12 03:58 UTC: re-ran the focused replay-query Rust slice \u2014 revealed_typed_replay_query_filters_qmd_expand_steps, full_typed_replay_query_prefers_llm_cache_typed_plan_when_available, replay_query_falls_back_to_revealed_typed_steps_when_llm_cache_plan_is_missing, and replay_query_falls_back_to_revealed_typed_steps_when_cached_hyde_plan_is_pathologically_long \u2014 and all four exact tests passed.",
       "2026-05-12 03:58 UTC: re-ran cargo test -q -p smart-query-cli --test qmd_side_by_side -- --ignored --exact query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set --nocapture; the previously failing ignored-live broader parity check now passes cleanly (exit_code=0, stderr empty).",
-      "2026-05-12 04:09 UTC: re-ran the adjacent broader ignored-live siblings — query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores — and both passed, making the full broader shaped-corpus ignored-live trio green on current code.",
+      "2026-05-12 04:09 UTC: re-ran the adjacent broader ignored-live siblings \u2014 query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order and query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores \u2014 and both passed, making the full broader shaped-corpus ignored-live trio green on current code.",
       "2026-05-12 03:45 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260512T0324Z-live-refresh-family.json /tmp/sq-20260512T0345Z-live-refresh and rebuilt /tmp/sq-20260512T0345Z-live-refresh-pair.json, /tmp/sq-20260512T0345Z-live-refresh-family.json, and /tmp/sq-20260512T0345Z-live-refresh-family-current-code-reread.json from emitted/discovered bundle 1778557674120330058-1780473 after an ignored-live rerun that exited 101 with bundle_discovery_method=bundle_line_and_split_root_match.",
       "2026-05-12 03:45 UTC: the authoritative family advanced to 567 selected bundles; accepted carry narrowed to query_two, newest-local qmd default/replay/after-reset all reopened against smart-query again, and authoritative runtime-only blocking widened back to default_order + replay_order + after_reset_order + later_query_drift.",
       "2026-05-12 03:45 UTC: the frozen-subset reread carried the same 567-bundle subset forward exactly on current code, but current_code_honesty_delta reopened one-sided blocking on query_two while shared default_order + replay_order + after_reset_order + later_query_drift remained blocked.",
