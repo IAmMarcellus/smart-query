@@ -926,12 +926,28 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             "expand_query_cache_key_fields": ["query", "model", "intent"],
             "dist_root_source": "argument",
         }
+        direct_report = {
+            "bundle": "solo-bundle",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_lex_only_order": ["beta.md", "zeta.md", "epsilon.md"],
+                "smart_query_replay_vec_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+            },
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["zeta.md", "epsilon.md", "beta.md"],
+                }
+            },
+        }
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             write_json_path = pathlib.Path(tmp_dir) / "report.json"
             with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
                  mock.patch.object(MODULE, "inspect_qmd_expand_query_source", return_value=qmd_source_inspection) as inspect_qmd, \
-                 mock.patch.object(MODULE, "build_report", return_value={"bundle": "solo-bundle"}), \
+                 mock.patch.object(MODULE, "build_report", return_value=direct_report), \
                  mock.patch.object(MODULE, "render_human_report", return_value="ok") as render_human_report:
                 stdout = io.StringIO()
                 with mock.patch.object(
@@ -963,6 +979,54 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             )
             self.assertEqual(rendered_report["qmd_dist_root"], str(qmd_dist_root.resolve(strict=False)))
             self.assertEqual(rendered_report["qmd_dist_root_source"], "argument")
+            self.assertEqual(
+                rendered_report["local_qmd_after_reset_order"],
+                ["zeta.md", "epsilon.md", "beta.md"],
+            )
+            self.assertEqual(
+                rendered_report["local_qmd_order_summary"],
+                "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=zeta.md, epsilon.md, beta.md",
+            )
+            self.assertEqual(
+                rendered_report["local_smart_query_replay_lex_only_order"],
+                ["beta.md", "zeta.md", "epsilon.md"],
+            )
+            self.assertEqual(
+                rendered_report["local_smart_query_replay_vec_only_order"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )
+            self.assertEqual(
+                rendered_report["local_smart_query_order_summary"],
+                "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; replay-lex-only=beta.md, zeta.md, epsilon.md; replay-vec-only=beta.md, epsilon.md, zeta.md",
+            )
+            self.assertEqual(
+                rendered_report["order_vs_smart_query_first_divergence"],
+                "none",
+            )
+            self.assertEqual(
+                rendered_report["replay_vs_smart_query_replay_first_divergence"],
+                "none",
+            )
+            self.assertEqual(
+                rendered_report["replay_vs_smart_query_replay_lex_only_first_divergence"],
+                "#2: epsilon.md != zeta.md",
+            )
+            self.assertEqual(
+                rendered_report["replay_vs_smart_query_replay_vec_only_first_divergence"],
+                "none",
+            )
+            self.assertEqual(
+                rendered_report["replay_vs_smart_query_replay_shared_prefix_length"],
+                3,
+            )
+            self.assertEqual(
+                rendered_report["after_reset_row_relation"],
+                "matches_neither_smart_query_row",
+            )
+            self.assertEqual(
+                rendered_report["after_reset_qmd_row_relation"],
+                "matches_neither_qmd_row",
+            )
 
             written_report = json.loads(write_json_path.read_text(encoding="utf-8"))
             self.assertEqual(written_report["qmd_source_inspection"], expected_qmd_source_inspection)
@@ -970,6 +1034,34 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             self.assertEqual(written_report["bundle"], "solo-bundle")
             self.assertEqual(written_report["qmd_dist_root"], str(qmd_dist_root.resolve(strict=False)))
             self.assertEqual(written_report["qmd_dist_root_source"], "argument")
+            self.assertEqual(
+                written_report["local_qmd_after_reset_order"],
+                ["zeta.md", "epsilon.md", "beta.md"],
+            )
+            self.assertEqual(
+                written_report["local_smart_query_replay_lex_only_order"],
+                ["beta.md", "zeta.md", "epsilon.md"],
+            )
+            self.assertEqual(
+                written_report["local_smart_query_replay_vec_only_order"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )
+            self.assertEqual(
+                written_report["replay_vs_smart_query_replay_lex_only_first_divergence"],
+                "#2: epsilon.md != zeta.md",
+            )
+            self.assertEqual(
+                written_report["replay_vs_smart_query_replay_vec_only_first_divergence"],
+                "none",
+            )
+            self.assertEqual(
+                written_report["after_reset_vs_qmd_default_first_divergence"],
+                "#1: zeta.md != epsilon.md",
+            )
+            self.assertEqual(
+                written_report["after_reset_vs_qmd_replay_first_divergence"],
+                "#1: zeta.md != beta.md",
+            )
 
     def test_main_single_bundle_auto_detects_qmd_dist_root_when_flag_is_omitted(self) -> None:
         compatibility = {

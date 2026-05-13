@@ -485,6 +485,212 @@ def first_divergence(left: list[str], right: list[str]) -> str:
     return "none"
 
 
+def _normalize_report_string_list(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def _compute_report_order_divergence(left: object, right: object) -> str | None:
+    left_order = _normalize_report_string_list(left)
+    right_order = _normalize_report_string_list(right)
+    if not left_order or not right_order:
+        return None
+    return first_divergence(left_order, right_order)
+
+
+def derive_report_two_row_relation(
+    probe_order: object,
+    default_order: object,
+    replay_order: object,
+    *,
+    default_row_key: str,
+    replay_row_key: str,
+    status_prefix: str,
+    divergence_prefix: str,
+) -> dict[str, object]:
+    probe_vs_default_first_divergence = _compute_report_order_divergence(probe_order, default_order)
+    probe_vs_replay_first_divergence = _compute_report_order_divergence(probe_order, replay_order)
+
+    matching_rows: list[str] = []
+    if probe_vs_default_first_divergence == "none":
+        matching_rows.append(default_row_key)
+    if probe_vs_replay_first_divergence == "none":
+        matching_rows.append(replay_row_key)
+
+    if probe_vs_default_first_divergence is None and probe_vs_replay_first_divergence is None:
+        status = "not_captured"
+    elif len(matching_rows) == 2:
+        status = f"matches_{status_prefix}_default_and_replay"
+    elif matching_rows == [default_row_key]:
+        status = f"matches_{status_prefix}_default_only"
+    elif matching_rows == [replay_row_key]:
+        status = f"matches_{status_prefix}_replay_only"
+    else:
+        status = f"matches_neither_{status_prefix}_row"
+
+    return {
+        "status": status,
+        f"matching_{status_prefix}_rows": matching_rows,
+        f"{divergence_prefix}_default_first_divergence": probe_vs_default_first_divergence,
+        f"{divergence_prefix}_replay_first_divergence": probe_vs_replay_first_divergence,
+    }
+
+
+def enrich_direct_local_order_aliases(report: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(report, dict):
+        return {} if report is None else report
+
+    split = report.get("split")
+    split_dict = split if isinstance(split, dict) else {}
+    cache_reset = report.get("cache_reset")
+    cache_reset_dict = cache_reset if isinstance(cache_reset, dict) else {}
+    cache_reset_split = cache_reset_dict.get("split")
+    cache_reset_split_dict = cache_reset_split if isinstance(cache_reset_split, dict) else {}
+
+    local_qmd_default_order = _normalize_report_string_list(split_dict.get("order"))
+    local_smart_query_default_order = _normalize_report_string_list(split_dict.get("smart_query_order"))
+    local_qmd_replay_order = _normalize_report_string_list(split_dict.get("replay_order"))
+    local_smart_query_replay_order = _normalize_report_string_list(split_dict.get("smart_query_replay_order"))
+    local_qmd_after_reset_order = _normalize_report_string_list(cache_reset_split_dict.get("reset_order"))
+    local_smart_query_replay_lex_only_order = _normalize_report_string_list(
+        split_dict.get("smart_query_replay_lex_only_order")
+    )
+    local_smart_query_replay_vec_only_order = _normalize_report_string_list(
+        split_dict.get("smart_query_replay_vec_only_order")
+    )
+
+    qmd_order_summary = "; ".join(
+        part
+        for part in [
+            (
+                f"default={render_split_order_sequence(local_qmd_default_order)}"
+                if local_qmd_default_order
+                else ""
+            ),
+            (
+                f"replay={render_split_order_sequence(local_qmd_replay_order)}"
+                if local_qmd_replay_order
+                else ""
+            ),
+            (
+                f"after-reset={render_split_order_sequence(local_qmd_after_reset_order)}"
+                if local_qmd_after_reset_order
+                else ""
+            ),
+        ]
+        if part
+    )
+    smart_query_order_summary = "; ".join(
+        part
+        for part in [
+            (
+                f"default={render_split_order_sequence(local_smart_query_default_order)}"
+                if local_smart_query_default_order
+                else ""
+            ),
+            (
+                f"replay={render_split_order_sequence(local_smart_query_replay_order)}"
+                if local_smart_query_replay_order
+                else ""
+            ),
+            (
+                f"replay-lex-only={render_split_order_sequence(local_smart_query_replay_lex_only_order)}"
+                if local_smart_query_replay_lex_only_order
+                else ""
+            ),
+            (
+                f"replay-vec-only={render_split_order_sequence(local_smart_query_replay_vec_only_order)}"
+                if local_smart_query_replay_vec_only_order
+                else ""
+            ),
+        ]
+        if part
+    )
+
+    after_reset_smart_query_relation = derive_report_two_row_relation(
+        local_qmd_after_reset_order,
+        local_smart_query_default_order,
+        local_smart_query_replay_order,
+        default_row_key="smart_query_default",
+        replay_row_key="smart_query_replay",
+        status_prefix="smart_query",
+        divergence_prefix="after_reset_vs_smart_query",
+    )
+    after_reset_qmd_relation = derive_report_two_row_relation(
+        local_qmd_after_reset_order,
+        local_qmd_default_order,
+        local_qmd_replay_order,
+        default_row_key="qmd_default",
+        replay_row_key="qmd_replay",
+        status_prefix="qmd",
+        divergence_prefix="after_reset_vs_qmd",
+    )
+
+    enriched_report = dict(report)
+    derived_fields = {
+        "local_qmd_default_order": local_qmd_default_order,
+        "local_smart_query_default_order": local_smart_query_default_order,
+        "local_qmd_replay_order": local_qmd_replay_order,
+        "local_smart_query_replay_order": local_smart_query_replay_order,
+        "local_smart_query_replay_lex_only_order": local_smart_query_replay_lex_only_order,
+        "local_smart_query_replay_vec_only_order": local_smart_query_replay_vec_only_order,
+        "local_qmd_after_reset_order": local_qmd_after_reset_order,
+        "local_qmd_order_summary": qmd_order_summary,
+        "local_smart_query_order_summary": smart_query_order_summary,
+        "order_vs_smart_query_first_divergence": first_divergence(
+            local_qmd_default_order, local_smart_query_default_order
+        ),
+        "order_vs_replay_first_divergence": first_divergence(
+            local_qmd_default_order, local_qmd_replay_order
+        ),
+        "replay_vs_smart_query_replay_first_divergence": first_divergence(
+            local_qmd_replay_order, local_smart_query_replay_order
+        ),
+        "replay_vs_smart_query_replay_lex_only_first_divergence": (
+            first_divergence(
+                local_qmd_replay_order, local_smart_query_replay_lex_only_order
+            )
+            if local_qmd_replay_order and local_smart_query_replay_lex_only_order
+            else None
+        ),
+        "replay_vs_smart_query_replay_vec_only_first_divergence": (
+            first_divergence(
+                local_qmd_replay_order, local_smart_query_replay_vec_only_order
+            )
+            if local_qmd_replay_order and local_smart_query_replay_vec_only_order
+            else None
+        ),
+        "replay_vs_smart_query_replay_shared_prefix_length": shared_prefix_length(
+            local_qmd_replay_order, local_smart_query_replay_order
+        ),
+        "after_reset_row_relation": after_reset_smart_query_relation["status"],
+        "after_reset_matching_smart_query_rows": after_reset_smart_query_relation[
+            "matching_smart_query_rows"
+        ],
+        "after_reset_vs_smart_query_default_first_divergence": after_reset_smart_query_relation[
+            "after_reset_vs_smart_query_default_first_divergence"
+        ],
+        "after_reset_vs_smart_query_replay_first_divergence": after_reset_smart_query_relation[
+            "after_reset_vs_smart_query_replay_first_divergence"
+        ],
+        "after_reset_qmd_row_relation": after_reset_qmd_relation["status"],
+        "after_reset_matching_qmd_rows": after_reset_qmd_relation["matching_qmd_rows"],
+        "after_reset_vs_qmd_default_first_divergence": after_reset_qmd_relation[
+            "after_reset_vs_qmd_default_first_divergence"
+        ],
+        "after_reset_vs_qmd_replay_first_divergence": after_reset_qmd_relation[
+            "after_reset_vs_qmd_replay_first_divergence"
+        ],
+    }
+
+    for key, value in derived_fields.items():
+        if key not in enriched_report or enriched_report.get(key) in (None, "", [], {}):
+            enriched_report[key] = value
+
+    return enriched_report
+
+
 def shared_prefix_length(left: list[str], right: list[str]) -> int:
     prefix = 0
     for left_item, right_item in zip(left, right):
@@ -12959,6 +13165,16 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             "order_vs_smart_query_first_divergence": first_divergence(split_order, split_smart_query_order),
             "order_vs_replay_first_divergence": first_divergence(split_order, split_replay_order),
             "replay_vs_smart_query_replay_first_divergence": first_divergence(split_replay_order, split_smart_query_replay_order),
+            "replay_vs_smart_query_replay_lex_only_first_divergence": first_divergence(
+                split_replay_order, split_smart_query_replay_lex_only_order
+            )
+            if split_replay_order and split_smart_query_replay_lex_only_order
+            else None,
+            "replay_vs_smart_query_replay_vec_only_first_divergence": first_divergence(
+                split_replay_order, split_smart_query_replay_vec_only_order
+            )
+            if split_replay_order and split_smart_query_replay_vec_only_order
+            else None,
             "replay_vs_smart_query_replay_shared_prefix_length": shared_prefix_length(split_replay_order, split_smart_query_replay_order),
             "query_count": split.summary.get("qmd_structured_query_count"),
             "expansion_signature": split_signature,
@@ -13891,6 +14107,8 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split smart-query replay vector-only order: {', '.join(split.get('smart_query_replay_vec_only_order') or []) or '<none>'}",
         f"split qmd vs qmd-replay divergence: {split['order_vs_replay_first_divergence']}",
         f"split qmd-replay vs smart-query-replay divergence: {split.get('replay_vs_smart_query_replay_first_divergence', '<none>')}",
+        f"split qmd-replay vs smart-query replay lexical-only divergence: {split.get('replay_vs_smart_query_replay_lex_only_first_divergence', '<none>')}",
+        f"split qmd-replay vs smart-query replay vector-only divergence: {split.get('replay_vs_smart_query_replay_vec_only_first_divergence', '<none>')}",
         f"split qmd-replay vs smart-query-replay shared prefix length: {split.get('replay_vs_smart_query_replay_shared_prefix_length', 0)}",
         f"split qmd-after-reset order: {', '.join(split_reset_order) or '<none>'}",
         f"split qmd vs qmd-after-reset divergence: {split_cache_reset.get('order_first_divergence', '<none>')}",
@@ -15686,6 +15904,124 @@ def summarize_local_report_query_two_maintained_family_state(
     return {}
 
 
+def summarize_local_replay_alignment(
+    qmd_replay_order: list[str],
+    smart_query_replay_order: list[str],
+    smart_query_replay_lex_only_order: list[str],
+    smart_query_replay_vec_only_order: list[str],
+    reopened_local_bucket_keys: list[str],
+    qmd_internal_bucket_keys: list[str],
+) -> tuple[bool, str, str]:
+    local_replay_exact_match = bool(qmd_replay_order) and bool(
+        smart_query_replay_order
+    ) and first_divergence(qmd_replay_order, smart_query_replay_order) in (None, "none")
+
+    if local_replay_exact_match:
+        remaining_local_replay_bucket_labels = [
+            compatibility_target_bucket_label(bucket_key)
+            for bucket_key in reopened_local_bucket_keys
+            if bucket_key != "replay_order"
+        ]
+        if "replay_order" in qmd_internal_bucket_keys:
+            summary = (
+                "smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam"
+            )
+            if remaining_local_replay_bucket_labels:
+                summary += (
+                    " while local smart-query seams stay on "
+                    + render_surface_list(remaining_local_replay_bucket_labels)
+                )
+            else:
+                summary += (
+                    " and no local smart-query seam remains on replay order"
+                )
+        else:
+            summary = "smart-query replay already exact-matches qmd replay on this anchor"
+        return True, "exact_match", summary
+
+    replay_divergence = (
+        first_divergence(qmd_replay_order, smart_query_replay_order)
+        if qmd_replay_order and smart_query_replay_order
+        else None
+    )
+    lex_only_divergence = (
+        first_divergence(qmd_replay_order, smart_query_replay_lex_only_order)
+        if qmd_replay_order and smart_query_replay_lex_only_order
+        else None
+    )
+    vec_only_divergence = (
+        first_divergence(qmd_replay_order, smart_query_replay_vec_only_order)
+        if qmd_replay_order and smart_query_replay_vec_only_order
+        else None
+    )
+    lex_only_exact_match = bool(qmd_replay_order) and bool(
+        smart_query_replay_lex_only_order
+    ) and lex_only_divergence in (None, "none")
+    vec_only_exact_match = bool(qmd_replay_order) and bool(
+        smart_query_replay_vec_only_order
+    ) and vec_only_divergence in (None, "none")
+
+    replay_divergence_summary = str(replay_divergence or "unknown divergence")
+
+    if lex_only_exact_match and vec_only_exact_match:
+        return (
+            False,
+            "combined_replay_still_diverges_after_both_split_branches_match_qmd_replay",
+            "smart-query replay still diverges from qmd replay "
+            f"({replay_divergence_summary}), but both lexical-only and vector-only replay branches already exact-match qmd replay, so the surviving replay seam now sits in how smart-query combines those branches rather than in either branch alone",
+        )
+
+    if vec_only_exact_match:
+        lexical_divergence_summary = str(
+            lex_only_divergence or replay_divergence or "unknown divergence"
+        )
+        return (
+            False,
+            "surviving_replay_seam_is_lexical_only",
+            "smart-query replay still diverges from qmd replay "
+            f"({replay_divergence_summary}), but vector-only replay already exact-matches qmd replay while lexical-only replay still diverges "
+            f"({lexical_divergence_summary}), so the surviving replay seam is lexical-only",
+        )
+
+    if lex_only_exact_match:
+        vector_divergence_summary = str(
+            vec_only_divergence or replay_divergence or "unknown divergence"
+        )
+        return (
+            False,
+            "surviving_replay_seam_is_vector_only",
+            "smart-query replay still diverges from qmd replay "
+            f"({replay_divergence_summary}), but lexical-only replay already exact-matches qmd replay while vector-only replay still diverges "
+            f"({vector_divergence_summary}), so the surviving replay seam is vector-only",
+        )
+
+    if smart_query_replay_lex_only_order and smart_query_replay_vec_only_order:
+        return (
+            False,
+            "replay_seam_still_spans_lexical_and_vector_branches",
+            "smart-query replay still diverges from qmd replay "
+            f"({replay_divergence_summary}), and neither lexical-only replay ({str(lex_only_divergence or 'unknown divergence')}) nor vector-only replay ({str(vec_only_divergence or 'unknown divergence')}) exact-matches qmd replay, so the replay seam still spans both replay branches",
+        )
+
+    if smart_query_replay_lex_only_order:
+        return (
+            False,
+            "replay_seam_split_evidence_only_has_lexical_branch",
+            "smart-query replay still diverges from qmd replay "
+            f"({replay_divergence_summary}), and the only available split replay branch is lexical-only ({str(lex_only_divergence or 'unknown divergence')}), so the replay seam cannot yet be isolated beyond that lexical branch evidence",
+        )
+
+    if smart_query_replay_vec_only_order:
+        return (
+            False,
+            "replay_seam_split_evidence_only_has_vector_branch",
+            "smart-query replay still diverges from qmd replay "
+            f"({replay_divergence_summary}), and the only available split replay branch is vector-only ({str(vec_only_divergence or 'unknown divergence')}), so the replay seam cannot yet be isolated beyond that vector branch evidence",
+        )
+
+    return False, "replay_seam_split_evidence_missing", ""
+
+
 def evaluate_local_split_bundle_report(
     report: dict[str, Any],
     fallback_index: int,
@@ -15710,6 +16046,22 @@ def evaluate_local_split_bundle_report(
 
     default_divergence = first_divergence(default_order, smart_query_order)
     replay_divergence = first_divergence(replay_order, smart_query_replay_order)
+    replay_lex_only_divergence = (
+        first_divergence(replay_order, smart_query_replay_lex_only_order)
+        if replay_order and smart_query_replay_lex_only_order
+        else None
+    )
+    replay_vec_only_divergence = (
+        first_divergence(replay_order, smart_query_replay_vec_only_order)
+        if replay_order and smart_query_replay_vec_only_order
+        else None
+    )
+    replay_lex_only_exact_match = bool(replay_order) and bool(
+        smart_query_replay_lex_only_order
+    ) and replay_lex_only_divergence in (None, "none")
+    replay_vec_only_exact_match = bool(replay_order) and bool(
+        smart_query_replay_vec_only_order
+    ) and replay_vec_only_divergence in (None, "none")
     reset_divergence = (
         first_divergence(reset_order, smart_query_order) if reset_order else None
     )
@@ -15751,6 +16103,19 @@ def evaluate_local_split_bundle_report(
             f"after_reset_order=qmd after-reset vs default ({qmd_after_reset_divergence})"
         )
 
+    (
+        local_replay_exact_match,
+        local_replay_alignment_status,
+        local_replay_alignment_summary,
+    ) = summarize_local_replay_alignment(
+        replay_order,
+        smart_query_replay_order,
+        smart_query_replay_lex_only_order,
+        smart_query_replay_vec_only_order,
+        reopened_local_bucket_keys,
+        qmd_internal_bucket_keys,
+    )
+
     evaluated_report = {
         "bundle_label": bundle_label,
         "split_bundle_dir": str(report.get("split_bundle_dir") or "<none>"),
@@ -15779,6 +16144,17 @@ def evaluate_local_split_bundle_report(
         "local_smart_query_green": (
             default_divergence == "none" and replay_divergence == "none"
         ),
+        "local_replay_exact_match": local_replay_exact_match,
+        "local_replay_alignment_status": local_replay_alignment_status,
+        "local_replay_alignment_summary": local_replay_alignment_summary,
+        "local_replay_lex_only_exact_match": replay_lex_only_exact_match,
+        "local_replay_vec_only_exact_match": replay_vec_only_exact_match,
+        "local_replay_lex_only_divergence": str(
+            replay_lex_only_divergence or ""
+        ).strip(),
+        "local_replay_vec_only_divergence": str(
+            replay_vec_only_divergence or ""
+        ).strip(),
         "qmd_internal_bucket_keys": qmd_internal_bucket_keys,
         "qmd_internal_bucket_labels": [
             compatibility_target_bucket_label(bucket_key)
@@ -15958,6 +16334,27 @@ def summarize_newest_emitted_split_bundle(
         ).strip(),
         "local_smart_query_order_summary": str(
             newest_report.get("local_smart_query_order_summary") or ""
+        ).strip(),
+        "local_replay_exact_match": bool(
+            newest_report.get("local_replay_exact_match")
+        ),
+        "local_replay_alignment_status": str(
+            newest_report.get("local_replay_alignment_status") or "unknown"
+        ).strip(),
+        "local_replay_alignment_summary": str(
+            newest_report.get("local_replay_alignment_summary") or ""
+        ).strip(),
+        "local_replay_lex_only_exact_match": bool(
+            newest_report.get("local_replay_lex_only_exact_match")
+        ),
+        "local_replay_vec_only_exact_match": bool(
+            newest_report.get("local_replay_vec_only_exact_match")
+        ),
+        "local_replay_lex_only_divergence": str(
+            newest_report.get("local_replay_lex_only_divergence") or ""
+        ).strip(),
+        "local_replay_vec_only_divergence": str(
+            newest_report.get("local_replay_vec_only_divergence") or ""
         ).strip(),
         "local_shape_summary": str(newest_report.get("local_shape_summary") or "").strip(),
         "local_qmd_internal_shape_summary": str(
@@ -17804,6 +18201,16 @@ def summarize_latest_local_smart_query_red_anchor(
         for item in (anchor.get("smart_query_replay_order") or [])
         if str(item).strip()
     ]
+    local_smart_query_replay_lex_only_order = [
+        str(item)
+        for item in (anchor.get("smart_query_replay_lex_only_order") or [])
+        if str(item).strip()
+    ]
+    local_smart_query_replay_vec_only_order = [
+        str(item)
+        for item in (anchor.get("smart_query_replay_vec_only_order") or [])
+        if str(item).strip()
+    ]
     local_qmd_after_reset_order = [
         str(item) for item in (anchor.get("reset_order") or []) if str(item).strip()
     ]
@@ -17814,36 +18221,38 @@ def summarize_latest_local_smart_query_red_anchor(
     local_qmd_internal_shape_summary = str(
         anchor.get("qmd_internal_shape_summary") or ""
     ).strip()
-    local_replay_alignment_summary = ""
-    local_replay_exact_match = bool(local_qmd_replay_order) and bool(
-        local_smart_query_replay_order
-    ) and first_divergence(local_qmd_replay_order, local_smart_query_replay_order) in (
-        None,
-        "none",
+    (
+        local_replay_exact_match,
+        local_replay_alignment_status,
+        local_replay_alignment_summary,
+    ) = summarize_local_replay_alignment(
+        local_qmd_replay_order,
+        local_smart_query_replay_order,
+        local_smart_query_replay_lex_only_order,
+        local_smart_query_replay_vec_only_order,
+        reopened_local_bucket_keys,
+        local_qmd_internal_bucket_keys,
     )
-    if local_replay_exact_match:
-        remaining_local_replay_bucket_labels = [
-            compatibility_target_bucket_label(bucket_key)
-            for bucket_key in reopened_local_bucket_keys
-            if bucket_key != "replay_order"
-        ]
-        if "replay_order" in local_qmd_internal_bucket_keys:
-            local_replay_alignment_summary = (
-                "smart-query replay already exact-matches qmd replay on this anchor, so replay order remains only a same-row qmd-only seam"
-            )
-            if remaining_local_replay_bucket_labels:
-                local_replay_alignment_summary += (
-                    " while local smart-query seams stay on "
-                    + render_surface_list(remaining_local_replay_bucket_labels)
-                )
-            else:
-                local_replay_alignment_summary += (
-                    " and no local smart-query seam remains on replay order"
-                )
-        else:
-            local_replay_alignment_summary = (
-                "smart-query replay already exact-matches qmd replay on this anchor"
-            )
+    local_replay_lex_only_divergence = (
+        first_divergence(
+            local_qmd_replay_order, local_smart_query_replay_lex_only_order
+        )
+        if local_qmd_replay_order and local_smart_query_replay_lex_only_order
+        else None
+    )
+    local_replay_vec_only_divergence = (
+        first_divergence(
+            local_qmd_replay_order, local_smart_query_replay_vec_only_order
+        )
+        if local_qmd_replay_order and local_smart_query_replay_vec_only_order
+        else None
+    )
+    local_replay_lex_only_exact_match = bool(local_qmd_replay_order) and bool(
+        local_smart_query_replay_lex_only_order
+    ) and local_replay_lex_only_divergence in (None, "none")
+    local_replay_vec_only_exact_match = bool(local_qmd_replay_order) and bool(
+        local_smart_query_replay_vec_only_order
+    ) and local_replay_vec_only_divergence in (None, "none")
     local_cache_reset_checkpoint_summary = ""
     local_reset_divergence = str(anchor.get("reset_divergence") or "").strip()
     if (
@@ -18925,7 +19334,16 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_shape_summary": local_shape_summary,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
         "local_replay_exact_match": local_replay_exact_match,
+        "local_replay_alignment_status": local_replay_alignment_status,
         "local_replay_alignment_summary": local_replay_alignment_summary,
+        "local_replay_lex_only_exact_match": local_replay_lex_only_exact_match,
+        "local_replay_vec_only_exact_match": local_replay_vec_only_exact_match,
+        "local_replay_lex_only_divergence": str(
+            local_replay_lex_only_divergence or ""
+        ).strip(),
+        "local_replay_vec_only_divergence": str(
+            local_replay_vec_only_divergence or ""
+        ).strip(),
         "local_cache_reset_checkpoint_summary": local_cache_reset_checkpoint_summary,
         "local_query_family_summary": (
             anchor.get("_lineage_query_family_summary")
@@ -29506,6 +29924,38 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 f"- anchor replay alignment: {local_replay_alignment_summary}"
             )
+        local_replay_lex_only_exact_match = bool(
+            latest_local_smart_query_red_anchor.get("local_replay_lex_only_exact_match")
+        )
+        local_replay_lex_only_divergence = str(
+            latest_local_smart_query_red_anchor.get("local_replay_lex_only_divergence")
+            or ""
+        ).strip()
+        if local_replay_lex_only_exact_match or local_replay_lex_only_divergence:
+            lines.append(
+                "- anchor replay lexical-only branch: "
+                + (
+                    "exact-match"
+                    if local_replay_lex_only_exact_match
+                    else f"diverges at {local_replay_lex_only_divergence}"
+                )
+            )
+        local_replay_vec_only_exact_match = bool(
+            latest_local_smart_query_red_anchor.get("local_replay_vec_only_exact_match")
+        )
+        local_replay_vec_only_divergence = str(
+            latest_local_smart_query_red_anchor.get("local_replay_vec_only_divergence")
+            or ""
+        ).strip()
+        if local_replay_vec_only_exact_match or local_replay_vec_only_divergence:
+            lines.append(
+                "- anchor replay vector-only branch: "
+                + (
+                    "exact-match"
+                    if local_replay_vec_only_exact_match
+                    else f"diverges at {local_replay_vec_only_divergence}"
+                )
+            )
         local_cache_reset_checkpoint_summary = str(
             latest_local_smart_query_red_anchor.get(
                 "local_cache_reset_checkpoint_summary"
@@ -33390,7 +33840,9 @@ def main() -> int:
     if len(selected_split_bundle_dirs) == 1:
         if args.prior_family_report_json is not None:
             parser.error("--prior-family-report-json only applies to multi-bundle family summaries")
-        report = build_report(args.maintained_report_dir, selected_split_bundle_dirs[0])
+        report = enrich_direct_local_order_aliases(
+            build_report(args.maintained_report_dir, selected_split_bundle_dirs[0])
+        )
         report["input_split_bundle_compatibility"] = input_split_bundle_compatibility
         report.update(selection_metadata)
         if qmd_source_inspection:
@@ -33451,7 +33903,12 @@ def main() -> int:
                 input_split_bundle_compatibility["selected_bundle_source_reason"] = (
                     "reuse prior frozen selected bundle subset for selection-mode-comparable continuity"
                 )
-        reports = [build_report(args.maintained_report_dir, split_bundle_dir) for split_bundle_dir in selected_split_bundle_dirs]
+        reports = [
+            enrich_direct_local_order_aliases(
+                build_report(args.maintained_report_dir, split_bundle_dir)
+            )
+            for split_bundle_dir in selected_split_bundle_dirs
+        ]
         if previous_summary is None:
             report = summarize_split_bundle_branch_selector_reports(reports)
         else:
