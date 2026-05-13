@@ -10651,6 +10651,11 @@ def finalize_split_bundle_branch_selector_summary_fields(
                 summary.get("newest_emitted_split_bundle")
             )
         )
+        summary.update(
+            flatten_newest_emitted_split_bundle_top_level_fields(
+                summary.get("newest_emitted_split_bundle")
+            )
+        )
 
     if summary.get("newest_emitted_split_bundle_transition"):
         summary["newest_emitted_split_bundle_transition"] = (
@@ -16530,6 +16535,45 @@ def resolve_newest_emitted_split_bundle_render_fields(
         resolved["authority_note"] = authority_note
 
     return resolved
+
+
+def flatten_newest_emitted_split_bundle_top_level_fields(
+    newest_emitted_split_bundle: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(newest_emitted_split_bundle, dict):
+        return {}
+
+    flattened_fields: dict[str, Any] = {}
+    for key in (
+        "status",
+        "summary",
+        "active_latest_local_red_anchor_bundle_label",
+        "active_latest_local_red_anchor_reopened_local_bucket_keys",
+        "active_latest_local_red_anchor_reopened_local_review_lines",
+        "reopened_local_bucket_keys",
+        "local_qmd_internal_bucket_keys",
+        "local_qmd_default_order",
+        "local_qmd_replay_order",
+        "local_qmd_after_reset_order",
+        "local_smart_query_default_order",
+        "local_smart_query_replay_order",
+        "local_smart_query_replay_lex_only_order",
+        "local_smart_query_replay_vec_only_order",
+        "local_qmd_order_summary",
+        "local_smart_query_order_summary",
+        "local_replay_exact_match",
+        "local_replay_alignment_status",
+        "local_replay_alignment_summary",
+        "local_replay_lex_only_exact_match",
+        "local_replay_vec_only_exact_match",
+        "local_replay_lex_only_divergence",
+        "local_replay_vec_only_divergence",
+        "local_shape_summary",
+        "local_qmd_internal_shape_summary",
+        "authority_note",
+    ):
+        flattened_fields[f"newest_emitted_split_bundle_{key}"] = newest_emitted_split_bundle.get(key)
+    return flattened_fields
 
 
 def count_known_compatibility_target_bucket_labels_in_summary(summary: str | None) -> int:

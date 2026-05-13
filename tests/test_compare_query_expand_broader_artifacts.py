@@ -32900,6 +32900,8 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
                         "stale replay",
                         "stale default",
                     ],
+                    "local_qmd_default_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "local_smart_query_replay_vec_only_order": ["beta.md", "epsilon.md"],
                     "authority_note": "stale newest emitted note",
                 }
             }
@@ -32929,6 +32931,34 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             newest_emitted["summary"],
             newest_emitted["relation_to_active_latest_local_red_anchor_summary"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_status"],
+            newest_emitted["status"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_summary"],
+            newest_emitted["summary"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"],
+            newest_emitted["active_latest_local_red_anchor_bundle_label"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_local_qmd_internal_bucket_keys"],
+            newest_emitted["local_qmd_internal_bucket_keys"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_local_qmd_default_order"],
+            newest_emitted["local_qmd_default_order"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_local_smart_query_replay_vec_only_order"],
+            newest_emitted["local_smart_query_replay_vec_only_order"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle_authority_note"],
+            newest_emitted["authority_note"],
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_recomputes_newest_emitted_split_bundle_fields_from_label_only_payload(self) -> None:
