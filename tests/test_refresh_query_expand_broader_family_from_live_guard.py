@@ -355,6 +355,18 @@ class DerivedClaimTests(unittest.TestCase):
             claim["after_reset_vs_qmd_replay_first_divergence"],
             "#1: epsilon.md != beta.md",
         )
+        self.assertEqual(
+            claim["local_qmd_internal_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            claim["local_qmd_internal_bucket_labels"],
+            ["replay order", "after-reset order"],
+        )
+        self.assertEqual(
+            claim["local_qmd_internal_shape_summary"],
+            "qmd replay diverges from qmd default (#1: epsilon.md != beta.md); qmd after-reset matches qmd default only",
+        )
         self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
 
     def test_derive_newest_local_pair_claim_marks_default_and_replay_reopen(self) -> None:
@@ -379,6 +391,14 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(claim["status"], "not_green_on_default_and_replay")
         self.assertEqual(claim["local_open_bucket_keys"], ["default_order", "replay_order"])
         self.assertEqual(claim["local_closed_bucket_keys"], ["after_reset_order"])
+        self.assertEqual(
+            claim["local_qmd_internal_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            claim["local_qmd_internal_shape_summary"],
+            "qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset matches qmd replay only",
+        )
 
     def test_derive_newest_local_pair_claim_marks_default_replay_and_after_reset_reopen(self) -> None:
         claim = MODULE.derive_newest_local_pair_claim(
@@ -405,6 +425,14 @@ class DerivedClaimTests(unittest.TestCase):
             ["default_order", "replay_order", "after_reset_order"],
         )
         self.assertEqual(claim["local_closed_bucket_keys"], [])
+        self.assertEqual(
+            claim["local_qmd_internal_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            claim["local_qmd_internal_shape_summary"],
+            "qmd replay diverges from qmd default (#1: beta.md != epsilon.md); qmd after-reset matches neither qmd row",
+        )
 
     def test_derive_current_code_honesty_delta_marks_broader_current_code_runtime_only_blockers(self) -> None:
         claim = MODULE.derive_current_code_honesty_delta(
@@ -706,6 +734,10 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "newest_local_pair_local_qmd_internal_buckets=replay_order,after_reset_order",
+                stdout_text,
+            )
+            self.assertIn(
                 "after_reset_matching_qmd_rows=qmd_default",
                 stdout_text,
             )
@@ -751,6 +783,18 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_closed_bucket_keys"],
                 ["default_order", "replay_order", "after_reset_order"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_bucket_keys"],
+                ["replay_order", "after_reset_order"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_bucket_labels"],
+                ["replay order", "after-reset order"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_shape_summary"],
+                "qmd replay diverges from qmd default (#1: epsilon.md != beta.md); qmd after-reset matches qmd default only",
             )
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["after_reset_row_relation"],
@@ -860,6 +904,18 @@ class MainFlowTests(unittest.TestCase):
                 summary["newest_local_pair_status"],
                 "green_on_default_and_replay_after_reset_closed",
             )
+            self.assertEqual(
+                summary["newest_local_pair_local_qmd_internal_bucket_keys"],
+                ["replay_order", "after_reset_order"],
+            )
+            self.assertEqual(
+                summary["newest_local_pair_local_qmd_internal_bucket_labels"],
+                ["replay order", "after-reset order"],
+            )
+            self.assertEqual(
+                summary["newest_local_pair_local_qmd_internal_shape_summary"],
+                "qmd replay diverges from qmd default (#1: epsilon.md != beta.md); qmd after-reset matches qmd default only",
+            )
             self.assertEqual(summary["after_reset_row_relation"], "matches_smart_query_default_only")
             self.assertEqual(summary["after_reset_qmd_row_relation"], "matches_qmd_default_only")
             self.assertEqual(
@@ -868,7 +924,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["qmd_source_dist_root"], "/tmp/qmd-dist")
             self.assertIn(
-                "open=none; closed=default_order, replay_order, after_reset_order",
+                "open=none; closed=default_order, replay_order, after_reset_order; qmd_internal=replay_order, after_reset_order",
                 summary["newest_local_pair_summary"],
             )
             self.assertIn(
@@ -1449,6 +1505,18 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["after_reset_vs_qmd_replay_first_divergence"],
                     "#1: epsilon.md != beta.md",
+                )
+                self.assertEqual(
+                    report["newest_local_pair_local_qmd_internal_bucket_keys"],
+                    ["replay_order", "after_reset_order"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_local_qmd_internal_bucket_labels"],
+                    ["replay order", "after-reset order"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_local_qmd_internal_shape_summary"],
+                    "qmd replay diverges from qmd default (#1: epsilon.md != beta.md); qmd after-reset matches qmd default only",
                 )
                 self.assertEqual(report["qmd_source_dist_root"], "/tmp/qmd-dist")
                 self.assertEqual(

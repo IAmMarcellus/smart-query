@@ -20,6 +20,13 @@ DEFAULT_SPLIT_ROOT = pathlib.Path("target/probe-artifacts/query-expand-side-by-s
 BUNDLE_LINE_RE = re.compile(
     r"replay-aware artifact bundle:\s*(?P<bundle_path>\S*query-expand-side-by-side/(?P<bundle_label>[^/\s]+))"
 )
+BUCKET_LABELS = {
+    "default_order": "default order",
+    "replay_order": "replay order",
+    "after_reset_order": "after-reset order",
+    "query_two": "query-#2",
+    "later_query_drift": "later-query drift",
+}
 
 
 def build_live_guard_command(test_name: str) -> list[str]:
@@ -422,6 +429,15 @@ def annotate_rebuilt_report(
             "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
             "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
             "newest_local_pair_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+            "newest_local_pair_local_qmd_internal_bucket_keys": summary.get(
+                "newest_local_pair_local_qmd_internal_bucket_keys"
+            ),
+            "newest_local_pair_local_qmd_internal_bucket_labels": summary.get(
+                "newest_local_pair_local_qmd_internal_bucket_labels"
+            ),
+            "newest_local_pair_local_qmd_internal_shape_summary": summary.get(
+                "newest_local_pair_local_qmd_internal_shape_summary"
+            ),
             "default_order_first_divergence": summary.get("default_order_first_divergence"),
             "replay_order_first_divergence": summary.get("replay_order_first_divergence"),
             "order_vs_replay_first_divergence": summary.get("order_vs_replay_first_divergence"),
@@ -975,6 +991,36 @@ def derive_after_reset_row_relation(
     )
 
 
+def bucket_label(bucket_key: str) -> str:
+    return BUCKET_LABELS.get(bucket_key, bucket_key)
+
+
+def summarize_newest_local_qmd_internal_shape(
+    order_vs_replay_first_divergence: object,
+    after_reset_qmd_row_relation: dict[str, object],
+) -> str:
+    if order_vs_replay_first_divergence == "none":
+        replay_summary = "qmd replay matches qmd default"
+    elif order_vs_replay_first_divergence is None:
+        replay_summary = "qmd replay relation not captured"
+    else:
+        replay_summary = f"qmd replay diverges from qmd default ({order_vs_replay_first_divergence})"
+
+    after_reset_qmd_status = str(after_reset_qmd_row_relation.get("status") or "")
+    if after_reset_qmd_status == "matches_qmd_default_and_replay":
+        after_reset_summary = "qmd after-reset matches qmd default and replay"
+    elif after_reset_qmd_status == "matches_qmd_default_only":
+        after_reset_summary = "qmd after-reset matches qmd default only"
+    elif after_reset_qmd_status == "matches_qmd_replay_only":
+        after_reset_summary = "qmd after-reset matches qmd replay only"
+    elif after_reset_qmd_status == "matches_neither_qmd_row":
+        after_reset_summary = "qmd after-reset matches neither qmd row"
+    else:
+        after_reset_summary = "qmd after-reset relation not captured"
+
+    return f"{replay_summary}; {after_reset_summary}"
+
+
 def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, object]:
     split = pair_report.get("split")
     split_dict = split if isinstance(split, dict) else {}
@@ -987,6 +1033,12 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     replay_order_first_divergence = str(
         split_dict.get("replay_vs_smart_query_replay_first_divergence") or "unknown"
     )
+    order_vs_replay_first_divergence = split_dict.get("order_vs_replay_first_divergence")
+    if order_vs_replay_first_divergence is None:
+        order_vs_replay_first_divergence = _compute_first_divergence(
+            split_dict.get("order"),
+            split_dict.get("replay_order"),
+        )
     after_reset_smart_query_row_relation = derive_two_row_relation(
         cache_reset_split_dict.get("reset_order"),
         split_dict.get("smart_query_order"),
@@ -1041,6 +1093,22 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     if after_reset_order_first_divergence == "none":
         local_closed_bucket_keys.append("after_reset_order")
 
+    local_qmd_internal_bucket_keys: list[str] = []
+    if order_vs_replay_first_divergence not in (None, "none"):
+        local_qmd_internal_bucket_keys.append("replay_order")
+    if after_reset_qmd_row_relation["status"] not in (
+        "matches_qmd_default_and_replay",
+        "not_captured",
+    ):
+        local_qmd_internal_bucket_keys.append("after_reset_order")
+    local_qmd_internal_bucket_labels = [
+        bucket_label(bucket_key) for bucket_key in local_qmd_internal_bucket_keys
+    ]
+    local_qmd_internal_shape_summary = summarize_newest_local_qmd_internal_shape(
+        order_vs_replay_first_divergence,
+        after_reset_qmd_row_relation,
+    )
+
     split_bundle_dir = str(pair_report.get("split_bundle_dir") or "").strip()
     bundle_label = str(pair_report.get("live_guard_bundle_label") or "").strip()
     if not bundle_label and split_bundle_dir:
@@ -1073,7 +1141,10 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         ],
         "local_open_bucket_keys": local_open_bucket_keys,
         "local_closed_bucket_keys": local_closed_bucket_keys,
-        "order_vs_replay_first_divergence": split_dict.get("order_vs_replay_first_divergence"),
+        "local_qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
+        "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
+        "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
+        "order_vs_replay_first_divergence": order_vs_replay_first_divergence,
         "qmd_source_dist_root": (
             pair_report.get("qmd_source_inspection", {}).get("dist_root")
             if isinstance(pair_report.get("qmd_source_inspection"), dict)
@@ -1464,6 +1535,7 @@ def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
         f"bundle {bundle_label}: status={claim.get('status') or 'unknown'}; "
         f"open={_format_bucket_keys(claim.get('local_open_bucket_keys'))}; "
         f"closed={_format_bucket_keys(claim.get('local_closed_bucket_keys'))}; "
+        f"qmd_internal={_format_bucket_keys(claim.get('local_qmd_internal_bucket_keys'))}; "
         f"after_reset_smart_query={claim.get('after_reset_row_relation') or 'unknown'}; "
         f"after_reset_qmd={claim.get('after_reset_qmd_row_relation') or 'unknown'}"
     )
@@ -1528,6 +1600,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "newest_local_pair_summary": summarize_newest_local_pair_claim(newest_local_pair_dict),
         "newest_local_pair_open_bucket_keys": newest_local_pair_dict.get("local_open_bucket_keys"),
         "newest_local_pair_closed_bucket_keys": newest_local_pair_dict.get("local_closed_bucket_keys"),
+        "newest_local_pair_local_qmd_internal_bucket_keys": newest_local_pair_dict.get(
+            "local_qmd_internal_bucket_keys"
+        ),
+        "newest_local_pair_local_qmd_internal_bucket_labels": newest_local_pair_dict.get(
+            "local_qmd_internal_bucket_labels"
+        ),
+        "newest_local_pair_local_qmd_internal_shape_summary": newest_local_pair_dict.get(
+            "local_qmd_internal_shape_summary"
+        ),
         "default_order_first_divergence": newest_local_pair_dict.get("default_order_first_divergence"),
         "replay_order_first_divergence": newest_local_pair_dict.get("replay_order_first_divergence"),
         "order_vs_replay_first_divergence": newest_local_pair_dict.get(
@@ -2352,6 +2433,10 @@ def main() -> int:
     print(
         "newest_local_pair_open_buckets="
         f"{','.join(summary['evidence_claims']['newest_local_pair']['local_open_bucket_keys'])}"
+    )
+    print(
+        "newest_local_pair_local_qmd_internal_buckets="
+        f"{','.join(summary['evidence_claims']['newest_local_pair']['local_qmd_internal_bucket_keys'])}"
     )
     print(
         "after_reset_row_relation="
