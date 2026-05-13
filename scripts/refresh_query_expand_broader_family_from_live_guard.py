@@ -1278,9 +1278,22 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
     prior_family_report_reference_dict = (
         prior_family_report_reference if isinstance(prior_family_report_reference, dict) else {}
     )
+    explicit_bundle_count_contract_decision = (
+        continuity_dict.get("explicit_bundle_count_contract_decision")
+        or freeze_gate_dict.get("explicit_bundle_count_contract_decision")
+        or freeze_vs_runtime_dict.get("explicit_bundle_count_contract_decision")
+    )
+    explicit_bundle_count_contract_decision_dict = (
+        explicit_bundle_count_contract_decision
+        if isinstance(explicit_bundle_count_contract_decision, dict)
+        else {}
+    )
     compatibility_target_narrowing = report.get("compatibility_target_narrowing")
     compatibility_target_narrowing_dict = (
         compatibility_target_narrowing if isinstance(compatibility_target_narrowing, dict) else {}
+    )
+    bundle_count_contract_review = derive_bundle_count_contract_review(
+        explicit_bundle_count_contract_decision_dict
     )
 
     blocking_bucket_keys = _normalize_string_list(runtime_retarget_gate_dict.get("blocking_bucket_keys"))
@@ -1315,6 +1328,22 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
         "selected_bundle_source": report.get("selected_bundle_source"),
         "carried_drift_bucket_keys": carried_drift_bucket_keys,
         "metadata_only_changed_bucket_keys": metadata_only_changed_bucket_keys,
+        "bundle_count_contract_active": bundle_count_contract_review["active"],
+        "bundle_count_contract_accepted_by_policy": bundle_count_contract_review[
+            "accepted_by_policy"
+        ],
+        "bundle_count_contract_review_status": bundle_count_contract_review["status"],
+        "bundle_count_contract_review_summary": bundle_count_contract_review["summary"],
+        "bundle_count_drift_lines": bundle_count_contract_review["bundle_count_drift_lines"],
+        "pending_explicit_review_bucket_keys": bundle_count_contract_review[
+            "pending_explicit_review_bucket_keys"
+        ],
+        "pending_explicit_review_bucket_labels": bundle_count_contract_review[
+            "pending_explicit_review_bucket_labels"
+        ],
+        "pending_explicit_review_bundle_count_drift_lines": bundle_count_contract_review[
+            "pending_explicit_review_bundle_count_drift_lines"
+        ],
         "runtime_blocking_bucket_keys": blocking_bucket_keys,
         "runtime_only_blocking_bucket_keys": runtime_only_blocking_bucket_keys,
         "runtime_blocking_changed_bucket_keys": runtime_blocking_changed_bucket_keys,
@@ -1646,6 +1675,49 @@ def _format_bucket_keys(bucket_keys: object) -> str:
     return ", ".join(values) if values else "none"
 
 
+def derive_bundle_count_contract_review(decision: dict[str, object]) -> dict[str, object]:
+    active = bool(decision.get("active"))
+    accepted_by_policy = bool(decision.get("accepted_by_policy"))
+    bucket_keys = _normalize_string_list(decision.get("bucket_keys"))
+    bundle_count_drift_lines = _normalize_string_list(decision.get("bundle_count_drift_lines"))
+    pending_explicit_review_bucket_keys = _normalize_string_list(
+        decision.get("pending_explicit_review_bucket_keys")
+    )
+    pending_explicit_review_bucket_labels = _normalize_string_list(
+        decision.get("pending_explicit_review_bucket_labels")
+    )
+    pending_explicit_review_bundle_count_drift_lines = _normalize_string_list(
+        decision.get("pending_explicit_review_bundle_count_drift_lines")
+    )
+
+    if not active:
+        status = "not_active"
+        summary = "not_active"
+    elif accepted_by_policy:
+        status = "accepted_by_policy"
+        summary = f"accepted_by_policy={_format_bucket_keys(bucket_keys)}"
+    elif pending_explicit_review_bucket_keys:
+        status = "pending_explicit_review"
+        summary = (
+            "pending_explicit_review="
+            f"{_format_bucket_keys(pending_explicit_review_bucket_keys)}"
+        )
+    else:
+        status = "review_required"
+        summary = f"review_required={_format_bucket_keys(bucket_keys)}"
+
+    return {
+        "active": active,
+        "accepted_by_policy": accepted_by_policy,
+        "status": status,
+        "summary": summary,
+        "bundle_count_drift_lines": bundle_count_drift_lines,
+        "pending_explicit_review_bucket_keys": pending_explicit_review_bucket_keys,
+        "pending_explicit_review_bucket_labels": pending_explicit_review_bucket_labels,
+        "pending_explicit_review_bundle_count_drift_lines": pending_explicit_review_bundle_count_drift_lines,
+    }
+
+
 def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
     bundle_label = str(claim.get("bundle_label") or "unknown-bundle")
     query_shape_summary = claim.get("query_shape_summary") or summarize_newest_local_query_shape(
@@ -1667,7 +1739,7 @@ def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
 
 
 def summarize_family_claim(claim: dict[str, object]) -> str:
-    return (
+    summary = (
         f"selected_bundle_count={claim.get('selected_bundle_count')}; "
         f"continuity={claim.get('continuity_status') or 'unknown'}; "
         f"freeze_gate={claim.get('freeze_gate_status') or 'unknown'}; "
@@ -1675,6 +1747,12 @@ def summarize_family_claim(claim: dict[str, object]) -> str:
         f"carried={_format_bucket_keys(claim.get('carried_drift_bucket_keys'))}; "
         f"runtime_only={_format_bucket_keys(claim.get('runtime_only_blocking_bucket_keys'))}"
     )
+    bundle_count_contract_review_summary = str(
+        claim.get("bundle_count_contract_review_summary") or ""
+    ).strip()
+    if bundle_count_contract_review_summary and bundle_count_contract_review_summary != "not_active":
+        summary += f"; bundle_count_contract={bundle_count_contract_review_summary}"
+    return summary
 
 
 def summarize_latest_local_anchor_freeze_vs_runtime_relation(
@@ -1997,6 +2075,21 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_carried_drift_bucket_keys": authoritative_family_dict.get(
             "carried_drift_bucket_keys"
         ),
+        "authoritative_family_bundle_count_contract_review_status": authoritative_family_dict.get(
+            "bundle_count_contract_review_status"
+        ),
+        "authoritative_family_bundle_count_contract_review_summary": authoritative_family_dict.get(
+            "bundle_count_contract_review_summary"
+        ),
+        "authoritative_family_bundle_count_drift_lines": authoritative_family_dict.get(
+            "bundle_count_drift_lines"
+        ),
+        "authoritative_family_pending_explicit_review_bucket_keys": authoritative_family_dict.get(
+            "pending_explicit_review_bucket_keys"
+        ),
+        "authoritative_family_pending_explicit_review_bundle_count_drift_lines": authoritative_family_dict.get(
+            "pending_explicit_review_bundle_count_drift_lines"
+        ),
         "authoritative_family_next_action": authoritative_family_dict.get("next_action"),
         "matching_current_code_reread_continuity_status": matching_current_code_reread_dict.get(
             "continuity_status"
@@ -2208,6 +2301,21 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_carried_drift_bucket_keys": matching_current_code_reread_dict.get(
             "carried_drift_bucket_keys"
+        ),
+        "matching_current_code_reread_bundle_count_contract_review_status": matching_current_code_reread_dict.get(
+            "bundle_count_contract_review_status"
+        ),
+        "matching_current_code_reread_bundle_count_contract_review_summary": matching_current_code_reread_dict.get(
+            "bundle_count_contract_review_summary"
+        ),
+        "matching_current_code_reread_bundle_count_drift_lines": matching_current_code_reread_dict.get(
+            "bundle_count_drift_lines"
+        ),
+        "matching_current_code_reread_pending_explicit_review_bucket_keys": matching_current_code_reread_dict.get(
+            "pending_explicit_review_bucket_keys"
+        ),
+        "matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines": matching_current_code_reread_dict.get(
+            "pending_explicit_review_bundle_count_drift_lines"
         ),
         "matching_current_code_reread_next_action": matching_current_code_reread_dict.get(
             "next_action"
@@ -2671,6 +2779,18 @@ def main() -> int:
     print(
         "authoritative_family_carried_drift_buckets="
         f"{','.join(summary['evidence_claims']['authoritative_family']['carried_drift_bucket_keys'])}"
+    )
+    print(
+        "authoritative_family_bundle_count_contract_review_status="
+        f"{summary['evidence_claims']['authoritative_family']['bundle_count_contract_review_status']}"
+    )
+    print(
+        "authoritative_family_bundle_count_contract_review_summary="
+        f"{summary['evidence_claims']['authoritative_family']['bundle_count_contract_review_summary']}"
+    )
+    print(
+        "authoritative_family_pending_explicit_review_bundle_count_drift_lines="
+        f"{' || '.join(summary['evidence_claims']['authoritative_family']['pending_explicit_review_bundle_count_drift_lines'])}"
     )
     print(
         "authoritative_family_runtime_only_blockers="

@@ -75,6 +75,45 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
             "next_action": "family next action",
             "changed_bucket_keys": ["default_order", "after_reset_order"],
             "metadata_only_changed_bucket_keys": ["default_order", "after_reset_order"],
+            "explicit_bundle_count_contract_decision": {
+                "active": True,
+                "accepted_by_policy": False,
+                "bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 304 -> 315)",
+                    "replay_order=replay order (bundle count: 210 -> 218)",
+                    "after_reset_order=after-reset order (bundle count: 287 -> 302)",
+                    "query_two=query-#2 (bundle count: 234 -> 238)",
+                    "later_query_drift=later-query drift (bundle count: 54 -> 56)",
+                ],
+                "pending_explicit_review_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "pending_explicit_review_bucket_labels": [
+                    "default order",
+                    "replay order",
+                    "after-reset order",
+                    "query-#2",
+                    "later-query drift",
+                ],
+                "pending_explicit_review_bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 304 -> 315)",
+                    "replay_order=replay order (bundle count: 210 -> 218)",
+                    "after_reset_order=after-reset order (bundle count: 287 -> 302)",
+                    "query_two=query-#2 (bundle count: 234 -> 238)",
+                    "later_query_drift=later-query drift (bundle count: 54 -> 56)",
+                ],
+            },
         },
         "compatibility_target_freeze_gate": {
             "status": "ready_to_freeze",
@@ -280,6 +319,43 @@ class SummaryHelperTests(unittest.TestCase):
                 },
             ),
             "latest_local_open=default_order; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=after_reset_order; latest_local_query_shape=[source=qmd-state-typed-plan; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:release audit]; family_runtime_only=default_order, replay_order, after_reset_order; family_status=freeze_candidate_runtime_blocked",
+        )
+
+    def test_derive_bundle_count_contract_review_marks_pending_explicit_review(self) -> None:
+        self.assertEqual(
+            MODULE.derive_bundle_count_contract_review(
+                {
+                    "active": True,
+                    "accepted_by_policy": False,
+                    "bucket_keys": ["default_order", "query_two"],
+                    "bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 304 -> 315)",
+                        "query_two=query-#2 (bundle count: 234 -> 238)",
+                    ],
+                    "pending_explicit_review_bucket_keys": ["default_order", "query_two"],
+                    "pending_explicit_review_bucket_labels": ["default order", "query-#2"],
+                    "pending_explicit_review_bundle_count_drift_lines": [
+                        "default_order=default order (bundle count: 304 -> 315)",
+                        "query_two=query-#2 (bundle count: 234 -> 238)",
+                    ],
+                }
+            ),
+            {
+                "active": True,
+                "accepted_by_policy": False,
+                "status": "pending_explicit_review",
+                "summary": "pending_explicit_review=default_order, query_two",
+                "bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 304 -> 315)",
+                    "query_two=query-#2 (bundle count: 234 -> 238)",
+                ],
+                "pending_explicit_review_bucket_keys": ["default_order", "query_two"],
+                "pending_explicit_review_bucket_labels": ["default order", "query-#2"],
+                "pending_explicit_review_bundle_count_drift_lines": [
+                    "default_order=default order (bundle count: 304 -> 315)",
+                    "query_two=query-#2 (bundle count: 234 -> 238)",
+                ],
+            },
         )
 
 
@@ -866,6 +942,14 @@ class MainFlowTests(unittest.TestCase):
                 "authoritative_only_runtime_only_blockers=",
                 stdout_text,
             )
+            self.assertIn(
+                "authoritative_family_bundle_count_contract_review_status=pending_explicit_review",
+                stdout_text,
+            )
+            self.assertIn(
+                "authoritative_family_pending_explicit_review_bundle_count_drift_lines=default_order=default order (bundle count: 304 -> 315)",
+                stdout_text,
+            )
 
             _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -959,6 +1043,14 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["evidence_claims"]["authoritative_family"]["runtime_blocking_changed_bucket_keys"],
                 ["default_order", "after_reset_order"],
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["bundle_count_contract_review_status"],
+                "pending_explicit_review",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["authoritative_family"]["pending_explicit_review_bucket_keys"],
+                ["default_order", "replay_order", "after_reset_order", "query_two", "later_query_drift"],
             )
             self.assertEqual(
                 summary["evidence_claims"]["current_code_honesty_delta"]["status"],
@@ -1092,8 +1184,16 @@ class MainFlowTests(unittest.TestCase):
                 summary["newest_local_pair_summary"],
             )
             self.assertIn(
-                "selected_bundle_count=553; continuity=carried_forward_with_accepted_bundle_count_drift; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=default_order, after_reset_order; runtime_only=replay_order, query_two, later_query_drift",
+                "selected_bundle_count=553; continuity=carried_forward_with_accepted_bundle_count_drift; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=default_order, after_reset_order; runtime_only=replay_order, query_two, later_query_drift; bundle_count_contract=pending_explicit_review=default_order, replay_order, after_reset_order, query_two, later_query_drift",
                 summary["authoritative_family_summary"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_bundle_count_contract_review_status"],
+                summary["evidence_claims"]["authoritative_family"]["bundle_count_contract_review_status"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_pending_explicit_review_bucket_keys"],
+                summary["evidence_claims"]["authoritative_family"]["pending_explicit_review_bucket_keys"],
             )
             self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_status"],
