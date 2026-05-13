@@ -578,6 +578,48 @@ def annotate_rebuilt_report(
             "authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
             ),
+            "authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+            ),
             "authoritative_family_status": summary.get("authoritative_family_status"),
             "authoritative_family_summary": summary.get("authoritative_family_summary"),
             "authoritative_family_metadata_only_changed_bucket_keys": summary.get(
@@ -730,6 +772,48 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
             ),
             "matching_current_code_reread_status": summary.get("matching_current_code_reread_status"),
             "matching_current_code_reread_summary": summary.get(
@@ -1176,6 +1260,78 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
             )
             or ""
         ),
+        "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_reopened_local_bucket_keys"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_reopened_local_bucket_labels"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_local_qmd_internal_bucket_keys"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_local_qmd_internal_bucket_labels"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_reopened_local_bucket_keys"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_reopened_local_bucket_labels"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_local_qmd_internal_bucket_keys"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_local_qmd_internal_bucket_labels"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels": _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            )
+        ),
+        "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": str(
+            newest_emitted_split_bundle_transition_dict.get(
+                "latest_local_anchor_bucket_role_transition_summary"
+            )
+            or ""
+        ),
+        "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": str(
+            newest_emitted_split_bundle_transition_dict.get(
+                "local_qmd_internal_bucket_role_transition_summary"
+            )
+            or ""
+        ),
         "summary": str(
             freeze_vs_runtime_dict.get("summary")
             or freeze_gate_dict.get("summary")
@@ -1501,6 +1657,48 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary": authoritative_family_dict.get(
             "newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
         ),
+        "authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+        ),
         "authoritative_family_status": authoritative_family_dict.get("status"),
         "authoritative_family_summary": summarize_family_claim(authoritative_family_dict),
         "authoritative_family_metadata_only_changed_bucket_keys": authoritative_family_dict.get(
@@ -1653,6 +1851,48 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
         ),
         "matching_current_code_reread_status": matching_current_code_reread_dict.get("status"),
         "matching_current_code_reread_summary": summarize_family_claim(

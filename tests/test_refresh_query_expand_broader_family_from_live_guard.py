@@ -136,10 +136,36 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
             "current_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
             "previous_relation_summary": "newest emitted bundle 1777551016467431498-36415 was itself the active latest local red anchor on default order and replay order",
             "current_relation_summary": "newest emitted bundle 1777551016467431498-36417 is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling 1777551016467431498-36416 reopening default order and replay order",
+            "previous_reopened_local_bucket_keys": ["default_order", "replay_order"],
+            "previous_reopened_local_bucket_labels": ["default order", "replay order"],
+            "previous_local_qmd_internal_bucket_keys": ["default_order", "replay_order"],
+            "previous_local_qmd_internal_bucket_labels": ["default order", "replay order"],
+            "current_reopened_local_bucket_keys": ["replay_order"],
+            "current_reopened_local_bucket_labels": ["replay order"],
+            "current_local_qmd_internal_bucket_keys": ["after_reset_order"],
+            "current_local_qmd_internal_bucket_labels": ["after-reset order"],
             "previous_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36415",
             "current_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+            "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": [
+                "default_order",
+                "replay_order",
+            ],
+            "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                "default order",
+                "replay order",
+            ],
+            "current_active_latest_local_red_anchor_reopened_local_bucket_keys": [
+                "default_order",
+                "replay_order",
+            ],
+            "current_active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                "default order",
+                "replay order",
+            ],
             "active_latest_local_red_anchor_transition_status": "active_red_anchor_changed",
             "active_latest_local_red_anchor_transition_summary": "active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+            "latest_local_anchor_bucket_role_transition_summary": "local reopened seams no longer present: default order",
+            "local_qmd_internal_bucket_role_transition_summary": "newly qmd-internal-only seams: after-reset order",
         },
         "prior_family_report_reference": {
             "status": "comparable_family_refresh",
@@ -923,6 +949,22 @@ class MainFlowTests(unittest.TestCase):
                 summary["authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"],
                 "active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
             )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"],
+                ["default_order", "replay_order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"],
+                ["after-reset order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"],
+                ["default order", "replay order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"],
+                "newly qmd-internal-only seams: after-reset order",
+            )
             self.assertIn(
                 "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
                 summary["matching_current_code_reread_summary"],
@@ -1032,6 +1074,22 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_bundle_label"],
                 "1777551016467431498-36416",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"],
+                ["default_order", "replay_order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"],
+                ["replay order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"],
+                ["default_order", "replay_order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"],
+                "local reopened seams no longer present: default order",
             )
             self.assertEqual(
                 summary["current_code_honesty_delta_status"],
@@ -1165,6 +1223,18 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"],
+                    summary["authoritative_family_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"],
+                    summary["authoritative_family_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"],
+                    summary["authoritative_family_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
                 )
@@ -1243,6 +1313,18 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_transition_current_relation_summary"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_relation_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],
