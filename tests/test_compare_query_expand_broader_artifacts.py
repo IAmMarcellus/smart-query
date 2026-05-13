@@ -3626,6 +3626,79 @@ class RenderHumanReportTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_human_report_surfaces_replay_lexical_and_vector_branch_divergences(self) -> None:
+        report = {
+            "split_bundle_dir": "split-bundle",
+            "maintained_report_dir": "maintained-report",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_order": ["beta.md", "zeta.md", "epsilon.md"],
+                "smart_query_replay_lex_only_order": ["beta.md", "zeta.md", "epsilon.md"],
+                "smart_query_replay_vec_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "order_vs_smart_query_first_divergence": "none",
+                "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "replay_vs_smart_query_replay_first_divergence": "#2: epsilon.md != zeta.md",
+                "replay_vs_smart_query_replay_lex_only_first_divergence": "#2: epsilon.md != zeta.md",
+                "replay_vs_smart_query_replay_vec_only_first_divergence": "none",
+                "replay_vs_smart_query_replay_shared_prefix_length": 1,
+                "query_count": 2,
+                "expansion_signature": [],
+                "query_document_signature": [],
+                "revealed_typed_query": [],
+                "store_config_hash_match": None,
+                "canonical_pre_workspace_digest": "a",
+                "canonical_post_workspace_digest": "b",
+                "canonical_pre_paths_digest": "c",
+                "canonical_post_paths_digest": "d",
+                "canonical_pre_manifest_structure_digest": "e",
+                "canonical_post_manifest_structure_digest": "f",
+                "canonical_pre_workspace_manifest_structure_digest": "e2",
+                "canonical_post_workspace_manifest_structure_digest": "f2",
+                "canonical_pre_manifest_content_digest": "g",
+                "canonical_post_manifest_content_digest": "h",
+                "canonical_pre_workspace_manifest_content_digest": "g2",
+                "canonical_post_workspace_manifest_content_digest": "h2",
+                "canonical_pre_models_digest": "i",
+                "canonical_post_models_digest": "j",
+                "canonical_command_context_digest": "k",
+                "semantic_command_context_digest": "l",
+                "canonical_pre_parsed_config_digest": "m",
+                "canonical_post_parsed_config_digest": "n",
+                "canonical_pre_store_collections_digest": "o",
+                "canonical_post_store_collections_digest": "p",
+                "typed_plan_rows": [],
+            },
+            "maintained_runs": [],
+            "best_matches": {},
+            "exact_matches": {},
+            "cache_reset": {
+                "split": {
+                    "typed_plan_rows": [],
+                    "reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "order_first_divergence": "none",
+                },
+                "maintained_runs": [],
+                "best_matches": {},
+                "maintained_family_summary": {},
+                "family_summary": {},
+            },
+            "family_summary": {},
+            "maintained_family_summary": {},
+        }
+
+        rendered = MODULE.render_human_report(report)
+
+        self.assertIn(
+            "split qmd-replay vs smart-query replay lexical-only divergence: #2: epsilon.md != zeta.md",
+            rendered,
+        )
+        self.assertIn(
+            "split qmd-replay vs smart-query replay vector-only divergence: none",
+            rendered,
+        )
+
     def test_render_human_report_marks_smart_query_replay_near_match_as_non_closing(self) -> None:
         report = {
             "split_bundle_dir": "split-bundle",
@@ -7127,6 +7200,8 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         default_order: list[str],
         replay_order: list[str] | None = None,
         smart_query_replay_order: list[str] | None = None,
+        smart_query_replay_lex_only_order: list[str] | None = None,
+        smart_query_replay_vec_only_order: list[str] | None = None,
         reset_order: list[str] | None = None,
         query_count: int | None = None,
         request_tail: list[str] | None = None,
@@ -7150,6 +7225,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                 "smart_query_order": smart_query_order or default_order,
                 "replay_order": replay_order or default_order,
                 "smart_query_replay_order": smart_query_replay_order or replay_order or default_order,
+                "smart_query_replay_lex_only_order": smart_query_replay_lex_only_order
+                or [],
+                "smart_query_replay_vec_only_order": smart_query_replay_vec_only_order
+                or [],
                 "query_count": query_count if query_count is not None else 2 + len(request_tail or []),
                 "query_document_source": "qmd-state-typed-plan",
                 "query_document_signature": [
@@ -12699,6 +12778,70 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "",
         )
         self.assertNotIn("- anchor cache-reset checkpoint:", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_identifies_lexical_only_replay_seam_on_current_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md"],
+                replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-current",
+                default_order=["beta.md", "epsilon.md", "alpha.md", "zeta.md"],
+                replay_order=["beta.md", "zeta.md", "epsilon.md", "alpha.md"],
+                smart_query_order=["epsilon.md", "beta.md", "alpha.md", "zeta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md"],
+                smart_query_replay_lex_only_order=["beta.md", "epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["beta.md", "zeta.md", "epsilon.md", "alpha.md"],
+                reset_order=["beta.md", "epsilon.md", "alpha.md", "zeta.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="#1: epsilon.md != beta.md",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertFalse(anchor_summary["local_replay_exact_match"])
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_status"],
+            "surviving_replay_seam_is_lexical_only",
+        )
+        self.assertFalse(anchor_summary["local_replay_lex_only_exact_match"])
+        self.assertTrue(anchor_summary["local_replay_vec_only_exact_match"])
+        self.assertEqual(
+            anchor_summary["local_replay_lex_only_divergence"],
+            "#2: zeta.md != epsilon.md",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_vec_only_divergence"],
+            "none",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_summary"],
+            "smart-query replay still diverges from qmd replay (#2: zeta.md != epsilon.md), but vector-only replay already exact-matches qmd replay while lexical-only replay still diverges (#2: zeta.md != epsilon.md), so the surviving replay seam is lexical-only",
+        )
+        self.assertIn(
+            "- anchor replay alignment: smart-query replay still diverges from qmd replay (#2: zeta.md != epsilon.md), but vector-only replay already exact-matches qmd replay while lexical-only replay still diverges (#2: zeta.md != epsilon.md), so the surviving replay seam is lexical-only",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay lexical-only branch: diverges at #2: zeta.md != epsilon.md",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay vector-only branch: exact-match",
+            rendered,
+        )
 
     def test_render_split_bundle_branch_selector_summary_reports_anchor_and_lineage_query_families(self) -> None:
         reports = [
@@ -18733,7 +18876,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "field-profile=bundle_count_only | field-counts=bundle count=1 | pending-review-lines=replay_order=replay order (bundle count: 129 -> 130)",
         )
 
-    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_marks_exact_replay_and_after_reset_pair_as_pending_review(self) -> None:
+    def test_render_branch_selector_compatibility_target_contract_focus_change_review_summary_splits_exact_replay_and_after_reset_pair_between_carry_and_persistence(self) -> None:
         rendered = MODULE.render_branch_selector_compatibility_target_contract_focus_change_review_summary(
             changed_field_profile="bundle_count_only",
             changed_field_counts={"bundle_count": 2},
@@ -18749,7 +18892,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
 
         self.assertEqual(
             rendered,
-            "field-profile=bundle_count_only | field-counts=bundle count=2 | pending-review-lines=replay_order=replay order (bundle count: 109 -> 110) and after_reset_order=after-reset order (bundle count: 141 -> 142)",
+            "field-profile=bundle_count_only | field-counts=bundle count=2 | accepted-carry-lines=replay_order=replay order (bundle count: 109 -> 110) | pending-persistence-lines=after_reset_order=after-reset order (bundle count: 141 -> 142)",
         )
 
     def test_summarize_branch_selector_compatibility_target_freeze_gate_labels_metadata_only_contract_drift(self) -> None:
