@@ -127,6 +127,20 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
             "local_qmd_internal_shape_summary": "qmd replay diverges from qmd default; qmd after-reset matches qmd default",
             "authority_note": "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
         },
+        "newest_emitted_split_bundle_transition": {
+            "status": "newer_bundle_relation_changed",
+            "summary": "newest emitted split bundle advanced 1777551016467431498-36415 -> 1777551016467431498-36417 and changed relation to the active latest local red anchor",
+            "previous_bundle_label": "1777551016467431498-36415",
+            "current_bundle_label": "1777551016467431498-36417",
+            "previous_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+            "current_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+            "previous_relation_summary": "newest emitted bundle 1777551016467431498-36415 was itself the active latest local red anchor on default order and replay order",
+            "current_relation_summary": "newest emitted bundle 1777551016467431498-36417 is locally green on smart-query default/replay, so the active latest local red anchor stays on older sibling 1777551016467431498-36416 reopening default order and replay order",
+            "previous_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36415",
+            "current_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+            "active_latest_local_red_anchor_transition_status": "active_red_anchor_changed",
+            "active_latest_local_red_anchor_transition_summary": "active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+        },
         "prior_family_report_reference": {
             "status": "comparable_family_refresh",
             "summary": "family uses the active comparable refresh",
@@ -885,6 +899,30 @@ class MainFlowTests(unittest.TestCase):
                 summary["authoritative_family_newest_emitted_split_bundle_authority_note"],
                 "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
             )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_status"],
+                summary["evidence_claims"]["authoritative_family"]["newest_emitted_split_bundle_transition_status"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_summary"],
+                summary["evidence_claims"]["authoritative_family"]["newest_emitted_split_bundle_transition_summary"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_previous_bundle_label"],
+                "1777551016467431498-36415",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_current_bundle_label"],
+                "1777551016467431498-36417",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_status"],
+                "active_red_anchor_changed",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"],
+                "active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+            )
             self.assertIn(
                 "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
                 summary["matching_current_code_reread_summary"],
@@ -974,6 +1012,26 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_authority_note"],
                 "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_status"],
+                summary["evidence_claims"]["matching_current_code_reread"]["newest_emitted_split_bundle_transition_status"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_summary"],
+                summary["evidence_claims"]["matching_current_code_reread"]["newest_emitted_split_bundle_transition_summary"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_relation_status"],
+                "locally_red_newest_bundle_is_active_red_anchor",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_relation_status"],
+                "locally_green_newest_bundle_keeps_older_red_anchor_active",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_bundle_label"],
+                "1777551016467431498-36416",
             )
             self.assertEqual(
                 summary["current_code_honesty_delta_status"],
@@ -1095,6 +1153,18 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_authority_note"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_transition_status"],
+                    summary["authoritative_family_newest_emitted_split_bundle_transition_status"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_transition_current_bundle_label"],
+                    summary["authoritative_family_newest_emitted_split_bundle_transition_current_bundle_label"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"],
+                    summary["authoritative_family_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
                 )
@@ -1161,6 +1231,18 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_authority_note"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_authority_note"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_transition_status"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_transition_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_bundle_label"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_transition_previous_bundle_label"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_transition_current_relation_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_transition_current_relation_summary"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],
