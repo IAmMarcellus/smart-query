@@ -440,6 +440,50 @@ class DerivedClaimTests(unittest.TestCase):
             ["default_order", "replay_order", "after_reset_order"],
         )
 
+    def test_derive_current_code_honesty_delta_marks_authoritative_carried_overlap_when_runtime_only_sets_match(self) -> None:
+        claim = MODULE.derive_current_code_honesty_delta(
+            {
+                "carried_drift_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+            {
+                "runtime_only_blocking_bucket_keys": [
+                    "default_order",
+                    "replay_order",
+                    "after_reset_order",
+                    "query_two",
+                    "later_query_drift",
+                ],
+            },
+        )
+
+        self.assertEqual(
+            claim["status"],
+            "current_code_reread_matches_authoritative_runtime_only_blockers_with_authoritative_carried_overlap",
+        )
+        self.assertEqual(
+            claim["shared_runtime_only_blocking_bucket_keys"],
+            ["default_order", "replay_order", "after_reset_order", "query_two", "later_query_drift"],
+        )
+        self.assertEqual(claim["current_code_only_runtime_only_blocking_bucket_keys"], [])
+        self.assertEqual(claim["authoritative_only_runtime_only_blocking_bucket_keys"], [])
+        self.assertEqual(
+            claim["authoritative_carried_but_current_code_runtime_only_bucket_keys"],
+            ["default_order", "replay_order", "after_reset_order", "query_two", "later_query_drift"],
+        )
+
 
 class ResolveHelperTests(unittest.TestCase):
     def test_resolve_test_name_prefers_explicit_then_prior_field_then_prior_command_then_default(self) -> None:

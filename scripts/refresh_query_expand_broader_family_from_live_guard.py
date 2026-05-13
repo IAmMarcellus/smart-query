@@ -1416,6 +1416,11 @@ def derive_current_code_honesty_delta(
         and authoritative_only_runtime_only_blocking_bucket_keys
     ):
         status = "current_code_reread_different_runtime_only_blockers"
+    elif authoritative_carried_but_current_code_runtime_only_bucket_keys:
+        status = (
+            "current_code_reread_matches_authoritative_runtime_only_blockers_with_"
+            "authoritative_carried_overlap"
+        )
     else:
         status = "current_code_reread_matches_authoritative_runtime_only_blockers"
 
