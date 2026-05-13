@@ -18544,6 +18544,50 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "default_order=default order (bundle count: 206 -> 207), replay_order=replay order (bundle count: 154 -> 155), and after_reset_order=after-reset order (bundle count: 246 -> 247)",
         )
 
+    def test_summarize_branch_selector_explicit_bundle_count_contract_decision_does_not_accept_five_bucket_carry_from_embedded_groups(self) -> None:
+        decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
+            metadata_only_change=True,
+            changed_field_profile="bundle_count_only",
+            changed_bucket_keys=[
+                "default_order",
+                "replay_order",
+                "after_reset_order",
+                "query_two",
+                "later_query_drift",
+            ],
+            exact_changed_bucket_lines=[
+                "default_order=default order (bundle count: 304 -> 305)",
+                "replay_order=replay order (bundle count: 210 -> 211)",
+                "after_reset_order=after-reset order (bundle count: 287 -> 288)",
+                "query_two=query-#2 (bundle count: 234 -> 235)",
+                "later_query_drift=later-query drift (bundle count: 54 -> 55)",
+            ],
+            prior_pending_persistence_refresh_bucket_keys=["after_reset_order"],
+        )
+
+        self.assertTrue(decision["active"])
+        self.assertFalse(decision["accepted_by_policy"])
+        self.assertEqual(
+            decision["scope"],
+            "broader_multi_bucket_group",
+        )
+        self.assertEqual(decision["accepted_bucket_key_groups"], [])
+        self.assertEqual(decision["accepted_bucket_group_keys"], [])
+        self.assertEqual(decision["pending_persistence_refresh_bucket_keys"], [])
+        self.assertEqual(
+            decision["pending_explicit_review_bucket_keys"],
+            [
+                "default_order",
+                "replay_order",
+                "after_reset_order",
+                "query_two",
+                "later_query_drift",
+            ],
+        )
+        self.assertFalse(decision["has_embedded_accepted_bucket_group"])
+        self.assertFalse(decision["has_pending_persistence_refresh"])
+        self.assertTrue(decision["has_pending_explicit_review"])
+
     def test_summarize_branch_selector_explicit_bundle_count_contract_decision_accepts_lone_default_order_by_policy(self) -> None:
         decision = MODULE.summarize_branch_selector_explicit_bundle_count_contract_decision(
             metadata_only_change=True,

@@ -6938,14 +6938,37 @@ def branch_selector_bundle_count_contract_group_can_embed_in_broader_decision(
     *,
     prior_pending_persistence_refresh_bucket_keys: Iterable[str] | None = None,
 ) -> bool:
-    _ = order_compatibility_target_bucket_keys(decision_bucket_keys)
+    ordered_decision_bucket_keys = order_compatibility_target_bucket_keys(decision_bucket_keys)
     ordered_bucket_group = order_compatibility_target_bucket_keys(bucket_group)
-    return ordered_bucket_group in [
+    if not ordered_bucket_group:
+        return False
+    if ordered_bucket_group not in [
         order_compatibility_target_bucket_keys(candidate_bucket_group)
         for candidate_bucket_group in summarize_accepted_bundle_count_contract_decision_bucket_groups(
             prior_pending_persistence_refresh_bucket_keys
         )
-    ]
+    ]:
+        return False
+
+    residual_bucket_keys = summarize_compatibility_target_bucket_key_difference(
+        ordered_decision_bucket_keys,
+        ordered_bucket_group,
+    )
+    if not residual_bucket_keys:
+        return True
+
+    for candidate_bucket_group in summarize_explicit_bundle_count_contract_decision_bucket_groups(
+        prior_pending_persistence_refresh_bucket_keys
+    ):
+        ordered_candidate_bucket_group = order_compatibility_target_bucket_keys(
+            candidate_bucket_group
+        )
+        if ordered_candidate_bucket_group == ordered_bucket_group:
+            continue
+        if residual_bucket_keys == ordered_candidate_bucket_group:
+            return True
+
+    return False
 
 
 
