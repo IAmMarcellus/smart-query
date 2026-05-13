@@ -258,6 +258,7 @@ class SummaryHelperTests(unittest.TestCase):
             MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
                 {
                     "local_open_bucket_keys": ["default_order"],
+                    "local_replay_alignment_status": "exact_match",
                     "local_qmd_internal_bucket_keys": ["after_reset_order"],
                 },
                 {
@@ -269,7 +270,7 @@ class SummaryHelperTests(unittest.TestCase):
                     "status": "freeze_candidate_runtime_blocked",
                 },
             ),
-            "latest_local_open=default_order; latest_local_qmd_internal=after_reset_order; family_runtime_only=default_order, replay_order, after_reset_order; family_status=freeze_candidate_runtime_blocked",
+            "latest_local_open=default_order; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=after_reset_order; family_runtime_only=default_order, replay_order, after_reset_order; family_status=freeze_candidate_runtime_blocked",
         )
 
 
@@ -371,6 +372,12 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(claim["status"], "not_green_on_replay")
         self.assertEqual(claim["local_open_bucket_keys"], ["replay_order"])
         self.assertEqual(claim["local_closed_bucket_keys"], ["default_order", "after_reset_order"])
+        self.assertFalse(claim["local_replay_exact_match"])
+        self.assertEqual(claim["local_replay_alignment_status"], "diverged")
+        self.assertEqual(
+            claim["local_replay_alignment_summary"],
+            "smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md)",
+        )
         self.assertEqual(claim["after_reset_row_relation"], "matches_smart_query_default_only")
         self.assertEqual(
             claim["after_reset_matching_smart_query_rows"],
@@ -401,6 +408,44 @@ class DerivedClaimTests(unittest.TestCase):
             "qmd replay diverges from qmd default (#1: epsilon.md != beta.md); qmd after-reset matches qmd default only",
         )
         self.assertEqual(claim["bundle_label"], "1778544605085359624-1432715")
+
+    def test_derive_newest_local_pair_claim_marks_default_and_after_reset_reopen_with_replay_exact(self) -> None:
+        claim = MODULE.derive_newest_local_pair_claim(
+            {
+                "split": {
+                    "order": ["zeta.md", "epsilon.md", "beta.md"],
+                    "replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                    "order_vs_smart_query_first_divergence": "#1: zeta.md != epsilon.md",
+                    "replay_vs_smart_query_replay_first_divergence": "none",
+                    "order_vs_replay_first_divergence": "#1: zeta.md != beta.md",
+                    "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                    "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                },
+                "cache_reset": {
+                    "split": {
+                        "reset_order": ["alpha.md", "delta.md", "gamma.md"],
+                    }
+                },
+            }
+        )
+
+        self.assertEqual(claim["status"], "not_green_on_default_and_after_reset")
+        self.assertEqual(claim["local_open_bucket_keys"], ["default_order", "after_reset_order"])
+        self.assertEqual(claim["local_closed_bucket_keys"], ["replay_order"])
+        self.assertTrue(claim["local_replay_exact_match"])
+        self.assertEqual(claim["local_replay_alignment_status"], "exact_match")
+        self.assertEqual(
+            claim["local_replay_alignment_summary"],
+            "smart-query replay already exact-matches qmd replay on this sibling",
+        )
+        self.assertEqual(
+            claim["local_qmd_internal_bucket_keys"],
+            ["replay_order", "after_reset_order"],
+        )
+        self.assertEqual(
+            claim["local_qmd_internal_shape_summary"],
+            "qmd replay diverges from qmd default (#1: zeta.md != beta.md); qmd after-reset matches neither qmd row",
+        )
 
     def test_derive_newest_local_pair_claim_marks_default_and_replay_reopen(self) -> None:
         claim = MODULE.derive_newest_local_pair_claim(
@@ -771,6 +816,10 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "newest_local_pair_local_replay_alignment=exact_match",
+                stdout_text,
+            )
+            self.assertIn(
                 "after_reset_matching_qmd_rows=qmd_default",
                 stdout_text,
             )
@@ -816,6 +865,17 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_closed_bucket_keys"],
                 ["default_order", "replay_order", "after_reset_order"],
+            )
+            self.assertTrue(
+                summary["evidence_claims"]["newest_local_pair"]["local_replay_exact_match"]
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_replay_alignment_status"],
+                "exact_match",
+            )
+            self.assertEqual(
+                summary["evidence_claims"]["newest_local_pair"]["local_replay_alignment_summary"],
+                "smart-query replay already exact-matches qmd replay on this sibling",
             )
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_bucket_keys"],
@@ -937,6 +997,15 @@ class MainFlowTests(unittest.TestCase):
                 summary["newest_local_pair_status"],
                 "green_on_default_and_replay_after_reset_closed",
             )
+            self.assertTrue(summary["newest_local_pair_local_replay_exact_match"])
+            self.assertEqual(
+                summary["newest_local_pair_local_replay_alignment_status"],
+                "exact_match",
+            )
+            self.assertEqual(
+                summary["newest_local_pair_local_replay_alignment_summary"],
+                "smart-query replay already exact-matches qmd replay on this sibling",
+            )
             self.assertEqual(
                 summary["newest_local_pair_local_qmd_internal_bucket_keys"],
                 ["replay_order"],
@@ -957,7 +1026,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["qmd_source_dist_root"], "/tmp/qmd-dist")
             self.assertIn(
-                "open=none; closed=default_order, replay_order, after_reset_order; qmd_internal=replay_order",
+                "open=none; closed=default_order, replay_order, after_reset_order; replay_alignment=exact_match; qmd_internal=replay_order",
                 summary["newest_local_pair_summary"],
             )
             self.assertIn(
@@ -1314,7 +1383,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
-                "latest_local_open=none; latest_local_qmd_internal=replay_order; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
+                "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=replay_order; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
             )
 
             for report_path in MODULE.build_report_paths(output_prefix):
@@ -1330,6 +1399,17 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_qmd_row_relation"],
                     "matches_qmd_default_only",
+                )
+                self.assertTrue(
+                    report["live_guard_evidence_claims"]["newest_local_pair"]["local_replay_exact_match"]
+                )
+                self.assertEqual(
+                    report["newest_local_pair_local_replay_alignment_status"],
+                    summary["newest_local_pair_local_replay_alignment_status"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_local_replay_alignment_summary"],
+                    summary["newest_local_pair_local_replay_alignment_summary"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],

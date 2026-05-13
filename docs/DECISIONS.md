@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-13 — Keep newest-local replay exactness as its own explicit checked claim
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When the newest checked sibling exact-matches qmd replay on `replay_order`, helper summaries and rebuilt pair/family/current-code-reread reports must surface that replay exactness as its own explicit claim rather than leaving it implicit inside the broader newest-local open/closed bucket picture.
+- Do **not** treat that replay exactness as closure by itself: `default_order` and/or `after_reset_order` may still remain locally open, qmd replay may still diverge from qmd default, and the checked family may still be blocked on the same broader metadata-only contract-review group.
+
 ## 2026-05-09 — Accept lone later-query-drift bundle-count carry once query-#2 context is already settled
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When metadata-only continuity drift is **exactly** lone `later_query_drift`, and the carried representative keeps the same settled `query_two` context plus the same dominant/stable later-query state label, that bundle-count churn is acceptable inside the narrowed compatibility target and may take the accepted-policy / freezeable path.

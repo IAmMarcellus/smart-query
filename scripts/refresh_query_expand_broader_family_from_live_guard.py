@@ -429,6 +429,15 @@ def annotate_rebuilt_report(
             "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
             "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
             "newest_local_pair_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+            "newest_local_pair_local_replay_exact_match": summary.get(
+                "newest_local_pair_local_replay_exact_match"
+            ),
+            "newest_local_pair_local_replay_alignment_status": summary.get(
+                "newest_local_pair_local_replay_alignment_status"
+            ),
+            "newest_local_pair_local_replay_alignment_summary": summary.get(
+                "newest_local_pair_local_replay_alignment_summary"
+            ),
             "newest_local_pair_local_qmd_internal_bucket_keys": summary.get(
                 "newest_local_pair_local_qmd_internal_bucket_keys"
             ),
@@ -1090,6 +1099,18 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     after_reset_order_first_divergence = after_reset_smart_query_row_relation[
         "after_reset_vs_smart_query_default_first_divergence"
     ]
+    local_replay_exact_match = replay_order_first_divergence == "none"
+    if local_replay_exact_match:
+        local_replay_alignment_status = "exact_match"
+        local_replay_alignment_summary = "smart-query replay already exact-matches qmd replay on this sibling"
+    elif replay_order_first_divergence is None:
+        local_replay_alignment_status = "not_captured"
+        local_replay_alignment_summary = "smart-query replay relation not captured on this sibling"
+    else:
+        local_replay_alignment_status = "diverged"
+        local_replay_alignment_summary = (
+            f"smart-query replay still diverges from qmd replay ({replay_order_first_divergence})"
+        )
 
     local_open_bucket_keys: list[str] = []
     if default_order_first_divergence not in (None, "none"):
@@ -1171,6 +1192,9 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         ],
         "local_open_bucket_keys": local_open_bucket_keys,
         "local_closed_bucket_keys": local_closed_bucket_keys,
+        "local_replay_exact_match": local_replay_exact_match,
+        "local_replay_alignment_status": local_replay_alignment_status,
+        "local_replay_alignment_summary": local_replay_alignment_summary,
         "local_qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
         "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
@@ -1582,6 +1606,7 @@ def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
         f"bundle {bundle_label}: status={claim.get('status') or 'unknown'}; "
         f"open={_format_bucket_keys(claim.get('local_open_bucket_keys'))}; "
         f"closed={_format_bucket_keys(claim.get('local_closed_bucket_keys'))}; "
+        f"replay_alignment={claim.get('local_replay_alignment_status') or 'unknown'}; "
         f"qmd_internal={_format_bucket_keys(claim.get('local_qmd_internal_bucket_keys'))}; "
         f"after_reset_smart_query={claim.get('after_reset_row_relation') or 'unknown'}; "
         f"after_reset_qmd={claim.get('after_reset_qmd_row_relation') or 'unknown'}"
@@ -1605,6 +1630,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
 ) -> str:
     return (
         f"latest_local_open={_format_bucket_keys(newest_local_pair_claim.get('local_open_bucket_keys'))}; "
+        "latest_local_replay_alignment="
+        f"{newest_local_pair_claim.get('local_replay_alignment_status') or 'unknown'}; "
         "latest_local_qmd_internal="
         f"{_format_bucket_keys(newest_local_pair_claim.get('local_qmd_internal_bucket_keys'))}; "
         f"family_runtime_only={_format_bucket_keys(authoritative_family_claim.get('runtime_only_blocking_bucket_keys'))}; "
@@ -1649,6 +1676,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "newest_local_pair_summary": summarize_newest_local_pair_claim(newest_local_pair_dict),
         "newest_local_pair_open_bucket_keys": newest_local_pair_dict.get("local_open_bucket_keys"),
         "newest_local_pair_closed_bucket_keys": newest_local_pair_dict.get("local_closed_bucket_keys"),
+        "newest_local_pair_local_replay_exact_match": newest_local_pair_dict.get(
+            "local_replay_exact_match"
+        ),
+        "newest_local_pair_local_replay_alignment_status": newest_local_pair_dict.get(
+            "local_replay_alignment_status"
+        ),
+        "newest_local_pair_local_replay_alignment_summary": newest_local_pair_dict.get(
+            "local_replay_alignment_summary"
+        ),
         "newest_local_pair_local_qmd_internal_bucket_keys": newest_local_pair_dict.get(
             "local_qmd_internal_bucket_keys"
         ),
@@ -2512,6 +2548,10 @@ def main() -> int:
     print(
         "newest_local_pair_open_buckets="
         f"{','.join(summary['evidence_claims']['newest_local_pair']['local_open_bucket_keys'])}"
+    )
+    print(
+        "newest_local_pair_local_replay_alignment="
+        f"{summary['evidence_claims']['newest_local_pair']['local_replay_alignment_status']}"
     )
     print(
         "newest_local_pair_local_qmd_internal_buckets="
