@@ -1558,6 +1558,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
 ) -> str:
     return (
         f"latest_local_open={_format_bucket_keys(newest_local_pair_claim.get('local_open_bucket_keys'))}; "
+        "latest_local_qmd_internal="
+        f"{_format_bucket_keys(newest_local_pair_claim.get('local_qmd_internal_bucket_keys'))}; "
         f"family_runtime_only={_format_bucket_keys(authoritative_family_claim.get('runtime_only_blocking_bucket_keys'))}; "
         f"family_status={authoritative_family_claim.get('status') or 'unknown'}"
     )

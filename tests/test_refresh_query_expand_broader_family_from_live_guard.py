@@ -240,6 +240,27 @@ class ExtractBundleLabelTests(unittest.TestCase):
         self.assertIsNone(MODULE.extract_live_guard_test_name(["cargo", "test"]))
 
 
+class SummaryHelperTests(unittest.TestCase):
+    def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_qmd_internal(self) -> None:
+        self.assertEqual(
+            MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
+                {
+                    "local_open_bucket_keys": ["default_order"],
+                    "local_qmd_internal_bucket_keys": ["after_reset_order"],
+                },
+                {
+                    "runtime_only_blocking_bucket_keys": [
+                        "default_order",
+                        "replay_order",
+                        "after_reset_order",
+                    ],
+                    "status": "freeze_candidate_runtime_blocked",
+                },
+            ),
+            "latest_local_open=default_order; latest_local_qmd_internal=after_reset_order; family_runtime_only=default_order, replay_order, after_reset_order; family_status=freeze_candidate_runtime_blocked",
+        )
+
+
 class DerivedClaimTests(unittest.TestCase):
     def test_derive_after_reset_row_relation_distinguishes_default_replay_and_neither(self) -> None:
         self.assertEqual(
@@ -1229,7 +1250,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
-                "latest_local_open=none; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
+                "latest_local_open=none; latest_local_qmd_internal=replay_order, after_reset_order; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
             )
 
             for report_path in MODULE.build_report_paths(output_prefix):
