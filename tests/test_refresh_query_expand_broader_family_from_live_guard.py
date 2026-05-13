@@ -266,6 +266,9 @@ class SummaryHelperTests(unittest.TestCase):
                     "local_open_bucket_keys": ["default_order"],
                     "local_replay_alignment_status": "exact_match",
                     "local_qmd_internal_bucket_keys": ["after_reset_order"],
+                    "query_document_source": "qmd-state-typed-plan",
+                    "query_document_signature": ["vec:release audit", "lex:release audit"],
+                    "expansion_signature": ["expand:release audit"],
                 },
                 {
                     "runtime_only_blocking_bucket_keys": [
@@ -276,7 +279,7 @@ class SummaryHelperTests(unittest.TestCase):
                     "status": "freeze_candidate_runtime_blocked",
                 },
             ),
-            "latest_local_open=default_order; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=after_reset_order; family_runtime_only=default_order, replay_order, after_reset_order; family_status=freeze_candidate_runtime_blocked",
+            "latest_local_open=default_order; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=after_reset_order; latest_local_query_shape=[source=qmd-state-typed-plan; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:release audit]; family_runtime_only=default_order, replay_order, after_reset_order; family_status=freeze_candidate_runtime_blocked",
         )
 
 
@@ -1081,7 +1084,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["qmd_source_dist_root"], "/tmp/qmd-dist")
             self.assertIn(
-                "open=none; closed=default_order, replay_order, after_reset_order; replay_alignment=exact_match; qmd_internal=replay_order; query_source=qmd-output-revealed-typed-query",
+                "open=none; closed=default_order, replay_order, after_reset_order; replay_alignment=exact_match; qmd_internal=replay_order; query_source=qmd-output-revealed-typed-query; query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]",
                 summary["newest_local_pair_summary"],
             )
             self.assertIn(
@@ -1438,7 +1441,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
-                "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=replay_order; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
+                "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
             )
 
             for report_path in MODULE.build_report_paths(output_prefix):

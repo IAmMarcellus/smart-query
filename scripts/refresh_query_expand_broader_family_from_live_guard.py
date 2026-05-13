@@ -1648,6 +1648,11 @@ def _format_bucket_keys(bucket_keys: object) -> str:
 
 def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
     bundle_label = str(claim.get("bundle_label") or "unknown-bundle")
+    query_shape_summary = claim.get("query_shape_summary") or summarize_newest_local_query_shape(
+        claim.get("query_document_source"),
+        claim.get("query_document_signature"),
+        claim.get("expansion_signature"),
+    )
     return (
         f"bundle {bundle_label}: status={claim.get('status') or 'unknown'}; "
         f"open={_format_bucket_keys(claim.get('local_open_bucket_keys'))}; "
@@ -1655,6 +1660,7 @@ def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
         f"replay_alignment={claim.get('local_replay_alignment_status') or 'unknown'}; "
         f"qmd_internal={_format_bucket_keys(claim.get('local_qmd_internal_bucket_keys'))}; "
         f"query_source={claim.get('query_document_source') or 'unknown'}; "
+        f"query_shape=[{query_shape_summary}]; "
         f"after_reset_smart_query={claim.get('after_reset_row_relation') or 'unknown'}; "
         f"after_reset_qmd={claim.get('after_reset_qmd_row_relation') or 'unknown'}"
     )
@@ -1675,12 +1681,18 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     newest_local_pair_claim: dict[str, object],
     authoritative_family_claim: dict[str, object],
 ) -> str:
+    query_shape_summary = newest_local_pair_claim.get("query_shape_summary") or summarize_newest_local_query_shape(
+        newest_local_pair_claim.get("query_document_source"),
+        newest_local_pair_claim.get("query_document_signature"),
+        newest_local_pair_claim.get("expansion_signature"),
+    )
     return (
         f"latest_local_open={_format_bucket_keys(newest_local_pair_claim.get('local_open_bucket_keys'))}; "
         "latest_local_replay_alignment="
         f"{newest_local_pair_claim.get('local_replay_alignment_status') or 'unknown'}; "
         "latest_local_qmd_internal="
         f"{_format_bucket_keys(newest_local_pair_claim.get('local_qmd_internal_bucket_keys'))}; "
+        f"latest_local_query_shape=[{query_shape_summary}]; "
         f"family_runtime_only={_format_bucket_keys(authoritative_family_claim.get('runtime_only_blocking_bucket_keys'))}; "
         f"family_status={authoritative_family_claim.get('status') or 'unknown'}"
     )
