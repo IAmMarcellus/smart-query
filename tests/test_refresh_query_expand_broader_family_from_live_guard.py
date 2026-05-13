@@ -1096,8 +1096,20 @@ class MainFlowTests(unittest.TestCase):
                 summary["evidence_claims"]["current_code_honesty_delta"]["status"],
             )
             self.assertEqual(
+                summary["matching_current_code_reread_current_code_honesty_delta_status"],
+                summary["current_code_honesty_delta_status"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_current_code_honesty_delta_summary"],
+                summary["current_code_honesty_delta_summary"],
+            )
+            self.assertEqual(
                 summary["shared_runtime_only_blocking_bucket_keys"],
                 summary["evidence_claims"]["current_code_honesty_delta"]["shared_runtime_only_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_shared_runtime_only_blocking_bucket_keys"],
+                summary["shared_runtime_only_blocking_bucket_keys"],
             )
             self.assertEqual(
                 summary["authoritative_runtime_only_blocking_bucket_keys"],
@@ -1331,8 +1343,20 @@ class MainFlowTests(unittest.TestCase):
                     "current_code_reread_broader_runtime_only_blockers",
                 )
                 self.assertEqual(
+                    report["matching_current_code_reread_current_code_honesty_delta_status"],
+                    summary["matching_current_code_reread_current_code_honesty_delta_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_current_code_honesty_delta_summary"],
+                    summary["matching_current_code_reread_current_code_honesty_delta_summary"],
+                )
+                self.assertEqual(
                     report["shared_runtime_only_blocking_bucket_keys"],
                     summary["shared_runtime_only_blocking_bucket_keys"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_shared_runtime_only_blocking_bucket_keys"],
+                    summary["matching_current_code_reread_shared_runtime_only_blocking_bucket_keys"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["current_code_only_runtime_only_blocking_bucket_keys"],

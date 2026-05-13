@@ -839,6 +839,12 @@ def annotate_rebuilt_report(
             ),
             "current_code_honesty_delta_status": summary.get("current_code_honesty_delta_status"),
             "current_code_honesty_delta_summary": summary.get("current_code_honesty_delta_summary"),
+            "matching_current_code_reread_current_code_honesty_delta_status": summary.get(
+                "matching_current_code_reread_current_code_honesty_delta_status"
+            ),
+            "matching_current_code_reread_current_code_honesty_delta_summary": summary.get(
+                "matching_current_code_reread_current_code_honesty_delta_summary"
+            ),
             "authoritative_runtime_only_blocking_bucket_keys": summary.get(
                 "authoritative_runtime_only_blocking_bucket_keys"
             ),
@@ -856,6 +862,24 @@ def annotate_rebuilt_report(
             ),
             "authoritative_carried_but_current_code_runtime_only_bucket_keys": summary.get(
                 "authoritative_carried_but_current_code_runtime_only_bucket_keys"
+            ),
+            "matching_current_code_reread_authoritative_runtime_only_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_authoritative_runtime_only_blocking_bucket_keys"
+            ),
+            "matching_current_code_reread_current_code_runtime_only_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_current_code_runtime_only_blocking_bucket_keys"
+            ),
+            "matching_current_code_reread_shared_runtime_only_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_shared_runtime_only_blocking_bucket_keys"
+            ),
+            "matching_current_code_reread_current_code_only_runtime_only_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_current_code_only_runtime_only_blocking_bucket_keys"
+            ),
+            "matching_current_code_reread_authoritative_only_runtime_only_blocking_bucket_keys": summary.get(
+                "matching_current_code_reread_authoritative_only_runtime_only_blocking_bucket_keys"
+            ),
+            "matching_current_code_reread_authoritative_carried_but_current_code_runtime_only_bucket_keys": summary.get(
+                "matching_current_code_reread_authoritative_carried_but_current_code_runtime_only_bucket_keys"
             ),
             "latest_local_anchor_freeze_vs_runtime_relation_summary": summary.get(
                 "latest_local_anchor_freeze_vs_runtime_relation_summary"
@@ -1920,6 +1944,12 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "current_code_honesty_delta_summary": summarize_current_code_honesty_delta(
             current_code_honesty_delta_dict
         ),
+        "matching_current_code_reread_current_code_honesty_delta_status": current_code_honesty_delta_dict.get(
+            "status"
+        ),
+        "matching_current_code_reread_current_code_honesty_delta_summary": summarize_current_code_honesty_delta(
+            current_code_honesty_delta_dict
+        ),
         "authoritative_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
             "authoritative_runtime_only_blocking_bucket_keys"
         ),
@@ -1936,6 +1966,24 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
             "authoritative_only_runtime_only_blocking_bucket_keys"
         ),
         "authoritative_carried_but_current_code_runtime_only_bucket_keys": current_code_honesty_delta_dict.get(
+            "authoritative_carried_but_current_code_runtime_only_bucket_keys"
+        ),
+        "matching_current_code_reread_authoritative_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "authoritative_runtime_only_blocking_bucket_keys"
+        ),
+        "matching_current_code_reread_current_code_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "current_code_runtime_only_blocking_bucket_keys"
+        ),
+        "matching_current_code_reread_shared_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "shared_runtime_only_blocking_bucket_keys"
+        ),
+        "matching_current_code_reread_current_code_only_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "current_code_only_runtime_only_blocking_bucket_keys"
+        ),
+        "matching_current_code_reread_authoritative_only_runtime_only_blocking_bucket_keys": current_code_honesty_delta_dict.get(
+            "authoritative_only_runtime_only_blocking_bucket_keys"
+        ),
+        "matching_current_code_reread_authoritative_carried_but_current_code_runtime_only_bucket_keys": current_code_honesty_delta_dict.get(
             "authoritative_carried_but_current_code_runtime_only_bucket_keys"
         ),
         "latest_local_anchor_freeze_vs_runtime_relation_summary": summarize_latest_local_anchor_freeze_vs_runtime_relation(
