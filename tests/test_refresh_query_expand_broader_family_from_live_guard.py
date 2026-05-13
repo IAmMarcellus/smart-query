@@ -96,12 +96,29 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
         "newest_emitted_split_bundle": {
             "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
             "summary": "newest emitted bundle stays green while an older red anchor remains active",
+            "active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+            "active_latest_local_red_anchor_reopened_local_bucket_keys": [
+                "default_order",
+                "replay_order",
+            ],
+            "active_latest_local_red_anchor_reopened_local_review_lines": [
+                "default_order=default order (#1: zeta.md != epsilon.md)",
+                "replay_order=replay order (#2: epsilon.md != beta.md)",
+            ],
             "reopened_local_bucket_keys": ["replay_order"],
             "local_qmd_internal_bucket_keys": ["after_reset_order"],
             "local_qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
             "local_smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
+            "local_replay_exact_match": True,
+            "local_replay_alignment_status": "exact_match",
+            "local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on this anchor",
+            "local_replay_lex_only_exact_match": False,
+            "local_replay_vec_only_exact_match": False,
+            "local_replay_lex_only_divergence": "",
+            "local_replay_vec_only_divergence": "",
             "local_shape_summary": "default matches smart-query; replay matches smart-query replay; after-reset matches smart-query default",
             "local_qmd_internal_shape_summary": "qmd replay diverges from qmd default; qmd after-reset matches qmd default",
+            "authority_note": "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
         },
         "prior_family_report_reference": {
             "status": "comparable_family_refresh",
@@ -780,6 +797,27 @@ class MainFlowTests(unittest.TestCase):
                 summary["evidence_claims"]["authoritative_family"]["newest_emitted_split_bundle_summary"],
             )
             self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                ],
+                "1777551016467431498-36416",
+            )
+            self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ],
+                ["default_order", "replay_order"],
+            )
+            self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                ],
+                [
+                    "default_order=default order (#1: zeta.md != epsilon.md)",
+                    "replay_order=replay order (#2: epsilon.md != beta.md)",
+                ],
+            )
+            self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
                 ["replay_order"],
             )
@@ -787,9 +825,38 @@ class MainFlowTests(unittest.TestCase):
                 summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"],
                 ["after_reset_order"],
             )
+            self.assertTrue(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_exact_match"]
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_alignment_status"],
+                "exact_match",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_alignment_summary"],
+                "smart-query replay already exact-matches qmd replay on this anchor",
+            )
+            self.assertFalse(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_lex_only_exact_match"]
+            )
+            self.assertFalse(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_vec_only_exact_match"]
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_lex_only_divergence"],
+                "",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_replay_vec_only_divergence"],
+                "",
+            )
             self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_local_shape_summary"],
                 "default matches smart-query; replay matches smart-query replay; after-reset matches smart-query default",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_authority_note"],
+                "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
             )
             self.assertIn(
                 "selected_bundle_count=553; continuity=carried_forward_exactly; freeze_gate=ready_to_freeze; freeze_vs_runtime=freeze_narrower_target_runtime_blocked; carried=none; runtime_only=default_order, replay_order, after_reset_order, query_two, later_query_drift",
@@ -804,12 +871,62 @@ class MainFlowTests(unittest.TestCase):
                 summary["evidence_claims"]["matching_current_code_reread"]["newest_emitted_split_bundle_summary"],
             )
             self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                ],
+                "1777551016467431498-36416",
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ],
+                ["default_order", "replay_order"],
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                ],
+                [
+                    "default_order=default order (#1: zeta.md != epsilon.md)",
+                    "replay_order=replay order (#2: epsilon.md != beta.md)",
+                ],
+            )
+            self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary"],
                 "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
+            )
+            self.assertTrue(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_exact_match"]
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_alignment_status"],
+                "exact_match",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_alignment_summary"],
+                "smart-query replay already exact-matches qmd replay on this anchor",
+            )
+            self.assertFalse(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_lex_only_exact_match"]
+            )
+            self.assertFalse(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_vec_only_exact_match"]
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_lex_only_divergence"],
+                "",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_vec_only_divergence"],
+                "",
             )
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
                 "qmd replay diverges from qmd default; qmd after-reset matches qmd default",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_authority_note"],
+                "do not treat a greener newest emitted sibling as a runtime-retarget signal when the active latest local red anchor still lives on an older comparable bundle",
             )
             self.assertEqual(
                 summary["current_code_honesty_delta_status"],
@@ -879,12 +996,48 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_summary"],
                 )
                 self.assertEqual(
+                    report[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                    ],
+                    summary[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                    ],
+                )
+                self.assertEqual(
+                    report[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                    ],
+                    summary[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                    ],
+                )
+                self.assertEqual(
+                    report[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                    ],
+                    summary[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                    ],
+                )
+                self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
                     summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
                 )
                 self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"],
                     summary["authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_replay_alignment_status"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_replay_alignment_status"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_replay_lex_only_divergence"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_replay_lex_only_divergence"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_authority_note"],
+                    summary["authoritative_family_newest_emitted_split_bundle_authority_note"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
@@ -907,8 +1060,44 @@ class MainFlowTests(unittest.TestCase):
                     summary["matching_current_code_reread_newest_emitted_split_bundle_summary"],
                 )
                 self.assertEqual(
+                    report[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                    ],
+                    summary[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                    ],
+                )
+                self.assertEqual(
+                    report[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                    ],
+                    summary[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                    ],
+                )
+                self.assertEqual(
+                    report[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                    ],
+                    summary[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                    ],
+                )
+                self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_replay_alignment_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_alignment_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_replay_vec_only_divergence"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_vec_only_divergence"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_authority_note"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_authority_note"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],
