@@ -9957,6 +9957,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             ["replay_order"],
         )
         self.assertEqual(
+            summary["newest_emitted_split_bundle"]["local_qmd_default_order"],
+            ["epsilon.md", "beta.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["local_qmd_replay_order"],
+            ["beta.md", "epsilon.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["local_smart_query_default_order"],
+            ["epsilon.md", "beta.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["newest_emitted_split_bundle"]["local_smart_query_replay_order"],
+            ["beta.md", "epsilon.md", "zeta.md"],
+        )
+        self.assertEqual(
             summary["newest_emitted_split_bundle"][
                 "active_latest_local_red_anchor_reopened_local_bucket_keys"
             ],
@@ -10056,6 +10072,22 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         self.assertEqual(
             summary["authority_note"],
             "keep the exact newest emitted bundle separate from the active latest local red anchor when the checked family still reports an older sibling as the authoritative red anchor",
+        )
+        self.assertEqual(
+            summary["local_qmd_default_order"],
+            ["beta.md", "epsilon.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["local_qmd_replay_order"],
+            ["beta.md", "epsilon.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["local_smart_query_default_order"],
+            ["epsilon.md", "beta.md", "zeta.md"],
+        )
+        self.assertEqual(
+            summary["local_smart_query_replay_order"],
+            ["beta.md", "epsilon.md", "zeta.md"],
         )
         self.assertEqual(
             summary["relation_to_active_latest_local_red_anchor_summary"],

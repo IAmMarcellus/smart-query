@@ -107,6 +107,13 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
             ],
             "reopened_local_bucket_keys": ["replay_order"],
             "local_qmd_internal_bucket_keys": ["after_reset_order"],
+            "local_qmd_default_order": ["epsilon.md", "beta.md", "zeta.md"],
+            "local_qmd_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "local_qmd_after_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+            "local_smart_query_default_order": ["epsilon.md", "beta.md", "zeta.md"],
+            "local_smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "local_smart_query_replay_lex_only_order": [],
+            "local_smart_query_replay_vec_only_order": [],
             "local_qmd_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
             "local_smart_query_order_summary": "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md",
             "local_replay_exact_match": True,
@@ -825,6 +832,26 @@ class MainFlowTests(unittest.TestCase):
                 summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"],
                 ["after_reset_order"],
             )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_qmd_default_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_qmd_replay_order"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_qmd_after_reset_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_smart_query_default_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_smart_query_replay_order"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )
             self.assertTrue(
                 summary["authoritative_family_newest_emitted_split_bundle_local_replay_exact_match"]
             )
@@ -894,6 +921,26 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary"],
                 "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_default_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_replay_order"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_after_reset_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_default_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_replay_order"],
+                ["beta.md", "epsilon.md", "zeta.md"],
             )
             self.assertTrue(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_replay_exact_match"]
@@ -1028,6 +1075,14 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_qmd_default_order"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_qmd_default_order"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_smart_query_replay_order"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_smart_query_replay_order"],
+                )
+                self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_local_replay_alignment_status"],
                     summary["authoritative_family_newest_emitted_split_bundle_local_replay_alignment_status"],
                 )
@@ -1086,6 +1141,14 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_replay_order"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_replay_order"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_default_order"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_default_order"],
                 )
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_local_replay_alignment_summary"],

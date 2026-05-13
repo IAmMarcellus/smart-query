@@ -16329,6 +16329,21 @@ def summarize_newest_emitted_split_bundle(
         "local_qmd_internal_review_lines": list(
             newest_report.get("qmd_internal_review_lines") or []
         ),
+        "local_qmd_default_order": list(newest_report.get("default_order") or []),
+        "local_qmd_replay_order": list(newest_report.get("replay_order") or []),
+        "local_qmd_after_reset_order": list(newest_report.get("reset_order") or []),
+        "local_smart_query_default_order": list(
+            newest_report.get("smart_query_order") or []
+        ),
+        "local_smart_query_replay_order": list(
+            newest_report.get("smart_query_replay_order") or []
+        ),
+        "local_smart_query_replay_lex_only_order": list(
+            newest_report.get("smart_query_replay_lex_only_order") or []
+        ),
+        "local_smart_query_replay_vec_only_order": list(
+            newest_report.get("smart_query_replay_vec_only_order") or []
+        ),
         "local_qmd_order_summary": str(
             newest_report.get("local_qmd_order_summary") or ""
         ).strip(),
