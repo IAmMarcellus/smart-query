@@ -390,11 +390,11 @@ class DerivedClaimTests(unittest.TestCase):
         )
         self.assertEqual(
             claim["local_qmd_internal_bucket_keys"],
-            ["replay_order", "after_reset_order"],
+            ["replay_order"],
         )
         self.assertEqual(
             claim["local_qmd_internal_bucket_labels"],
-            ["replay order", "after-reset order"],
+            ["replay order"],
         )
         self.assertEqual(
             claim["local_qmd_internal_shape_summary"],
@@ -767,7 +767,7 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
-                "newest_local_pair_local_qmd_internal_buckets=replay_order,after_reset_order",
+                "newest_local_pair_local_qmd_internal_buckets=replay_order",
                 stdout_text,
             )
             self.assertIn(
@@ -819,11 +819,11 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_bucket_keys"],
-                ["replay_order", "after_reset_order"],
+                ["replay_order"],
             )
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_bucket_labels"],
-                ["replay order", "after-reset order"],
+                ["replay order"],
             )
             self.assertEqual(
                 summary["evidence_claims"]["newest_local_pair"]["local_qmd_internal_shape_summary"],
@@ -939,11 +939,11 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary["newest_local_pair_local_qmd_internal_bucket_keys"],
-                ["replay_order", "after_reset_order"],
+                ["replay_order"],
             )
             self.assertEqual(
                 summary["newest_local_pair_local_qmd_internal_bucket_labels"],
-                ["replay order", "after-reset order"],
+                ["replay order"],
             )
             self.assertEqual(
                 summary["newest_local_pair_local_qmd_internal_shape_summary"],
@@ -957,7 +957,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["qmd_source_dist_root"], "/tmp/qmd-dist")
             self.assertIn(
-                "open=none; closed=default_order, replay_order, after_reset_order; qmd_internal=replay_order, after_reset_order",
+                "open=none; closed=default_order, replay_order, after_reset_order; qmd_internal=replay_order",
                 summary["newest_local_pair_summary"],
             )
             self.assertIn(
@@ -1314,7 +1314,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
-                "latest_local_open=none; latest_local_qmd_internal=replay_order, after_reset_order; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
+                "latest_local_open=none; latest_local_qmd_internal=replay_order; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked",
             )
 
             for report_path in MODULE.build_report_paths(output_prefix):
@@ -1641,11 +1641,11 @@ class MainFlowTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     report["newest_local_pair_local_qmd_internal_bucket_keys"],
-                    ["replay_order", "after_reset_order"],
+                    ["replay_order"],
                 )
                 self.assertEqual(
                     report["newest_local_pair_local_qmd_internal_bucket_labels"],
-                    ["replay order", "after-reset order"],
+                    ["replay order"],
                 )
                 self.assertEqual(
                     report["newest_local_pair_local_qmd_internal_shape_summary"],

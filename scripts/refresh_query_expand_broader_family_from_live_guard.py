@@ -1126,9 +1126,9 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     local_qmd_internal_bucket_keys: list[str] = []
     if order_vs_replay_first_divergence not in (None, "none"):
         local_qmd_internal_bucket_keys.append("replay_order")
-    if after_reset_qmd_row_relation["status"] not in (
-        "matches_qmd_default_and_replay",
-        "not_captured",
+    if after_reset_qmd_row_relation["status"] in (
+        "matches_qmd_replay_only",
+        "matches_neither_qmd_row",
     ):
         local_qmd_internal_bucket_keys.append("after_reset_order")
     local_qmd_internal_bucket_labels = [
