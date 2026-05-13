@@ -510,6 +510,9 @@ def annotate_rebuilt_report(
             "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
             ),
+            "authoritative_family_active_latest_local_red_anchor_summary": summary.get(
+                "authoritative_family_active_latest_local_red_anchor_summary"
+            ),
             "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
             ),
@@ -719,6 +722,9 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+            ),
+            "matching_current_code_reread_active_latest_local_red_anchor_summary": summary.get(
+                "matching_current_code_reread_active_latest_local_red_anchor_summary"
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
@@ -1755,6 +1761,36 @@ def summarize_family_claim(claim: dict[str, object]) -> str:
     return summary
 
 
+def summarize_active_latest_local_red_anchor(
+    newest_local_pair_claim: dict[str, object],
+    family_claim: dict[str, object],
+) -> str:
+    active_bundle_label = str(
+        family_claim.get("newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label")
+        or "unknown-bundle"
+    )
+    newest_bundle_label = str(newest_local_pair_claim.get("bundle_label") or "unknown-bundle")
+    if active_bundle_label == "unknown-bundle":
+        relation = "unknown"
+    elif active_bundle_label == newest_bundle_label:
+        relation = "newest_local_bundle"
+    else:
+        relation = "older_than_newest_local_bundle"
+    summary = (
+        f"bundle {active_bundle_label}: relation={relation}; reopened_local="
+        f"{_format_bucket_keys(family_claim.get('newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys'))}"
+    )
+    transition_summary = str(
+        family_claim.get(
+            "newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
+        )
+        or ""
+    ).strip()
+    if transition_summary:
+        summary += f"; transition={transition_summary}"
+    return summary
+
+
 def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     newest_local_pair_claim: dict[str, object],
     authoritative_family_claim: dict[str, object],
@@ -1764,7 +1800,7 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         newest_local_pair_claim.get("query_document_signature"),
         newest_local_pair_claim.get("expansion_signature"),
     )
-    return (
+    summary = (
         f"latest_local_open={_format_bucket_keys(newest_local_pair_claim.get('local_open_bucket_keys'))}; "
         "latest_local_replay_alignment="
         f"{newest_local_pair_claim.get('local_replay_alignment_status') or 'unknown'}; "
@@ -1774,6 +1810,17 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
         f"family_runtime_only={_format_bucket_keys(authoritative_family_claim.get('runtime_only_blocking_bucket_keys'))}; "
         f"family_status={authoritative_family_claim.get('status') or 'unknown'}"
     )
+    if authoritative_family_claim.get(
+        "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+    ):
+        summary += (
+            "; active_latest_local_red_anchor="
+            + summarize_active_latest_local_red_anchor(
+                newest_local_pair_claim,
+                authoritative_family_claim,
+            )
+        )
+    return summary
 
 
 def summarize_current_code_honesty_delta(claim: dict[str, object]) -> str:
@@ -1895,6 +1942,10 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": authoritative_family_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+        ),
+        "authoritative_family_active_latest_local_red_anchor_summary": summarize_active_latest_local_red_anchor(
+            newest_local_pair_dict,
+            authoritative_family_dict,
         ),
         "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": authoritative_family_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
@@ -2120,6 +2171,10 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+        ),
+        "matching_current_code_reread_active_latest_local_red_anchor_summary": summarize_active_latest_local_red_anchor(
+            newest_local_pair_dict,
+            matching_current_code_reread_dict,
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
@@ -2795,6 +2850,18 @@ def main() -> int:
     print(
         "authoritative_family_runtime_only_blockers="
         f"{','.join(summary['evidence_claims']['authoritative_family']['runtime_only_blocking_bucket_keys'])}"
+    )
+    print(
+        "authoritative_family_active_latest_local_red_anchor_summary="
+        f"{summary['authoritative_family_active_latest_local_red_anchor_summary']}"
+    )
+    print(
+        "matching_current_code_reread_active_latest_local_red_anchor_summary="
+        f"{summary['matching_current_code_reread_active_latest_local_red_anchor_summary']}"
+    )
+    print(
+        "latest_local_anchor_freeze_vs_runtime_relation_summary="
+        f"{summary['latest_local_anchor_freeze_vs_runtime_relation_summary']}"
     )
     print(
         "current_code_honesty_delta_status="
