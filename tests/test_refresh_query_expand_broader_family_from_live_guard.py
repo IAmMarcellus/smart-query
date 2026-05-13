@@ -101,12 +101,24 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
                 "default_order",
                 "replay_order",
             ],
+            "active_latest_local_red_anchor_reopened_local_bucket_labels": [
+                "default order",
+                "replay order",
+            ],
             "active_latest_local_red_anchor_reopened_local_review_lines": [
                 "default_order=default order (#1: zeta.md != epsilon.md)",
                 "replay_order=replay order (#2: epsilon.md != beta.md)",
             ],
             "reopened_local_bucket_keys": ["replay_order"],
+            "reopened_local_bucket_labels": ["replay order"],
+            "reopened_local_review_lines": [
+                "replay_order=replay order (#2: epsilon.md != beta.md)",
+            ],
             "local_qmd_internal_bucket_keys": ["after_reset_order"],
+            "local_qmd_internal_bucket_labels": ["after-reset order"],
+            "local_qmd_internal_review_lines": [
+                "after_reset_order=qmd after-reset vs replay (#1: epsilon.md != beta.md)",
+            ],
             "local_qmd_default_order": ["epsilon.md", "beta.md", "zeta.md"],
             "local_qmd_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
             "local_qmd_after_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
@@ -978,6 +990,12 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary[
+                    "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ],
+                ["default order", "replay order"],
+            )
+            self.assertEqual(
+                summary[
                     "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
                 ],
                 [
@@ -990,8 +1008,24 @@ class MainFlowTests(unittest.TestCase):
                 ["replay_order"],
             )
             self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                ["replay order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_reopened_local_review_lines"],
+                ["replay_order=replay order (#2: epsilon.md != beta.md)"],
+            )
+            self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"],
                 ["after_reset_order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"],
+                ["after-reset order"],
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_review_lines"],
+                ["after_reset_order=qmd after-reset vs replay (#1: epsilon.md != beta.md)"],
             )
             self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_local_qmd_default_order"],
@@ -1112,12 +1146,42 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ],
+                ["default order", "replay order"],
+            )
+            self.assertEqual(
+                summary[
                     "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
                 ],
                 [
                     "default_order=default order (#1: zeta.md != epsilon.md)",
                     "replay_order=replay order (#2: epsilon.md != beta.md)",
                 ],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys"],
+                ["replay_order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                ["replay order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_review_lines"],
+                ["replay_order=replay order (#2: epsilon.md != beta.md)"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"],
+                ["after_reset_order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"],
+                ["after-reset order"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_review_lines"],
+                ["after_reset_order=qmd after-reset vs replay (#1: epsilon.md != beta.md)"],
             )
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_order_summary"],
@@ -1309,6 +1373,14 @@ class MainFlowTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     report[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                    ],
+                    summary[
+                        "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                    ],
+                )
+                self.assertEqual(
+                    report[
                         "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
                     ],
                     summary[
@@ -1318,6 +1390,22 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
                     summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                    summary["authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_reopened_local_review_lines"],
+                    summary["authoritative_family_newest_emitted_split_bundle_reopened_local_review_lines"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_review_lines"],
+                    summary["authoritative_family_newest_emitted_split_bundle_local_qmd_internal_review_lines"],
                 )
                 self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_local_qmd_order_summary"],
@@ -1405,11 +1493,35 @@ class MainFlowTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     report[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                    ],
+                    summary[
+                        "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                    ],
+                )
+                self.assertEqual(
+                    report[
                         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
                     ],
                     summary[
                         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
                     ],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_review_lines"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_reopened_local_review_lines"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_review_lines"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_review_lines"],
                 )
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"],
