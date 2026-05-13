@@ -46,6 +46,12 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
                     "order_vs_smart_query_first_divergence": "none",
                     "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
                     "replay_vs_smart_query_replay_first_divergence": "none",
+                    "query_document_source": "qmd-output-revealed-typed-query",
+                    "query_document_signature": ["vec:release audit", "lex:release audit"],
+                    "expansion_signature": [
+                        "expand:broader-notes+hyde=release audit",
+                        "expand:release audit",
+                    ],
                 },
                 "cache_reset": {
                     "split": {
@@ -420,6 +426,12 @@ class DerivedClaimTests(unittest.TestCase):
                     "order_vs_replay_first_divergence": "#1: zeta.md != beta.md",
                     "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
                     "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                    "query_document_source": "qmd-state-typed-plan",
+                    "query_document_signature": ["vec:release audit", "lex:release audit"],
+                    "expansion_signature": [
+                        "expand:broader-notes+hyde=release audit",
+                        "expand:release audit",
+                    ],
                 },
                 "cache_reset": {
                     "split": {
@@ -445,6 +457,22 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(
             claim["local_qmd_internal_shape_summary"],
             "qmd replay diverges from qmd default (#1: zeta.md != beta.md); qmd after-reset matches neither qmd row",
+        )
+        self.assertEqual(claim["query_document_source"], "qmd-state-typed-plan")
+        self.assertEqual(
+            claim["query_document_signature"],
+            ["vec:release audit", "lex:release audit"],
+        )
+        self.assertEqual(
+            claim["expansion_signature"],
+            [
+                "expand:broader-notes+hyde=release audit",
+                "expand:release audit",
+            ],
+        )
+        self.assertEqual(
+            claim["query_shape_summary"],
+            "source=qmd-state-typed-plan; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit",
         )
 
     def test_derive_newest_local_pair_claim_marks_default_and_replay_reopen(self) -> None:
@@ -820,6 +848,14 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "newest_local_pair_query_document_source=qmd-output-revealed-typed-query",
+                stdout_text,
+            )
+            self.assertIn(
+                "newest_local_pair_query_shape_summary=source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit",
+                stdout_text,
+            )
+            self.assertIn(
                 "after_reset_matching_qmd_rows=qmd_default",
                 stdout_text,
             )
@@ -1018,6 +1054,25 @@ class MainFlowTests(unittest.TestCase):
                 summary["newest_local_pair_local_qmd_internal_shape_summary"],
                 "qmd replay diverges from qmd default (#1: epsilon.md != beta.md); qmd after-reset matches qmd default only",
             )
+            self.assertEqual(
+                summary["newest_local_pair_query_document_source"],
+                "qmd-output-revealed-typed-query",
+            )
+            self.assertEqual(
+                summary["newest_local_pair_query_document_signature"],
+                ["vec:release audit", "lex:release audit"],
+            )
+            self.assertEqual(
+                summary["newest_local_pair_expansion_signature"],
+                [
+                    "expand:broader-notes+hyde=release audit",
+                    "expand:release audit",
+                ],
+            )
+            self.assertEqual(
+                summary["newest_local_pair_query_shape_summary"],
+                "source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit",
+            )
             self.assertEqual(summary["after_reset_row_relation"], "matches_smart_query_default_only")
             self.assertEqual(summary["after_reset_qmd_row_relation"], "matches_qmd_default_only")
             self.assertEqual(
@@ -1026,7 +1081,7 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["qmd_source_dist_root"], "/tmp/qmd-dist")
             self.assertIn(
-                "open=none; closed=default_order, replay_order, after_reset_order; replay_alignment=exact_match; qmd_internal=replay_order",
+                "open=none; closed=default_order, replay_order, after_reset_order; replay_alignment=exact_match; qmd_internal=replay_order; query_source=qmd-output-revealed-typed-query",
                 summary["newest_local_pair_summary"],
             )
             self.assertIn(
@@ -1410,6 +1465,22 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["newest_local_pair_local_replay_alignment_summary"],
                     summary["newest_local_pair_local_replay_alignment_summary"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_query_document_source"],
+                    summary["newest_local_pair_query_document_source"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_query_document_signature"],
+                    summary["newest_local_pair_query_document_signature"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_expansion_signature"],
+                    summary["newest_local_pair_expansion_signature"],
+                )
+                self.assertEqual(
+                    report["newest_local_pair_query_shape_summary"],
+                    summary["newest_local_pair_query_shape_summary"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],

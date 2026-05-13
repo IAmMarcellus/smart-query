@@ -447,6 +447,18 @@ def annotate_rebuilt_report(
             "newest_local_pair_local_qmd_internal_shape_summary": summary.get(
                 "newest_local_pair_local_qmd_internal_shape_summary"
             ),
+            "newest_local_pair_query_document_source": summary.get(
+                "newest_local_pair_query_document_source"
+            ),
+            "newest_local_pair_query_document_signature": summary.get(
+                "newest_local_pair_query_document_signature"
+            ),
+            "newest_local_pair_expansion_signature": summary.get(
+                "newest_local_pair_expansion_signature"
+            ),
+            "newest_local_pair_query_shape_summary": summary.get(
+                "newest_local_pair_query_shape_summary"
+            ),
             "default_order_first_divergence": summary.get("default_order_first_divergence"),
             "replay_order_first_divergence": summary.get("replay_order_first_divergence"),
             "order_vs_replay_first_divergence": summary.get("order_vs_replay_first_divergence"),
@@ -976,6 +988,28 @@ def _normalize_string_list(value: object) -> list[str]:
     return [str(item) for item in value if item is not None and str(item)]
 
 
+def _normalize_optional_string(value: object) -> str | None:
+    normalized = str(value or "").strip()
+    return normalized or None
+
+
+def summarize_newest_local_query_shape(
+    query_document_source: object,
+    query_document_signature: object,
+    expansion_signature: object,
+) -> str:
+    source = _normalize_optional_string(query_document_source) or "unknown"
+    query_signature = _normalize_string_list(query_document_signature)
+    expansion = _normalize_string_list(expansion_signature)
+    query_signature_summary = " | ".join(query_signature) if query_signature else "unknown"
+    expansion_signature_summary = " | ".join(expansion) if expansion else "unknown"
+    return (
+        f"source={source}; "
+        f"query_signature={query_signature_summary}; "
+        f"expansion_signature={expansion_signature_summary}"
+    )
+
+
 def derive_two_row_relation(
     probe_order: object,
     default_order: object,
@@ -1159,6 +1193,14 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         order_vs_replay_first_divergence,
         after_reset_qmd_row_relation,
     )
+    query_document_source = _normalize_optional_string(split_dict.get("query_document_source"))
+    query_document_signature = _normalize_string_list(split_dict.get("query_document_signature"))
+    expansion_signature = _normalize_string_list(split_dict.get("expansion_signature"))
+    query_shape_summary = summarize_newest_local_query_shape(
+        query_document_source,
+        query_document_signature,
+        expansion_signature,
+    )
 
     split_bundle_dir = str(pair_report.get("split_bundle_dir") or "").strip()
     bundle_label = str(pair_report.get("live_guard_bundle_label") or "").strip()
@@ -1198,6 +1240,10 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "local_qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
         "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
+        "query_document_source": query_document_source,
+        "query_document_signature": query_document_signature,
+        "expansion_signature": expansion_signature,
+        "query_shape_summary": query_shape_summary,
         "order_vs_replay_first_divergence": order_vs_replay_first_divergence,
         "qmd_source_dist_root": (
             pair_report.get("qmd_source_inspection", {}).get("dist_root")
@@ -1608,6 +1654,7 @@ def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
         f"closed={_format_bucket_keys(claim.get('local_closed_bucket_keys'))}; "
         f"replay_alignment={claim.get('local_replay_alignment_status') or 'unknown'}; "
         f"qmd_internal={_format_bucket_keys(claim.get('local_qmd_internal_bucket_keys'))}; "
+        f"query_source={claim.get('query_document_source') or 'unknown'}; "
         f"after_reset_smart_query={claim.get('after_reset_row_relation') or 'unknown'}; "
         f"after_reset_qmd={claim.get('after_reset_qmd_row_relation') or 'unknown'}"
     )
@@ -1693,6 +1740,18 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "newest_local_pair_local_qmd_internal_shape_summary": newest_local_pair_dict.get(
             "local_qmd_internal_shape_summary"
+        ),
+        "newest_local_pair_query_document_source": newest_local_pair_dict.get(
+            "query_document_source"
+        ),
+        "newest_local_pair_query_document_signature": newest_local_pair_dict.get(
+            "query_document_signature"
+        ),
+        "newest_local_pair_expansion_signature": newest_local_pair_dict.get(
+            "expansion_signature"
+        ),
+        "newest_local_pair_query_shape_summary": newest_local_pair_dict.get(
+            "query_shape_summary"
         ),
         "default_order_first_divergence": newest_local_pair_dict.get("default_order_first_divergence"),
         "replay_order_first_divergence": newest_local_pair_dict.get("replay_order_first_divergence"),
@@ -2556,6 +2615,14 @@ def main() -> int:
     print(
         "newest_local_pair_local_qmd_internal_buckets="
         f"{','.join(summary['evidence_claims']['newest_local_pair']['local_qmd_internal_bucket_keys'])}"
+    )
+    print(
+        "newest_local_pair_query_document_source="
+        f"{summary['evidence_claims']['newest_local_pair'].get('query_document_source') or ''}"
+    )
+    print(
+        "newest_local_pair_query_shape_summary="
+        f"{summary['evidence_claims']['newest_local_pair']['query_shape_summary']}"
     )
     print(
         "after_reset_row_relation="
