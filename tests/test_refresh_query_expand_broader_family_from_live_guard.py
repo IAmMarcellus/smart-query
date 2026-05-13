@@ -981,6 +981,14 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "matching_current_code_reread_bundle_count_contract_review_status=not_active",
+                stdout_text,
+            )
+            self.assertIn(
+                "matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines=",
+                stdout_text,
+            )
+            self.assertIn(
                 "authoritative_family_active_latest_local_red_anchor_summary=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
                 stdout_text,
             )
@@ -1157,6 +1165,14 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_runtime_blocking_bucket_keys"],
                 summary["evidence_claims"]["matching_current_code_reread"]["runtime_blocking_bucket_keys"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_bundle_count_contract_review_status"],
+                summary["evidence_claims"]["matching_current_code_reread"]["bundle_count_contract_review_status"],
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_pending_explicit_review_bucket_keys"],
+                summary["evidence_claims"]["matching_current_code_reread"]["pending_explicit_review_bucket_keys"],
             )
             self.assertEqual(
                 summary["matching_current_code_reread_runtime_only_blocking_bucket_keys"],
@@ -1760,6 +1776,14 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_bundle_count_contract_review_status"],
+                    summary["authoritative_family_bundle_count_contract_review_status"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_pending_explicit_review_bundle_count_drift_lines"],
+                    summary["authoritative_family_pending_explicit_review_bundle_count_drift_lines"],
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["matching_current_code_reread"]["status"],
                     "freeze_narrower_target_runtime_blocked",
                 )
@@ -1878,6 +1902,14 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_bundle_count_contract_review_status"],
+                    summary["matching_current_code_reread_bundle_count_contract_review_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines"],
+                    summary["matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines"],
                 )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["current_code_honesty_delta"]["status"],

@@ -692,6 +692,21 @@ def annotate_rebuilt_report(
             "authoritative_family_carried_drift_bucket_keys": summary.get(
                 "authoritative_family_carried_drift_bucket_keys"
             ),
+            "authoritative_family_bundle_count_contract_review_status": summary.get(
+                "authoritative_family_bundle_count_contract_review_status"
+            ),
+            "authoritative_family_bundle_count_contract_review_summary": summary.get(
+                "authoritative_family_bundle_count_contract_review_summary"
+            ),
+            "authoritative_family_bundle_count_drift_lines": summary.get(
+                "authoritative_family_bundle_count_drift_lines"
+            ),
+            "authoritative_family_pending_explicit_review_bucket_keys": summary.get(
+                "authoritative_family_pending_explicit_review_bucket_keys"
+            ),
+            "authoritative_family_pending_explicit_review_bundle_count_drift_lines": summary.get(
+                "authoritative_family_pending_explicit_review_bundle_count_drift_lines"
+            ),
             "authoritative_family_next_action": summary.get("authoritative_family_next_action"),
             "matching_current_code_reread_continuity_status": summary.get(
                 "matching_current_code_reread_continuity_status"
@@ -906,6 +921,21 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_carried_drift_bucket_keys": summary.get(
                 "matching_current_code_reread_carried_drift_bucket_keys"
+            ),
+            "matching_current_code_reread_bundle_count_contract_review_status": summary.get(
+                "matching_current_code_reread_bundle_count_contract_review_status"
+            ),
+            "matching_current_code_reread_bundle_count_contract_review_summary": summary.get(
+                "matching_current_code_reread_bundle_count_contract_review_summary"
+            ),
+            "matching_current_code_reread_bundle_count_drift_lines": summary.get(
+                "matching_current_code_reread_bundle_count_drift_lines"
+            ),
+            "matching_current_code_reread_pending_explicit_review_bucket_keys": summary.get(
+                "matching_current_code_reread_pending_explicit_review_bucket_keys"
+            ),
+            "matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines": summary.get(
+                "matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines"
             ),
             "matching_current_code_reread_next_action": summary.get(
                 "matching_current_code_reread_next_action"
@@ -2846,6 +2876,18 @@ def main() -> int:
     print(
         "authoritative_family_pending_explicit_review_bundle_count_drift_lines="
         f"{' || '.join(summary['evidence_claims']['authoritative_family']['pending_explicit_review_bundle_count_drift_lines'])}"
+    )
+    print(
+        "matching_current_code_reread_bundle_count_contract_review_status="
+        f"{summary['evidence_claims']['matching_current_code_reread']['bundle_count_contract_review_status']}"
+    )
+    print(
+        "matching_current_code_reread_bundle_count_contract_review_summary="
+        f"{summary['evidence_claims']['matching_current_code_reread']['bundle_count_contract_review_summary']}"
+    )
+    print(
+        "matching_current_code_reread_pending_explicit_review_bundle_count_drift_lines="
+        f"{' || '.join(summary['evidence_claims']['matching_current_code_reread']['pending_explicit_review_bundle_count_drift_lines'])}"
     )
     print(
         "authoritative_family_runtime_only_blockers="
