@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-14 — Keep qmd default-vs-replay relation as its own explicit checked claim
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When the newest checked sibling keeps qmd default/replay either collapsed together or diverged apart, helper summaries and rebuilt pair/family/current-code-reread reports must surface that relation as its own explicit claim instead of leaving it implicit inside the broader qmd-internal shape string.
+- Do **not** treat a collapsed qmd default/replay row as closure by itself: smart-query default and/or replay can still stay locally red, `after_reset_order` can still remain qmd-internal, and the checked family can still be blocked on the same five-bucket metadata-only contract-review group.
+
 ## 2026-05-13 — Keep newest-local replay exactness as its own explicit checked claim
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When the newest checked sibling exact-matches qmd replay on `replay_order`, helper summaries and rebuilt pair/family/current-code-reread reports must surface that replay exactness as its own explicit claim rather than leaving it implicit inside the broader newest-local open/closed bucket picture.

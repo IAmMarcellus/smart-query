@@ -324,6 +324,23 @@ class SummaryHelperTests(unittest.TestCase):
             },
         )
 
+    def test_derive_newest_emitted_split_bundle_vs_active_red_anchor_claim_prefers_transition_relation_status(self) -> None:
+        self.assertEqual(
+            MODULE.derive_newest_emitted_split_bundle_vs_active_red_anchor_claim(
+                {
+                    "newest_emitted_split_bundle_status": "locally_red_newest_bundle_is_active_red_anchor",
+                    "newest_emitted_split_bundle_transition_current_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "newest_emitted_split_bundle_transition_current_bundle_label": "1777551016467431498-36417",
+                    "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+                }
+            ),
+            {
+                "status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                "bundle_label": "1777551016467431498-36417",
+                "active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
+            },
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_qmd_internal(self) -> None:
         self.assertEqual(
             MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
@@ -368,6 +385,10 @@ class SummaryHelperTests(unittest.TestCase):
                         "later_query_drift",
                     ],
                     "status": "freeze_narrower_target_runtime_blocked",
+                    "newest_emitted_split_bundle_transition_current_bundle_label": "1777551016467431498-36417",
+                    "newest_emitted_split_bundle_transition_current_relation_status": "locally_green_newest_bundle_keeps_older_red_anchor_active",
+                    "newest_emitted_split_bundle_reopened_local_bucket_keys": [],
+                    "newest_emitted_split_bundle_local_qmd_internal_bucket_keys": [],
                     "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416",
                     "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": [
                         "default_order",
@@ -376,7 +397,7 @@ class SummaryHelperTests(unittest.TestCase):
                     "newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary": "active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
                 },
             ),
-            "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+            "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; newest_emitted_vs_active_red_anchor=bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=none; qmd_internal=none; active_red_anchor=1777551016467431498-36416; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
         )
 
     def test_derive_bundle_count_contract_review_marks_pending_explicit_review(self) -> None:
@@ -1021,6 +1042,18 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "authoritative_family_newest_emitted_vs_active_red_anchor_status=locally_green_newest_bundle_keeps_older_red_anchor_active",
+                stdout_text,
+            )
+            self.assertIn(
+                "authoritative_family_newest_emitted_transition_current_relation=locally_green_newest_bundle_keeps_older_red_anchor_active",
+                stdout_text,
+            )
+            self.assertIn(
+                "authoritative_family_newest_emitted_vs_active_red_anchor_summary=bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; active_red_anchor=1777551016467431498-36416",
+                stdout_text,
+            )
+            self.assertIn(
                 "authoritative_family_active_latest_local_red_anchor_summary=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
                 stdout_text,
             )
@@ -1029,11 +1062,23 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "matching_current_code_reread_newest_emitted_vs_active_red_anchor_status=locally_green_newest_bundle_keeps_older_red_anchor_active",
+                stdout_text,
+            )
+            self.assertIn(
+                "matching_current_code_reread_newest_emitted_transition_current_relation=locally_green_newest_bundle_keeps_older_red_anchor_active",
+                stdout_text,
+            )
+            self.assertIn(
+                "matching_current_code_reread_newest_emitted_vs_active_red_anchor_summary=bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; active_red_anchor=1777551016467431498-36416",
+                stdout_text,
+            )
+            self.assertIn(
                 "newest_local_pair_qmd_default_replay_relation=diverged",
                 stdout_text,
             )
             self.assertIn(
-                "latest_local_anchor_freeze_vs_runtime_relation_summary=latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+                "latest_local_anchor_freeze_vs_runtime_relation_summary=latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; newest_emitted_vs_active_red_anchor=bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; active_red_anchor=1777551016467431498-36416; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
                 stdout_text,
             )
 
@@ -1654,6 +1699,14 @@ class MainFlowTests(unittest.TestCase):
                 "bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
             )
             self.assertEqual(
+                summary["authoritative_family_newest_emitted_vs_active_red_anchor_status"],
+                "locally_green_newest_bundle_keeps_older_red_anchor_active",
+            )
+            self.assertEqual(
+                summary["authoritative_family_newest_emitted_vs_active_red_anchor_summary"],
+                "bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; active_red_anchor=1777551016467431498-36416",
+            )
+            self.assertEqual(
                 summary["matching_current_code_reread_active_latest_local_red_anchor_relation_status"],
                 "older_than_newest_local_bundle",
             )
@@ -1666,8 +1719,16 @@ class MainFlowTests(unittest.TestCase):
                 "bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
             )
             self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_vs_active_red_anchor_status"],
+                "locally_green_newest_bundle_keeps_older_red_anchor_active",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_newest_emitted_vs_active_red_anchor_summary"],
+                "bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; active_red_anchor=1777551016467431498-36416",
+            )
+            self.assertEqual(
                 summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
-                "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+                "latest_local_open=none; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; newest_emitted_vs_active_red_anchor=bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; active_red_anchor=1777551016467431498-36416; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
             )
 
             pair_json, _, _ = MODULE.build_report_paths(output_prefix)
@@ -1780,6 +1841,14 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["authoritative_family_active_latest_local_red_anchor_summary"],
                     summary["authoritative_family_active_latest_local_red_anchor_summary"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_vs_active_red_anchor_status"],
+                    summary["authoritative_family_newest_emitted_vs_active_red_anchor_status"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_newest_emitted_vs_active_red_anchor_summary"],
+                    summary["authoritative_family_newest_emitted_vs_active_red_anchor_summary"],
                 )
                 self.assertEqual(
                     report[
@@ -1920,6 +1989,14 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_active_latest_local_red_anchor_summary"],
                     summary["matching_current_code_reread_active_latest_local_red_anchor_summary"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_vs_active_red_anchor_status"],
+                    summary["matching_current_code_reread_newest_emitted_vs_active_red_anchor_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_vs_active_red_anchor_summary"],
+                    summary["matching_current_code_reread_newest_emitted_vs_active_red_anchor_summary"],
                 )
                 self.assertEqual(
                     report[
