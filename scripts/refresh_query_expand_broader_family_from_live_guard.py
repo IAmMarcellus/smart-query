@@ -431,6 +431,15 @@ def annotate_rebuilt_report(
             "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
             "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
             "newest_local_pair_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+            "newest_local_pair_local_default_exact_match": summary.get(
+                "newest_local_pair_local_default_exact_match"
+            ),
+            "newest_local_pair_local_default_alignment_status": summary.get(
+                "newest_local_pair_local_default_alignment_status"
+            ),
+            "newest_local_pair_local_default_alignment_summary": summary.get(
+                "newest_local_pair_local_default_alignment_summary"
+            ),
             "newest_local_pair_local_replay_exact_match": summary.get(
                 "newest_local_pair_local_replay_exact_match"
             ),
@@ -586,6 +595,15 @@ def annotate_rebuilt_report(
             ),
             "authoritative_family_newest_emitted_split_bundle_local_smart_query_order_summary": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_local_smart_query_order_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_default_exact_match": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_default_exact_match"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_default_alignment_status": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_default_alignment_status"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_local_default_alignment_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_local_default_alignment_summary"
             ),
             "authoritative_family_newest_emitted_split_bundle_local_replay_exact_match": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_local_replay_exact_match"
@@ -869,6 +887,15 @@ def annotate_rebuilt_report(
             "matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_order_summary": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_order_summary"
             ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_default_exact_match": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_default_exact_match"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_status": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_status"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_summary"
+            ),
             "matching_current_code_reread_newest_emitted_split_bundle_local_replay_exact_match": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_local_replay_exact_match"
             ),
@@ -1110,6 +1137,13 @@ def annotate_rebuilt_report(
             {
                 "local_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
                 "local_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+                "local_default_exact_match": summary.get("newest_local_pair_local_default_exact_match"),
+                "local_default_alignment_status": summary.get(
+                    "newest_local_pair_local_default_alignment_status"
+                ),
+                "local_default_alignment_summary": summary.get(
+                    "newest_local_pair_local_default_alignment_summary"
+                ),
                 "local_replay_exact_match": summary.get("newest_local_pair_local_replay_exact_match"),
                 "local_replay_alignment_status": summary.get(
                     "newest_local_pair_local_replay_alignment_status"
@@ -1335,13 +1369,60 @@ def derive_qmd_default_replay_relation(order_vs_replay_first_divergence: object)
     }
 
 
+def derive_local_exact_match_alignment(
+    first_divergence: object,
+    *,
+    mode_label: str,
+    scope_label: str,
+) -> dict[str, object]:
+    exact_match = first_divergence == "none"
+    if exact_match:
+        status = "exact_match"
+        summary = (
+            f"smart-query {mode_label} already exact-matches qmd {mode_label} on this {scope_label}"
+        )
+    elif first_divergence is None:
+        status = "not_captured"
+        summary = f"smart-query {mode_label} relation not captured on this {scope_label}"
+    else:
+        status = "diverged"
+        summary = (
+            f"smart-query {mode_label} still diverges from qmd {mode_label} ({first_divergence})"
+        )
+    return {
+        "exact_match": exact_match,
+        "status": status,
+        "summary": summary,
+    }
+
+
 def derive_local_row_alignment_claim(
     qmd_default_order: object,
     qmd_replay_order: object,
     qmd_after_reset_order: object,
     smart_query_default_order: object,
     smart_query_replay_order: object,
+    *,
+    scope_label: str = "anchor",
 ) -> dict[str, object]:
+    default_order_first_divergence = _compute_first_divergence(
+        qmd_default_order,
+        smart_query_default_order,
+    )
+    replay_order_first_divergence = _compute_first_divergence(
+        qmd_replay_order,
+        smart_query_replay_order,
+    )
+    local_default_alignment = derive_local_exact_match_alignment(
+        default_order_first_divergence,
+        mode_label="default",
+        scope_label=scope_label,
+    )
+    local_replay_alignment = derive_local_exact_match_alignment(
+        replay_order_first_divergence,
+        mode_label="replay",
+        scope_label=scope_label,
+    )
     order_vs_replay_first_divergence = _compute_first_divergence(
         qmd_default_order,
         qmd_replay_order,
@@ -1368,6 +1449,14 @@ def derive_local_row_alignment_claim(
         divergence_prefix="after_reset_vs_qmd",
     )
     return {
+        "default_order_first_divergence": default_order_first_divergence,
+        "replay_order_first_divergence": replay_order_first_divergence,
+        "local_default_exact_match": local_default_alignment["exact_match"],
+        "local_default_alignment_status": local_default_alignment["status"],
+        "local_default_alignment_summary": local_default_alignment["summary"],
+        "local_replay_exact_match": local_replay_alignment["exact_match"],
+        "local_replay_alignment_status": local_replay_alignment["status"],
+        "local_replay_alignment_summary": local_replay_alignment["summary"],
         "order_vs_replay_first_divergence": order_vs_replay_first_divergence,
         "qmd_default_replay_relation_status": qmd_default_replay_relation["status"],
         "qmd_default_replay_relation_summary": qmd_default_replay_relation["summary"],
@@ -1433,21 +1522,19 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     after_reset_order_first_divergence = after_reset_smart_query_row_relation[
         "after_reset_vs_smart_query_default_first_divergence"
     ]
+    local_default_alignment = derive_local_exact_match_alignment(
+        default_order_first_divergence,
+        mode_label="default",
+        scope_label="sibling",
+    )
     qmd_default_replay_relation = derive_qmd_default_replay_relation(
         order_vs_replay_first_divergence
     )
-    local_replay_exact_match = replay_order_first_divergence == "none"
-    if local_replay_exact_match:
-        local_replay_alignment_status = "exact_match"
-        local_replay_alignment_summary = "smart-query replay already exact-matches qmd replay on this sibling"
-    elif replay_order_first_divergence is None:
-        local_replay_alignment_status = "not_captured"
-        local_replay_alignment_summary = "smart-query replay relation not captured on this sibling"
-    else:
-        local_replay_alignment_status = "diverged"
-        local_replay_alignment_summary = (
-            f"smart-query replay still diverges from qmd replay ({replay_order_first_divergence})"
-        )
+    local_replay_alignment = derive_local_exact_match_alignment(
+        replay_order_first_divergence,
+        mode_label="replay",
+        scope_label="sibling",
+    )
 
     local_open_bucket_keys: list[str] = []
     if default_order_first_divergence not in (None, "none"):
@@ -1537,9 +1624,12 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         ],
         "local_open_bucket_keys": local_open_bucket_keys,
         "local_closed_bucket_keys": local_closed_bucket_keys,
-        "local_replay_exact_match": local_replay_exact_match,
-        "local_replay_alignment_status": local_replay_alignment_status,
-        "local_replay_alignment_summary": local_replay_alignment_summary,
+        "local_default_exact_match": local_default_alignment["exact_match"],
+        "local_default_alignment_status": local_default_alignment["status"],
+        "local_default_alignment_summary": local_default_alignment["summary"],
+        "local_replay_exact_match": local_replay_alignment["exact_match"],
+        "local_replay_alignment_status": local_replay_alignment["status"],
+        "local_replay_alignment_summary": local_replay_alignment["summary"],
         "local_qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
         "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
@@ -1781,14 +1871,31 @@ def derive_family_claim(
         "newest_emitted_split_bundle_local_smart_query_order_summary": str(
             newest_emitted_split_bundle_dict.get("local_smart_query_order_summary") or ""
         ),
+        "newest_emitted_split_bundle_local_default_exact_match": bool(
+            newest_emitted_split_bundle_local_relation_claim.get("local_default_exact_match")
+        ),
+        "newest_emitted_split_bundle_local_default_alignment_status": str(
+            newest_emitted_split_bundle_local_relation_claim.get("local_default_alignment_status")
+            or "unknown"
+        ),
+        "newest_emitted_split_bundle_local_default_alignment_summary": str(
+            newest_emitted_split_bundle_local_relation_claim.get("local_default_alignment_summary")
+            or ""
+        ),
         "newest_emitted_split_bundle_local_replay_exact_match": bool(
             newest_emitted_split_bundle_dict.get("local_replay_exact_match")
+            if newest_emitted_split_bundle_dict.get("local_replay_exact_match") is not None
+            else newest_emitted_split_bundle_local_relation_claim.get("local_replay_exact_match")
         ),
         "newest_emitted_split_bundle_local_replay_alignment_status": str(
-            newest_emitted_split_bundle_dict.get("local_replay_alignment_status") or "unknown"
+            newest_emitted_split_bundle_dict.get("local_replay_alignment_status")
+            or newest_emitted_split_bundle_local_relation_claim.get("local_replay_alignment_status")
+            or "unknown"
         ),
         "newest_emitted_split_bundle_local_replay_alignment_summary": str(
-            newest_emitted_split_bundle_dict.get("local_replay_alignment_summary") or ""
+            newest_emitted_split_bundle_dict.get("local_replay_alignment_summary")
+            or newest_emitted_split_bundle_local_relation_claim.get("local_replay_alignment_summary")
+            or ""
         ),
         "newest_emitted_split_bundle_local_replay_lex_only_exact_match": bool(
             newest_emitted_split_bundle_dict.get("local_replay_lex_only_exact_match")
@@ -2146,6 +2253,7 @@ def summarize_newest_local_pair_claim(claim: dict[str, object]) -> str:
         f"bundle {bundle_label}: status={claim.get('status') or 'unknown'}; "
         f"open={_format_bucket_keys(claim.get('local_open_bucket_keys'))}; "
         f"closed={_format_bucket_keys(claim.get('local_closed_bucket_keys'))}; "
+        f"default_alignment={claim.get('local_default_alignment_status') or 'unknown'}; "
         f"replay_alignment={claim.get('local_replay_alignment_status') or 'unknown'}; "
         f"qmd_default_replay={claim.get('qmd_default_replay_relation_status') or 'unknown'}; "
         f"qmd_internal={_format_bucket_keys(claim.get('local_qmd_internal_bucket_keys'))}; "
@@ -2278,6 +2386,10 @@ def summarize_newest_emitted_split_bundle_vs_active_red_anchor(
     summary += (
         "; qmd_default_replay="
         f"{family_claim.get('newest_emitted_split_bundle_qmd_default_replay_relation_status') or local_relation_claim.get('qmd_default_replay_relation_status') or 'unknown'}; "
+        "default_alignment="
+        f"{family_claim.get('newest_emitted_split_bundle_local_default_alignment_status') or local_relation_claim.get('local_default_alignment_status') or 'unknown'}; "
+        "replay_alignment="
+        f"{family_claim.get('newest_emitted_split_bundle_local_replay_alignment_status') or local_relation_claim.get('local_replay_alignment_status') or 'unknown'}; "
         "after_reset_smart_query="
         f"{family_claim.get('newest_emitted_split_bundle_after_reset_row_relation') or local_relation_claim.get('after_reset_row_relation') or 'unknown'}; "
         "after_reset_qmd="
@@ -2313,6 +2425,8 @@ def summarize_latest_local_anchor_freeze_vs_runtime_relation(
     )
     summary = (
         f"latest_local_open={_format_bucket_keys(newest_local_pair_claim.get('local_open_bucket_keys'))}; "
+        "latest_local_default_alignment="
+        f"{newest_local_pair_claim.get('local_default_alignment_status') or 'unknown'}; "
         "latest_local_replay_alignment="
         f"{newest_local_pair_claim.get('local_replay_alignment_status') or 'unknown'}; "
         "latest_local_qmd_default_replay="
@@ -2408,6 +2522,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "newest_local_pair_summary": summarize_newest_local_pair_claim(newest_local_pair_dict),
         "newest_local_pair_open_bucket_keys": newest_local_pair_dict.get("local_open_bucket_keys"),
         "newest_local_pair_closed_bucket_keys": newest_local_pair_dict.get("local_closed_bucket_keys"),
+        "newest_local_pair_local_default_exact_match": newest_local_pair_dict.get(
+            "local_default_exact_match"
+        ),
+        "newest_local_pair_local_default_alignment_status": newest_local_pair_dict.get(
+            "local_default_alignment_status"
+        ),
+        "newest_local_pair_local_default_alignment_summary": newest_local_pair_dict.get(
+            "local_default_alignment_summary"
+        ),
         "newest_local_pair_local_replay_exact_match": newest_local_pair_dict.get(
             "local_replay_exact_match"
         ),
@@ -2566,6 +2689,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "authoritative_family_newest_emitted_split_bundle_local_smart_query_order_summary": authoritative_family_dict.get(
             "newest_emitted_split_bundle_local_smart_query_order_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_default_exact_match": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_default_exact_match"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_default_alignment_status": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_default_alignment_status"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_local_default_alignment_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_local_default_alignment_summary"
         ),
         "authoritative_family_newest_emitted_split_bundle_local_replay_exact_match": authoritative_family_dict.get(
             "newest_emitted_split_bundle_local_replay_exact_match"
@@ -2849,6 +2981,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_order_summary": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_local_smart_query_order_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_default_exact_match": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_default_exact_match"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_status": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_default_alignment_status"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_local_default_alignment_summary"
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_local_replay_exact_match": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_local_replay_exact_match"
@@ -3446,6 +3587,10 @@ def main() -> int:
         f"{','.join(summary['evidence_claims']['newest_local_pair']['local_open_bucket_keys'])}"
     )
     print(
+        "newest_local_pair_local_default_alignment="
+        f"{summary['evidence_claims']['newest_local_pair']['local_default_alignment_status']}"
+    )
+    print(
         "newest_local_pair_local_replay_alignment="
         f"{summary['evidence_claims']['newest_local_pair']['local_replay_alignment_status']}"
     )
@@ -3550,6 +3695,14 @@ def main() -> int:
         f"{summary.get('authoritative_family_newest_emitted_split_bundle_query_document_source') or ''}"
     )
     print(
+        "authoritative_family_newest_emitted_local_default_alignment="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_local_default_alignment_status') or ''}"
+    )
+    print(
+        "authoritative_family_newest_emitted_local_replay_alignment="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_local_replay_alignment_status') or ''}"
+    )
+    print(
         "authoritative_family_newest_emitted_qmd_default_replay_relation="
         f"{summary.get('authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status') or ''}"
     )
@@ -3588,6 +3741,14 @@ def main() -> int:
     print(
         "matching_current_code_reread_newest_emitted_query_document_source="
         f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_query_document_source') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_local_default_alignment="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_local_default_alignment_status') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_local_replay_alignment="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_local_replay_alignment_status') or ''}"
     )
     print(
         "matching_current_code_reread_newest_emitted_qmd_default_replay_relation="
