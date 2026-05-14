@@ -1837,6 +1837,53 @@ def derive_family_claim(
         newest_emitted_split_bundle_local_smart_query_default_order,
         newest_emitted_split_bundle_local_smart_query_replay_order,
     )
+    newest_emitted_split_bundle_reopened_local_bucket_keys = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("reopened_local_bucket_keys")
+    )
+    if (
+        not newest_emitted_split_bundle_reopened_local_bucket_keys
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_reopened_local_bucket_keys = _normalize_string_list(
+            newest_local_pair_claim_dict.get("local_open_bucket_keys")
+        )
+    newest_emitted_split_bundle_reopened_local_bucket_labels = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("reopened_local_bucket_labels")
+    )
+    if not newest_emitted_split_bundle_reopened_local_bucket_labels:
+        newest_emitted_split_bundle_reopened_local_bucket_labels = [
+            bucket_label(bucket_key)
+            for bucket_key in newest_emitted_split_bundle_reopened_local_bucket_keys
+        ]
+    newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get(
+            "active_latest_local_red_anchor_reopened_local_bucket_keys"
+        )
+    )
+    if (
+        not newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys
+        and newest_emitted_matches_newest_local_pair
+        and newest_emitted_split_bundle_label
+        and newest_emitted_split_bundle_label
+        == _normalize_optional_string(
+            newest_emitted_split_bundle_dict.get(
+                "active_latest_local_red_anchor_bundle_label"
+            )
+        )
+    ):
+        newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys = _normalize_string_list(
+            newest_local_pair_claim_dict.get("local_open_bucket_keys")
+        )
+    newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get(
+            "active_latest_local_red_anchor_reopened_local_bucket_labels"
+        )
+    )
+    if not newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels:
+        newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels = [
+            bucket_label(bucket_key)
+            for bucket_key in newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys
+        ]
     newest_emitted_split_bundle_local_qmd_internal_bucket_keys = _normalize_string_list(
         newest_emitted_split_bundle_dict.get("local_qmd_internal_bucket_keys")
     )
@@ -2020,14 +2067,10 @@ def derive_family_claim(
             or ""
         ),
         "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get(
-                "active_latest_local_red_anchor_reopened_local_bucket_keys"
-            )
+            newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys
         ),
         "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get(
-                "active_latest_local_red_anchor_reopened_local_bucket_labels"
-            )
+            newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels
         ),
         "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": _normalize_string_list(
             newest_emitted_split_bundle_dict.get(
@@ -2035,10 +2078,10 @@ def derive_family_claim(
             )
         ),
         "newest_emitted_split_bundle_reopened_local_bucket_keys": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("reopened_local_bucket_keys")
+            newest_emitted_split_bundle_reopened_local_bucket_keys
         ),
         "newest_emitted_split_bundle_reopened_local_bucket_labels": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("reopened_local_bucket_labels")
+            newest_emitted_split_bundle_reopened_local_bucket_labels
         ),
         "newest_emitted_split_bundle_reopened_local_review_lines": _normalize_string_list(
             newest_emitted_split_bundle_dict.get("reopened_local_review_lines")

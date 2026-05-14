@@ -782,6 +782,85 @@ class SummaryHelperTests(unittest.TestCase):
             "bundle 1778782140572859882-3528450: relation=locally_red_newest_bundle_is_active_red_anchor; reopened_local=replay_order; qmd_internal=replay_order; qmd_default_replay=diverged; default_alignment=exact_match; replay_alignment=diverged; after_reset_smart_query=matches_smart_query_default_and_replay; after_reset_qmd=matches_qmd_default_only; query_source=qmd-state-typed-plan; query_shape=[source=qmd-state-typed-plan; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]",
         )
 
+    def test_build_evidence_claims_backfills_missing_newest_emitted_reopened_local_aliases_from_matching_pair(self) -> None:
+        pair_report = {
+            "split_bundle_dir": "/tmp/query-expand-side-by-side/1778782140572859882-3528450",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md"],
+                "replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "order_vs_smart_query_first_divergence": "none",
+                "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "order_vs_replay_first_divergence": "#1: epsilon.md != beta.md",
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": ["vec:release audit", "lex:release audit"],
+                "expansion_signature": ["expand:release audit"],
+            },
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                }
+            },
+        }
+        family_report = {
+            "newest_emitted_split_bundle": {
+                "status": "locally_red_newest_bundle_is_active_red_anchor",
+                "summary": "newest emitted bundle is the active red anchor",
+                "active_latest_local_red_anchor_bundle_label": "1778782140572859882-3528450",
+            },
+            "newest_emitted_split_bundle_transition": {
+                "current_bundle_label": "1778782140572859882-3528450",
+                "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+            },
+        }
+
+        claims = MODULE.build_evidence_claims(
+            pair_report,
+            family_report,
+            family_report,
+        )
+
+        newest_local_pair = claims["newest_local_pair"]
+        authoritative_family = claims["authoritative_family"]
+        matching_current_code_reread = claims["matching_current_code_reread"]
+
+        for claim in (authoritative_family, matching_current_code_reread):
+            self.assertEqual(
+                claim["newest_emitted_split_bundle_reopened_local_bucket_keys"],
+                ["replay_order"],
+            )
+            self.assertEqual(
+                claim["newest_emitted_split_bundle_reopened_local_bucket_labels"],
+                ["replay order"],
+            )
+            self.assertEqual(
+                claim[
+                    "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ],
+                ["replay_order"],
+            )
+            self.assertEqual(
+                claim[
+                    "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ],
+                ["replay order"],
+            )
+
+        self.assertEqual(
+            MODULE.summarize_newest_emitted_split_bundle_vs_active_red_anchor(
+                authoritative_family,
+            ),
+            "bundle 1778782140572859882-3528450: relation=locally_red_newest_bundle_is_active_red_anchor; reopened_local=replay_order; qmd_internal=replay_order; qmd_default_replay=diverged; default_alignment=exact_match; replay_alignment=diverged; after_reset_smart_query=matches_smart_query_default_and_replay; after_reset_qmd=matches_qmd_default_only; query_source=qmd-state-typed-plan; query_shape=[source=qmd-state-typed-plan; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:release audit]",
+        )
+        self.assertEqual(
+            MODULE.summarize_active_latest_local_red_anchor(
+                newest_local_pair,
+                authoritative_family,
+            ),
+            "bundle 1778782140572859882-3528450: relation=newest_local_bundle; reopened_local=replay_order",
+        )
+
     def test_derive_bundle_count_contract_review_marks_pending_explicit_review(self) -> None:
         self.assertEqual(
             MODULE.derive_bundle_count_contract_review(
