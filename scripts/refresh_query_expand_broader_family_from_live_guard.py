@@ -1652,6 +1652,7 @@ def derive_family_claim(
     report: dict[str, object],
     *,
     newest_local_pair_claim: dict[str, object] | None = None,
+    newest_local_pair_report: dict[str, object] | None = None,
 ) -> dict[str, object]:
     continuity = report.get("compatibility_target_contract_continuity")
     continuity_dict = continuity if isinstance(continuity, dict) else {}
@@ -1675,6 +1676,25 @@ def derive_family_claim(
     )
     newest_local_pair_claim_dict = (
         newest_local_pair_claim if isinstance(newest_local_pair_claim, dict) else {}
+    )
+    newest_local_pair_report_dict = (
+        newest_local_pair_report if isinstance(newest_local_pair_report, dict) else {}
+    )
+    newest_local_pair_split = newest_local_pair_report_dict.get("split")
+    newest_local_pair_split_dict = (
+        newest_local_pair_split if isinstance(newest_local_pair_split, dict) else {}
+    )
+    newest_local_pair_cache_reset = newest_local_pair_report_dict.get("cache_reset")
+    newest_local_pair_cache_reset_dict = (
+        newest_local_pair_cache_reset
+        if isinstance(newest_local_pair_cache_reset, dict)
+        else {}
+    )
+    newest_local_pair_cache_reset_split = newest_local_pair_cache_reset_dict.get("split")
+    newest_local_pair_cache_reset_split_dict = (
+        newest_local_pair_cache_reset_split
+        if isinstance(newest_local_pair_cache_reset_split, dict)
+        else {}
     )
     prior_family_report_reference = report.get("prior_family_report_reference")
     prior_family_report_reference_dict = (
@@ -1740,12 +1760,82 @@ def derive_family_claim(
         newest_emitted_split_bundle_query_document_signature,
         newest_emitted_split_bundle_expansion_signature,
     )
+    newest_emitted_split_bundle_local_qmd_default_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_qmd_default_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_qmd_default_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_qmd_default_order = _normalize_string_list(
+            newest_local_pair_split_dict.get("order")
+        )
+    newest_emitted_split_bundle_local_qmd_replay_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_qmd_replay_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_qmd_replay_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_qmd_replay_order = _normalize_string_list(
+            newest_local_pair_split_dict.get("replay_order")
+        )
+    newest_emitted_split_bundle_local_qmd_after_reset_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_qmd_after_reset_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_qmd_after_reset_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_qmd_after_reset_order = _normalize_string_list(
+            newest_local_pair_cache_reset_split_dict.get("reset_order")
+        )
+    newest_emitted_split_bundle_local_smart_query_default_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_smart_query_default_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_smart_query_default_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_smart_query_default_order = _normalize_string_list(
+            newest_local_pair_split_dict.get("smart_query_order")
+        )
+    newest_emitted_split_bundle_local_smart_query_replay_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_smart_query_replay_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_smart_query_replay_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_smart_query_replay_order = _normalize_string_list(
+            newest_local_pair_split_dict.get("smart_query_replay_order")
+        )
+    newest_emitted_split_bundle_local_smart_query_replay_lex_only_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_smart_query_replay_lex_only_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_smart_query_replay_lex_only_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_smart_query_replay_lex_only_order = _normalize_string_list(
+            newest_local_pair_split_dict.get("smart_query_replay_lex_only_order")
+        )
+    newest_emitted_split_bundle_local_smart_query_replay_vec_only_order = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_smart_query_replay_vec_only_order")
+    )
+    if (
+        not newest_emitted_split_bundle_local_smart_query_replay_vec_only_order
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_smart_query_replay_vec_only_order = _normalize_string_list(
+            newest_local_pair_split_dict.get("smart_query_replay_vec_only_order")
+        )
     newest_emitted_split_bundle_local_relation_claim = derive_local_row_alignment_claim(
-        newest_emitted_split_bundle_dict.get("local_qmd_default_order"),
-        newest_emitted_split_bundle_dict.get("local_qmd_replay_order"),
-        newest_emitted_split_bundle_dict.get("local_qmd_after_reset_order"),
-        newest_emitted_split_bundle_dict.get("local_smart_query_default_order"),
-        newest_emitted_split_bundle_dict.get("local_smart_query_replay_order"),
+        newest_emitted_split_bundle_local_qmd_default_order,
+        newest_emitted_split_bundle_local_qmd_replay_order,
+        newest_emitted_split_bundle_local_qmd_after_reset_order,
+        newest_emitted_split_bundle_local_smart_query_default_order,
+        newest_emitted_split_bundle_local_smart_query_replay_order,
     )
     newest_emitted_split_bundle_local_qmd_internal_bucket_keys = _normalize_string_list(
         newest_emitted_split_bundle_dict.get("local_qmd_internal_bucket_keys")
@@ -1777,9 +1867,6 @@ def derive_family_claim(
         newest_emitted_split_bundle_local_qmd_internal_shape_summary = str(
             newest_local_pair_claim_dict.get("local_qmd_internal_shape_summary") or ""
         )
-    newest_emitted_split_bundle_local_qmd_replay_order = _normalize_string_list(
-        newest_emitted_split_bundle_dict.get("local_qmd_replay_order")
-    )
     newest_emitted_split_bundle_missing_qmd_replay_order = (
         not newest_emitted_split_bundle_local_qmd_replay_order
         and newest_emitted_matches_newest_local_pair
@@ -1965,25 +2052,13 @@ def derive_family_claim(
         "newest_emitted_split_bundle_local_qmd_internal_review_lines": _normalize_string_list(
             newest_emitted_split_bundle_dict.get("local_qmd_internal_review_lines")
         ),
-        "newest_emitted_split_bundle_local_qmd_default_order": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_qmd_default_order")
-        ),
+        "newest_emitted_split_bundle_local_qmd_default_order": newest_emitted_split_bundle_local_qmd_default_order,
         "newest_emitted_split_bundle_local_qmd_replay_order": newest_emitted_split_bundle_local_qmd_replay_order,
-        "newest_emitted_split_bundle_local_qmd_after_reset_order": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_qmd_after_reset_order")
-        ),
-        "newest_emitted_split_bundle_local_smart_query_default_order": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_smart_query_default_order")
-        ),
-        "newest_emitted_split_bundle_local_smart_query_replay_order": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_smart_query_replay_order")
-        ),
-        "newest_emitted_split_bundle_local_smart_query_replay_lex_only_order": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_smart_query_replay_lex_only_order")
-        ),
-        "newest_emitted_split_bundle_local_smart_query_replay_vec_only_order": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_smart_query_replay_vec_only_order")
-        ),
+        "newest_emitted_split_bundle_local_qmd_after_reset_order": newest_emitted_split_bundle_local_qmd_after_reset_order,
+        "newest_emitted_split_bundle_local_smart_query_default_order": newest_emitted_split_bundle_local_smart_query_default_order,
+        "newest_emitted_split_bundle_local_smart_query_replay_order": newest_emitted_split_bundle_local_smart_query_replay_order,
+        "newest_emitted_split_bundle_local_smart_query_replay_lex_only_order": newest_emitted_split_bundle_local_smart_query_replay_lex_only_order,
+        "newest_emitted_split_bundle_local_smart_query_replay_vec_only_order": newest_emitted_split_bundle_local_smart_query_replay_vec_only_order,
         "newest_emitted_split_bundle_local_qmd_order_summary": str(
             newest_emitted_split_bundle_dict.get("local_qmd_order_summary") or ""
         ),
@@ -2260,10 +2335,12 @@ def build_evidence_claims(
     authoritative_family_claim = derive_family_claim(
         family_report,
         newest_local_pair_claim=newest_local_pair_claim,
+        newest_local_pair_report=pair_report,
     )
     current_code_reread_claim = derive_family_claim(
         current_code_reread_report,
         newest_local_pair_claim=newest_local_pair_claim,
+        newest_local_pair_report=pair_report,
     )
     return {
         "newest_local_pair": newest_local_pair_claim,
