@@ -1180,6 +1180,43 @@ def _normalize_optional_string(value: object) -> str | None:
     return normalized or None
 
 
+def _resolve_newest_emitted_split_bundle_label(report: dict[str, object]) -> str | None:
+    newest_emitted_split_bundle = report.get("newest_emitted_split_bundle")
+    newest_emitted_split_bundle_dict = (
+        newest_emitted_split_bundle if isinstance(newest_emitted_split_bundle, dict) else {}
+    )
+    newest_emitted_split_bundle_transition = report.get(
+        "newest_emitted_split_bundle_transition"
+    )
+    newest_emitted_split_bundle_transition_dict = (
+        newest_emitted_split_bundle_transition
+        if isinstance(newest_emitted_split_bundle_transition, dict)
+        else {}
+    )
+
+    transition_bundle_label = _normalize_optional_string(
+        newest_emitted_split_bundle_transition_dict.get("current_bundle_label")
+    )
+    if transition_bundle_label is not None:
+        return transition_bundle_label
+
+    bundle_label = _normalize_optional_string(
+        newest_emitted_split_bundle_dict.get("bundle_label")
+    )
+    if bundle_label is not None:
+        return bundle_label
+
+    relation_status = _normalize_optional_string(
+        newest_emitted_split_bundle_transition_dict.get("current_relation_status")
+    ) or _normalize_optional_string(newest_emitted_split_bundle_dict.get("status"))
+    if relation_status == "locally_red_newest_bundle_is_active_red_anchor":
+        return _normalize_optional_string(
+            newest_emitted_split_bundle_dict.get("active_latest_local_red_anchor_bundle_label")
+        )
+
+    return None
+
+
 def summarize_newest_local_query_shape(
     query_document_source: object,
     query_document_signature: object,
@@ -1521,7 +1558,11 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     }
 
 
-def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
+def derive_family_claim(
+    report: dict[str, object],
+    *,
+    newest_local_pair_claim: dict[str, object] | None = None,
+) -> dict[str, object]:
     continuity = report.get("compatibility_target_contract_continuity")
     continuity_dict = continuity if isinstance(continuity, dict) else {}
     freeze_gate = report.get("compatibility_target_freeze_gate")
@@ -1541,6 +1582,9 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
         newest_emitted_split_bundle_transition
         if isinstance(newest_emitted_split_bundle_transition, dict)
         else {}
+    )
+    newest_local_pair_claim_dict = (
+        newest_local_pair_claim if isinstance(newest_local_pair_claim, dict) else {}
     )
     prior_family_report_reference = report.get("prior_family_report_reference")
     prior_family_report_reference_dict = (
@@ -1563,15 +1607,44 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
     bundle_count_contract_review = derive_bundle_count_contract_review(
         explicit_bundle_count_contract_decision_dict
     )
+    newest_local_pair_bundle_label = _normalize_optional_string(
+        newest_local_pair_claim_dict.get("bundle_label")
+    )
+    newest_emitted_split_bundle_label = _resolve_newest_emitted_split_bundle_label(report)
+    newest_emitted_matches_newest_local_pair = (
+        newest_emitted_split_bundle_label is not None
+        and newest_emitted_split_bundle_label == newest_local_pair_bundle_label
+    )
     newest_emitted_split_bundle_query_document_source = _normalize_optional_string(
         newest_emitted_split_bundle_dict.get("query_document_source")
     )
+    if (
+        newest_emitted_split_bundle_query_document_source is None
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_query_document_source = _normalize_optional_string(
+            newest_local_pair_claim_dict.get("query_document_source")
+        )
     newest_emitted_split_bundle_query_document_signature = _normalize_string_list(
         newest_emitted_split_bundle_dict.get("query_document_signature")
     )
+    if (
+        not newest_emitted_split_bundle_query_document_signature
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_query_document_signature = _normalize_string_list(
+            newest_local_pair_claim_dict.get("query_document_signature")
+        )
     newest_emitted_split_bundle_expansion_signature = _normalize_string_list(
         newest_emitted_split_bundle_dict.get("expansion_signature")
     )
+    if (
+        not newest_emitted_split_bundle_expansion_signature
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_expansion_signature = _normalize_string_list(
+            newest_local_pair_claim_dict.get("expansion_signature")
+        )
     newest_emitted_split_bundle_query_shape_summary = summarize_newest_local_query_shape(
         newest_emitted_split_bundle_query_document_source,
         newest_emitted_split_bundle_query_document_signature,
@@ -1994,10 +2067,17 @@ def build_evidence_claims(
     family_report: dict[str, object],
     current_code_reread_report: dict[str, object],
 ) -> dict[str, object]:
-    authoritative_family_claim = derive_family_claim(family_report)
-    current_code_reread_claim = derive_family_claim(current_code_reread_report)
+    newest_local_pair_claim = derive_newest_local_pair_claim(pair_report)
+    authoritative_family_claim = derive_family_claim(
+        family_report,
+        newest_local_pair_claim=newest_local_pair_claim,
+    )
+    current_code_reread_claim = derive_family_claim(
+        current_code_reread_report,
+        newest_local_pair_claim=newest_local_pair_claim,
+    )
     return {
-        "newest_local_pair": derive_newest_local_pair_claim(pair_report),
+        "newest_local_pair": newest_local_pair_claim,
         "authoritative_family": authoritative_family_claim,
         "matching_current_code_reread": current_code_reread_claim,
         "current_code_honesty_delta": derive_current_code_honesty_delta(
