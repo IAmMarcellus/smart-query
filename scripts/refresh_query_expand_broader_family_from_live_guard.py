@@ -614,6 +614,48 @@ def annotate_rebuilt_report(
             "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_shape_summary": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
             ),
+            "authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_summary"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_matching_qmd_rows": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_query_document_source": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_query_document_source"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_query_document_signature": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_query_document_signature"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_expansion_signature": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_expansion_signature"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_query_shape_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_query_shape_summary"
+            ),
             "authoritative_family_newest_emitted_split_bundle_authority_note": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_authority_note"
             ),
@@ -853,6 +895,48 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_summary"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_qmd_rows": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_query_document_source": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_query_document_source"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_query_document_signature": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_query_document_signature"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_expansion_signature": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_expansion_signature"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_query_shape_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_query_shape_summary"
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_authority_note": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_authority_note"
@@ -1214,6 +1298,65 @@ def derive_qmd_default_replay_relation(order_vs_replay_first_divergence: object)
     }
 
 
+def derive_local_row_alignment_claim(
+    qmd_default_order: object,
+    qmd_replay_order: object,
+    qmd_after_reset_order: object,
+    smart_query_default_order: object,
+    smart_query_replay_order: object,
+) -> dict[str, object]:
+    order_vs_replay_first_divergence = _compute_first_divergence(
+        qmd_default_order,
+        qmd_replay_order,
+    )
+    qmd_default_replay_relation = derive_qmd_default_replay_relation(
+        order_vs_replay_first_divergence
+    )
+    after_reset_row_relation = derive_two_row_relation(
+        qmd_after_reset_order,
+        smart_query_default_order,
+        smart_query_replay_order,
+        default_row_key="smart_query_default",
+        replay_row_key="smart_query_replay",
+        status_prefix="smart_query",
+        divergence_prefix="after_reset_vs_smart_query",
+    )
+    after_reset_qmd_row_relation = derive_two_row_relation(
+        qmd_after_reset_order,
+        qmd_default_order,
+        qmd_replay_order,
+        default_row_key="qmd_default",
+        replay_row_key="qmd_replay",
+        status_prefix="qmd",
+        divergence_prefix="after_reset_vs_qmd",
+    )
+    return {
+        "order_vs_replay_first_divergence": order_vs_replay_first_divergence,
+        "qmd_default_replay_relation_status": qmd_default_replay_relation["status"],
+        "qmd_default_replay_relation_summary": qmd_default_replay_relation["summary"],
+        "after_reset_row_relation": after_reset_row_relation["status"],
+        "after_reset_matching_smart_query_rows": after_reset_row_relation[
+            "matching_smart_query_rows"
+        ],
+        "after_reset_vs_smart_query_default_first_divergence": after_reset_row_relation[
+            "after_reset_vs_smart_query_default_first_divergence"
+        ],
+        "after_reset_vs_smart_query_replay_first_divergence": after_reset_row_relation[
+            "after_reset_vs_smart_query_replay_first_divergence"
+        ],
+        "after_reset_qmd_row_relation": after_reset_qmd_row_relation["status"],
+        "after_reset_matching_qmd_rows": after_reset_qmd_row_relation[
+            "matching_qmd_rows"
+        ],
+        "after_reset_vs_qmd_default_first_divergence": after_reset_qmd_row_relation[
+            "after_reset_vs_qmd_default_first_divergence"
+        ],
+        "after_reset_vs_qmd_replay_first_divergence": after_reset_qmd_row_relation[
+            "after_reset_vs_qmd_replay_first_divergence"
+        ],
+    }
+
+
 def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, object]:
     split = pair_report.get("split")
     split_dict = split if isinstance(split, dict) else {}
@@ -1420,6 +1563,27 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
     bundle_count_contract_review = derive_bundle_count_contract_review(
         explicit_bundle_count_contract_decision_dict
     )
+    newest_emitted_split_bundle_query_document_source = _normalize_optional_string(
+        newest_emitted_split_bundle_dict.get("query_document_source")
+    )
+    newest_emitted_split_bundle_query_document_signature = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("query_document_signature")
+    )
+    newest_emitted_split_bundle_expansion_signature = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("expansion_signature")
+    )
+    newest_emitted_split_bundle_query_shape_summary = summarize_newest_local_query_shape(
+        newest_emitted_split_bundle_query_document_source,
+        newest_emitted_split_bundle_query_document_signature,
+        newest_emitted_split_bundle_expansion_signature,
+    )
+    newest_emitted_split_bundle_local_relation_claim = derive_local_row_alignment_claim(
+        newest_emitted_split_bundle_dict.get("local_qmd_default_order"),
+        newest_emitted_split_bundle_dict.get("local_qmd_replay_order"),
+        newest_emitted_split_bundle_dict.get("local_qmd_after_reset_order"),
+        newest_emitted_split_bundle_dict.get("local_smart_query_default_order"),
+        newest_emitted_split_bundle_dict.get("local_smart_query_replay_order"),
+    )
 
     blocking_bucket_keys = _normalize_string_list(runtime_retarget_gate_dict.get("blocking_bucket_keys"))
     runtime_only_blocking_bucket_keys = _normalize_string_list(
@@ -1571,6 +1735,54 @@ def derive_family_claim(report: dict[str, object]) -> dict[str, object]:
         "newest_emitted_split_bundle_local_qmd_internal_shape_summary": str(
             newest_emitted_split_bundle_dict.get("local_qmd_internal_shape_summary") or ""
         ),
+        "newest_emitted_split_bundle_qmd_default_replay_relation_status": str(
+            newest_emitted_split_bundle_local_relation_claim.get(
+                "qmd_default_replay_relation_status"
+            )
+            or "unknown"
+        ),
+        "newest_emitted_split_bundle_qmd_default_replay_relation_summary": str(
+            newest_emitted_split_bundle_local_relation_claim.get(
+                "qmd_default_replay_relation_summary"
+            )
+            or ""
+        ),
+        "newest_emitted_split_bundle_after_reset_row_relation": str(
+            newest_emitted_split_bundle_local_relation_claim.get("after_reset_row_relation")
+            or "unknown"
+        ),
+        "newest_emitted_split_bundle_after_reset_matching_smart_query_rows": _normalize_string_list(
+            newest_emitted_split_bundle_local_relation_claim.get(
+                "after_reset_matching_smart_query_rows"
+            )
+        ),
+        "newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence": newest_emitted_split_bundle_local_relation_claim.get(
+            "after_reset_vs_smart_query_default_first_divergence"
+        ),
+        "newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence": newest_emitted_split_bundle_local_relation_claim.get(
+            "after_reset_vs_smart_query_replay_first_divergence"
+        ),
+        "newest_emitted_split_bundle_after_reset_qmd_row_relation": str(
+            newest_emitted_split_bundle_local_relation_claim.get(
+                "after_reset_qmd_row_relation"
+            )
+            or "unknown"
+        ),
+        "newest_emitted_split_bundle_after_reset_matching_qmd_rows": _normalize_string_list(
+            newest_emitted_split_bundle_local_relation_claim.get(
+                "after_reset_matching_qmd_rows"
+            )
+        ),
+        "newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": newest_emitted_split_bundle_local_relation_claim.get(
+            "after_reset_vs_qmd_default_first_divergence"
+        ),
+        "newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": newest_emitted_split_bundle_local_relation_claim.get(
+            "after_reset_vs_qmd_replay_first_divergence"
+        ),
+        "newest_emitted_split_bundle_query_document_source": newest_emitted_split_bundle_query_document_source,
+        "newest_emitted_split_bundle_query_document_signature": newest_emitted_split_bundle_query_document_signature,
+        "newest_emitted_split_bundle_expansion_signature": newest_emitted_split_bundle_expansion_signature,
+        "newest_emitted_split_bundle_query_shape_summary": newest_emitted_split_bundle_query_shape_summary,
         "newest_emitted_split_bundle_authority_note": str(
             newest_emitted_split_bundle_dict.get("authority_note") or ""
         ),
@@ -1968,6 +2180,13 @@ def summarize_newest_emitted_split_bundle_vs_active_red_anchor(
     relation_claim = derive_newest_emitted_split_bundle_vs_active_red_anchor_claim(
         family_claim,
     )
+    local_relation_claim = derive_local_row_alignment_claim(
+        family_claim.get("newest_emitted_split_bundle_local_qmd_default_order"),
+        family_claim.get("newest_emitted_split_bundle_local_qmd_replay_order"),
+        family_claim.get("newest_emitted_split_bundle_local_qmd_after_reset_order"),
+        family_claim.get("newest_emitted_split_bundle_local_smart_query_default_order"),
+        family_claim.get("newest_emitted_split_bundle_local_smart_query_replay_order"),
+    )
     relation_status = relation_claim["status"]
     bundle_label = relation_claim["bundle_label"]
     summary = (
@@ -1975,6 +2194,25 @@ def summarize_newest_emitted_split_bundle_vs_active_red_anchor(
         f"{_format_bucket_keys(family_claim.get('newest_emitted_split_bundle_reopened_local_bucket_keys'))}; "
         "qmd_internal="
         f"{_format_bucket_keys(family_claim.get('newest_emitted_split_bundle_local_qmd_internal_bucket_keys'))}"
+    )
+    summary += (
+        "; qmd_default_replay="
+        f"{family_claim.get('newest_emitted_split_bundle_qmd_default_replay_relation_status') or local_relation_claim.get('qmd_default_replay_relation_status') or 'unknown'}; "
+        "after_reset_smart_query="
+        f"{family_claim.get('newest_emitted_split_bundle_after_reset_row_relation') or local_relation_claim.get('after_reset_row_relation') or 'unknown'}; "
+        "after_reset_qmd="
+        f"{family_claim.get('newest_emitted_split_bundle_after_reset_qmd_row_relation') or local_relation_claim.get('after_reset_qmd_row_relation') or 'unknown'}"
+    )
+    query_shape_summary = family_claim.get(
+        "newest_emitted_split_bundle_query_shape_summary"
+    ) or summarize_newest_local_query_shape(
+        family_claim.get("newest_emitted_split_bundle_query_document_source"),
+        family_claim.get("newest_emitted_split_bundle_query_document_signature"),
+        family_claim.get("newest_emitted_split_bundle_expansion_signature"),
+    )
+    summary += (
+        f"; query_source={family_claim.get('newest_emitted_split_bundle_query_document_source') or 'unknown'}; "
+        f"query_shape=[{query_shape_summary}]"
     )
     active_red_anchor_bundle_label = relation_claim[
         "active_latest_local_red_anchor_bundle_label"
@@ -2276,6 +2514,48 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_newest_emitted_split_bundle_local_qmd_internal_shape_summary": authoritative_family_dict.get(
             "newest_emitted_split_bundle_local_qmd_internal_shape_summary"
         ),
+        "authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_qmd_default_replay_relation_status"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_qmd_default_replay_relation_summary"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_row_relation"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_qmd_row_relation"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_matching_qmd_rows": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_matching_qmd_rows"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_query_document_source": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_query_document_source"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_query_document_signature": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_query_document_signature"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_expansion_signature": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_expansion_signature"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_query_shape_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_query_shape_summary"
+        ),
         "authoritative_family_newest_emitted_split_bundle_authority_note": authoritative_family_dict.get(
             "newest_emitted_split_bundle_authority_note"
         ),
@@ -2516,6 +2796,48 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_local_qmd_internal_shape_summary": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_local_qmd_internal_shape_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_qmd_default_replay_relation_status"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_qmd_default_replay_relation_summary"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_row_relation"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_qmd_row_relation"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_qmd_rows": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_matching_qmd_rows"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_query_document_source": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_query_document_source"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_query_document_signature": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_query_document_signature"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_expansion_signature": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_expansion_signature"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_query_shape_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_query_shape_summary"
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_authority_note": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_authority_note"
@@ -3144,6 +3466,26 @@ def main() -> int:
         f"{summary['authoritative_family_newest_emitted_vs_active_red_anchor_summary']}"
     )
     print(
+        "authoritative_family_newest_emitted_query_document_source="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_query_document_source') or ''}"
+    )
+    print(
+        "authoritative_family_newest_emitted_qmd_default_replay_relation="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status') or ''}"
+    )
+    print(
+        "authoritative_family_newest_emitted_after_reset_row_relation="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_after_reset_row_relation') or ''}"
+    )
+    print(
+        "authoritative_family_newest_emitted_after_reset_qmd_row_relation="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation') or ''}"
+    )
+    print(
+        "authoritative_family_newest_emitted_query_shape_summary="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_query_shape_summary') or ''}"
+    )
+    print(
         "authoritative_family_active_latest_local_red_anchor_summary="
         f"{summary['authoritative_family_active_latest_local_red_anchor_summary']}"
     )
@@ -3162,6 +3504,26 @@ def main() -> int:
     print(
         "matching_current_code_reread_newest_emitted_vs_active_red_anchor_summary="
         f"{summary['matching_current_code_reread_newest_emitted_vs_active_red_anchor_summary']}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_query_document_source="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_query_document_source') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_qmd_default_replay_relation="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_after_reset_row_relation="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_after_reset_qmd_row_relation="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_query_shape_summary="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_query_shape_summary') or ''}"
     )
     print(
         "matching_current_code_reread_active_latest_local_red_anchor_summary="
