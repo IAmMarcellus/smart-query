@@ -2,14 +2,14 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-expand-runtime-routing-family-unified",
-  "currentFocus": "Broader standalone expand parity remains open; the 01:54 comparable family rerun exposed and then verified a rebuilt-pair top-level alias gap fix, while the newest bundle 1778724490800364059-2003918 now reopens replay_order only, qmd default/replay diverge again on that sibling, and runtime still stays blocked on the same five-bucket family review set.",
-  "nextPriority": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, keep /tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family.json only as the newest rejected-for-authority contract-review family, and use the next comparable refresh to see whether replay_order-only local reopen persists or widens again while the rebuilt pair aliases stay honest at top level.",
+  "currentFocus": "Broader standalone expand parity remains open; the 02:23 comparable family refresh produced a newest emitted bundle 1778725510620184673-2031357 that is locally green on default/replay/after-reset while qmd default/replay diverge again, but the active latest local red anchor stays on older bundle 1778724490800364059-2003918 reopening replay_order and runtime still stays blocked on the same five-bucket family review set.",
+  "nextPriority": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, keep /tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family.json only as the newest rejected-for-authority contract-review family, and use the next comparable refresh to see whether older replay_order-only red anchor 1778724490800364059-2003918 persists or clears while the newest emitted sibling stays locally green.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family.json",
+    "activeFamilyReport": "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family.json",
     "activeLocalAnchor": "1778724490800364059-2003918",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
@@ -19,17 +19,17 @@
       "later_query_drift"
     ],
     "carriedDriftBuckets": [],
-    "lastUpdate": "2026-05-14 02:09 UTC",
-    "lastCompletedWork": "Fixed annotate_rebuilt_report() so rebuilt pair reports backfill the top-level newest-local query-shape and qmd-relation aliases from the derived pair claim, then verified that live reruns now write those aliases directly while keeping runtime fixed.",
+    "lastUpdate": "2026-05-14 02:30 UTC",
+    "lastCompletedWork": "Re-ran the focused helper/runtime verification slice, then verified via the next comparable family refresh that the newest emitted bundle is locally green on default/replay/after-reset while the active older replay-only red anchor still persists and the broader family remains contract-blocked.",
     "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.SummaryHelperTests.test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_qmd_internal tests.test_refresh_query_expand_broader_family_from_live_guard.SummaryHelperTests.test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_active_red_anchor_when_present tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact",
-    "lastOutcome": "rebuilt_pair_alias_backfill_landed_runtime_still_blocked",
+    "lastOutcome": "newest_emitted_green_older_replay_anchor_persists_runtime_still_blocked",
     "activeFamilyReference": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, keep the 04:33 family authoritative for exact-carry parity calls, and use bundle 1778724490800364059-2003918 plus the rejected-for-authority 01:54 contract-review family to judge whether replay_order-only reopen persists or widens again while the rebuilt pair aliases stay honest.",
-    "latestFamilyReference": "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family.json",
-    "verificationSummary": "The 02:09 verification pass stayed green on the focused tests, the 01:54 comparable family rerun wrote the rebuilt pair aliases directly at top level, and the newest bundle narrowed the local reopen to replay_order only while the 644-bundle family still kept runtime blocked.",
-    "lastUpdateNote": "After the 02:09 follow-through, runtime still stayed fixed and the 04:33 exact-carry family stayed authoritative; the rebuilt pair reports now keep top-level newest-local query-shape/qmd-relation aliases honest without changing the checked family/runtime verdict.",
-    "currentCodeReread": "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "The refreshed 01:54 current-code reread reuses the same 644 selected bundles, carries forward exactly again, still shares the same five runtime-only blocker buckets, and keeps the overlap-aware honesty status with no current-code-only or authoritative-only blocker delta even though the paired comparable family remains contract-changed.",
+    "currentTask": "Keep smart-query runtime fixed, keep the 04:33 family authoritative for exact-carry parity calls, and use the green newest emitted bundle 1778725510620184673-2031357 plus older replay-only red anchor 1778724490800364059-2003918 to judge whether the seam finally clears without changing the blocked family/runtime verdict.",
+    "latestFamilyReference": "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family.json",
+    "verificationSummary": "The 02:30 verification pass stayed green on the focused tests, the 02:23 comparable family refresh produced a newest emitted bundle that is locally green on smart-query default/replay/after-reset, and runtime still stayed blocked because the active older replay-only red anchor and the same five-bucket family contract-review blocker set both remained.",
+    "lastUpdateNote": "After the 02:30 follow-through, runtime still stayed fixed and the 04:33 exact-carry family stayed authoritative; the newest emitted sibling is locally green, but the older replay-only active red anchor and the blocked 645-bundle family keep the seam open.",
+    "currentCodeReread": "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "The refreshed 02:23 current-code reread reuses the same 645 selected bundles, carries forward exactly again, still shares the same five runtime-only blocker buckets, and keeps the overlap-aware honesty status with no current-code-only or authoritative-only blocker delta even though the paired comparable family remains contract-changed.",
     "activeParitySeams": {
       "carried": [],
       "runtime_only": [
@@ -44,13 +44,16 @@
       ],
       "current_code_only": []
     },
-    "activePairReport": "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-pair.json",
+    "activePairReport": "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-pair.json",
     "authoritativeFamilyReport": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
     "authoritativePairReport": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-pair.json",
     "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778724490800364059-2003918",
     "activeBundle": "1778724490800364059-2003918",
-    "currentCodeFamilyReport": "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family-current-code-reread.json",
+    "currentCodeFamilyReport": "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family-current-code-reread.json",
     "notes": [
+      "2026-05-14 02:30 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.SummaryHelperTests.test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_qmd_internal tests.test_refresh_query_expand_broader_family_from_live_guard.SummaryHelperTests.test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_active_red_anchor_when_present tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports (Ran 3 tests, OK), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (39 passed), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed) while keeping the broader standalone expand seam runtime-fixed.",
+      "2026-05-14 02:30 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json /tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25 and rebuilt /tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-pair.json, /tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family.json, and /tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family-current-code-reread.json from auto-discovered bundle 1778725510620184673-2031357 after a passing comparable candidate-limit rerun with bundle_discovery_method=split_root_scan.",
+      "2026-05-14 02:30 UTC: confirmed the newest emitted comparable local pair is locally green on default_order + replay_order + after_reset_order while qmd default/replay still diverge, but the active latest local red anchor remains older bundle 1778724490800364059-2003918 reopening replay_order only, and the refreshed 645-bundle family still hardened to contract_changed / blocked_on_contract_change / freeze_candidate_runtime_blocked with the same five-bucket runtime-only blocker read.",
       "2026-05-14 02:09 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py and tests/test_refresh_query_expand_broader_family_from_live_guard.py so annotate_rebuilt_report() now backfills rebuilt pair reports with top-level newest-local query-shape and qmd-relation aliases (query_document_source, query_document_signature, expansion_signature, query_shape_summary, qmd_default_replay_relation_status / summary, and replay/qmd-internal bucket aliases) from the derived pair claim.",
       "2026-05-14 02:09 UTC: re-ran python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py (syntax ok), python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.SummaryHelperTests.test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_qmd_internal tests.test_refresh_query_expand_broader_family_from_live_guard.SummaryHelperTests.test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_active_red_anchor_when_present tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports (Ran 3 tests, OK), python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py (39 passed in 0.44s), and cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact (1 passed) while keeping the broader standalone expand seam runtime-fixed.",
       "2026-05-14 02:09 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json /tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias and rebuilt /tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-pair.json, /tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family.json, and /tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family-current-code-reread.json with top-level pair aliases now populated directly.",
@@ -92,12 +95,13 @@
       "2026-05-13 16:05 UTC: ran python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json /tmp/sq-20260513T1605Z-candidate-limit-live-refresh-next15 and rebuilt /tmp/sq-20260513T1605Z-candidate-limit-live-refresh-next15-pair.json, /tmp/sq-20260513T1605Z-candidate-limit-live-refresh-next15-family.json, and /tmp/sq-20260513T1605Z-candidate-limit-live-refresh-next15-family-current-code-reread.json from auto-discovered bundle 1778688434245835214-1050034 after a passing comparable candidate-limit rerun with bundle_discovery_method=split_root_scan.",
       "2026-05-13 16:05 UTC: the newest comparable local pair narrowed back to replay_order only while default_order + after_reset_order re-closed onto the smart-query default row and replay_order stayed the lone qmd-internal seam; the refreshed 632-bundle family still hardens to contract_changed / blocked_on_contract_change / freeze_candidate_runtime_blocked, and the matching current-code reread still reports overlap-aware agreement with no current-code-only delta, so the 04:33 exact-carry family remains the authoritative parity reference."
     ],
-    "currentFocus": "Broader standalone expand parity remains open; the 01:54 comparable family rerun exposed and then verified a rebuilt-pair top-level alias gap fix, while the newest bundle 1778724490800364059-2003918 now reopens replay_order only, qmd default/replay diverge again on that sibling, and runtime still stays blocked on the same five-bucket family review set.",
-    "nextPriority": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, keep /tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family.json only as the newest rejected-for-authority contract-review family, and use the next comparable refresh to see whether replay_order-only local reopen persists or widens again while the rebuilt pair aliases stay honest at top level."
+    "currentFocus": "Broader standalone expand parity remains open; the 02:23 comparable family refresh produced a newest emitted bundle 1778725510620184673-2031357 that is locally green on default/replay/after-reset while qmd default/replay diverge again, but the active latest local red anchor stays on older bundle 1778724490800364059-2003918 reopening replay_order and runtime still stays blocked on the same five-bucket family review set.",
+    "nextPriority": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, keep /tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family.json only as the newest rejected-for-authority contract-review family, and use the next comparable refresh to see whether older replay_order-only red anchor 1778724490800364059-2003918 persists or clears while the newest emitted sibling stays locally green."
   },
-  "lastUpdated": "2026-05-14 02:09 UTC",
-  "latestRunSummary": "At 02:09 UTC I kept the broader expand parity lane runtime-fixed, fixed the rebuilt-pair top-level alias gap in annotate_rebuilt_report(), re-verified the focused Python/Rust slice, and confirmed via the 01:54 comparable family rerun that pair reports now expose the newest-local query-shape/qmd-relation aliases directly while runtime still stays blocked on the same family review set.",
+  "lastUpdated": "2026-05-14 02:30 UTC",
+  "latestRunSummary": "At 02:30 UTC I kept the broader expand parity lane runtime-fixed, re-verified the focused Python/Rust slice, and confirmed via the 02:23 comparable family refresh that the newest emitted bundle is locally green while the older replay-only active red anchor and the same five-bucket family review blocker still keep parity open.",
   "recentDecisions": [
+    "Treat newest emitted local green and active latest local red anchor persistence as separate checked claims; a green sibling can arrive while an older replay-only anchor still blocks parity and the comparable family remains contract-changed.",
     "Keep qmd default-vs-replay relation as its own explicit checked claim; collapsed qmd rows still do not close parity while smart-query or after-reset seams remain red and the checked family stays on the same five-bucket contract-review blocker set.",
     "Treat collapsed qmd default/replay rows, active-red-anchor movement, and newest-local seam width as separate checked claims; the next sibling can change all three at once while the same five-bucket family blocker still stands.",
     "Keep current-code reread bundle-count contract-review aliases explicit in rebuilt reports/stdout; the family can remain contract-changed while the reread correctly reports not_active and still needs to be readable without opening nested evidence JSON.",
@@ -111,8 +115,8 @@
   ],
   "activeArtifacts": [
     "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
-    "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-pair.json",
-    "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family.json",
-    "/tmp/sq-20260514T0154Z-candidate-limit-live-refresh-next24-pair-alias-family-current-code-reread.json"
+    "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-pair.json",
+    "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family.json",
+    "/tmp/sq-20260514T0223Z-candidate-limit-live-refresh-next25-family-current-code-reread.json"
   ]
 }
