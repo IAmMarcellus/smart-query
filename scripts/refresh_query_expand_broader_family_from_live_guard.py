@@ -1326,6 +1326,60 @@ def bucket_label(bucket_key: str) -> str:
     return BUCKET_LABELS.get(bucket_key, bucket_key)
 
 
+def _format_bucket_review_line(bucket_key: str, relation_label: str, detail: object) -> str | None:
+    if detail in (None, "", "none"):
+        return None
+    return f"{bucket_key}={relation_label} ({detail})"
+
+
+def derive_newest_local_reopened_review_lines(
+    default_order_first_divergence: object,
+    replay_order_first_divergence: object,
+    after_reset_order_first_divergence: object,
+) -> list[str]:
+    review_lines: list[str] = []
+    for bucket_key, detail in (
+        ("default_order", default_order_first_divergence),
+        ("replay_order", replay_order_first_divergence),
+        ("after_reset_order", after_reset_order_first_divergence),
+    ):
+        review_line = _format_bucket_review_line(bucket_key, bucket_label(bucket_key), detail)
+        if review_line is not None:
+            review_lines.append(review_line)
+    return review_lines
+
+
+def derive_newest_local_qmd_internal_review_lines(
+    order_vs_replay_first_divergence: object,
+    after_reset_qmd_row_relation: dict[str, object],
+) -> list[str]:
+    review_lines: list[str] = []
+    replay_review_line = _format_bucket_review_line(
+        "replay_order",
+        "qmd replay vs default",
+        order_vs_replay_first_divergence,
+    )
+    if replay_review_line is not None:
+        review_lines.append(replay_review_line)
+
+    if str(after_reset_qmd_row_relation.get("status") or "") in (
+        "matches_qmd_replay_only",
+        "matches_neither_qmd_row",
+    ):
+        after_reset_review_line = _format_bucket_review_line(
+            "after_reset_order",
+            "qmd after-reset vs default",
+            after_reset_qmd_row_relation.get(
+                "after_reset_vs_qmd_default_first_divergence"
+            )
+            or after_reset_qmd_row_relation.get("status"),
+        )
+        if after_reset_review_line is not None:
+            review_lines.append(after_reset_review_line)
+
+    return review_lines
+
+
 def summarize_newest_local_qmd_internal_shape(
     order_vs_replay_first_divergence: object,
     after_reset_qmd_row_relation: dict[str, object],
@@ -1579,6 +1633,15 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
     local_qmd_internal_bucket_labels = [
         bucket_label(bucket_key) for bucket_key in local_qmd_internal_bucket_keys
     ]
+    local_open_review_lines = derive_newest_local_reopened_review_lines(
+        default_order_first_divergence,
+        replay_order_first_divergence,
+        after_reset_order_first_divergence,
+    )
+    local_qmd_internal_review_lines = derive_newest_local_qmd_internal_review_lines(
+        order_vs_replay_first_divergence,
+        after_reset_qmd_row_relation,
+    )
     local_qmd_internal_shape_summary = summarize_newest_local_qmd_internal_shape(
         order_vs_replay_first_divergence,
         after_reset_qmd_row_relation,
@@ -1623,6 +1686,7 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
             "after_reset_vs_qmd_replay_first_divergence"
         ],
         "local_open_bucket_keys": local_open_bucket_keys,
+        "local_open_review_lines": local_open_review_lines,
         "local_closed_bucket_keys": local_closed_bucket_keys,
         "local_default_exact_match": local_default_alignment["exact_match"],
         "local_default_alignment_status": local_default_alignment["status"],
@@ -1632,6 +1696,7 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "local_replay_alignment_summary": local_replay_alignment["summary"],
         "local_qmd_internal_bucket_keys": local_qmd_internal_bucket_keys,
         "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
+        "local_qmd_internal_review_lines": local_qmd_internal_review_lines,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
         "qmd_default_replay_relation_status": qmd_default_replay_relation["status"],
         "qmd_default_replay_relation_summary": qmd_default_replay_relation["summary"],
@@ -1855,6 +1920,16 @@ def derive_family_claim(
             bucket_label(bucket_key)
             for bucket_key in newest_emitted_split_bundle_reopened_local_bucket_keys
         ]
+    newest_emitted_split_bundle_reopened_local_review_lines = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("reopened_local_review_lines")
+    )
+    if (
+        not newest_emitted_split_bundle_reopened_local_review_lines
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_reopened_local_review_lines = _normalize_string_list(
+            newest_local_pair_claim_dict.get("local_open_review_lines")
+        )
     newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys = _normalize_string_list(
         newest_emitted_split_bundle_dict.get(
             "active_latest_local_red_anchor_reopened_local_bucket_keys"
@@ -1884,6 +1959,25 @@ def derive_family_claim(
             bucket_label(bucket_key)
             for bucket_key in newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys
         ]
+    newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get(
+            "active_latest_local_red_anchor_reopened_local_review_lines"
+        )
+    )
+    if (
+        not newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines
+        and newest_emitted_matches_newest_local_pair
+        and newest_emitted_split_bundle_label
+        and newest_emitted_split_bundle_label
+        == _normalize_optional_string(
+            newest_emitted_split_bundle_dict.get(
+                "active_latest_local_red_anchor_bundle_label"
+            )
+        )
+    ):
+        newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines = _normalize_string_list(
+            newest_local_pair_claim_dict.get("local_open_review_lines")
+        )
     newest_emitted_split_bundle_local_qmd_internal_bucket_keys = _normalize_string_list(
         newest_emitted_split_bundle_dict.get("local_qmd_internal_bucket_keys")
     )
@@ -1913,6 +2007,16 @@ def derive_family_claim(
     ):
         newest_emitted_split_bundle_local_qmd_internal_shape_summary = str(
             newest_local_pair_claim_dict.get("local_qmd_internal_shape_summary") or ""
+        )
+    newest_emitted_split_bundle_local_qmd_internal_review_lines = _normalize_string_list(
+        newest_emitted_split_bundle_dict.get("local_qmd_internal_review_lines")
+    )
+    if (
+        not newest_emitted_split_bundle_local_qmd_internal_review_lines
+        and newest_emitted_matches_newest_local_pair
+    ):
+        newest_emitted_split_bundle_local_qmd_internal_review_lines = _normalize_string_list(
+            newest_local_pair_claim_dict.get("local_qmd_internal_review_lines")
         )
     newest_emitted_split_bundle_missing_qmd_replay_order = (
         not newest_emitted_split_bundle_local_qmd_replay_order
@@ -2073,9 +2177,7 @@ def derive_family_claim(
             newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels
         ),
         "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get(
-                "active_latest_local_red_anchor_reopened_local_review_lines"
-            )
+            newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines
         ),
         "newest_emitted_split_bundle_reopened_local_bucket_keys": _normalize_string_list(
             newest_emitted_split_bundle_reopened_local_bucket_keys
@@ -2084,7 +2186,7 @@ def derive_family_claim(
             newest_emitted_split_bundle_reopened_local_bucket_labels
         ),
         "newest_emitted_split_bundle_reopened_local_review_lines": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("reopened_local_review_lines")
+            newest_emitted_split_bundle_reopened_local_review_lines
         ),
         "newest_emitted_split_bundle_local_qmd_internal_bucket_keys": _normalize_string_list(
             newest_emitted_split_bundle_local_qmd_internal_bucket_keys
@@ -2093,7 +2195,7 @@ def derive_family_claim(
             newest_emitted_split_bundle_local_qmd_internal_bucket_labels
         ),
         "newest_emitted_split_bundle_local_qmd_internal_review_lines": _normalize_string_list(
-            newest_emitted_split_bundle_dict.get("local_qmd_internal_review_lines")
+            newest_emitted_split_bundle_local_qmd_internal_review_lines
         ),
         "newest_emitted_split_bundle_local_qmd_default_order": newest_emitted_split_bundle_local_qmd_default_order,
         "newest_emitted_split_bundle_local_qmd_replay_order": newest_emitted_split_bundle_local_qmd_replay_order,

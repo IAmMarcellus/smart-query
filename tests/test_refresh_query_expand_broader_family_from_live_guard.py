@@ -846,6 +846,20 @@ class SummaryHelperTests(unittest.TestCase):
                 ],
                 ["replay order"],
             )
+            self.assertEqual(
+                claim["newest_emitted_split_bundle_reopened_local_review_lines"],
+                ["replay_order=replay order (#1: epsilon.md != beta.md)"],
+            )
+            self.assertEqual(
+                claim[
+                    "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                ],
+                ["replay_order=replay order (#1: epsilon.md != beta.md)"],
+            )
+            self.assertEqual(
+                claim["newest_emitted_split_bundle_local_qmd_internal_review_lines"],
+                ["replay_order=qmd replay vs default (#1: epsilon.md != beta.md)"],
+            )
 
         self.assertEqual(
             MODULE.summarize_newest_emitted_split_bundle_vs_active_red_anchor(
