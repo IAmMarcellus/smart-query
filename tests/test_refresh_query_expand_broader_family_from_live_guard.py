@@ -298,6 +298,32 @@ class ExtractBundleLabelTests(unittest.TestCase):
 
 
 class SummaryHelperTests(unittest.TestCase):
+    def test_derive_active_latest_local_red_anchor_relation_distinguishes_newest_vs_older_anchor(self) -> None:
+        self.assertEqual(
+            MODULE.derive_active_latest_local_red_anchor_relation(
+                {"bundle_label": "1777551016467431498-36417"},
+                {
+                    "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36416"
+                },
+            ),
+            {
+                "status": "older_than_newest_local_bundle",
+                "summary": "active latest local red anchor remains on older bundle 1777551016467431498-36416 while newest local bundle is 1777551016467431498-36417",
+            },
+        )
+        self.assertEqual(
+            MODULE.derive_active_latest_local_red_anchor_relation(
+                {"bundle_label": "1777551016467431498-36417"},
+                {
+                    "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": "1777551016467431498-36417"
+                },
+            ),
+            {
+                "status": "newest_local_bundle",
+                "summary": "active latest local red anchor is still the newest local bundle 1777551016467431498-36417",
+            },
+        )
+
     def test_summarize_latest_local_anchor_freeze_vs_runtime_relation_includes_qmd_internal(self) -> None:
         self.assertEqual(
             MODULE.summarize_latest_local_anchor_freeze_vs_runtime_relation(
@@ -991,7 +1017,15 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "authoritative_family_active_latest_local_red_anchor_relation=older_than_newest_local_bundle",
+                stdout_text,
+            )
+            self.assertIn(
                 "authoritative_family_active_latest_local_red_anchor_summary=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+                stdout_text,
+            )
+            self.assertIn(
+                "matching_current_code_reread_active_latest_local_red_anchor_relation=older_than_newest_local_bundle",
                 stdout_text,
             )
             self.assertIn(
@@ -1608,8 +1642,24 @@ class MainFlowTests(unittest.TestCase):
                 summary["current_code_honesty_delta_summary"],
             )
             self.assertEqual(
+                summary["authoritative_family_active_latest_local_red_anchor_relation_status"],
+                "older_than_newest_local_bundle",
+            )
+            self.assertEqual(
+                summary["authoritative_family_active_latest_local_red_anchor_relation_summary"],
+                f"active latest local red anchor remains on older bundle 1777551016467431498-36416 while newest local bundle is {bundle_label}",
+            )
+            self.assertEqual(
                 summary["authoritative_family_active_latest_local_red_anchor_summary"],
                 "bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_active_latest_local_red_anchor_relation_status"],
+                "older_than_newest_local_bundle",
+            )
+            self.assertEqual(
+                summary["matching_current_code_reread_active_latest_local_red_anchor_relation_summary"],
+                f"active latest local red anchor remains on older bundle 1777551016467431498-36416 while newest local bundle is {bundle_label}",
             )
             self.assertEqual(
                 summary["matching_current_code_reread_active_latest_local_red_anchor_summary"],
@@ -1718,6 +1768,14 @@ class MainFlowTests(unittest.TestCase):
                     summary[
                         "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
                     ],
+                )
+                self.assertEqual(
+                    report["authoritative_family_active_latest_local_red_anchor_relation_status"],
+                    summary["authoritative_family_active_latest_local_red_anchor_relation_status"],
+                )
+                self.assertEqual(
+                    report["authoritative_family_active_latest_local_red_anchor_relation_summary"],
+                    summary["authoritative_family_active_latest_local_red_anchor_relation_summary"],
                 )
                 self.assertEqual(
                     report["authoritative_family_active_latest_local_red_anchor_summary"],
@@ -1850,6 +1908,14 @@ class MainFlowTests(unittest.TestCase):
                     summary[
                         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
                     ],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_active_latest_local_red_anchor_relation_status"],
+                    summary["matching_current_code_reread_active_latest_local_red_anchor_relation_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_active_latest_local_red_anchor_relation_summary"],
+                    summary["matching_current_code_reread_active_latest_local_red_anchor_relation_summary"],
                 )
                 self.assertEqual(
                     report["matching_current_code_reread_active_latest_local_red_anchor_summary"],
