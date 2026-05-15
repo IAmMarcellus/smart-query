@@ -1345,6 +1345,27 @@ def annotate_rebuilt_report(
                 "local_smart_query_order_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_order_summary"
                 ),
+                "local_qmd_default_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_default_order"
+                ),
+                "local_qmd_replay_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_replay_order"
+                ),
+                "local_qmd_after_reset_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_after_reset_order"
+                ),
+                "local_smart_query_default_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_default_order"
+                ),
+                "local_smart_query_replay_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_replay_order"
+                ),
+                "local_smart_query_replay_lex_only_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_replay_lex_only_order"
+                ),
+                "local_smart_query_replay_vec_only_order": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_replay_vec_only_order"
+                ),
                 "newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_status"
                 ),

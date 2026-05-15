@@ -2699,6 +2699,48 @@ class MainFlowTests(unittest.TestCase):
                         ],
                     )
                     self.assertEqual(
+                        report["local_qmd_default_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_default_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_replay_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_replay_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_after_reset_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_after_reset_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_default_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_smart_query_default_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_replay_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_smart_query_replay_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_replay_lex_only_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_smart_query_replay_lex_only_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_replay_vec_only_order"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_smart_query_replay_vec_only_order"
+                        ],
+                    )
+                    self.assertEqual(
                         report["after_reset_row_relation"],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
