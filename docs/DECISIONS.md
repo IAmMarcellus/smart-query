@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-15 — Keep greener newest siblings separate from older active red anchors
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When the newest checked sibling goes locally green again while an older sibling remains the active latest local red anchor, treat those as separate checked claims: newest-bundle green status is evidence about that sibling only, while parity closure and runtime posture still depend on whether the active red anchor re-closes, persists, or hands off across the checked family.
+- Do **not** treat a greener newest sibling, passing live guard, or qmd-internal-only replay seam by itself as runtime-retarget evidence when the family still stays `contract_changed` / `blocked_on_contract_change` / `blocked_by_branch_fanout` on the same broader blocker set.
+
 ## 2026-05-14 — Keep qmd default-vs-replay relation as its own explicit checked claim
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When the newest checked sibling keeps qmd default/replay either collapsed together or diverged apart, helper summaries and rebuilt pair/family/current-code-reread reports must surface that relation as its own explicit claim instead of leaving it implicit inside the broader qmd-internal shape string.
