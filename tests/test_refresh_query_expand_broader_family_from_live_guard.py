@@ -305,6 +305,34 @@ class ExtractBundleLabelTests(unittest.TestCase):
 
 
 class SummaryHelperTests(unittest.TestCase):
+    def test_summarize_bucket_role_transition_reports_unchanged_qmd_internal_seams(self) -> None:
+        self.assertEqual(
+            MODULE.summarize_bucket_role_transition(
+                ["after-reset order"],
+                ["after-reset order"],
+                unchanged_prefix="qmd-internal-only seams unchanged",
+                empty_summary="no qmd-internal-only seams before or after",
+                shared_prefix="still qmd-internal-only",
+                removed_prefix="no longer qmd-internal-only",
+                added_prefix="newly qmd-internal-only seams",
+            ),
+            "qmd-internal-only seams unchanged: after-reset order",
+        )
+
+    def test_summarize_bucket_role_transition_reports_added_and_removed_qmd_internal_seams(self) -> None:
+        self.assertEqual(
+            MODULE.summarize_bucket_role_transition(
+                ["default order", "replay order"],
+                ["replay order", "after-reset order"],
+                unchanged_prefix="qmd-internal-only seams unchanged",
+                empty_summary="no qmd-internal-only seams before or after",
+                shared_prefix="still qmd-internal-only",
+                removed_prefix="no longer qmd-internal-only",
+                added_prefix="newly qmd-internal-only seams",
+            ),
+            "still qmd-internal-only: replay order; no longer qmd-internal-only: default order; newly qmd-internal-only seams: after-reset order",
+        )
+
     def test_derive_active_latest_local_red_anchor_relation_distinguishes_newest_vs_older_anchor(self) -> None:
         self.assertEqual(
             MODULE.derive_active_latest_local_red_anchor_relation(
@@ -2672,6 +2700,34 @@ class MainFlowTests(unittest.TestCase):
                         ],
                         summary[
                             f"{report_summary_prefix}_active_latest_local_red_anchor_reopened_local_review_lines"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["latest_local_anchor_bucket_role_transition_summary"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_bucket_role_transition_summary"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
                         ],
                     )
                     self.assertEqual(

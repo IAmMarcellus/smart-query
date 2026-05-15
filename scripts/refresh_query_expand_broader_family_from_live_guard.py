@@ -1276,6 +1276,18 @@ def annotate_rebuilt_report(
                 "active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
                     f"{report_local_summary_prefix}_active_latest_local_red_anchor_reopened_local_review_lines"
                 ),
+                "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                ),
+                "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+                ),
+                "latest_local_anchor_bucket_role_transition_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                ),
+                "local_qmd_internal_bucket_role_transition_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+                ),
                 "newest_emitted_split_bundle_reopened_local_bucket_keys": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_reopened_local_bucket_keys"
                 ),
@@ -1601,6 +1613,40 @@ def summarize_named_order_rows(*named_rows: tuple[str, object]) -> str:
         if normalized_row:
             summary_parts.append(f"{label}={', '.join(normalized_row)}")
     return "; ".join(summary_parts)
+
+
+def summarize_bucket_role_transition(
+    previous_bucket_labels: object,
+    current_bucket_labels: object,
+    *,
+    unchanged_prefix: str,
+    empty_summary: str,
+    shared_prefix: str,
+    removed_prefix: str,
+    added_prefix: str,
+) -> str:
+    previous = _normalize_string_list(previous_bucket_labels)
+    current = _normalize_string_list(current_bucket_labels)
+
+    if previous == current:
+        if not current:
+            return empty_summary
+        return f"{unchanged_prefix}: {', '.join(current)}"
+
+    previous_set = set(previous)
+    current_set = set(current)
+    shared = [label for label in current if label in previous_set]
+    removed = [label for label in previous if label not in current_set]
+    added = [label for label in current if label not in previous_set]
+
+    parts: list[str] = []
+    if shared:
+        parts.append(f"{shared_prefix}: {', '.join(shared)}")
+    if removed:
+        parts.append(f"{removed_prefix}: {', '.join(removed)}")
+    if added:
+        parts.append(f"{added_prefix}: {', '.join(added)}")
+    return "; ".join(parts) or empty_summary
 
 
 def derive_two_row_relation(
@@ -2474,6 +2520,66 @@ def derive_family_claim(
             "after_reset_vs_qmd_replay_first_divergence"
         )
     )
+    newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels = (
+        _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_reopened_local_bucket_labels"
+            )
+        )
+    )
+    newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels = (
+        _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_reopened_local_bucket_labels"
+            )
+        )
+    )
+    newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels = (
+        _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "previous_local_qmd_internal_bucket_labels"
+            )
+        )
+    )
+    newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels = (
+        _normalize_string_list(
+            newest_emitted_split_bundle_transition_dict.get(
+                "current_local_qmd_internal_bucket_labels"
+            )
+        )
+    )
+    newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary = (
+        _normalize_optional_string(
+            newest_emitted_split_bundle_transition_dict.get(
+                "latest_local_anchor_bucket_role_transition_summary"
+            )
+        )
+        or summarize_bucket_role_transition(
+            newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels,
+            newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels,
+            unchanged_prefix="local reopened seams unchanged",
+            empty_summary="no local reopened seams before or after",
+            shared_prefix="local reopened seams still shared",
+            removed_prefix="local reopened seams no longer present",
+            added_prefix="newly reopened local seams",
+        )
+    )
+    newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary = (
+        _normalize_optional_string(
+            newest_emitted_split_bundle_transition_dict.get(
+                "local_qmd_internal_bucket_role_transition_summary"
+            )
+        )
+        or summarize_bucket_role_transition(
+            newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels,
+            newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels,
+            unchanged_prefix="qmd-internal-only seams unchanged",
+            empty_summary="no qmd-internal-only seams before or after",
+            shared_prefix="still qmd-internal-only",
+            removed_prefix="no longer qmd-internal-only",
+            added_prefix="newly qmd-internal-only seams",
+        )
+    )
 
     blocking_bucket_keys = _normalize_string_list(runtime_retarget_gate_dict.get("blocking_bucket_keys"))
     runtime_only_blocking_bucket_keys = _normalize_string_list(
@@ -2733,9 +2839,7 @@ def derive_family_claim(
             )
         ),
         "newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels": _normalize_string_list(
-            newest_emitted_split_bundle_transition_dict.get(
-                "previous_reopened_local_bucket_labels"
-            )
+            newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels
         ),
         "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys": _normalize_string_list(
             newest_emitted_split_bundle_transition_dict.get(
@@ -2743,9 +2847,7 @@ def derive_family_claim(
             )
         ),
         "newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels": _normalize_string_list(
-            newest_emitted_split_bundle_transition_dict.get(
-                "previous_local_qmd_internal_bucket_labels"
-            )
+            newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels
         ),
         "newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys": _normalize_string_list(
             newest_emitted_split_bundle_transition_dict.get(
@@ -2753,9 +2855,7 @@ def derive_family_claim(
             )
         ),
         "newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels": _normalize_string_list(
-            newest_emitted_split_bundle_transition_dict.get(
-                "current_reopened_local_bucket_labels"
-            )
+            newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels
         ),
         "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys": _normalize_string_list(
             newest_emitted_split_bundle_transition_dict.get(
@@ -2763,9 +2863,7 @@ def derive_family_claim(
             )
         ),
         "newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels": _normalize_string_list(
-            newest_emitted_split_bundle_transition_dict.get(
-                "current_local_qmd_internal_bucket_labels"
-            )
+            newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels
         ),
         "newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys": _normalize_string_list(
             newest_emitted_split_bundle_transition_dict.get(
@@ -2788,16 +2886,10 @@ def derive_family_claim(
             )
         ),
         "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": str(
-            newest_emitted_split_bundle_transition_dict.get(
-                "latest_local_anchor_bucket_role_transition_summary"
-            )
-            or ""
+            newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary
         ),
         "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": str(
-            newest_emitted_split_bundle_transition_dict.get(
-                "local_qmd_internal_bucket_role_transition_summary"
-            )
-            or ""
+            newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary
         ),
         "summary": str(
             freeze_vs_runtime_dict.get("summary")
