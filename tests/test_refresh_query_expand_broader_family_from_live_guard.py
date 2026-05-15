@@ -1967,6 +1967,18 @@ class MainFlowTests(unittest.TestCase):
                 summary["newest_local_pair_local_replay_alignment_summary"],
                 "smart-query replay already exact-matches qmd replay on this sibling",
             )
+            self.assertFalse(
+                summary["newest_local_pair_local_replay_lex_only_exact_match"]
+            )
+            self.assertFalse(
+                summary["newest_local_pair_local_replay_vec_only_exact_match"]
+            )
+            self.assertIsNone(
+                summary["newest_local_pair_local_replay_lex_only_divergence"]
+            )
+            self.assertIsNone(
+                summary["newest_local_pair_local_replay_vec_only_divergence"]
+            )
             self.assertEqual(
                 summary["newest_local_pair_local_qmd_internal_bucket_keys"],
                 ["replay_order"],

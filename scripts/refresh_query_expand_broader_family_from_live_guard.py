@@ -458,6 +458,18 @@ def annotate_rebuilt_report(
             "newest_local_pair_local_replay_alignment_summary": summary.get(
                 "newest_local_pair_local_replay_alignment_summary"
             ),
+            "newest_local_pair_local_replay_lex_only_exact_match": summary.get(
+                "newest_local_pair_local_replay_lex_only_exact_match"
+            ),
+            "newest_local_pair_local_replay_lex_only_divergence": summary.get(
+                "newest_local_pair_local_replay_lex_only_divergence"
+            ),
+            "newest_local_pair_local_replay_vec_only_exact_match": summary.get(
+                "newest_local_pair_local_replay_vec_only_exact_match"
+            ),
+            "newest_local_pair_local_replay_vec_only_divergence": summary.get(
+                "newest_local_pair_local_replay_vec_only_divergence"
+            ),
             "newest_local_pair_local_qmd_internal_bucket_keys": summary.get(
                 "newest_local_pair_local_qmd_internal_bucket_keys"
             ),
@@ -1288,6 +1300,18 @@ def annotate_rebuilt_report(
                 ),
                 "local_replay_alignment_summary": summary.get(
                     "newest_local_pair_local_replay_alignment_summary"
+                ),
+                "local_replay_lex_only_exact_match": summary.get(
+                    "newest_local_pair_local_replay_lex_only_exact_match"
+                ),
+                "local_replay_lex_only_divergence": summary.get(
+                    "newest_local_pair_local_replay_lex_only_divergence"
+                ),
+                "local_replay_vec_only_exact_match": summary.get(
+                    "newest_local_pair_local_replay_vec_only_exact_match"
+                ),
+                "local_replay_vec_only_divergence": summary.get(
+                    "newest_local_pair_local_replay_vec_only_divergence"
                 ),
                 "local_qmd_internal_bucket_keys": summary.get(
                     "newest_local_pair_local_qmd_internal_bucket_keys"
@@ -3665,6 +3689,18 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "newest_local_pair_local_replay_alignment_summary": newest_local_pair_dict.get(
             "local_replay_alignment_summary"
+        ),
+        "newest_local_pair_local_replay_lex_only_exact_match": newest_local_pair_dict.get(
+            "local_replay_lex_only_exact_match"
+        ),
+        "newest_local_pair_local_replay_lex_only_divergence": newest_local_pair_dict.get(
+            "local_replay_lex_only_divergence"
+        ),
+        "newest_local_pair_local_replay_vec_only_exact_match": newest_local_pair_dict.get(
+            "local_replay_vec_only_exact_match"
+        ),
+        "newest_local_pair_local_replay_vec_only_divergence": newest_local_pair_dict.get(
+            "local_replay_vec_only_divergence"
         ),
         "newest_local_pair_local_qmd_internal_bucket_keys": newest_local_pair_dict.get(
             "local_qmd_internal_bucket_keys"
