@@ -2480,7 +2480,7 @@ class MainFlowTests(unittest.TestCase):
                 "latest_local_open=none; latest_local_default_alignment=exact_match; latest_local_replay_alignment=exact_match; latest_local_qmd_default_replay=diverged; latest_local_qmd_internal=replay_order; latest_local_after_reset_smart_query=matches_smart_query_default_only; latest_local_after_reset_qmd=matches_qmd_default_only; latest_local_query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; family_runtime_only=replay_order, query_two, later_query_drift; family_status=freeze_narrower_target_runtime_blocked; newest_emitted_vs_active_red_anchor=bundle 1777551016467431498-36417: relation=locally_green_newest_bundle_keeps_older_red_anchor_active; reopened_local=replay_order; qmd_internal=after_reset_order; qmd_default_replay=diverged; default_alignment=exact_match; replay_alignment=exact_match; after_reset_smart_query=matches_smart_query_default_only; after_reset_qmd=matches_qmd_default_only; query_source=qmd-output-revealed-typed-query; query_shape=[source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit]; active_red_anchor=1777551016467431498-36416; active_latest_local_red_anchor=bundle 1777551016467431498-36416: relation=older_than_newest_local_bundle; reopened_local=default_order, replay_order; transition=active latest local red anchor moved 1777551016467431498-36415 -> 1777551016467431498-36416",
             )
 
-            pair_json, _, _ = MODULE.build_report_paths(output_prefix)
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
             for report_path in MODULE.build_report_paths(output_prefix):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
                 self.assertEqual(
@@ -2565,6 +2565,76 @@ class MainFlowTests(unittest.TestCase):
                     self.assertEqual(
                         report["qmd_default_replay_relation_summary"],
                         summary["newest_local_pair_qmd_default_replay_relation_summary"],
+                    )
+                else:
+                    report_summary_prefix = (
+                        "authoritative_family"
+                        if report_path == family_json
+                        else "matching_current_code_reread"
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["active_latest_local_red_anchor_bundle_label"],
+                        summary[f"{report_summary_prefix}_active_latest_local_red_anchor_bundle_label"],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_vs_active_red_anchor_status"],
+                        summary[f"{report_summary_prefix}_newest_emitted_vs_active_red_anchor_status"],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_vs_active_red_anchor_summary"],
+                        summary[f"{report_summary_prefix}_newest_emitted_vs_active_red_anchor_summary"],
+                    )
+                    self.assertEqual(
+                        report[
+                            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "active_latest_local_red_anchor_reopened_local_review_lines"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_active_latest_local_red_anchor_reopened_local_review_lines"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_local_qmd_internal_review_lines"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_review_lines"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_local_replay_lex_only_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_replay_lex_only_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_local_replay_vec_only_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_replay_vec_only_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_query_document_source"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_query_document_source"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_query_shape_summary"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_query_shape_summary"
+                        ],
                     )
                 self.assertEqual(
                     report["live_guard_evidence_claims"]["authoritative_family"]["freeze_gate_status"],

@@ -381,7 +381,13 @@ def annotate_rebuilt_report(
     if not isinstance(report, dict):
         raise ValueError(f"expected top-level object in rebuilt report {report_path}")
 
-    is_pair_report = str(report_path) == summary.get("pair_json")
+    report_path_str = str(report_path)
+    is_pair_report = report_path_str == summary.get("pair_json")
+    report_local_summary_prefix: str | None = None
+    if report_path_str == summary.get("family_json"):
+        report_local_summary_prefix = "authoritative_family"
+    elif report_path_str == summary.get("current_code_reread_json"):
+        report_local_summary_prefix = "matching_current_code_reread"
 
     report.update(
         {
@@ -1196,6 +1202,113 @@ def annotate_rebuilt_report(
                 ),
                 "expansion_signature": summary.get("newest_local_pair_expansion_signature"),
                 "query_shape_summary": summary.get("newest_local_pair_query_shape_summary"),
+            }
+        )
+    elif report_local_summary_prefix is not None:
+        report.update(
+            {
+                "newest_emitted_split_bundle_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_status"
+                ),
+                "newest_emitted_split_bundle_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_summary"
+                ),
+                "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+                ),
+                "active_latest_local_red_anchor_bundle_label": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_bundle_label"
+                ),
+                "active_latest_local_red_anchor_relation_status": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_relation_status"
+                ),
+                "active_latest_local_red_anchor_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_relation_summary"
+                ),
+                "active_latest_local_red_anchor_summary": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_summary"
+                ),
+                "newest_emitted_vs_active_red_anchor_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_vs_active_red_anchor_status"
+                ),
+                "newest_emitted_vs_active_red_anchor_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_vs_active_red_anchor_summary"
+                ),
+                "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ),
+                "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ),
+                "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+                ),
+                "active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ),
+                "active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ),
+                "active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
+                    f"{report_local_summary_prefix}_active_latest_local_red_anchor_reopened_local_review_lines"
+                ),
+                "newest_emitted_split_bundle_reopened_local_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_reopened_local_bucket_keys"
+                ),
+                "newest_emitted_split_bundle_reopened_local_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_reopened_local_bucket_labels"
+                ),
+                "newest_emitted_split_bundle_reopened_local_review_lines": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_reopened_local_review_lines"
+                ),
+                "newest_emitted_split_bundle_local_qmd_internal_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+                ),
+                "newest_emitted_split_bundle_local_qmd_internal_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"
+                ),
+                "newest_emitted_split_bundle_local_qmd_internal_review_lines": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_review_lines"
+                ),
+                "newest_emitted_split_bundle_local_replay_lex_only_exact_match": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_lex_only_exact_match"
+                ),
+                "newest_emitted_split_bundle_local_replay_vec_only_exact_match": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_vec_only_exact_match"
+                ),
+                "newest_emitted_split_bundle_local_replay_lex_only_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_lex_only_divergence"
+                ),
+                "newest_emitted_split_bundle_local_replay_vec_only_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_vec_only_divergence"
+                ),
+                "newest_emitted_split_bundle_local_default_alignment_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_alignment_status"
+                ),
+                "newest_emitted_split_bundle_local_replay_alignment_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_status"
+                ),
+                "newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_status"
+                ),
+                "newest_emitted_split_bundle_after_reset_row_relation": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
+                ),
+                "newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+                ),
+                "newest_emitted_split_bundle_query_document_source": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_document_source"
+                ),
+                "newest_emitted_split_bundle_query_document_signature": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_document_signature"
+                ),
+                "newest_emitted_split_bundle_expansion_signature": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_expansion_signature"
+                ),
+                "newest_emitted_split_bundle_query_shape_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_shape_summary"
+                ),
             }
         )
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
