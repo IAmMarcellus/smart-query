@@ -1276,14 +1276,62 @@ def annotate_rebuilt_report(
                 "active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
                     f"{report_local_summary_prefix}_active_latest_local_red_anchor_reopened_local_review_lines"
                 ),
+                "previous_active_latest_local_red_anchor_bundle_label": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_bundle_label"
+                ),
+                "current_active_latest_local_red_anchor_bundle_label": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_bundle_label"
+                ),
+                "previous_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ),
+                "previous_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ),
+                "current_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                ),
+                "current_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                ),
+                "active_latest_local_red_anchor_transition_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_status"
+                ),
+                "active_latest_local_red_anchor_transition_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
+                ),
                 "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
                 ),
                 "newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
                 ),
+                "latest_local_anchor_bucket_role_transition_previous_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"
+                ),
+                "latest_local_anchor_bucket_role_transition_previous_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels"
+                ),
+                "latest_local_anchor_bucket_role_transition_current_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys"
+                ),
+                "latest_local_anchor_bucket_role_transition_current_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"
+                ),
                 "latest_local_anchor_bucket_role_transition_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                ),
+                "local_qmd_internal_bucket_role_transition_previous_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"
+                ),
+                "local_qmd_internal_bucket_role_transition_previous_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels"
+                ),
+                "local_qmd_internal_bucket_role_transition_current_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys"
+                ),
+                "local_qmd_internal_bucket_role_transition_current_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"
                 ),
                 "local_qmd_internal_bucket_role_transition_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"

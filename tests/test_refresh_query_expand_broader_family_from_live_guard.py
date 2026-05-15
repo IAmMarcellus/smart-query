@@ -2703,11 +2703,91 @@ class MainFlowTests(unittest.TestCase):
                         ],
                     )
                     self.assertEqual(
+                        report["previous_active_latest_local_red_anchor_bundle_label"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_bundle_label"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["current_active_latest_local_red_anchor_bundle_label"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_bundle_label"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report[
+                            "current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                        ],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_active_latest_local_red_anchor_reopened_local_bucket_labels"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["active_latest_local_red_anchor_transition_status"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_status"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["active_latest_local_red_anchor_transition_summary"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_active_latest_local_red_anchor_transition_summary"
+                        ],
+                    )
+                    self.assertEqual(
                         report[
                             "newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
                         ],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_transition_latest_local_anchor_bucket_role_transition_summary"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["latest_local_anchor_bucket_role_transition_previous_bucket_keys"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["latest_local_anchor_bucket_role_transition_previous_bucket_labels"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_reopened_local_bucket_labels"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["latest_local_anchor_bucket_role_transition_current_bucket_keys"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_reopened_local_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["latest_local_anchor_bucket_role_transition_current_bucket_labels"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_reopened_local_bucket_labels"
                         ],
                     )
                     self.assertEqual(
@@ -2722,6 +2802,30 @@ class MainFlowTests(unittest.TestCase):
                         ],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_transition_local_qmd_internal_bucket_role_transition_summary"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_bucket_role_transition_previous_bucket_keys"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_bucket_role_transition_previous_bucket_labels"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_previous_local_qmd_internal_bucket_labels"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_bucket_role_transition_current_bucket_keys"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_bucket_role_transition_current_bucket_labels"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_transition_current_local_qmd_internal_bucket_labels"
                         ],
                     )
                     self.assertEqual(
