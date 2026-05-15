@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-15 — Keep active-anchor handoffs explicit when the query-document shape flips
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When the newest checked sibling flips the query-document source/shape (for example from `qmd-state-typed-plan` to `qmd-output-revealed-typed-query`) and also becomes the new active latest local red anchor, treat that as a real checked handoff rather than smoothing it into the prior greener-sibling story.
+- Do **not** treat a narrowed reopen (`after_reset_order` only), a passing live guard, or exact default+replay local alignment as runtime-retarget evidence by itself when the family still stays `contract_changed` / `blocked_on_contract_change` / `blocked_by_branch_fanout` on the same broader blocker set.
+
 ## 2026-05-15 — Keep greener newest siblings separate from older active red anchors
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When the newest checked sibling goes locally green again while an older sibling remains the active latest local red anchor, treat those as separate checked claims: newest-bundle green status is evidence about that sibling only, while parity closure and runtime posture still depend on whether the active red anchor re-closes, persists, or hands off across the checked family.

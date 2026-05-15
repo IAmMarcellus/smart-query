@@ -2,15 +2,15 @@
   "projectName": "smart-query",
   "memorySystemVersion": 1,
   "currentStage": "broader-expand-parity-expand-runtime-routing-family-unified",
-  "currentFocus": "Broader standalone expand parity remains open; the checked next55 family keeps newest bundle 1778858880391754082-1381488 locally green on default_order + replay_order + after_reset_order on a qmd-state-typed-plan shape, but older active latest local red anchor 1778858355962537913-1367581 still reopens replay_order and the broader family remains contract-blocked behind the same branch fanout.",
-  "nextPriority": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, and on the next comparable refresh judge whether active red anchor 1778858355962537913-1367581 keeps replay_order open, re-widens, or hands off while qmd replay stays separate from qmd default and qmd after-reset keeps matching qmd default on the newer qmd-state-typed-plan shape.",
+  "currentFocus": "Broader standalone expand parity remains open; the checked next56 family makes newest bundle 1778860155706946533-1414709 the active latest local red anchor reopening only after_reset_order on a qmd-output-revealed-typed-query shape, while the broader family remains contract-blocked behind the same branch fanout.",
+  "nextPriority": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, and on the next comparable refresh judge whether active red anchor 1778860155706946533-1414709 keeps after_reset_order open, re-closes it, or re-widens while qmd replay stays separate from qmd default and qmd after-reset keeps matching neither qmd row on the newer qmd-output-revealed-typed-query shape.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
     "openclawMemoryCorePatched": true,
     "dreamingExpectedToRemainActive": true,
-    "activeFamilyReport": "/tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55-family.json",
-    "activeLocalAnchor": "1778858355962537913-1367581",
+    "activeFamilyReport": "/tmp/sq-20260515T1545Z-candidate-limit-live-refresh-next56-family.json",
+    "activeLocalAnchor": "1778860155706946533-1414709",
     "runtimeOnlyBlockingBuckets": [
       "default_order",
       "replay_order",
@@ -25,17 +25,17 @@
       "query_two",
       "later_query_drift"
     ],
-    "lastUpdate": "2026-05-15 15:23 UTC",
-    "lastCompletedWork": "Mirrored newest-local replay branch exactness/divergence aliases to the rebuilt pair/convenience summary surface, then ran the next comparable broader expand family refresh and confirmed newest bundle 1778858880391754082-1381488 re-closes default/replay/after-reset locally while older active red anchor 1778858355962537913-1367581 still reopens replay_order.",
-    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json /tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55",
-    "lastOutcome": "next55_green_newest_bundle_older_replay_only_anchor_still_active",
+    "lastUpdate": "2026-05-15 15:45 UTC",
+    "lastCompletedWork": "Ran the next comparable broader expand family refresh and confirmed newest bundle 1778860155706946533-1414709 becomes the active latest local red anchor on a qmd-output-revealed-typed-query shape, narrowing the local reopen to after_reset_order while keeping default/replay exact and moving qmd plus smart-query after-reset onto rows that match neither side's default/replay row.",
+    "verification": "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json /tmp/sq-20260515T1545Z-candidate-limit-live-refresh-next56",
+    "lastOutcome": "next56_after_reset_only_anchor_on_revealed_typed_query_shape",
     "activeFamilyReference": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
-    "currentTask": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, and on the next comparable refresh judge whether active red anchor 1778858355962537913-1367581 keeps replay_order open, re-widens, or hands off while qmd replay stays separate from qmd default and qmd after-reset keeps matching qmd default on the newer qmd-state-typed-plan shape.",
-    "latestFamilyReference": "/tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55-family.json",
-    "verificationSummary": "The 15:23 helper/review follow-through passed py_compile, the focused main-flow unittest, full pytest, and a comparable live-qmd refresh while showing next55 locally green on default/replay/after-reset, keeping replay branch evidence explicit at pair root, but still blocked by the older replay-only active red anchor and the same five family drift buckets.",
-    "lastUpdateNote": "After the 15:23 helper+next55 follow-through, runtime still stays fixed: the 04:33 exact-carry family remains authoritative, next55 is only the newest rejected-for-authority contract-review family, newest bundle 1778858880391754082-1381488 is locally green on default/replay/after-reset, older active red anchor 1778858355962537913-1367581 still reopens replay_order, the pair root now keeps replay branch exactness/divergence aliases explicit, and the matching current-code reread still shows no current-code-only or authoritative-only blocker delta.",
-    "currentCodeReread": "/tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55-family-current-code-reread.json",
-    "renderedCurrentCodeSummary": "matching current-code reread keeps exact blocker overlap on the 684-bundle next55 family, preserves the greener newest-sibling / older replay-only anchor split on current code, and still shows no current-code-only or authoritative-only runtime blocker delta.",
+    "currentTask": "Keep smart-query runtime fixed, keep /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json as the last exact-carry authoritative family, and on the next comparable refresh judge whether active red anchor 1778860155706946533-1414709 keeps after_reset_order open, re-closes it, or re-widens while qmd replay stays separate from qmd default and qmd after-reset keeps matching neither qmd row on the newer qmd-output-revealed-typed-query shape.",
+    "latestFamilyReference": "/tmp/sq-20260515T1545Z-candidate-limit-live-refresh-next56-family.json",
+    "verificationSummary": "The 15:45 comparable refresh follow-through passed py_compile, the focused main-flow unittest, full pytest, the targeted Rust qmd_side_by_side guard, and a comparable live-qmd refresh while showing next56 as a new revealed-typed-query active red anchor that narrows the local reopen to after_reset_order, but still keeps the same five family drift buckets blocked.",
+    "lastUpdateNote": "After the 15:45 next56 follow-through, runtime still stays fixed: the 04:33 exact-carry family remains authoritative, next56 is only the newest rejected-for-authority contract-review family, newest bundle 1778860155706946533-1414709 is now also the active latest local red anchor reopening after_reset_order on a qmd-output-revealed-typed-query shape, qmd plus smart-query after-reset both match neither side's default/replay row there, and the matching current-code reread still shows no current-code-only or authoritative-only blocker delta.",
+    "currentCodeReread": "/tmp/sq-20260515T1545Z-candidate-limit-live-refresh-next56-family-current-code-reread.json",
+    "renderedCurrentCodeSummary": "matching current-code reread keeps exact blocker overlap on the 685-bundle next56 family, preserves the newer after-reset-only active red anchor on current code, and still shows no current-code-only or authoritative-only runtime blocker delta.",
     "activeParitySeams": {
       "carried": [
         "default_order",
@@ -54,12 +54,12 @@
       "local_reopen": [],
       "current_code_only": []
     },
-    "activePairReport": "/tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55-pair.json",
+    "activePairReport": "/tmp/sq-20260515T1545Z-candidate-limit-live-refresh-next56-pair.json",
     "authoritativeFamilyReport": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
     "authoritativePairReport": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-pair.json",
-    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778858880391754082-1381488",
-    "activeBundle": "1778858880391754082-1381488",
-    "currentCodeFamilyReport": "/tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55-family-current-code-reread.json",
+    "activeArtifactDir": "target/probe-artifacts/query-expand-side-by-side/1778860155706946533-1414709",
+    "activeBundle": "1778860155706946533-1414709",
+    "currentCodeFamilyReport": "/tmp/sq-20260515T1545Z-candidate-limit-live-refresh-next56-family-current-code-reread.json",
     "notes": [
       "2026-05-15 15:23 UTC: updated scripts/refresh_query_expand_broader_family_from_live_guard.py and tests/test_refresh_query_expand_broader_family_from_live_guard.py so newest-local convenience summaries and rebuilt pair roots now also mirror replay branch exactness/divergence aliases; re-ran py_compile, the focused main-flow unittest (Ran 1 test, OK), pytest (48 passed in 0.50s), and python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json /tmp/sq-20260515T1523Z-candidate-limit-live-refresh-next55, which rebuilt next55 from a passing comparable live-qmd refresh (exit_code=0) and made newest bundle 1778858880391754082-1381488 locally green on default_order plus replay_order plus after_reset_order on a qmd-state-typed-plan shape while older active red anchor 1778858355962537913-1367581 kept reopening replay_order.",
       "2026-05-15 14:18 UTC: synced PROJECT_MEMORY.md and DECISIONS.md to the next53 evidence split so the durable summary now matches the newer qmd-state-typed-plan green-newest / older-red-anchor posture, cleaned transient __pycache__ directories, and committed the focused continuity update as docs: record next53 broader expand evidence.",
@@ -165,5 +165,5 @@
     "/tmp/sq-20260515T0211Z-candidate-limit-live-refresh-next40-family-current-code-reread.json",
     "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
   ],
-  "updatedAt": "2026-05-15T14:18:00Z"
+  "updatedAt": "2026-05-15T15:45:00Z"
 }
