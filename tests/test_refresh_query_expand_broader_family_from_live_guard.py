@@ -2805,6 +2805,10 @@ class MainFlowTests(unittest.TestCase):
                 )
                 if report_path == pair_json:
                     self.assertEqual(
+                        report["local_open_review_lines"],
+                        summary["newest_local_pair_local_open_review_lines"],
+                    )
+                    self.assertEqual(
                         report["query_document_source"],
                         summary["newest_local_pair_query_document_source"],
                     )
@@ -2827,6 +2831,62 @@ class MainFlowTests(unittest.TestCase):
                     self.assertEqual(
                         report["local_default_alignment_summary"],
                         summary["newest_local_pair_local_default_alignment_summary"],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_review_lines"],
+                        summary["newest_local_pair_local_qmd_internal_review_lines"],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_order_summary"],
+                        summary["newest_local_pair_local_qmd_order_summary"],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_order_summary"],
+                        summary["newest_local_pair_local_smart_query_order_summary"],
+                    )
+                    self.assertEqual(
+                        report["local_default_first_divergence"],
+                        summary["default_order_first_divergence"],
+                    )
+                    self.assertEqual(
+                        report["local_replay_first_divergence"],
+                        summary["replay_order_first_divergence"],
+                    )
+                    self.assertEqual(
+                        report["qmd_default_replay_first_divergence"],
+                        summary["order_vs_replay_first_divergence"],
+                    )
+                    self.assertEqual(
+                        report["local_after_reset_first_divergence"],
+                        summary["after_reset_order_first_divergence"],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_default_order"],
+                        summary["newest_local_pair_local_qmd_default_order"],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_replay_order"],
+                        summary["newest_local_pair_local_qmd_replay_order"],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_after_reset_order"],
+                        summary["newest_local_pair_local_qmd_after_reset_order"],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_default_order"],
+                        summary["newest_local_pair_local_smart_query_default_order"],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_replay_order"],
+                        summary["newest_local_pair_local_smart_query_replay_order"],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_replay_lex_only_order"],
+                        summary["newest_local_pair_local_smart_query_replay_lex_only_order"],
+                    )
+                    self.assertEqual(
+                        report["local_smart_query_replay_vec_only_order"],
+                        summary["newest_local_pair_local_smart_query_replay_vec_only_order"],
                     )
                     self.assertEqual(
                         report["qmd_default_replay_relation_status"],

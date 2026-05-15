@@ -437,6 +437,9 @@ def annotate_rebuilt_report(
             "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
             "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
             "newest_local_pair_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+            "newest_local_pair_local_open_review_lines": summary.get(
+                "newest_local_pair_local_open_review_lines"
+            ),
             "newest_local_pair_local_default_exact_match": summary.get(
                 "newest_local_pair_local_default_exact_match"
             ),
@@ -461,8 +464,38 @@ def annotate_rebuilt_report(
             "newest_local_pair_local_qmd_internal_bucket_labels": summary.get(
                 "newest_local_pair_local_qmd_internal_bucket_labels"
             ),
+            "newest_local_pair_local_qmd_internal_review_lines": summary.get(
+                "newest_local_pair_local_qmd_internal_review_lines"
+            ),
             "newest_local_pair_local_qmd_internal_shape_summary": summary.get(
                 "newest_local_pair_local_qmd_internal_shape_summary"
+            ),
+            "newest_local_pair_local_qmd_default_order": summary.get(
+                "newest_local_pair_local_qmd_default_order"
+            ),
+            "newest_local_pair_local_qmd_replay_order": summary.get(
+                "newest_local_pair_local_qmd_replay_order"
+            ),
+            "newest_local_pair_local_qmd_after_reset_order": summary.get(
+                "newest_local_pair_local_qmd_after_reset_order"
+            ),
+            "newest_local_pair_local_smart_query_default_order": summary.get(
+                "newest_local_pair_local_smart_query_default_order"
+            ),
+            "newest_local_pair_local_smart_query_replay_order": summary.get(
+                "newest_local_pair_local_smart_query_replay_order"
+            ),
+            "newest_local_pair_local_smart_query_replay_lex_only_order": summary.get(
+                "newest_local_pair_local_smart_query_replay_lex_only_order"
+            ),
+            "newest_local_pair_local_smart_query_replay_vec_only_order": summary.get(
+                "newest_local_pair_local_smart_query_replay_vec_only_order"
+            ),
+            "newest_local_pair_local_qmd_order_summary": summary.get(
+                "newest_local_pair_local_qmd_order_summary"
+            ),
+            "newest_local_pair_local_smart_query_order_summary": summary.get(
+                "newest_local_pair_local_smart_query_order_summary"
             ),
             "newest_local_pair_qmd_default_replay_relation_status": summary.get(
                 "newest_local_pair_qmd_default_replay_relation_status"
@@ -1241,6 +1274,7 @@ def annotate_rebuilt_report(
             {
                 "local_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
                 "local_closed_bucket_keys": summary.get("newest_local_pair_closed_bucket_keys"),
+                "local_open_review_lines": summary.get("newest_local_pair_local_open_review_lines"),
                 "local_default_exact_match": summary.get("newest_local_pair_local_default_exact_match"),
                 "local_default_alignment_status": summary.get(
                     "newest_local_pair_local_default_alignment_status"
@@ -1261,8 +1295,40 @@ def annotate_rebuilt_report(
                 "local_qmd_internal_bucket_labels": summary.get(
                     "newest_local_pair_local_qmd_internal_bucket_labels"
                 ),
+                "local_qmd_internal_review_lines": summary.get(
+                    "newest_local_pair_local_qmd_internal_review_lines"
+                ),
                 "local_qmd_internal_shape_summary": summary.get(
                     "newest_local_pair_local_qmd_internal_shape_summary"
+                ),
+                "local_qmd_order_summary": summary.get("newest_local_pair_local_qmd_order_summary"),
+                "local_smart_query_order_summary": summary.get(
+                    "newest_local_pair_local_smart_query_order_summary"
+                ),
+                "local_default_first_divergence": summary.get("default_order_first_divergence"),
+                "local_replay_first_divergence": summary.get("replay_order_first_divergence"),
+                "qmd_default_replay_first_divergence": summary.get(
+                    "order_vs_replay_first_divergence"
+                ),
+                "local_after_reset_first_divergence": summary.get(
+                    "after_reset_order_first_divergence"
+                ),
+                "local_qmd_default_order": summary.get("newest_local_pair_local_qmd_default_order"),
+                "local_qmd_replay_order": summary.get("newest_local_pair_local_qmd_replay_order"),
+                "local_qmd_after_reset_order": summary.get(
+                    "newest_local_pair_local_qmd_after_reset_order"
+                ),
+                "local_smart_query_default_order": summary.get(
+                    "newest_local_pair_local_smart_query_default_order"
+                ),
+                "local_smart_query_replay_order": summary.get(
+                    "newest_local_pair_local_smart_query_replay_order"
+                ),
+                "local_smart_query_replay_lex_only_order": summary.get(
+                    "newest_local_pair_local_smart_query_replay_lex_only_order"
+                ),
+                "local_smart_query_replay_vec_only_order": summary.get(
+                    "newest_local_pair_local_smart_query_replay_vec_only_order"
                 ),
                 "qmd_default_replay_relation_status": summary.get(
                     "newest_local_pair_qmd_default_replay_relation_status"
@@ -2241,6 +2307,26 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         query_document_signature,
         expansion_signature,
     )
+    local_qmd_default_order = _normalize_string_list(split_dict.get("order"))
+    local_qmd_replay_order = _normalize_string_list(split_dict.get("replay_order"))
+    local_qmd_after_reset_order = _normalize_string_list(cache_reset_split_dict.get("reset_order"))
+    local_smart_query_default_order = _normalize_string_list(split_dict.get("smart_query_order"))
+    local_smart_query_replay_order = _normalize_string_list(split_dict.get("smart_query_replay_order"))
+    local_smart_query_replay_lex_only_order = _normalize_string_list(
+        split_dict.get("smart_query_replay_lex_only_order")
+    )
+    local_smart_query_replay_vec_only_order = _normalize_string_list(
+        split_dict.get("smart_query_replay_vec_only_order")
+    )
+    local_qmd_order_summary = summarize_named_order_rows(
+        ("default", local_qmd_default_order),
+        ("replay", local_qmd_replay_order),
+        ("after-reset", local_qmd_after_reset_order),
+    )
+    local_smart_query_order_summary = summarize_named_order_rows(
+        ("default", local_smart_query_default_order),
+        ("replay", local_smart_query_replay_order),
+    )
 
     split_bundle_dir = str(pair_report.get("split_bundle_dir") or "").strip()
     bundle_label = str(pair_report.get("live_guard_bundle_label") or "").strip()
@@ -2287,6 +2373,15 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
         "local_qmd_internal_review_lines": local_qmd_internal_review_lines,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
+        "local_qmd_default_order": local_qmd_default_order,
+        "local_qmd_replay_order": local_qmd_replay_order,
+        "local_qmd_after_reset_order": local_qmd_after_reset_order,
+        "local_smart_query_default_order": local_smart_query_default_order,
+        "local_smart_query_replay_order": local_smart_query_replay_order,
+        "local_smart_query_replay_lex_only_order": local_smart_query_replay_lex_only_order,
+        "local_smart_query_replay_vec_only_order": local_smart_query_replay_vec_only_order,
+        "local_qmd_order_summary": local_qmd_order_summary,
+        "local_smart_query_order_summary": local_smart_query_order_summary,
         "local_replay_lex_only_exact_match": local_replay_lex_only_alignment["exact_match"],
         "local_replay_lex_only_divergence": replay_vs_smart_query_replay_lex_only_first_divergence,
         "local_replay_vec_only_exact_match": local_replay_vec_only_alignment["exact_match"],
@@ -3550,6 +3645,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "newest_local_pair_summary": summarize_newest_local_pair_claim(newest_local_pair_dict),
         "newest_local_pair_open_bucket_keys": newest_local_pair_dict.get("local_open_bucket_keys"),
         "newest_local_pair_closed_bucket_keys": newest_local_pair_dict.get("local_closed_bucket_keys"),
+        "newest_local_pair_local_open_review_lines": newest_local_pair_dict.get(
+            "local_open_review_lines"
+        ),
         "newest_local_pair_local_default_exact_match": newest_local_pair_dict.get(
             "local_default_exact_match"
         ),
@@ -3574,8 +3672,38 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "newest_local_pair_local_qmd_internal_bucket_labels": newest_local_pair_dict.get(
             "local_qmd_internal_bucket_labels"
         ),
+        "newest_local_pair_local_qmd_internal_review_lines": newest_local_pair_dict.get(
+            "local_qmd_internal_review_lines"
+        ),
         "newest_local_pair_local_qmd_internal_shape_summary": newest_local_pair_dict.get(
             "local_qmd_internal_shape_summary"
+        ),
+        "newest_local_pair_local_qmd_default_order": newest_local_pair_dict.get(
+            "local_qmd_default_order"
+        ),
+        "newest_local_pair_local_qmd_replay_order": newest_local_pair_dict.get(
+            "local_qmd_replay_order"
+        ),
+        "newest_local_pair_local_qmd_after_reset_order": newest_local_pair_dict.get(
+            "local_qmd_after_reset_order"
+        ),
+        "newest_local_pair_local_smart_query_default_order": newest_local_pair_dict.get(
+            "local_smart_query_default_order"
+        ),
+        "newest_local_pair_local_smart_query_replay_order": newest_local_pair_dict.get(
+            "local_smart_query_replay_order"
+        ),
+        "newest_local_pair_local_smart_query_replay_lex_only_order": newest_local_pair_dict.get(
+            "local_smart_query_replay_lex_only_order"
+        ),
+        "newest_local_pair_local_smart_query_replay_vec_only_order": newest_local_pair_dict.get(
+            "local_smart_query_replay_vec_only_order"
+        ),
+        "newest_local_pair_local_qmd_order_summary": newest_local_pair_dict.get(
+            "local_qmd_order_summary"
+        ),
+        "newest_local_pair_local_smart_query_order_summary": newest_local_pair_dict.get(
+            "local_smart_query_order_summary"
         ),
         "newest_local_pair_qmd_default_replay_relation_status": newest_local_pair_dict.get(
             "qmd_default_replay_relation_status"
