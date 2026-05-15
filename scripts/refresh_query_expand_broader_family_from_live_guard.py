@@ -1270,6 +1270,15 @@ def annotate_rebuilt_report(
                 "newest_emitted_split_bundle_local_qmd_internal_review_lines": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_review_lines"
                 ),
+                "newest_emitted_split_bundle_local_qmd_internal_shape_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
+                ),
+                "newest_emitted_split_bundle_local_qmd_order_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_order_summary"
+                ),
+                "newest_emitted_split_bundle_local_smart_query_order_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_order_summary"
+                ),
                 "newest_emitted_split_bundle_local_replay_lex_only_exact_match": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_lex_only_exact_match"
                 ),
@@ -1317,6 +1326,15 @@ def annotate_rebuilt_report(
                 ),
                 "local_replay_alignment_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_summary"
+                ),
+                "local_qmd_internal_shape_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
+                ),
+                "local_qmd_order_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_order_summary"
+                ),
+                "local_smart_query_order_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_smart_query_order_summary"
                 ),
                 "newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_status"
