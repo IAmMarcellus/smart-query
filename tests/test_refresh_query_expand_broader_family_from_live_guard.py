@@ -766,6 +766,20 @@ class SummaryHelperTests(unittest.TestCase):
             ],
             ["epsilon.md", "beta.md", "zeta.md"],
         )
+        self.assertTrue(
+            authoritative_family["newest_emitted_split_bundle_local_replay_lex_only_exact_match"]
+        )
+        self.assertFalse(
+            authoritative_family["newest_emitted_split_bundle_local_replay_vec_only_exact_match"]
+        )
+        self.assertEqual(
+            authoritative_family["newest_emitted_split_bundle_local_replay_lex_only_divergence"],
+            "none",
+        )
+        self.assertEqual(
+            authoritative_family["newest_emitted_split_bundle_local_replay_vec_only_divergence"],
+            "#1: beta.md != epsilon.md",
+        )
         self.assertEqual(
             authoritative_family["newest_emitted_split_bundle_local_default_alignment_status"],
             "exact_match",

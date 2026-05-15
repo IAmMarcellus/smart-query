@@ -1655,6 +1655,32 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         order_vs_replay_first_divergence,
         after_reset_qmd_row_relation,
     )
+    replay_vs_smart_query_replay_lex_only_first_divergence = split_dict.get(
+        "replay_vs_smart_query_replay_lex_only_first_divergence"
+    )
+    if replay_vs_smart_query_replay_lex_only_first_divergence is None:
+        replay_vs_smart_query_replay_lex_only_first_divergence = _compute_first_divergence(
+            split_dict.get("replay_order"),
+            split_dict.get("smart_query_replay_lex_only_order"),
+        )
+    local_replay_lex_only_alignment = derive_local_exact_match_alignment(
+        replay_vs_smart_query_replay_lex_only_first_divergence,
+        mode_label="replay lex-only",
+        scope_label="sibling",
+    )
+    replay_vs_smart_query_replay_vec_only_first_divergence = split_dict.get(
+        "replay_vs_smart_query_replay_vec_only_first_divergence"
+    )
+    if replay_vs_smart_query_replay_vec_only_first_divergence is None:
+        replay_vs_smart_query_replay_vec_only_first_divergence = _compute_first_divergence(
+            split_dict.get("replay_order"),
+            split_dict.get("smart_query_replay_vec_only_order"),
+        )
+    local_replay_vec_only_alignment = derive_local_exact_match_alignment(
+        replay_vs_smart_query_replay_vec_only_first_divergence,
+        mode_label="replay vec-only",
+        scope_label="sibling",
+    )
     query_document_source = _normalize_optional_string(split_dict.get("query_document_source"))
     query_document_signature = _normalize_string_list(split_dict.get("query_document_signature"))
     expansion_signature = _normalize_string_list(split_dict.get("expansion_signature"))
@@ -1707,6 +1733,10 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "local_qmd_internal_bucket_labels": local_qmd_internal_bucket_labels,
         "local_qmd_internal_review_lines": local_qmd_internal_review_lines,
         "local_qmd_internal_shape_summary": local_qmd_internal_shape_summary,
+        "local_replay_lex_only_exact_match": local_replay_lex_only_alignment["exact_match"],
+        "local_replay_lex_only_divergence": replay_vs_smart_query_replay_lex_only_first_divergence,
+        "local_replay_vec_only_exact_match": local_replay_vec_only_alignment["exact_match"],
+        "local_replay_vec_only_divergence": replay_vs_smart_query_replay_vec_only_first_divergence,
         "qmd_default_replay_relation_status": qmd_default_replay_relation["status"],
         "qmd_default_replay_relation_summary": qmd_default_replay_relation["summary"],
         "query_document_source": query_document_source,
@@ -2243,16 +2273,34 @@ def derive_family_claim(
         "newest_emitted_split_bundle_local_replay_alignment_status": newest_emitted_split_bundle_local_replay_alignment_status,
         "newest_emitted_split_bundle_local_replay_alignment_summary": newest_emitted_split_bundle_local_replay_alignment_summary,
         "newest_emitted_split_bundle_local_replay_lex_only_exact_match": bool(
-            newest_emitted_split_bundle_dict.get("local_replay_lex_only_exact_match")
+            newest_local_pair_claim_dict.get("local_replay_lex_only_exact_match")
+            if not newest_emitted_split_bundle_dict.get("local_replay_lex_only_divergence")
+            and newest_emitted_matches_newest_local_pair
+            else newest_emitted_split_bundle_dict.get("local_replay_lex_only_exact_match")
         ),
         "newest_emitted_split_bundle_local_replay_vec_only_exact_match": bool(
-            newest_emitted_split_bundle_dict.get("local_replay_vec_only_exact_match")
+            newest_local_pair_claim_dict.get("local_replay_vec_only_exact_match")
+            if not newest_emitted_split_bundle_dict.get("local_replay_vec_only_divergence")
+            and newest_emitted_matches_newest_local_pair
+            else newest_emitted_split_bundle_dict.get("local_replay_vec_only_exact_match")
         ),
         "newest_emitted_split_bundle_local_replay_lex_only_divergence": str(
-            newest_emitted_split_bundle_dict.get("local_replay_lex_only_divergence") or ""
+            (
+                newest_local_pair_claim_dict.get("local_replay_lex_only_divergence")
+                if not newest_emitted_split_bundle_dict.get("local_replay_lex_only_divergence")
+                and newest_emitted_matches_newest_local_pair
+                else newest_emitted_split_bundle_dict.get("local_replay_lex_only_divergence")
+            )
+            or ""
         ),
         "newest_emitted_split_bundle_local_replay_vec_only_divergence": str(
-            newest_emitted_split_bundle_dict.get("local_replay_vec_only_divergence") or ""
+            (
+                newest_local_pair_claim_dict.get("local_replay_vec_only_divergence")
+                if not newest_emitted_split_bundle_dict.get("local_replay_vec_only_divergence")
+                and newest_emitted_matches_newest_local_pair
+                else newest_emitted_split_bundle_dict.get("local_replay_vec_only_divergence")
+            )
+            or ""
         ),
         "newest_emitted_split_bundle_local_shape_summary": str(
             newest_emitted_split_bundle_dict.get("local_shape_summary") or ""
