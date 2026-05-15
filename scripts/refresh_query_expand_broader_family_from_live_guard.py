@@ -527,6 +527,9 @@ def annotate_rebuilt_report(
             "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
             ),
+            "authoritative_family_active_latest_local_red_anchor_bundle_label": summary.get(
+                "authoritative_family_active_latest_local_red_anchor_bundle_label"
+            ),
             "authoritative_family_active_latest_local_red_anchor_relation_status": summary.get(
                 "authoritative_family_active_latest_local_red_anchor_relation_status"
             ),
@@ -550,6 +553,15 @@ def annotate_rebuilt_report(
             ),
             "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+            ),
+            "authoritative_family_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                "authoritative_family_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ),
+            "authoritative_family_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                "authoritative_family_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            ),
+            "authoritative_family_active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
+                "authoritative_family_active_latest_local_red_anchor_reopened_local_review_lines"
             ),
             "authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys"
@@ -818,6 +830,9 @@ def annotate_rebuilt_report(
             "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
             ),
+            "matching_current_code_reread_active_latest_local_red_anchor_bundle_label": summary.get(
+                "matching_current_code_reread_active_latest_local_red_anchor_bundle_label"
+            ),
             "matching_current_code_reread_active_latest_local_red_anchor_relation_status": summary.get(
                 "matching_current_code_reread_active_latest_local_red_anchor_relation_status"
             ),
@@ -841,6 +856,15 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+            ),
+            "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_bucket_keys": summary.get(
+                "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_bucket_keys"
+            ),
+            "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_bucket_labels": summary.get(
+                "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_bucket_labels"
+            ),
+            "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_review_lines": summary.get(
+                "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_review_lines"
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys"
@@ -2990,6 +3014,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": authoritative_family_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
         ),
+        "authoritative_family_active_latest_local_red_anchor_bundle_label": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+        ),
         "authoritative_family_active_latest_local_red_anchor_relation_status": authoritative_active_latest_local_red_anchor_relation.get(
             "status"
         ),
@@ -3013,6 +3040,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
             "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
         ),
         "authoritative_family_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+        ),
+        "authoritative_family_active_latest_local_red_anchor_reopened_local_bucket_keys": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ),
+        "authoritative_family_active_latest_local_red_anchor_reopened_local_bucket_labels": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ),
+        "authoritative_family_active_latest_local_red_anchor_reopened_local_review_lines": authoritative_family_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
         ),
         "authoritative_family_newest_emitted_split_bundle_reopened_local_bucket_keys": authoritative_family_dict.get(
@@ -3282,6 +3318,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
         ),
+        "matching_current_code_reread_active_latest_local_red_anchor_bundle_label": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_bundle_label"
+        ),
         "matching_current_code_reread_active_latest_local_red_anchor_relation_status": matching_current_code_active_latest_local_red_anchor_relation.get(
             "status"
         ),
@@ -3305,6 +3344,15 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
             "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
+        ),
+        "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_keys"
+        ),
+        "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_bucket_labels": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_bucket_labels"
+        ),
+        "matching_current_code_reread_active_latest_local_red_anchor_reopened_local_review_lines": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_active_latest_local_red_anchor_reopened_local_review_lines"
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_reopened_local_bucket_keys": matching_current_code_reread_dict.get(
