@@ -747,6 +747,26 @@ class SummaryHelperTests(unittest.TestCase):
             ["epsilon.md", "beta.md", "zeta.md"],
         )
         self.assertEqual(
+            authoritative_family["newest_emitted_split_bundle_default_order_first_divergence"],
+            "none",
+        )
+        self.assertEqual(
+            authoritative_family["newest_emitted_split_bundle_replay_order_first_divergence"],
+            "#1: beta.md != epsilon.md",
+        )
+        self.assertEqual(
+            authoritative_family[
+                "newest_emitted_split_bundle_order_vs_replay_first_divergence"
+            ],
+            "#1: epsilon.md != beta.md",
+        )
+        self.assertEqual(
+            authoritative_family[
+                "newest_emitted_split_bundle_after_reset_order_first_divergence"
+            ],
+            "none",
+        )
+        self.assertEqual(
             authoritative_family["newest_emitted_split_bundle_local_smart_query_default_order"],
             ["epsilon.md", "beta.md", "zeta.md"],
         )
@@ -2020,6 +2040,30 @@ class MainFlowTests(unittest.TestCase):
                 ["epsilon.md", "beta.md", "zeta.md"],
             )
             self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_default_order_first_divergence"
+                ],
+                "none",
+            )
+            self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_replay_order_first_divergence"
+                ],
+                "none",
+            )
+            self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_order_vs_replay_first_divergence"
+                ],
+                "#1: epsilon.md != beta.md",
+            )
+            self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_after_reset_order_first_divergence"
+                ],
+                "none",
+            )
+            self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_local_smart_query_default_order"],
                 ["epsilon.md", "beta.md", "zeta.md"],
             )
@@ -2282,6 +2326,30 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_qmd_after_reset_order"],
                 ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_default_order_first_divergence"
+                ],
+                "none",
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_replay_order_first_divergence"
+                ],
+                "none",
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_order_vs_replay_first_divergence"
+                ],
+                "#1: epsilon.md != beta.md",
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_after_reset_order_first_divergence"
+                ],
+                "none",
             )
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_local_smart_query_default_order"],
@@ -2714,6 +2782,54 @@ class MainFlowTests(unittest.TestCase):
                         report["local_qmd_after_reset_order"],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_after_reset_order"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_default_order_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_default_order_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_replay_order_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_replay_order_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_order_vs_replay_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_order_vs_replay_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["newest_emitted_split_bundle_after_reset_order_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_order_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_default_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_default_order_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_replay_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_replay_order_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["qmd_default_replay_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_order_vs_replay_first_divergence"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_after_reset_first_divergence"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_order_first_divergence"
                         ],
                     )
                     self.assertEqual(
