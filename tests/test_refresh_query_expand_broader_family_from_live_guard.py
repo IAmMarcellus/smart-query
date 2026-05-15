@@ -1120,6 +1120,10 @@ class DerivedClaimTests(unittest.TestCase):
         )
         self.assertEqual(claim["after_reset_row_relation"], "matches_smart_query_default_only")
         self.assertEqual(
+            claim["after_reset_row_relation_summary"],
+            "after-reset matches smart-query default only",
+        )
+        self.assertEqual(
             claim["after_reset_matching_smart_query_rows"],
             ["smart_query_default"],
         )
@@ -1129,6 +1133,10 @@ class DerivedClaimTests(unittest.TestCase):
             "#1: epsilon.md != beta.md",
         )
         self.assertEqual(claim["after_reset_qmd_row_relation"], "matches_qmd_default_only")
+        self.assertEqual(
+            claim["after_reset_qmd_row_relation_summary"],
+            "qmd after-reset matches qmd default only",
+        )
         self.assertEqual(claim["after_reset_matching_qmd_rows"], ["qmd_default"])
         self.assertEqual(claim["after_reset_vs_qmd_default_first_divergence"], "none")
         self.assertEqual(
@@ -1197,6 +1205,14 @@ class DerivedClaimTests(unittest.TestCase):
         self.assertEqual(
             claim["local_qmd_internal_shape_summary"],
             "qmd replay diverges from qmd default (#1: zeta.md != beta.md); qmd after-reset matches neither qmd row",
+        )
+        self.assertEqual(
+            claim["after_reset_row_relation_summary"],
+            "after-reset matches neither smart-query row",
+        )
+        self.assertEqual(
+            claim["after_reset_qmd_row_relation_summary"],
+            "qmd after-reset matches neither qmd row",
         )
         self.assertEqual(claim["query_document_source"], "qmd-state-typed-plan")
         self.assertEqual(
@@ -1572,11 +1588,19 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "after_reset_row_relation_summary=after-reset matches smart-query default only",
+                stdout_text,
+            )
+            self.assertIn(
                 "after_reset_matching_smart_query_rows=smart_query_default",
                 stdout_text,
             )
             self.assertIn(
                 "after_reset_qmd_row_relation=matches_qmd_default_only",
+                stdout_text,
+            )
+            self.assertIn(
+                "after_reset_qmd_row_relation_summary=qmd after-reset matches qmd default only",
                 stdout_text,
             )
             self.assertIn(
@@ -1660,7 +1684,15 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "authoritative_family_newest_emitted_after_reset_row_relation_summary=after-reset matches smart-query default only",
+                stdout_text,
+            )
+            self.assertIn(
                 "authoritative_family_newest_emitted_after_reset_qmd_row_relation=matches_qmd_default_only",
+                stdout_text,
+            )
+            self.assertIn(
+                "authoritative_family_newest_emitted_after_reset_qmd_row_relation_summary=qmd after-reset matches qmd default only",
                 stdout_text,
             )
             self.assertIn(
@@ -1708,7 +1740,15 @@ class MainFlowTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "matching_current_code_reread_newest_emitted_after_reset_row_relation_summary=after-reset matches smart-query default only",
+                stdout_text,
+            )
+            self.assertIn(
                 "matching_current_code_reread_newest_emitted_after_reset_qmd_row_relation=matches_qmd_default_only",
+                stdout_text,
+            )
+            self.assertIn(
+                "matching_current_code_reread_newest_emitted_after_reset_qmd_row_relation_summary=qmd after-reset matches qmd default only",
                 stdout_text,
             )
             self.assertIn(
@@ -1967,7 +2007,15 @@ class MainFlowTests(unittest.TestCase):
                 "source=qmd-output-revealed-typed-query; query_signature=vec:release audit | lex:release audit; expansion_signature=expand:broader-notes+hyde=release audit | expand:release audit",
             )
             self.assertEqual(summary["after_reset_row_relation"], "matches_smart_query_default_only")
+            self.assertEqual(
+                summary["after_reset_row_relation_summary"],
+                "after-reset matches smart-query default only",
+            )
             self.assertEqual(summary["after_reset_qmd_row_relation"], "matches_qmd_default_only")
+            self.assertEqual(
+                summary["after_reset_qmd_row_relation_summary"],
+                "qmd after-reset matches qmd default only",
+            )
             self.assertEqual(
                 summary["order_vs_replay_first_divergence"],
                 "#1: epsilon.md != beta.md",
@@ -2175,6 +2223,12 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary[
+                    "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                ],
+                "after-reset matches smart-query default only",
+            )
+            self.assertEqual(
+                summary[
                     "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
                 ],
                 ["smart_query_default"],
@@ -2182,6 +2236,12 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation"],
                 "matches_qmd_default_only",
+            )
+            self.assertEqual(
+                summary[
+                    "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
+                ],
+                "qmd after-reset matches qmd default only",
             )
             self.assertEqual(
                 summary[
@@ -2535,6 +2595,12 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(
                 summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                ],
+                "after-reset matches smart-query default only",
+            )
+            self.assertEqual(
+                summary[
                     "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
                 ],
                 ["smart_query_default"],
@@ -2542,6 +2608,12 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation"],
                 "matches_qmd_default_only",
+            )
+            self.assertEqual(
+                summary[
+                    "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
+                ],
+                "qmd after-reset matches qmd default only",
             )
             self.assertEqual(
                 summary[
@@ -2682,8 +2754,16 @@ class MainFlowTests(unittest.TestCase):
                     "matches_smart_query_default_only",
                 )
                 self.assertEqual(
+                    report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_row_relation_summary"],
+                    "after-reset matches smart-query default only",
+                )
+                self.assertEqual(
                     report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_qmd_row_relation"],
                     "matches_qmd_default_only",
+                )
+                self.assertEqual(
+                    report["live_guard_evidence_claims"]["newest_local_pair"]["after_reset_qmd_row_relation_summary"],
+                    "qmd after-reset matches qmd default only",
                 )
                 self.assertTrue(
                     report["live_guard_evidence_claims"]["newest_local_pair"]["local_default_exact_match"]
@@ -3157,6 +3237,12 @@ class MainFlowTests(unittest.TestCase):
                         ],
                     )
                     self.assertEqual(
+                        report["after_reset_row_relation_summary"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                        ],
+                    )
+                    self.assertEqual(
                         report["after_reset_matching_smart_query_rows"],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
@@ -3166,6 +3252,12 @@ class MainFlowTests(unittest.TestCase):
                         report["after_reset_qmd_row_relation"],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["after_reset_qmd_row_relation_summary"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
                         ],
                     )
                     self.assertEqual(
@@ -3363,8 +3455,24 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_after_reset_row_relation"],
                 )
                 self.assertEqual(
+                    report[
+                        "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                    ],
+                    summary[
+                        "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                    ],
+                )
+                self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation"],
                     summary["authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation"],
+                )
+                self.assertEqual(
+                    report[
+                        "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
+                    ],
+                    summary[
+                        "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
+                    ],
                 )
                 self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_local_replay_lex_only_divergence"],
@@ -3491,8 +3599,24 @@ class MainFlowTests(unittest.TestCase):
                     summary["matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation"],
                 )
                 self.assertEqual(
+                    report[
+                        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                    ],
+                    summary[
+                        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                    ],
+                )
+                self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation"],
+                )
+                self.assertEqual(
+                    report[
+                        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
+                    ],
+                    summary[
+                        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
+                    ],
                 )
                 self.assertEqual(
                     report["matching_current_code_reread_prior_family_report_reference_status"],

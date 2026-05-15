@@ -487,6 +487,7 @@ def annotate_rebuilt_report(
             "order_vs_replay_first_divergence": summary.get("order_vs_replay_first_divergence"),
             "after_reset_order_first_divergence": summary.get("after_reset_order_first_divergence"),
             "after_reset_row_relation": summary.get("after_reset_row_relation"),
+            "after_reset_row_relation_summary": summary.get("after_reset_row_relation_summary"),
             "qmd_source_dist_root": summary.get("qmd_source_dist_root"),
             "after_reset_matching_smart_query_rows": summary.get("after_reset_matching_smart_query_rows"),
             "after_reset_vs_smart_query_default_first_divergence": summary.get(
@@ -496,6 +497,7 @@ def annotate_rebuilt_report(
                 "after_reset_vs_smart_query_replay_first_divergence"
             ),
             "after_reset_qmd_row_relation": summary.get("after_reset_qmd_row_relation"),
+            "after_reset_qmd_row_relation_summary": summary.get("after_reset_qmd_row_relation_summary"),
             "after_reset_matching_qmd_rows": summary.get("after_reset_matching_qmd_rows"),
             "after_reset_vs_qmd_default_first_divergence": summary.get(
                 "after_reset_vs_qmd_default_first_divergence"
@@ -671,6 +673,9 @@ def annotate_rebuilt_report(
             "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation"
             ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary"
+            ),
             "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
             ),
@@ -682,6 +687,9 @@ def annotate_rebuilt_report(
             ),
             "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+            ),
+            "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary": summary.get(
+                "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
             ),
             "authoritative_family_newest_emitted_split_bundle_after_reset_matching_qmd_rows": summary.get(
                 "authoritative_family_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
@@ -1004,6 +1012,9 @@ def annotate_rebuilt_report(
             "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation"
             ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary"
+            ),
             "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
             ),
@@ -1015,6 +1026,9 @@ def annotate_rebuilt_report(
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+            ),
+            "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary": summary.get(
+                "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
             ),
             "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_qmd_rows": summary.get(
                 "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
@@ -1543,6 +1557,9 @@ def annotate_rebuilt_report(
                 "newest_emitted_split_bundle_after_reset_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
                 ),
+                "newest_emitted_split_bundle_after_reset_row_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                ),
                 "newest_emitted_split_bundle_after_reset_matching_smart_query_rows": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
                 ),
@@ -1554,6 +1571,9 @@ def annotate_rebuilt_report(
                 ),
                 "newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+                ),
+                "newest_emitted_split_bundle_after_reset_qmd_row_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
                 ),
                 "newest_emitted_split_bundle_after_reset_matching_qmd_rows": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
@@ -1567,6 +1587,9 @@ def annotate_rebuilt_report(
                 "after_reset_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
                 ),
+                "after_reset_row_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation_summary"
+                ),
                 "after_reset_matching_smart_query_rows": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
                 ),
@@ -1578,6 +1601,9 @@ def annotate_rebuilt_report(
                 ),
                 "after_reset_qmd_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+                ),
+                "after_reset_qmd_row_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
                 ),
                 "after_reset_matching_qmd_rows": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
@@ -1789,6 +1815,49 @@ def derive_two_row_relation(
     }
 
 
+def summarize_two_row_relation(
+    relation: dict[str, object],
+    *,
+    subject_label: str,
+    status_prefix: str,
+    default_match_label: str,
+    replay_match_label: str,
+    neither_row_label: str,
+) -> str:
+    status = str(relation.get("status") or "")
+    if status == f"matches_{status_prefix}_default_and_replay":
+        return f"{subject_label} matches {default_match_label} and {replay_match_label}"
+    if status == f"matches_{status_prefix}_default_only":
+        return f"{subject_label} matches {default_match_label} only"
+    if status == f"matches_{status_prefix}_replay_only":
+        return f"{subject_label} matches {replay_match_label} only"
+    if status == f"matches_neither_{status_prefix}_row":
+        return f"{subject_label} matches neither {neither_row_label}"
+    return f"{subject_label} relation not captured"
+
+
+def summarize_after_reset_smart_query_row_relation(relation: dict[str, object]) -> str:
+    return summarize_two_row_relation(
+        relation,
+        subject_label="after-reset",
+        status_prefix="smart_query",
+        default_match_label="smart-query default",
+        replay_match_label="smart-query replay",
+        neither_row_label="smart-query row",
+    )
+
+
+def summarize_after_reset_qmd_row_relation(relation: dict[str, object]) -> str:
+    return summarize_two_row_relation(
+        relation,
+        subject_label="qmd after-reset",
+        status_prefix="qmd",
+        default_match_label="qmd default",
+        replay_match_label="qmd replay",
+        neither_row_label="qmd row",
+    )
+
+
 def derive_after_reset_row_relation(
     reset_order: object,
     smart_query_order: object,
@@ -1874,17 +1943,9 @@ def summarize_newest_local_qmd_internal_shape(
     else:
         replay_summary = f"qmd replay diverges from qmd default ({order_vs_replay_first_divergence})"
 
-    after_reset_qmd_status = str(after_reset_qmd_row_relation.get("status") or "")
-    if after_reset_qmd_status == "matches_qmd_default_and_replay":
-        after_reset_summary = "qmd after-reset matches qmd default and replay"
-    elif after_reset_qmd_status == "matches_qmd_default_only":
-        after_reset_summary = "qmd after-reset matches qmd default only"
-    elif after_reset_qmd_status == "matches_qmd_replay_only":
-        after_reset_summary = "qmd after-reset matches qmd replay only"
-    elif after_reset_qmd_status == "matches_neither_qmd_row":
-        after_reset_summary = "qmd after-reset matches neither qmd row"
-    else:
-        after_reset_summary = "qmd after-reset relation not captured"
+    after_reset_summary = summarize_after_reset_qmd_row_relation(
+        after_reset_qmd_row_relation
+    )
 
     return f"{replay_summary}; {after_reset_summary}"
 
@@ -1985,6 +2046,12 @@ def derive_local_row_alignment_claim(
         status_prefix="qmd",
         divergence_prefix="after_reset_vs_qmd",
     )
+    after_reset_row_relation_summary = summarize_after_reset_smart_query_row_relation(
+        after_reset_row_relation
+    )
+    after_reset_qmd_row_relation_summary = summarize_after_reset_qmd_row_relation(
+        after_reset_qmd_row_relation
+    )
     return {
         "default_order_first_divergence": default_order_first_divergence,
         "replay_order_first_divergence": replay_order_first_divergence,
@@ -2001,6 +2068,7 @@ def derive_local_row_alignment_claim(
             "after_reset_vs_smart_query_default_first_divergence"
         ],
         "after_reset_row_relation": after_reset_row_relation["status"],
+        "after_reset_row_relation_summary": after_reset_row_relation_summary,
         "after_reset_matching_smart_query_rows": after_reset_row_relation[
             "matching_smart_query_rows"
         ],
@@ -2011,6 +2079,7 @@ def derive_local_row_alignment_claim(
             "after_reset_vs_smart_query_replay_first_divergence"
         ],
         "after_reset_qmd_row_relation": after_reset_qmd_row_relation["status"],
+        "after_reset_qmd_row_relation_summary": after_reset_qmd_row_relation_summary,
         "after_reset_matching_qmd_rows": after_reset_qmd_row_relation[
             "matching_qmd_rows"
         ],
@@ -2074,6 +2143,12 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         replay_order_first_divergence,
         mode_label="replay",
         scope_label="sibling",
+    )
+    after_reset_row_relation_summary = summarize_after_reset_smart_query_row_relation(
+        after_reset_smart_query_row_relation
+    )
+    after_reset_qmd_row_relation_summary = summarize_after_reset_qmd_row_relation(
+        after_reset_qmd_row_relation
     )
 
     local_open_bucket_keys: list[str] = []
@@ -2180,6 +2255,7 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
         "replay_order_first_divergence": replay_order_first_divergence,
         "after_reset_order_first_divergence": after_reset_order_first_divergence,
         "after_reset_row_relation": after_reset_smart_query_row_relation["status"],
+        "after_reset_row_relation_summary": after_reset_row_relation_summary,
         "after_reset_matching_smart_query_rows": after_reset_smart_query_row_relation[
             "matching_smart_query_rows"
         ],
@@ -2190,6 +2266,7 @@ def derive_newest_local_pair_claim(pair_report: dict[str, object]) -> dict[str, 
             "after_reset_vs_smart_query_replay_first_divergence"
         ],
         "after_reset_qmd_row_relation": after_reset_qmd_row_relation["status"],
+        "after_reset_qmd_row_relation_summary": after_reset_qmd_row_relation_summary,
         "after_reset_matching_qmd_rows": after_reset_qmd_row_relation["matching_qmd_rows"],
         "after_reset_vs_qmd_default_first_divergence": after_reset_qmd_row_relation[
             "after_reset_vs_qmd_default_first_divergence"
@@ -2601,6 +2678,20 @@ def derive_family_claim(
         )
         or "unknown"
     )
+    newest_emitted_split_bundle_after_reset_row_relation_summary = str(
+        newest_emitted_split_bundle_local_relation_claim.get("after_reset_row_relation_summary")
+        or ""
+    )
+    newest_emitted_split_bundle_after_reset_qmd_row_relation_summary = str(
+        (
+            newest_local_pair_claim_dict.get("after_reset_qmd_row_relation_summary")
+            if newest_emitted_split_bundle_missing_qmd_replay_order
+            else newest_emitted_split_bundle_local_relation_claim.get(
+                "after_reset_qmd_row_relation_summary"
+            )
+        )
+        or ""
+    )
     newest_emitted_split_bundle_after_reset_matching_qmd_rows = _normalize_string_list(
         newest_local_pair_claim_dict.get("after_reset_matching_qmd_rows")
         if newest_emitted_split_bundle_missing_qmd_replay_order
@@ -2861,6 +2952,7 @@ def derive_family_claim(
             newest_emitted_split_bundle_local_relation_claim.get("after_reset_row_relation")
             or "unknown"
         ),
+        "newest_emitted_split_bundle_after_reset_row_relation_summary": newest_emitted_split_bundle_after_reset_row_relation_summary,
         "newest_emitted_split_bundle_after_reset_matching_smart_query_rows": _normalize_string_list(
             newest_emitted_split_bundle_local_relation_claim.get(
                 "after_reset_matching_smart_query_rows"
@@ -2873,6 +2965,7 @@ def derive_family_claim(
             "after_reset_vs_smart_query_replay_first_divergence"
         ),
         "newest_emitted_split_bundle_after_reset_qmd_row_relation": newest_emitted_split_bundle_after_reset_qmd_row_relation,
+        "newest_emitted_split_bundle_after_reset_qmd_row_relation_summary": newest_emitted_split_bundle_after_reset_qmd_row_relation_summary,
         "newest_emitted_split_bundle_after_reset_matching_qmd_rows": newest_emitted_split_bundle_after_reset_matching_qmd_rows,
         "newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence,
         "newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence,
@@ -3511,6 +3604,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
             "after_reset_order_first_divergence"
         ),
         "after_reset_row_relation": newest_local_pair_dict.get("after_reset_row_relation"),
+        "after_reset_row_relation_summary": newest_local_pair_dict.get(
+            "after_reset_row_relation_summary"
+        ),
         "qmd_source_dist_root": newest_local_pair_dict.get("qmd_source_dist_root"),
         "after_reset_matching_smart_query_rows": newest_local_pair_dict.get(
             "after_reset_matching_smart_query_rows"
@@ -3522,6 +3618,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
             "after_reset_vs_smart_query_replay_first_divergence"
         ),
         "after_reset_qmd_row_relation": newest_local_pair_dict.get("after_reset_qmd_row_relation"),
+        "after_reset_qmd_row_relation_summary": newest_local_pair_dict.get(
+            "after_reset_qmd_row_relation_summary"
+        ),
         "after_reset_matching_qmd_rows": newest_local_pair_dict.get("after_reset_matching_qmd_rows"),
         "after_reset_vs_qmd_default_first_divergence": newest_local_pair_dict.get(
             "after_reset_vs_qmd_default_first_divergence"
@@ -3694,6 +3793,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation": authoritative_family_dict.get(
             "newest_emitted_split_bundle_after_reset_row_relation"
         ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_row_relation_summary"
+        ),
         "authoritative_family_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": authoritative_family_dict.get(
             "newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
         ),
@@ -3705,6 +3807,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation": authoritative_family_dict.get(
             "newest_emitted_split_bundle_after_reset_qmd_row_relation"
+        ),
+        "authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary": authoritative_family_dict.get(
+            "newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
         ),
         "authoritative_family_newest_emitted_split_bundle_after_reset_matching_qmd_rows": authoritative_family_dict.get(
             "newest_emitted_split_bundle_after_reset_matching_qmd_rows"
@@ -4028,6 +4133,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_after_reset_row_relation"
         ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_row_relation_summary"
+        ),
         "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_smart_query_rows": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
         ),
@@ -4039,6 +4147,9 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_after_reset_qmd_row_relation"
+        ),
+        "matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary": matching_current_code_reread_dict.get(
+            "newest_emitted_split_bundle_after_reset_qmd_row_relation_summary"
         ),
         "matching_current_code_reread_newest_emitted_split_bundle_after_reset_matching_qmd_rows": matching_current_code_reread_dict.get(
             "newest_emitted_split_bundle_after_reset_matching_qmd_rows"
@@ -4634,12 +4745,20 @@ def main() -> int:
         f"{summary['evidence_claims']['newest_local_pair']['after_reset_row_relation']}"
     )
     print(
+        "after_reset_row_relation_summary="
+        f"{summary['evidence_claims']['newest_local_pair']['after_reset_row_relation_summary']}"
+    )
+    print(
         "after_reset_matching_smart_query_rows="
         f"{','.join(summary['evidence_claims']['newest_local_pair']['after_reset_matching_smart_query_rows'])}"
     )
     print(
         "after_reset_qmd_row_relation="
         f"{summary['evidence_claims']['newest_local_pair']['after_reset_qmd_row_relation']}"
+    )
+    print(
+        "after_reset_qmd_row_relation_summary="
+        f"{summary['evidence_claims']['newest_local_pair']['after_reset_qmd_row_relation_summary']}"
     )
     print(
         "after_reset_matching_qmd_rows="
@@ -4730,8 +4849,16 @@ def main() -> int:
         f"{summary.get('authoritative_family_newest_emitted_split_bundle_after_reset_row_relation') or ''}"
     )
     print(
+        "authoritative_family_newest_emitted_after_reset_row_relation_summary="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_after_reset_row_relation_summary') or ''}"
+    )
+    print(
         "authoritative_family_newest_emitted_after_reset_qmd_row_relation="
         f"{summary.get('authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation') or ''}"
+    )
+    print(
+        "authoritative_family_newest_emitted_after_reset_qmd_row_relation_summary="
+        f"{summary.get('authoritative_family_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary') or ''}"
     )
     print(
         "authoritative_family_newest_emitted_query_shape_summary="
@@ -4778,8 +4905,16 @@ def main() -> int:
         f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation') or ''}"
     )
     print(
+        "matching_current_code_reread_newest_emitted_after_reset_row_relation_summary="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation_summary') or ''}"
+    )
+    print(
         "matching_current_code_reread_newest_emitted_after_reset_qmd_row_relation="
         f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation') or ''}"
+    )
+    print(
+        "matching_current_code_reread_newest_emitted_after_reset_qmd_row_relation_summary="
+        f"{summary.get('matching_current_code_reread_newest_emitted_split_bundle_after_reset_qmd_row_relation_summary') or ''}"
     )
     print(
         "matching_current_code_reread_newest_emitted_query_shape_summary="
