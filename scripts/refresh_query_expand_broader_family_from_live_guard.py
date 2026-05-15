@@ -1282,11 +1282,41 @@ def annotate_rebuilt_report(
                 "newest_emitted_split_bundle_local_replay_vec_only_divergence": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_vec_only_divergence"
                 ),
+                "newest_emitted_split_bundle_local_default_exact_match": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_exact_match"
+                ),
                 "newest_emitted_split_bundle_local_default_alignment_status": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_alignment_status"
                 ),
+                "newest_emitted_split_bundle_local_default_alignment_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_alignment_summary"
+                ),
+                "newest_emitted_split_bundle_local_replay_exact_match": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_exact_match"
+                ),
                 "newest_emitted_split_bundle_local_replay_alignment_status": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_status"
+                ),
+                "newest_emitted_split_bundle_local_replay_alignment_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_summary"
+                ),
+                "local_default_exact_match": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_exact_match"
+                ),
+                "local_default_alignment_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_alignment_status"
+                ),
+                "local_default_alignment_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_default_alignment_summary"
+                ),
+                "local_replay_exact_match": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_exact_match"
+                ),
+                "local_replay_alignment_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_status"
+                ),
+                "local_replay_alignment_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_summary"
                 ),
                 "newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_status"
@@ -1303,8 +1333,50 @@ def annotate_rebuilt_report(
                 "newest_emitted_split_bundle_after_reset_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
                 ),
+                "newest_emitted_split_bundle_after_reset_matching_smart_query_rows": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
+                ),
+                "newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence"
+                ),
+                "newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence"
+                ),
                 "newest_emitted_split_bundle_after_reset_qmd_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+                ),
+                "newest_emitted_split_bundle_after_reset_matching_qmd_rows": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
+                ),
+                "newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence"
+                ),
+                "newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence"
+                ),
+                "after_reset_row_relation": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
+                ),
+                "after_reset_matching_smart_query_rows": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_smart_query_rows"
+                ),
+                "after_reset_vs_smart_query_default_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_smart_query_default_first_divergence"
+                ),
+                "after_reset_vs_smart_query_replay_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_smart_query_replay_first_divergence"
+                ),
+                "after_reset_qmd_row_relation": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_qmd_row_relation"
+                ),
+                "after_reset_matching_qmd_rows": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_matching_qmd_rows"
+                ),
+                "after_reset_vs_qmd_default_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_qmd_default_first_divergence"
+                ),
+                "after_reset_vs_qmd_replay_first_divergence": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_vs_qmd_replay_first_divergence"
                 ),
                 "newest_emitted_split_bundle_query_document_source": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_document_source"
@@ -1316,6 +1388,18 @@ def annotate_rebuilt_report(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_expansion_signature"
                 ),
                 "newest_emitted_split_bundle_query_shape_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_shape_summary"
+                ),
+                "query_document_source": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_document_source"
+                ),
+                "query_document_signature": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_document_signature"
+                ),
+                "expansion_signature": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_expansion_signature"
+                ),
+                "query_shape_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_query_shape_summary"
                 ),
             }
