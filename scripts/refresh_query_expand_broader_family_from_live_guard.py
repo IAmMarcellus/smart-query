@@ -1268,6 +1268,15 @@ def summarize_newest_local_query_shape(
     )
 
 
+def summarize_named_order_rows(*named_rows: tuple[str, object]) -> str:
+    summary_parts: list[str] = []
+    for label, row in named_rows:
+        normalized_row = _normalize_string_list(row)
+        if normalized_row:
+            summary_parts.append(f"{label}={', '.join(normalized_row)}")
+    return "; ".join(summary_parts)
+
+
 def derive_two_row_relation(
     probe_order: object,
     default_order: object,
@@ -2205,10 +2214,19 @@ def derive_family_claim(
         "newest_emitted_split_bundle_local_smart_query_replay_lex_only_order": newest_emitted_split_bundle_local_smart_query_replay_lex_only_order,
         "newest_emitted_split_bundle_local_smart_query_replay_vec_only_order": newest_emitted_split_bundle_local_smart_query_replay_vec_only_order,
         "newest_emitted_split_bundle_local_qmd_order_summary": str(
-            newest_emitted_split_bundle_dict.get("local_qmd_order_summary") or ""
+            newest_emitted_split_bundle_dict.get("local_qmd_order_summary")
+            or summarize_named_order_rows(
+                ("default", newest_emitted_split_bundle_local_qmd_default_order),
+                ("replay", newest_emitted_split_bundle_local_qmd_replay_order),
+                ("after-reset", newest_emitted_split_bundle_local_qmd_after_reset_order),
+            )
         ),
         "newest_emitted_split_bundle_local_smart_query_order_summary": str(
-            newest_emitted_split_bundle_dict.get("local_smart_query_order_summary") or ""
+            newest_emitted_split_bundle_dict.get("local_smart_query_order_summary")
+            or summarize_named_order_rows(
+                ("default", newest_emitted_split_bundle_local_smart_query_default_order),
+                ("replay", newest_emitted_split_bundle_local_smart_query_replay_order),
+            )
         ),
         "newest_emitted_split_bundle_local_default_exact_match": bool(
             newest_emitted_split_bundle_local_relation_claim.get("local_default_exact_match")

@@ -722,6 +722,17 @@ class SummaryHelperTests(unittest.TestCase):
         )
 
         authoritative_family = claims["authoritative_family"]
+        matching_current_code_reread = claims["matching_current_code_reread"]
+
+        for claim in (authoritative_family, matching_current_code_reread):
+            self.assertEqual(
+                claim["newest_emitted_split_bundle_local_qmd_order_summary"],
+                "default=epsilon.md, beta.md, zeta.md; replay=beta.md, epsilon.md, zeta.md; after-reset=epsilon.md, beta.md, zeta.md",
+            )
+            self.assertEqual(
+                claim["newest_emitted_split_bundle_local_smart_query_order_summary"],
+                "default=epsilon.md, beta.md, zeta.md; replay=epsilon.md, beta.md, zeta.md",
+            )
 
         self.assertEqual(
             authoritative_family["newest_emitted_split_bundle_local_qmd_default_order"],
