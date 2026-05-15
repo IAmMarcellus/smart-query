@@ -1327,6 +1327,15 @@ def annotate_rebuilt_report(
                 "local_replay_alignment_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_replay_alignment_summary"
                 ),
+                "local_qmd_internal_bucket_keys": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+                ),
+                "local_qmd_internal_bucket_labels": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"
+                ),
+                "local_qmd_internal_review_lines": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_review_lines"
+                ),
                 "local_qmd_internal_shape_summary": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
                 ),

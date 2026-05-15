@@ -2663,6 +2663,24 @@ class MainFlowTests(unittest.TestCase):
                         ],
                     )
                     self.assertEqual(
+                        report["local_qmd_internal_bucket_keys"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_bucket_keys"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_bucket_labels"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_bucket_labels"
+                        ],
+                    )
+                    self.assertEqual(
+                        report["local_qmd_internal_review_lines"],
+                        summary[
+                            f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_review_lines"
+                        ],
+                    )
+                    self.assertEqual(
                         report["local_qmd_internal_shape_summary"],
                         summary[
                             f"{report_summary_prefix}_newest_emitted_split_bundle_local_qmd_internal_shape_summary"
