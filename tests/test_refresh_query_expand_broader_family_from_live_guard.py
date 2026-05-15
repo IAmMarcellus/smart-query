@@ -2785,6 +2785,18 @@ class MainFlowTests(unittest.TestCase):
                     summary["authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status"],
                 )
                 self.assertEqual(
+                    report["authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_summary"],
+                    summary["authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_summary"],
+                )
+                self.assertEqual(
+                    report["qmd_default_replay_relation_status"],
+                    summary["authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_status"],
+                )
+                self.assertEqual(
+                    report["qmd_default_replay_relation_summary"],
+                    summary["authoritative_family_newest_emitted_split_bundle_qmd_default_replay_relation_summary"],
+                )
+                self.assertEqual(
                     report["authoritative_family_newest_emitted_split_bundle_after_reset_row_relation"],
                     summary["authoritative_family_newest_emitted_split_bundle_after_reset_row_relation"],
                 )
@@ -2875,6 +2887,18 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status"],
                     summary["matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status"],
+                )
+                self.assertEqual(
+                    report["matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_summary"],
+                )
+                self.assertEqual(
+                    report["qmd_default_replay_relation_status"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_status"],
+                )
+                self.assertEqual(
+                    report["qmd_default_replay_relation_summary"],
+                    summary["matching_current_code_reread_newest_emitted_split_bundle_qmd_default_replay_relation_summary"],
                 )
                 self.assertEqual(
                     report["matching_current_code_reread_newest_emitted_split_bundle_after_reset_row_relation"],

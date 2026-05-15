@@ -1291,6 +1291,15 @@ def annotate_rebuilt_report(
                 "newest_emitted_split_bundle_qmd_default_replay_relation_status": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_status"
                 ),
+                "newest_emitted_split_bundle_qmd_default_replay_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_summary"
+                ),
+                "qmd_default_replay_relation_status": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_status"
+                ),
+                "qmd_default_replay_relation_summary": summary.get(
+                    f"{report_local_summary_prefix}_newest_emitted_split_bundle_qmd_default_replay_relation_summary"
+                ),
                 "newest_emitted_split_bundle_after_reset_row_relation": summary.get(
                     f"{report_local_summary_prefix}_newest_emitted_split_bundle_after_reset_row_relation"
                 ),
