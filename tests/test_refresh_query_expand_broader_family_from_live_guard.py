@@ -1753,6 +1753,63 @@ class ResolveHelperTests(unittest.TestCase):
                     with self.assertRaisesRegex(FileNotFoundError, "inferred local rebuild command"):
                         MODULE.build_missing_prior_family_recovery_plan(missing_prior)
 
+    def test_build_missing_prior_family_recovery_plan_reports_deeper_ambiguous_blocker_beyond_max_depth(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            for name, minute in (("1778598000000000000-1111111", 2), ("1778598292296957676-2861978", 4)):
+                candidate_bundle = split_root / name
+                candidate_bundle.mkdir()
+                candidate_mtime = datetime.datetime(2026, 5, 12, 15, minute, tzinfo=datetime.timezone.utc).timestamp()
+                os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            missing_prior = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            missing_later = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{root / 'sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json'} "
+                f"{root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    with self.assertRaisesRegex(FileNotFoundError, "configured max depth") as exc:
+                        MODULE.build_missing_prior_family_recovery_plan(missing_later, max_depth=1)
+
+        self.assertIn(str(missing_prior.resolve()), str(exc.exception))
+        self.assertIn("--restore-missing-prior-family-chain-max-depth 2", str(exc.exception))
+
+    def test_build_missing_prior_family_recovery_plan_reports_required_depth_for_existing_root_beyond_max_depth(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            existing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            missing_prior = root / "sq-20260512T1439Z-candidate-limit-live-refresh-family.json"
+            missing_later = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with self.assertRaisesRegex(RuntimeError, "configured max depth") as exc:
+                    MODULE.build_missing_prior_family_recovery_plan(missing_later, max_depth=1)
+
+        self.assertIn(str(existing_prior.resolve()), str(exc.exception))
+        self.assertIn("--restore-missing-prior-family-chain-max-depth 2", str(exc.exception))
+
     def test_emitted_bundle_was_preexisting_detects_preexisting_split_bundle_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             split_root = pathlib.Path(temp_dir) / "split-root"

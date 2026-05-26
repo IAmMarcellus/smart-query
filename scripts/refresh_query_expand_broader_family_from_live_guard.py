@@ -498,6 +498,117 @@ def build_missing_prior_family_report_message(missing_prior_family_report_json: 
     )
 
 
+def resolve_missing_prior_family_recovery_step(
+    missing_prior_family_report_json: pathlib.Path,
+) -> dict[str, object]:
+    resolved_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    recovery_command_candidates = find_prior_family_recovery_command_candidates(
+        resolved_missing_report,
+        max_matches=3,
+    )
+    if not recovery_command_candidates:
+        if resolved_missing_report.exists():
+            return {
+                "status": "existing_root",
+                "report_json": str(resolved_missing_report),
+            }
+        return {
+            "status": "blocked",
+            "report_json": str(resolved_missing_report),
+            "error_message": build_missing_prior_family_report_message(resolved_missing_report),
+        }
+
+    recorded_candidates = [
+        candidate
+        for candidate in recovery_command_candidates
+        if candidate.get("source") == "recorded"
+    ]
+    inferred_candidates = [
+        candidate
+        for candidate in recovery_command_candidates
+        if candidate.get("source") == "inferred_local_split_bundle"
+    ]
+    if recorded_candidates:
+        selected_candidate = recorded_candidates[0]
+    elif len(inferred_candidates) == 1:
+        selected_candidate = inferred_candidates[0]
+    else:
+        return {
+            "status": "blocked",
+            "report_json": str(resolved_missing_report),
+            "error_message": build_missing_prior_family_report_message(resolved_missing_report),
+        }
+
+    recovery_command = str(selected_candidate["command"])
+    command_details = extract_recorded_recovery_command_details(recovery_command)
+    if command_details is None:
+        command_details = {
+            "helper_name": str(selected_candidate["helper_name"]),
+            "prior_family_report_json": str(selected_candidate["prior_family_report_json"]),
+            "output_prefix": str(selected_candidate["output_prefix"]),
+        }
+
+    output_prefix = pathlib.Path(command_details["output_prefix"]).expanduser().resolve(strict=False)
+    _, target_family_report_json, _ = build_report_paths(output_prefix)
+    prior_family_report_json = pathlib.Path(command_details["prior_family_report_json"]).expanduser().resolve(
+        strict=False
+    )
+    return {
+        "status": "step",
+        "command": recovery_command,
+        "helper_name": command_details["helper_name"],
+        "prior_family_report_json": str(prior_family_report_json),
+        "output_prefix": str(output_prefix),
+        "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
+        "source": str(selected_candidate.get("source", "recorded")),
+    }
+
+
+def inspect_missing_prior_family_recovery_terminal_state(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    visited_reports: set[str] | None = None,
+    max_iterations: int = 64,
+) -> dict[str, object]:
+    current_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    seen_reports = set(visited_reports or set())
+
+    for iteration in range(1, max(1, max_iterations) + 1):
+        report_key = str(current_missing_report)
+        if report_key in seen_reports:
+            return {
+                "status": "loop",
+                "iterations": iteration,
+                "report_json": report_key,
+            }
+        seen_reports.add(report_key)
+
+        resolution = resolve_missing_prior_family_recovery_step(current_missing_report)
+        resolution_status = str(resolution["status"])
+        if resolution_status != "step":
+            return {
+                **resolution,
+                "iterations": iteration,
+            }
+
+        prior_family_report_json = pathlib.Path(
+            str(resolution["prior_family_report_json"])
+        ).expanduser().resolve(strict=False)
+        if prior_family_report_json.exists():
+            return {
+                "status": "existing_root",
+                "iterations": iteration,
+                "report_json": str(prior_family_report_json),
+            }
+        current_missing_report = prior_family_report_json
+
+    return {
+        "status": "probe_limit",
+        "iterations": max(1, max_iterations),
+        "report_json": str(current_missing_report),
+    }
+
+
 def build_missing_prior_family_recovery_plan(
     missing_prior_family_report_json: pathlib.Path,
     *,
@@ -507,11 +618,12 @@ def build_missing_prior_family_recovery_plan(
     if current_missing_report.exists():
         return []
 
+    configured_max_depth = max(1, max_depth)
     visited_reports: set[str] = set()
     latest_to_earliest_plan: list[dict[str, str]] = []
     reached_existing_root = False
 
-    for _ in range(max(1, max_depth)):
+    for _ in range(configured_max_depth):
         report_key = str(current_missing_report)
         if report_key in visited_reports:
             raise RuntimeError(
@@ -520,57 +632,26 @@ def build_missing_prior_family_recovery_plan(
             )
         visited_reports.add(report_key)
 
-        recovery_command_candidates = find_prior_family_recovery_command_candidates(
-            current_missing_report,
-            max_matches=3,
-        )
-        if not recovery_command_candidates:
-            if not current_missing_report.exists():
-                raise FileNotFoundError(build_missing_prior_family_report_message(current_missing_report))
+        resolution = resolve_missing_prior_family_recovery_step(current_missing_report)
+        resolution_status = str(resolution["status"])
+        if resolution_status == "existing_root":
             reached_existing_root = True
             break
+        if resolution_status == "blocked":
+            raise FileNotFoundError(str(resolution["error_message"]))
 
-        recorded_candidates = [
-            candidate
-            for candidate in recovery_command_candidates
-            if candidate.get("source") == "recorded"
-        ]
-        inferred_candidates = [
-            candidate
-            for candidate in recovery_command_candidates
-            if candidate.get("source") == "inferred_local_split_bundle"
-        ]
-        if recorded_candidates:
-            selected_candidate = recorded_candidates[0]
-        elif len(inferred_candidates) == 1:
-            selected_candidate = inferred_candidates[0]
-        else:
-            raise FileNotFoundError(build_missing_prior_family_report_message(current_missing_report))
-
-        recovery_command = str(selected_candidate["command"])
-        command_details = extract_recorded_recovery_command_details(recovery_command)
-        if command_details is None:
-            command_details = {
-                "helper_name": str(selected_candidate["helper_name"]),
-                "prior_family_report_json": str(selected_candidate["prior_family_report_json"]),
-                "output_prefix": str(selected_candidate["output_prefix"]),
-            }
-
-        output_prefix = pathlib.Path(command_details["output_prefix"]).expanduser().resolve(strict=False)
-        _, target_family_report_json, _ = build_report_paths(output_prefix)
         prior_family_report_json = pathlib.Path(
-            command_details["prior_family_report_json"]
+            str(resolution["prior_family_report_json"])
         ).expanduser().resolve(strict=False)
-
         latest_to_earliest_plan.append(
             {
-                "command": recovery_command,
-                "helper_name": command_details["helper_name"],
+                "command": str(resolution["command"]),
+                "helper_name": str(resolution["helper_name"]),
                 "prior_family_report_json": str(prior_family_report_json),
-                "output_prefix": str(output_prefix),
-                "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
-                "source": str(selected_candidate.get("source", "recorded")),
-                }
+                "output_prefix": str(resolution["output_prefix"]),
+                "target_family_report_json": str(resolution["target_family_report_json"]),
+                "source": str(resolution["source"]),
+            }
         )
 
         if prior_family_report_json.exists():
@@ -579,6 +660,32 @@ def build_missing_prior_family_recovery_plan(
         current_missing_report = prior_family_report_json
 
     if not reached_existing_root:
+        terminal_state = inspect_missing_prior_family_recovery_terminal_state(
+            current_missing_report,
+            visited_reports=visited_reports,
+            max_iterations=max(8, configured_max_depth * 8),
+        )
+        required_depth = configured_max_depth + int(terminal_state["iterations"])
+        terminal_status = str(terminal_state["status"])
+        terminal_report = str(terminal_state["report_json"])
+        if terminal_status == "blocked":
+            raise FileNotFoundError(
+                "missing prior family recovery plan exhausted the configured max depth before reaching the next decisive blocker; "
+                f"rerun with --restore-missing-prior-family-chain-max-depth {required_depth} to surface "
+                f"the deeper blocker at {terminal_report}\n"
+                f"{terminal_state['error_message']}"
+            )
+        if terminal_status == "existing_root":
+            raise RuntimeError(
+                "missing prior family recovery plan exceeded the configured max depth before reaching an existing root: "
+                f"{current_missing_report}; rerun with --restore-missing-prior-family-chain-max-depth {required_depth} "
+                f"to reach {terminal_report}"
+            )
+        if terminal_status == "loop":
+            raise RuntimeError(
+                "missing prior family recovery plan loops back to a previously visited report while probing beyond the configured max depth: "
+                f"{terminal_report}"
+            )
         raise RuntimeError(
             "missing prior family recovery plan exceeded the configured max depth before reaching an existing root: "
             f"{current_missing_report}; rerun with a larger --restore-missing-prior-family-chain-max-depth"
