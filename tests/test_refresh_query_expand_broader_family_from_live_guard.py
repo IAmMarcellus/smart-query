@@ -2137,6 +2137,59 @@ class ResolveHelperTests(unittest.TestCase):
             str(missing_root.resolve()),
         )
 
+    def test_build_missing_prior_family_report_message_includes_shared_upstream_blocker_for_ambiguous_candidates(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            for name, minute in (("1778584694994395389-2502563", 18), ("1778585443084038342-2523145", 30)):
+                candidate_bundle = split_root / name
+                candidate_bundle.mkdir()
+                candidate_mtime = datetime.datetime(2026, 5, 12, 11, minute, tzinfo=datetime.timezone.utc).timestamp()
+                os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            missing_root = root / "sq-20260511T1354Z-live-refresh-family.json"
+            shared_missing_prior = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            ambiguous_missing = root / "sq-20260512T1115Z-candidate-limit-live-refresh-family.json"
+            summary_path = root / "sq-20260526T1230Z-candidate-limit-live-refresh-next68-live-guard-summary.json"
+            summary_path.write_text(
+                json.dumps(
+                    {
+                        "prior_family_recovery_diagnostics": {
+                            "recorded_recovery_commands": [
+                                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                                f"{ambiguous_missing} {root / 'sq-20260512T1145Z-candidate-limit-live-refresh'} "
+                                "--selection-mode require-command-capture-compatible"
+                            ],
+                            "selected_recovery_progress": {
+                                "recovery_plan_steps": [
+                                    {
+                                        "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                                        f"{missing_root} {root / 'sq-20260512T1025Z-candidate-limit-live-refresh'} "
+                                        "--selection-mode require-command-capture-compatible",
+                                        "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                                        "prior_family_report_json": str(missing_root),
+                                        "output_prefix": str(root / 'sq-20260512T1025Z-candidate-limit-live-refresh'),
+                                        "target_family_report_json": str(shared_missing_prior),
+                                        "source": "recorded",
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (summary_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    message = MODULE.build_missing_prior_family_report_message(ambiguous_missing)
+
+        self.assertIn("all candidate recovery commands still converge on the same upstream blocker path", message)
+        self.assertIn(str(shared_missing_prior.resolve()), message)
+        self.assertIn(str(missing_root.resolve()), message)
+
     def test_prior_family_recovery_search_paths_include_worklog(self) -> None:
         self.assertIn(
             MODULE.REPO_ROOT / "logs" / "WORKLOG.md",
@@ -2454,6 +2507,12 @@ class MainFlowTests(unittest.TestCase):
                 shared_progress["blocked_report_json"],
                 str(missing_root.resolve()),
             )
+            self.assertIn(
+                "all candidate recovery commands still converge on the same upstream blocker path",
+                summary["prior_family_recovery_error"],
+            )
+            self.assertIn(str(shared_missing_prior.resolve()), summary["prior_family_recovery_error"])
+            self.assertIn(str(missing_root.resolve()), summary["prior_family_recovery_error"])
 
     def test_main_writes_selected_progress_inside_recovery_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

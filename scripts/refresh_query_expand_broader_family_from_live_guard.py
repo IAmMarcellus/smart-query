@@ -647,6 +647,50 @@ def build_missing_prior_family_report_diagnostics(
     return diagnostics
 
 
+def summarize_shared_missing_prior_family_progress_lines(
+    shared_prior_family_report_json: pathlib.Path,
+    progress: dict[str, object],
+) -> list[str]:
+    shared_path = shared_prior_family_report_json.expanduser().resolve(strict=False)
+    status = str(progress.get("status"))
+    recovery_plan_steps = progress.get("recovery_plan_steps")
+    step_count = len(recovery_plan_steps) if isinstance(recovery_plan_steps, list) else 0
+    lines = [f"  - shared upstream prior family report: {shared_path}"]
+
+    if status == "blocked":
+        lines.append(
+            "  - shared upstream recovery still blocks at "
+            f"{progress['blocked_report_json']} after {step_count} recorded step(s)"
+        )
+        return lines
+    if status == "depth_exhausted":
+        terminal_state = progress.get("terminal_state")
+        terminal_report = None
+        if isinstance(terminal_state, dict):
+            terminal_report = terminal_state.get("report_json")
+        lines.append(
+            "  - shared upstream recovery needs a deeper probe "
+            f"(required_depth={progress['required_depth']})"
+        )
+        if terminal_report:
+            lines.append(f"  - deeper terminal report during that probe: {terminal_report}")
+        return lines
+    if status == "existing_root":
+        lines.append(
+            "  - shared upstream recovery reaches existing root "
+            f"{progress['existing_root_report_json']} after {step_count} recorded step(s)"
+        )
+        return lines
+    if status == "loop":
+        lines.append(
+            "  - shared upstream recovery loops back to "
+            f"{progress['loop_report_json']} after {step_count} recorded step(s)"
+        )
+        return lines
+
+    return []
+
+
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
     report_diagnostics = build_missing_prior_family_report_diagnostics(missing_prior_family_report_json)
     resolved_path = pathlib.Path(str(report_diagnostics["missing_prior_family_report_json"]))
@@ -679,10 +723,34 @@ def build_missing_prior_family_report_message(missing_prior_family_report_json: 
             + "\n".join(dependency_chain_lines)
         )
 
+    shared_progress_section = ""
+    shared_prior_family_report_jsons = {
+        str(pathlib.Path(str(record["prior_family_report_json"])).expanduser().resolve(strict=False))
+        for record in report_diagnostics["recovery_command_candidates"]
+        if record.get("prior_family_report_json")
+    }
+    if len(shared_prior_family_report_jsons) == 1:
+        shared_prior_family_report_json = pathlib.Path(next(iter(shared_prior_family_report_jsons)))
+        if shared_prior_family_report_json != resolved_path:
+            shared_progress = inspect_missing_prior_family_recovery_progress(
+                shared_prior_family_report_json,
+                max_depth=8,
+            )
+            shared_progress_lines = summarize_shared_missing_prior_family_progress_lines(
+                shared_prior_family_report_json,
+                shared_progress,
+            )
+            if shared_progress_lines:
+                shared_progress_section = (
+                    "\nall candidate recovery commands still converge on the same upstream blocker path:\n"
+                    + "\n".join(shared_progress_lines)
+                )
+
     return (
         f"missing prior family report json: {resolved_path}\n"
         f"{'\n'.join(recovery_sections)}\n"
-        f"{dependency_chain_section}\n"
+        f"{dependency_chain_section}"
+        f"{shared_progress_section}\n"
         "rerun one of the recovery commands or pass a valid prior family report json explicitly"
     )
 
