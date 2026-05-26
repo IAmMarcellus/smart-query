@@ -2012,6 +2012,24 @@ class ResolveHelperTests(unittest.TestCase):
         )
         self.assertEqual(selected_recovery_progress["recovery_plan_step_count"], 2)
         self.assertEqual(
+            [step["target_family_report_json"] for step in selected_recovery_progress["recovery_plan_steps"]],
+            [
+                str(missing_prior.resolve()),
+                str(missing_later.resolve()),
+            ],
+        )
+        self.assertEqual(
+            selected_recovery_progress["recovery_plan_commands"],
+            [
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_root} {root / 'sq-20260512T1115Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible",
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible",
+            ],
+        )
+        self.assertEqual(
             selected_recovery_progress["recovery_plan_step_source_counts"],
             {"recorded": 2},
         )
@@ -2742,6 +2760,24 @@ class MainFlowTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(summary["prior_family_recovery_plan_step_count"], 2)
+            self.assertEqual(
+                [step["target_family_report_json"] for step in summary["prior_family_recovery_plan_steps"]],
+                [
+                    str(missing_prior.resolve()),
+                    str(missing_later.resolve()),
+                ],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_commands"],
+                [
+                    "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                    f"{missing_root} {root / 'sq-20260512T1115Z-candidate-limit-live-refresh'} "
+                    "--selection-mode require-command-capture-compatible",
+                    "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                    f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                    "--selection-mode require-command-capture-compatible",
+                ],
+            )
             self.assertEqual(summary["prior_family_recovery_step_source_counts"], {"recorded": 2})
             self.assertEqual(
                 summary["prior_family_recovery_recorded_target_family_report_jsons"],

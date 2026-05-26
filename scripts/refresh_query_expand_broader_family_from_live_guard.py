@@ -727,18 +727,46 @@ def summarize_shared_missing_prior_family_progress_lines(
     return []
 
 
-def count_recovery_progress_step_sources(progress: dict[str, object] | None) -> dict[str, int]:
+def normalize_recovery_progress_plan_steps(progress: dict[str, object] | None) -> list[dict[str, str]]:
     if not isinstance(progress, dict):
-        return {}
+        return []
 
     recovery_plan_steps = progress.get("recovery_plan_steps")
     if not isinstance(recovery_plan_steps, list):
-        return {}
+        return []
 
-    source_counts: dict[str, int] = {}
+    normalized_steps: list[dict[str, str]] = []
     for step in recovery_plan_steps:
         if not isinstance(step, dict):
             continue
+
+        normalized_step: dict[str, str] = {}
+        for key in ("command", "helper_name", "source"):
+            value = step.get(key)
+            if isinstance(value, str) and value:
+                normalized_step[key] = value
+        for key in ("prior_family_report_json", "output_prefix", "target_family_report_json"):
+            value = step.get(key)
+            if isinstance(value, str) and value:
+                normalized_step[key] = str(pathlib.Path(value).expanduser().resolve(strict=False))
+        if normalized_step:
+            normalized_steps.append(normalized_step)
+
+    return normalized_steps
+
+
+def extract_recovery_progress_commands(progress: dict[str, object] | None) -> list[str]:
+    commands: list[str] = []
+    for step in normalize_recovery_progress_plan_steps(progress):
+        command = step.get("command")
+        if isinstance(command, str) and command:
+            commands.append(command)
+    return commands
+
+
+def count_recovery_progress_step_sources(progress: dict[str, object] | None) -> dict[str, int]:
+    source_counts: dict[str, int] = {}
+    for step in normalize_recovery_progress_plan_steps(progress):
         source = str(step.get("source") or "unknown")
         source_counts[source] = source_counts.get(source, 0) + 1
     return source_counts
@@ -815,13 +843,12 @@ def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, 
     annotated_progress = dict(progress)
     source_counts = count_recovery_progress_step_sources(annotated_progress)
     chain = build_recovery_progress_report_json_chain(annotated_progress)
-    recovery_plan_steps = annotated_progress.get("recovery_plan_steps")
+    recovery_plan_steps = normalize_recovery_progress_plan_steps(annotated_progress)
 
-    if isinstance(recovery_plan_steps, list):
-        annotated_progress["recovery_plan_step_count"] = len(recovery_plan_steps)
-    else:
-        annotated_progress["recovery_plan_step_count"] = 0
+    annotated_progress["recovery_plan_steps"] = recovery_plan_steps
+    annotated_progress["recovery_plan_step_count"] = len(recovery_plan_steps)
     annotated_progress["recovery_plan_step_source_counts"] = source_counts
+    annotated_progress["recovery_plan_commands"] = extract_recovery_progress_commands(annotated_progress)
     annotated_progress["recovery_report_json_chain"] = chain
 
     chain_summary = summarize_recovery_progress_report_json_chain(annotated_progress)
@@ -830,18 +857,14 @@ def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, 
 
     inferred_targets: list[str] = []
     recorded_targets: list[str] = []
-    if isinstance(recovery_plan_steps, list):
-        for step in recovery_plan_steps:
-            if not isinstance(step, dict):
-                continue
-            target_family_report_json = step.get("target_family_report_json")
-            if not isinstance(target_family_report_json, str):
-                continue
-            resolved_target = str(pathlib.Path(target_family_report_json).expanduser().resolve(strict=False))
-            if str(step.get("source")) == "inferred_local_split_bundle":
-                inferred_targets.append(resolved_target)
-            elif str(step.get("source") or "recorded") == "recorded":
-                recorded_targets.append(resolved_target)
+    for step in recovery_plan_steps:
+        resolved_target = step.get("target_family_report_json")
+        if not isinstance(resolved_target, str):
+            continue
+        if str(step.get("source")) == "inferred_local_split_bundle":
+            inferred_targets.append(resolved_target)
+        elif str(step.get("source") or "recorded") == "recorded":
+            recorded_targets.append(resolved_target)
     annotated_progress["recovery_plan_inferred_target_family_report_jsons"] = inferred_targets
     annotated_progress["recovery_plan_recorded_target_family_report_jsons"] = recorded_targets
 
@@ -1361,6 +1384,12 @@ def write_prior_family_recovery_failure_summary(
         )
         summary["prior_family_recovery_report_json_chain_summary"] = preferred_recovery_progress.get(
             "recovery_report_json_chain_summary"
+        )
+        summary["prior_family_recovery_plan_steps"] = list(
+            preferred_recovery_progress.get("recovery_plan_steps", [])
+        )
+        summary["prior_family_recovery_commands"] = list(
+            preferred_recovery_progress.get("recovery_plan_commands", [])
         )
         summary["prior_family_recovery_plan_step_count"] = int(
             preferred_recovery_progress.get("recovery_plan_step_count", 0)
