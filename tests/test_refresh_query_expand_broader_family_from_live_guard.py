@@ -1854,6 +1854,61 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("1778598000000000000-1111111", inspection["terminal_state"]["error_message"])
         self.assertIn("1778598292296957676-2861978", inspection["terminal_state"]["error_message"])
 
+    def test_build_missing_prior_family_recovery_diagnostics_includes_terminal_blocked_report_diagnostics(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            for name, minute in (("1778598000000000000-1111111", 2), ("1778598292296957676-2861978", 4)):
+                candidate_bundle = split_root / name
+                candidate_bundle.mkdir()
+                candidate_mtime = datetime.datetime(2026, 5, 12, 15, minute, tzinfo=datetime.timezone.utc).timestamp()
+                os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            existing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            missing_prior = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            missing_later = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    diagnostics = MODULE.build_missing_prior_family_recovery_diagnostics(
+                        missing_later,
+                        max_depth=1,
+                    )
+
+        self.assertEqual(diagnostics["inspection"]["status"], "depth_exhausted")
+        terminal_state = diagnostics["inspection"]["terminal_state"]
+        self.assertEqual(terminal_state["status"], "blocked")
+        self.assertEqual(terminal_state["report_json"], str(missing_prior.resolve()))
+        blocked_report_diagnostics = terminal_state["blocked_report_diagnostics"]
+        self.assertEqual(
+            blocked_report_diagnostics["missing_prior_family_report_json"],
+            str(missing_prior.resolve()),
+        )
+        self.assertEqual(blocked_report_diagnostics["recovery_command_candidate_count"], 2)
+        self.assertEqual(blocked_report_diagnostics["recorded_recovery_command_count"], 0)
+        self.assertEqual(blocked_report_diagnostics["inferred_local_rebuild_command_count"], 2)
+        self.assertEqual(blocked_report_diagnostics["dependency_chain_lines"], [])
+        self.assertIn(
+            "1778598000000000000-1111111",
+            blocked_report_diagnostics["inferred_local_rebuild_commands"][0],
+        )
+        self.assertIn(
+            "1778598292296957676-2861978",
+            blocked_report_diagnostics["inferred_local_rebuild_commands"][1],
+        )
+
     def test_emitted_bundle_was_preexisting_detects_preexisting_split_bundle_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             split_root = pathlib.Path(temp_dir) / "split-root"
@@ -2003,6 +2058,15 @@ class MainFlowTests(unittest.TestCase):
                 diagnostics["inspection"]["terminal_state"]["report_json"],
                 str(missing_prior.resolve()),
             )
+            terminal_blocked_report_diagnostics = diagnostics["inspection"]["terminal_state"][
+                "blocked_report_diagnostics"
+            ]
+            self.assertEqual(
+                terminal_blocked_report_diagnostics["missing_prior_family_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(terminal_blocked_report_diagnostics["recovery_command_candidate_count"], 2)
+            self.assertEqual(terminal_blocked_report_diagnostics["inferred_local_rebuild_command_count"], 2)
             self.assertEqual(diagnostics["inferred_local_rebuild_command_count"], 0)
 
     def test_main_writes_prior_family_recovery_summary_when_restore_depth_reaches_blocked_root(self) -> None:
@@ -2067,6 +2131,13 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn("1778598000000000000-1111111", diagnostics["inspection"]["error_message"])
             self.assertIn("1778598292296957676-2861978", diagnostics["inspection"]["error_message"])
+            blocked_report_diagnostics = diagnostics["inspection"]["blocked_report_diagnostics"]
+            self.assertEqual(
+                blocked_report_diagnostics["missing_prior_family_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(blocked_report_diagnostics["recovery_command_candidate_count"], 2)
+            self.assertEqual(blocked_report_diagnostics["inferred_local_rebuild_command_count"], 2)
             self.assertEqual(diagnostics["inferred_local_rebuild_command_count"], 0)
 
     def test_main_can_restore_missing_prior_family_chain_before_running_live_guard(self) -> None:

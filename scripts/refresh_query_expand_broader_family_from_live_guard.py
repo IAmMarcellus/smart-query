@@ -448,9 +448,16 @@ def build_missing_prior_family_dependency_chain_lines(
     return chain_lines
 
 
-def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
+def build_missing_prior_family_report_diagnostics(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    max_matches: int = 3,
+) -> dict[str, object]:
     resolved_path = missing_prior_family_report_json.expanduser().resolve(strict=False)
-    recovery_command_candidates = find_prior_family_recovery_command_candidates(resolved_path)
+    recovery_command_candidates = find_prior_family_recovery_command_candidates(
+        resolved_path,
+        max_matches=max_matches,
+    )
     recorded_recovery_commands = [
         record["command"]
         for record in recovery_command_candidates
@@ -461,7 +468,29 @@ def build_missing_prior_family_report_message(missing_prior_family_report_json: 
         for record in recovery_command_candidates
         if record.get("source") == "inferred_local_split_bundle"
     ]
-    if not recovery_command_candidates:
+    dependency_chain_lines: list[str] = []
+    if recorded_recovery_commands:
+        dependency_chain_lines = build_missing_prior_family_dependency_chain_lines(resolved_path)
+
+    return {
+        "missing_prior_family_report_json": str(resolved_path),
+        "missing_prior_family_report_exists": resolved_path.exists(),
+        "recovery_command_candidate_count": len(recovery_command_candidates),
+        "recorded_recovery_command_count": len(recorded_recovery_commands),
+        "inferred_local_rebuild_command_count": len(inferred_recovery_commands),
+        "recovery_command_candidates": recovery_command_candidates,
+        "recorded_recovery_commands": recorded_recovery_commands,
+        "inferred_local_rebuild_commands": inferred_recovery_commands,
+        "dependency_chain_lines": dependency_chain_lines,
+    }
+
+
+def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
+    report_diagnostics = build_missing_prior_family_report_diagnostics(missing_prior_family_report_json)
+    resolved_path = pathlib.Path(str(report_diagnostics["missing_prior_family_report_json"]))
+    recorded_recovery_commands = list(report_diagnostics["recorded_recovery_commands"])
+    inferred_recovery_commands = list(report_diagnostics["inferred_local_rebuild_commands"])
+    if not report_diagnostics["recovery_command_candidate_count"]:
         output_prefix = infer_report_output_prefix(resolved_path)
         return (
             f"missing prior family report json: {resolved_path}; rerun the recorded rebuild command for "
@@ -480,9 +509,7 @@ def build_missing_prior_family_report_message(missing_prior_family_report_json: 
             + "\n".join(f"  - {command}" for command in inferred_recovery_commands)
         )
 
-    dependency_chain_lines = []
-    if recorded_recovery_commands:
-        dependency_chain_lines = build_missing_prior_family_dependency_chain_lines(resolved_path)
+    dependency_chain_lines = list(report_diagnostics["dependency_chain_lines"])
     dependency_chain_section = ""
     if dependency_chain_lines:
         dependency_chain_section = (
@@ -761,27 +788,31 @@ def build_missing_prior_family_recovery_diagnostics(
     max_depth: int = 6,
 ) -> dict[str, object]:
     resolved_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
-    recovery_command_candidates = find_prior_family_recovery_command_candidates(
+    report_diagnostics = build_missing_prior_family_report_diagnostics(resolved_missing_report)
+    inspection = inspect_missing_prior_family_recovery_progress(
         resolved_missing_report,
-        max_matches=3,
+        max_depth=max_depth,
     )
+
+    inspection_status = str(inspection["status"])
+    if inspection_status == "blocked":
+        blocked_report = pathlib.Path(str(inspection["blocked_report_json"])).expanduser().resolve(strict=False)
+        if blocked_report != resolved_missing_report:
+            inspection["blocked_report_diagnostics"] = build_missing_prior_family_report_diagnostics(
+                blocked_report
+            )
+    elif inspection_status == "depth_exhausted":
+        terminal_state = inspection.get("terminal_state")
+        if isinstance(terminal_state, dict) and str(terminal_state.get("status")) == "blocked":
+            blocked_report = pathlib.Path(str(terminal_state["report_json"])).expanduser().resolve(strict=False)
+            if blocked_report != resolved_missing_report:
+                terminal_state["blocked_report_diagnostics"] = build_missing_prior_family_report_diagnostics(
+                    blocked_report
+                )
+
     return {
-        "missing_prior_family_report_json": str(resolved_missing_report),
-        "missing_prior_family_report_exists": resolved_missing_report.exists(),
-        "recovery_command_candidate_count": len(recovery_command_candidates),
-        "recorded_recovery_command_count": sum(
-            1 for candidate in recovery_command_candidates if candidate.get("source") == "recorded"
-        ),
-        "inferred_local_rebuild_command_count": sum(
-            1
-            for candidate in recovery_command_candidates
-            if candidate.get("source") == "inferred_local_split_bundle"
-        ),
-        "recovery_command_candidates": recovery_command_candidates,
-        "inspection": inspect_missing_prior_family_recovery_progress(
-            resolved_missing_report,
-            max_depth=max_depth,
-        ),
+        **report_diagnostics,
+        "inspection": inspection,
     }
 
 
