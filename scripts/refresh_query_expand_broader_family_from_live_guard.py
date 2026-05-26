@@ -17,6 +17,15 @@ DEFAULT_MAINTAINED_REPORT_DIR = pathlib.Path(
     "target/probe-artifacts/query-expand-broader/20260424T065009Z-67964"
 )
 DEFAULT_SPLIT_ROOT = pathlib.Path("target/probe-artifacts/query-expand-side-by-side")
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+PRIOR_FAMILY_RECOVERY_SEARCH_PATHS = (
+    REPO_ROOT / "docs" / "TODO_PRIORITIZED.md",
+    REPO_ROOT / "docs" / "STATUS.md",
+    REPO_ROOT / "docs" / "PIPELINE_RUN.md",
+    REPO_ROOT / "docs" / "BUGS_AND_ISSUES.md",
+    REPO_ROOT / "logs" / "TESTING_LOG.md",
+)
+RECOVERY_REBUILD_HELPER = "scripts/rebuild_query_expand_broader_family_reports.py"
 BUNDLE_LINE_RE = re.compile(
     r"replay-aware artifact bundle:\s*(?P<bundle_path>\S*query-expand-side-by-side/(?P<bundle_label>[^/\s]+))"
 )
@@ -105,6 +114,72 @@ def load_json_object(path: pathlib.Path) -> dict[str, object]:
     if not isinstance(payload, dict):
         raise ValueError(f"expected top-level object in json file {path}")
     return payload
+
+
+def infer_report_output_prefix(report_json_path: pathlib.Path) -> pathlib.Path:
+    report_path = report_json_path.expanduser()
+    name = report_path.name
+    for suffix in ("-family-current-code-reread.json", "-family.json", "-pair.json"):
+        if name.endswith(suffix):
+            return report_path.with_name(name[: -len(suffix)])
+    if report_path.suffix:
+        return report_path.with_suffix("")
+    return report_path
+
+
+def extract_backtick_commands(line: str) -> list[str]:
+    return [match.group(1).strip() for match in re.finditer(r"`([^`]+)`", line)]
+
+
+def find_recorded_prior_family_recovery_commands(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
+    max_matches: int = 3,
+) -> list[str]:
+    output_prefix = str(infer_report_output_prefix(missing_prior_family_report_json))
+    resolved_search_paths = search_paths or PRIOR_FAMILY_RECOVERY_SEARCH_PATHS
+    matches: list[str] = []
+    seen_commands: set[str] = set()
+    for search_path in resolved_search_paths:
+        if not search_path.exists():
+            continue
+        try:
+            lines = search_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            if output_prefix not in line or RECOVERY_REBUILD_HELPER not in line:
+                continue
+            for command in extract_backtick_commands(line):
+                if output_prefix not in command or RECOVERY_REBUILD_HELPER not in command:
+                    continue
+                if command in seen_commands:
+                    continue
+                seen_commands.add(command)
+                matches.append(command)
+                if len(matches) >= max_matches:
+                    return matches
+    return matches
+
+
+def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
+    resolved_path = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    recovery_commands = find_recorded_prior_family_recovery_commands(resolved_path)
+    if not recovery_commands:
+        output_prefix = infer_report_output_prefix(resolved_path)
+        return (
+            f"missing prior family report json: {resolved_path}; rerun the recorded rebuild command for "
+            f"{output_prefix} or pass a valid prior family report json explicitly"
+        )
+
+    recovery_command_lines = "\n".join(f"  - {command}" for command in recovery_commands)
+    return (
+        f"missing prior family report json: {resolved_path}\n"
+        "recorded rebuild command(s) for this output prefix:\n"
+        f"{recovery_command_lines}\n"
+        "rerun one of the recorded rebuild commands or pass a valid prior family report json explicitly"
+    )
 
 
 def resolve_selection_mode(
@@ -4606,7 +4681,9 @@ def main() -> int:
     if not rebuild_script.exists():
         raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
     if not prior_family_report_json.exists():
-        raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
+        raise FileNotFoundError(
+            build_missing_prior_family_report_message(prior_family_report_json)
+        )
 
     prior_family_report = load_json_object(prior_family_report_json)
     effective_test_name, test_name_source = resolve_test_name(

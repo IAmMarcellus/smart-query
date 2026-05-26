@@ -1510,6 +1510,29 @@ class ResolveHelperTests(unittest.TestCase):
                 prior_family_report={"qmd_dist_root": str(missing_root)},
             )
 
+    def test_build_missing_prior_family_report_message_includes_recorded_rebuild_command(self) -> None:
+        missing_prior = pathlib.Path("/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            docs_path = pathlib.Path(temp_dir) / "STATUS.md"
+            docs_path.write_text(
+                "- Rebuild with `python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                "1778646876245304719-4143695 /tmp/sq-20260513T0345Z-candidate-limit-live-refresh-family.json "
+                "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh --maintained-report-dir "
+                "target/probe-artifacts/query-expand-broader/20260424T065009Z-67964 --split-root "
+                "target/probe-artifacts/query-expand-side-by-side --selection-mode "
+                "require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            message = MODULE.build_missing_prior_family_report_message(missing_prior)
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                message = MODULE.build_missing_prior_family_report_message(missing_prior)
+
+        self.assertIn(str(missing_prior), message)
+        self.assertIn("recorded rebuild command(s)", message)
+        self.assertIn("scripts/rebuild_query_expand_broader_family_reports.py", message)
+        self.assertIn("/tmp/sq-20260513T0433Z-candidate-limit-live-refresh", message)
+
     def test_emitted_bundle_was_preexisting_detects_preexisting_split_bundle_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             split_root = pathlib.Path(temp_dir) / "split-root"
@@ -1533,6 +1556,35 @@ class ResolveHelperTests(unittest.TestCase):
 
 
 class MainFlowTests(unittest.TestCase):
+    def test_main_reports_recorded_rebuild_command_when_prior_family_report_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            missing_prior = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Rebuild with `python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                "1778646876245304719-4143695 /tmp/sq-20260513T0345Z-candidate-limit-live-refresh-family.json "
+                f"{root / 'sq-20260513T0433Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            argv = [
+                "refresh",
+                str(missing_prior),
+                str(root / "artifacts" / "sq-refresh"),
+                "--rebuild-script",
+                str(rebuild_script),
+            ]
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaisesRegex(FileNotFoundError, "recorded rebuild command") as exc:
+                        MODULE.main()
+
+            self.assertIn(str(missing_prior.resolve()), str(exc.exception))
+            self.assertIn("scripts/rebuild_query_expand_broader_family_reports.py", str(exc.exception))
+
     def test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
