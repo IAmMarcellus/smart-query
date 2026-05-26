@@ -1912,6 +1912,52 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("1778598000000000000-1111111", inspection["terminal_state"]["error_message"])
         self.assertIn("1778598292296957676-2861978", inspection["terminal_state"]["error_message"])
 
+    def test_annotate_recovery_progress_carries_terminal_state_aliases(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            for name, minute in (("1778598000000000000-1111111", 2), ("1778598292296957676-2861978", 4)):
+                candidate_bundle = split_root / name
+                candidate_bundle.mkdir()
+                candidate_mtime = datetime.datetime(2026, 5, 12, 15, minute, tzinfo=datetime.timezone.utc).timestamp()
+                os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            existing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            missing_prior = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            missing_later = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    inspection = MODULE.inspect_missing_prior_family_recovery_progress(missing_later, max_depth=1)
+                    annotated_progress = MODULE.annotate_recovery_progress(inspection)
+
+        self.assertEqual(annotated_progress["terminal_status"], "blocked")
+        self.assertEqual(
+            annotated_progress["terminal_report_json"],
+            str(missing_prior.resolve()),
+        )
+        self.assertEqual(
+            annotated_progress["terminal_blocked_report_json"],
+            str(missing_prior.resolve()),
+        )
+        self.assertEqual(annotated_progress["terminal_iterations"], 1)
+        self.assertIn(
+            "1778598000000000000-1111111",
+            annotated_progress["terminal_error_message"],
+        )
+
     def test_build_missing_prior_family_recovery_diagnostics_includes_terminal_blocked_report_diagnostics(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2787,6 +2833,19 @@ class MainFlowTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(summary["prior_family_recovery_inferred_target_family_report_jsons"], [])
+            self.assertEqual(summary["prior_family_recovery_status"], "blocked")
+            self.assertEqual(
+                summary["prior_family_recovery_start_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_json"],
+                str(missing_root.resolve()),
+            )
+            self.assertIn(
+                str(missing_root.resolve()),
+                summary["prior_family_recovery_error_message"],
+            )
             self.assertIn(
                 str(missing_later.resolve()),
                 summary["prior_family_recovery_report_json_chain_summary"],

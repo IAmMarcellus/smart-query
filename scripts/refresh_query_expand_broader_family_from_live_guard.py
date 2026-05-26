@@ -868,7 +868,65 @@ def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, 
     annotated_progress["recovery_plan_inferred_target_family_report_jsons"] = inferred_targets
     annotated_progress["recovery_plan_recorded_target_family_report_jsons"] = recorded_targets
 
+    terminal_state = annotated_progress.get("terminal_state")
+    if isinstance(terminal_state, dict):
+        terminal_status = str(terminal_state.get("status") or "")
+        terminal_report_json = terminal_state.get("report_json")
+        terminal_error_message = terminal_state.get("error_message")
+        terminal_iterations = terminal_state.get("iterations")
+        blocked_report_diagnostics = terminal_state.get("blocked_report_diagnostics")
+
+        if terminal_status:
+            annotated_progress["terminal_status"] = terminal_status
+        if isinstance(terminal_report_json, str):
+            annotated_progress["terminal_report_json"] = terminal_report_json
+            if terminal_status == "blocked":
+                annotated_progress["terminal_blocked_report_json"] = terminal_report_json
+            elif terminal_status == "existing_root":
+                annotated_progress["terminal_existing_root_report_json"] = terminal_report_json
+            elif terminal_status == "loop":
+                annotated_progress["terminal_loop_report_json"] = terminal_report_json
+            elif terminal_status == "probe_limit":
+                annotated_progress["terminal_probe_limit_report_json"] = terminal_report_json
+        if isinstance(terminal_error_message, str):
+            annotated_progress["terminal_error_message"] = terminal_error_message
+        if isinstance(terminal_iterations, int):
+            annotated_progress["terminal_iterations"] = terminal_iterations
+        if isinstance(blocked_report_diagnostics, dict):
+            annotated_progress["terminal_blocked_report_diagnostics"] = blocked_report_diagnostics
+
     return annotated_progress
+
+
+def copy_preferred_recovery_progress_summary_fields(
+    summary: dict[str, object],
+    preferred_recovery_progress: dict[str, object],
+) -> None:
+    for field_name in (
+        "status",
+        "start_report_json",
+        "configured_max_depth",
+        "existing_root_report_json",
+        "blocked_report_json",
+        "loop_report_json",
+        "next_missing_report_json",
+        "required_depth",
+        "error_message",
+        "terminal_state",
+        "terminal_status",
+        "terminal_report_json",
+        "terminal_existing_root_report_json",
+        "terminal_blocked_report_json",
+        "terminal_loop_report_json",
+        "terminal_probe_limit_report_json",
+        "terminal_error_message",
+        "terminal_iterations",
+        "terminal_blocked_report_diagnostics",
+    ):
+        field_value = preferred_recovery_progress.get(field_name)
+        if field_value is not None:
+            summary[f"prior_family_recovery_{field_name}"] = field_value
+
 
 
 def select_preferred_recovery_progress_for_summary(
@@ -1379,6 +1437,7 @@ def write_prior_family_recovery_failure_summary(
         "prior_family_recovery_diagnostics": prior_family_recovery_diagnostics,
     }
     if preferred_recovery_progress is not None:
+        copy_preferred_recovery_progress_summary_fields(summary, preferred_recovery_progress)
         summary["prior_family_recovery_report_json_chain"] = list(
             preferred_recovery_progress.get("recovery_report_json_chain", [])
         )
