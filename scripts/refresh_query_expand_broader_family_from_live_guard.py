@@ -675,9 +675,9 @@ def build_missing_prior_family_report_diagnostics(
     }
     if include_selected_recovery_progress:
         diagnostics["selected_recovery_step"] = selected_recovery_step
-        diagnostics["selected_recovery_progress"] = selected_recovery_progress
+        diagnostics["selected_recovery_progress"] = annotate_recovery_progress(selected_recovery_progress)
         diagnostics["shared_candidate_prior_family_report_json"] = shared_candidate_prior_family_report_json
-        diagnostics["shared_candidate_prior_family_recovery_progress"] = (
+        diagnostics["shared_candidate_prior_family_recovery_progress"] = annotate_recovery_progress(
             shared_candidate_prior_family_recovery_progress
         )
     return diagnostics
@@ -725,6 +725,140 @@ def summarize_shared_missing_prior_family_progress_lines(
         return lines
 
     return []
+
+
+def count_recovery_progress_step_sources(progress: dict[str, object] | None) -> dict[str, int]:
+    if not isinstance(progress, dict):
+        return {}
+
+    recovery_plan_steps = progress.get("recovery_plan_steps")
+    if not isinstance(recovery_plan_steps, list):
+        return {}
+
+    source_counts: dict[str, int] = {}
+    for step in recovery_plan_steps:
+        if not isinstance(step, dict):
+            continue
+        source = str(step.get("source") or "unknown")
+        source_counts[source] = source_counts.get(source, 0) + 1
+    return source_counts
+
+
+def build_recovery_progress_report_json_chain(progress: dict[str, object] | None) -> list[str]:
+    if not isinstance(progress, dict):
+        return []
+
+    chain: list[str] = []
+    seen_paths: set[str] = set()
+
+    def append_path(path_like: object) -> None:
+        if not isinstance(path_like, str):
+            return
+        resolved_path = str(pathlib.Path(path_like).expanduser().resolve(strict=False))
+        if not resolved_path or resolved_path in seen_paths:
+            return
+        seen_paths.add(resolved_path)
+        chain.append(resolved_path)
+
+    status = str(progress.get("status"))
+    if status == "blocked":
+        append_path(progress.get("blocked_report_json"))
+    elif status == "existing_root":
+        append_path(progress.get("existing_root_report_json"))
+    elif status == "loop":
+        append_path(progress.get("loop_report_json"))
+    elif status == "depth_exhausted":
+        terminal_state = progress.get("terminal_state")
+        if isinstance(terminal_state, dict):
+            append_path(terminal_state.get("report_json"))
+        else:
+            append_path(progress.get("next_missing_report_json"))
+
+    recovery_plan_steps = progress.get("recovery_plan_steps")
+    if isinstance(recovery_plan_steps, list):
+        for step in recovery_plan_steps:
+            if not isinstance(step, dict):
+                continue
+            append_path(step.get("target_family_report_json"))
+
+    if not chain:
+        append_path(progress.get("start_report_json"))
+
+    return chain
+
+
+def summarize_recovery_progress_report_json_chain(progress: dict[str, object] | None) -> str | None:
+    chain = build_recovery_progress_report_json_chain(progress)
+    if not chain:
+        return None
+
+    source_counts = count_recovery_progress_step_sources(progress)
+    source_summary = ""
+    if source_counts:
+        source_summary = "; sources: " + ", ".join(
+            f"{source}={count}" for source, count in sorted(source_counts.items())
+        )
+
+    if len(chain) <= 5:
+        rendered_chain = " -> ".join(chain)
+    else:
+        rendered_chain = " -> ".join(chain[:2]) + " -> ... -> " + " -> ".join(chain[-2:])
+
+    step_count = sum(source_counts.values())
+    return f"{rendered_chain} ({step_count} recovery step(s){source_summary})"
+
+
+def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, object] | None:
+    if not isinstance(progress, dict):
+        return progress
+
+    annotated_progress = dict(progress)
+    source_counts = count_recovery_progress_step_sources(annotated_progress)
+    chain = build_recovery_progress_report_json_chain(annotated_progress)
+    recovery_plan_steps = annotated_progress.get("recovery_plan_steps")
+
+    if isinstance(recovery_plan_steps, list):
+        annotated_progress["recovery_plan_step_count"] = len(recovery_plan_steps)
+    else:
+        annotated_progress["recovery_plan_step_count"] = 0
+    annotated_progress["recovery_plan_step_source_counts"] = source_counts
+    annotated_progress["recovery_report_json_chain"] = chain
+
+    chain_summary = summarize_recovery_progress_report_json_chain(annotated_progress)
+    if chain_summary is not None:
+        annotated_progress["recovery_report_json_chain_summary"] = chain_summary
+
+    inferred_targets: list[str] = []
+    recorded_targets: list[str] = []
+    if isinstance(recovery_plan_steps, list):
+        for step in recovery_plan_steps:
+            if not isinstance(step, dict):
+                continue
+            target_family_report_json = step.get("target_family_report_json")
+            if not isinstance(target_family_report_json, str):
+                continue
+            resolved_target = str(pathlib.Path(target_family_report_json).expanduser().resolve(strict=False))
+            if str(step.get("source")) == "inferred_local_split_bundle":
+                inferred_targets.append(resolved_target)
+            elif str(step.get("source") or "recorded") == "recorded":
+                recorded_targets.append(resolved_target)
+    annotated_progress["recovery_plan_inferred_target_family_report_jsons"] = inferred_targets
+    annotated_progress["recovery_plan_recorded_target_family_report_jsons"] = recorded_targets
+
+    return annotated_progress
+
+
+def select_preferred_recovery_progress_for_summary(
+    recovery_diagnostics: dict[str, object],
+) -> dict[str, object] | None:
+    for candidate in (
+        recovery_diagnostics.get("selected_recovery_progress"),
+        recovery_diagnostics.get("inspection"),
+        recovery_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
+    ):
+        if isinstance(candidate, dict) and candidate.get("recovery_report_json_chain"):
+            return candidate
+    return None
 
 
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
@@ -1085,6 +1219,8 @@ def build_missing_prior_family_recovery_diagnostics(
                     selected_recovery_progress_max_depth=selected_recovery_progress_max_depth,
                 )
 
+    inspection = annotate_recovery_progress(inspection)
+
     return {
         **report_diagnostics,
         "inspection": inspection,
@@ -1199,6 +1335,9 @@ def write_prior_family_recovery_failure_summary(
         prior_family_report_json,
         max_depth=max(1, restore_missing_prior_family_chain_max_depth),
     )
+    preferred_recovery_progress = select_preferred_recovery_progress_for_summary(
+        prior_family_recovery_diagnostics,
+    )
     summary = {
         "status": "missing_prior_family_report",
         "prior_family_report_json": str(prior_family_report_json),
@@ -1216,6 +1355,16 @@ def write_prior_family_recovery_failure_summary(
         ),
         "prior_family_recovery_diagnostics": prior_family_recovery_diagnostics,
     }
+    if preferred_recovery_progress is not None:
+        summary["prior_family_recovery_report_json_chain"] = list(
+            preferred_recovery_progress.get("recovery_report_json_chain", [])
+        )
+        summary["prior_family_recovery_report_json_chain_summary"] = preferred_recovery_progress.get(
+            "recovery_report_json_chain_summary"
+        )
+        summary["prior_family_recovery_step_source_counts"] = dict(
+            preferred_recovery_progress.get("recovery_plan_step_source_counts", {})
+        )
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

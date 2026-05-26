@@ -2002,6 +2002,34 @@ class ResolveHelperTests(unittest.TestCase):
             selected_recovery_progress["blocked_report_json"],
             str(missing_root.resolve()),
         )
+        self.assertEqual(
+            selected_recovery_progress["recovery_report_json_chain"],
+            [
+                str(missing_root.resolve()),
+                str(missing_prior.resolve()),
+                str(missing_later.resolve()),
+            ],
+        )
+        self.assertEqual(selected_recovery_progress["recovery_plan_step_count"], 2)
+        self.assertEqual(
+            selected_recovery_progress["recovery_plan_step_source_counts"],
+            {"recorded": 2},
+        )
+        self.assertEqual(
+            selected_recovery_progress["recovery_plan_recorded_target_family_report_jsons"],
+            [
+                str(missing_prior.resolve()),
+                str(missing_later.resolve()),
+            ],
+        )
+        self.assertEqual(
+            selected_recovery_progress["recovery_plan_inferred_target_family_report_jsons"],
+            [],
+        )
+        self.assertIn(
+            str(missing_later.resolve()),
+            selected_recovery_progress["recovery_report_json_chain_summary"],
+        )
         self.assertIn(
             str(missing_root.resolve()),
             selected_recovery_progress["error_message"],
@@ -2704,6 +2732,19 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 selected_recovery_progress["blocked_report_json"],
                 str(missing_root.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_report_json_chain"],
+                [
+                    str(missing_root.resolve()),
+                    str(missing_prior.resolve()),
+                    str(missing_later.resolve()),
+                ],
+            )
+            self.assertEqual(summary["prior_family_recovery_step_source_counts"], {"recorded": 2})
+            self.assertIn(
+                str(missing_later.resolve()),
+                summary["prior_family_recovery_report_json_chain_summary"],
             )
 
     def test_main_can_restore_missing_prior_family_chain_before_running_live_guard(self) -> None:
