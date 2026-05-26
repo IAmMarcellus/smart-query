@@ -574,6 +574,27 @@ def build_missing_prior_family_dependency_chain_lines(
     return chain_lines
 
 
+def extract_dependency_chain_truncation_line(dependency_chain_lines: Sequence[object]) -> str | None:
+    for chain_line in reversed(dependency_chain_lines):
+        if isinstance(chain_line, str) and "dependency chain truncated after" in chain_line:
+            return chain_line
+    return None
+
+
+def append_dependency_chain_truncation_note(
+    error_message: str,
+    dependency_chain_lines: Sequence[object],
+) -> str:
+    truncation_line = extract_dependency_chain_truncation_line(dependency_chain_lines)
+    if truncation_line is None or truncation_line in error_message:
+        return error_message
+    return (
+        f"{error_message}\n"
+        "recorded recovery chain still depends on additional missing prior family report(s):\n"
+        f"{truncation_line}"
+    )
+
+
 def build_missing_prior_family_report_diagnostics(
     missing_prior_family_report_json: pathlib.Path,
     *,
@@ -1166,6 +1187,10 @@ def write_prior_family_recovery_failure_summary(
     restored_prior_family_recovery_steps: Sequence[dict[str, object]],
     error_message: str,
 ) -> None:
+    prior_family_recovery_diagnostics = build_missing_prior_family_recovery_diagnostics(
+        prior_family_report_json,
+        max_depth=max(1, restore_missing_prior_family_chain_max_depth),
+    )
     summary = {
         "status": "missing_prior_family_report",
         "prior_family_report_json": str(prior_family_report_json),
@@ -1177,11 +1202,11 @@ def write_prior_family_recovery_failure_summary(
         "restored_prior_family_recovery_targets": [
             str(step.get("target_family_report_json")) for step in restored_prior_family_recovery_steps
         ],
-        "prior_family_recovery_error": error_message,
-        "prior_family_recovery_diagnostics": build_missing_prior_family_recovery_diagnostics(
-            prior_family_report_json,
-            max_depth=max(1, restore_missing_prior_family_chain_max_depth),
+        "prior_family_recovery_error": append_dependency_chain_truncation_note(
+            error_message,
+            prior_family_recovery_diagnostics.get("dependency_chain_lines", []),
         ),
+        "prior_family_recovery_diagnostics": prior_family_recovery_diagnostics,
     }
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

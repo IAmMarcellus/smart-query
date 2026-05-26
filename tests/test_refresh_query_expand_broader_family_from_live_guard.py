@@ -1842,6 +1842,32 @@ class ResolveHelperTests(unittest.TestCase):
             f"{missing_prior.resolve()}",
         )
 
+    def test_append_dependency_chain_truncation_note_adds_only_missing_truncation_fact(self) -> None:
+        error_message = "missing prior family recovery plan exhausted the configured max depth"
+        truncation_line = (
+            "  - ... dependency chain truncated after 6 recorded step(s); continue inspecting from "
+            "/tmp/sq-20260512T1809Z-candidate-limit-live-refresh-family.json"
+        )
+
+        augmented_error_message = MODULE.append_dependency_chain_truncation_note(
+            error_message,
+            ["  - /tmp/sq-20260513T0345Z-candidate-limit-live-refresh-family.json", truncation_line],
+        )
+
+        self.assertEqual(
+            augmented_error_message,
+            f"{error_message}\n"
+            "recorded recovery chain still depends on additional missing prior family report(s):\n"
+            f"{truncation_line}",
+        )
+        self.assertEqual(
+            MODULE.append_dependency_chain_truncation_note(
+                augmented_error_message,
+                [truncation_line],
+            ),
+            augmented_error_message,
+        )
+
     def test_inspect_missing_prior_family_recovery_progress_reports_partial_chain_and_terminal_blocker(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2387,6 +2413,60 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(terminal_blocked_report_diagnostics["recovery_command_candidate_count"], 2)
             self.assertEqual(terminal_blocked_report_diagnostics["inferred_local_rebuild_command_count"], 2)
             self.assertEqual(diagnostics["inferred_local_rebuild_command_count"], 0)
+
+    def test_main_carries_dependency_chain_truncation_into_prior_family_recovery_error(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            chain_reports = [
+                root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260513T0205Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260513T0009Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260512T2207Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260512T2010Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260512T1809Z-candidate-limit-live-refresh-family.json",
+                root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json",
+            ]
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            docs_path = root / "STATUS.md"
+            docs_lines = []
+            for missing_report, prior_report in zip(chain_reports, chain_reports[1:]):
+                output_prefix_for_missing = pathlib.Path(str(missing_report).removesuffix("-family.json"))
+                docs_lines.append(
+                    "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                    f"{prior_report} {output_prefix_for_missing} --selection-mode require-command-capture-compatible`"
+                )
+            docs_path.write_text("\n".join(docs_lines) + "\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            argv = [
+                "refresh",
+                str(chain_reports[0]),
+                str(output_prefix),
+                "--rebuild-script",
+                str(rebuild_script),
+                "--restore-missing-prior-family-chain",
+                "--restore-missing-prior-family-chain-max-depth",
+                "1",
+            ]
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with self.assertRaisesRegex(FileNotFoundError, "configured max depth"):
+                        MODULE.main()
+
+            summary = json.loads(
+                (output_prefix.parent / "sq-refresh-live-guard-summary.json").read_text(encoding="utf-8")
+            )
+            expected_truncation_line = (
+                "  - ... dependency chain truncated after 6 recorded step(s); continue inspecting from "
+                f"{chain_reports[6].resolve()}"
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_diagnostics"]["dependency_chain_lines"][-1],
+                expected_truncation_line,
+            )
+            self.assertIn(expected_truncation_line, summary["prior_family_recovery_error"])
 
     def test_main_writes_prior_family_recovery_summary_when_restore_depth_reaches_blocked_root(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
