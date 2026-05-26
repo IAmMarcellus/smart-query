@@ -534,8 +534,9 @@ def build_missing_prior_family_dependency_chain_lines(
     chain_lines: list[str] = []
     current_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
     visited_reports: set[str] = set()
+    configured_max_depth = max(0, max_depth)
 
-    for _ in range(max_depth):
+    for _ in range(configured_max_depth):
         report_key = str(current_missing_report)
         if report_key in visited_reports:
             chain_lines.append(
@@ -563,6 +564,12 @@ def build_missing_prior_family_dependency_chain_lines(
             f"  - {prior_family_report_json} via `{recovery_commands[0]}` ({helper_name})"
         )
         current_missing_report = prior_family_report_json
+    else:
+        if configured_max_depth > 0 and not current_missing_report.exists():
+            chain_lines.append(
+                "  - ... dependency chain truncated after "
+                f"{configured_max_depth} recorded step(s); continue inspecting from {current_missing_report}"
+            )
 
     return chain_lines
 

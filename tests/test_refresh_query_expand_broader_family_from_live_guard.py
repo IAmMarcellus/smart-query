@@ -1810,6 +1810,38 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn(str(existing_prior.resolve()), str(exc.exception))
         self.assertIn("--restore-missing-prior-family-chain-max-depth 2", str(exc.exception))
 
+    def test_build_missing_prior_family_dependency_chain_lines_marks_truncation_when_depth_cap_hides_more_steps(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            existing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            missing_prior = root / "sq-20260512T1439Z-candidate-limit-live-refresh-family.json"
+            missing_later = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                dependency_chain_lines = MODULE.build_missing_prior_family_dependency_chain_lines(
+                    missing_later,
+                    max_depth=1,
+                )
+
+        self.assertEqual(len(dependency_chain_lines), 2)
+        self.assertIn(str(missing_prior.resolve()), dependency_chain_lines[0])
+        self.assertEqual(
+            dependency_chain_lines[1],
+            "  - ... dependency chain truncated after 1 recorded step(s); continue inspecting from "
+            f"{missing_prior.resolve()}",
+        )
+
     def test_inspect_missing_prior_family_recovery_progress_reports_partial_chain_and_terminal_blocker(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
