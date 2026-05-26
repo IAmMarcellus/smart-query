@@ -328,6 +328,7 @@ def collect_recorded_recovery_command_records(
     resolved_search_paths = iter_prior_family_recovery_search_paths(search_paths)
     records: list[dict[str, str]] = []
     seen_commands: set[str] = set()
+    seen_command_targets: set[tuple[str, str, str]] = set()
     for search_path in resolved_search_paths:
         if not search_path.exists():
             continue
@@ -337,18 +338,25 @@ def collect_recorded_recovery_command_records(
             command_details = extract_recorded_recovery_command_details(command)
             if command_details is None:
                 continue
-            seen_commands.add(command)
+
+            helper_name = str(command_details["helper_name"])
+            prior_family_report_json = str(
+                pathlib.Path(command_details["prior_family_report_json"]).expanduser().resolve(strict=False)
+            )
             output_prefix = pathlib.Path(command_details["output_prefix"]).expanduser().resolve(strict=False)
+            command_target_key = (helper_name, prior_family_report_json, str(output_prefix))
+            if command_target_key in seen_command_targets:
+                seen_commands.add(command)
+                continue
+
+            seen_commands.add(command)
+            seen_command_targets.add(command_target_key)
             _, target_family_report_json, _ = build_report_paths(output_prefix)
             records.append(
                 {
                     "command": command,
-                    "helper_name": command_details["helper_name"],
-                    "prior_family_report_json": str(
-                        pathlib.Path(command_details["prior_family_report_json"])
-                        .expanduser()
-                        .resolve(strict=False)
-                    ),
+                    "helper_name": helper_name,
+                    "prior_family_report_json": prior_family_report_json,
                     "output_prefix": str(output_prefix),
                     "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
                     "source": "recorded",

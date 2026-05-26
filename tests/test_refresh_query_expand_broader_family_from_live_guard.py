@@ -2073,6 +2073,35 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["output_prefix"], str(recorded_output.resolve()))
         self.assertEqual(records[0]["search_path"], str(summary_path.resolve()))
 
+    def test_collect_recorded_recovery_command_records_deduplicates_wrapped_narrative_mentions(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_report = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+            output_prefix = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {prior_report} {output_prefix} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            docs_path = root / "TODO_PRIORITIZED.md"
+            docs_path.write_text(
+                "\n".join(
+                    [
+                        f"- Rebuilt the authoritative artifacts with `{command}`; the family report stays current.",
+                        f"`{command}`",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            records = MODULE.collect_recorded_recovery_command_records(search_paths=(docs_path,))
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["command"], command)
+        self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
+
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
