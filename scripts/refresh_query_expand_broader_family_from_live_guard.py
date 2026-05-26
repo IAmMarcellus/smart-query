@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 from typing import Sequence
@@ -26,6 +27,11 @@ PRIOR_FAMILY_RECOVERY_SEARCH_PATHS = (
     REPO_ROOT / "logs" / "TESTING_LOG.md",
 )
 RECOVERY_REBUILD_HELPER = "scripts/rebuild_query_expand_broader_family_reports.py"
+RECOVERY_REFRESH_HELPER = "scripts/refresh_query_expand_broader_family_from_live_guard.py"
+RECOVERY_COMMAND_ARGUMENT_OFFSETS = {
+    RECOVERY_REBUILD_HELPER: {"prior_family_report_json": 2, "output_prefix": 3},
+    RECOVERY_REFRESH_HELPER: {"prior_family_report_json": 1, "output_prefix": 2},
+}
 BUNDLE_LINE_RE = re.compile(
     r"replay-aware artifact bundle:\s*(?P<bundle_path>\S*query-expand-side-by-side/(?P<bundle_label>[^/\s]+))"
 )
@@ -131,13 +137,52 @@ def extract_backtick_commands(line: str) -> list[str]:
     return [match.group(1).strip() for match in re.finditer(r"`([^`]+)`", line)]
 
 
+def extract_recorded_recovery_command_details(command: str) -> dict[str, str] | None:
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        return None
+
+    for index, token in enumerate(argv):
+        helper_token = token.strip()
+        for helper_name, offsets in RECOVERY_COMMAND_ARGUMENT_OFFSETS.items():
+            if helper_token != helper_name and not helper_token.endswith(f"/{helper_name}"):
+                continue
+
+            prior_family_index = index + offsets["prior_family_report_json"]
+            output_prefix_index = index + offsets["output_prefix"]
+            if prior_family_index >= len(argv) or output_prefix_index >= len(argv):
+                continue
+
+            prior_family_token = argv[prior_family_index].strip()
+            output_prefix_token = argv[output_prefix_index].strip()
+            if not prior_family_token.endswith(".json"):
+                continue
+            if not output_prefix_token or output_prefix_token.startswith("-") or output_prefix_token == "&&":
+                continue
+
+            prior_family_report_json = (
+                pathlib.Path(prior_family_token).expanduser().resolve(strict=False)
+            )
+            output_prefix = pathlib.Path(output_prefix_token).expanduser().resolve(strict=False)
+            return {
+                "helper_name": helper_name,
+                "prior_family_report_json": str(prior_family_report_json),
+                "output_prefix": str(output_prefix),
+            }
+
+    return None
+
+
 def find_recorded_prior_family_recovery_commands(
     missing_prior_family_report_json: pathlib.Path,
     *,
     search_paths: Sequence[pathlib.Path] | None = None,
     max_matches: int = 3,
 ) -> list[str]:
-    output_prefix = str(infer_report_output_prefix(missing_prior_family_report_json))
+    output_prefix = str(
+        infer_report_output_prefix(missing_prior_family_report_json.expanduser().resolve(strict=False))
+    )
     resolved_search_paths = search_paths or PRIOR_FAMILY_RECOVERY_SEARCH_PATHS
     matches: list[str] = []
     seen_commands: set[str] = set()
@@ -149,10 +194,15 @@ def find_recorded_prior_family_recovery_commands(
         except OSError:
             continue
         for line in lines:
-            if output_prefix not in line or RECOVERY_REBUILD_HELPER not in line:
+            if output_prefix not in line:
                 continue
             for command in extract_backtick_commands(line):
-                if output_prefix not in command or RECOVERY_REBUILD_HELPER not in command:
+                if output_prefix not in command:
+                    continue
+                command_details = extract_recorded_recovery_command_details(command)
+                if command_details is None:
+                    continue
+                if command_details["output_prefix"] != output_prefix:
                     continue
                 if command in seen_commands:
                     continue
@@ -161,6 +211,47 @@ def find_recorded_prior_family_recovery_commands(
                 if len(matches) >= max_matches:
                     return matches
     return matches
+
+
+def build_missing_prior_family_dependency_chain_lines(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    max_depth: int = 6,
+) -> list[str]:
+    chain_lines: list[str] = []
+    current_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    visited_reports: set[str] = set()
+
+    for _ in range(max_depth):
+        report_key = str(current_missing_report)
+        if report_key in visited_reports:
+            chain_lines.append(
+                f"  - {current_missing_report} (recovery chain loops back to a previously visited missing prior report)"
+            )
+            break
+        visited_reports.add(report_key)
+
+        recovery_commands = find_recorded_prior_family_recovery_commands(current_missing_report, max_matches=1)
+        if not recovery_commands:
+            break
+
+        command_details = extract_recorded_recovery_command_details(recovery_commands[0])
+        if command_details is None:
+            break
+
+        prior_family_report_json = pathlib.Path(
+            command_details["prior_family_report_json"]
+        ).expanduser().resolve(strict=False)
+        if prior_family_report_json.exists():
+            break
+
+        helper_name = pathlib.Path(command_details["helper_name"]).name
+        chain_lines.append(
+            f"  - {prior_family_report_json} via `{recovery_commands[0]}` ({helper_name})"
+        )
+        current_missing_report = prior_family_report_json
+
+    return chain_lines
 
 
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
@@ -174,10 +265,19 @@ def build_missing_prior_family_report_message(missing_prior_family_report_json: 
         )
 
     recovery_command_lines = "\n".join(f"  - {command}" for command in recovery_commands)
+    dependency_chain_lines = build_missing_prior_family_dependency_chain_lines(resolved_path)
+    dependency_chain_section = ""
+    if dependency_chain_lines:
+        dependency_chain_section = (
+            "\nrecorded recovery chain still depends on additional missing prior family report(s):\n"
+            + "\n".join(dependency_chain_lines)
+        )
+
     return (
         f"missing prior family report json: {resolved_path}\n"
-        "recorded rebuild command(s) for this output prefix:\n"
+        "recorded recovery command(s) for this output prefix:\n"
         f"{recovery_command_lines}\n"
+        f"{dependency_chain_section}\n"
         "rerun one of the recorded rebuild commands or pass a valid prior family report json explicitly"
     )
 
