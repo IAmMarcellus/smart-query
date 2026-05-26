@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import datetime
 import json
 import os
 import pathlib
@@ -35,6 +36,8 @@ RECOVERY_COMMAND_ARGUMENT_OFFSETS = {
 BUNDLE_LINE_RE = re.compile(
     r"replay-aware artifact bundle:\s*(?P<bundle_path>\S*query-expand-side-by-side/(?P<bundle_label>[^/\s]+))"
 )
+BUNDLE_LABEL_ONLY_RE = re.compile(r"\b\d{16,20}-\d+\b")
+SQ_TIMESTAMP_TOKEN_RE = re.compile(r"sq-(?P<timestamp>\d{8}T\d{4}Z)-")
 BUCKET_LABELS = {
     "default_order": "default order",
     "replay_order": "replay order",
@@ -174,17 +177,32 @@ def extract_recorded_recovery_command_details(command: str) -> dict[str, str] | 
     return None
 
 
-def find_recorded_prior_family_recovery_commands(
-    missing_prior_family_report_json: pathlib.Path,
-    *,
-    search_paths: Sequence[pathlib.Path] | None = None,
-    max_matches: int = 3,
-) -> list[str]:
-    output_prefix = str(
-        infer_report_output_prefix(missing_prior_family_report_json.expanduser().resolve(strict=False))
+def extract_sq_timestamp_token(path_like: pathlib.Path | str) -> str | None:
+    match = SQ_TIMESTAMP_TOKEN_RE.search(pathlib.Path(path_like).name)
+    if match is None:
+        return None
+    return match.group("timestamp")
+
+
+def strip_sq_timestamp_prefix(path_like: pathlib.Path | str) -> str:
+    name = pathlib.Path(path_like).name
+    match = SQ_TIMESTAMP_TOKEN_RE.match(name)
+    if match is None:
+        return name
+    return name[match.end() :]
+
+
+def bundle_mtime_timestamp_token(bundle_dir: pathlib.Path) -> str:
+    return datetime.datetime.fromtimestamp(bundle_dir.stat().st_mtime, tz=datetime.timezone.utc).strftime(
+        "%Y%m%dT%H%MZ"
     )
+
+
+def collect_recorded_recovery_command_records(
+    *, search_paths: Sequence[pathlib.Path] | None = None
+) -> list[dict[str, str]]:
     resolved_search_paths = search_paths or PRIOR_FAMILY_RECOVERY_SEARCH_PATHS
-    matches: list[str] = []
+    records: list[dict[str, str]] = []
     seen_commands: set[str] = set()
     for search_path in resolved_search_paths:
         if not search_path.exists():
@@ -194,23 +212,199 @@ def find_recorded_prior_family_recovery_commands(
         except OSError:
             continue
         for line in lines:
-            if output_prefix not in line:
-                continue
             for command in extract_backtick_commands(line):
-                if output_prefix not in command:
+                if command in seen_commands:
                     continue
                 command_details = extract_recorded_recovery_command_details(command)
                 if command_details is None:
                     continue
-                if command_details["output_prefix"] != output_prefix:
-                    continue
-                if command in seen_commands:
-                    continue
                 seen_commands.add(command)
-                matches.append(command)
-                if len(matches) >= max_matches:
-                    return matches
-    return matches
+                output_prefix = pathlib.Path(command_details["output_prefix"]).expanduser().resolve(strict=False)
+                _, target_family_report_json, _ = build_report_paths(output_prefix)
+                records.append(
+                    {
+                        "command": command,
+                        "helper_name": command_details["helper_name"],
+                        "prior_family_report_json": str(
+                            pathlib.Path(command_details["prior_family_report_json"])
+                            .expanduser()
+                            .resolve(strict=False)
+                        ),
+                        "output_prefix": str(output_prefix),
+                        "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
+                        "source": "recorded",
+                        "search_path": str(search_path),
+                    }
+                )
+    return records
+
+
+def find_recorded_bundle_labels_for_output_prefix(
+    output_prefix: pathlib.Path,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
+) -> set[str]:
+    output_prefix_string = str(output_prefix.expanduser().resolve(strict=False))
+    resolved_search_paths = search_paths or PRIOR_FAMILY_RECOVERY_SEARCH_PATHS
+    bundle_labels: set[str] = set()
+    for search_path in resolved_search_paths:
+        if not search_path.exists():
+            continue
+        try:
+            lines = search_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            if output_prefix_string not in line:
+                continue
+            bundle_labels.update(match.group(0) for match in BUNDLE_LABEL_ONLY_RE.finditer(line))
+    return bundle_labels
+
+
+def infer_local_missing_prior_family_recovery_commands(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
+    split_root: pathlib.Path | None = None,
+    max_matches: int = 3,
+) -> list[dict[str, str]]:
+    resolved_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    missing_timestamp = extract_sq_timestamp_token(resolved_missing_report)
+    if missing_timestamp is None:
+        return []
+
+    recorded_records = collect_recorded_recovery_command_records(search_paths=search_paths)
+    if not recorded_records:
+        return []
+
+    lineage_suffix = strip_sq_timestamp_prefix(resolved_missing_report)
+    prior_family_records = []
+    later_family_records = []
+    for record in recorded_records:
+        target_family_report_json = record["target_family_report_json"]
+        if strip_sq_timestamp_prefix(target_family_report_json) != lineage_suffix:
+            continue
+        record_timestamp = extract_sq_timestamp_token(target_family_report_json)
+        if record_timestamp is None:
+            continue
+        if record_timestamp > missing_timestamp:
+            later_family_records.append((record_timestamp, record))
+            continue
+        if record_timestamp >= missing_timestamp:
+            continue
+        prior_family_records.append((record_timestamp, record))
+    if not prior_family_records:
+        return []
+    prior_family_records.sort(key=lambda item: item[0])
+    _, prior_family_record = prior_family_records[-1]
+    if not later_family_records:
+        return []
+    later_family_records.sort(key=lambda item: item[0])
+    upper_timestamp, upper_bound_record = later_family_records[0]
+    output_prefix = infer_report_output_prefix(resolved_missing_report)
+
+    excluded_bundle_labels: set[str] = set()
+    for record in recorded_records:
+        record_timestamp = extract_sq_timestamp_token(record["output_prefix"])
+        if record_timestamp is None or record["output_prefix"] == str(output_prefix):
+            continue
+        if missing_timestamp <= record_timestamp < upper_timestamp:
+            excluded_bundle_labels.update(
+                find_recorded_bundle_labels_for_output_prefix(
+                    pathlib.Path(record["output_prefix"]),
+                    search_paths=search_paths,
+                )
+            )
+
+    resolved_split_root = (split_root or DEFAULT_SPLIT_ROOT).expanduser().resolve(strict=False)
+    if not resolved_split_root.exists():
+        return []
+
+    bundle_candidates: list[tuple[str, pathlib.Path]] = []
+    for bundle_dir in sorted(resolved_split_root.iterdir()):
+        if not bundle_dir.is_dir():
+            continue
+        if bundle_dir.name in excluded_bundle_labels:
+            continue
+        try:
+            bundle_timestamp = bundle_mtime_timestamp_token(bundle_dir)
+        except OSError:
+            continue
+        if bundle_timestamp < missing_timestamp or bundle_timestamp >= upper_timestamp:
+            continue
+        bundle_candidates.append((bundle_timestamp, bundle_dir))
+    if not bundle_candidates:
+        return []
+
+    inferred_records: list[dict[str, str]] = []
+    for bundle_timestamp, bundle_dir in bundle_candidates[: max(1, max_matches)]:
+        command = shlex.join(
+            [
+                "python3",
+                RECOVERY_REBUILD_HELPER,
+                bundle_dir.name,
+                prior_family_record["target_family_report_json"],
+                str(output_prefix),
+                "--selection-mode",
+                DEFAULT_SELECTION_MODE,
+            ]
+        )
+        inferred_records.append(
+            {
+                "command": command,
+                "helper_name": RECOVERY_REBUILD_HELPER,
+                "prior_family_report_json": prior_family_record["target_family_report_json"],
+                "output_prefix": str(output_prefix),
+                "target_family_report_json": str(resolved_missing_report),
+                "source": "inferred_local_split_bundle",
+                "bundle_label": bundle_dir.name,
+                "bundle_timestamp": bundle_timestamp,
+                "upper_bound_target_family_report_json": upper_bound_record["target_family_report_json"],
+            }
+        )
+
+    return inferred_records
+
+
+def find_prior_family_recovery_command_candidates(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
+    split_root: pathlib.Path | None = None,
+    max_matches: int = 3,
+) -> list[dict[str, str]]:
+    resolved_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    output_prefix = str(infer_report_output_prefix(resolved_missing_report))
+    recorded_records = [
+        record
+        for record in collect_recorded_recovery_command_records(search_paths=search_paths)
+        if record["output_prefix"] == output_prefix
+    ]
+    if recorded_records:
+        return recorded_records[: max(1, max_matches)]
+    return infer_local_missing_prior_family_recovery_commands(
+        resolved_missing_report,
+        search_paths=search_paths,
+        split_root=split_root,
+        max_matches=max_matches,
+    )
+
+
+def find_recorded_prior_family_recovery_commands(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
+    max_matches: int = 3,
+) -> list[str]:
+    return [
+        record["command"]
+        for record in find_prior_family_recovery_command_candidates(
+            missing_prior_family_report_json,
+            search_paths=search_paths,
+            max_matches=max_matches,
+        )
+        if record.get("source") == "recorded"
+    ]
 
 
 def build_missing_prior_family_dependency_chain_lines(
@@ -256,16 +450,39 @@ def build_missing_prior_family_dependency_chain_lines(
 
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
     resolved_path = missing_prior_family_report_json.expanduser().resolve(strict=False)
-    recovery_commands = find_recorded_prior_family_recovery_commands(resolved_path)
-    if not recovery_commands:
+    recovery_command_candidates = find_prior_family_recovery_command_candidates(resolved_path)
+    recorded_recovery_commands = [
+        record["command"]
+        for record in recovery_command_candidates
+        if record.get("source") == "recorded"
+    ]
+    inferred_recovery_commands = [
+        record["command"]
+        for record in recovery_command_candidates
+        if record.get("source") == "inferred_local_split_bundle"
+    ]
+    if not recovery_command_candidates:
         output_prefix = infer_report_output_prefix(resolved_path)
         return (
             f"missing prior family report json: {resolved_path}; rerun the recorded rebuild command for "
             f"{output_prefix} or pass a valid prior family report json explicitly"
         )
 
-    recovery_command_lines = "\n".join(f"  - {command}" for command in recovery_commands)
-    dependency_chain_lines = build_missing_prior_family_dependency_chain_lines(resolved_path)
+    recovery_sections: list[str] = []
+    if recorded_recovery_commands:
+        recovery_sections.append(
+            "recorded recovery command(s) for this output prefix:\n"
+            + "\n".join(f"  - {command}" for command in recorded_recovery_commands)
+        )
+    if inferred_recovery_commands:
+        recovery_sections.append(
+            "inferred local rebuild command(s) from nearby split-bundle mtimes:\n"
+            + "\n".join(f"  - {command}" for command in inferred_recovery_commands)
+        )
+
+    dependency_chain_lines = []
+    if recorded_recovery_commands:
+        dependency_chain_lines = build_missing_prior_family_dependency_chain_lines(resolved_path)
     dependency_chain_section = ""
     if dependency_chain_lines:
         dependency_chain_section = (
@@ -275,11 +492,194 @@ def build_missing_prior_family_report_message(missing_prior_family_report_json: 
 
     return (
         f"missing prior family report json: {resolved_path}\n"
-        "recorded recovery command(s) for this output prefix:\n"
-        f"{recovery_command_lines}\n"
+        f"{'\n'.join(recovery_sections)}\n"
         f"{dependency_chain_section}\n"
-        "rerun one of the recorded rebuild commands or pass a valid prior family report json explicitly"
+        "rerun one of the recovery commands or pass a valid prior family report json explicitly"
     )
+
+
+def build_missing_prior_family_recovery_plan(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    max_depth: int = 6,
+) -> list[dict[str, str]]:
+    current_missing_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    if current_missing_report.exists():
+        return []
+
+    visited_reports: set[str] = set()
+    latest_to_earliest_plan: list[dict[str, str]] = []
+    reached_existing_root = False
+
+    for _ in range(max(1, max_depth)):
+        report_key = str(current_missing_report)
+        if report_key in visited_reports:
+            raise RuntimeError(
+                "missing prior family recovery plan loops back to a previously visited report: "
+                f"{current_missing_report}"
+            )
+        visited_reports.add(report_key)
+
+        recovery_command_candidates = find_prior_family_recovery_command_candidates(
+            current_missing_report,
+            max_matches=3,
+        )
+        if not recovery_command_candidates:
+            if not current_missing_report.exists():
+                raise FileNotFoundError(build_missing_prior_family_report_message(current_missing_report))
+            reached_existing_root = True
+            break
+
+        recorded_candidates = [
+            candidate
+            for candidate in recovery_command_candidates
+            if candidate.get("source") == "recorded"
+        ]
+        inferred_candidates = [
+            candidate
+            for candidate in recovery_command_candidates
+            if candidate.get("source") == "inferred_local_split_bundle"
+        ]
+        if recorded_candidates:
+            selected_candidate = recorded_candidates[0]
+        elif len(inferred_candidates) == 1:
+            selected_candidate = inferred_candidates[0]
+        else:
+            raise FileNotFoundError(build_missing_prior_family_report_message(current_missing_report))
+
+        recovery_command = str(selected_candidate["command"])
+        command_details = extract_recorded_recovery_command_details(recovery_command)
+        if command_details is None:
+            command_details = {
+                "helper_name": str(selected_candidate["helper_name"]),
+                "prior_family_report_json": str(selected_candidate["prior_family_report_json"]),
+                "output_prefix": str(selected_candidate["output_prefix"]),
+            }
+
+        output_prefix = pathlib.Path(command_details["output_prefix"]).expanduser().resolve(strict=False)
+        _, target_family_report_json, _ = build_report_paths(output_prefix)
+        prior_family_report_json = pathlib.Path(
+            command_details["prior_family_report_json"]
+        ).expanduser().resolve(strict=False)
+
+        latest_to_earliest_plan.append(
+            {
+                "command": recovery_command,
+                "helper_name": command_details["helper_name"],
+                "prior_family_report_json": str(prior_family_report_json),
+                "output_prefix": str(output_prefix),
+                "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
+                "source": str(selected_candidate.get("source", "recorded")),
+                }
+        )
+
+        if prior_family_report_json.exists():
+            reached_existing_root = True
+            break
+        current_missing_report = prior_family_report_json
+
+    if not reached_existing_root:
+        raise RuntimeError(
+            "missing prior family recovery plan exceeded the configured max depth before reaching an existing root: "
+            f"{current_missing_report}; rerun with a larger --restore-missing-prior-family-chain-max-depth"
+        )
+
+    return list(reversed(latest_to_earliest_plan))
+
+
+def run_recorded_recovery_shell_command(command: str) -> subprocess.CompletedProcess[str]:
+    print("+ bash -lc", command)
+    return subprocess.run(
+        ["bash", "-lc", command],
+        check=False,
+        capture_output=False,
+        text=True,
+        cwd=REPO_ROOT,
+    )
+
+
+def build_executable_recorded_recovery_command(
+    command: str,
+    *,
+    helper_name: str,
+    restore_missing_prior_family_chain_max_depth: int,
+) -> str:
+    helper_basename = pathlib.Path(helper_name).name
+    if helper_basename != pathlib.Path(RECOVERY_REFRESH_HELPER).name:
+        return command
+    if "--restore-missing-prior-family-chain" in command:
+        return command
+
+    executable_command = f"{command} --restore-missing-prior-family-chain"
+    if "--restore-missing-prior-family-chain-max-depth" not in command:
+        executable_command += (
+            f" --restore-missing-prior-family-chain-max-depth {max(1, restore_missing_prior_family_chain_max_depth)}"
+        )
+    return executable_command
+
+
+def restore_missing_prior_family_recovery_chain(
+    missing_prior_family_report_json: pathlib.Path,
+    *,
+    max_depth: int = 6,
+) -> list[dict[str, object]]:
+    target_report = missing_prior_family_report_json.expanduser().resolve(strict=False)
+    if target_report.exists():
+        return []
+
+    recovery_plan = build_missing_prior_family_recovery_plan(target_report, max_depth=max_depth)
+    if not recovery_plan:
+        raise FileNotFoundError(build_missing_prior_family_report_message(target_report))
+
+    restored_steps: list[dict[str, object]] = []
+    for step in recovery_plan:
+        target_family_report_json = pathlib.Path(
+            str(step["target_family_report_json"])
+        ).expanduser().resolve(strict=False)
+        executable_command = build_executable_recorded_recovery_command(
+            str(step["command"]),
+            helper_name=str(step["helper_name"]),
+            restore_missing_prior_family_chain_max_depth=max_depth,
+        )
+        if target_family_report_json.exists():
+            restored_steps.append(
+                {
+                    **step,
+                    "executed_command": executable_command,
+                    "status": "already_present",
+                    "returncode": 0,
+                }
+            )
+            continue
+
+        completed = run_recorded_recovery_shell_command(executable_command)
+        step_result: dict[str, object] = {
+            **step,
+            "executed_command": executable_command,
+            "returncode": completed.returncode,
+        }
+        if completed.returncode != 0:
+            step_result["status"] = "failed"
+            restored_steps.append(step_result)
+            raise subprocess.CalledProcessError(
+                completed.returncode,
+                ["bash", "-lc", executable_command],
+            )
+        if not target_family_report_json.exists():
+            step_result["status"] = "missing_expected_output"
+            restored_steps.append(step_result)
+            raise FileNotFoundError(
+                "recorded recovery command completed without restoring expected family report json: "
+                f"{target_family_report_json} via `{executable_command}`"
+            )
+
+        step_result["status"] = "restored"
+        restored_steps.append(step_result)
+
+    if not target_report.exists():
+        raise FileNotFoundError(build_missing_prior_family_report_message(target_report))
+
+    return restored_steps
 
 
 def resolve_selection_mode(
@@ -4771,19 +5171,40 @@ def main() -> int:
         action="store_true",
         help="exit with the ignored-live guard status after rebuilding reports instead of succeeding on evidence capture",
     )
+    parser.add_argument(
+        "--restore-missing-prior-family-chain",
+        action="store_true",
+        help=(
+            "when prior_family_report_json is missing, rerun the recorded recovery chain from the earliest missing dependency "
+            "before attempting the live guard"
+        ),
+    )
+    parser.add_argument(
+        "--restore-missing-prior-family-chain-max-depth",
+        type=int,
+        default=6,
+        help="maximum recorded recovery-chain depth to follow when --restore-missing-prior-family-chain is set (default: 6)",
+    )
     args = parser.parse_args()
 
     output_prefix = args.output_prefix.expanduser()
     stdout_path, stderr_path, summary_path = build_transcript_paths(output_prefix)
     rebuild_script = args.rebuild_script.expanduser()
     prior_family_report_json = args.prior_family_report_json.expanduser().resolve()
+    restored_prior_family_recovery_steps: list[dict[str, object]] = []
 
     if not rebuild_script.exists():
         raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
     if not prior_family_report_json.exists():
-        raise FileNotFoundError(
-            build_missing_prior_family_report_message(prior_family_report_json)
-        )
+        if args.restore_missing_prior_family_chain:
+            restored_prior_family_recovery_steps = restore_missing_prior_family_recovery_chain(
+                prior_family_report_json,
+                max_depth=max(1, args.restore_missing_prior_family_chain_max_depth),
+            )
+        if not prior_family_report_json.exists():
+            raise FileNotFoundError(
+                build_missing_prior_family_report_message(prior_family_report_json)
+            )
 
     prior_family_report = load_json_object(prior_family_report_json)
     effective_test_name, test_name_source = resolve_test_name(
@@ -4953,6 +5374,15 @@ def main() -> int:
     summary["emitted_bundle_was_preexisting"] = emitted_bundle_was_preexisting_value
     summary["emitted_bundle_matches_discovered_bundle"] = emitted_bundle_matches_discovered_bundle
     summary["prior_family_report_json"] = str(prior_family_report_json)
+    summary["restore_missing_prior_family_chain_requested"] = args.restore_missing_prior_family_chain
+    summary["restore_missing_prior_family_chain_max_depth"] = max(
+        1, args.restore_missing_prior_family_chain_max_depth
+    )
+    summary["restored_prior_family_recovery_steps"] = restored_prior_family_recovery_steps
+    summary["restored_prior_family_recovery_step_count"] = len(restored_prior_family_recovery_steps)
+    summary["restored_prior_family_recovery_targets"] = [
+        str(step.get("target_family_report_json")) for step in restored_prior_family_recovery_steps
+    ]
     summary["test_name"] = effective_test_name
     summary["test_name_source"] = test_name_source
     summary["selection_mode"] = effective_selection_mode
@@ -5029,6 +5459,10 @@ def main() -> int:
     print(f"live_guard_stdout={stdout_path}")
     print(f"live_guard_stderr={stderr_path}")
     print(f"live_guard_summary={summary_path}")
+    print(
+        "restored_prior_family_recovery_step_count="
+        f"{summary['restored_prior_family_recovery_step_count']}"
+    )
     print(
         "newest_local_pair_claim_status="
         f"{summary['evidence_claims']['newest_local_pair']['status']}"

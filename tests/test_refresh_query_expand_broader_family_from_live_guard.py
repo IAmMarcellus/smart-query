@@ -1,4 +1,5 @@
 import contextlib
+import datetime
 import importlib.util
 import io
 import json
@@ -1559,6 +1560,199 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn(str(nested_missing_prior), message)
         self.assertIn("scripts/refresh_query_expand_broader_family_from_live_guard.py", message)
 
+    def test_build_missing_prior_family_report_message_includes_inferred_local_rebuild_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            candidate_bundle = split_root / "1778598292296957676-2861978"
+            candidate_bundle.mkdir()
+            candidate_mtime = datetime.datetime(2026, 5, 12, 15, 4, tzinfo=datetime.timezone.utc).timestamp()
+            os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            missing_prior = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{root / 'sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json'} "
+                f"{root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    message = MODULE.build_missing_prior_family_report_message(missing_prior)
+
+        self.assertIn("inferred local rebuild command(s)", message)
+        self.assertIn("1778598292296957676-2861978", message)
+        self.assertIn(str(root / "sq-20260512T1439Z-candidate-limit-live-refresh-family.json"), message)
+        self.assertIn(str(root / "sq-20260512T1451Z-candidate-limit-live-refresh"), message)
+
+    def test_build_missing_prior_family_report_message_infers_local_rebuild_commands_for_same_timestamp_bundle_summary_gap(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            for name, hour, minute in (
+                ("1778588998094267579-2616989", 12, 29),
+                ("1778592173364283311-2700815", 13, 22),
+            ):
+                candidate_bundle = split_root / name
+                candidate_bundle.mkdir()
+                candidate_mtime = datetime.datetime(2026, 5, 12, hour, minute, tzinfo=datetime.timezone.utc).timestamp()
+                os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            missing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{root / 'sq-20260512T0945Z-candidate-limit-live-refresh-family.json'} "
+                f"{root / 'sq-20260512T1145Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{root / 'sq-20260512T1145Z-candidate-limit-live-refresh-family.json'} "
+                f"{root / 'sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary'} --selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{root / 'sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json'} "
+                f"{root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    message = MODULE.build_missing_prior_family_report_message(missing_prior)
+
+        self.assertIn("inferred local rebuild command(s)", message)
+        self.assertIn("1778592173364283311-2700815", message)
+        self.assertIn(str(root / "sq-20260512T1145Z-candidate-limit-live-refresh-family.json"), message)
+
+    def test_build_missing_prior_family_recovery_plan_orders_steps_from_earliest_dependency(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            existing_prior = root / "sq-20260513T0205Z-candidate-limit-live-refresh-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            nested_missing_prior = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+            missing_prior = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Rebuild with `python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {nested_missing_prior} "
+                f"{root / 'sq-20260513T0433Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                "tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 "
+                "scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260513T0345Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                plan = MODULE.build_missing_prior_family_recovery_plan(missing_prior)
+
+        self.assertEqual(
+            [step["target_family_report_json"] for step in plan],
+            [
+                str(nested_missing_prior.resolve()),
+                str(missing_prior.resolve()),
+            ],
+        )
+        self.assertIn(
+            "python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py",
+            plan[0]["command"],
+        )
+        self.assertIn(
+            "scripts/rebuild_query_expand_broader_family_reports.py",
+            plan[1]["command"],
+        )
+
+    def test_build_missing_prior_family_recovery_plan_raises_for_unrecorded_root_dependency(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            missing_prior = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            nested_missing_prior = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Rebuild with `python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {nested_missing_prior} "
+                f"{root / 'sq-20260513T0433Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with self.assertRaisesRegex(FileNotFoundError, str(nested_missing_prior.resolve())):
+                    MODULE.build_missing_prior_family_recovery_plan(missing_prior)
+
+    def test_build_missing_prior_family_recovery_plan_uses_single_inferred_local_rebuild_step(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            candidate_bundle = split_root / "1778598292296957676-2861978"
+            candidate_bundle.mkdir()
+            candidate_mtime = datetime.datetime(2026, 5, 12, 15, 4, tzinfo=datetime.timezone.utc).timestamp()
+            os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            existing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            missing_1439 = root / "sq-20260512T1439Z-candidate-limit-live-refresh-family.json"
+            missing_1451 = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            missing_1616 = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_1451} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    plan = MODULE.build_missing_prior_family_recovery_plan(missing_1616)
+
+        self.assertEqual(
+            [step["target_family_report_json"] for step in plan],
+            [
+                str(missing_1439.resolve()),
+                str(missing_1451.resolve()),
+                str(missing_1616.resolve()),
+            ],
+        )
+        self.assertEqual(plan[1]["source"], "inferred_local_split_bundle")
+        self.assertIn("1778598292296957676-2861978", plan[1]["command"])
+
+    def test_build_missing_prior_family_recovery_plan_raises_for_ambiguous_inferred_local_root(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            for name, minute in (("1778598000000000000-1111111", 2), ("1778598292296957676-2861978", 4)):
+                candidate_bundle = split_root / name
+                candidate_bundle.mkdir()
+                candidate_mtime = datetime.datetime(2026, 5, 12, 15, minute, tzinfo=datetime.timezone.utc).timestamp()
+                os.utime(candidate_bundle, (candidate_mtime, candidate_mtime))
+
+            missing_prior = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{root / 'sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json'} "
+                f"{root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} --selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE, "DEFAULT_SPLIT_ROOT", split_root):
+                    with self.assertRaisesRegex(FileNotFoundError, "inferred local rebuild command"):
+                        MODULE.build_missing_prior_family_recovery_plan(missing_prior)
+
     def test_emitted_bundle_was_preexisting_detects_preexisting_split_bundle_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             split_root = pathlib.Path(temp_dir) / "split-root"
@@ -1647,6 +1841,96 @@ class MainFlowTests(unittest.TestCase):
             self.assertIn(str(nested_missing_prior.resolve()), str(exc.exception))
             self.assertIn("scripts/rebuild_query_expand_broader_family_reports.py", str(exc.exception))
             self.assertIn("scripts/refresh_query_expand_broader_family_from_live_guard.py", str(exc.exception))
+
+    def test_main_can_restore_missing_prior_family_chain_before_running_live_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            existing_prior = root / "sq-20260513T0205Z-candidate-limit-live-refresh-family.json"
+            existing_prior.write_text("{}\n", encoding="utf-8")
+            nested_missing_prior = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+            missing_prior = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            nested_output_prefix = root / "sq-20260513T0345Z-candidate-limit-live-refresh"
+            missing_output_prefix = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Rebuild with `python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {nested_missing_prior} {missing_output_prefix} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                "tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 "
+                "scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {nested_output_prefix} --selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+            output_prefix = root / "artifacts" / "sq-refresh"
+            bundle_label = "1778529985228726963-1045239"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: /tmp/query-expand-side-by-side/{bundle_label}\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(argv, **kwargs):
+                if argv[:2] == ["bash", "-lc"]:
+                    self.assertEqual(kwargs.get("cwd"), MODULE.REPO_ROOT)
+                    command = argv[2]
+                    if str(missing_output_prefix) in command:
+                        write_stub_rebuilt_reports(missing_output_prefix)
+                    elif str(nested_output_prefix) in command:
+                        self.assertIn("--restore-missing-prior-family-chain", command)
+                        write_stub_rebuilt_reports(nested_output_prefix)
+                    else:
+                        raise AssertionError(f"unexpected recovery command: {command}")
+                    return subprocess.CompletedProcess(args=argv, returncode=0, stdout="", stderr="")
+
+                if argv[:3] == ["cargo", "test", "-q"]:
+                    return live_guard
+
+                if len(argv) >= 2 and argv[1] == str(rebuild_script):
+                    write_rebuilt_reports_with_evidence_claims(output_prefix, bundle_label)
+                    return rebuild
+
+                raise AssertionError(f"unexpected subprocess call: {argv}")
+
+            stdout_buffer = io.StringIO()
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", (docs_path,)):
+                with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                    argv = [
+                        "refresh",
+                        str(missing_prior),
+                        str(output_prefix),
+                        "--rebuild-script",
+                        str(rebuild_script),
+                        "--restore-missing-prior-family-chain",
+                    ]
+                    with mock.patch.object(MODULE.sys, "argv", argv):
+                        with contextlib.redirect_stdout(stdout_buffer):
+                            exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(missing_prior.exists())
+            summary = json.loads(
+                (output_prefix.parent / "sq-refresh-live-guard-summary.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(summary["restored_prior_family_recovery_step_count"], 2)
+            self.assertEqual(
+                summary["restored_prior_family_recovery_targets"],
+                [
+                    str(nested_missing_prior.resolve()),
+                    str(missing_prior.resolve()),
+                ],
+            )
+            self.assertIn(
+                "restored_prior_family_recovery_step_count=2",
+                stdout_buffer.getvalue(),
+            )
 
     def test_main_records_separate_pair_family_and_reread_claims_in_summary_and_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
