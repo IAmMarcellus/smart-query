@@ -1362,8 +1362,17 @@ def write_prior_family_recovery_failure_summary(
         summary["prior_family_recovery_report_json_chain_summary"] = preferred_recovery_progress.get(
             "recovery_report_json_chain_summary"
         )
+        summary["prior_family_recovery_plan_step_count"] = int(
+            preferred_recovery_progress.get("recovery_plan_step_count", 0)
+        )
         summary["prior_family_recovery_step_source_counts"] = dict(
             preferred_recovery_progress.get("recovery_plan_step_source_counts", {})
+        )
+        summary["prior_family_recovery_recorded_target_family_report_jsons"] = list(
+            preferred_recovery_progress.get("recovery_plan_recorded_target_family_report_jsons", [])
+        )
+        summary["prior_family_recovery_inferred_target_family_report_jsons"] = list(
+            preferred_recovery_progress.get("recovery_plan_inferred_target_family_report_jsons", [])
         )
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

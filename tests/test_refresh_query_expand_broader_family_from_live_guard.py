@@ -2741,7 +2741,16 @@ class MainFlowTests(unittest.TestCase):
                     str(missing_later.resolve()),
                 ],
             )
+            self.assertEqual(summary["prior_family_recovery_plan_step_count"], 2)
             self.assertEqual(summary["prior_family_recovery_step_source_counts"], {"recorded": 2})
+            self.assertEqual(
+                summary["prior_family_recovery_recorded_target_family_report_jsons"],
+                [
+                    str(missing_prior.resolve()),
+                    str(missing_later.resolve()),
+                ],
+            )
+            self.assertEqual(summary["prior_family_recovery_inferred_target_family_report_jsons"], [])
             self.assertIn(
                 str(missing_later.resolve()),
                 summary["prior_family_recovery_report_json_chain_summary"],
