@@ -2397,6 +2397,95 @@ class ResolveHelperTests(unittest.TestCase):
             self.assertFalse(ambiguous_choice_two.exists())
             self.assertFalse(skipped_after_stop.exists())
 
+    def test_write_prior_family_recovery_document_summarizes_chain_and_reconstruction_handoff(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+
+            document_path = MODULE.write_prior_family_recovery_document(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                summary={
+                    "status": "missing_prior_family_report",
+                    "restore_missing_prior_family_chain_requested": True,
+                    "restore_missing_prior_family_chain_max_depth": 52,
+                    "prior_family_recovery_progress_source": "selected_recovery_progress",
+                    "prior_family_recovery_status": "blocked",
+                    "prior_family_recovery_start_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_report_json_chain_summary": "04:33 -> 03:45 -> ... -> 13:54",
+                    "prior_family_recovery_plan_step_count": 2,
+                    "prior_family_recovery_step_source_counts": {
+                        "recorded": 1,
+                        "inferred_local_split_bundle": 1,
+                    },
+                    "prior_family_recovery_plan_steps": [
+                        {
+                            "source": "recorded",
+                            "target_family_report_json": "/tmp/sq-20260513T0345Z-candidate-limit-live-refresh-family.json",
+                            "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out --selection-mode require-command-capture-compatible",
+                        },
+                        {
+                            "source": "inferred_local_split_bundle",
+                            "target_family_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                            "command": "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778 /tmp/prior /tmp/out --selection-mode require-command-capture-compatible",
+                        },
+                    ],
+                    "prior_family_recovery_reconstruction_requires_manual_choice": True,
+                    "prior_family_recovery_reconstruction_script_path": str(root / "sq-refresh-live-guard-reconstruction.sh"),
+                    "prior_family_recovery_reconstruction_segments": [
+                        {
+                            "source": "prior_family_recovery_blocked_report_recovery",
+                            "status": "existing_root",
+                            "command_count": 1,
+                            "report_json_chain": [
+                                "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                                "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                            ],
+                            "executable_commands": [
+                                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/a /tmp/b --restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 52"
+                            ],
+                        },
+                        {
+                            "source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                            "command_count": 2,
+                            "ambiguous": True,
+                            "target_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                            "executable_commands": [
+                                "python3 scripts/rebuild_query_expand_broader_family_reports.py 111 /tmp/c /tmp/d",
+                                "python3 scripts/rebuild_query_expand_broader_family_reports.py 222 /tmp/c /tmp/e",
+                            ],
+                        },
+                    ],
+                    "prior_family_recovery_blocked_report_diagnostics": {
+                        "missing_prior_family_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                        "dependency_chain_lines": [
+                            "... dependency chain truncated after 6 recorded step(s); continue inspecting from /tmp/sq-20260512T1809Z-candidate-limit-live-refresh-family.json"
+                        ],
+                        "recorded_recovery_commands": [
+                            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/c /tmp/d"
+                        ],
+                        "inferred_local_rebuild_commands": [
+                            "python3 scripts/rebuild_query_expand_broader_family_reports.py 111 /tmp/c /tmp/d"
+                        ],
+                    },
+                    "prior_family_recovery_error": "blocked on /tmp/sq-20260511T1354Z-live-refresh-family.json",
+                },
+            )
+
+            self.assertTrue(document_path.exists())
+            document_text = document_path.read_text(encoding="utf-8")
+
+        self.assertEqual(document_path.name, "sq-refresh-live-guard-recovery.md")
+        self.assertIn("# Prior family recovery handoff", document_text)
+        self.assertIn("04:33 -> 03:45 -> ... -> 13:54", document_text)
+        self.assertIn("## Recovery plan steps", document_text)
+        self.assertIn("## Reconstruction segments", document_text)
+        self.assertIn("Manual choice required: `True`", document_text)
+        self.assertIn("## Blocked report diagnostics", document_text)
+        self.assertIn("dependency chain truncated after 6 recorded step(s)", document_text)
+
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -3084,6 +3173,25 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn("manual choice required for reconstruction segment 2", reconstruction_script)
             self.assertIn("exit 1", reconstruction_script)
+            self.assertTrue(summary["prior_family_recovery_document_present"])
+            recovery_document_path = pathlib.Path(summary["prior_family_recovery_document_path"])
+            self.assertTrue(recovery_document_path.exists())
+            recovery_document = recovery_document_path.read_text(encoding="utf-8")
+            self.assertIn("# Prior family recovery handoff", recovery_document)
+            self.assertIn(
+                str(existing_prior.resolve()),
+                recovery_document,
+            )
+            self.assertIn(
+                str(missing_prior.resolve()),
+                recovery_document,
+            )
+            self.assertIn("## Reconstruction segments", recovery_document)
+            self.assertIn("## Recovery plan steps", recovery_document)
+            self.assertIn(
+                summary["prior_family_recovery_reconstruction_script_path"],
+                recovery_document,
+            )
 
     def test_main_writes_shared_prior_progress_inside_ambiguous_recovery_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

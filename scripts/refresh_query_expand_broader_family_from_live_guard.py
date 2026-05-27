@@ -1229,6 +1229,190 @@ def write_prior_family_reconstruction_script(
     return script_path
 
 
+def build_prior_family_recovery_document_path(summary_path: pathlib.Path) -> pathlib.Path:
+    summary_name = summary_path.name
+    summary_suffix = "-live-guard-summary.json"
+    if summary_name.endswith(summary_suffix):
+        return summary_path.with_name(summary_name[: -len(summary_suffix)] + "-live-guard-recovery.md")
+    return summary_path.with_name(summary_name + ".recovery.md")
+
+
+def render_prior_family_recovery_document(
+    *,
+    summary_path: pathlib.Path,
+    prior_family_report_json: pathlib.Path,
+    summary: dict[str, object],
+) -> str:
+    def append_optional_bullet(lines: list[str], label: str, value: object) -> None:
+        if value is None:
+            return
+        if isinstance(value, str) and not value:
+            return
+        lines.append(f"- {label}: `{value}`")
+
+    lines = [
+        "# Prior family recovery handoff",
+        "",
+        f"- Summary JSON: `{summary_path}`",
+        f"- Requested prior family report: `{prior_family_report_json}`",
+        f"- Summary status: `{summary.get('status') or 'unknown'}`",
+        f"- Restore missing prior family chain requested: `{bool(summary.get('restore_missing_prior_family_chain_requested'))}`",
+        f"- Restore missing prior family chain max depth: `{int(summary.get('restore_missing_prior_family_chain_max_depth') or 0)}`",
+    ]
+    append_optional_bullet(lines, "Recovery progress source", summary.get("prior_family_recovery_progress_source"))
+    append_optional_bullet(
+        lines,
+        "Blocked report diagnostics source",
+        summary.get("prior_family_recovery_blocked_report_diagnostics_source"),
+    )
+    append_optional_bullet(
+        lines,
+        "Blocked report recovery progress source",
+        summary.get("prior_family_recovery_blocked_report_recovery_progress_source"),
+    )
+    append_optional_bullet(lines, "Recovery status", summary.get("prior_family_recovery_status"))
+    append_optional_bullet(lines, "Start report", summary.get("prior_family_recovery_start_report_json"))
+    append_optional_bullet(lines, "Blocked report", summary.get("prior_family_recovery_blocked_report_json"))
+    append_optional_bullet(lines, "Existing root report", summary.get("prior_family_recovery_existing_root_report_json"))
+    append_optional_bullet(
+        lines,
+        "Report chain summary",
+        summary.get("prior_family_recovery_report_json_chain_summary"),
+    )
+    append_optional_bullet(lines, "Recovery error", summary.get("prior_family_recovery_error"))
+    append_optional_bullet(
+        lines,
+        "Reconstruction script",
+        summary.get("prior_family_recovery_reconstruction_script_path"),
+    )
+    lines.append(
+        "- Reconstruction requires manual choice: "
+        f"`{bool(summary.get('prior_family_recovery_reconstruction_requires_manual_choice'))}`"
+    )
+    lines.append(
+        "- Recovery plan step count: "
+        f"`{int(summary.get('prior_family_recovery_plan_step_count') or 0)}`"
+    )
+
+    step_source_counts = summary.get("prior_family_recovery_step_source_counts")
+    if isinstance(step_source_counts, dict) and step_source_counts:
+        lines.append("")
+        lines.append("## Recovery plan step source counts")
+        lines.append("")
+        for source_name, count in step_source_counts.items():
+            lines.append(f"- `{source_name}`: `{count}`")
+
+    report_json_chain = summary.get("prior_family_recovery_report_json_chain")
+    if isinstance(report_json_chain, list) and report_json_chain:
+        lines.append("")
+        lines.append("## Recovery report chain")
+        lines.append("")
+        for index, report_json in enumerate(report_json_chain, start=1):
+            lines.append(f"{index}. `{report_json}`")
+
+    plan_steps = summary.get("prior_family_recovery_plan_steps")
+    if isinstance(plan_steps, list) and plan_steps:
+        lines.append("")
+        lines.append("## Recovery plan steps")
+        lines.append("")
+        for index, raw_step in enumerate(plan_steps, start=1):
+            step = raw_step if isinstance(raw_step, dict) else {}
+            command = step.get("command")
+            target_report_json = step.get("target_family_report_json")
+            source = step.get("source")
+            label_parts = [f"{index}."]
+            if source:
+                label_parts.append(f"[{source}]")
+            if target_report_json:
+                label_parts.append(f"target `{target_report_json}`")
+            lines.append(" ".join(label_parts))
+            if isinstance(command, str) and command:
+                lines.append(f"   - command: `{command}`")
+
+    blocked_report_diagnostics = summary.get("prior_family_recovery_blocked_report_diagnostics")
+    if isinstance(blocked_report_diagnostics, dict) and blocked_report_diagnostics:
+        lines.append("")
+        lines.append("## Blocked report diagnostics")
+        lines.append("")
+        missing_prior_family_report_json = blocked_report_diagnostics.get(
+            "missing_prior_family_report_json"
+        )
+        if missing_prior_family_report_json:
+            lines.append(
+                f"- Missing prior family report: `{missing_prior_family_report_json}`"
+            )
+        dependency_chain_lines = blocked_report_diagnostics.get("dependency_chain_lines")
+        if isinstance(dependency_chain_lines, list) and dependency_chain_lines:
+            lines.append("")
+            lines.append("### Dependency chain notes")
+            lines.append("")
+            for line in dependency_chain_lines:
+                lines.append(f"- {line}")
+        for field_name in (
+            "recorded_recovery_commands",
+            "inferred_local_rebuild_commands",
+        ):
+            commands = blocked_report_diagnostics.get(field_name)
+            if not isinstance(commands, list) or not commands:
+                continue
+            lines.append("")
+            lines.append(f"### {field_name}")
+            lines.append("")
+            for command in commands:
+                lines.append(f"- `{command}`")
+
+    reconstruction_segments = summary.get("prior_family_recovery_reconstruction_segments")
+    if isinstance(reconstruction_segments, list) and reconstruction_segments:
+        lines.append("")
+        lines.append("## Reconstruction segments")
+        lines.append("")
+        for index, raw_segment in enumerate(reconstruction_segments, start=1):
+            segment = raw_segment if isinstance(raw_segment, dict) else {}
+            source = segment.get("source") or f"segment_{index}"
+            status = segment.get("status") or ""
+            command_count = int(segment.get("command_count") or 0)
+            manual_choice = bool(segment.get("ambiguous"))
+            header = f"### Segment {index} — `{source}`"
+            lines.append(header)
+            lines.append("")
+            lines.append(f"- Status: `{status or 'unknown'}`")
+            lines.append(f"- Command count: `{command_count}`")
+            lines.append(f"- Manual choice required: `{manual_choice}`")
+            target_report_json = segment.get("target_report_json")
+            if target_report_json:
+                lines.append(f"- Target report: `{target_report_json}`")
+            report_chain = segment.get("report_json_chain")
+            if isinstance(report_chain, list) and report_chain:
+                lines.append("- Report chain:")
+                for report_json in report_chain:
+                    lines.append(f"  - `{report_json}`")
+            executable_commands = segment.get("executable_commands")
+            if isinstance(executable_commands, list) and executable_commands:
+                lines.append("- Executable commands:")
+                for command in executable_commands:
+                    lines.append(f"  - `{command}`")
+            lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_prior_family_recovery_document(
+    *,
+    summary_path: pathlib.Path,
+    prior_family_report_json: pathlib.Path,
+    summary: dict[str, object],
+) -> pathlib.Path:
+    document_path = build_prior_family_recovery_document_path(summary_path)
+    document_content = render_prior_family_recovery_document(
+        summary_path=summary_path,
+        prior_family_report_json=prior_family_report_json,
+        summary=summary,
+    )
+    document_path.parent.mkdir(parents=True, exist_ok=True)
+    document_path.write_text(document_content, encoding="utf-8")
+    return document_path
+
+
 def is_selectable_recovery_progress_candidate(progress: object) -> bool:
     return isinstance(progress, dict) and bool(
         progress.get("recovery_report_json_chain") or progress.get("status")
@@ -2059,6 +2243,13 @@ def write_prior_family_recovery_failure_summary(
     )
     if reconstruction_script_path is not None:
         summary["prior_family_recovery_reconstruction_script_path"] = str(reconstruction_script_path)
+    recovery_document_path = write_prior_family_recovery_document(
+        summary_path=summary_path,
+        prior_family_report_json=prior_family_report_json,
+        summary=summary,
+    )
+    summary["prior_family_recovery_document_present"] = True
+    summary["prior_family_recovery_document_path"] = str(recovery_document_path)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
