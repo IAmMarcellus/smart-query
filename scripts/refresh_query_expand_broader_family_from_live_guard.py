@@ -898,9 +898,11 @@ def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, 
     return annotated_progress
 
 
-def copy_preferred_recovery_progress_summary_fields(
+def copy_recovery_progress_summary_fields(
     summary: dict[str, object],
-    preferred_recovery_progress: dict[str, object],
+    progress: dict[str, object],
+    *,
+    prefix: str,
 ) -> None:
     for field_name in (
         "status",
@@ -923,23 +925,70 @@ def copy_preferred_recovery_progress_summary_fields(
         "terminal_iterations",
         "terminal_blocked_report_diagnostics",
     ):
-        field_value = preferred_recovery_progress.get(field_name)
+        field_value = progress.get(field_name)
         if field_value is not None:
-            summary[f"prior_family_recovery_{field_name}"] = field_value
+            summary[f"{prefix}{field_name}"] = field_value
+
+
+def copy_recovery_progress_summary_chain_fields(
+    summary: dict[str, object],
+    progress: dict[str, object],
+    *,
+    prefix: str,
+) -> None:
+    summary[f"{prefix}report_json_chain"] = list(progress.get("recovery_report_json_chain", []))
+    summary[f"{prefix}report_json_chain_summary"] = progress.get("recovery_report_json_chain_summary")
+    summary[f"{prefix}plan_steps"] = list(progress.get("recovery_plan_steps", []))
+    summary[f"{prefix}commands"] = list(progress.get("recovery_plan_commands", []))
+    summary[f"{prefix}plan_step_count"] = int(progress.get("recovery_plan_step_count", 0))
+    summary[f"{prefix}step_source_counts"] = dict(progress.get("recovery_plan_step_source_counts", {}))
+    summary[f"{prefix}recorded_target_family_report_jsons"] = list(
+        progress.get("recovery_plan_recorded_target_family_report_jsons", [])
+    )
+    summary[f"{prefix}inferred_target_family_report_jsons"] = list(
+        progress.get("recovery_plan_inferred_target_family_report_jsons", [])
+    )
+
+
+def copy_preferred_recovery_progress_summary_fields(
+    summary: dict[str, object],
+    preferred_recovery_progress: dict[str, object],
+) -> None:
+    copy_recovery_progress_summary_fields(
+        summary,
+        preferred_recovery_progress,
+        prefix="prior_family_recovery_",
+    )
+
+
+
+def select_preferred_recovery_progress_candidate(
+    *candidates: tuple[str, object],
+) -> tuple[str, dict[str, object]] | None:
+    for source_name, candidate in candidates:
+        if isinstance(candidate, dict) and candidate.get("recovery_report_json_chain"):
+            return source_name, candidate
+    for source_name, candidate in candidates:
+        if isinstance(candidate, dict) and candidate.get("status"):
+            return source_name, candidate
+    return None
 
 
 
 def select_preferred_recovery_progress_for_summary(
     recovery_diagnostics: dict[str, object],
 ) -> dict[str, object] | None:
-    for candidate in (
-        recovery_diagnostics.get("selected_recovery_progress"),
-        recovery_diagnostics.get("inspection"),
-        recovery_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
-    ):
-        if isinstance(candidate, dict) and candidate.get("recovery_report_json_chain"):
-            return candidate
-    return None
+    selected_candidate = select_preferred_recovery_progress_candidate(
+        ("selected_recovery_progress", recovery_diagnostics.get("selected_recovery_progress")),
+        ("inspection", recovery_diagnostics.get("inspection")),
+        (
+            "shared_candidate_prior_family_recovery_progress",
+            recovery_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
+        ),
+    )
+    if selected_candidate is None:
+        return None
+    return selected_candidate[1]
 
 
 def select_preferred_blocked_report_diagnostics_for_summary(
@@ -1004,6 +1053,23 @@ def copy_blocked_report_diagnostics_summary_fields(
         field_value = blocked_report_diagnostics.get(field_name)
         if isinstance(field_value, list):
             summary[f"prior_family_recovery_blocked_report_{field_name}"] = list(field_value)
+
+
+
+def select_preferred_blocked_report_recovery_progress_for_summary(
+    blocked_report_diagnostics: dict[str, object],
+) -> tuple[str, dict[str, object]] | None:
+    return select_preferred_recovery_progress_candidate(
+        (
+            "selected_recovery_progress",
+            blocked_report_diagnostics.get("selected_recovery_progress"),
+        ),
+        (
+            "shared_candidate_prior_family_recovery_progress",
+            blocked_report_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
+        ),
+    )
+
 
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
     report_diagnostics = build_missing_prior_family_report_diagnostics(missing_prior_family_report_json)
@@ -1486,6 +1552,13 @@ def write_prior_family_recovery_failure_summary(
         prior_family_recovery_diagnostics,
         preferred_recovery_progress,
     )
+    blocked_report_recovery_progress_for_summary: tuple[str, dict[str, object]] | None = None
+    if blocked_report_diagnostics_for_summary is not None:
+        blocked_report_recovery_progress_for_summary = (
+            select_preferred_blocked_report_recovery_progress_for_summary(
+                blocked_report_diagnostics_for_summary,
+            )
+        )
     summary = {
         "status": "missing_prior_family_report",
         "prior_family_report_json": str(prior_family_report_json),
@@ -1505,32 +1578,30 @@ def write_prior_family_recovery_failure_summary(
     }
     if preferred_recovery_progress is not None:
         copy_preferred_recovery_progress_summary_fields(summary, preferred_recovery_progress)
-        summary["prior_family_recovery_report_json_chain"] = list(
-            preferred_recovery_progress.get("recovery_report_json_chain", [])
-        )
-        summary["prior_family_recovery_report_json_chain_summary"] = preferred_recovery_progress.get(
-            "recovery_report_json_chain_summary"
-        )
-        summary["prior_family_recovery_plan_steps"] = list(
-            preferred_recovery_progress.get("recovery_plan_steps", [])
-        )
-        summary["prior_family_recovery_commands"] = list(
-            preferred_recovery_progress.get("recovery_plan_commands", [])
-        )
-        summary["prior_family_recovery_plan_step_count"] = int(
-            preferred_recovery_progress.get("recovery_plan_step_count", 0)
-        )
-        summary["prior_family_recovery_step_source_counts"] = dict(
-            preferred_recovery_progress.get("recovery_plan_step_source_counts", {})
-        )
-        summary["prior_family_recovery_recorded_target_family_report_jsons"] = list(
-            preferred_recovery_progress.get("recovery_plan_recorded_target_family_report_jsons", [])
-        )
-        summary["prior_family_recovery_inferred_target_family_report_jsons"] = list(
-            preferred_recovery_progress.get("recovery_plan_inferred_target_family_report_jsons", [])
+        copy_recovery_progress_summary_chain_fields(
+            summary,
+            preferred_recovery_progress,
+            prefix="prior_family_recovery_",
         )
     if blocked_report_diagnostics_for_summary is not None:
         copy_blocked_report_diagnostics_summary_fields(summary, blocked_report_diagnostics_for_summary)
+    if blocked_report_recovery_progress_for_summary is not None:
+        blocked_report_recovery_progress_source, blocked_report_recovery_progress = (
+            blocked_report_recovery_progress_for_summary
+        )
+        summary[
+            "prior_family_recovery_blocked_report_recovery_progress_source"
+        ] = blocked_report_recovery_progress_source
+        copy_recovery_progress_summary_fields(
+            summary,
+            blocked_report_recovery_progress,
+            prefix="prior_family_recovery_blocked_report_recovery_",
+        )
+        copy_recovery_progress_summary_chain_fields(
+            summary,
+            blocked_report_recovery_progress,
+            prefix="prior_family_recovery_blocked_report_recovery_",
+        )
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

@@ -2554,6 +2554,29 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
                 [],
             )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_progress_source"],
+                "shared_candidate_prior_family_recovery_progress",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_status"],
+                "existing_root",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_existing_root_report_json"],
+                str(existing_prior.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_report_json_chain"],
+                [
+                    str(existing_prior.resolve()),
+                    str((root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()),
+                ],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_plan_step_count"],
+                1,
+            )
             self.assertIn(
                 "1778598000000000000-1111111",
                 summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"][0],
@@ -2706,6 +2729,29 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
                 [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_progress_source"],
+                "shared_candidate_prior_family_recovery_progress",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_status"],
+                "existing_root",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_existing_root_report_json"],
+                str(existing_prior.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_report_json_chain"],
+                [
+                    str(existing_prior.resolve()),
+                    str((root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()),
+                ],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_plan_step_count"],
+                1,
             )
             self.assertIn(
                 "1778598000000000000-1111111",
@@ -2917,6 +2963,14 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
                 [],
+            )
+            self.assertNotIn(
+                "prior_family_recovery_blocked_report_recovery_progress_source",
+                summary,
+            )
+            self.assertNotIn(
+                "prior_family_recovery_blocked_report_recovery_plan_step_count",
+                summary,
             )
             self.assertIn(
                 str(missing_root.resolve()),
