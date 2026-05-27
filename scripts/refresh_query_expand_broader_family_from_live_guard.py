@@ -2386,10 +2386,13 @@ def extract_blocked_report_diagnostics_from_progress(
     return None
 
 
-def select_preferred_blocked_report_diagnostics_for_summary(
+def collect_blocked_report_diagnostics_candidates_for_summary(
     recovery_diagnostics: dict[str, object],
     preferred_recovery_progress: tuple[str, dict[str, object]] | None,
-) -> tuple[str, dict[str, object]] | None:
+) -> list[tuple[str, dict[str, object]]]:
+    candidate_sources: list[tuple[str, dict[str, object]]] = []
+    seen_sources: set[str] = set()
+
     candidate_progresses: list[tuple[str, object]] = []
     if preferred_recovery_progress is not None:
         candidate_progresses.append(preferred_recovery_progress)
@@ -2406,70 +2409,117 @@ def select_preferred_blocked_report_diagnostics_for_summary(
 
     for source_name, candidate in candidate_progresses:
         blocked_report_diagnostics = extract_blocked_report_diagnostics_from_progress(source_name, candidate)
-        if blocked_report_diagnostics is not None:
-            return blocked_report_diagnostics
-    return None
+        if blocked_report_diagnostics is None:
+            continue
+        nested_source_name, nested_diagnostics = blocked_report_diagnostics
+        if nested_source_name in seen_sources:
+            continue
+        seen_sources.add(nested_source_name)
+        candidate_sources.append((nested_source_name, nested_diagnostics))
+
+    return candidate_sources
+
+
+BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS = (
+    "missing_prior_family_report_json",
+    "missing_prior_family_report_exists",
+    "recovery_command_candidate_count",
+    "recorded_recovery_command_count",
+    "inferred_local_rebuild_command_count",
+)
+BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS = (
+    "recorded_recovery_commands",
+    "inferred_local_rebuild_commands",
+    "dependency_chain_lines",
+)
+BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS = (
+    "selected_recovery_progress",
+    "shared_candidate_prior_family_recovery_progress",
+)
+
+
+def merge_blocked_report_diagnostics_candidates_for_summary(
+    primary_diagnostics: dict[str, object],
+    fallback_diagnostics_candidates: Sequence[dict[str, object]],
+) -> dict[str, object]:
+    merged_diagnostics = dict(primary_diagnostics)
+
+    for fallback_diagnostics in fallback_diagnostics_candidates:
+        if not isinstance(fallback_diagnostics, dict):
+            continue
+
+        for field_name in BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS:
+            current_value = merged_diagnostics.get(field_name)
+            fallback_value = fallback_diagnostics.get(field_name)
+            if current_value is None and fallback_value is not None:
+                merged_diagnostics[field_name] = fallback_value
+                continue
+            if isinstance(current_value, (int, float)) and not isinstance(current_value, bool) and current_value <= 0:
+                if isinstance(fallback_value, (int, float)) and not isinstance(fallback_value, bool) and fallback_value > 0:
+                    merged_diagnostics[field_name] = fallback_value
+
+        for field_name in BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS:
+            current_value = merged_diagnostics.get(field_name)
+            fallback_value = fallback_diagnostics.get(field_name)
+            if isinstance(current_value, list) and current_value:
+                continue
+            if isinstance(fallback_value, list) and fallback_value:
+                merged_diagnostics[field_name] = list(fallback_value)
+            elif field_name not in merged_diagnostics and isinstance(fallback_value, list):
+                merged_diagnostics[field_name] = list(fallback_value)
+
+        for field_name in BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS:
+            if is_selectable_recovery_progress_candidate(merged_diagnostics.get(field_name)):
+                continue
+            fallback_value = fallback_diagnostics.get(field_name)
+            if is_selectable_recovery_progress_candidate(fallback_value):
+                merged_diagnostics[field_name] = fallback_value
+
+    return merged_diagnostics
+
+
+def select_preferred_blocked_report_diagnostics_for_summary(
+    recovery_diagnostics: dict[str, object],
+    preferred_recovery_progress: tuple[str, dict[str, object]] | None,
+) -> tuple[str, dict[str, object]] | None:
+    candidates = collect_blocked_report_diagnostics_candidates_for_summary(
+        recovery_diagnostics,
+        preferred_recovery_progress,
+    )
+    if not candidates:
+        return None
+
+    primary_source_name, primary_diagnostics = candidates[0]
+    merged_diagnostics = merge_blocked_report_diagnostics_candidates_for_summary(
+        primary_diagnostics,
+        [candidate for _, candidate in candidates[1:]],
+    )
+    return primary_source_name, merged_diagnostics
 
 
 def collect_blocked_report_diagnostics_candidate_sources(
     recovery_diagnostics: dict[str, object],
     preferred_recovery_progress: tuple[str, dict[str, object]] | None,
 ) -> list[str]:
-    candidate_sources: list[str] = []
-    seen_sources: set[str] = set()
-
-    def append_candidate(source: tuple[str, dict[str, object]] | None) -> None:
-        if source is None:
-            return
-        source_name, _ = source
-        if source_name in seen_sources:
-            return
-        seen_sources.add(source_name)
-        candidate_sources.append(source_name)
-
-    candidate_progresses: list[tuple[str, object]] = []
-    if preferred_recovery_progress is not None:
-        candidate_progresses.append(preferred_recovery_progress)
-    candidate_progresses.extend(
-        [
-            ("inspection", recovery_diagnostics.get("inspection")),
-            ("selected_recovery_progress", recovery_diagnostics.get("selected_recovery_progress")),
-            (
-                "shared_candidate_prior_family_recovery_progress",
-                recovery_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
-            ),
-        ]
-    )
-
-    for source_name, candidate in candidate_progresses:
-        append_candidate(extract_blocked_report_diagnostics_from_progress(source_name, candidate))
-
-    return candidate_sources
+    return [
+        source_name
+        for source_name, _ in collect_blocked_report_diagnostics_candidates_for_summary(
+            recovery_diagnostics,
+            preferred_recovery_progress,
+        )
+    ]
 
 
 def copy_blocked_report_diagnostics_summary_fields(
     summary: dict[str, object],
     blocked_report_diagnostics: dict[str, object],
 ) -> None:
-    scalar_fields = (
-        "missing_prior_family_report_json",
-        "missing_prior_family_report_exists",
-        "recovery_command_candidate_count",
-        "recorded_recovery_command_count",
-        "inferred_local_rebuild_command_count",
-    )
-    list_fields = (
-        "recorded_recovery_commands",
-        "inferred_local_rebuild_commands",
-        "dependency_chain_lines",
-    )
-
-    for field_name in scalar_fields:
+    for field_name in BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS:
         field_value = blocked_report_diagnostics.get(field_name)
         if field_value is not None:
             summary[f"prior_family_recovery_blocked_report_{field_name}"] = field_value
 
-    for field_name in list_fields:
+    for field_name in BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS:
         field_value = blocked_report_diagnostics.get(field_name)
         if isinstance(field_value, list):
             summary[f"prior_family_recovery_blocked_report_{field_name}"] = list(field_value)
