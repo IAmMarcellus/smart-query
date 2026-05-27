@@ -961,6 +961,101 @@ def copy_preferred_recovery_progress_summary_fields(
     )
 
 
+def collect_prior_family_reconstruction_segments(
+    preferred_recovery_progress: dict[str, object] | None,
+    blocked_report_diagnostics: dict[str, object] | None,
+    blocked_report_recovery_progress: dict[str, object] | None,
+) -> list[dict[str, object]]:
+    segments: list[dict[str, object]] = []
+
+    def append_progress_segment(source: str, progress: dict[str, object] | None) -> None:
+        if not isinstance(progress, dict):
+            return
+        commands = extract_recovery_progress_commands(progress)
+        if not commands:
+            return
+        segment: dict[str, object] = {
+            "source": source,
+            "commands": commands,
+            "command_count": len(commands),
+        }
+        report_json_chain = build_recovery_progress_report_json_chain(progress)
+        if report_json_chain:
+            segment["report_json_chain"] = report_json_chain
+        status = progress.get("status")
+        if isinstance(status, str) and status:
+            segment["status"] = status
+        segments.append(segment)
+
+    def append_candidate_command_segment(
+        source: str,
+        commands: object,
+        *,
+        target_report_json: object = None,
+    ) -> None:
+        if not isinstance(commands, list):
+            return
+        normalized_commands = [command for command in commands if isinstance(command, str) and command]
+        if not normalized_commands:
+            return
+        segment: dict[str, object] = {
+            "source": source,
+            "commands": normalized_commands,
+            "command_count": len(normalized_commands),
+            "ambiguous": len(normalized_commands) > 1,
+        }
+        if isinstance(target_report_json, str) and target_report_json:
+            segment["target_report_json"] = str(
+                pathlib.Path(target_report_json).expanduser().resolve(strict=False)
+            )
+        segments.append(segment)
+
+    append_progress_segment(
+        "prior_family_recovery_blocked_report_recovery",
+        blocked_report_recovery_progress,
+    )
+    if isinstance(blocked_report_diagnostics, dict):
+        append_candidate_command_segment(
+            "prior_family_recovery_blocked_report_recorded_recovery_commands",
+            blocked_report_diagnostics.get("recorded_recovery_commands"),
+            target_report_json=blocked_report_diagnostics.get("missing_prior_family_report_json"),
+        )
+        append_candidate_command_segment(
+            "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            blocked_report_diagnostics.get("inferred_local_rebuild_commands"),
+            target_report_json=blocked_report_diagnostics.get("missing_prior_family_report_json"),
+        )
+    append_progress_segment("prior_family_recovery", preferred_recovery_progress)
+
+    return segments
+
+
+def copy_prior_family_reconstruction_summary_fields(
+    summary: dict[str, object],
+    preferred_recovery_progress: dict[str, object] | None,
+    blocked_report_diagnostics: dict[str, object] | None,
+    blocked_report_recovery_progress: dict[str, object] | None,
+) -> None:
+    reconstruction_segments = collect_prior_family_reconstruction_segments(
+        preferred_recovery_progress,
+        blocked_report_diagnostics,
+        blocked_report_recovery_progress,
+    )
+    summary["prior_family_recovery_reconstruction_segments"] = reconstruction_segments
+    summary["prior_family_recovery_reconstruction_present"] = bool(reconstruction_segments)
+
+    reconstruction_commands: list[str] = []
+    for segment in reconstruction_segments:
+        commands = segment.get("commands")
+        if not isinstance(commands, list):
+            continue
+        for command in commands:
+            if isinstance(command, str) and command:
+                reconstruction_commands.append(command)
+    summary["prior_family_recovery_reconstruction_commands"] = reconstruction_commands
+    summary["prior_family_recovery_reconstruction_command_count"] = len(reconstruction_commands)
+
+
 
 def is_selectable_recovery_progress_candidate(progress: object) -> bool:
     return isinstance(progress, dict) and bool(
@@ -1775,6 +1870,12 @@ def write_prior_family_recovery_failure_summary(
             blocked_report_recovery_progress,
             prefix="prior_family_recovery_blocked_report_recovery_",
         )
+    copy_prior_family_reconstruction_summary_fields(
+        summary,
+        preferred_recovery_progress,
+        blocked_report_diagnostics if blocked_report_diagnostics_for_summary is not None else None,
+        blocked_report_recovery_progress if blocked_report_recovery_progress_for_summary is not None else None,
+    )
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

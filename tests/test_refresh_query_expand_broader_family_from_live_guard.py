@@ -2194,6 +2194,68 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
 
+    def test_collect_prior_family_reconstruction_segments_orders_deeper_progress_candidates_then_current_progress(self) -> None:
+        blocked_root = "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+        existing_root = "/tmp/sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+        shared_prior = "/tmp/sq-20260512T1439Z-candidate-limit-live-refresh-family.json"
+        current_target = "/tmp/sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+        deeper_command = (
+            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+            f"{existing_root} /tmp/sq-20260512T1439Z-candidate-limit-live-refresh "
+            "--selection-mode require-command-capture-compatible"
+        )
+        inferred_command = (
+            "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+            f"1778598000000000000-1111111 {shared_prior} /tmp/sq-20260512T1451Z-candidate-limit-live-refresh "
+            "--selection-mode require-command-capture-compatible"
+        )
+        current_command = (
+            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+            f"{blocked_root} /tmp/sq-20260512T1616Z-candidate-limit-live-refresh "
+            "--selection-mode require-command-capture-compatible"
+        )
+
+        segments = MODULE.collect_prior_family_reconstruction_segments(
+            {
+                "status": "blocked",
+                "blocked_report_json": blocked_root,
+                "recovery_plan_steps": [
+                    {
+                        "command": current_command,
+                        "target_family_report_json": current_target,
+                        "source": "recorded",
+                    }
+                ],
+            },
+            {
+                "missing_prior_family_report_json": blocked_root,
+                "inferred_local_rebuild_commands": [inferred_command],
+            },
+            {
+                "status": "existing_root",
+                "existing_root_report_json": existing_root,
+                "recovery_plan_steps": [
+                    {
+                        "command": deeper_command,
+                        "target_family_report_json": shared_prior,
+                        "source": "recorded",
+                    }
+                ],
+            },
+        )
+
+        self.assertEqual(
+            [segment["source"] for segment in segments],
+            [
+                "prior_family_recovery_blocked_report_recovery",
+                "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                "prior_family_recovery",
+            ],
+        )
+        self.assertEqual(segments[0]["commands"], [deeper_command])
+        self.assertEqual(segments[1]["commands"], [inferred_command])
+        self.assertEqual(segments[2]["commands"], [current_command])
+
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2800,6 +2862,39 @@ class MainFlowTests(unittest.TestCase):
             self.assertIn(
                 "1778598292296957676-2861978",
                 summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"][1],
+            )
+            self.assertTrue(summary["prior_family_recovery_reconstruction_present"])
+            self.assertEqual(
+                [segment["source"] for segment in summary["prior_family_recovery_reconstruction_segments"]],
+                [
+                    "prior_family_recovery_blocked_report_recovery",
+                    "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                    "prior_family_recovery",
+                ],
+            )
+            self.assertEqual(summary["prior_family_recovery_reconstruction_command_count"], 4)
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_segments"][0]["report_json_chain"],
+                [
+                    str(existing_prior.resolve()),
+                    str((root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()),
+                ],
+            )
+            reconstruction_segments = summary["prior_family_recovery_reconstruction_segments"]
+            self.assertFalse(reconstruction_segments[0].get("ambiguous", False))
+            self.assertTrue(reconstruction_segments[1]["ambiguous"])
+            self.assertEqual(
+                reconstruction_segments[1]["target_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertFalse(reconstruction_segments[2].get("ambiguous", False))
+            self.assertIn(
+                "1778598000000000000-1111111",
+                summary["prior_family_recovery_reconstruction_commands"][1],
+            )
+            self.assertIn(
+                "1778598292296957676-2861978",
+                summary["prior_family_recovery_reconstruction_commands"][2],
             )
 
     def test_main_writes_shared_prior_progress_inside_ambiguous_recovery_summary(self) -> None:
