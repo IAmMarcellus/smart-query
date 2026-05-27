@@ -1052,6 +1052,7 @@ def collect_prior_family_reconstruction_segments(
         ]
         segment: dict[str, object] = {
             "source": source,
+            "segment_kind": "progress",
             "commands": commands,
             "command_count": len(commands),
             "executable_commands": executable_commands,
@@ -1095,6 +1096,8 @@ def collect_prior_family_reconstruction_segments(
         ]
         segment: dict[str, object] = {
             "source": source,
+            "source_names": [source],
+            "segment_kind": "candidate_commands",
             "commands": normalized_commands,
             "command_count": len(normalized_commands),
             "executable_commands": executable_commands,
@@ -1106,6 +1109,85 @@ def collect_prior_family_reconstruction_segments(
                 pathlib.Path(target_report_json).expanduser().resolve(strict=False)
             )
         segments.append(segment)
+
+    def merge_consecutive_candidate_segments_by_target_report() -> None:
+        merged_segments: list[dict[str, object]] = []
+
+        def normalize_source_names(segment: dict[str, object]) -> list[str]:
+            source_names = segment.get("source_names")
+            normalized_source_names: list[str] = []
+            if isinstance(source_names, list):
+                normalized_source_names.extend(
+                    source_name
+                    for source_name in source_names
+                    if isinstance(source_name, str) and source_name
+                )
+            if not normalized_source_names:
+                source = segment.get("source")
+                if isinstance(source, str) and source:
+                    normalized_source_names.append(source)
+            return normalized_source_names
+
+        def normalize_string_list(values: object) -> list[str]:
+            if not isinstance(values, list):
+                return []
+            return [value for value in values if isinstance(value, str) and value]
+
+        for raw_segment in segments:
+            segment = dict(raw_segment)
+            target_report_json = segment.get("target_report_json")
+            if (
+                segment.get("segment_kind") != "candidate_commands"
+                or not isinstance(target_report_json, str)
+                or not target_report_json
+                or not merged_segments
+            ):
+                merged_segments.append(segment)
+                continue
+
+            previous_segment = merged_segments[-1]
+            previous_target_report_json = previous_segment.get("target_report_json")
+            if (
+                previous_segment.get("segment_kind") != "candidate_commands"
+                or previous_target_report_json != target_report_json
+            ):
+                merged_segments.append(segment)
+                continue
+
+            merged_source_names: list[str] = []
+            for source_name in [
+                *normalize_source_names(previous_segment),
+                *normalize_source_names(segment),
+            ]:
+                if source_name not in merged_source_names:
+                    merged_source_names.append(source_name)
+            previous_segment["source"] = "prior_family_recovery_blocked_report_command_candidates"
+            previous_segment["source_names"] = merged_source_names
+
+            merged_commands: list[str] = []
+            for command in [
+                *normalize_string_list(previous_segment.get("commands")),
+                *normalize_string_list(segment.get("commands")),
+            ]:
+                if command not in merged_commands:
+                    merged_commands.append(command)
+            previous_segment["commands"] = merged_commands
+            previous_segment["command_count"] = len(merged_commands)
+
+            merged_executable_commands: list[str] = []
+            for command in [
+                *normalize_string_list(previous_segment.get("executable_commands")),
+                *normalize_string_list(segment.get("executable_commands")),
+            ]:
+                if command not in merged_executable_commands:
+                    merged_executable_commands.append(command)
+            previous_segment["executable_commands"] = merged_executable_commands
+            previous_segment["executable_command_count"] = len(merged_executable_commands)
+            previous_segment["ambiguous"] = len(merged_commands) > 1 or bool(
+                previous_segment.get("ambiguous")
+            ) or bool(segment.get("ambiguous"))
+
+        segments[:] = merged_segments
 
     append_progress_segment(
         "prior_family_recovery_blocked_report_recovery",
@@ -1124,6 +1206,7 @@ def collect_prior_family_reconstruction_segments(
         )
     append_progress_segment("prior_family_recovery", preferred_recovery_progress)
 
+    merge_consecutive_candidate_segments_by_target_report()
     annotate_prior_family_reconstruction_segments(segments)
 
     return segments
@@ -1845,6 +1928,12 @@ def render_prior_family_reconstruction_script(
 
         lines.append("")
         header = f"# Segment {index}: source={source}; command_count={command_count}"
+        source_names = segment.get("source_names")
+        normalized_source_names = []
+        if isinstance(source_names, list):
+            normalized_source_names = [
+                source_name for source_name in source_names if isinstance(source_name, str) and source_name
+            ]
         if status:
             header += f"; status={status}"
         if is_ambiguous:
@@ -1852,6 +1941,8 @@ def render_prior_family_reconstruction_script(
         if manual_intervention_required and not is_ambiguous:
             header += "; manual_intervention_required=true"
         lines.append(header)
+        if len(normalized_source_names) > 1:
+            lines.append("# Combined source names: " + ", ".join(normalized_source_names))
         if isinstance(report_json_chain, list) and report_json_chain:
             lines.append("# Report chain: " + " -> ".join(str(part) for part in report_json_chain))
         if isinstance(target_report_json, str) and target_report_json:
@@ -2264,6 +2355,15 @@ def render_prior_family_recovery_document(
             lines.append(header)
             lines.append("")
             lines.append(f"- Status: `{status or 'unknown'}`")
+            source_names = segment.get("source_names")
+            if isinstance(source_names, list):
+                normalized_source_names = [
+                    source_name for source_name in source_names if isinstance(source_name, str) and source_name
+                ]
+                if len(normalized_source_names) > 1:
+                    lines.append(
+                        "- Combined source names: `" + " | ".join(normalized_source_names) + "`"
+                    )
             lines.append(f"- Command count: `{command_count}`")
             lines.append(f"- Manual choice required: `{manual_choice}`")
             lines.append(

@@ -2339,6 +2339,85 @@ class ResolveHelperTests(unittest.TestCase):
             [recorded_command, inferred_command, next_command],
         )
 
+    def test_collect_prior_family_reconstruction_segments_merges_same_target_candidate_commands_into_one_manual_choice_segment(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            existing_root = root / "sq-20260511T1354Z-live-refresh-family.json"
+            existing_root.write_text("{}\n", encoding="utf-8")
+            blocked_root = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            current_target = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            blocked_report_output = root / "sq-20260512T1025Z-candidate-limit-live-refresh"
+            next_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            recorded_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_root} {blocked_report_output} --selection-mode require-command-capture-compatible"
+            )
+            inferred_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778584694994395389-2502563 {existing_root} {blocked_report_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            next_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{blocked_root} {next_output} --selection-mode require-command-capture-compatible"
+            )
+
+            segments = MODULE.collect_prior_family_reconstruction_segments(
+                {
+                    "status": "blocked",
+                    "blocked_report_json": str(blocked_root),
+                    "recovery_plan_steps": [
+                        {
+                            "command": next_command,
+                            "target_family_report_json": str(current_target),
+                            "source": "recorded",
+                        }
+                    ],
+                },
+                {
+                    "missing_prior_family_report_json": str(blocked_root),
+                    "recorded_recovery_commands": [recorded_command],
+                    "inferred_local_rebuild_commands": [inferred_command],
+                },
+                None,
+                restore_missing_prior_family_chain_max_depth=52,
+            )
+
+            script_text = MODULE.render_prior_family_reconstruction_script(
+                segments,
+                summary_path=root / "sq-refresh-live-guard-summary.json",
+                prior_family_report_json=current_target,
+            )
+
+        self.assertEqual(
+            [segment["source"] for segment in segments],
+            [
+                "prior_family_recovery_blocked_report_command_candidates",
+                "prior_family_recovery",
+            ],
+        )
+        self.assertEqual(
+            segments[0]["source_names"],
+            [
+                "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            ],
+        )
+        self.assertEqual(segments[0]["commands"], [recorded_command, inferred_command])
+        self.assertTrue(segments[0]["ambiguous"])
+        self.assertTrue(segments[0]["manual_intervention_required"])
+        self.assertEqual(segments[0]["manual_intervention_reasons"], ["manual_choice_required"])
+        self.assertFalse(segments[0]["auto_runnable"])
+        self.assertFalse(segments[1]["auto_runnable"])
+        self.assertIn(
+            "# Combined source names: prior_family_recovery_blocked_report_recorded_recovery_commands, prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            script_text,
+        )
+        self.assertIn(
+            'echo "manual choice required for reconstruction segment 1 (prior_family_recovery_blocked_report_command_candidates); inspect the commented commands above" >&2',
+            script_text,
+        )
+
     def test_collect_prior_family_reconstruction_segments_marks_missing_start_report_as_manual_intervention(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
