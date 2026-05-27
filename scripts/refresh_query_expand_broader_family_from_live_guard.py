@@ -1028,7 +1028,8 @@ def is_selectable_blocked_report_diagnostics_candidate(diagnostics: object) -> b
         "inferred_local_rebuild_commands",
         "dependency_chain_lines",
     ):
-        if isinstance(diagnostics.get(field_name), list):
+        field_value = diagnostics.get(field_name)
+        if isinstance(field_value, list) and bool(field_value):
             return True
 
     return any(
