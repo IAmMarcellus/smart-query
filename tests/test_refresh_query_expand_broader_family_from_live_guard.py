@@ -2242,6 +2242,7 @@ class ResolveHelperTests(unittest.TestCase):
                     }
                 ],
             },
+            restore_missing_prior_family_chain_max_depth=52,
         )
 
         self.assertEqual(
@@ -2253,8 +2254,23 @@ class ResolveHelperTests(unittest.TestCase):
             ],
         )
         self.assertEqual(segments[0]["commands"], [deeper_command])
+        self.assertEqual(
+            segments[0]["executable_commands"],
+            [
+                deeper_command
+                + " --restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 52"
+            ],
+        )
         self.assertEqual(segments[1]["commands"], [inferred_command])
+        self.assertEqual(segments[1]["executable_commands"], [inferred_command])
         self.assertEqual(segments[2]["commands"], [current_command])
+        self.assertEqual(
+            segments[2]["executable_commands"],
+            [
+                current_command
+                + " --restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 52"
+            ],
+        )
 
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2888,6 +2904,31 @@ class MainFlowTests(unittest.TestCase):
                 str(missing_prior.resolve()),
             )
             self.assertFalse(reconstruction_segments[2].get("ambiguous", False))
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_executable_command_count"],
+                4,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_ambiguous_segment_count"],
+                1,
+            )
+            self.assertTrue(summary["prior_family_recovery_reconstruction_requires_manual_choice"])
+            self.assertIn(
+                "--restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 2",
+                summary["prior_family_recovery_reconstruction_executable_commands"][0],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_executable_commands"][1],
+                summary["prior_family_recovery_reconstruction_commands"][1],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_executable_commands"][2],
+                summary["prior_family_recovery_reconstruction_commands"][2],
+            )
+            self.assertIn(
+                "--restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 2",
+                summary["prior_family_recovery_reconstruction_executable_commands"][3],
+            )
             self.assertIn(
                 "1778598000000000000-1111111",
                 summary["prior_family_recovery_reconstruction_commands"][1],

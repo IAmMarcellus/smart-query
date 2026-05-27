@@ -764,6 +764,52 @@ def extract_recovery_progress_commands(progress: dict[str, object] | None) -> li
     return commands
 
 
+def build_executable_recovery_command(
+    command: str,
+    *,
+    helper_name: str | None = None,
+    restore_missing_prior_family_chain_max_depth: int,
+) -> str:
+    normalized_command = command.strip()
+    if not normalized_command:
+        return command
+
+    resolved_helper_name = (helper_name or "").strip()
+    if not resolved_helper_name:
+        command_details = extract_recorded_recovery_command_details(normalized_command)
+        if command_details is not None:
+            resolved_helper_name = str(command_details.get("helper_name") or "").strip()
+    if not resolved_helper_name:
+        return normalized_command
+
+    return build_executable_recorded_recovery_command(
+        normalized_command,
+        helper_name=resolved_helper_name,
+        restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
+    )
+
+
+def extract_recovery_progress_executable_commands(
+    progress: dict[str, object] | None,
+    *,
+    restore_missing_prior_family_chain_max_depth: int,
+) -> list[str]:
+    commands: list[str] = []
+    for step in normalize_recovery_progress_plan_steps(progress):
+        command = step.get("command")
+        if not isinstance(command, str) or not command:
+            continue
+        helper_name = step.get("helper_name") if isinstance(step.get("helper_name"), str) else None
+        commands.append(
+            build_executable_recovery_command(
+                command,
+                helper_name=helper_name,
+                restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
+            )
+        )
+    return commands
+
+
 def count_recovery_progress_step_sources(progress: dict[str, object] | None) -> dict[str, int]:
     source_counts: dict[str, int] = {}
     for step in normalize_recovery_progress_plan_steps(progress):
@@ -965,6 +1011,8 @@ def collect_prior_family_reconstruction_segments(
     preferred_recovery_progress: dict[str, object] | None,
     blocked_report_diagnostics: dict[str, object] | None,
     blocked_report_recovery_progress: dict[str, object] | None,
+    *,
+    restore_missing_prior_family_chain_max_depth: int,
 ) -> list[dict[str, object]]:
     segments: list[dict[str, object]] = []
 
@@ -974,10 +1022,16 @@ def collect_prior_family_reconstruction_segments(
         commands = extract_recovery_progress_commands(progress)
         if not commands:
             return
+        executable_commands = extract_recovery_progress_executable_commands(
+            progress,
+            restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
+        )
         segment: dict[str, object] = {
             "source": source,
             "commands": commands,
             "command_count": len(commands),
+            "executable_commands": executable_commands,
+            "executable_command_count": len(executable_commands),
         }
         report_json_chain = build_recovery_progress_report_json_chain(progress)
         if report_json_chain:
@@ -998,10 +1052,19 @@ def collect_prior_family_reconstruction_segments(
         normalized_commands = [command for command in commands if isinstance(command, str) and command]
         if not normalized_commands:
             return
+        executable_commands = [
+            build_executable_recovery_command(
+                command,
+                restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
+            )
+            for command in normalized_commands
+        ]
         segment: dict[str, object] = {
             "source": source,
             "commands": normalized_commands,
             "command_count": len(normalized_commands),
+            "executable_commands": executable_commands,
+            "executable_command_count": len(executable_commands),
             "ambiguous": len(normalized_commands) > 1,
         }
         if isinstance(target_report_json, str) and target_report_json:
@@ -1035,25 +1098,44 @@ def copy_prior_family_reconstruction_summary_fields(
     preferred_recovery_progress: dict[str, object] | None,
     blocked_report_diagnostics: dict[str, object] | None,
     blocked_report_recovery_progress: dict[str, object] | None,
+    *,
+    restore_missing_prior_family_chain_max_depth: int,
 ) -> None:
     reconstruction_segments = collect_prior_family_reconstruction_segments(
         preferred_recovery_progress,
         blocked_report_diagnostics,
         blocked_report_recovery_progress,
+        restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
     )
     summary["prior_family_recovery_reconstruction_segments"] = reconstruction_segments
     summary["prior_family_recovery_reconstruction_present"] = bool(reconstruction_segments)
 
     reconstruction_commands: list[str] = []
+    reconstruction_executable_commands: list[str] = []
+    ambiguous_segment_count = 0
     for segment in reconstruction_segments:
+        if bool(segment.get("ambiguous")):
+            ambiguous_segment_count += 1
         commands = segment.get("commands")
         if not isinstance(commands, list):
-            continue
+            commands = []
         for command in commands:
             if isinstance(command, str) and command:
                 reconstruction_commands.append(command)
+        executable_commands = segment.get("executable_commands")
+        if not isinstance(executable_commands, list):
+            executable_commands = []
+        for command in executable_commands:
+            if isinstance(command, str) and command:
+                reconstruction_executable_commands.append(command)
     summary["prior_family_recovery_reconstruction_commands"] = reconstruction_commands
     summary["prior_family_recovery_reconstruction_command_count"] = len(reconstruction_commands)
+    summary["prior_family_recovery_reconstruction_executable_commands"] = reconstruction_executable_commands
+    summary["prior_family_recovery_reconstruction_executable_command_count"] = len(
+        reconstruction_executable_commands
+    )
+    summary["prior_family_recovery_reconstruction_ambiguous_segment_count"] = ambiguous_segment_count
+    summary["prior_family_recovery_reconstruction_requires_manual_choice"] = ambiguous_segment_count > 0
 
 
 
@@ -1875,6 +1957,7 @@ def write_prior_family_recovery_failure_summary(
         preferred_recovery_progress,
         blocked_report_diagnostics if blocked_report_diagnostics_for_summary is not None else None,
         blocked_report_recovery_progress if blocked_report_recovery_progress_for_summary is not None else None,
+        restore_missing_prior_family_chain_max_depth=max(1, restore_missing_prior_family_chain_max_depth),
     )
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
