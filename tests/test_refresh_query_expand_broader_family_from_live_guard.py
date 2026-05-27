@@ -2553,6 +2553,11 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
                     "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": True,
                     "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_command_count": 2,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary": "/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json (2 command(s))",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count": 1,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count": 1,
                     "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
                         "manual_choice_required"
                     ],
@@ -2616,9 +2621,17 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("## First manual intervention checkpoint", document_text)
         self.assertIn("First manual intervention segment: `2`", document_text)
         self.assertIn("First manual intervention source: `prior_family_recovery_blocked_report_inferred_local_rebuild_commands`", document_text)
+        self.assertIn("First manual intervention status: `blocked`", document_text)
+        self.assertIn("First manual intervention command count: `2`", document_text)
+        self.assertIn(
+            "First manual intervention report chain: `/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json (2 command(s))`",
+            document_text,
+        )
         self.assertIn("Primary blocked prerequisite report: `/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json`", document_text)
         self.assertIn("Reason(s): `manual_choice_required`", document_text)
         self.assertIn("Manual choice required: `True`", document_text)
+        self.assertIn("Prerequisite report count: `1`", document_text)
+        self.assertIn("Produced report count: `1`", document_text)
         self.assertIn("Checkpoint executable command count: `2`", document_text)
         self.assertIn("Checkpoint executable command(s):", document_text)
         self.assertIn(
@@ -2651,6 +2664,11 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery",
                     "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": False,
                     "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_command_count": 3,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary": "/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json (3 command(s))",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count": 3,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count": 3,
                     "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
                         "missing_prerequisite_report"
                     ],
@@ -2680,6 +2698,14 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(payload["checkpoint_status"], "missing_prerequisite_report")
         self.assertEqual(payload["segment_index"], 1)
         self.assertEqual(payload["source"], "prior_family_recovery")
+        self.assertEqual(payload["status"], "blocked")
+        self.assertEqual(payload["command_count"], 3)
+        self.assertEqual(
+            payload["report_json_chain_summary"],
+            "/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json (3 command(s))",
+        )
+        self.assertEqual(payload["prerequisite_report_json_count"], 3)
+        self.assertEqual(payload["produced_report_json_count"], 3)
         self.assertFalse(payload["manual_choice_required"])
         self.assertEqual(payload["auto_runnable_command_count_before"], 0)
         self.assertEqual(payload["reasons"], ["missing_prerequisite_report"])
@@ -3367,6 +3393,32 @@ class MainFlowTests(unittest.TestCase):
                 1,
             )
             self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_status"],
+                "blocked",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_command_count"],
+                2,
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary"
+                ],
+                f"{(root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()} -> {missing_prior.resolve()} (2 command(s))",
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
+                ],
+                1,
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count"
+                ],
+                1,
+            )
+            self.assertEqual(
                 summary["prior_family_recovery_reconstruction_first_manual_intervention_reasons"],
                 ["manual_choice_required"],
             )
@@ -3438,6 +3490,12 @@ class MainFlowTests(unittest.TestCase):
                 "# Manual intervention checkpoint executable command count: 2",
                 reconstruction_script,
             )
+            self.assertIn("# Manual intervention segment status: blocked", reconstruction_script)
+            self.assertIn("# Manual intervention segment command count: 2", reconstruction_script)
+            self.assertIn(
+                f"# Manual intervention report chain: {(root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()} -> {missing_prior.resolve()} (2 command(s))",
+                reconstruction_script,
+            )
             self.assertIn(
                 "# First manual intervention checkpoint: segment 2 (prior_family_recovery_blocked_report_inferred_local_rebuild_commands)",
                 reconstruction_script,
@@ -3466,6 +3524,14 @@ class MainFlowTests(unittest.TestCase):
             self.assertIn("## Recovery plan steps", recovery_document)
             self.assertIn("## First manual intervention checkpoint", recovery_document)
             self.assertIn("First manual intervention segment: `2`", recovery_document)
+            self.assertIn("First manual intervention status: `blocked`", recovery_document)
+            self.assertIn("First manual intervention command count: `2`", recovery_document)
+            self.assertIn(
+                f"First manual intervention report chain: `{(root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()} -> {missing_prior.resolve()} (2 command(s))`",
+                recovery_document,
+            )
+            self.assertIn("Prerequisite report count: `1`", recovery_document)
+            self.assertIn("Produced report count: `1`", recovery_document)
             self.assertIn("Checkpoint executable command count: `2`", recovery_document)
             self.assertIn(
                 str(missing_prior.resolve()),
@@ -3496,6 +3562,32 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 checkpoint_summary["source"],
                 summary["prior_family_recovery_reconstruction_first_manual_intervention_source"],
+            )
+            self.assertEqual(
+                checkpoint_summary["status"],
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_status"],
+            )
+            self.assertEqual(
+                checkpoint_summary["command_count"],
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_command_count"],
+            )
+            self.assertEqual(
+                checkpoint_summary["report_json_chain_summary"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["prerequisite_report_json_count"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["produced_report_json_count"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count"
+                ],
             )
             self.assertEqual(
                 checkpoint_summary["checkpoint_status"],

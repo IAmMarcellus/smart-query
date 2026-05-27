@@ -873,13 +873,22 @@ def summarize_recovery_progress_report_json_chain(progress: dict[str, object] | 
             f"{source}={count}" for source, count in sorted(source_counts.items())
         )
 
-    if len(chain) <= 5:
-        rendered_chain = " -> ".join(chain)
-    else:
-        rendered_chain = " -> ".join(chain[:2]) + " -> ... -> " + " -> ".join(chain[-2:])
+    rendered_chain = render_report_json_chain(chain)
+    if rendered_chain is None:
+        return None
 
     step_count = sum(source_counts.values())
     return f"{rendered_chain} ({step_count} recovery step(s){source_summary})"
+
+
+def render_report_json_chain(chain: Sequence[object]) -> str | None:
+    normalized_chain = [str(part) for part in chain if isinstance(part, str) and part]
+    if not normalized_chain:
+        return None
+
+    if len(normalized_chain) <= 5:
+        return " -> ".join(normalized_chain)
+    return " -> ".join(normalized_chain[:2]) + " -> ... -> " + " -> ".join(normalized_chain[-2:])
 
 
 def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, object] | None:
@@ -1251,6 +1260,14 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                 "manual_choice_required": bool(segment.get("ambiguous")),
                 "auto_runnable_command_count_before": auto_runnable_command_count_before,
             }
+            status = segment.get("status")
+            if isinstance(status, str) and status:
+                manual_intervention_summary["status"] = status
+            else:
+                manual_intervention_summary["status"] = "blocked"
+            command_count = int(segment.get("command_count") or 0)
+            if command_count > 0:
+                manual_intervention_summary["command_count"] = command_count
             if normalized_executable_commands:
                 manual_intervention_summary["executable_commands"] = normalized_executable_commands
                 manual_intervention_summary["executable_command_count"] = len(
@@ -1260,6 +1277,56 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                 manual_intervention_summary["reasons"] = [
                     reason for reason in manual_intervention_reasons if isinstance(reason, str) and reason
                 ]
+            prerequisite_report_jsons = segment.get("prerequisite_report_jsons")
+            normalized_prerequisite_report_jsons: list[str] = []
+            if isinstance(prerequisite_report_jsons, list) and prerequisite_report_jsons:
+                normalized_prerequisite_report_jsons = [
+                    report_json
+                    for report_json in prerequisite_report_jsons
+                    if isinstance(report_json, str) and report_json
+                ]
+                if normalized_prerequisite_report_jsons:
+                    manual_intervention_summary["prerequisite_report_json_count"] = len(
+                        normalized_prerequisite_report_jsons
+                    )
+            produced_report_jsons = segment.get("produced_report_jsons")
+            normalized_produced_report_jsons: list[str] = []
+            if isinstance(produced_report_jsons, list) and produced_report_jsons:
+                normalized_produced_report_jsons = [
+                    report_json
+                    for report_json in produced_report_jsons
+                    if isinstance(report_json, str) and report_json
+                ]
+                if normalized_produced_report_jsons:
+                    manual_intervention_summary["produced_report_json_count"] = len(
+                        normalized_produced_report_jsons
+                    )
+            report_json_chain = segment.get("report_json_chain")
+            report_json_chain_values: list[str] = []
+            if isinstance(report_json_chain, list) and report_json_chain:
+                report_json_chain_values = [
+                    report_json
+                    for report_json in report_json_chain
+                    if isinstance(report_json, str) and report_json
+                ]
+            elif normalized_prerequisite_report_jsons or normalized_produced_report_jsons:
+                seen_report_jsons: set[str] = set()
+                for report_json in [
+                    *normalized_prerequisite_report_jsons,
+                    *normalized_produced_report_jsons,
+                ]:
+                    if report_json in seen_report_jsons:
+                        continue
+                    seen_report_jsons.add(report_json)
+                    report_json_chain_values.append(report_json)
+            if report_json_chain_values:
+                report_json_chain_summary = render_report_json_chain(report_json_chain_values)
+                if report_json_chain_summary is not None:
+                    if command_count > 0:
+                        report_json_chain_summary += f" ({command_count} command(s))"
+                    manual_intervention_summary[
+                        "report_json_chain_summary"
+                    ] = report_json_chain_summary
             target_report_json = segment.get("target_report_json")
             if isinstance(target_report_json, str) and target_report_json:
                 manual_intervention_summary["target_report_json"] = target_report_json
@@ -1367,6 +1434,35 @@ def copy_prior_family_reconstruction_summary_fields(
         summary[
             "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before"
         ] = int(first_manual_intervention.get("auto_runnable_command_count_before") or 0)
+        status = first_manual_intervention.get("status")
+        if isinstance(status, str) and status:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_status"
+            ] = status
+        command_count = first_manual_intervention.get("command_count")
+        if command_count is not None:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_command_count"
+            ] = int(command_count or 0)
+        report_json_chain_summary = first_manual_intervention.get("report_json_chain_summary")
+        if isinstance(report_json_chain_summary, str) and report_json_chain_summary:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary"
+            ] = report_json_chain_summary
+        prerequisite_report_json_count = first_manual_intervention.get(
+            "prerequisite_report_json_count"
+        )
+        if prerequisite_report_json_count is not None:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
+            ] = int(prerequisite_report_json_count or 0)
+        produced_report_json_count = first_manual_intervention.get(
+            "produced_report_json_count"
+        )
+        if produced_report_json_count is not None:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count"
+            ] = int(produced_report_json_count or 0)
         reasons = first_manual_intervention.get("reasons")
         if isinstance(reasons, list) and reasons:
             summary[
@@ -1491,6 +1587,27 @@ def render_prior_family_first_manual_intervention_summary(
             len(summary.get("prior_family_recovery_reconstruction_segments") or [])
         ),
     }
+    status = summary.get("prior_family_recovery_reconstruction_first_manual_intervention_status")
+    if isinstance(status, str) and status:
+        payload["status"] = status
+    command_count = summary.get("prior_family_recovery_reconstruction_first_manual_intervention_command_count")
+    if command_count is not None:
+        payload["command_count"] = int(command_count or 0)
+    report_json_chain_summary = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary"
+    )
+    if isinstance(report_json_chain_summary, str) and report_json_chain_summary:
+        payload["report_json_chain_summary"] = report_json_chain_summary
+    prerequisite_report_json_count = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
+    )
+    if prerequisite_report_json_count is not None:
+        payload["prerequisite_report_json_count"] = int(prerequisite_report_json_count or 0)
+    produced_report_json_count = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count"
+    )
+    if produced_report_json_count is not None:
+        payload["produced_report_json_count"] = int(produced_report_json_count or 0)
     if normalized_reasons:
         payload["reasons"] = normalized_reasons
 
@@ -1593,6 +1710,18 @@ def render_prior_family_reconstruction_script(
             "# Auto-runnable commands before checkpoint: "
             f"{int(first_manual_intervention.get('auto_runnable_command_count_before') or 0)}"
         )
+        status = first_manual_intervention.get("status")
+        if isinstance(status, str) and status:
+            lines.append(f"# Manual intervention segment status: {status}")
+        command_count = first_manual_intervention.get("command_count")
+        if command_count is not None:
+            lines.append(
+                "# Manual intervention segment command count: "
+                f"{int(command_count or 0)}"
+            )
+        report_json_chain_summary = first_manual_intervention.get("report_json_chain_summary")
+        if isinstance(report_json_chain_summary, str) and report_json_chain_summary:
+            lines.append("# Manual intervention report chain: " + report_json_chain_summary)
         reasons = first_manual_intervention.get("reasons")
         if isinstance(reasons, list) and reasons:
             lines.append("# Manual intervention reason(s): " + ", ".join(str(reason) for reason in reasons))
@@ -1855,6 +1984,33 @@ def render_prior_family_recovery_document(
             "- First manual intervention source: "
             f"`{first_manual_intervention_source}`"
         )
+    first_manual_intervention_status = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_status"
+    )
+    if isinstance(first_manual_intervention_status, str) and first_manual_intervention_status:
+        lines.append(
+            "- First manual intervention status: "
+            f"`{first_manual_intervention_status}`"
+        )
+    first_manual_intervention_command_count = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_command_count"
+    )
+    if first_manual_intervention_command_count is not None:
+        lines.append(
+            "- First manual intervention command count: "
+            f"`{int(first_manual_intervention_command_count or 0)}`"
+        )
+    first_manual_intervention_report_json_chain_summary = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary"
+    )
+    if (
+        isinstance(first_manual_intervention_report_json_chain_summary, str)
+        and first_manual_intervention_report_json_chain_summary
+    ):
+        lines.append(
+            "- First manual intervention report chain: "
+            f"`{first_manual_intervention_report_json_chain_summary}`"
+        )
 
     step_source_counts = summary.get("prior_family_recovery_step_source_counts")
     if isinstance(step_source_counts, dict) and step_source_counts:
@@ -1948,6 +2104,22 @@ def render_prior_family_recovery_document(
             "- Auto-runnable commands before checkpoint: "
             f"`{int(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before') or 0)}`"
         )
+        first_manual_intervention_prerequisite_report_json_count = summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
+        )
+        if first_manual_intervention_prerequisite_report_json_count is not None:
+            lines.append(
+                "- Prerequisite report count: "
+                f"`{int(first_manual_intervention_prerequisite_report_json_count or 0)}`"
+            )
+        first_manual_intervention_produced_report_json_count = summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count"
+        )
+        if first_manual_intervention_produced_report_json_count is not None:
+            lines.append(
+                "- Produced report count: "
+                f"`{int(first_manual_intervention_produced_report_json_count or 0)}`"
+            )
         if (
             isinstance(first_manual_intervention_target_report_json, str)
             and first_manual_intervention_target_report_json
