@@ -1358,6 +1358,18 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                 "manual_choice_required": bool(segment.get("ambiguous")),
                 "auto_runnable_command_count_before": auto_runnable_command_count_before,
             }
+            source_names = segment.get("source_names")
+            normalized_source_names: list[str] = []
+            if isinstance(source_names, list) and source_names:
+                normalized_source_names = [
+                    source_name
+                    for source_name in source_names
+                    if isinstance(source_name, str) and source_name
+                ]
+            if not normalized_source_names:
+                normalized_source_names = [str(segment.get("source") or f"segment_{index}")]
+            if normalized_source_names:
+                manual_intervention_summary["source_names"] = normalized_source_names
             status = segment.get("status")
             if isinstance(status, str) and status:
                 manual_intervention_summary["status"] = status
@@ -1526,6 +1538,15 @@ def copy_prior_family_reconstruction_summary_fields(
         summary[
             "prior_family_recovery_reconstruction_first_manual_intervention_source"
         ] = str(first_manual_intervention.get("source") or "")
+        source_names = first_manual_intervention.get("source_names")
+        if isinstance(source_names, list) and source_names:
+            normalized_source_names = [
+                source_name for source_name in source_names if isinstance(source_name, str) and source_name
+            ]
+            if normalized_source_names:
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
+                ] = normalized_source_names
         summary[
             "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required"
         ] = bool(first_manual_intervention.get("manual_choice_required"))
@@ -1685,6 +1706,15 @@ def render_prior_family_first_manual_intervention_summary(
             len(summary.get("prior_family_recovery_reconstruction_segments") or [])
         ),
     }
+    source_names = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
+    )
+    if isinstance(source_names, list) and source_names:
+        normalized_source_names = [
+            source_name for source_name in source_names if isinstance(source_name, str) and source_name
+        ]
+        if normalized_source_names:
+            payload["source_names"] = normalized_source_names
     status = summary.get("prior_family_recovery_reconstruction_first_manual_intervention_status")
     if isinstance(status, str) and status:
         payload["status"] = status
@@ -2230,6 +2260,21 @@ def render_prior_family_recovery_document(
             )
         if isinstance(first_manual_intervention_source, str) and first_manual_intervention_source:
             lines.append(f"- Source: `{first_manual_intervention_source}`")
+        first_manual_intervention_source_names = summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
+        )
+        if isinstance(first_manual_intervention_source_names, list):
+            normalized_first_manual_intervention_source_names = [
+                source_name
+                for source_name in first_manual_intervention_source_names
+                if isinstance(source_name, str) and source_name
+            ]
+            if len(normalized_first_manual_intervention_source_names) > 1:
+                lines.append(
+                    "- Combined source names: `"
+                    + " | ".join(normalized_first_manual_intervention_source_names)
+                    + "`"
+                )
         first_manual_intervention_summary_path = summary.get(
             "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
         )

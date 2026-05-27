@@ -2388,6 +2388,9 @@ class ResolveHelperTests(unittest.TestCase):
                 summary_path=root / "sq-refresh-live-guard-summary.json",
                 prior_family_report_json=current_target,
             )
+            first_manual_intervention = (
+                MODULE.summarize_first_prior_family_reconstruction_manual_intervention(segments)
+            )
 
         self.assertEqual(
             [segment["source"] for segment in segments],
@@ -2416,6 +2419,13 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn(
             'echo "manual choice required for reconstruction segment 1 (prior_family_recovery_blocked_report_command_candidates); inspect the commented commands above" >&2',
             script_text,
+        )
+        self.assertEqual(
+            first_manual_intervention["source_names"],
+            [
+                "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            ],
         )
 
     def test_collect_prior_family_reconstruction_segments_marks_missing_start_report_as_manual_intervention(self) -> None:
@@ -2701,6 +2711,10 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
                     "prior_family_recovery_reconstruction_first_manual_intervention_segment_index": 2,
                     "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names": [
+                        "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                        "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": True,
                     "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
                     "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
@@ -2789,6 +2803,10 @@ class ResolveHelperTests(unittest.TestCase):
         )
         self.assertIn("Primary blocked prerequisite report: `/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json`", document_text)
         self.assertIn("Reason(s): `manual_choice_required`", document_text)
+        self.assertIn(
+            "Combined source names: `prior_family_recovery_blocked_report_recorded_recovery_commands | prior_family_recovery_blocked_report_inferred_local_rebuild_commands`",
+            document_text,
+        )
         self.assertIn("Manual choice required: `True`", document_text)
         self.assertIn("Prerequisite report count: `1`", document_text)
         self.assertIn("Produced report count: `1`", document_text)
@@ -2822,6 +2840,9 @@ class ResolveHelperTests(unittest.TestCase):
                     ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_segment_index": 1,
                     "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names": [
+                        "prior_family_recovery"
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": False,
                     "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
                     "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
@@ -2864,6 +2885,7 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(payload["checkpoint_status"], "missing_prerequisite_report")
         self.assertEqual(payload["segment_index"], 1)
         self.assertEqual(payload["source"], "prior_family_recovery")
+        self.assertEqual(payload["source_names"], ["prior_family_recovery"])
         self.assertEqual(payload["status"], "blocked")
         self.assertEqual(payload["command_count"], 3)
         self.assertEqual(
@@ -2902,6 +2924,59 @@ class ResolveHelperTests(unittest.TestCase):
             ["inspection.blocked_report_diagnostics"],
         )
         self.assertFalse(payload["blocked_report_mixed_source_merge_present"])
+
+    def test_write_prior_family_first_manual_intervention_summary_keeps_combined_source_names_for_manual_choice_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+
+            summary_json_path = MODULE.write_prior_family_first_manual_intervention_summary(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                summary={
+                    "prior_family_recovery_reconstruction_requires_manual_choice": True,
+                    "prior_family_recovery_reconstruction_requires_manual_intervention": True,
+                    "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
+                    "prior_family_recovery_reconstruction_executable_command_count": 2,
+                    "prior_family_recovery_reconstruction_segments": [
+                        {
+                            "source": "prior_family_recovery_blocked_report_command_candidates",
+                            "command_count": 2,
+                        }
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_segment_index": 1,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery_blocked_report_command_candidates",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names": [
+                        "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                        "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": True,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_command_count": 2,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
+                        "manual_choice_required"
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands": [
+                        "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out-a",
+                        "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778 /tmp/root /tmp/out-b",
+                    ],
+                },
+            )
+
+            self.assertIsNotNone(summary_json_path)
+            assert summary_json_path is not None
+            payload = json.loads(summary_json_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(payload["checkpoint_status"], "manual_choice_required")
+        self.assertEqual(
+            payload["source_names"],
+            [
+                "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            ],
+        )
 
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -3557,6 +3632,12 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_reconstruction_first_manual_intervention_source"],
                 "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
             )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
+                ],
+                ["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"],
+            )
             self.assertTrue(
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required"
@@ -3738,6 +3819,12 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 checkpoint_summary["source"],
                 summary["prior_family_recovery_reconstruction_first_manual_intervention_source"],
+            )
+            self.assertEqual(
+                checkpoint_summary["source_names"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
+                ],
             )
             self.assertEqual(
                 checkpoint_summary["status"],
