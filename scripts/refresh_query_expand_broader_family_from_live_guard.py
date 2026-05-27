@@ -1036,6 +1036,16 @@ def collect_prior_family_reconstruction_segments(
         report_json_chain = build_recovery_progress_report_json_chain(progress)
         if report_json_chain:
             segment["report_json_chain"] = report_json_chain
+        start_report_json = progress.get("start_report_json")
+        if isinstance(start_report_json, str) and start_report_json:
+            segment["start_report_json"] = str(
+                pathlib.Path(start_report_json).expanduser().resolve(strict=False)
+            )
+        existing_root_report_json = progress.get("existing_root_report_json")
+        if isinstance(existing_root_report_json, str) and existing_root_report_json:
+            segment["existing_root_report_json"] = str(
+                pathlib.Path(existing_root_report_json).expanduser().resolve(strict=False)
+            )
         status = progress.get("status")
         if isinstance(status, str) and status:
             segment["status"] = status
@@ -1090,7 +1100,110 @@ def collect_prior_family_reconstruction_segments(
         )
     append_progress_segment("prior_family_recovery", preferred_recovery_progress)
 
+    annotate_prior_family_reconstruction_segments(segments)
+
     return segments
+
+
+def collect_prior_family_reconstruction_segment_prerequisite_report_jsons(
+    segment: dict[str, object],
+) -> list[str]:
+    prerequisite_report_jsons: list[str] = []
+    seen_paths: set[str] = set()
+
+    def append_path(path_value: object) -> None:
+        if not isinstance(path_value, str) or not path_value:
+            return
+        resolved_path = str(pathlib.Path(path_value).expanduser().resolve(strict=False))
+        if resolved_path in seen_paths:
+            return
+        seen_paths.add(resolved_path)
+        prerequisite_report_jsons.append(resolved_path)
+
+    commands = segment.get("commands")
+    if isinstance(commands, list):
+        for command in commands:
+            if not isinstance(command, str) or not command:
+                continue
+            command_details = extract_recorded_recovery_command_details(command)
+            if not isinstance(command_details, dict):
+                continue
+            append_path(command_details.get("prior_family_report_json"))
+
+    return prerequisite_report_jsons
+
+
+def collect_prior_family_reconstruction_segment_produced_report_jsons(
+    segment: dict[str, object],
+) -> list[str]:
+    produced_report_jsons: list[str] = []
+    seen_paths: set[str] = set()
+
+    def append_path(path_value: object) -> None:
+        if not isinstance(path_value, str) or not path_value:
+            return
+        resolved_path = str(pathlib.Path(path_value).expanduser().resolve(strict=False))
+        if resolved_path in seen_paths:
+            return
+        seen_paths.add(resolved_path)
+        produced_report_jsons.append(resolved_path)
+
+    report_json_chain = segment.get("report_json_chain")
+    if isinstance(report_json_chain, list) and len(report_json_chain) > 1:
+        for report_json in report_json_chain[1:]:
+            append_path(report_json)
+
+    append_path(segment.get("target_report_json"))
+    return produced_report_jsons
+
+
+def annotate_prior_family_reconstruction_segments(
+    segments: list[dict[str, object]],
+) -> None:
+    available_report_jsons: set[str] = set()
+    prefix_is_auto_runnable = True
+
+    for segment in segments:
+        confirmed_existing_report_jsons: set[str] = set()
+        existing_root_report_json = segment.get("existing_root_report_json")
+        if isinstance(existing_root_report_json, str) and existing_root_report_json:
+            confirmed_existing_report_jsons.add(
+                str(pathlib.Path(existing_root_report_json).expanduser().resolve(strict=False))
+            )
+
+        prerequisite_report_jsons = collect_prior_family_reconstruction_segment_prerequisite_report_jsons(
+            segment
+        )
+        if prerequisite_report_jsons:
+            segment["prerequisite_report_jsons"] = prerequisite_report_jsons
+
+        produced_report_jsons = collect_prior_family_reconstruction_segment_produced_report_jsons(segment)
+        if produced_report_jsons:
+            segment["produced_report_jsons"] = produced_report_jsons
+
+        missing_prerequisite_report_jsons = [
+            report_json
+            for report_json in prerequisite_report_jsons
+            if report_json not in confirmed_existing_report_jsons
+            if report_json not in available_report_jsons
+            and not pathlib.Path(report_json).exists()
+        ]
+        if missing_prerequisite_report_jsons:
+            segment["blocked_prerequisite_report_jsons"] = missing_prerequisite_report_jsons
+
+        manual_intervention_required = bool(segment.get("ambiguous")) or bool(
+            missing_prerequisite_report_jsons
+        )
+        if manual_intervention_required:
+            segment["manual_intervention_required"] = True
+
+        auto_runnable = prefix_is_auto_runnable and not manual_intervention_required
+        segment["auto_runnable"] = auto_runnable
+
+        if auto_runnable:
+            available_report_jsons.update(produced_report_jsons)
+        if manual_intervention_required:
+            prefix_is_auto_runnable = False
 
 
 def copy_prior_family_reconstruction_summary_fields(
@@ -1112,10 +1225,14 @@ def copy_prior_family_reconstruction_summary_fields(
 
     reconstruction_commands: list[str] = []
     reconstruction_executable_commands: list[str] = []
+    reconstruction_auto_runnable_commands: list[str] = []
     ambiguous_segment_count = 0
+    manual_intervention_segment_count = 0
     for segment in reconstruction_segments:
         if bool(segment.get("ambiguous")):
             ambiguous_segment_count += 1
+        if bool(segment.get("manual_intervention_required")):
+            manual_intervention_segment_count += 1
         commands = segment.get("commands")
         if not isinstance(commands, list):
             commands = []
@@ -1128,14 +1245,28 @@ def copy_prior_family_reconstruction_summary_fields(
         for command in executable_commands:
             if isinstance(command, str) and command:
                 reconstruction_executable_commands.append(command)
+                if bool(segment.get("auto_runnable")):
+                    reconstruction_auto_runnable_commands.append(command)
     summary["prior_family_recovery_reconstruction_commands"] = reconstruction_commands
     summary["prior_family_recovery_reconstruction_command_count"] = len(reconstruction_commands)
     summary["prior_family_recovery_reconstruction_executable_commands"] = reconstruction_executable_commands
     summary["prior_family_recovery_reconstruction_executable_command_count"] = len(
         reconstruction_executable_commands
     )
+    summary["prior_family_recovery_reconstruction_auto_runnable_commands"] = (
+        reconstruction_auto_runnable_commands
+    )
+    summary["prior_family_recovery_reconstruction_auto_runnable_command_count"] = len(
+        reconstruction_auto_runnable_commands
+    )
     summary["prior_family_recovery_reconstruction_ambiguous_segment_count"] = ambiguous_segment_count
+    summary["prior_family_recovery_reconstruction_manual_intervention_segment_count"] = (
+        manual_intervention_segment_count
+    )
     summary["prior_family_recovery_reconstruction_requires_manual_choice"] = ambiguous_segment_count > 0
+    summary["prior_family_recovery_reconstruction_requires_manual_intervention"] = (
+        manual_intervention_segment_count > 0
+    )
 
 
 def build_prior_family_reconstruction_script_path(summary_path: pathlib.Path) -> pathlib.Path:
@@ -1179,6 +1310,15 @@ def render_prior_family_reconstruction_script(
         report_json_chain = segment.get("report_json_chain")
         target_report_json = segment.get("target_report_json")
         is_ambiguous = bool(segment.get("ambiguous"))
+        blocked_prerequisite_report_jsons = segment.get("blocked_prerequisite_report_jsons")
+        if not isinstance(blocked_prerequisite_report_jsons, list):
+            blocked_prerequisite_report_jsons = []
+        blocked_prerequisite_report_jsons = [
+            report_json
+            for report_json in blocked_prerequisite_report_jsons
+            if isinstance(report_json, str) and report_json
+        ]
+        manual_intervention_required = bool(segment.get("manual_intervention_required"))
 
         lines.append("")
         header = f"# Segment {index}: source={source}; command_count={command_count}"
@@ -1186,11 +1326,18 @@ def render_prior_family_reconstruction_script(
             header += f"; status={status}"
         if is_ambiguous:
             header += "; manual_choice_required=true"
+        if manual_intervention_required and not is_ambiguous:
+            header += "; manual_intervention_required=true"
         lines.append(header)
         if isinstance(report_json_chain, list) and report_json_chain:
             lines.append("# Report chain: " + " -> ".join(str(part) for part in report_json_chain))
         if isinstance(target_report_json, str) and target_report_json:
             lines.append(f"# Target report: {target_report_json}")
+        if blocked_prerequisite_report_jsons:
+            lines.append(
+                "# Missing prerequisite report(s): "
+                + ", ".join(blocked_prerequisite_report_jsons)
+            )
 
         if is_ambiguous:
             lines.append("# Manual choice required: pick exactly one command below, run it yourself, then resume later segments.")
@@ -1198,6 +1345,20 @@ def render_prior_family_reconstruction_script(
                 lines.append(f"#   {command}")
             lines.append(
                 f'echo "manual choice required for reconstruction segment {index} ({source}); inspect the commented commands above" >&2'
+            )
+            lines.append("exit 1")
+            continue
+
+        if blocked_prerequisite_report_jsons:
+            lines.append(
+                "# Manual intervention required: reconstruct the missing prerequisite report(s) above before running these commands."
+            )
+            for command in normalized_executable_commands:
+                lines.append(f"#   {command}")
+            lines.append(
+                f'echo "reconstruction segment {index} ({source}) still depends on missing prerequisite report(s): '
+                + ", ".join(blocked_prerequisite_report_jsons)
+                + '" >&2'
             )
             lines.append("exit 1")
             continue
@@ -1290,8 +1451,16 @@ def render_prior_family_recovery_document(
         f"`{bool(summary.get('prior_family_recovery_reconstruction_requires_manual_choice'))}`"
     )
     lines.append(
+        "- Reconstruction requires manual intervention: "
+        f"`{bool(summary.get('prior_family_recovery_reconstruction_requires_manual_intervention'))}`"
+    )
+    lines.append(
         "- Recovery plan step count: "
         f"`{int(summary.get('prior_family_recovery_plan_step_count') or 0)}`"
+    )
+    lines.append(
+        "- Auto-runnable reconstruction command count: "
+        f"`{int(summary.get('prior_family_recovery_reconstruction_auto_runnable_command_count') or 0)}`"
     )
 
     step_source_counts = summary.get("prior_family_recovery_step_source_counts")
@@ -1378,9 +1547,18 @@ def render_prior_family_recovery_document(
             lines.append(f"- Status: `{status or 'unknown'}`")
             lines.append(f"- Command count: `{command_count}`")
             lines.append(f"- Manual choice required: `{manual_choice}`")
+            lines.append(
+                f"- Manual intervention required: `{bool(segment.get('manual_intervention_required'))}`"
+            )
+            lines.append(f"- Auto-runnable from script start: `{bool(segment.get('auto_runnable'))}`")
             target_report_json = segment.get("target_report_json")
             if target_report_json:
                 lines.append(f"- Target report: `{target_report_json}`")
+            blocked_prerequisite_report_jsons = segment.get("blocked_prerequisite_report_jsons")
+            if isinstance(blocked_prerequisite_report_jsons, list) and blocked_prerequisite_report_jsons:
+                lines.append("- Missing prerequisite reports:")
+                for report_json in blocked_prerequisite_report_jsons:
+                    lines.append(f"  - `{report_json}`")
             report_chain = segment.get("report_json_chain")
             if isinstance(report_chain, list) and report_chain:
                 lines.append("- Report chain:")

@@ -2271,6 +2271,48 @@ class ResolveHelperTests(unittest.TestCase):
                 + " --restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 52"
             ],
         )
+        self.assertTrue(segments[0]["auto_runnable"])
+        self.assertTrue(segments[1]["auto_runnable"])
+        self.assertTrue(segments[2]["auto_runnable"])
+
+    def test_collect_prior_family_reconstruction_segments_marks_missing_start_report_as_manual_intervention(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            missing_start = root / "sq-20260511T1354Z-live-refresh-family.json"
+            target_report = root / "sq-20260511T1405Z-live-refresh-family.json"
+            command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_start} {root / 'sq-20260511T1405Z-live-refresh'} "
+                "--selection-mode require-command-capture-compatible"
+            )
+
+            segments = MODULE.collect_prior_family_reconstruction_segments(
+                {
+                    "status": "blocked",
+                    "start_report_json": str(missing_start),
+                    "blocked_report_json": str(missing_start),
+                    "recovery_plan_steps": [
+                        {
+                            "command": command,
+                            "target_family_report_json": str(target_report),
+                            "source": "recorded",
+                        }
+                    ],
+                },
+                None,
+                None,
+                restore_missing_prior_family_chain_max_depth=52,
+            )
+
+        self.assertEqual(len(segments), 1)
+        segment = segments[0]
+        self.assertEqual(segment["source"], "prior_family_recovery")
+        self.assertTrue(segment["manual_intervention_required"])
+        self.assertFalse(segment["auto_runnable"])
+        self.assertEqual(
+            segment["blocked_prerequisite_report_jsons"],
+            [str(missing_start.resolve())],
+        )
 
     def test_write_prior_family_reconstruction_script_keeps_ambiguous_segments_commented(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2324,6 +2366,48 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn(f"#   {ambiguous_command_two}", script_text)
         self.assertIn("exit 1", script_text)
         self.assertIn(final_command, script_text)
+
+    def test_write_prior_family_reconstruction_script_stops_when_prerequisite_report_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+            blocked_report = root / "sq-missing-family.json"
+            should_not_run = root / "should-not-run.txt"
+            dependent_command = (
+                "python3 -c \"from pathlib import Path; "
+                f"Path({str(should_not_run)!r}).write_text('ran', encoding='utf-8')\""
+            )
+
+            script_path = MODULE.write_prior_family_reconstruction_script(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                reconstruction_segments=[
+                    {
+                        "source": "prior_family_recovery",
+                        "status": "blocked",
+                        "command_count": 1,
+                        "manual_intervention_required": True,
+                        "blocked_prerequisite_report_jsons": [str(blocked_report)],
+                        "executable_commands": [dependent_command],
+                        "report_json_chain": [str(blocked_report), "/tmp/next"],
+                    }
+                ],
+            )
+
+            self.assertIsNotNone(script_path)
+            assert script_path is not None
+
+            completed = subprocess.run(
+                [str(script_path)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn("still depends on missing prerequisite report(s)", completed.stderr)
+        self.assertFalse(should_not_run.exists())
 
     def test_write_prior_family_reconstruction_script_executes_safe_prefix_then_stops_at_manual_choice(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2433,6 +2517,8 @@ class ResolveHelperTests(unittest.TestCase):
                         },
                     ],
                     "prior_family_recovery_reconstruction_requires_manual_choice": True,
+                    "prior_family_recovery_reconstruction_requires_manual_intervention": True,
+                    "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
                     "prior_family_recovery_reconstruction_script_path": str(root / "sq-refresh-live-guard-reconstruction.sh"),
                     "prior_family_recovery_reconstruction_segments": [
                         {
@@ -2451,6 +2537,7 @@ class ResolveHelperTests(unittest.TestCase):
                             "source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
                             "command_count": 2,
                             "ambiguous": True,
+                            "manual_intervention_required": True,
                             "target_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
                             "executable_commands": [
                                 "python3 scripts/rebuild_query_expand_broader_family_reports.py 111 /tmp/c /tmp/d",
@@ -2483,6 +2570,8 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("## Recovery plan steps", document_text)
         self.assertIn("## Reconstruction segments", document_text)
         self.assertIn("Manual choice required: `True`", document_text)
+        self.assertIn("Manual intervention required: `True`", document_text)
+        self.assertIn("Auto-runnable reconstruction command count: `0`", document_text)
         self.assertIn("## Blocked report diagnostics", document_text)
         self.assertIn("dependency chain truncated after 6 recorded step(s)", document_text)
 
@@ -3127,9 +3216,18 @@ class MainFlowTests(unittest.TestCase):
                 1,
             )
             self.assertTrue(summary["prior_family_recovery_reconstruction_requires_manual_choice"])
+            self.assertTrue(summary["prior_family_recovery_reconstruction_requires_manual_intervention"])
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_auto_runnable_command_count"],
+                1,
+            )
             self.assertIn(
                 "--restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 2",
                 summary["prior_family_recovery_reconstruction_executable_commands"][0],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_auto_runnable_commands"],
+                [summary["prior_family_recovery_reconstruction_executable_commands"][0]],
             )
             self.assertEqual(
                 summary["prior_family_recovery_reconstruction_executable_commands"][1],
