@@ -1024,17 +1024,32 @@ def collect_prior_family_reconstruction_segments(
     restore_missing_prior_family_chain_max_depth: int,
 ) -> list[dict[str, object]]:
     segments: list[dict[str, object]] = []
+    seen_commands: set[str] = set()
+
+    def filter_new_commands(commands: Sequence[object]) -> list[str]:
+        new_commands: list[str] = []
+        for command in commands:
+            if not isinstance(command, str) or not command:
+                continue
+            if command in seen_commands:
+                continue
+            seen_commands.add(command)
+            new_commands.append(command)
+        return new_commands
 
     def append_progress_segment(source: str, progress: dict[str, object] | None) -> None:
         if not isinstance(progress, dict):
             return
-        commands = extract_recovery_progress_commands(progress)
+        commands = filter_new_commands(extract_recovery_progress_commands(progress))
         if not commands:
             return
-        executable_commands = extract_recovery_progress_executable_commands(
-            progress,
-            restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
-        )
+        executable_commands = [
+            build_executable_recovery_command(
+                command,
+                restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
+            )
+            for command in commands
+        ]
         segment: dict[str, object] = {
             "source": source,
             "commands": commands,
@@ -1068,7 +1083,7 @@ def collect_prior_family_reconstruction_segments(
     ) -> None:
         if not isinstance(commands, list):
             return
-        normalized_commands = [command for command in commands if isinstance(command, str) and command]
+        normalized_commands = filter_new_commands(commands)
         if not normalized_commands:
             return
         executable_commands = [
@@ -1659,6 +1674,25 @@ def render_prior_family_first_manual_intervention_summary(
     if isinstance(recovery_document_path, str) and recovery_document_path:
         payload["recovery_document_path"] = recovery_document_path
 
+    blocked_report_merge_status = summary.get("prior_family_recovery_blocked_report_merge_status")
+    if isinstance(blocked_report_merge_status, str) and blocked_report_merge_status:
+        payload["blocked_report_merge_status"] = blocked_report_merge_status
+    blocked_report_merge_summary = summary.get("prior_family_recovery_blocked_report_merge_summary")
+    if isinstance(blocked_report_merge_summary, str) and blocked_report_merge_summary:
+        payload["blocked_report_merge_summary"] = blocked_report_merge_summary
+    blocked_report_selected_source_names = summary.get(
+        "prior_family_recovery_blocked_report_selected_source_names"
+    )
+    if isinstance(blocked_report_selected_source_names, list):
+        payload["blocked_report_selected_source_names"] = [
+            source_name
+            for source_name in blocked_report_selected_source_names
+            if isinstance(source_name, str) and source_name
+        ]
+    payload["blocked_report_mixed_source_merge_present"] = bool(
+        summary.get("prior_family_recovery_blocked_report_mixed_source_merge_present")
+    )
+
     return payload
 
 
@@ -1917,6 +1951,29 @@ def render_prior_family_recovery_document(
     )
     append_optional_bullet(
         lines,
+        "Blocked report merge status",
+        summary.get("prior_family_recovery_blocked_report_merge_status"),
+    )
+    append_optional_bullet(
+        lines,
+        "Blocked report merge summary",
+        summary.get("prior_family_recovery_blocked_report_merge_summary"),
+    )
+    blocked_report_selected_source_names = summary.get(
+        "prior_family_recovery_blocked_report_selected_source_names"
+    )
+    if isinstance(blocked_report_selected_source_names, list) and blocked_report_selected_source_names:
+        lines.append(
+            "- Blocked report selected source names: `"
+            + " | ".join(
+                str(source_name)
+                for source_name in blocked_report_selected_source_names
+                if isinstance(source_name, str) and source_name
+            )
+            + "`"
+        )
+    append_optional_bullet(
+        lines,
         "Blocked report recovery progress source",
         summary.get("prior_family_recovery_blocked_report_recovery_progress_source"),
     )
@@ -1955,6 +2012,10 @@ def render_prior_family_recovery_document(
     lines.append(
         "- Auto-runnable reconstruction command count: "
         f"`{int(summary.get('prior_family_recovery_reconstruction_auto_runnable_command_count') or 0)}`"
+    )
+    lines.append(
+        "- Blocked report mixed-source merge present: "
+        f"`{bool(summary.get('prior_family_recovery_blocked_report_mixed_source_merge_present'))}`"
     )
 
     first_manual_intervention_segment_index = summary.get(
@@ -2436,27 +2497,121 @@ BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS = (
     "selected_recovery_progress",
     "shared_candidate_prior_family_recovery_progress",
 )
+BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS = (
+    "recovery_command_candidate_count",
+    "recorded_recovery_command_count",
+    "inferred_local_rebuild_command_count",
+    "recorded_recovery_commands",
+    "inferred_local_rebuild_commands",
+    "dependency_chain_lines",
+)
+
+
+def summarize_blocked_report_diagnostics_merge_metadata(
+    primary_source_name: str,
+    contributed_field_names_by_source: dict[str, set[str]],
+) -> dict[str, object]:
+    selected_source_names = [primary_source_name]
+    selected_source_names.extend(
+        source_name
+        for source_name in contributed_field_names_by_source
+        if source_name and source_name != primary_source_name
+    )
+    mixed_source_merge_present = len(selected_source_names) > 1
+
+    merge_field_sources: dict[str, str] = {}
+    merge_field_names_by_source: dict[str, list[str]] = {}
+    for source_name, field_names in contributed_field_names_by_source.items():
+        if not field_names:
+            continue
+        merge_field_names_by_source[source_name] = sorted(field_names)
+        for field_name in sorted(field_names):
+            merge_field_sources.setdefault(field_name, source_name)
+    command_merge_sources = sorted(
+        source_name
+        for source_name, field_names in contributed_field_names_by_source.items()
+        if any(field_name in BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS for field_name in field_names)
+    )
+    recovery_progress_merge_sources = sorted(
+        source_name
+        for source_name, field_names in contributed_field_names_by_source.items()
+        if any(field_name in BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS for field_name in field_names)
+    )
+
+    if not mixed_source_merge_present:
+        merge_status = "single_source"
+        merge_summary = f"single-source blocked-report diagnostics from {primary_source_name}"
+    elif command_merge_sources and recovery_progress_merge_sources:
+        merge_status = "mixed_source_commands_and_recovery_progress"
+        merge_summary = (
+            "mixed-source blocked-report diagnostics kept "
+            f"{primary_source_name} and merged command/dependency fields from "
+            f"{', '.join(command_merge_sources)} plus nested recovery progress from "
+            f"{', '.join(recovery_progress_merge_sources)}"
+        )
+    elif command_merge_sources:
+        merge_status = "mixed_source_command_handoff"
+        merge_summary = (
+            "mixed-source blocked-report diagnostics kept "
+            f"{primary_source_name} and merged command/dependency fields from "
+            f"{', '.join(command_merge_sources)}"
+        )
+    elif recovery_progress_merge_sources:
+        merge_status = "mixed_source_recovery_progress_handoff"
+        merge_summary = (
+            "mixed-source blocked-report diagnostics kept "
+            f"{primary_source_name} and merged nested recovery progress from "
+            f"{', '.join(recovery_progress_merge_sources)}"
+        )
+    else:
+        merge_status = "mixed_source_metadata_handoff"
+        merge_summary = (
+            "mixed-source blocked-report diagnostics kept "
+            f"{primary_source_name} and merged metadata-only fields from "
+            f"{', '.join(selected_source_names[1:])}"
+        )
+
+    return {
+        "selected_source_names": selected_source_names,
+        "selected_source_count": len(selected_source_names),
+        "mixed_source_merge_present": mixed_source_merge_present,
+        "command_merge_sources": command_merge_sources,
+        "recovery_progress_merge_sources": recovery_progress_merge_sources,
+        "merge_field_sources": merge_field_sources,
+        "merge_field_names_by_source": merge_field_names_by_source,
+        "merge_status": merge_status,
+        "merge_summary": merge_summary,
+    }
 
 
 def merge_blocked_report_diagnostics_candidates_for_summary(
+    primary_source_name: str,
     primary_diagnostics: dict[str, object],
-    fallback_diagnostics_candidates: Sequence[dict[str, object]],
-) -> dict[str, object]:
+    fallback_diagnostics_candidates: Sequence[tuple[str, dict[str, object]]],
+) -> tuple[dict[str, object], dict[str, object]]:
     merged_diagnostics = dict(primary_diagnostics)
+    contributed_field_names_by_source: dict[str, set[str]] = {}
 
-    for fallback_diagnostics in fallback_diagnostics_candidates:
+    for fallback_source_name, fallback_diagnostics in fallback_diagnostics_candidates:
         if not isinstance(fallback_diagnostics, dict):
             continue
+
+        contributed_field_names = contributed_field_names_by_source.setdefault(
+            fallback_source_name,
+            set(),
+        )
 
         for field_name in BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS:
             current_value = merged_diagnostics.get(field_name)
             fallback_value = fallback_diagnostics.get(field_name)
             if current_value is None and fallback_value is not None:
                 merged_diagnostics[field_name] = fallback_value
+                contributed_field_names.add(field_name)
                 continue
             if isinstance(current_value, (int, float)) and not isinstance(current_value, bool) and current_value <= 0:
                 if isinstance(fallback_value, (int, float)) and not isinstance(fallback_value, bool) and fallback_value > 0:
                     merged_diagnostics[field_name] = fallback_value
+                    contributed_field_names.add(field_name)
 
         for field_name in BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS:
             current_value = merged_diagnostics.get(field_name)
@@ -2465,8 +2620,10 @@ def merge_blocked_report_diagnostics_candidates_for_summary(
                 continue
             if isinstance(fallback_value, list) and fallback_value:
                 merged_diagnostics[field_name] = list(fallback_value)
+                contributed_field_names.add(field_name)
             elif field_name not in merged_diagnostics and isinstance(fallback_value, list):
                 merged_diagnostics[field_name] = list(fallback_value)
+                contributed_field_names.add(field_name)
 
         for field_name in BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS:
             if is_selectable_recovery_progress_candidate(merged_diagnostics.get(field_name)):
@@ -2474,14 +2631,22 @@ def merge_blocked_report_diagnostics_candidates_for_summary(
             fallback_value = fallback_diagnostics.get(field_name)
             if is_selectable_recovery_progress_candidate(fallback_value):
                 merged_diagnostics[field_name] = fallback_value
+                contributed_field_names.add(field_name)
 
-    return merged_diagnostics
+        if not contributed_field_names:
+            contributed_field_names_by_source.pop(fallback_source_name, None)
+
+    merge_metadata = summarize_blocked_report_diagnostics_merge_metadata(
+        primary_source_name,
+        contributed_field_names_by_source,
+    )
+    return merged_diagnostics, merge_metadata
 
 
 def select_preferred_blocked_report_diagnostics_for_summary(
     recovery_diagnostics: dict[str, object],
     preferred_recovery_progress: tuple[str, dict[str, object]] | None,
-) -> tuple[str, dict[str, object]] | None:
+) -> tuple[str, dict[str, object], dict[str, object]] | None:
     candidates = collect_blocked_report_diagnostics_candidates_for_summary(
         recovery_diagnostics,
         preferred_recovery_progress,
@@ -2490,11 +2655,12 @@ def select_preferred_blocked_report_diagnostics_for_summary(
         return None
 
     primary_source_name, primary_diagnostics = candidates[0]
-    merged_diagnostics = merge_blocked_report_diagnostics_candidates_for_summary(
+    merged_diagnostics, merge_metadata = merge_blocked_report_diagnostics_candidates_for_summary(
+        primary_source_name,
         primary_diagnostics,
-        [candidate for _, candidate in candidates[1:]],
+        candidates[1:],
     )
-    return primary_source_name, merged_diagnostics
+    return primary_source_name, merged_diagnostics, merge_metadata
 
 
 def collect_blocked_report_diagnostics_candidate_sources(
@@ -3038,9 +3204,12 @@ def write_prior_family_recovery_failure_summary(
         prior_family_recovery_diagnostics,
         preferred_recovery_progress_for_summary,
     )
+    blocked_report_diagnostics_merge_metadata: dict[str, object] | None = None
     blocked_report_recovery_progress_for_summary: tuple[str, dict[str, object]] | None = None
     if blocked_report_diagnostics_for_summary is not None:
-        _, blocked_report_diagnostics = blocked_report_diagnostics_for_summary
+        _, blocked_report_diagnostics, blocked_report_diagnostics_merge_metadata = (
+            blocked_report_diagnostics_for_summary
+        )
         blocked_report_recovery_progress_for_summary = (
             select_preferred_blocked_report_recovery_progress_for_summary(
                 blocked_report_diagnostics,
@@ -3078,11 +3247,46 @@ def write_prior_family_recovery_failure_summary(
             prefix="prior_family_recovery_",
         )
     if blocked_report_diagnostics_for_summary is not None:
-        blocked_report_diagnostics_source, blocked_report_diagnostics = blocked_report_diagnostics_for_summary
+        (
+            blocked_report_diagnostics_source,
+            blocked_report_diagnostics,
+            blocked_report_diagnostics_merge_metadata,
+        ) = blocked_report_diagnostics_for_summary
         summary["prior_family_recovery_blocked_report_diagnostics_source"] = (
             blocked_report_diagnostics_source
         )
         copy_blocked_report_diagnostics_summary_fields(summary, blocked_report_diagnostics)
+        if isinstance(blocked_report_diagnostics_merge_metadata, dict):
+            summary["prior_family_recovery_blocked_report_merge_status"] = str(
+                blocked_report_diagnostics_merge_metadata.get("merge_status") or "single_source"
+            )
+            summary["prior_family_recovery_blocked_report_merge_summary"] = str(
+                blocked_report_diagnostics_merge_metadata.get("merge_summary")
+                or f"single-source blocked-report diagnostics from {blocked_report_diagnostics_source}"
+            )
+            summary["prior_family_recovery_blocked_report_selected_source_names"] = list(
+                blocked_report_diagnostics_merge_metadata.get("selected_source_names") or []
+            )
+            summary["prior_family_recovery_blocked_report_selected_source_count"] = int(
+                blocked_report_diagnostics_merge_metadata.get("selected_source_count") or 0
+            )
+            summary["prior_family_recovery_blocked_report_mixed_source_merge_present"] = bool(
+                blocked_report_diagnostics_merge_metadata.get("mixed_source_merge_present")
+            )
+            summary["prior_family_recovery_blocked_report_mixed_source_command_merge_sources"] = list(
+                blocked_report_diagnostics_merge_metadata.get("command_merge_sources") or []
+            )
+            summary[
+                "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources"
+            ] = list(
+                blocked_report_diagnostics_merge_metadata.get("recovery_progress_merge_sources") or []
+            )
+            summary["prior_family_recovery_blocked_report_merge_field_sources"] = dict(
+                blocked_report_diagnostics_merge_metadata.get("merge_field_sources") or {}
+            )
+            summary["prior_family_recovery_blocked_report_merge_field_names_by_source"] = dict(
+                blocked_report_diagnostics_merge_metadata.get("merge_field_names_by_source") or {}
+            )
     blocked_report_diagnostics_candidate_sources = collect_blocked_report_diagnostics_candidate_sources(
         prior_family_recovery_diagnostics,
         preferred_recovery_progress_for_summary,

@@ -2275,6 +2275,70 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertTrue(segments[1]["auto_runnable"])
         self.assertTrue(segments[2]["auto_runnable"])
 
+    def test_collect_prior_family_reconstruction_segments_skips_duplicate_command_handoffs_from_merged_blocked_report_sources(self) -> None:
+        blocked_root = "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+        existing_root = "/tmp/sq-20260511T1354Z-live-refresh-family.json"
+        current_target = "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+        blocked_report_output = "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh"
+        next_output = "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh"
+        recorded_command = (
+            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+            f"{existing_root} {blocked_report_output} --selection-mode require-command-capture-compatible"
+        )
+        inferred_command = (
+            "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+            f"1778584694994395389-2502563 {existing_root} {blocked_report_output} "
+            "--selection-mode require-command-capture-compatible"
+        )
+        next_command = (
+            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+            f"{blocked_root} {next_output} --selection-mode require-command-capture-compatible"
+        )
+
+        segments = MODULE.collect_prior_family_reconstruction_segments(
+            {
+                "status": "blocked",
+                "blocked_report_json": blocked_root,
+                "recovery_plan_steps": [
+                    {
+                        "command": next_command,
+                        "target_family_report_json": current_target,
+                        "source": "recorded",
+                    }
+                ],
+            },
+            {
+                "missing_prior_family_report_json": blocked_root,
+                "recorded_recovery_commands": [recorded_command],
+                "inferred_local_rebuild_commands": [inferred_command],
+            },
+            {
+                "status": "existing_root",
+                "existing_root_report_json": existing_root,
+                "recovery_plan_steps": [
+                    {
+                        "command": recorded_command,
+                        "target_family_report_json": blocked_root,
+                        "source": "recorded",
+                    }
+                ],
+            },
+            restore_missing_prior_family_chain_max_depth=52,
+        )
+
+        self.assertEqual(
+            [segment["source"] for segment in segments],
+            [
+                "prior_family_recovery_blocked_report_recovery",
+                "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                "prior_family_recovery",
+            ],
+        )
+        self.assertEqual(
+            [command for segment in segments for command in segment["commands"]],
+            [recorded_command, inferred_command, next_command],
+        )
+
     def test_collect_prior_family_reconstruction_segments_marks_missing_start_report_as_manual_intervention(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2528,6 +2592,13 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_status": "blocked",
                     "prior_family_recovery_start_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
                     "prior_family_recovery_blocked_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_merge_status": "mixed_source_command_handoff",
+                    "prior_family_recovery_blocked_report_merge_summary": "mixed-source blocked-report diagnostics kept selected_recovery_progress.blocked_report_diagnostics and merged command/dependency fields from inspection.blocked_report_diagnostics",
+                    "prior_family_recovery_blocked_report_selected_source_names": [
+                        "selected_recovery_progress.blocked_report_diagnostics",
+                        "inspection.blocked_report_diagnostics",
+                    ],
+                    "prior_family_recovery_blocked_report_mixed_source_merge_present": True,
                     "prior_family_recovery_report_json_chain_summary": "04:33 -> 03:45 -> ... -> 13:54",
                     "prior_family_recovery_plan_step_count": 2,
                     "prior_family_recovery_step_source_counts": {
@@ -2616,6 +2687,16 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(document_path.name, "sq-refresh-live-guard-recovery.md")
         self.assertIn("# Prior family recovery handoff", document_text)
         self.assertIn("04:33 -> 03:45 -> ... -> 13:54", document_text)
+        self.assertIn("Blocked report merge status: `mixed_source_command_handoff`", document_text)
+        self.assertIn(
+            "Blocked report merge summary: `mixed-source blocked-report diagnostics kept selected_recovery_progress.blocked_report_diagnostics and merged command/dependency fields from inspection.blocked_report_diagnostics`",
+            document_text,
+        )
+        self.assertIn(
+            "Blocked report selected source names: `selected_recovery_progress.blocked_report_diagnostics | inspection.blocked_report_diagnostics`",
+            document_text,
+        )
+        self.assertIn("Blocked report mixed-source merge present: `True`", document_text)
         self.assertIn("## Recovery plan steps", document_text)
         self.assertIn("## Reconstruction segments", document_text)
         self.assertIn("## First manual intervention checkpoint", document_text)
@@ -2682,6 +2763,12 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
                     "prior_family_recovery_reconstruction_script_path": str(root / "sq-refresh-live-guard-reconstruction.sh"),
                     "prior_family_recovery_document_path": str(root / "sq-refresh-live-guard-recovery.md"),
+                    "prior_family_recovery_blocked_report_merge_status": "single_source",
+                    "prior_family_recovery_blocked_report_merge_summary": "single-source blocked-report diagnostics from inspection.blocked_report_diagnostics",
+                    "prior_family_recovery_blocked_report_selected_source_names": [
+                        "inspection.blocked_report_diagnostics"
+                    ],
+                    "prior_family_recovery_blocked_report_mixed_source_merge_present": False,
                 },
             )
 
@@ -2726,6 +2813,16 @@ class ResolveHelperTests(unittest.TestCase):
             payload["recovery_document_path"],
             str(root / "sq-refresh-live-guard-recovery.md"),
         )
+        self.assertEqual(payload["blocked_report_merge_status"], "single_source")
+        self.assertEqual(
+            payload["blocked_report_merge_summary"],
+            "single-source blocked-report diagnostics from inspection.blocked_report_diagnostics",
+        )
+        self.assertEqual(
+            payload["blocked_report_selected_source_names"],
+            ["inspection.blocked_report_diagnostics"],
+        )
+        self.assertFalse(payload["blocked_report_mixed_source_merge_present"])
 
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -4202,15 +4299,14 @@ class MainFlowTests(unittest.TestCase):
                 [segment["source"] for segment in summary["prior_family_recovery_reconstruction_segments"]],
                 [
                     "prior_family_recovery_blocked_report_recovery",
-                    "prior_family_recovery_blocked_report_recorded_recovery_commands",
                     "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
                     "prior_family_recovery",
                 ],
             )
-            self.assertEqual(summary["prior_family_recovery_reconstruction_command_count"], 4)
+            self.assertEqual(summary["prior_family_recovery_reconstruction_command_count"], 3)
             self.assertEqual(
                 summary["prior_family_recovery_reconstruction_commands"],
-                [recorded_command, recorded_command, inferred_command, next_command],
+                [recorded_command, inferred_command, next_command],
             )
 
     def test_write_prior_family_recovery_failure_summary_ignores_empty_blocked_report_diagnostics_placeholders(self) -> None:
