@@ -4475,6 +4475,134 @@ class MainFlowTests(unittest.TestCase):
                 [recorded_command, inferred_command, next_command],
             )
 
+    def test_write_prior_family_recovery_failure_summary_keeps_combined_source_names_in_same_target_first_manual_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            blocked_report = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            existing_root = root / "sq-20260511T1354Z-live-refresh-family.json"
+            blocked_report_output = root / "sq-20260512T1025Z-candidate-limit-live-refresh"
+            next_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            recorded_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_root} {blocked_report_output} --selection-mode require-command-capture-compatible"
+            )
+            inferred_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778584694994395389-2502563 {existing_root} {blocked_report_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            next_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{blocked_report} {next_output} --selection-mode require-command-capture-compatible"
+            )
+            diagnostics = {
+                "inspection": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 2,
+                    "recovery_plan_steps": [],
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "blocked_report_diagnostics": {
+                        "missing_prior_family_report_json": str(blocked_report.resolve()),
+                        "missing_prior_family_report_exists": False,
+                        "recovery_command_candidate_count": 2,
+                        "recorded_recovery_command_count": 1,
+                        "inferred_local_rebuild_command_count": 1,
+                        "recorded_recovery_commands": [recorded_command],
+                        "inferred_local_rebuild_commands": [inferred_command],
+                        "dependency_chain_lines": [
+                            f"  - upstream blocker: {existing_root.resolve()}"
+                        ],
+                    },
+                },
+                "selected_recovery_progress": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 8,
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "recovery_plan_steps": [
+                        {
+                            "command": next_command,
+                            "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                            "prior_family_report_json": str(blocked_report.resolve()),
+                            "output_prefix": str(next_output.resolve()),
+                            "target_family_report_json": str(prior_family_report_json.resolve()),
+                            "source": "recorded",
+                        }
+                    ],
+                },
+            }
+
+            with mock.patch.object(
+                MODULE,
+                "build_missing_prior_family_recovery_diagnostics",
+                return_value=diagnostics,
+            ):
+                MODULE.write_prior_family_recovery_failure_summary(
+                    summary_path=summary_path,
+                    prior_family_report_json=prior_family_report_json,
+                    restore_missing_prior_family_chain_requested=True,
+                    restore_missing_prior_family_chain_max_depth=2,
+                    restored_prior_family_recovery_steps=[],
+                    error_message="missing prior family report json",
+                )
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                [segment["source"] for segment in summary["prior_family_recovery_reconstruction_segments"]],
+                [
+                    "prior_family_recovery_blocked_report_command_candidates",
+                    "prior_family_recovery",
+                ],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_segments"][0]["source_names"],
+                [
+                    "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                    "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                ],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_source"],
+                "prior_family_recovery_blocked_report_command_candidates",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_source_names"],
+                [
+                    "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                    "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                ],
+            )
+            checkpoint_summary_path = pathlib.Path(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+                ]
+            )
+            checkpoint_summary = json.loads(checkpoint_summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                checkpoint_summary["source_names"],
+                [
+                    "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                    "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                ],
+            )
+            reconstruction_script = pathlib.Path(
+                summary["prior_family_recovery_reconstruction_script_path"]
+            ).read_text(encoding="utf-8")
+            self.assertIn(
+                "# Combined source names: prior_family_recovery_blocked_report_recorded_recovery_commands, prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                reconstruction_script,
+            )
+            recovery_document = pathlib.Path(
+                summary["prior_family_recovery_document_path"]
+            ).read_text(encoding="utf-8")
+            self.assertIn(
+                "Combined source names: `prior_family_recovery_blocked_report_recorded_recovery_commands | prior_family_recovery_blocked_report_inferred_local_rebuild_commands`",
+                recovery_document,
+            )
+
     def test_write_prior_family_recovery_failure_summary_ignores_empty_blocked_report_diagnostics_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
