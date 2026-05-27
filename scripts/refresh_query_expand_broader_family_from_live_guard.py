@@ -1009,18 +1009,34 @@ def collect_recovery_progress_candidate_sources(
     return candidate_sources
 
 
+def is_meaningful_blocked_report_diagnostics_scalar(field_value: object) -> bool:
+    if field_value is None:
+        return False
+    if isinstance(field_value, bool):
+        return field_value
+    if isinstance(field_value, (int, float)):
+        return field_value > 0
+    if isinstance(field_value, str):
+        return bool(field_value.strip())
+    return True
+
+
+
 def is_selectable_blocked_report_diagnostics_candidate(diagnostics: object) -> bool:
     if not isinstance(diagnostics, dict):
         return False
 
+    if is_meaningful_blocked_report_diagnostics_scalar(
+        diagnostics.get("missing_prior_family_report_json")
+    ):
+        return True
+
     for field_name in (
-        "missing_prior_family_report_json",
-        "missing_prior_family_report_exists",
         "recovery_command_candidate_count",
         "recorded_recovery_command_count",
         "inferred_local_rebuild_command_count",
     ):
-        if field_name in diagnostics and diagnostics.get(field_name) is not None:
+        if is_meaningful_blocked_report_diagnostics_scalar(diagnostics.get(field_name)):
             return True
 
     for field_name in (
