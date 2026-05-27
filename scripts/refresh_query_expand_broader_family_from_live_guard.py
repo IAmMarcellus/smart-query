@@ -962,14 +962,21 @@ def copy_preferred_recovery_progress_summary_fields(
 
 
 
+def is_selectable_recovery_progress_candidate(progress: object) -> bool:
+    return isinstance(progress, dict) and bool(
+        progress.get("recovery_report_json_chain") or progress.get("status")
+    )
+
+
+
 def select_preferred_recovery_progress_candidate(
     *candidates: tuple[str, object],
 ) -> tuple[str, dict[str, object]] | None:
     for source_name, candidate in candidates:
-        if isinstance(candidate, dict) and candidate.get("recovery_report_json_chain"):
+        if is_selectable_recovery_progress_candidate(candidate) and candidate.get("recovery_report_json_chain"):
             return source_name, candidate
     for source_name, candidate in candidates:
-        if isinstance(candidate, dict) and candidate.get("status"):
+        if is_selectable_recovery_progress_candidate(candidate):
             return source_name, candidate
     return None
 
@@ -997,9 +1004,41 @@ def collect_recovery_progress_candidate_sources(
         "inspection",
         "shared_candidate_prior_family_recovery_progress",
     ):
-        if isinstance(recovery_diagnostics.get(source_name), dict):
+        if is_selectable_recovery_progress_candidate(recovery_diagnostics.get(source_name)):
             candidate_sources.append(source_name)
     return candidate_sources
+
+
+def is_selectable_blocked_report_diagnostics_candidate(diagnostics: object) -> bool:
+    if not isinstance(diagnostics, dict):
+        return False
+
+    for field_name in (
+        "missing_prior_family_report_json",
+        "missing_prior_family_report_exists",
+        "recovery_command_candidate_count",
+        "recorded_recovery_command_count",
+        "inferred_local_rebuild_command_count",
+    ):
+        if field_name in diagnostics and diagnostics.get(field_name) is not None:
+            return True
+
+    for field_name in (
+        "recorded_recovery_commands",
+        "inferred_local_rebuild_commands",
+        "dependency_chain_lines",
+    ):
+        if isinstance(diagnostics.get(field_name), list):
+            return True
+
+    return any(
+        is_selectable_recovery_progress_candidate(diagnostics.get(field_name))
+        for field_name in (
+            "selected_recovery_progress",
+            "shared_candidate_prior_family_recovery_progress",
+        )
+    )
+
 
 
 def extract_blocked_report_diagnostics_from_progress(
@@ -1010,11 +1049,11 @@ def extract_blocked_report_diagnostics_from_progress(
         return None
 
     blocked_report_diagnostics = progress.get("blocked_report_diagnostics")
-    if isinstance(blocked_report_diagnostics, dict):
+    if is_selectable_blocked_report_diagnostics_candidate(blocked_report_diagnostics):
         return f"{source_name}.blocked_report_diagnostics", blocked_report_diagnostics
 
     terminal_blocked_report_diagnostics = progress.get("terminal_blocked_report_diagnostics")
-    if isinstance(terminal_blocked_report_diagnostics, dict):
+    if is_selectable_blocked_report_diagnostics_candidate(terminal_blocked_report_diagnostics):
         return (
             f"{source_name}.terminal_blocked_report_diagnostics",
             terminal_blocked_report_diagnostics,
@@ -1023,7 +1062,7 @@ def extract_blocked_report_diagnostics_from_progress(
     terminal_state = progress.get("terminal_state")
     if isinstance(terminal_state, dict):
         nested_blocked_report_diagnostics = terminal_state.get("blocked_report_diagnostics")
-        if isinstance(nested_blocked_report_diagnostics, dict):
+        if is_selectable_blocked_report_diagnostics_candidate(nested_blocked_report_diagnostics):
             return (
                 f"{source_name}.terminal_state.blocked_report_diagnostics",
                 nested_blocked_report_diagnostics,
@@ -1145,7 +1184,7 @@ def collect_blocked_report_recovery_progress_candidate_sources(
         "selected_recovery_progress",
         "shared_candidate_prior_family_recovery_progress",
     ):
-        if isinstance(blocked_report_diagnostics.get(source_name), dict):
+        if is_selectable_recovery_progress_candidate(blocked_report_diagnostics.get(source_name)):
             candidate_sources.append(source_name)
     return candidate_sources
 
