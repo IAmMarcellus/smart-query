@@ -2272,6 +2272,59 @@ class ResolveHelperTests(unittest.TestCase):
             ],
         )
 
+    def test_write_prior_family_reconstruction_script_keeps_ambiguous_segments_commented(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+            deeper_command = "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/a /tmp/b"
+            ambiguous_command_one = "python3 scripts/rebuild_query_expand_broader_family_reports.py 111 /tmp/c /tmp/d"
+            ambiguous_command_two = "python3 scripts/rebuild_query_expand_broader_family_reports.py 222 /tmp/c /tmp/e"
+            final_command = "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/f /tmp/g"
+
+            script_path = MODULE.write_prior_family_reconstruction_script(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                reconstruction_segments=[
+                    {
+                        "source": "prior_family_recovery_blocked_report_recovery",
+                        "status": "existing_root",
+                        "command_count": 1,
+                        "executable_commands": [deeper_command],
+                        "report_json_chain": ["/tmp/a", "/tmp/b"],
+                    },
+                    {
+                        "source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                        "command_count": 2,
+                        "ambiguous": True,
+                        "executable_commands": [ambiguous_command_one, ambiguous_command_two],
+                        "target_report_json": "/tmp/c",
+                    },
+                    {
+                        "source": "prior_family_recovery",
+                        "status": "blocked",
+                        "command_count": 1,
+                        "executable_commands": [final_command],
+                        "report_json_chain": ["/tmp/f", "/tmp/g"],
+                    },
+                ],
+            )
+
+            self.assertIsNotNone(script_path)
+            assert script_path is not None
+            self.assertTrue(script_path.exists())
+            self.assertTrue(os.access(script_path, os.X_OK))
+            script_text = script_path.read_text(encoding="utf-8")
+
+        self.assertIn("#!/usr/bin/env bash", script_text)
+        self.assertIn("set -euo pipefail", script_text)
+        self.assertIn(deeper_command, script_text)
+        self.assertIn("manual_choice_required=true", script_text)
+        self.assertIn(f"#   {ambiguous_command_one}", script_text)
+        self.assertIn(f"#   {ambiguous_command_two}", script_text)
+        self.assertIn("exit 1", script_text)
+        self.assertIn(final_command, script_text)
+
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2937,6 +2990,28 @@ class MainFlowTests(unittest.TestCase):
                 "1778598292296957676-2861978",
                 summary["prior_family_recovery_reconstruction_commands"][2],
             )
+            self.assertTrue(summary["prior_family_recovery_reconstruction_script_present"])
+            reconstruction_script_path = pathlib.Path(
+                summary["prior_family_recovery_reconstruction_script_path"]
+            )
+            self.assertTrue(reconstruction_script_path.exists())
+            self.assertTrue(os.access(reconstruction_script_path, os.X_OK))
+            reconstruction_script = reconstruction_script_path.read_text(encoding="utf-8")
+            self.assertIn("#!/usr/bin/env bash", reconstruction_script)
+            self.assertIn(
+                summary["prior_family_recovery_reconstruction_executable_commands"][0],
+                reconstruction_script,
+            )
+            self.assertIn(
+                f"#   {summary['prior_family_recovery_reconstruction_executable_commands'][1]}",
+                reconstruction_script,
+            )
+            self.assertIn(
+                f"#   {summary['prior_family_recovery_reconstruction_executable_commands'][2]}",
+                reconstruction_script,
+            )
+            self.assertIn("manual choice required for reconstruction segment 2", reconstruction_script)
+            self.assertIn("exit 1", reconstruction_script)
 
     def test_main_writes_shared_prior_progress_inside_ambiguous_recovery_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
