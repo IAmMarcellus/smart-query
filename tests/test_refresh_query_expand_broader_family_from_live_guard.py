@@ -2308,6 +2308,10 @@ class ResolveHelperTests(unittest.TestCase):
         segment = segments[0]
         self.assertEqual(segment["source"], "prior_family_recovery")
         self.assertTrue(segment["manual_intervention_required"])
+        self.assertEqual(
+            segment["manual_intervention_reasons"],
+            ["missing_prerequisite_report"],
+        )
         self.assertFalse(segment["auto_runnable"])
         self.assertEqual(
             segment["blocked_prerequisite_report_jsons"],
@@ -2361,6 +2365,13 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("#!/usr/bin/env bash", script_text)
         self.assertIn("set -euo pipefail", script_text)
         self.assertIn(deeper_command, script_text)
+        self.assertIn(
+            "# First manual intervention checkpoint: segment 2 (prior_family_recovery_blocked_report_inferred_local_rebuild_commands)",
+            script_text,
+        )
+        self.assertIn("# Auto-runnable commands before checkpoint: 1", script_text)
+        self.assertIn("# Manual intervention reason(s): manual_choice_required", script_text)
+        self.assertIn("# Manual intervention target report: /tmp/c", script_text)
         self.assertIn("manual_choice_required=true", script_text)
         self.assertIn(f"#   {ambiguous_command_one}", script_text)
         self.assertIn(f"#   {ambiguous_command_two}", script_text)
@@ -2404,10 +2415,22 @@ class ResolveHelperTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
+            script_text = script_path.read_text(encoding="utf-8")
 
         self.assertEqual(completed.returncode, 1)
         self.assertIn("still depends on missing prerequisite report(s)", completed.stderr)
         self.assertFalse(should_not_run.exists())
+        self.assertIn(
+            "# First manual intervention checkpoint: segment 1 (prior_family_recovery)",
+            script_text,
+        )
+        self.assertIn("# Auto-runnable commands before checkpoint: 0", script_text)
+        self.assertIn("# Manual intervention reason(s): missing_prerequisite_report", script_text)
+        self.assertIn(
+            f"# Primary blocked prerequisite report: {blocked_report}",
+            script_text,
+        )
+        self.assertIn(str(blocked_report), script_text)
 
     def test_write_prior_family_reconstruction_script_executes_safe_prefix_then_stops_at_manual_choice(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2519,6 +2542,15 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_requires_manual_choice": True,
                     "prior_family_recovery_reconstruction_requires_manual_intervention": True,
                     "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_segment_index": 2,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": True,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
+                        "manual_choice_required"
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
                     "prior_family_recovery_reconstruction_script_path": str(root / "sq-refresh-live-guard-reconstruction.sh"),
                     "prior_family_recovery_reconstruction_segments": [
                         {
@@ -2569,6 +2601,11 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("04:33 -> 03:45 -> ... -> 13:54", document_text)
         self.assertIn("## Recovery plan steps", document_text)
         self.assertIn("## Reconstruction segments", document_text)
+        self.assertIn("## First manual intervention checkpoint", document_text)
+        self.assertIn("First manual intervention segment: `2`", document_text)
+        self.assertIn("First manual intervention source: `prior_family_recovery_blocked_report_inferred_local_rebuild_commands`", document_text)
+        self.assertIn("Primary blocked prerequisite report: `/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json`", document_text)
+        self.assertIn("Reason(s): `manual_choice_required`", document_text)
         self.assertIn("Manual choice required: `True`", document_text)
         self.assertIn("Manual intervention required: `True`", document_text)
         self.assertIn("Auto-runnable reconstruction command count: `0`", document_text)
@@ -3221,6 +3258,33 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_reconstruction_auto_runnable_command_count"],
                 1,
             )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_segment_index"],
+                2,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_source"],
+                "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            )
+            self.assertTrue(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required"
+                ]
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before"
+                ],
+                1,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_reasons"],
+                ["manual_choice_required"],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"],
+                str(missing_prior.resolve()),
+            )
             self.assertIn(
                 "--restore-missing-prior-family-chain --restore-missing-prior-family-chain-max-depth 2",
                 summary["prior_family_recovery_reconstruction_executable_commands"][0],
@@ -3269,6 +3333,15 @@ class MainFlowTests(unittest.TestCase):
                 f"#   {summary['prior_family_recovery_reconstruction_executable_commands'][2]}",
                 reconstruction_script,
             )
+            self.assertIn(
+                "# First manual intervention checkpoint: segment 2 (prior_family_recovery_blocked_report_inferred_local_rebuild_commands)",
+                reconstruction_script,
+            )
+            self.assertIn("# Manual intervention reason(s): manual_choice_required", reconstruction_script)
+            self.assertIn(
+                f"# Manual intervention target report: {missing_prior.resolve()}",
+                reconstruction_script,
+            )
             self.assertIn("manual choice required for reconstruction segment 2", reconstruction_script)
             self.assertIn("exit 1", reconstruction_script)
             self.assertTrue(summary["prior_family_recovery_document_present"])
@@ -3286,6 +3359,12 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn("## Reconstruction segments", recovery_document)
             self.assertIn("## Recovery plan steps", recovery_document)
+            self.assertIn("## First manual intervention checkpoint", recovery_document)
+            self.assertIn("First manual intervention segment: `2`", recovery_document)
+            self.assertIn(
+                str(missing_prior.resolve()),
+                recovery_document,
+            )
             self.assertIn(
                 summary["prior_family_recovery_reconstruction_script_path"],
                 recovery_document,

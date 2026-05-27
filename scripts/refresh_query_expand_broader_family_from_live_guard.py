@@ -1157,6 +1157,19 @@ def collect_prior_family_reconstruction_segment_produced_report_jsons(
     return produced_report_jsons
 
 
+def collect_prior_family_reconstruction_segment_manual_intervention_reasons(
+    segment: dict[str, object],
+) -> list[str]:
+    reasons: list[str] = []
+    if bool(segment.get("ambiguous")):
+        reasons.append("manual_choice_required")
+    blocked_prerequisite_report_jsons = segment.get("blocked_prerequisite_report_jsons")
+    if isinstance(blocked_prerequisite_report_jsons, list) and blocked_prerequisite_report_jsons:
+        reasons.append("missing_prerequisite_report")
+    return reasons
+
+
+
 def annotate_prior_family_reconstruction_segments(
     segments: list[dict[str, object]],
 ) -> None:
@@ -1191,9 +1204,12 @@ def annotate_prior_family_reconstruction_segments(
         if missing_prerequisite_report_jsons:
             segment["blocked_prerequisite_report_jsons"] = missing_prerequisite_report_jsons
 
-        manual_intervention_required = bool(segment.get("ambiguous")) or bool(
-            missing_prerequisite_report_jsons
+        manual_intervention_reasons = (
+            collect_prior_family_reconstruction_segment_manual_intervention_reasons(segment)
         )
+        if manual_intervention_reasons:
+            segment["manual_intervention_reasons"] = manual_intervention_reasons
+        manual_intervention_required = bool(manual_intervention_reasons)
         if manual_intervention_required:
             segment["manual_intervention_required"] = True
 
@@ -1204,6 +1220,69 @@ def annotate_prior_family_reconstruction_segments(
             available_report_jsons.update(produced_report_jsons)
         if manual_intervention_required:
             prefix_is_auto_runnable = False
+
+
+
+def summarize_first_prior_family_reconstruction_manual_intervention(
+    reconstruction_segments: Sequence[dict[str, object]],
+) -> dict[str, object] | None:
+    auto_runnable_command_count_before = 0
+
+    for index, raw_segment in enumerate(reconstruction_segments, start=1):
+        segment = raw_segment if isinstance(raw_segment, dict) else {}
+        executable_commands = segment.get("executable_commands")
+        if not isinstance(executable_commands, list):
+            executable_commands = []
+        normalized_executable_commands = [
+            command for command in executable_commands if isinstance(command, str) and command
+        ]
+        manual_intervention_reasons = segment.get("manual_intervention_reasons")
+        if not isinstance(manual_intervention_reasons, list) or not manual_intervention_reasons:
+            manual_intervention_reasons = (
+                collect_prior_family_reconstruction_segment_manual_intervention_reasons(segment)
+            )
+        manual_intervention_required = bool(segment.get("manual_intervention_required")) or bool(
+            manual_intervention_reasons
+        )
+        if manual_intervention_required:
+            manual_intervention_summary: dict[str, object] = {
+                "segment_index": index,
+                "source": str(segment.get("source") or f"segment_{index}"),
+                "manual_choice_required": bool(segment.get("ambiguous")),
+                "auto_runnable_command_count_before": auto_runnable_command_count_before,
+            }
+            if manual_intervention_reasons:
+                manual_intervention_summary["reasons"] = [
+                    reason for reason in manual_intervention_reasons if isinstance(reason, str) and reason
+                ]
+            target_report_json = segment.get("target_report_json")
+            if isinstance(target_report_json, str) and target_report_json:
+                manual_intervention_summary["target_report_json"] = target_report_json
+            blocked_prerequisite_report_jsons = segment.get("blocked_prerequisite_report_jsons")
+            if (
+                isinstance(blocked_prerequisite_report_jsons, list)
+                and blocked_prerequisite_report_jsons
+            ):
+                normalized_blocked_prerequisite_report_jsons = [
+                    report_json
+                    for report_json in blocked_prerequisite_report_jsons
+                    if isinstance(report_json, str) and report_json
+                ]
+                manual_intervention_summary["blocked_prerequisite_report_jsons"] = (
+                    normalized_blocked_prerequisite_report_jsons
+                )
+                manual_intervention_summary[
+                    "primary_blocked_prerequisite_report_json"
+                ] = normalized_blocked_prerequisite_report_jsons[0]
+            return manual_intervention_summary
+        segment_auto_runnable = segment.get("auto_runnable")
+        if not isinstance(segment_auto_runnable, bool):
+            segment_auto_runnable = True
+        if segment_auto_runnable:
+            auto_runnable_command_count_before += len(normalized_executable_commands)
+
+    return None
+
 
 
 def copy_prior_family_reconstruction_summary_fields(
@@ -1267,6 +1346,52 @@ def copy_prior_family_reconstruction_summary_fields(
     summary["prior_family_recovery_reconstruction_requires_manual_intervention"] = (
         manual_intervention_segment_count > 0
     )
+    first_manual_intervention = summarize_first_prior_family_reconstruction_manual_intervention(
+        reconstruction_segments
+    )
+    if isinstance(first_manual_intervention, dict):
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_segment_index"
+        ] = int(first_manual_intervention.get("segment_index") or 0)
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_source"
+        ] = str(first_manual_intervention.get("source") or "")
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required"
+        ] = bool(first_manual_intervention.get("manual_choice_required"))
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before"
+        ] = int(first_manual_intervention.get("auto_runnable_command_count_before") or 0)
+        reasons = first_manual_intervention.get("reasons")
+        if isinstance(reasons, list) and reasons:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_reasons"
+            ] = reasons
+        target_report_json = first_manual_intervention.get("target_report_json")
+        if isinstance(target_report_json, str) and target_report_json:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"
+            ] = target_report_json
+        blocked_prerequisite_report_jsons = first_manual_intervention.get(
+            "blocked_prerequisite_report_jsons"
+        )
+        if (
+            isinstance(blocked_prerequisite_report_jsons, list)
+            and blocked_prerequisite_report_jsons
+        ):
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons"
+            ] = blocked_prerequisite_report_jsons
+        primary_blocked_prerequisite_report_json = first_manual_intervention.get(
+            "primary_blocked_prerequisite_report_json"
+        )
+        if (
+            isinstance(primary_blocked_prerequisite_report_json, str)
+            and primary_blocked_prerequisite_report_json
+        ):
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json"
+            ] = primary_blocked_prerequisite_report_json
 
 
 def build_prior_family_reconstruction_script_path(summary_path: pathlib.Path) -> pathlib.Path:
@@ -1292,9 +1417,61 @@ def render_prior_family_reconstruction_script(
         "# Generated by scripts/refresh_query_expand_broader_family_from_live_guard.py",
         f"# Summary JSON: {summary_path}",
         f"# Requested prior family report: {prior_family_report_json}",
-        "# Unambiguous segments are directly runnable below.",
-        "# Ambiguous segments stay commented and stop the script for manual choice.",
     ]
+
+    first_manual_intervention = summarize_first_prior_family_reconstruction_manual_intervention(
+        reconstruction_segments
+    )
+    if isinstance(first_manual_intervention, dict):
+        lines.append(
+            "# First manual intervention checkpoint: "
+            f"segment {int(first_manual_intervention.get('segment_index') or 0)} "
+            f"({first_manual_intervention.get('source') or 'unknown'})"
+        )
+        lines.append(
+            "# Auto-runnable commands before checkpoint: "
+            f"{int(first_manual_intervention.get('auto_runnable_command_count_before') or 0)}"
+        )
+        reasons = first_manual_intervention.get("reasons")
+        if isinstance(reasons, list) and reasons:
+            lines.append("# Manual intervention reason(s): " + ", ".join(str(reason) for reason in reasons))
+        if bool(first_manual_intervention.get("manual_choice_required")):
+            lines.append("# Manual choice required: true")
+        target_report_json = first_manual_intervention.get("target_report_json")
+        if isinstance(target_report_json, str) and target_report_json:
+            lines.append(f"# Manual intervention target report: {target_report_json}")
+        primary_blocked_prerequisite_report_json = first_manual_intervention.get(
+            "primary_blocked_prerequisite_report_json"
+        )
+        if (
+            isinstance(primary_blocked_prerequisite_report_json, str)
+            and primary_blocked_prerequisite_report_json
+        ):
+            lines.append(
+                "# Primary blocked prerequisite report: "
+                f"{primary_blocked_prerequisite_report_json}"
+            )
+        blocked_prerequisite_report_jsons = first_manual_intervention.get(
+            "blocked_prerequisite_report_jsons"
+        )
+        if (
+            isinstance(blocked_prerequisite_report_jsons, list)
+            and blocked_prerequisite_report_jsons
+        ):
+            lines.append(
+                "# Manual intervention missing prerequisite report(s): "
+                + ", ".join(
+                    str(report_json)
+                    for report_json in blocked_prerequisite_report_jsons
+                    if isinstance(report_json, str) and report_json
+                )
+            )
+    lines.extend(
+        [
+            "# Unambiguous segments are directly runnable below.",
+            "# Ambiguous segments stay commented and stop the script for manual choice.",
+        ]
+    )
 
     for index, raw_segment in enumerate(reconstruction_segments, start=1):
         segment = raw_segment if isinstance(raw_segment, dict) else {}
@@ -1463,6 +1640,34 @@ def render_prior_family_recovery_document(
         f"`{int(summary.get('prior_family_recovery_reconstruction_auto_runnable_command_count') or 0)}`"
     )
 
+    first_manual_intervention_segment_index = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_segment_index"
+    )
+    if first_manual_intervention_segment_index is not None:
+        lines.append(
+            "- First manual intervention segment: "
+            f"`{int(first_manual_intervention_segment_index or 0)}`"
+        )
+    first_manual_intervention_primary_blocked_prerequisite_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json"
+    )
+    if (
+        isinstance(first_manual_intervention_primary_blocked_prerequisite_report_json, str)
+        and first_manual_intervention_primary_blocked_prerequisite_report_json
+    ):
+        lines.append(
+            "- Primary blocked prerequisite report: "
+            f"`{first_manual_intervention_primary_blocked_prerequisite_report_json}`"
+        )
+    first_manual_intervention_source = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_source"
+    )
+    if isinstance(first_manual_intervention_source, str) and first_manual_intervention_source:
+        lines.append(
+            "- First manual intervention source: "
+            f"`{first_manual_intervention_source}`"
+        )
+
     step_source_counts = summary.get("prior_family_recovery_step_source_counts")
     if isinstance(step_source_counts, dict) and step_source_counts:
         lines.append("")
@@ -1497,6 +1702,73 @@ def render_prior_family_recovery_document(
             lines.append(" ".join(label_parts))
             if isinstance(command, str) and command:
                 lines.append(f"   - command: `{command}`")
+
+    first_manual_intervention_reasons = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_reasons"
+    )
+    first_manual_intervention_target_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"
+    )
+    first_manual_intervention_blocked_prerequisite_report_jsons = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons"
+    )
+    if (
+        first_manual_intervention_segment_index is not None
+        or first_manual_intervention_source
+        or first_manual_intervention_reasons
+        or first_manual_intervention_target_report_json
+        or first_manual_intervention_primary_blocked_prerequisite_report_json
+        or first_manual_intervention_blocked_prerequisite_report_jsons
+    ):
+        lines.append("")
+        lines.append("## First manual intervention checkpoint")
+        lines.append("")
+        if first_manual_intervention_segment_index is not None:
+            lines.append(
+                "- Segment index: "
+                f"`{int(first_manual_intervention_segment_index or 0)}`"
+            )
+        if isinstance(first_manual_intervention_source, str) and first_manual_intervention_source:
+            lines.append(f"- Source: `{first_manual_intervention_source}`")
+        if isinstance(first_manual_intervention_reasons, list) and first_manual_intervention_reasons:
+            lines.append(
+                "- Reason(s): `"
+                + ", ".join(
+                    str(reason) for reason in first_manual_intervention_reasons if isinstance(reason, str) and reason
+                )
+                + "`"
+            )
+        lines.append(
+            "- Manual choice required: "
+            f"`{bool(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required'))}`"
+        )
+        lines.append(
+            "- Auto-runnable commands before checkpoint: "
+            f"`{int(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before') or 0)}`"
+        )
+        if (
+            isinstance(first_manual_intervention_target_report_json, str)
+            and first_manual_intervention_target_report_json
+        ):
+            lines.append(
+                f"- Target report: `{first_manual_intervention_target_report_json}`"
+            )
+        if (
+            isinstance(first_manual_intervention_primary_blocked_prerequisite_report_json, str)
+            and first_manual_intervention_primary_blocked_prerequisite_report_json
+        ):
+            lines.append(
+                "- Primary blocked prerequisite report: "
+                f"`{first_manual_intervention_primary_blocked_prerequisite_report_json}`"
+            )
+        if (
+            isinstance(first_manual_intervention_blocked_prerequisite_report_jsons, list)
+            and first_manual_intervention_blocked_prerequisite_report_jsons
+        ):
+            lines.append("- Missing prerequisite reports:")
+            for report_json in first_manual_intervention_blocked_prerequisite_report_jsons:
+                if isinstance(report_json, str) and report_json:
+                    lines.append(f"  - `{report_json}`")
 
     blocked_report_diagnostics = summary.get("prior_family_recovery_blocked_report_diagnostics")
     if isinstance(blocked_report_diagnostics, dict) and blocked_report_diagnostics:
@@ -1550,6 +1822,17 @@ def render_prior_family_recovery_document(
             lines.append(
                 f"- Manual intervention required: `{bool(segment.get('manual_intervention_required'))}`"
             )
+            manual_intervention_reasons = segment.get("manual_intervention_reasons")
+            if isinstance(manual_intervention_reasons, list) and manual_intervention_reasons:
+                lines.append(
+                    "- Manual intervention reason(s): `"
+                    + ", ".join(
+                        str(reason)
+                        for reason in manual_intervention_reasons
+                        if isinstance(reason, str) and reason
+                    )
+                    + "`"
+                )
             lines.append(f"- Auto-runnable from script start: `{bool(segment.get('auto_runnable'))}`")
             target_report_json = segment.get("target_report_json")
             if target_report_json:
