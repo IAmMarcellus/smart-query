@@ -3185,6 +3185,72 @@ class MainFlowTests(unittest.TestCase):
                 summary,
             )
 
+    def test_write_prior_family_recovery_failure_summary_keeps_meaningful_zero_count_blocked_report_diagnostics_without_terminal_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            blocked_report = root / "sq-20260511T1354Z-live-refresh-family.json"
+            diagnostics = {
+                "inspection": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 1,
+                    "recovery_plan_steps": [],
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "blocked_report_diagnostics": {
+                        "missing_prior_family_report_json": str(blocked_report.resolve()),
+                        "missing_prior_family_report_exists": False,
+                        "recovery_command_candidate_count": 0,
+                        "recorded_recovery_command_count": 0,
+                        "inferred_local_rebuild_command_count": 0,
+                        "recorded_recovery_commands": [],
+                        "inferred_local_rebuild_commands": [],
+                        "dependency_chain_lines": [],
+                        "selected_recovery_progress": None,
+                        "shared_candidate_prior_family_recovery_progress": None,
+                    },
+                },
+            }
+
+            with mock.patch.object(
+                MODULE,
+                "build_missing_prior_family_recovery_diagnostics",
+                return_value=diagnostics,
+            ):
+                MODULE.write_prior_family_recovery_failure_summary(
+                    summary_path=summary_path,
+                    prior_family_report_json=prior_family_report_json,
+                    restore_missing_prior_family_chain_requested=True,
+                    restore_missing_prior_family_chain_max_depth=1,
+                    restored_prior_family_recovery_steps=[],
+                    error_message="missing prior family report json",
+                )
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_diagnostics_source"],
+                "inspection.blocked_report_diagnostics",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_diagnostics_candidate_sources"],
+                ["inspection.blocked_report_diagnostics"],
+            )
+            self.assertTrue(summary["prior_family_recovery_blocked_report_diagnostics_present"])
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
+                str(blocked_report.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_progress_candidate_sources"],
+                [],
+            )
+            self.assertFalse(summary["prior_family_recovery_blocked_report_recovery_progress_present"])
+            self.assertNotIn(
+                "prior_family_recovery_blocked_report_recovery_progress_source",
+                summary,
+            )
+
     def test_write_prior_family_recovery_failure_summary_ignores_empty_blocked_report_diagnostics_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
