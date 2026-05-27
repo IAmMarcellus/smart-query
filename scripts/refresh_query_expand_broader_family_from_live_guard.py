@@ -1251,6 +1251,11 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                 "manual_choice_required": bool(segment.get("ambiguous")),
                 "auto_runnable_command_count_before": auto_runnable_command_count_before,
             }
+            if normalized_executable_commands:
+                manual_intervention_summary["executable_commands"] = normalized_executable_commands
+                manual_intervention_summary["executable_command_count"] = len(
+                    normalized_executable_commands
+                )
             if manual_intervention_reasons:
                 manual_intervention_summary["reasons"] = [
                     reason for reason in manual_intervention_reasons if isinstance(reason, str) and reason
@@ -1372,6 +1377,18 @@ def copy_prior_family_reconstruction_summary_fields(
             summary[
                 "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"
             ] = target_report_json
+        executable_commands = first_manual_intervention.get("executable_commands")
+        if isinstance(executable_commands, list) and executable_commands:
+            normalized_executable_commands = [
+                command for command in executable_commands if isinstance(command, str) and command
+            ]
+            if normalized_executable_commands:
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands"
+                ] = normalized_executable_commands
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_executable_command_count"
+                ] = len(normalized_executable_commands)
         blocked_prerequisite_report_jsons = first_manual_intervention.get(
             "blocked_prerequisite_report_jsons"
         )
@@ -1440,6 +1457,28 @@ def render_prior_family_reconstruction_script(
         target_report_json = first_manual_intervention.get("target_report_json")
         if isinstance(target_report_json, str) and target_report_json:
             lines.append(f"# Manual intervention target report: {target_report_json}")
+        executable_commands = first_manual_intervention.get("executable_commands")
+        if isinstance(executable_commands, list) and executable_commands:
+            normalized_executable_commands = [
+                str(command) for command in executable_commands if isinstance(command, str) and command
+            ]
+            if normalized_executable_commands:
+                lines.append(
+                    "# Manual intervention checkpoint executable command count: "
+                    f"{len(normalized_executable_commands)}"
+                )
+                if (
+                    len(normalized_executable_commands) == 1
+                    and not bool(first_manual_intervention.get("manual_choice_required"))
+                ):
+                    lines.append(
+                        "# Manual intervention checkpoint blocked command: "
+                        f"{normalized_executable_commands[0]}"
+                    )
+                else:
+                    lines.append("# Manual intervention checkpoint command(s):")
+                    for command in normalized_executable_commands:
+                        lines.append(f"#   {command}")
         primary_blocked_prerequisite_report_json = first_manual_intervention.get(
             "primary_blocked_prerequisite_report_json"
         )
@@ -1709,6 +1748,9 @@ def render_prior_family_recovery_document(
     first_manual_intervention_target_report_json = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"
     )
+    first_manual_intervention_executable_commands = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands"
+    )
     first_manual_intervention_blocked_prerequisite_report_jsons = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons"
     )
@@ -1717,6 +1759,7 @@ def render_prior_family_recovery_document(
         or first_manual_intervention_source
         or first_manual_intervention_reasons
         or first_manual_intervention_target_report_json
+        or first_manual_intervention_executable_commands
         or first_manual_intervention_primary_blocked_prerequisite_report_json
         or first_manual_intervention_blocked_prerequisite_report_jsons
     ):
@@ -1753,6 +1796,18 @@ def render_prior_family_recovery_document(
             lines.append(
                 f"- Target report: `{first_manual_intervention_target_report_json}`"
             )
+        if (
+            isinstance(first_manual_intervention_executable_commands, list)
+            and first_manual_intervention_executable_commands
+        ):
+            lines.append(
+                "- Checkpoint executable command count: "
+                f"`{int(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_executable_command_count') or 0)}`"
+            )
+            lines.append("- Checkpoint executable command(s):")
+            for command in first_manual_intervention_executable_commands:
+                if isinstance(command, str) and command:
+                    lines.append(f"  - `{command}`")
         if (
             isinstance(first_manual_intervention_primary_blocked_prerequisite_report_json, str)
             and first_manual_intervention_primary_blocked_prerequisite_report_json
