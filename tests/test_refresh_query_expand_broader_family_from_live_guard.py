@@ -2325,6 +2325,78 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("exit 1", script_text)
         self.assertIn(final_command, script_text)
 
+    def test_write_prior_family_reconstruction_script_executes_safe_prefix_then_stops_at_manual_choice(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+            ran_before_stop = root / "ran-before-stop.txt"
+            skipped_after_stop = root / "skipped-after-stop.txt"
+            ambiguous_choice_one = root / "ambiguous-choice-one.txt"
+            ambiguous_choice_two = root / "ambiguous-choice-two.txt"
+
+            before_stop_command = (
+                "python3 -c \"from pathlib import Path; "
+                f"Path({str(ran_before_stop)!r}).write_text('before', encoding='utf-8')\""
+            )
+            ambiguous_command_one = (
+                "python3 -c \"from pathlib import Path; "
+                f"Path({str(ambiguous_choice_one)!r}).write_text('ambiguous-1', encoding='utf-8')\""
+            )
+            ambiguous_command_two = (
+                "python3 -c \"from pathlib import Path; "
+                f"Path({str(ambiguous_choice_two)!r}).write_text('ambiguous-2', encoding='utf-8')\""
+            )
+            after_stop_command = (
+                "python3 -c \"from pathlib import Path; "
+                f"Path({str(skipped_after_stop)!r}).write_text('after', encoding='utf-8')\""
+            )
+
+            script_path = MODULE.write_prior_family_reconstruction_script(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                reconstruction_segments=[
+                    {
+                        "source": "prior_family_recovery_blocked_report_recovery",
+                        "status": "existing_root",
+                        "command_count": 1,
+                        "executable_commands": [before_stop_command],
+                        "report_json_chain": ["/tmp/a", "/tmp/b"],
+                    },
+                    {
+                        "source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                        "command_count": 2,
+                        "ambiguous": True,
+                        "executable_commands": [ambiguous_command_one, ambiguous_command_two],
+                        "target_report_json": "/tmp/c",
+                    },
+                    {
+                        "source": "prior_family_recovery",
+                        "status": "blocked",
+                        "command_count": 1,
+                        "executable_commands": [after_stop_command],
+                        "report_json_chain": ["/tmp/f", "/tmp/g"],
+                    },
+                ],
+            )
+
+            self.assertIsNotNone(script_path)
+            assert script_path is not None
+
+            completed = subprocess.run(
+                [str(script_path)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertEqual(completed.returncode, 1)
+            self.assertIn("manual choice required for reconstruction segment 2", completed.stderr)
+            self.assertTrue(ran_before_stop.exists())
+            self.assertFalse(ambiguous_choice_one.exists())
+            self.assertFalse(ambiguous_choice_two.exists())
+            self.assertFalse(skipped_after_stop.exists())
+
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
