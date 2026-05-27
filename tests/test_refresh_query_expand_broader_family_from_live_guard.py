@@ -2687,6 +2687,25 @@ class ResolveHelperTests(unittest.TestCase):
                         "selected_recovery_progress.blocked_report_diagnostics",
                         "inspection.blocked_report_diagnostics",
                     ],
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources": [
+                        "inspection.blocked_report_diagnostics",
+                    ],
+                    "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources": [
+                        "selected_recovery_progress.blocked_report_diagnostics",
+                    ],
+                    "prior_family_recovery_blocked_report_merge_field_sources": {
+                        "recorded_recovery_commands": "inspection.blocked_report_diagnostics",
+                        "selected_recovery_progress": "selected_recovery_progress.blocked_report_diagnostics",
+                    },
+                    "prior_family_recovery_blocked_report_merge_field_names_by_source": {
+                        "inspection.blocked_report_diagnostics": [
+                            "dependency_chain_lines",
+                            "recorded_recovery_commands",
+                        ],
+                        "selected_recovery_progress.blocked_report_diagnostics": [
+                            "selected_recovery_progress"
+                        ],
+                    },
                     "prior_family_recovery_blocked_report_mixed_source_merge_present": True,
                     "prior_family_recovery_report_json_chain_summary": "04:33 -> 03:45 -> ... -> 13:54",
                     "prior_family_recovery_plan_step_count": 2,
@@ -2789,7 +2808,33 @@ class ResolveHelperTests(unittest.TestCase):
             "Blocked report selected source names: `selected_recovery_progress.blocked_report_diagnostics | inspection.blocked_report_diagnostics`",
             document_text,
         )
+        self.assertIn(
+            "Blocked report mixed-source command merge sources: `inspection.blocked_report_diagnostics`",
+            document_text,
+        )
+        self.assertIn(
+            "Blocked report mixed-source recovery-progress merge sources: `selected_recovery_progress.blocked_report_diagnostics`",
+            document_text,
+        )
         self.assertIn("Blocked report mixed-source merge present: `True`", document_text)
+        self.assertIn("## Blocked report merge field sources", document_text)
+        self.assertIn(
+            "- `recorded_recovery_commands` <- `inspection.blocked_report_diagnostics`",
+            document_text,
+        )
+        self.assertIn(
+            "- `selected_recovery_progress` <- `selected_recovery_progress.blocked_report_diagnostics`",
+            document_text,
+        )
+        self.assertIn("## Blocked report merge field names by source", document_text)
+        self.assertIn(
+            "- `inspection.blocked_report_diagnostics`: `dependency_chain_lines | recorded_recovery_commands`",
+            document_text,
+        )
+        self.assertIn(
+            "- `selected_recovery_progress.blocked_report_diagnostics`: `selected_recovery_progress`",
+            document_text,
+        )
         self.assertIn("## Recovery plan steps", document_text)
         self.assertIn("## Reconstruction segments", document_text)
         self.assertIn("## First manual intervention checkpoint", document_text)
@@ -2868,6 +2913,25 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_blocked_report_selected_source_names": [
                         "inspection.blocked_report_diagnostics"
                     ],
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources": [
+                        "inspection.blocked_report_diagnostics"
+                    ],
+                    "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources": [
+                        "selected_recovery_progress.blocked_report_diagnostics"
+                    ],
+                    "prior_family_recovery_blocked_report_merge_field_sources": {
+                        "recorded_recovery_commands": "inspection.blocked_report_diagnostics",
+                        "selected_recovery_progress": "selected_recovery_progress.blocked_report_diagnostics",
+                    },
+                    "prior_family_recovery_blocked_report_merge_field_names_by_source": {
+                        "inspection.blocked_report_diagnostics": [
+                            "dependency_chain_lines",
+                            "recorded_recovery_commands",
+                        ],
+                        "selected_recovery_progress.blocked_report_diagnostics": [
+                            "selected_recovery_progress"
+                        ],
+                    },
                     "prior_family_recovery_blocked_report_mixed_source_merge_present": False,
                 },
             )
@@ -2922,6 +2986,33 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(
             payload["blocked_report_selected_source_names"],
             ["inspection.blocked_report_diagnostics"],
+        )
+        self.assertEqual(
+            payload["blocked_report_mixed_source_command_merge_sources"],
+            ["inspection.blocked_report_diagnostics"],
+        )
+        self.assertEqual(
+            payload["blocked_report_mixed_source_recovery_progress_merge_sources"],
+            ["selected_recovery_progress.blocked_report_diagnostics"],
+        )
+        self.assertEqual(
+            payload["blocked_report_merge_field_sources"],
+            {
+                "recorded_recovery_commands": "inspection.blocked_report_diagnostics",
+                "selected_recovery_progress": "selected_recovery_progress.blocked_report_diagnostics",
+            },
+        )
+        self.assertEqual(
+            payload["blocked_report_merge_field_names_by_source"],
+            {
+                "inspection.blocked_report_diagnostics": [
+                    "dependency_chain_lines",
+                    "recorded_recovery_commands",
+                ],
+                "selected_recovery_progress.blocked_report_diagnostics": [
+                    "selected_recovery_progress"
+                ],
+            },
         )
         self.assertFalse(payload["blocked_report_mixed_source_merge_present"])
 

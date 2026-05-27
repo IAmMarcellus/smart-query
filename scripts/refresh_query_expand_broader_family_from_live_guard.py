@@ -1802,6 +1802,61 @@ def render_prior_family_first_manual_intervention_summary(
             for source_name in blocked_report_selected_source_names
             if isinstance(source_name, str) and source_name
         ]
+    blocked_report_mixed_source_command_merge_sources = summary.get(
+        "prior_family_recovery_blocked_report_mixed_source_command_merge_sources"
+    )
+    if isinstance(blocked_report_mixed_source_command_merge_sources, list):
+        payload["blocked_report_mixed_source_command_merge_sources"] = [
+            source_name
+            for source_name in blocked_report_mixed_source_command_merge_sources
+            if isinstance(source_name, str) and source_name
+        ]
+    blocked_report_mixed_source_recovery_progress_merge_sources = summary.get(
+        "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources"
+    )
+    if isinstance(blocked_report_mixed_source_recovery_progress_merge_sources, list):
+        payload["blocked_report_mixed_source_recovery_progress_merge_sources"] = [
+            source_name
+            for source_name in blocked_report_mixed_source_recovery_progress_merge_sources
+            if isinstance(source_name, str) and source_name
+        ]
+    blocked_report_merge_field_sources = summary.get(
+        "prior_family_recovery_blocked_report_merge_field_sources"
+    )
+    if isinstance(blocked_report_merge_field_sources, dict):
+        normalized_blocked_report_merge_field_sources = {
+            field_name: source_name
+            for field_name, source_name in blocked_report_merge_field_sources.items()
+            if isinstance(field_name, str)
+            and field_name
+            and isinstance(source_name, str)
+            and source_name
+        }
+        if normalized_blocked_report_merge_field_sources:
+            payload["blocked_report_merge_field_sources"] = (
+                normalized_blocked_report_merge_field_sources
+            )
+    blocked_report_merge_field_names_by_source = summary.get(
+        "prior_family_recovery_blocked_report_merge_field_names_by_source"
+    )
+    if isinstance(blocked_report_merge_field_names_by_source, dict):
+        normalized_blocked_report_merge_field_names_by_source: dict[str, list[str]] = {}
+        for source_name, field_names in blocked_report_merge_field_names_by_source.items():
+            if not isinstance(source_name, str) or not source_name or not isinstance(field_names, list):
+                continue
+            normalized_field_names = [
+                field_name
+                for field_name in field_names
+                if isinstance(field_name, str) and field_name
+            ]
+            if normalized_field_names:
+                normalized_blocked_report_merge_field_names_by_source[source_name] = (
+                    normalized_field_names
+                )
+        if normalized_blocked_report_merge_field_names_by_source:
+            payload["blocked_report_merge_field_names_by_source"] = (
+                normalized_blocked_report_merge_field_names_by_source
+            )
     payload["blocked_report_mixed_source_merge_present"] = bool(
         summary.get("prior_family_recovery_blocked_report_mixed_source_merge_present")
     )
@@ -2093,6 +2148,38 @@ def render_prior_family_recovery_document(
             )
             + "`"
         )
+    blocked_report_mixed_source_command_merge_sources = summary.get(
+        "prior_family_recovery_blocked_report_mixed_source_command_merge_sources"
+    )
+    if (
+        isinstance(blocked_report_mixed_source_command_merge_sources, list)
+        and blocked_report_mixed_source_command_merge_sources
+    ):
+        lines.append(
+            "- Blocked report mixed-source command merge sources: `"
+            + " | ".join(
+                str(source_name)
+                for source_name in blocked_report_mixed_source_command_merge_sources
+                if isinstance(source_name, str) and source_name
+            )
+            + "`"
+        )
+    blocked_report_mixed_source_recovery_progress_merge_sources = summary.get(
+        "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources"
+    )
+    if (
+        isinstance(blocked_report_mixed_source_recovery_progress_merge_sources, list)
+        and blocked_report_mixed_source_recovery_progress_merge_sources
+    ):
+        lines.append(
+            "- Blocked report mixed-source recovery-progress merge sources: `"
+            + " | ".join(
+                str(source_name)
+                for source_name in blocked_report_mixed_source_recovery_progress_merge_sources
+                if isinstance(source_name, str) and source_name
+            )
+            + "`"
+        )
     append_optional_bullet(
         lines,
         "Blocked report recovery progress source",
@@ -2138,6 +2225,38 @@ def render_prior_family_recovery_document(
         "- Blocked report mixed-source merge present: "
         f"`{bool(summary.get('prior_family_recovery_blocked_report_mixed_source_merge_present'))}`"
     )
+
+    blocked_report_merge_field_sources = summary.get(
+        "prior_family_recovery_blocked_report_merge_field_sources"
+    )
+    if isinstance(blocked_report_merge_field_sources, dict) and blocked_report_merge_field_sources:
+        lines.append("")
+        lines.append("## Blocked report merge field sources")
+        lines.append("")
+        for field_name, source_name in blocked_report_merge_field_sources.items():
+            if isinstance(field_name, str) and field_name and isinstance(source_name, str) and source_name:
+                lines.append(f"- `{field_name}` <- `{source_name}`")
+
+    blocked_report_merge_field_names_by_source = summary.get(
+        "prior_family_recovery_blocked_report_merge_field_names_by_source"
+    )
+    if (
+        isinstance(blocked_report_merge_field_names_by_source, dict)
+        and blocked_report_merge_field_names_by_source
+    ):
+        lines.append("")
+        lines.append("## Blocked report merge field names by source")
+        lines.append("")
+        for source_name, field_names in blocked_report_merge_field_names_by_source.items():
+            if not isinstance(source_name, str) or not source_name or not isinstance(field_names, list):
+                continue
+            normalized_field_names = [
+                field_name for field_name in field_names if isinstance(field_name, str) and field_name
+            ]
+            if normalized_field_names:
+                lines.append(
+                    f"- `{source_name}`: `{' | '.join(normalized_field_names)}`"
+                )
 
     first_manual_intervention_segment_index = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_segment_index"
