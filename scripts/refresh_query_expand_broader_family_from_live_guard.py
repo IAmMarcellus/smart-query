@@ -1071,6 +1071,19 @@ def select_preferred_blocked_report_recovery_progress_for_summary(
     )
 
 
+def collect_blocked_report_recovery_progress_candidate_sources(
+    blocked_report_diagnostics: dict[str, object],
+) -> list[str]:
+    candidate_sources: list[str] = []
+    for source_name in (
+        "selected_recovery_progress",
+        "shared_candidate_prior_family_recovery_progress",
+    ):
+        if isinstance(blocked_report_diagnostics.get(source_name), dict):
+            candidate_sources.append(source_name)
+    return candidate_sources
+
+
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
     report_diagnostics = build_missing_prior_family_report_diagnostics(missing_prior_family_report_json)
     resolved_path = pathlib.Path(str(report_diagnostics["missing_prior_family_report_json"]))
@@ -1585,6 +1598,17 @@ def write_prior_family_recovery_failure_summary(
         )
     if blocked_report_diagnostics_for_summary is not None:
         copy_blocked_report_diagnostics_summary_fields(summary, blocked_report_diagnostics_for_summary)
+        blocked_report_recovery_progress_candidate_sources = (
+            collect_blocked_report_recovery_progress_candidate_sources(
+                blocked_report_diagnostics_for_summary,
+            )
+        )
+        summary[
+            "prior_family_recovery_blocked_report_recovery_progress_candidate_sources"
+        ] = blocked_report_recovery_progress_candidate_sources
+        summary[
+            "prior_family_recovery_blocked_report_recovery_progress_present"
+        ] = bool(blocked_report_recovery_progress_candidate_sources)
     if blocked_report_recovery_progress_for_summary is not None:
         blocked_report_recovery_progress_source, blocked_report_recovery_progress = (
             blocked_report_recovery_progress_for_summary

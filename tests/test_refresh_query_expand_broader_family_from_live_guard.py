@@ -2555,6 +2555,11 @@ class MainFlowTests(unittest.TestCase):
                 [],
             )
             self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_progress_candidate_sources"],
+                ["shared_candidate_prior_family_recovery_progress"],
+            )
+            self.assertTrue(summary["prior_family_recovery_blocked_report_recovery_progress_present"])
+            self.assertEqual(
                 summary["prior_family_recovery_blocked_report_recovery_progress_source"],
                 "shared_candidate_prior_family_recovery_progress",
             )
@@ -2730,6 +2735,11 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
                 [],
             )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_progress_candidate_sources"],
+                ["shared_candidate_prior_family_recovery_progress"],
+            )
+            self.assertTrue(summary["prior_family_recovery_blocked_report_recovery_progress_present"])
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_recovery_progress_source"],
                 "shared_candidate_prior_family_recovery_progress",
@@ -2964,6 +2974,11 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
                 [],
             )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_progress_candidate_sources"],
+                [],
+            )
+            self.assertFalse(summary["prior_family_recovery_blocked_report_recovery_progress_present"])
             self.assertNotIn(
                 "prior_family_recovery_blocked_report_recovery_progress_source",
                 summary,
