@@ -1689,18 +1689,19 @@ def write_prior_family_recovery_failure_summary(
     summary["prior_family_recovery_blocked_report_diagnostics_present"] = bool(
         blocked_report_diagnostics_candidate_sources
     )
+    blocked_report_recovery_progress_candidate_sources: list[str] = []
     if blocked_report_diagnostics_for_summary is not None:
         blocked_report_recovery_progress_candidate_sources = (
             collect_blocked_report_recovery_progress_candidate_sources(
                 blocked_report_diagnostics,
             )
         )
-        summary[
-            "prior_family_recovery_blocked_report_recovery_progress_candidate_sources"
-        ] = blocked_report_recovery_progress_candidate_sources
-        summary[
-            "prior_family_recovery_blocked_report_recovery_progress_present"
-        ] = bool(blocked_report_recovery_progress_candidate_sources)
+    summary[
+        "prior_family_recovery_blocked_report_recovery_progress_candidate_sources"
+    ] = blocked_report_recovery_progress_candidate_sources
+    summary[
+        "prior_family_recovery_blocked_report_recovery_progress_present"
+    ] = bool(blocked_report_recovery_progress_candidate_sources)
     if blocked_report_recovery_progress_for_summary is not None:
         blocked_report_recovery_progress_source, blocked_report_recovery_progress = (
             blocked_report_recovery_progress_for_summary
