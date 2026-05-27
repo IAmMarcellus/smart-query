@@ -942,6 +942,69 @@ def select_preferred_recovery_progress_for_summary(
     return None
 
 
+def select_preferred_blocked_report_diagnostics_for_summary(
+    recovery_diagnostics: dict[str, object],
+    preferred_recovery_progress: dict[str, object] | None,
+) -> dict[str, object] | None:
+    def extract_from_progress(progress: object) -> dict[str, object] | None:
+        if not isinstance(progress, dict):
+            return None
+
+        blocked_report_diagnostics = progress.get("blocked_report_diagnostics")
+        if isinstance(blocked_report_diagnostics, dict):
+            return blocked_report_diagnostics
+
+        terminal_blocked_report_diagnostics = progress.get("terminal_blocked_report_diagnostics")
+        if isinstance(terminal_blocked_report_diagnostics, dict):
+            return terminal_blocked_report_diagnostics
+
+        terminal_state = progress.get("terminal_state")
+        if isinstance(terminal_state, dict):
+            nested_blocked_report_diagnostics = terminal_state.get("blocked_report_diagnostics")
+            if isinstance(nested_blocked_report_diagnostics, dict):
+                return nested_blocked_report_diagnostics
+
+        return None
+
+    for candidate in (
+        preferred_recovery_progress,
+        recovery_diagnostics.get("inspection"),
+        recovery_diagnostics.get("selected_recovery_progress"),
+        recovery_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
+    ):
+        blocked_report_diagnostics = extract_from_progress(candidate)
+        if blocked_report_diagnostics is not None:
+            return blocked_report_diagnostics
+    return None
+
+
+def copy_blocked_report_diagnostics_summary_fields(
+    summary: dict[str, object],
+    blocked_report_diagnostics: dict[str, object],
+) -> None:
+    scalar_fields = (
+        "missing_prior_family_report_json",
+        "missing_prior_family_report_exists",
+        "recovery_command_candidate_count",
+        "recorded_recovery_command_count",
+        "inferred_local_rebuild_command_count",
+    )
+    list_fields = (
+        "recorded_recovery_commands",
+        "inferred_local_rebuild_commands",
+        "dependency_chain_lines",
+    )
+
+    for field_name in scalar_fields:
+        field_value = blocked_report_diagnostics.get(field_name)
+        if field_value is not None:
+            summary[f"prior_family_recovery_blocked_report_{field_name}"] = field_value
+
+    for field_name in list_fields:
+        field_value = blocked_report_diagnostics.get(field_name)
+        if isinstance(field_value, list):
+            summary[f"prior_family_recovery_blocked_report_{field_name}"] = list(field_value)
+
 def build_missing_prior_family_report_message(missing_prior_family_report_json: pathlib.Path) -> str:
     report_diagnostics = build_missing_prior_family_report_diagnostics(missing_prior_family_report_json)
     resolved_path = pathlib.Path(str(report_diagnostics["missing_prior_family_report_json"]))
@@ -1419,6 +1482,10 @@ def write_prior_family_recovery_failure_summary(
     preferred_recovery_progress = select_preferred_recovery_progress_for_summary(
         prior_family_recovery_diagnostics,
     )
+    blocked_report_diagnostics_for_summary = select_preferred_blocked_report_diagnostics_for_summary(
+        prior_family_recovery_diagnostics,
+        preferred_recovery_progress,
+    )
     summary = {
         "status": "missing_prior_family_report",
         "prior_family_report_json": str(prior_family_report_json),
@@ -1462,6 +1529,8 @@ def write_prior_family_recovery_failure_summary(
         summary["prior_family_recovery_inferred_target_family_report_jsons"] = list(
             preferred_recovery_progress.get("recovery_plan_inferred_target_family_report_jsons", [])
         )
+    if blocked_report_diagnostics_for_summary is not None:
+        copy_blocked_report_diagnostics_summary_fields(summary, blocked_report_diagnostics_for_summary)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

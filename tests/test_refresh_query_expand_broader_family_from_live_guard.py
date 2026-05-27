@@ -2534,6 +2534,34 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(terminal_blocked_report_diagnostics["recovery_command_candidate_count"], 2)
             self.assertEqual(terminal_blocked_report_diagnostics["inferred_local_rebuild_command_count"], 2)
             self.assertEqual(diagnostics["inferred_local_rebuild_command_count"], 0)
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_command_candidate_count"],
+                2,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_command_count"],
+                2,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recorded_recovery_commands"],
+                [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
+                [],
+            )
+            self.assertIn(
+                "1778598000000000000-1111111",
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"][0],
+            )
+            self.assertIn(
+                "1778598292296957676-2861978",
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"][1],
+            )
 
     def test_main_carries_dependency_chain_truncation_into_prior_family_recovery_error(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2659,6 +2687,34 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(blocked_report_diagnostics["recovery_command_candidate_count"], 2)
             self.assertEqual(blocked_report_diagnostics["inferred_local_rebuild_command_count"], 2)
             self.assertEqual(diagnostics["inferred_local_rebuild_command_count"], 0)
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_command_candidate_count"],
+                2,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_command_count"],
+                2,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recorded_recovery_commands"],
+                [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
+                [],
+            )
+            self.assertIn(
+                "1778598000000000000-1111111",
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"][0],
+            )
+            self.assertIn(
+                "1778598292296957676-2861978",
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"][1],
+            )
 
     def test_main_writes_shared_prior_progress_inside_ambiguous_recovery_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2836,11 +2892,31 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(summary["prior_family_recovery_status"], "blocked")
             self.assertEqual(
                 summary["prior_family_recovery_start_report_json"],
-                str(missing_prior.resolve()),
+                str(missing_later.resolve()),
             )
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_json"],
                 str(missing_root.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
+                str(missing_root.resolve()),
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recovery_command_candidate_count"],
+                0,
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recorded_recovery_commands"],
+                [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_inferred_local_rebuild_commands"],
+                [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_dependency_chain_lines"],
+                [],
             )
             self.assertIn(
                 str(missing_root.resolve()),
