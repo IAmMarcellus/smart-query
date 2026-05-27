@@ -1421,6 +1421,150 @@ def build_prior_family_reconstruction_script_path(summary_path: pathlib.Path) ->
     return summary_path.with_name(summary_name + ".reconstruction.sh")
 
 
+def build_prior_family_first_manual_intervention_summary_path(
+    summary_path: pathlib.Path,
+) -> pathlib.Path:
+    summary_name = summary_path.name
+    summary_suffix = "-live-guard-summary.json"
+    if summary_name.endswith(summary_suffix):
+        return summary_path.with_name(
+            summary_name[: -len(summary_suffix)] + "-live-guard-first-manual-intervention.json"
+        )
+    return summary_path.with_name(summary_name + ".first-manual-intervention.json")
+
+
+def render_prior_family_first_manual_intervention_summary(
+    *,
+    summary_path: pathlib.Path,
+    prior_family_report_json: pathlib.Path,
+    summary: dict[str, object],
+) -> dict[str, object] | None:
+    segment_index = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_segment_index"
+    )
+    if segment_index is None:
+        return None
+
+    manual_choice_required = bool(
+        summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required"
+        )
+    )
+    reasons = summary.get("prior_family_recovery_reconstruction_first_manual_intervention_reasons")
+    if not isinstance(reasons, list):
+        reasons = []
+    normalized_reasons = [reason for reason in reasons if isinstance(reason, str) and reason]
+    checkpoint_status = (
+        normalized_reasons[0]
+        if normalized_reasons
+        else ("manual_choice_required" if manual_choice_required else "manual_intervention_required")
+    )
+
+    payload: dict[str, object] = {
+        "summary_json_path": str(summary_path),
+        "requested_prior_family_report_json": str(prior_family_report_json),
+        "checkpoint_status": checkpoint_status,
+        "segment_index": int(segment_index or 0),
+        "source": str(
+            summary.get("prior_family_recovery_reconstruction_first_manual_intervention_source") or ""
+        ),
+        "manual_choice_required": manual_choice_required,
+        "auto_runnable_command_count_before": int(
+            summary.get(
+                "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before"
+            )
+            or 0
+        ),
+        "reconstruction_requires_manual_choice": bool(
+            summary.get("prior_family_recovery_reconstruction_requires_manual_choice")
+        ),
+        "reconstruction_requires_manual_intervention": bool(
+            summary.get("prior_family_recovery_reconstruction_requires_manual_intervention")
+        ),
+        "reconstruction_auto_runnable_command_count": int(
+            summary.get("prior_family_recovery_reconstruction_auto_runnable_command_count") or 0
+        ),
+        "reconstruction_executable_command_count": int(
+            summary.get("prior_family_recovery_reconstruction_executable_command_count") or 0
+        ),
+        "reconstruction_segment_count": int(
+            len(summary.get("prior_family_recovery_reconstruction_segments") or [])
+        ),
+    }
+    if normalized_reasons:
+        payload["reasons"] = normalized_reasons
+
+    target_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"
+    )
+    if isinstance(target_report_json, str) and target_report_json:
+        payload["target_report_json"] = target_report_json
+
+    executable_commands = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands"
+    )
+    if isinstance(executable_commands, list) and executable_commands:
+        normalized_executable_commands = [
+            command for command in executable_commands if isinstance(command, str) and command
+        ]
+        if normalized_executable_commands:
+            payload["executable_commands"] = normalized_executable_commands
+            payload["executable_command_count"] = len(normalized_executable_commands)
+
+    blocked_prerequisite_report_jsons = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons"
+    )
+    if isinstance(blocked_prerequisite_report_jsons, list) and blocked_prerequisite_report_jsons:
+        normalized_blocked_prerequisite_report_jsons = [
+            report_json
+            for report_json in blocked_prerequisite_report_jsons
+            if isinstance(report_json, str) and report_json
+        ]
+        if normalized_blocked_prerequisite_report_jsons:
+            payload["blocked_prerequisite_report_jsons"] = normalized_blocked_prerequisite_report_jsons
+
+    primary_blocked_prerequisite_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json"
+    )
+    if (
+        isinstance(primary_blocked_prerequisite_report_json, str)
+        and primary_blocked_prerequisite_report_json
+    ):
+        payload[
+            "primary_blocked_prerequisite_report_json"
+        ] = primary_blocked_prerequisite_report_json
+
+    reconstruction_script_path = summary.get("prior_family_recovery_reconstruction_script_path")
+    if isinstance(reconstruction_script_path, str) and reconstruction_script_path:
+        payload["reconstruction_script_path"] = reconstruction_script_path
+
+    recovery_document_path = summary.get("prior_family_recovery_document_path")
+    if isinstance(recovery_document_path, str) and recovery_document_path:
+        payload["recovery_document_path"] = recovery_document_path
+
+    return payload
+
+
+def write_prior_family_first_manual_intervention_summary(
+    *,
+    summary_path: pathlib.Path,
+    prior_family_report_json: pathlib.Path,
+    summary: dict[str, object],
+) -> pathlib.Path | None:
+    payload = render_prior_family_first_manual_intervention_summary(
+        summary_path=summary_path,
+        prior_family_report_json=prior_family_report_json,
+        summary=summary,
+    )
+    if payload is None:
+        return None
+
+    output_path = build_prior_family_first_manual_intervention_summary_path(summary_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return output_path
+
+
 def render_prior_family_reconstruction_script(
     reconstruction_segments: Sequence[dict[str, object]],
     *,
@@ -1662,6 +1806,11 @@ def render_prior_family_recovery_document(
         "Reconstruction script",
         summary.get("prior_family_recovery_reconstruction_script_path"),
     )
+    append_optional_bullet(
+        lines,
+        "First manual intervention summary",
+        summary.get("prior_family_recovery_reconstruction_first_manual_intervention_summary_path"),
+    )
     lines.append(
         "- Reconstruction requires manual choice: "
         f"`{bool(summary.get('prior_family_recovery_reconstruction_requires_manual_choice'))}`"
@@ -1773,6 +1922,16 @@ def render_prior_family_recovery_document(
             )
         if isinstance(first_manual_intervention_source, str) and first_manual_intervention_source:
             lines.append(f"- Source: `{first_manual_intervention_source}`")
+        first_manual_intervention_summary_path = summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+        )
+        if (
+            isinstance(first_manual_intervention_summary_path, str)
+            and first_manual_intervention_summary_path
+        ):
+            lines.append(
+                f"- Checkpoint summary JSON: `{first_manual_intervention_summary_path}`"
+            )
         if isinstance(first_manual_intervention_reasons, list) and first_manual_intervention_reasons:
             lines.append(
                 "- Reason(s): `"
@@ -2759,13 +2918,39 @@ def write_prior_family_recovery_failure_summary(
     )
     if reconstruction_script_path is not None:
         summary["prior_family_recovery_reconstruction_script_path"] = str(reconstruction_script_path)
-    recovery_document_path = write_prior_family_recovery_document(
+    recovery_document_path = build_prior_family_recovery_document_path(summary_path)
+    summary["prior_family_recovery_document_present"] = True
+    summary["prior_family_recovery_document_path"] = str(recovery_document_path)
+    first_manual_intervention_summary_present = (
+        summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_segment_index"
+        )
+        is not None
+    )
+    summary["prior_family_recovery_reconstruction_first_manual_intervention_summary_present"] = (
+        first_manual_intervention_summary_present
+    )
+    if first_manual_intervention_summary_present:
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+        ] = str(build_prior_family_first_manual_intervention_summary_path(summary_path))
+    write_prior_family_recovery_document(
         summary_path=summary_path,
         prior_family_report_json=prior_family_report_json,
         summary=summary,
     )
-    summary["prior_family_recovery_document_present"] = True
-    summary["prior_family_recovery_document_path"] = str(recovery_document_path)
+    first_manual_intervention_summary_path = write_prior_family_first_manual_intervention_summary(
+        summary_path=summary_path,
+        prior_family_report_json=prior_family_report_json,
+        summary=summary,
+    )
+    summary["prior_family_recovery_reconstruction_first_manual_intervention_summary_present"] = (
+        first_manual_intervention_summary_path is not None
+    )
+    if first_manual_intervention_summary_path is not None:
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+        ] = str(first_manual_intervention_summary_path)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

@@ -2630,6 +2630,77 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("## Blocked report diagnostics", document_text)
         self.assertIn("dependency chain truncated after 6 recorded step(s)", document_text)
 
+    def test_write_prior_family_first_manual_intervention_summary_records_checkpoint_handoff(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+
+            summary_json_path = MODULE.write_prior_family_first_manual_intervention_summary(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                summary={
+                    "prior_family_recovery_reconstruction_requires_manual_choice": False,
+                    "prior_family_recovery_reconstruction_requires_manual_intervention": True,
+                    "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
+                    "prior_family_recovery_reconstruction_executable_command_count": 3,
+                    "prior_family_recovery_reconstruction_segments": [
+                        {"source": "prior_family_recovery", "command_count": 3}
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_segment_index": 1,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": False,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
+                        "missing_prerequisite_report"
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands": [
+                        "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out"
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons": [
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json"
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_reconstruction_script_path": str(root / "sq-refresh-live-guard-reconstruction.sh"),
+                    "prior_family_recovery_document_path": str(root / "sq-refresh-live-guard-recovery.md"),
+                },
+            )
+
+            self.assertIsNotNone(summary_json_path)
+            assert summary_json_path is not None
+            self.assertEqual(
+                summary_json_path.name,
+                "sq-refresh-live-guard-first-manual-intervention.json",
+            )
+            payload = json.loads(summary_json_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(payload["summary_json_path"], str(summary_path))
+        self.assertEqual(payload["requested_prior_family_report_json"], str(prior_family_report_json))
+        self.assertEqual(payload["checkpoint_status"], "missing_prerequisite_report")
+        self.assertEqual(payload["segment_index"], 1)
+        self.assertEqual(payload["source"], "prior_family_recovery")
+        self.assertFalse(payload["manual_choice_required"])
+        self.assertEqual(payload["auto_runnable_command_count_before"], 0)
+        self.assertEqual(payload["reasons"], ["missing_prerequisite_report"])
+        self.assertEqual(
+            payload["target_report_json"],
+            "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+        )
+        self.assertEqual(payload["executable_command_count"], 1)
+        self.assertEqual(
+            payload["primary_blocked_prerequisite_report_json"],
+            "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+        )
+        self.assertEqual(
+            payload["reconstruction_script_path"],
+            str(root / "sq-refresh-live-guard-reconstruction.sh"),
+        )
+        self.assertEqual(
+            payload["recovery_document_path"],
+            str(root / "sq-refresh-live-guard-recovery.md"),
+        )
+
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -3402,6 +3473,50 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 summary["prior_family_recovery_reconstruction_script_path"],
+                recovery_document,
+            )
+            self.assertTrue(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_present"
+                ]
+            )
+            checkpoint_summary_path = pathlib.Path(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+                ]
+            )
+            self.assertTrue(checkpoint_summary_path.exists())
+            checkpoint_summary = json.loads(checkpoint_summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                checkpoint_summary["segment_index"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_segment_index"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["source"],
+                summary["prior_family_recovery_reconstruction_first_manual_intervention_source"],
+            )
+            self.assertEqual(
+                checkpoint_summary["checkpoint_status"],
+                "manual_choice_required",
+            )
+            self.assertEqual(
+                checkpoint_summary["target_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(
+                checkpoint_summary["reconstruction_script_path"],
+                summary["prior_family_recovery_reconstruction_script_path"],
+            )
+            self.assertEqual(
+                checkpoint_summary["recovery_document_path"],
+                summary["prior_family_recovery_document_path"],
+            )
+            self.assertIn(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+                ],
                 recovery_document,
             )
 
