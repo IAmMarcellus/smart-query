@@ -988,38 +988,90 @@ def select_preferred_recovery_progress_for_summary(
     )
 
 
+def collect_recovery_progress_candidate_sources(
+    recovery_diagnostics: dict[str, object],
+) -> list[str]:
+    candidate_sources: list[str] = []
+    for source_name in (
+        "selected_recovery_progress",
+        "inspection",
+        "shared_candidate_prior_family_recovery_progress",
+    ):
+        if isinstance(recovery_diagnostics.get(source_name), dict):
+            candidate_sources.append(source_name)
+    return candidate_sources
+
+
+def extract_blocked_report_diagnostics_from_progress(
+    source_name: str,
+    progress: object,
+) -> tuple[str, dict[str, object]] | None:
+    if not isinstance(progress, dict):
+        return None
+
+    blocked_report_diagnostics = progress.get("blocked_report_diagnostics")
+    if isinstance(blocked_report_diagnostics, dict):
+        return f"{source_name}.blocked_report_diagnostics", blocked_report_diagnostics
+
+    terminal_blocked_report_diagnostics = progress.get("terminal_blocked_report_diagnostics")
+    if isinstance(terminal_blocked_report_diagnostics, dict):
+        return (
+            f"{source_name}.terminal_blocked_report_diagnostics",
+            terminal_blocked_report_diagnostics,
+        )
+
+    terminal_state = progress.get("terminal_state")
+    if isinstance(terminal_state, dict):
+        nested_blocked_report_diagnostics = terminal_state.get("blocked_report_diagnostics")
+        if isinstance(nested_blocked_report_diagnostics, dict):
+            return (
+                f"{source_name}.terminal_state.blocked_report_diagnostics",
+                nested_blocked_report_diagnostics,
+            )
+
+    return None
+
+
 def select_preferred_blocked_report_diagnostics_for_summary(
     recovery_diagnostics: dict[str, object],
     preferred_recovery_progress: tuple[str, dict[str, object]] | None,
 ) -> tuple[str, dict[str, object]] | None:
-    def extract_from_progress(
-        source_name: str,
-        progress: object,
-    ) -> tuple[str, dict[str, object]] | None:
-        if not isinstance(progress, dict):
-            return None
+    candidate_progresses: list[tuple[str, object]] = []
+    if preferred_recovery_progress is not None:
+        candidate_progresses.append(preferred_recovery_progress)
+    candidate_progresses.extend(
+        [
+            ("inspection", recovery_diagnostics.get("inspection")),
+            ("selected_recovery_progress", recovery_diagnostics.get("selected_recovery_progress")),
+            (
+                "shared_candidate_prior_family_recovery_progress",
+                recovery_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
+            ),
+        ]
+    )
 
-        blocked_report_diagnostics = progress.get("blocked_report_diagnostics")
-        if isinstance(blocked_report_diagnostics, dict):
-            return f"{source_name}.blocked_report_diagnostics", blocked_report_diagnostics
+    for source_name, candidate in candidate_progresses:
+        blocked_report_diagnostics = extract_blocked_report_diagnostics_from_progress(source_name, candidate)
+        if blocked_report_diagnostics is not None:
+            return blocked_report_diagnostics
+    return None
 
-        terminal_blocked_report_diagnostics = progress.get("terminal_blocked_report_diagnostics")
-        if isinstance(terminal_blocked_report_diagnostics, dict):
-            return (
-                f"{source_name}.terminal_blocked_report_diagnostics",
-                terminal_blocked_report_diagnostics,
-            )
 
-        terminal_state = progress.get("terminal_state")
-        if isinstance(terminal_state, dict):
-            nested_blocked_report_diagnostics = terminal_state.get("blocked_report_diagnostics")
-            if isinstance(nested_blocked_report_diagnostics, dict):
-                return (
-                    f"{source_name}.terminal_state.blocked_report_diagnostics",
-                    nested_blocked_report_diagnostics,
-                )
+def collect_blocked_report_diagnostics_candidate_sources(
+    recovery_diagnostics: dict[str, object],
+    preferred_recovery_progress: tuple[str, dict[str, object]] | None,
+) -> list[str]:
+    candidate_sources: list[str] = []
+    seen_sources: set[str] = set()
 
-        return None
+    def append_candidate(source: tuple[str, dict[str, object]] | None) -> None:
+        if source is None:
+            return
+        source_name, _ = source
+        if source_name in seen_sources:
+            return
+        seen_sources.add(source_name)
+        candidate_sources.append(source_name)
 
     candidate_progresses: list[tuple[str, object]] = []
     if preferred_recovery_progress is not None:
@@ -1036,10 +1088,9 @@ def select_preferred_blocked_report_diagnostics_for_summary(
     )
 
     for source_name, candidate in candidate_progresses:
-        blocked_report_diagnostics = extract_from_progress(source_name, candidate)
-        if blocked_report_diagnostics is not None:
-            return blocked_report_diagnostics
-    return None
+        append_candidate(extract_blocked_report_diagnostics_from_progress(source_name, candidate))
+
+    return candidate_sources
 
 
 def copy_blocked_report_diagnostics_summary_fields(
@@ -1608,6 +1659,11 @@ def write_prior_family_recovery_failure_summary(
         ),
         "prior_family_recovery_diagnostics": prior_family_recovery_diagnostics,
     }
+    recovery_progress_candidate_sources = collect_recovery_progress_candidate_sources(
+        prior_family_recovery_diagnostics,
+    )
+    summary["prior_family_recovery_progress_candidate_sources"] = recovery_progress_candidate_sources
+    summary["prior_family_recovery_progress_present"] = bool(recovery_progress_candidate_sources)
     if preferred_recovery_progress_for_summary is not None and preferred_recovery_progress is not None:
         preferred_recovery_progress_source, _ = preferred_recovery_progress_for_summary
         summary["prior_family_recovery_progress_source"] = preferred_recovery_progress_source
@@ -1623,6 +1679,17 @@ def write_prior_family_recovery_failure_summary(
             blocked_report_diagnostics_source
         )
         copy_blocked_report_diagnostics_summary_fields(summary, blocked_report_diagnostics)
+    blocked_report_diagnostics_candidate_sources = collect_blocked_report_diagnostics_candidate_sources(
+        prior_family_recovery_diagnostics,
+        preferred_recovery_progress_for_summary,
+    )
+    summary[
+        "prior_family_recovery_blocked_report_diagnostics_candidate_sources"
+    ] = blocked_report_diagnostics_candidate_sources
+    summary["prior_family_recovery_blocked_report_diagnostics_present"] = bool(
+        blocked_report_diagnostics_candidate_sources
+    )
+    if blocked_report_diagnostics_for_summary is not None:
         blocked_report_recovery_progress_candidate_sources = (
             collect_blocked_report_recovery_progress_candidate_sources(
                 blocked_report_diagnostics,

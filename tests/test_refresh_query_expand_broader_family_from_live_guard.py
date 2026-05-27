@@ -2516,6 +2516,11 @@ class MainFlowTests(unittest.TestCase):
             self.assertTrue(summary["restore_missing_prior_family_chain_requested"])
             self.assertEqual(summary["restore_missing_prior_family_chain_max_depth"], 1)
             self.assertEqual(summary["restored_prior_family_recovery_step_count"], 0)
+            self.assertEqual(
+                summary["prior_family_recovery_progress_candidate_sources"],
+                ["selected_recovery_progress", "inspection"],
+            )
+            self.assertTrue(summary["prior_family_recovery_progress_present"])
             self.assertEqual(summary["prior_family_recovery_progress_source"], "selected_recovery_progress")
             self.assertIn("--restore-missing-prior-family-chain-max-depth 2", summary["prior_family_recovery_error"])
             diagnostics = summary["prior_family_recovery_diagnostics"]
@@ -2539,6 +2544,11 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_blocked_report_diagnostics_source"],
                 "inspection.terminal_blocked_report_diagnostics",
             )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_diagnostics_candidate_sources"],
+                ["inspection.terminal_blocked_report_diagnostics"],
+            )
+            self.assertTrue(summary["prior_family_recovery_blocked_report_diagnostics_present"])
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
                 str(missing_prior.resolve()),
@@ -2702,6 +2712,11 @@ class MainFlowTests(unittest.TestCase):
             self.assertTrue(summary["restore_missing_prior_family_chain_requested"])
             self.assertEqual(summary["restore_missing_prior_family_chain_max_depth"], 2)
             self.assertEqual(summary["restored_prior_family_recovery_step_count"], 0)
+            self.assertEqual(
+                summary["prior_family_recovery_progress_candidate_sources"],
+                ["selected_recovery_progress", "inspection"],
+            )
+            self.assertTrue(summary["prior_family_recovery_progress_present"])
             self.assertEqual(summary["prior_family_recovery_progress_source"], "selected_recovery_progress")
             self.assertIn("1778598000000000000-1111111", summary["prior_family_recovery_error"])
             self.assertIn("1778598292296957676-2861978", summary["prior_family_recovery_error"])
@@ -2725,6 +2740,11 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_blocked_report_diagnostics_source"],
                 "inspection.blocked_report_diagnostics",
             )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_diagnostics_candidate_sources"],
+                ["inspection.blocked_report_diagnostics"],
+            )
+            self.assertTrue(summary["prior_family_recovery_blocked_report_diagnostics_present"])
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
                 str(missing_prior.resolve()),
@@ -2927,6 +2947,11 @@ class MainFlowTests(unittest.TestCase):
                     str(missing_later.resolve()),
                 ],
             )
+            self.assertEqual(
+                summary["prior_family_recovery_progress_candidate_sources"],
+                ["selected_recovery_progress", "inspection"],
+            )
+            self.assertTrue(summary["prior_family_recovery_progress_present"])
             self.assertEqual(summary["prior_family_recovery_progress_source"], "selected_recovery_progress")
             self.assertEqual(summary["prior_family_recovery_plan_step_count"], 2)
             self.assertEqual(
@@ -2969,6 +2994,11 @@ class MainFlowTests(unittest.TestCase):
                 summary["prior_family_recovery_blocked_report_diagnostics_source"],
                 "inspection.terminal_blocked_report_diagnostics",
             )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_diagnostics_candidate_sources"],
+                ["inspection.terminal_blocked_report_diagnostics"],
+            )
+            self.assertTrue(summary["prior_family_recovery_blocked_report_diagnostics_present"])
             self.assertEqual(
                 summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
                 str(missing_root.resolve()),
