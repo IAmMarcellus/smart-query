@@ -4505,21 +4505,48 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
     blocked_report_diagnostics: dict[str, object] | None,
     *progress_candidates: dict[str, object] | None,
 ) -> dict[str, object] | None:
+    promoted_diagnostics, _ = (
+        promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_with_metadata(
+            blocked_report_diagnostics,
+            *(
+                (f"recovery_progress[{index}]", progress)
+                for index, progress in enumerate(progress_candidates)
+            ),
+        )
+    )
+    return promoted_diagnostics
+
+
+def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_with_metadata(
+    blocked_report_diagnostics: dict[str, object] | None,
+    *progress_candidates: tuple[str, dict[str, object] | None],
+) -> tuple[dict[str, object] | None, dict[str, set[str]]]:
     if not isinstance(blocked_report_diagnostics, dict):
-        return blocked_report_diagnostics
+        return blocked_report_diagnostics, {}
     blocked_report_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
         blocked_report_diagnostics
     )
     if has_meaningful_blocked_report_diagnostics_command_evidence(
         blocked_report_diagnostics
     ) and has_complete_blocked_report_record_provenance(blocked_report_diagnostics):
-        return blocked_report_diagnostics
+        return blocked_report_diagnostics, {}
 
     promoted_diagnostics = dict(blocked_report_diagnostics)
-    for progress in progress_candidates:
+    contributed_field_names_by_source: dict[str, set[str]] = {}
+    promotable_field_names = (
+        *BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS,
+        *BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS,
+        *BLOCKED_REPORT_DIAGNOSTICS_RECORD_LIST_FIELDS,
+    )
+
+    for progress_source_name, progress in progress_candidates:
         evidence = extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(progress)
         if evidence is None:
             continue
+        field_snapshot_before = {
+            field_name: json.dumps(promoted_diagnostics.get(field_name), sort_keys=True)
+            for field_name in promotable_field_names
+        }
 
         for field_name in (
             "missing_prior_family_report_json",
@@ -4572,13 +4599,58 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
         promoted_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
             promoted_diagnostics
         )
+        contributed_field_names = contributed_field_names_by_source.setdefault(
+            progress_source_name,
+            set(),
+        )
+        for field_name in promotable_field_names:
+            if json.dumps(promoted_diagnostics.get(field_name), sort_keys=True) != field_snapshot_before.get(
+                field_name
+            ):
+                contributed_field_names.add(field_name)
+        if not contributed_field_names:
+            contributed_field_names_by_source.pop(progress_source_name, None)
 
         if has_meaningful_blocked_report_diagnostics_command_evidence(
             promoted_diagnostics
         ) and has_complete_blocked_report_record_provenance(promoted_diagnostics):
             break
 
-    return promoted_diagnostics
+    return promoted_diagnostics, contributed_field_names_by_source
+
+
+def augment_blocked_report_diagnostics_merge_metadata(
+    primary_source_name: str,
+    merge_metadata: dict[str, object] | None,
+    additional_contributed_field_names_by_source: dict[str, set[str]],
+) -> dict[str, object]:
+    contributed_field_names_by_source: dict[str, set[str]] = {}
+
+    if isinstance(merge_metadata, dict):
+        raw_field_names_by_source = merge_metadata.get("merge_field_names_by_source")
+        if isinstance(raw_field_names_by_source, dict):
+            for source_name, field_names in raw_field_names_by_source.items():
+                if not isinstance(source_name, str) or not source_name:
+                    continue
+                if not isinstance(field_names, list):
+                    continue
+                normalized_field_names = {
+                    field_name
+                    for field_name in field_names
+                    if isinstance(field_name, str) and field_name
+                }
+                if normalized_field_names:
+                    contributed_field_names_by_source[source_name] = normalized_field_names
+
+    for source_name, field_names in additional_contributed_field_names_by_source.items():
+        if not source_name or not field_names:
+            continue
+        contributed_field_names_by_source.setdefault(source_name, set()).update(field_names)
+
+    return summarize_blocked_report_diagnostics_merge_metadata(
+        primary_source_name,
+        contributed_field_names_by_source,
+    )
 
 
 def summarize_blocked_report_diagnostics_merge_metadata(
@@ -5364,13 +5436,38 @@ def write_prior_family_recovery_failure_summary(
         blocked_report_recovery_progress = None
         if blocked_report_recovery_progress_for_summary is not None:
             _, blocked_report_recovery_progress = blocked_report_recovery_progress_for_summary
-        blocked_report_diagnostics = (
-            promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
-                blocked_report_diagnostics,
-                blocked_report_recovery_progress,
-                preferred_recovery_progress,
+        promotion_progress_candidates: list[tuple[str, dict[str, object] | None]] = []
+        if blocked_report_recovery_progress_for_summary is not None:
+            blocked_report_recovery_progress_source, _ = blocked_report_recovery_progress_for_summary
+            promotion_progress_candidates.append(
+                (
+                    f"blocked_report_recovery_progress.{blocked_report_recovery_progress_source}",
+                    blocked_report_recovery_progress,
+                )
             )
+        if preferred_recovery_progress_for_summary is not None:
+            preferred_recovery_progress_source, _ = preferred_recovery_progress_for_summary
+            promotion_progress_candidates.append(
+                (
+                    f"prior_family_recovery_progress.{preferred_recovery_progress_source}",
+                    preferred_recovery_progress,
+                )
+            )
+        (
+            blocked_report_diagnostics,
+            promoted_blocked_report_merge_fields_by_source,
+        ) = promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_with_metadata(
+            blocked_report_diagnostics,
+            *promotion_progress_candidates,
         )
+        if promoted_blocked_report_merge_fields_by_source:
+            blocked_report_diagnostics_merge_metadata = (
+                augment_blocked_report_diagnostics_merge_metadata(
+                    blocked_report_diagnostics_source,
+                    blocked_report_diagnostics_merge_metadata,
+                    promoted_blocked_report_merge_fields_by_source,
+                )
+            )
     summary = {
         "status": "missing_prior_family_report",
         "prior_family_report_json": str(prior_family_report_json),
