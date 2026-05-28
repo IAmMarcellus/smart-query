@@ -39,6 +39,15 @@ PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_GLOBS = (
     "sq-*-reconstruction.sh",
 )
 PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_MAX_PATHS = 128
+RECOVERY_ARTIFACT_REFERENCE_FIELD_NAMES = (
+    "summary_json_path",
+    "live_guard_summary_path",
+    "reconstruction_script_path",
+    "recovery_document_path",
+    "prior_family_recovery_document_path",
+    "prior_family_recovery_reconstruction_script_path",
+    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path",
+)
 RECOVERY_REBUILD_HELPER = "scripts/rebuild_query_expand_broader_family_reports.py"
 RECOVERY_REFRESH_HELPER = "scripts/refresh_query_expand_broader_family_from_live_guard.py"
 RECOVERY_COMMAND_ARGUMENT_OFFSETS = {
@@ -417,9 +426,65 @@ def iter_first_manual_intervention_command_strings(payload: object) -> list[str]
     return commands
 
 
+def iter_referenced_recovery_artifact_paths(
+    payload: object,
+    *,
+    relative_to: pathlib.Path,
+) -> list[pathlib.Path]:
+    referenced_paths: list[pathlib.Path] = []
+    seen_paths: set[str] = set()
+
+    def append_path(raw_path: object) -> None:
+        if not isinstance(raw_path, str):
+            return
+        normalized_path = raw_path.strip()
+        if not normalized_path:
+            return
+
+        candidate_path = pathlib.Path(normalized_path).expanduser()
+        if not candidate_path.is_absolute():
+            candidate_path = (relative_to / candidate_path).resolve(strict=False)
+        else:
+            candidate_path = candidate_path.resolve(strict=False)
+
+        path_key = str(candidate_path)
+        if path_key in seen_paths:
+            return
+        seen_paths.add(path_key)
+        referenced_paths.append(candidate_path)
+
+    def visit(node: object) -> None:
+        if isinstance(node, dict):
+            for field_name in RECOVERY_ARTIFACT_REFERENCE_FIELD_NAMES:
+                append_path(node.get(field_name))
+            for value in node.values():
+                visit(value)
+            return
+        if isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    visit(payload)
+    return referenced_paths
+
+
 def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
+    return _collect_recovery_command_strings(search_path, seen_paths=set())
+
+
+def _collect_recovery_command_strings(
+    search_path: pathlib.Path,
+    *,
+    seen_paths: set[str],
+) -> list[str]:
+    resolved_search_path = search_path.expanduser().resolve(strict=False)
+    search_path_key = str(resolved_search_path)
+    if search_path_key in seen_paths:
+        return []
+    seen_paths.add(search_path_key)
+
     try:
-        raw_text = search_path.read_text(encoding="utf-8")
+        raw_text = resolved_search_path.read_text(encoding="utf-8")
     except OSError:
         return []
 
@@ -433,7 +498,7 @@ def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
         seen_commands.add(normalized_command)
         commands.append(normalized_command)
 
-    if search_path.suffix.lower() == ".json":
+    if resolved_search_path.suffix.lower() == ".json":
         try:
             payload = json.loads(raw_text)
         except json.JSONDecodeError:
@@ -443,6 +508,15 @@ def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
                 append_command(command)
             for command in iter_first_manual_intervention_command_strings(payload):
                 append_command(command)
+            for referenced_path in iter_referenced_recovery_artifact_paths(
+                payload,
+                relative_to=resolved_search_path.parent,
+            ):
+                for command in _collect_recovery_command_strings(
+                    referenced_path,
+                    seen_paths=seen_paths,
+                ):
+                    append_command(command)
             return commands
 
     for line in raw_text.splitlines():

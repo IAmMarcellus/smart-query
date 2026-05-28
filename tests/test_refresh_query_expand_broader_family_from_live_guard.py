@@ -2394,6 +2394,98 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[1]["prior_family_report_json"], str(second_prior.resolve()))
         self.assertEqual(records[1]["output_prefix"], str(second_output.resolve()))
 
+    def test_collect_recorded_recovery_command_records_follows_summary_referenced_companion_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            recovery_prior = root / "sq-20260511T1354Z-live-refresh-family.json"
+            recovery_output = root / "sq-20260511T1405Z-live-refresh"
+            rebuild_prior = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            rebuild_output = root / "sq-20260512T1115Z-candidate-limit-live-refresh"
+            recovery_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{recovery_prior} {recovery_output} --selection-mode require-command-capture-compatible"
+            )
+            rebuild_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {rebuild_prior} {rebuild_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            recovery_path = root / "handoff-recovery-notes.md"
+            recovery_path.write_text(
+                f"- Resume from `{recovery_command}` once the missing root exists.\n",
+                encoding="utf-8",
+            )
+            reconstruction_path = root / "handoff-reconstruction-script.sh"
+            reconstruction_path.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                f"{rebuild_command}\n",
+                encoding="utf-8",
+            )
+            checkpoint_path = root / "manual-handoff-checkpoint.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T1407Z-candidate-limit-live-refresh-next114-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(rebuild_prior),
+                        "checkpoint_status": "missing_prerequisite_report",
+                        "recovery_document_path": str(recovery_path),
+                        "reconstruction_script_path": str(reconstruction_path),
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            summary_path = root / "sq-20260528T1407Z-candidate-limit-live-refresh-next114-live-guard-summary.json"
+            summary_path.write_text(
+                json.dumps(
+                    {
+                        "prior_family_recovery_reconstruction_first_manual_intervention_summary_path": str(
+                            checkpoint_path
+                        )
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            records = MODULE.collect_recorded_recovery_command_records(search_paths=(summary_path,))
+
+        self.assertEqual(len(records), 2)
+        records_by_command = {record["command"]: record for record in records}
+        self.assertEqual(set(records_by_command), {recovery_command, rebuild_command})
+        self.assertEqual(
+            records_by_command[recovery_command]["prior_family_report_json"],
+            str(recovery_prior.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[recovery_command]["output_prefix"],
+            str(recovery_output.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[recovery_command]["search_path"],
+            str(summary_path.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["prior_family_report_json"],
+            str(rebuild_prior.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["output_prefix"],
+            str(rebuild_output.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["bundle_label"],
+            "1778646876245304719-4143695",
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["search_path"],
+            str(summary_path.resolve()),
+        )
+
     def test_collect_recorded_recovery_command_records_scans_dynamic_first_manual_intervention_jsons(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2493,6 +2585,110 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[1]["output_prefix"], str(rebuild_output.resolve()))
         self.assertEqual(records[1]["bundle_label"], "1778646876245304719-4143695")
         self.assertEqual(records[1]["search_path"], str(summary_path.resolve()))
+
+    def test_collect_recorded_recovery_command_records_dynamic_summary_can_follow_nonstandard_companion_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            recovery_prior = root / "sq-20260511T1354Z-live-refresh-family.json"
+            recovery_output = root / "sq-20260511T1405Z-live-refresh"
+            rebuild_prior = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            rebuild_output = root / "sq-20260512T1115Z-candidate-limit-live-refresh"
+            recovery_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{recovery_prior} {recovery_output} --selection-mode require-command-capture-compatible"
+            )
+            rebuild_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {rebuild_prior} {rebuild_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            recovery_path = root / "archive-recovery-notes.md"
+            recovery_path.write_text(
+                f"- Resume from `{recovery_command}` once the missing root exists.\n",
+                encoding="utf-8",
+            )
+            reconstruction_path = root / "archive-reconstruction-script.sh"
+            reconstruction_path.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                f"{rebuild_command}\n",
+                encoding="utf-8",
+            )
+            checkpoint_path = root / "archive-checkpoint.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T1407Z-candidate-limit-live-refresh-next114-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(rebuild_prior),
+                        "checkpoint_status": "missing_prerequisite_report",
+                        "recovery_document_path": str(recovery_path),
+                        "reconstruction_script_path": str(reconstruction_path),
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            summary_path = root / "sq-20260528T1407Z-candidate-limit-live-refresh-next114-live-guard-summary.json"
+            summary_path.write_text(
+                json.dumps(
+                    {
+                        "prior_family_recovery_reconstruction_first_manual_intervention_summary_path": str(
+                            checkpoint_path
+                        )
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            empty_search_paths: tuple[pathlib.Path, ...] = ()
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", empty_search_paths):
+                with mock.patch.object(
+                    MODULE,
+                    "DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS",
+                    empty_search_paths,
+                ):
+                    with mock.patch.object(
+                        MODULE,
+                        "PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS",
+                        (root,),
+                    ):
+                        records = MODULE.collect_recorded_recovery_command_records()
+
+        self.assertEqual(len(records), 2)
+        records_by_command = {record["command"]: record for record in records}
+        self.assertEqual(set(records_by_command), {recovery_command, rebuild_command})
+        self.assertEqual(
+            records_by_command[recovery_command]["prior_family_report_json"],
+            str(recovery_prior.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[recovery_command]["output_prefix"],
+            str(recovery_output.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[recovery_command]["search_path"],
+            str(summary_path.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["prior_family_report_json"],
+            str(rebuild_prior.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["output_prefix"],
+            str(rebuild_output.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["bundle_label"],
+            "1778646876245304719-4143695",
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["search_path"],
+            str(summary_path.resolve()),
+        )
 
     def test_collect_recorded_recovery_command_records_reads_recovery_markdown_and_reconstruction_script_commands(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
