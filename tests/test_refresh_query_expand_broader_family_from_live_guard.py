@@ -5793,6 +5793,137 @@ class MainFlowTests(unittest.TestCase):
         self.assertEqual(promoted["recorded_recovery_commands"], [recorded_command])
         self.assertEqual(promoted["inferred_local_rebuild_commands"], [inferred_command])
 
+    def test_promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_backfills_missing_record_provenance_when_commands_already_exist(self) -> None:
+        blocked_report = pathlib.Path("/tmp/sq-20260511T1354Z-live-refresh-family.json")
+        next_output = pathlib.Path("/tmp/sq-20260511T1405Z-live-refresh")
+        recovery_path = pathlib.Path(
+            "/tmp/sq-20260528T2012Z-candidate-limit-live-refresh-next118-live-guard-recovery.md"
+        )
+        recorded_command = (
+            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+            f"{blocked_report} {next_output} --selection-mode require-command-capture-compatible"
+        )
+        recorded_command_record = {
+            "command": recorded_command,
+            "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+            "prior_family_report_json": str(blocked_report.resolve()),
+            "output_prefix": str(next_output.resolve()),
+            "target_family_report_json": str(
+                pathlib.Path("/tmp/sq-20260511T1405Z-live-refresh-family.json").resolve()
+            ),
+            "source": "recorded",
+            "search_path": str(pathlib.Path("/tmp/sq-refresh-live-guard-summary.json").resolve()),
+            "source_path": str(recovery_path.resolve()),
+        }
+        progress = MODULE.annotate_recovery_progress(
+            {
+                "status": "blocked",
+                "start_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                "blocked_report_json": str(blocked_report),
+                "recovery_plan_steps": [
+                    {
+                        "command": recorded_command,
+                        "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                        "prior_family_report_json": str(blocked_report.resolve()),
+                        "output_prefix": str(next_output.resolve()),
+                        "target_family_report_json": str(
+                            pathlib.Path("/tmp/sq-20260511T1405Z-live-refresh-family.json").resolve()
+                        ),
+                        "source": "recorded",
+                    }
+                ],
+            }
+        )
+
+        with mock.patch.object(
+            MODULE,
+            "collect_recorded_recovery_command_records_for_recovery_progress",
+            return_value=[recorded_command_record],
+        ):
+            promoted = MODULE.promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
+                {
+                    "missing_prior_family_report_json": str(blocked_report.resolve()),
+                    "missing_prior_family_report_exists": False,
+                    "recovery_command_candidate_count": 1,
+                    "recorded_recovery_command_count": 1,
+                    "inferred_local_rebuild_command_count": 0,
+                    "recorded_recovery_commands": [recorded_command],
+                    "recorded_recovery_command_records": [],
+                    "inferred_local_rebuild_commands": [],
+                    "dependency_chain_lines": [],
+                },
+                progress,
+            )
+
+        self.assertEqual(
+            promoted["recorded_recovery_command_records"],
+            [recorded_command_record],
+        )
+
+    def test_merge_blocked_report_diagnostics_candidates_for_summary_supplements_missing_record_provenance(self) -> None:
+        blocked_report = pathlib.Path("/tmp/sq-20260511T1354Z-live-refresh-family.json")
+        next_output = pathlib.Path("/tmp/sq-20260511T1405Z-live-refresh")
+        summary_path = pathlib.Path("/tmp/sq-refresh-live-guard-summary.json")
+        recovery_path = pathlib.Path(
+            "/tmp/sq-20260528T2012Z-candidate-limit-live-refresh-next118-live-guard-recovery.md"
+        )
+        recorded_command = (
+            "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+            f"{blocked_report} {next_output} --selection-mode require-command-capture-compatible"
+        )
+        recorded_command_record = {
+            "command": recorded_command,
+            "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+            "prior_family_report_json": str(blocked_report.resolve()),
+            "output_prefix": str(next_output.resolve()),
+            "target_family_report_json": str(
+                pathlib.Path("/tmp/sq-20260511T1405Z-live-refresh-family.json").resolve()
+            ),
+            "source": "recorded",
+            "search_path": str(summary_path.resolve()),
+            "source_path": str(recovery_path.resolve()),
+        }
+
+        merged, merge_metadata = MODULE.merge_blocked_report_diagnostics_candidates_for_summary(
+            "selected_recovery_progress.blocked_report_diagnostics",
+            {
+                "missing_prior_family_report_json": str(blocked_report.resolve()),
+                "missing_prior_family_report_exists": False,
+                "recovery_command_candidate_count": 1,
+                "recorded_recovery_command_count": 1,
+                "inferred_local_rebuild_command_count": 0,
+                "recorded_recovery_commands": [recorded_command],
+                "recorded_recovery_command_records": [],
+                "inferred_local_rebuild_commands": [],
+                "dependency_chain_lines": [],
+            },
+            [
+                (
+                    "inspection.blocked_report_diagnostics",
+                    {
+                        "missing_prior_family_report_json": str(blocked_report.resolve()),
+                        "missing_prior_family_report_exists": False,
+                        "recovery_command_candidate_count": 1,
+                        "recorded_recovery_command_count": 1,
+                        "inferred_local_rebuild_command_count": 0,
+                        "recorded_recovery_commands": [recorded_command],
+                        "recorded_recovery_command_records": [recorded_command_record],
+                        "inferred_local_rebuild_commands": [],
+                        "dependency_chain_lines": [],
+                    },
+                )
+            ],
+        )
+
+        self.assertEqual(
+            merged["recorded_recovery_command_records"],
+            [recorded_command_record],
+        )
+        self.assertEqual(
+            merge_metadata["merge_field_names_by_source"]["inspection.blocked_report_diagnostics"],
+            ["recorded_recovery_command_records"],
+        )
+
     def test_write_prior_family_recovery_failure_summary_promotes_preferred_progress_commands_into_blocked_report_fields(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
