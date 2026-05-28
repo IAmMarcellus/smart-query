@@ -2238,6 +2238,8 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["output_prefix"], str(first_output.resolve()))
         self.assertEqual(records[1]["prior_family_report_json"], str(second_prior.resolve()))
         self.assertEqual(records[1]["output_prefix"], str(second_output.resolve()))
+        self.assertNotIn("bundle_label", records[0])
+        self.assertEqual(records[1]["bundle_label"], "1778646876245304719-4143695")
         self.assertEqual(records[0]["search_path"], str(checkpoint_path.resolve()))
         self.assertEqual(records[1]["search_path"], str(checkpoint_path.resolve()))
 
@@ -2286,6 +2288,98 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
         self.assertEqual(records[0]["search_path"], str(checkpoint_path.resolve()))
+
+    def test_find_recorded_bundle_labels_for_output_prefix_reads_checkpoint_json_rebuild_bundle_labels(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_report = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            output_prefix = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            checkpoint_path = root / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-first-manual-intervention.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(prior_report),
+                        "checkpoint_status": "manual_choice_required",
+                        "executable_commands": [
+                            "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                            f"1778646876245304719-4143695 {prior_report} {output_prefix} "
+                            "--selection-mode require-command-capture-compatible"
+                        ],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            bundle_labels = MODULE.find_recorded_bundle_labels_for_output_prefix(
+                output_prefix,
+                search_paths=(checkpoint_path,),
+            )
+
+        self.assertEqual(bundle_labels, {"1778646876245304719-4143695"})
+
+    def test_infer_local_missing_prior_family_recovery_commands_excludes_checkpoint_json_recorded_bundle_labels(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            excluded_bundle = split_root / "1778598000000000000-1111111"
+            excluded_bundle.mkdir()
+            excluded_bundle_mtime = datetime.datetime(2026, 5, 12, 15, 2, tzinfo=datetime.timezone.utc).timestamp()
+            os.utime(excluded_bundle, (excluded_bundle_mtime, excluded_bundle_mtime))
+            kept_bundle = split_root / "1778598292296957676-2861978"
+            kept_bundle.mkdir()
+            kept_bundle_mtime = datetime.datetime(2026, 5, 12, 15, 4, tzinfo=datetime.timezone.utc).timestamp()
+            os.utime(kept_bundle, (kept_bundle_mtime, kept_bundle_mtime))
+
+            existing_prior = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            missing_prior = root / "sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
+            later_family = root / "sq-20260512T1616Z-candidate-limit-live-refresh-family.json"
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_prior} {root / 'sq-20260512T1439Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n"
+                "- Refresh with `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{missing_prior} {root / 'sq-20260512T1616Z-candidate-limit-live-refresh'} "
+                "--selection-mode require-command-capture-compatible`\n",
+                encoding="utf-8",
+            )
+            checkpoint_path = root / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-first-manual-intervention.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(later_family),
+                        "checkpoint_status": "manual_choice_required",
+                        "executable_commands": [
+                            "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                            f"{excluded_bundle.name} {root / 'sq-20260512T1405Z-other-family.json'} "
+                            f"{root / 'sq-20260512T1503Z-other-output'} --selection-mode require-command-capture-compatible"
+                        ],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            commands = MODULE.infer_local_missing_prior_family_recovery_commands(
+                missing_prior,
+                search_paths=(docs_path, checkpoint_path),
+                split_root=split_root,
+                max_matches=3,
+            )
+
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0]["bundle_label"], kept_bundle.name)
+        self.assertIn(kept_bundle.name, commands[0]["command"])
 
     def test_collect_prior_family_reconstruction_segments_orders_deeper_progress_candidates_then_current_progress(self) -> None:
         blocked_root = "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json"

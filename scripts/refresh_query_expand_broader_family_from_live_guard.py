@@ -177,11 +177,18 @@ def extract_recorded_recovery_command_details(command: str) -> dict[str, str] | 
                 pathlib.Path(prior_family_token).expanduser().resolve(strict=False)
             )
             output_prefix = pathlib.Path(output_prefix_token).expanduser().resolve(strict=False)
-            return {
+            command_details = {
                 "helper_name": helper_name,
                 "prior_family_report_json": str(prior_family_report_json),
                 "output_prefix": str(output_prefix),
             }
+            if helper_name == RECOVERY_REBUILD_HELPER:
+                bundle_label_index = index + 1
+                if bundle_label_index < len(argv):
+                    bundle_label = argv[bundle_label_index].strip()
+                    if BUNDLE_LABEL_ONLY_RE.fullmatch(bundle_label):
+                        command_details["bundle_label"] = bundle_label
+            return command_details
 
     return None
 
@@ -402,6 +409,12 @@ def collect_recorded_recovery_command_records(
                     "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
                     "source": "recorded",
                     "search_path": str(search_path),
+                    **(
+                        {"bundle_label": str(command_details["bundle_label"])}
+                        if isinstance(command_details.get("bundle_label"), str)
+                        and command_details["bundle_label"]
+                        else {}
+                    ),
                 }
             )
     return records
@@ -415,6 +428,12 @@ def find_recorded_bundle_labels_for_output_prefix(
     output_prefix_string = str(output_prefix.expanduser().resolve(strict=False))
     resolved_search_paths = iter_prior_family_recovery_search_paths(search_paths)
     bundle_labels: set[str] = set()
+    for record in collect_recorded_recovery_command_records(search_paths=resolved_search_paths):
+        if record.get("output_prefix") != output_prefix_string:
+            continue
+        bundle_label = record.get("bundle_label")
+        if isinstance(bundle_label, str) and bundle_label:
+            bundle_labels.add(bundle_label)
     for search_path in resolved_search_paths:
         if not search_path.exists():
             continue
@@ -477,6 +496,10 @@ def infer_local_missing_prior_family_recovery_commands(
         if record_timestamp is None or record["output_prefix"] == str(output_prefix):
             continue
         if missing_timestamp <= record_timestamp < upper_timestamp:
+            bundle_label = record.get("bundle_label")
+            if isinstance(bundle_label, str) and bundle_label:
+                excluded_bundle_labels.add(bundle_label)
+                continue
             excluded_bundle_labels.update(
                 find_recorded_bundle_labels_for_output_prefix(
                     pathlib.Path(record["output_prefix"]),
