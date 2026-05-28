@@ -2349,6 +2349,42 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[1]["output_prefix"], str(rebuild_output.resolve()))
         self.assertEqual(records[1]["source_path"], str(summary_path.resolve()))
 
+    def test_collect_recorded_recovery_command_records_reads_summary_record_provenance_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_report = root / "sq-20260511T1354Z-live-refresh-family.json"
+            output_prefix = root / "sq-20260511T1405Z-live-refresh"
+            recovery_path = root / "sq-20260528T1945Z-candidate-limit-live-refresh-next117-live-guard-recovery.md"
+            command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{prior_report} {output_prefix} --selection-mode require-command-capture-compatible"
+            )
+            summary_path = root / "sq-20260528T1945Z-candidate-limit-live-refresh-next117-live-guard-summary.json"
+            summary_path.write_text(
+                json.dumps(
+                    {
+                        "prior_family_recovery_blocked_report_recorded_recovery_command_records": [
+                            {
+                                "command": command,
+                                "source": "recorded",
+                                "source_path": str(recovery_path),
+                            }
+                        ]
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            records = MODULE.collect_recorded_recovery_command_records(search_paths=(summary_path,))
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["command"], command)
+        self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
+        self.assertEqual(records[0]["search_path"], str(summary_path.resolve()))
+        self.assertEqual(records[0]["source_path"], str(recovery_path.resolve()))
+
     def test_collect_recorded_recovery_command_records_reads_summary_root_first_manual_handoff_fields(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -2531,6 +2567,64 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
         self.assertEqual(records[0]["search_path"], str(summary_path.resolve()))
+        self.assertEqual(records[0]["source_path"], str(recovery_path.resolve()))
+
+    def test_collect_recorded_recovery_command_records_prefers_direct_recovery_artifact_over_direct_checkpoint_duplicate(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_report = root / "sq-20260511T1354Z-live-refresh-family.json"
+            output_prefix = root / "sq-20260511T1405Z-live-refresh"
+            command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{prior_report} {output_prefix} --selection-mode require-command-capture-compatible"
+            )
+            checkpoint_path = root / "sq-20260528T1805Z-candidate-limit-live-refresh-next116-live-guard-first-manual-intervention.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T1805Z-candidate-limit-live-refresh-next116-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(prior_report),
+                        "checkpoint_status": "missing_prerequisite_report",
+                        "executable_commands": [command],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            recovery_path = root / "sq-20260528T1805Z-candidate-limit-live-refresh-next116-live-guard-recovery.md"
+            recovery_path.write_text(
+                f"- Resume from `{command}` once the missing root exists.\n",
+                encoding="utf-8",
+            )
+
+            shared_timestamp = datetime.datetime(
+                2026, 5, 28, 18, 5, tzinfo=datetime.timezone.utc
+            ).timestamp()
+            os.utime(checkpoint_path, (shared_timestamp, shared_timestamp))
+            os.utime(recovery_path, (shared_timestamp, shared_timestamp))
+
+            empty_search_paths: tuple[pathlib.Path, ...] = ()
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", empty_search_paths):
+                with mock.patch.object(
+                    MODULE,
+                    "DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS",
+                    empty_search_paths,
+                ):
+                    with mock.patch.object(
+                        MODULE,
+                        "PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS",
+                        (root,),
+                    ):
+                        records = MODULE.collect_recorded_recovery_command_records()
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["command"], command)
+        self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
+        self.assertEqual(records[0]["search_path"], str(recovery_path.resolve()))
         self.assertEqual(records[0]["source_path"], str(recovery_path.resolve()))
 
     def test_collect_recorded_recovery_command_records_scans_dynamic_first_manual_intervention_jsons(self) -> None:
@@ -6065,6 +6159,215 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["prior_family_recovery_reconstruction_commands"],
                 [recorded_command, inferred_command, next_command],
+            )
+
+    def test_write_prior_family_recovery_failure_summary_keeps_recorded_command_records_in_summary_and_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            blocked_report = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            existing_root = root / "sq-20260511T1354Z-live-refresh-family.json"
+            blocked_report_output = root / "sq-20260512T1025Z-candidate-limit-live-refresh"
+            next_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            recovery_path = root / "sq-20260528T1945Z-candidate-limit-live-refresh-next117-live-guard-recovery.md"
+            recorded_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{existing_root} {blocked_report_output} --selection-mode require-command-capture-compatible"
+            )
+            inferred_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778584694994395389-2502563 {existing_root} {blocked_report_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            next_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{blocked_report} {next_output} --selection-mode require-command-capture-compatible"
+            )
+            recorded_command_record = {
+                "command": recorded_command,
+                "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                "prior_family_report_json": str(existing_root),
+                "output_prefix": str(blocked_report_output),
+                "target_family_report_json": str(blocked_report),
+                "source": "recorded",
+                "search_path": str(summary_path),
+                "source_path": str(recovery_path),
+            }
+            diagnostics = {
+                "inspection": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 2,
+                    "recovery_plan_steps": [],
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "blocked_report_diagnostics": {
+                        "missing_prior_family_report_json": str(blocked_report.resolve()),
+                        "missing_prior_family_report_exists": False,
+                        "recovery_command_candidate_count": 2,
+                        "recorded_recovery_command_count": 1,
+                        "inferred_local_rebuild_command_count": 1,
+                        "recorded_recovery_command_records": [recorded_command_record],
+                        "recorded_recovery_commands": [recorded_command],
+                        "inferred_local_rebuild_commands": [inferred_command],
+                        "dependency_chain_lines": [
+                            f"  - upstream blocker: {existing_root.resolve()}"
+                        ],
+                    },
+                },
+                "selected_recovery_progress": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 8,
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "recovery_plan_steps": [
+                        {
+                            "command": next_command,
+                            "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                            "prior_family_report_json": str(blocked_report.resolve()),
+                            "output_prefix": str(next_output.resolve()),
+                            "target_family_report_json": str(prior_family_report_json.resolve()),
+                            "source": "recorded",
+                        }
+                    ],
+                },
+            }
+
+            with mock.patch.object(
+                MODULE,
+                "build_missing_prior_family_recovery_diagnostics",
+                return_value=diagnostics,
+            ):
+                MODULE.write_prior_family_recovery_failure_summary(
+                    summary_path=summary_path,
+                    prior_family_report_json=prior_family_report_json,
+                    restore_missing_prior_family_chain_requested=True,
+                    restore_missing_prior_family_chain_max_depth=2,
+                    restored_prior_family_recovery_steps=[],
+                    error_message="missing prior family report json",
+                )
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recorded_recovery_command_records"],
+                [
+                    {
+                        "command": recorded_command,
+                        "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                        "prior_family_report_json": str(existing_root.resolve()),
+                        "output_prefix": str(blocked_report_output.resolve()),
+                        "target_family_report_json": str(blocked_report.resolve()),
+                        "source": "recorded",
+                        "search_path": str(summary_path.resolve()),
+                        "source_path": str(recovery_path.resolve()),
+                    }
+                ],
+            )
+            checkpoint_summary_path = pathlib.Path(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+                ]
+            )
+            checkpoint_summary = json.loads(checkpoint_summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["recorded_recovery_command_records"],
+                summary["prior_family_recovery_blocked_report_recorded_recovery_command_records"],
+            )
+
+    def test_write_prior_family_recovery_failure_summary_promotes_record_provenance_from_recovery_progress_when_blocked_report_is_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            blocked_report = root / "sq-20260511T1354Z-live-refresh-family.json"
+            next_output = root / "sq-20260511T1405Z-live-refresh"
+            recovery_path = root / "sq-20260528T2012Z-candidate-limit-live-refresh-next118-live-guard-recovery.md"
+            next_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{blocked_report} {next_output} --selection-mode require-command-capture-compatible"
+            )
+            recorded_command_record = {
+                "command": next_command,
+                "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                "prior_family_report_json": str(blocked_report.resolve()),
+                "output_prefix": str(next_output.resolve()),
+                "target_family_report_json": str((root / 'sq-20260511T1405Z-live-refresh-family.json').resolve()),
+                "source": "recorded",
+                "search_path": str(summary_path.resolve()),
+                "source_path": str(recovery_path.resolve()),
+            }
+            diagnostics = {
+                "inspection": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 52,
+                    "recovery_plan_steps": [],
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "blocked_report_diagnostics": {
+                        "missing_prior_family_report_json": str(blocked_report.resolve()),
+                        "missing_prior_family_report_exists": False,
+                        "recovery_command_candidate_count": 0,
+                        "recorded_recovery_command_count": 0,
+                        "inferred_local_rebuild_command_count": 0,
+                        "recorded_recovery_command_records": [],
+                        "recorded_recovery_commands": [],
+                        "inferred_local_rebuild_commands": [],
+                        "dependency_chain_lines": [],
+                    },
+                },
+                "selected_recovery_progress": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 52,
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "recovery_plan_steps": [
+                        {
+                            "command": next_command,
+                            "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                            "prior_family_report_json": str(blocked_report.resolve()),
+                            "output_prefix": str(next_output.resolve()),
+                            "target_family_report_json": str(
+                                (root / 'sq-20260511T1405Z-live-refresh-family.json').resolve()
+                            ),
+                            "source": "recorded",
+                        }
+                    ],
+                },
+            }
+
+            with mock.patch.object(
+                MODULE,
+                "build_missing_prior_family_recovery_diagnostics",
+                return_value=diagnostics,
+            ):
+                with mock.patch.object(
+                    MODULE,
+                    "collect_recorded_recovery_command_records",
+                    return_value=[recorded_command_record],
+                ):
+                    MODULE.write_prior_family_recovery_failure_summary(
+                        summary_path=summary_path,
+                        prior_family_report_json=prior_family_report_json,
+                        restore_missing_prior_family_chain_requested=True,
+                        restore_missing_prior_family_chain_max_depth=52,
+                        restored_prior_family_recovery_steps=[],
+                        error_message="missing prior family report json",
+                    )
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_recorded_recovery_command_records"],
+                [recorded_command_record],
+            )
+            checkpoint_summary_path = pathlib.Path(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+                ]
+            )
+            checkpoint_summary = json.loads(checkpoint_summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["recorded_recovery_command_records"],
+                [recorded_command_record],
             )
 
     def test_write_prior_family_recovery_failure_summary_keeps_combined_source_names_in_same_target_first_manual_checkpoint(self) -> None:

@@ -173,6 +173,10 @@ SUMMARY_RECORDED_COMMAND_LIST_FIELDS = (
     "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands",
     "prior_family_recovery_blocked_report_recorded_recovery_commands",
 )
+SUMMARY_RECORDED_COMMAND_RECORD_PATH_FIELDS = (
+    "search_path",
+    "source_path",
+)
 SUMMARY_RECORDED_STEP_HANDOFF_FIELDS = (
     "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs",
 )
@@ -214,6 +218,60 @@ def iter_step_handoff_command_strings(step_handoffs: object) -> list[str]:
         append_normalized_command(commands, seen_commands, step_handoff.get("command"))
 
     return commands
+
+
+def resolve_referenced_recovery_artifact_path(
+    raw_path: object,
+    *,
+    relative_to: pathlib.Path,
+) -> pathlib.Path | None:
+    if not isinstance(raw_path, str):
+        return None
+    normalized_path = raw_path.strip()
+    if not normalized_path:
+        return None
+
+    candidate_path = pathlib.Path(normalized_path).expanduser()
+    if not candidate_path.is_absolute():
+        candidate_path = (relative_to / candidate_path).resolve(strict=False)
+    else:
+        candidate_path = candidate_path.resolve(strict=False)
+    return candidate_path
+
+
+def normalize_recorded_recovery_command_record(
+    record: object,
+    *,
+    relative_to: pathlib.Path,
+) -> dict[str, str] | None:
+    if not isinstance(record, dict):
+        return None
+
+    command = record.get("command")
+    if not isinstance(command, str) or not command.strip():
+        return None
+
+    normalized_record: dict[str, str] = {"command": command.strip()}
+
+    for field_name in ("helper_name", "source", "bundle_label"):
+        field_value = record.get(field_name)
+        if isinstance(field_value, str) and field_value.strip():
+            normalized_record[field_name] = field_value.strip()
+
+    for field_name in (
+        "prior_family_report_json",
+        "output_prefix",
+        "target_family_report_json",
+        *SUMMARY_RECORDED_COMMAND_RECORD_PATH_FIELDS,
+    ):
+        resolved_path = resolve_referenced_recovery_artifact_path(
+            record.get(field_name),
+            relative_to=relative_to,
+        )
+        if resolved_path is not None:
+            normalized_record[field_name] = str(resolved_path)
+
+    return normalized_record
 
 
 def extract_recorded_recovery_command_details(command: str) -> dict[str, str] | None:
@@ -438,17 +496,9 @@ def iter_referenced_recovery_artifact_paths(
     seen_paths: set[str] = set()
 
     def append_path(raw_path: object) -> None:
-        if not isinstance(raw_path, str):
+        candidate_path = resolve_referenced_recovery_artifact_path(raw_path, relative_to=relative_to)
+        if candidate_path is None:
             return
-        normalized_path = raw_path.strip()
-        if not normalized_path:
-            return
-
-        candidate_path = pathlib.Path(normalized_path).expanduser()
-        if not candidate_path.is_absolute():
-            candidate_path = (relative_to / candidate_path).resolve(strict=False)
-        else:
-            candidate_path = candidate_path.resolve(strict=False)
 
         path_key = str(candidate_path)
         if path_key in seen_paths:
@@ -469,6 +519,48 @@ def iter_referenced_recovery_artifact_paths(
 
     visit(payload)
     return referenced_paths
+
+
+def iter_summary_json_recorded_command_source_entries(
+    payload: object,
+    *,
+    relative_to: pathlib.Path,
+) -> list[tuple[str, pathlib.Path]]:
+    command_entries: list[tuple[str, pathlib.Path]] = []
+    seen_commands: set[str] = set()
+
+    def append_entry(command: object, source_path: object) -> None:
+        if not isinstance(command, str):
+            return
+        normalized_command = command.strip()
+        if not normalized_command or normalized_command in seen_commands:
+            return
+        resolved_source_path = resolve_referenced_recovery_artifact_path(
+            source_path,
+            relative_to=relative_to,
+        )
+        if resolved_source_path is None:
+            return
+        seen_commands.add(normalized_command)
+        command_entries.append((normalized_command, resolved_source_path))
+
+    def visit(node: object) -> None:
+        if isinstance(node, dict):
+            command = node.get("command")
+            if isinstance(command, str):
+                for field_name in SUMMARY_RECORDED_COMMAND_RECORD_PATH_FIELDS:
+                    if field_name in node:
+                        append_entry(command, node.get(field_name))
+                        break
+            for value in node.values():
+                visit(value)
+            return
+        if isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    visit(payload)
+    return command_entries
 
 
 def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
@@ -521,6 +613,11 @@ def _collect_recovery_command_entries(
         except json.JSONDecodeError:
             payload = None
         if payload is not None:
+            for command, source_path in iter_summary_json_recorded_command_source_entries(
+                payload,
+                relative_to=resolved_search_path.parent,
+            ):
+                append_command(command, source_path=source_path)
             for command in iter_summary_json_recorded_command_strings(payload):
                 append_command(command, source_path=resolved_search_path)
             for command in iter_first_manual_intervention_command_strings(payload):
@@ -568,6 +665,31 @@ def _collect_recovery_command_entries_cached(
     return tuple(collect_recovery_command_entries(pathlib.Path(search_path)))
 
 
+def recovery_command_record_artifact_rank(record: dict[str, str]) -> int:
+    artifact_path = pathlib.Path(
+        str(record.get("source_path") or record.get("search_path") or "")
+    ).expanduser()
+    artifact_name = artifact_path.name
+    artifact_suffix = artifact_path.suffix.lower()
+
+    if artifact_name.endswith(("-live-guard-recovery.md", ".recovery.md")):
+        return 50
+    if artifact_name.endswith(("-live-guard-reconstruction.sh", ".reconstruction.sh")):
+        return 50
+    if artifact_name.endswith(("-first-manual-intervention.json", ".first-manual-intervention.json")):
+        return 40
+    if artifact_name.endswith("-summary.json"):
+        return 30
+    if artifact_name.endswith(("-pair.json", "-family.json", "-family-current-code-reread.json")):
+        return 20
+    if artifact_suffix in {".md", ".sh"}:
+        return 10
+    if artifact_suffix == ".json":
+        return 5
+    return 0
+
+
+
 def should_prefer_recorded_recovery_command_record(
     current_record: dict[str, str],
     candidate_record: dict[str, str],
@@ -576,7 +698,12 @@ def should_prefer_recorded_recovery_command_record(
     candidate_is_companion_sourced = (
         candidate_record.get("source_path") != candidate_record.get("search_path")
     )
-    return candidate_is_companion_sourced and not current_is_companion_sourced
+    if candidate_is_companion_sourced and not current_is_companion_sourced:
+        return True
+
+    current_artifact_rank = recovery_command_record_artifact_rank(current_record)
+    candidate_artifact_rank = recovery_command_record_artifact_rank(candidate_record)
+    return candidate_artifact_rank > current_artifact_rank
 
 
 @functools.lru_cache(maxsize=128)
@@ -911,6 +1038,15 @@ def build_missing_prior_family_report_diagnostics(
         for record in recovery_command_candidates
         if record.get("source") == "recorded"
     ]
+    recorded_recovery_command_records = [
+        normalized_record
+        for normalized_record in (
+            normalize_recorded_recovery_command_record(record, relative_to=resolved_path.parent)
+            for record in recovery_command_candidates
+            if record.get("source") == "recorded"
+        )
+        if normalized_record is not None
+    ]
     inferred_recovery_commands = [
         record["command"]
         for record in recovery_command_candidates
@@ -960,6 +1096,7 @@ def build_missing_prior_family_report_diagnostics(
         "recorded_recovery_command_count": len(recorded_recovery_commands),
         "inferred_local_rebuild_command_count": len(inferred_recovery_commands),
         "recovery_command_candidates": recovery_command_candidates,
+        "recorded_recovery_command_records": recorded_recovery_command_records,
         "recorded_recovery_commands": recorded_recovery_commands,
         "inferred_local_rebuild_commands": inferred_recovery_commands,
         "dependency_chain_lines": dependency_chain_lines,
@@ -2356,6 +2493,21 @@ def normalize_blocked_report_diagnostics_summary_payload(
         value = summary.get(f"prior_family_recovery_blocked_report_{field_name}")
         if isinstance(value, list):
             payload[field_name] = list(value)
+
+    for field_name in BLOCKED_REPORT_DIAGNOSTICS_RECORD_LIST_FIELDS:
+        value = summary.get(f"prior_family_recovery_blocked_report_{field_name}")
+        if not isinstance(value, list):
+            continue
+        normalized_records = [
+            normalized_record
+            for normalized_record in (
+                normalize_recorded_recovery_command_record(record, relative_to=REPO_ROOT)
+                for record in value
+            )
+            if normalized_record is not None
+        ]
+        if normalized_records:
+            payload[field_name] = normalized_records
 
     return payload or None
 
@@ -3906,6 +4058,9 @@ BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS = (
     "inferred_local_rebuild_commands",
     "dependency_chain_lines",
 )
+BLOCKED_REPORT_DIAGNOSTICS_RECORD_LIST_FIELDS = (
+    "recorded_recovery_command_records",
+)
 BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS = (
     "selected_recovery_progress",
     "shared_candidate_prior_family_recovery_progress",
@@ -3914,6 +4069,7 @@ BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS = (
     "recovery_command_candidate_count",
     "recorded_recovery_command_count",
     "inferred_local_rebuild_command_count",
+    "recorded_recovery_command_records",
     "recorded_recovery_commands",
     "inferred_local_rebuild_commands",
     "dependency_chain_lines",
@@ -3935,6 +4091,7 @@ def has_meaningful_blocked_report_diagnostics_command_evidence(
             return True
 
     for field_name in (
+        "recorded_recovery_command_records",
         "recorded_recovery_commands",
         "inferred_local_rebuild_commands",
         "dependency_chain_lines",
@@ -3946,8 +4103,88 @@ def has_meaningful_blocked_report_diagnostics_command_evidence(
     return False
 
 
+def collect_recorded_recovery_command_records_for_recovery_progress(
+    progress: dict[str, object] | None,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
+) -> list[dict[str, str]]:
+    if not isinstance(progress, dict):
+        return []
+
+    normalized_records_by_step: dict[tuple[str, str, str, str, str], dict[str, str]] = {}
+    for record in collect_recorded_recovery_command_records(search_paths=search_paths):
+        command = record.get("command")
+        helper_name = record.get("helper_name")
+        prior_family_report_json = record.get("prior_family_report_json")
+        output_prefix = record.get("output_prefix")
+        target_family_report_json = record.get("target_family_report_json")
+        if not all(
+            isinstance(field_value, str) and field_value.strip()
+            for field_value in (
+                command,
+                helper_name,
+                prior_family_report_json,
+                output_prefix,
+                target_family_report_json,
+            )
+        ):
+            continue
+        normalized_record = normalize_recorded_recovery_command_record(record, relative_to=REPO_ROOT)
+        if normalized_record is None:
+            continue
+        normalized_records_by_step[
+            (
+                command.strip(),
+                helper_name.strip(),
+                str(pathlib.Path(prior_family_report_json).expanduser().resolve(strict=False)),
+                str(pathlib.Path(output_prefix).expanduser().resolve(strict=False)),
+                str(pathlib.Path(target_family_report_json).expanduser().resolve(strict=False)),
+            )
+        ] = normalized_record
+
+    matched_records: list[dict[str, str]] = []
+    seen_keys: set[tuple[str, str, str, str, str]] = set()
+    for step in normalize_recovery_progress_plan_steps(progress):
+        if str(step.get("source") or "recorded") == "inferred_local_split_bundle":
+            continue
+        command = step.get("command")
+        helper_name = step.get("helper_name")
+        prior_family_report_json = step.get("prior_family_report_json")
+        output_prefix = step.get("output_prefix")
+        target_family_report_json = step.get("target_family_report_json")
+        if not all(
+            isinstance(field_value, str) and field_value.strip()
+            for field_value in (
+                command,
+                helper_name,
+                prior_family_report_json,
+                output_prefix,
+                target_family_report_json,
+            )
+        ):
+            continue
+        step_key = (
+            command.strip(),
+            helper_name.strip(),
+            str(pathlib.Path(prior_family_report_json).expanduser().resolve(strict=False)),
+            str(pathlib.Path(output_prefix).expanduser().resolve(strict=False)),
+            str(pathlib.Path(target_family_report_json).expanduser().resolve(strict=False)),
+        )
+        if step_key in seen_keys:
+            continue
+        record = normalized_records_by_step.get(step_key)
+        if record is None:
+            continue
+        seen_keys.add(step_key)
+        matched_records.append(record)
+
+    return matched_records
+
+
 def extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
     progress: dict[str, object] | None,
+    *,
+    search_paths: Sequence[pathlib.Path] | None = None,
 ) -> dict[str, object] | None:
     if not isinstance(progress, dict):
         return None
@@ -3981,6 +4218,12 @@ def extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
         "recorded_recovery_commands": recorded_recovery_commands,
         "inferred_local_rebuild_commands": inferred_local_rebuild_commands,
     }
+    recorded_recovery_command_records = collect_recorded_recovery_command_records_for_recovery_progress(
+        progress,
+        search_paths=search_paths,
+    )
+    if recorded_recovery_command_records:
+        evidence["recorded_recovery_command_records"] = recorded_recovery_command_records
     missing_prior_family_report_json = progress.get("blocked_report_json")
     if not isinstance(missing_prior_family_report_json, str) or not missing_prior_family_report_json:
         missing_prior_family_report_json = progress.get("terminal_blocked_report_json")
@@ -4046,6 +4289,21 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
                 continue
             if isinstance(fallback_value, list) and fallback_value:
                 promoted_diagnostics[field_name] = list(fallback_value)
+
+        current_record_list = promoted_diagnostics.get("recorded_recovery_command_records")
+        fallback_record_list = evidence.get("recorded_recovery_command_records")
+        if (not isinstance(current_record_list, list) or not current_record_list) and isinstance(
+            fallback_record_list,
+            list,
+        ) and fallback_record_list:
+            promoted_diagnostics["recorded_recovery_command_records"] = [
+                normalized_record
+                for normalized_record in (
+                    normalize_recorded_recovery_command_record(record, relative_to=REPO_ROOT)
+                    for record in fallback_record_list
+                )
+                if normalized_record is not None
+            ]
 
         if has_meaningful_blocked_report_diagnostics_command_evidence(promoted_diagnostics):
             break
@@ -4179,6 +4437,25 @@ def merge_blocked_report_diagnostics_candidates_for_summary(
                 merged_diagnostics[field_name] = fallback_value
                 contributed_field_names.add(field_name)
 
+        for field_name in BLOCKED_REPORT_DIAGNOSTICS_RECORD_LIST_FIELDS:
+            current_value = merged_diagnostics.get(field_name)
+            if isinstance(current_value, list) and current_value:
+                continue
+            fallback_value = fallback_diagnostics.get(field_name)
+            if not isinstance(fallback_value, list):
+                continue
+            normalized_records = [
+                normalized_record
+                for normalized_record in (
+                    normalize_recorded_recovery_command_record(record, relative_to=REPO_ROOT)
+                    for record in fallback_value
+                )
+                if normalized_record is not None
+            ]
+            if normalized_records:
+                merged_diagnostics[field_name] = normalized_records
+                contributed_field_names.add(field_name)
+
         if not contributed_field_names:
             contributed_field_names_by_source.pop(fallback_source_name, None)
 
@@ -4235,6 +4512,21 @@ def copy_blocked_report_diagnostics_summary_fields(
         field_value = blocked_report_diagnostics.get(field_name)
         if isinstance(field_value, list):
             summary[f"prior_family_recovery_blocked_report_{field_name}"] = list(field_value)
+
+    for field_name in BLOCKED_REPORT_DIAGNOSTICS_RECORD_LIST_FIELDS:
+        field_value = blocked_report_diagnostics.get(field_name)
+        if not isinstance(field_value, list):
+            continue
+        normalized_records = [
+            normalized_record
+            for normalized_record in (
+                normalize_recorded_recovery_command_record(record, relative_to=REPO_ROOT)
+                for record in field_value
+            )
+            if normalized_record is not None
+        ]
+        if normalized_records:
+            summary[f"prior_family_recovery_blocked_report_{field_name}"] = normalized_records
 
 
 
