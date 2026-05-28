@@ -496,14 +496,24 @@ def _collect_recovery_command_entries(
         return []
 
     command_entries: list[tuple[str, str]] = []
-    seen_commands: set[str] = set()
+    command_indexes_by_text: dict[str, int] = {}
 
     def append_command(command: str, *, source_path: pathlib.Path) -> None:
         normalized_command = command.strip()
-        if not normalized_command or normalized_command in seen_commands:
+        if not normalized_command:
             return
-        seen_commands.add(normalized_command)
-        command_entries.append((normalized_command, str(source_path.resolve(strict=False))))
+        normalized_source_path = str(source_path.resolve(strict=False))
+        existing_index = command_indexes_by_text.get(normalized_command)
+        if existing_index is None:
+            command_indexes_by_text[normalized_command] = len(command_entries)
+            command_entries.append((normalized_command, normalized_source_path))
+            return
+
+        existing_command, existing_source_path = command_entries[existing_index]
+        if existing_source_path == str(resolved_search_path) and normalized_source_path != str(
+            resolved_search_path
+        ):
+            command_entries[existing_index] = (existing_command, normalized_source_path)
 
     if resolved_search_path.suffix.lower() == ".json":
         try:
@@ -527,8 +537,11 @@ def _collect_recovery_command_entries(
             return command_entries
 
     for line in raw_text.splitlines():
-        for command in extract_backtick_commands(line):
+        extracted_backtick_commands = extract_backtick_commands(line)
+        for command in extracted_backtick_commands:
             append_command(command, source_path=resolved_search_path)
+        if extracted_backtick_commands:
+            continue
         if RECOVERY_REBUILD_HELPER in line or RECOVERY_REFRESH_HELPER in line:
             append_command(line, source_path=resolved_search_path)
     return command_entries
@@ -555,13 +568,23 @@ def _collect_recovery_command_entries_cached(
     return tuple(collect_recovery_command_entries(pathlib.Path(search_path)))
 
 
+def should_prefer_recorded_recovery_command_record(
+    current_record: dict[str, str],
+    candidate_record: dict[str, str],
+) -> bool:
+    current_is_companion_sourced = current_record.get("source_path") != current_record.get("search_path")
+    candidate_is_companion_sourced = (
+        candidate_record.get("source_path") != candidate_record.get("search_path")
+    )
+    return candidate_is_companion_sourced and not current_is_companion_sourced
+
+
 @functools.lru_cache(maxsize=128)
 def _collect_recorded_recovery_command_records_cached(
     search_path_entries: tuple[tuple[str, int | None, int | None], ...],
 ) -> tuple[tuple[tuple[str, str], ...], ...]:
-    records: list[tuple[tuple[str, str], ...]] = []
-    seen_commands: set[str] = set()
-    seen_command_targets: set[tuple[str, ...]] = set()
+    record_order: list[tuple[str, ...]] = []
+    records_by_target: dict[tuple[str, ...], dict[str, str]] = {}
     for search_path, mtime_ns, size in search_path_entries:
         if mtime_ns is None:
             continue
@@ -570,8 +593,6 @@ def _collect_recorded_recovery_command_records_cached(
             mtime_ns,
             size,
         ):
-            if command in seen_commands:
-                continue
             command_details = extract_recorded_recovery_command_details(command)
             if command_details is None:
                 continue
@@ -586,34 +607,33 @@ def _collect_recorded_recovery_command_records_cached(
                 bundle_label = command_details.get("bundle_label")
                 if isinstance(bundle_label, str) and bundle_label:
                     command_target_key = (*command_target_key, bundle_label)
-            if command_target_key in seen_command_targets:
-                seen_commands.add(command)
-                continue
 
-            seen_commands.add(command)
-            seen_command_targets.add(command_target_key)
             _, target_family_report_json, _ = build_report_paths(output_prefix)
-            records.append(
-                tuple(
-                    {
-                        "command": command,
-                        "helper_name": helper_name,
-                        "prior_family_report_json": prior_family_report_json,
-                        "output_prefix": str(output_prefix),
-                        "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
-                        "source": "recorded",
-                        "search_path": search_path,
-                        "source_path": source_path,
-                        **(
-                            {"bundle_label": str(command_details["bundle_label"])}
-                            if isinstance(command_details.get("bundle_label"), str)
-                            and command_details["bundle_label"]
-                            else {}
-                        ),
-                    }.items()
-                )
-            )
-    return tuple(records)
+            candidate_record: dict[str, str] = {
+                "command": command,
+                "helper_name": helper_name,
+                "prior_family_report_json": prior_family_report_json,
+                "output_prefix": str(output_prefix),
+                "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
+                "source": "recorded",
+                "search_path": search_path,
+                "source_path": source_path,
+                **(
+                    {"bundle_label": str(command_details["bundle_label"])}
+                    if isinstance(command_details.get("bundle_label"), str)
+                    and command_details["bundle_label"]
+                    else {}
+                ),
+            }
+            current_record = records_by_target.get(command_target_key)
+            if current_record is None:
+                record_order.append(command_target_key)
+                records_by_target[command_target_key] = candidate_record
+                continue
+            if should_prefer_recorded_recovery_command_record(current_record, candidate_record):
+                records_by_target[command_target_key] = candidate_record
+
+    return tuple(tuple(records_by_target[record_key].items()) for record_key in record_order)
 
 
 def collect_recorded_recovery_command_records(

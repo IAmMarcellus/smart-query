@@ -2498,6 +2498,41 @@ class ResolveHelperTests(unittest.TestCase):
             str(reconstruction_path.resolve()),
         )
 
+    def test_collect_recorded_recovery_command_records_prefers_companion_source_over_summary_duplicate(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_report = root / "sq-20260511T1354Z-live-refresh-family.json"
+            output_prefix = root / "sq-20260511T1405Z-live-refresh"
+            command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{prior_report} {output_prefix} --selection-mode require-command-capture-compatible"
+            )
+            recovery_path = root / "handoff-recovery-notes.md"
+            recovery_path.write_text(
+                f"- Resume from `{command}` once the missing root exists.\n",
+                encoding="utf-8",
+            )
+            summary_path = root / "sq-20260528T1715Z-candidate-limit-live-refresh-next115-live-guard-summary.json"
+            summary_path.write_text(
+                json.dumps(
+                    {
+                        "prior_family_recovery_commands": [command],
+                        "recovery_document_path": str(recovery_path),
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            records = MODULE.collect_recorded_recovery_command_records(search_paths=(summary_path,))
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["command"], command)
+        self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
+        self.assertEqual(records[0]["search_path"], str(summary_path.resolve()))
+        self.assertEqual(records[0]["source_path"], str(recovery_path.resolve()))
+
     def test_collect_recorded_recovery_command_records_scans_dynamic_first_manual_intervention_jsons(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
