@@ -2194,6 +2194,99 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
 
+    def test_collect_recorded_recovery_command_records_reads_first_manual_intervention_summary_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            first_prior = root / "sq-20260511T1354Z-live-refresh-family.json"
+            first_output = root / "sq-20260512T1025Z-candidate-limit-live-refresh"
+            second_prior = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            second_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            first_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{first_prior} {first_output} --selection-mode require-command-capture-compatible"
+            )
+            second_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {second_prior} {second_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            checkpoint_path = root / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-first-manual-intervention.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(second_prior),
+                        "checkpoint_status": "manual_choice_required",
+                        "executable_commands": [first_command, second_command],
+                        "step_handoffs": [
+                            {"step_index": 1, "command": first_command},
+                            {"step_index": 2, "command": second_command},
+                        ],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            records = MODULE.collect_recorded_recovery_command_records(search_paths=(checkpoint_path,))
+
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["prior_family_report_json"], str(first_prior.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(first_output.resolve()))
+        self.assertEqual(records[1]["prior_family_report_json"], str(second_prior.resolve()))
+        self.assertEqual(records[1]["output_prefix"], str(second_output.resolve()))
+        self.assertEqual(records[0]["search_path"], str(checkpoint_path.resolve()))
+        self.assertEqual(records[1]["search_path"], str(checkpoint_path.resolve()))
+
+    def test_collect_recorded_recovery_command_records_scans_dynamic_first_manual_intervention_jsons(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_report = root / "sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+            output_prefix = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{prior_report} {output_prefix} --selection-mode require-command-capture-compatible"
+            )
+            checkpoint_path = root / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-first-manual-intervention.json"
+            checkpoint_path.write_text(
+                json.dumps(
+                    {
+                        "summary_json_path": str(
+                            root
+                            / "sq-20260528T0447Z-candidate-limit-live-refresh-next111-live-guard-summary.json"
+                        ),
+                        "requested_prior_family_report_json": str(prior_report),
+                        "checkpoint_status": "missing_prerequisite_report",
+                        "executable_commands": [command],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            empty_search_paths: tuple[pathlib.Path, ...] = ()
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", empty_search_paths):
+                with mock.patch.object(
+                    MODULE,
+                    "DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS",
+                    empty_search_paths,
+                ):
+                    with mock.patch.object(
+                        MODULE,
+                        "PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS",
+                        (root,),
+                    ):
+                        records = MODULE.collect_recorded_recovery_command_records()
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["command"], command)
+        self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
+        self.assertEqual(records[0]["search_path"], str(checkpoint_path.resolve()))
+
     def test_collect_prior_family_reconstruction_segments_orders_deeper_progress_candidates_then_current_progress(self) -> None:
         blocked_root = "/tmp/sq-20260512T1451Z-candidate-limit-live-refresh-family.json"
         existing_root = "/tmp/sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"

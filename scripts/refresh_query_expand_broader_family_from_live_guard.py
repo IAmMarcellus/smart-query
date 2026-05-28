@@ -30,7 +30,11 @@ PRIOR_FAMILY_RECOVERY_SEARCH_PATHS = (
 )
 DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS = PRIOR_FAMILY_RECOVERY_SEARCH_PATHS
 PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS = (pathlib.Path("/tmp"),)
-PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_GLOBS = ("sq-*-summary.json",)
+PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_GLOBS = (
+    "sq-*-summary.json",
+    "sq-*-first-manual-intervention.json",
+    "sq-*.first-manual-intervention.json",
+)
 PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_MAX_PATHS = 64
 RECOVERY_REBUILD_HELPER = "scripts/rebuild_query_expand_broader_family_reports.py"
 RECOVERY_REFRESH_HELPER = "scripts/refresh_query_expand_broader_family_from_live_guard.py"
@@ -288,6 +292,41 @@ def iter_summary_json_recorded_command_strings(payload: object) -> list[str]:
     return commands
 
 
+def iter_first_manual_intervention_command_strings(payload: object) -> list[str]:
+    if not isinstance(payload, dict):
+        return []
+    if not isinstance(payload.get("requested_prior_family_report_json"), str):
+        return []
+    if not isinstance(payload.get("checkpoint_status"), str):
+        return []
+
+    commands: list[str] = []
+    seen_commands: set[str] = set()
+
+    def append_command(command: object) -> None:
+        if not isinstance(command, str):
+            return
+        normalized_command = command.strip()
+        if not normalized_command or normalized_command in seen_commands:
+            return
+        seen_commands.add(normalized_command)
+        commands.append(normalized_command)
+
+    executable_commands = payload.get("executable_commands")
+    if isinstance(executable_commands, list):
+        for command in executable_commands:
+            append_command(command)
+
+    step_handoffs = payload.get("step_handoffs")
+    if isinstance(step_handoffs, list):
+        for step_handoff in step_handoffs:
+            if not isinstance(step_handoff, dict):
+                continue
+            append_command(step_handoff.get("command"))
+
+    return commands
+
+
 def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
     try:
         raw_text = search_path.read_text(encoding="utf-8")
@@ -311,6 +350,8 @@ def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
             payload = None
         if payload is not None:
             for command in iter_summary_json_recorded_command_strings(payload):
+                append_command(command)
+            for command in iter_first_manual_intervention_command_strings(payload):
                 append_command(command)
             return commands
 
