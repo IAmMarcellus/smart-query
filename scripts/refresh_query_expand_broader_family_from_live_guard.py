@@ -240,7 +240,8 @@ def iter_prior_family_recovery_search_paths(
     if PRIOR_FAMILY_RECOVERY_SEARCH_PATHS is not DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS:
         return tuple(resolved_search_paths)
 
-    dynamic_candidates: list[tuple[float, pathlib.Path]] = []
+    dynamic_candidates: list[tuple[float, int, pathlib.Path]] = []
+    dynamic_candidate_index = 0
     for search_root in PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS:
         resolved_root = pathlib.Path(search_root).expanduser().resolve(strict=False)
         if not resolved_root.exists():
@@ -253,10 +254,11 @@ def iter_prior_family_recovery_search_paths(
                     candidate_mtime = candidate_path.stat().st_mtime
                 except OSError:
                     continue
-                dynamic_candidates.append((candidate_mtime, candidate_path))
+                dynamic_candidates.append((candidate_mtime, dynamic_candidate_index, candidate_path))
+                dynamic_candidate_index += 1
 
-    dynamic_candidates.sort(key=lambda item: (item[0], str(item[1])), reverse=True)
-    for _, candidate_path in dynamic_candidates[: max(0, PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_MAX_PATHS)]:
+    dynamic_candidates.sort(key=lambda item: (-item[0], item[1]))
+    for _, _, candidate_path in dynamic_candidates[: max(0, PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_MAX_PATHS)]:
         append_search_path(candidate_path)
 
     return tuple(resolved_search_paths)
