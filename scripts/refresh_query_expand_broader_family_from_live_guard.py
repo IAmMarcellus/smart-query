@@ -2102,6 +2102,32 @@ def render_prior_family_first_manual_intervention_summary(
     )
     if isinstance(blocked_report_diagnostics_source, str) and blocked_report_diagnostics_source:
         payload["blocked_report_diagnostics_source"] = blocked_report_diagnostics_source
+    blocked_report_diagnostics_candidate_sources = summary.get(
+        "prior_family_recovery_blocked_report_diagnostics_candidate_sources"
+    )
+    if isinstance(blocked_report_diagnostics_candidate_sources, list):
+        payload["blocked_report_diagnostics_candidate_sources"] = [
+            source_name
+            for source_name in blocked_report_diagnostics_candidate_sources
+            if isinstance(source_name, str) and source_name
+        ]
+    blocked_report_recovery_progress_source = summary.get(
+        "prior_family_recovery_blocked_report_recovery_progress_source"
+    )
+    if (
+        isinstance(blocked_report_recovery_progress_source, str)
+        and blocked_report_recovery_progress_source
+    ):
+        payload["blocked_report_recovery_progress_source"] = blocked_report_recovery_progress_source
+    blocked_report_recovery_progress_candidate_sources = summary.get(
+        "prior_family_recovery_blocked_report_recovery_progress_candidate_sources"
+    )
+    if isinstance(blocked_report_recovery_progress_candidate_sources, list):
+        payload["blocked_report_recovery_progress_candidate_sources"] = [
+            source_name
+            for source_name in blocked_report_recovery_progress_candidate_sources
+            if isinstance(source_name, str) and source_name
+        ]
 
     blocked_report_merge_status = summary.get("prior_family_recovery_blocked_report_merge_status")
     if isinstance(blocked_report_merge_status, str) and blocked_report_merge_status:
@@ -2451,6 +2477,22 @@ def render_prior_family_recovery_document(
         "Blocked report merge summary",
         summary.get("prior_family_recovery_blocked_report_merge_summary"),
     )
+    blocked_report_diagnostics_candidate_sources = summary.get(
+        "prior_family_recovery_blocked_report_diagnostics_candidate_sources"
+    )
+    if (
+        isinstance(blocked_report_diagnostics_candidate_sources, list)
+        and blocked_report_diagnostics_candidate_sources
+    ):
+        lines.append(
+            "- Blocked report diagnostics candidate sources: `"
+            + " | ".join(
+                str(source_name)
+                for source_name in blocked_report_diagnostics_candidate_sources
+                if isinstance(source_name, str) and source_name
+            )
+            + "`"
+        )
     blocked_report_selected_source_names = summary.get(
         "prior_family_recovery_blocked_report_selected_source_names"
     )
@@ -2492,6 +2534,22 @@ def render_prior_family_recovery_document(
             + " | ".join(
                 str(source_name)
                 for source_name in blocked_report_mixed_source_recovery_progress_merge_sources
+                if isinstance(source_name, str) and source_name
+            )
+            + "`"
+        )
+    blocked_report_recovery_progress_candidate_sources = summary.get(
+        "prior_family_recovery_blocked_report_recovery_progress_candidate_sources"
+    )
+    if (
+        isinstance(blocked_report_recovery_progress_candidate_sources, list)
+        and blocked_report_recovery_progress_candidate_sources
+    ):
+        lines.append(
+            "- Blocked report recovery-progress candidate sources: `"
+            + " | ".join(
+                str(source_name)
+                for source_name in blocked_report_recovery_progress_candidate_sources
                 if isinstance(source_name, str) and source_name
             )
             + "`"
