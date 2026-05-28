@@ -1330,6 +1330,84 @@ def annotate_prior_family_reconstruction_segments(
 
 
 
+def collect_prior_family_reconstruction_segment_step_handoffs(
+    segment: dict[str, object] | None,
+) -> list[dict[str, object]]:
+    if not isinstance(segment, dict):
+        return []
+
+    executable_commands = segment.get("executable_commands")
+    raw_commands = executable_commands if isinstance(executable_commands, list) else segment.get("commands")
+    commands = [
+        command for command in raw_commands if isinstance(command, str) and command
+    ] if isinstance(raw_commands, list) else []
+
+    prerequisite_report_jsons = segment.get("prerequisite_report_jsons")
+    normalized_prerequisite_report_jsons = [
+        report_json
+        for report_json in prerequisite_report_jsons
+        if isinstance(report_json, str) and report_json
+    ] if isinstance(prerequisite_report_jsons, list) else []
+
+    produced_report_jsons = segment.get("produced_report_jsons")
+    normalized_produced_report_jsons = [
+        report_json
+        for report_json in produced_report_jsons
+        if isinstance(report_json, str) and report_json
+    ] if isinstance(produced_report_jsons, list) else []
+
+    blocked_prerequisite_report_jsons = segment.get("blocked_prerequisite_report_jsons")
+    normalized_blocked_prerequisite_report_jsons = {
+        report_json
+        for report_json in blocked_prerequisite_report_jsons
+        if isinstance(report_json, str) and report_json
+    } if isinstance(blocked_prerequisite_report_jsons, list) else set()
+
+    source = str(segment.get("source") or "")
+    source_names = segment.get("source_names")
+    normalized_source_names = [
+        source_name for source_name in source_names if isinstance(source_name, str) and source_name
+    ] if isinstance(source_names, list) else []
+    target_report_json = segment.get("target_report_json")
+    normalized_target_report_json = (
+        str(target_report_json) if isinstance(target_report_json, str) and target_report_json else ""
+    )
+
+    handoff_count = max(
+        len(commands),
+        len(normalized_prerequisite_report_jsons),
+        len(normalized_produced_report_jsons),
+    )
+    if handoff_count <= 0:
+        return []
+
+    step_handoffs: list[dict[str, object]] = []
+    for handoff_index in range(handoff_count):
+        handoff: dict[str, object] = {"step_index": handoff_index + 1}
+        if source:
+            handoff["source"] = source
+        if normalized_source_names:
+            handoff["source_names"] = normalized_source_names
+        if handoff_index < len(commands):
+            handoff["command"] = commands[handoff_index]
+        if handoff_index < len(normalized_prerequisite_report_jsons):
+            prerequisite_report_json = normalized_prerequisite_report_jsons[handoff_index]
+            handoff["prerequisite_report_json"] = prerequisite_report_json
+            if prerequisite_report_json in normalized_blocked_prerequisite_report_jsons:
+                handoff["blocked_prerequisite_report_json"] = prerequisite_report_json
+        if handoff_index < len(normalized_produced_report_jsons):
+            produced_report_json = normalized_produced_report_jsons[handoff_index]
+            handoff["produced_report_json"] = produced_report_json
+        if normalized_target_report_json:
+            produced_report_json = handoff.get("produced_report_json")
+            if produced_report_json != normalized_target_report_json:
+                handoff["target_report_json"] = normalized_target_report_json
+        step_handoffs.append(handoff)
+
+    return step_handoffs
+
+
+
 def summarize_first_prior_family_reconstruction_manual_intervention(
     reconstruction_segments: Sequence[dict[str, object]],
 ) -> dict[str, object] | None:
@@ -1463,6 +1541,10 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                 manual_intervention_summary[
                     "primary_blocked_prerequisite_report_json"
                 ] = normalized_blocked_prerequisite_report_jsons[0]
+            step_handoffs = collect_prior_family_reconstruction_segment_step_handoffs(segment)
+            if step_handoffs:
+                manual_intervention_summary["step_handoffs"] = step_handoffs
+                manual_intervention_summary["step_handoff_count"] = len(step_handoffs)
             return manual_intervention_summary
         segment_auto_runnable = segment.get("auto_runnable")
         if not isinstance(segment_auto_runnable, bool):
@@ -1644,6 +1726,47 @@ def copy_prior_family_reconstruction_summary_fields(
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_executable_command_count"
                 ] = len(normalized_executable_commands)
+        step_handoff_count = first_manual_intervention.get("step_handoff_count")
+        if step_handoff_count is not None:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_step_handoff_count"
+            ] = int(step_handoff_count or 0)
+        step_handoffs = first_manual_intervention.get("step_handoffs")
+        if isinstance(step_handoffs, list) and step_handoffs:
+            normalized_step_handoffs: list[dict[str, object]] = []
+            for raw_handoff in step_handoffs:
+                if not isinstance(raw_handoff, dict):
+                    continue
+                normalized_handoff: dict[str, object] = {}
+                step_index = raw_handoff.get("step_index")
+                if step_index is not None:
+                    normalized_handoff["step_index"] = int(step_index or 0)
+                for key in (
+                    "source",
+                    "command",
+                    "prerequisite_report_json",
+                    "produced_report_json",
+                    "target_report_json",
+                    "blocked_prerequisite_report_json",
+                ):
+                    value = raw_handoff.get(key)
+                    if isinstance(value, str) and value:
+                        normalized_handoff[key] = value
+                source_names = raw_handoff.get("source_names")
+                if isinstance(source_names, list) and source_names:
+                    normalized_source_names = [
+                        source_name
+                        for source_name in source_names
+                        if isinstance(source_name, str) and source_name
+                    ]
+                    if normalized_source_names:
+                        normalized_handoff["source_names"] = normalized_source_names
+                if normalized_handoff:
+                    normalized_step_handoffs.append(normalized_handoff)
+            if normalized_step_handoffs:
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs"
+                ] = normalized_step_handoffs
         blocked_prerequisite_report_jsons = first_manual_intervention.get(
             "blocked_prerequisite_report_jsons"
         )
@@ -1746,6 +1869,10 @@ def render_prior_family_first_manual_intervention_summary(
             len(summary.get("prior_family_recovery_reconstruction_segments") or [])
         ),
     }
+    if "prior_family_report_exists" in summary:
+        payload["requested_prior_family_report_exists"] = bool(
+            summary.get("prior_family_report_exists")
+        )
     source_names = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
     )
@@ -1827,6 +1954,47 @@ def render_prior_family_first_manual_intervention_summary(
             payload["executable_commands"] = normalized_executable_commands
             payload["executable_command_count"] = len(normalized_executable_commands)
 
+    step_handoff_count = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_step_handoff_count"
+    )
+    if step_handoff_count is not None:
+        payload["step_handoff_count"] = int(step_handoff_count or 0)
+
+    step_handoffs = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs"
+    )
+    if isinstance(step_handoffs, list) and step_handoffs:
+        normalized_step_handoffs: list[dict[str, object]] = []
+        for raw_handoff in step_handoffs:
+            if not isinstance(raw_handoff, dict):
+                continue
+            normalized_handoff: dict[str, object] = {}
+            step_index = raw_handoff.get("step_index")
+            if step_index is not None:
+                normalized_handoff["step_index"] = int(step_index or 0)
+            for key in (
+                "source",
+                "command",
+                "prerequisite_report_json",
+                "produced_report_json",
+                "target_report_json",
+                "blocked_prerequisite_report_json",
+            ):
+                value = raw_handoff.get(key)
+                if isinstance(value, str) and value:
+                    normalized_handoff[key] = value
+            source_names = raw_handoff.get("source_names")
+            if isinstance(source_names, list) and source_names:
+                normalized_source_names = [
+                    source_name for source_name in source_names if isinstance(source_name, str) and source_name
+                ]
+                if normalized_source_names:
+                    normalized_handoff["source_names"] = normalized_source_names
+            if normalized_handoff:
+                normalized_step_handoffs.append(normalized_handoff)
+        if normalized_step_handoffs:
+            payload["step_handoffs"] = normalized_step_handoffs
+
     blocked_prerequisite_report_jsons = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons"
     )
@@ -1857,6 +2025,15 @@ def render_prior_family_first_manual_intervention_summary(
     recovery_document_path = summary.get("prior_family_recovery_document_path")
     if isinstance(recovery_document_path, str) and recovery_document_path:
         payload["recovery_document_path"] = recovery_document_path
+
+    blocked_report_json = summary.get("prior_family_recovery_blocked_report_json")
+    if isinstance(blocked_report_json, str) and blocked_report_json:
+        payload["blocked_report_json"] = blocked_report_json
+    blocked_report_diagnostics_source = summary.get(
+        "prior_family_recovery_blocked_report_diagnostics_source"
+    )
+    if isinstance(blocked_report_diagnostics_source, str) and blocked_report_diagnostics_source:
+        payload["blocked_report_diagnostics_source"] = blocked_report_diagnostics_source
 
     blocked_report_merge_status = summary.get("prior_family_recovery_blocked_report_merge_status")
     if isinstance(blocked_report_merge_status, str) and blocked_report_merge_status:
@@ -2488,6 +2665,22 @@ def render_prior_family_recovery_document(
         ):
             lines.append(
                 f"- Checkpoint summary JSON: `{first_manual_intervention_summary_path}`"
+            )
+        if "prior_family_report_exists" in summary:
+            lines.append(
+                "- Requested prior family report exists: "
+                f"`{bool(summary.get('prior_family_report_exists'))}`"
+            )
+        blocked_report_json = summary.get("prior_family_recovery_blocked_report_json")
+        if isinstance(blocked_report_json, str) and blocked_report_json:
+            lines.append(f"- Blocked report: `{blocked_report_json}`")
+        blocked_report_diagnostics_source = summary.get(
+            "prior_family_recovery_blocked_report_diagnostics_source"
+        )
+        if isinstance(blocked_report_diagnostics_source, str) and blocked_report_diagnostics_source:
+            lines.append(
+                "- Blocked report diagnostics source: "
+                f"`{blocked_report_diagnostics_source}`"
             )
         if isinstance(first_manual_intervention_reasons, list) and first_manual_intervention_reasons:
             lines.append(

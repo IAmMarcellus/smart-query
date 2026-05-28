@@ -2675,12 +2675,14 @@ class ResolveHelperTests(unittest.TestCase):
                 prior_family_report_json=prior_family_report_json,
                 summary={
                     "status": "missing_prior_family_report",
+                    "prior_family_report_exists": False,
                     "restore_missing_prior_family_chain_requested": True,
                     "restore_missing_prior_family_chain_max_depth": 52,
                     "prior_family_recovery_progress_source": "selected_recovery_progress",
                     "prior_family_recovery_status": "blocked",
                     "prior_family_recovery_start_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
                     "prior_family_recovery_blocked_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_diagnostics_source": "inspection.blocked_report_diagnostics",
                     "prior_family_recovery_blocked_report_merge_status": "mixed_source_command_handoff",
                     "prior_family_recovery_blocked_report_merge_summary": "mixed-source blocked-report diagnostics kept selected_recovery_progress.blocked_report_diagnostics and merged command/dependency fields from inspection.blocked_report_diagnostics",
                     "prior_family_recovery_blocked_report_selected_source_names": [
@@ -2848,6 +2850,9 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("## Recovery plan steps", document_text)
         self.assertIn("## Reconstruction segments", document_text)
         self.assertIn("## First manual intervention checkpoint", document_text)
+        self.assertIn("Requested prior family report exists: `False`", document_text)
+        self.assertIn("Blocked report: `/tmp/sq-20260511T1354Z-live-refresh-family.json`", document_text)
+        self.assertIn("Blocked report diagnostics source: `inspection.blocked_report_diagnostics`", document_text)
         self.assertIn("First manual intervention segment: `2`", document_text)
         self.assertIn("First manual intervention source: `prior_family_recovery_blocked_report_inferred_local_rebuild_commands`", document_text)
         self.assertIn("First manual intervention status: `blocked`", document_text)
@@ -2891,6 +2896,7 @@ class ResolveHelperTests(unittest.TestCase):
                 summary_path=summary_path,
                 prior_family_report_json=prior_family_report_json,
                 summary={
+                    "prior_family_report_exists": False,
                     "prior_family_recovery_reconstruction_requires_manual_choice": False,
                     "prior_family_recovery_reconstruction_requires_manual_intervention": True,
                     "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
@@ -2930,12 +2936,35 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands": [
                         "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out"
                     ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_step_handoff_count": 2,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs": [
+                        {
+                            "step_index": 1,
+                            "source": "prior_family_recovery",
+                            "source_names": ["prior_family_recovery"],
+                            "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out",
+                            "prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                            "produced_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                            "target_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                            "blocked_prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                        },
+                        {
+                            "step_index": 2,
+                            "source": "prior_family_recovery",
+                            "source_names": ["prior_family_recovery"],
+                            "prerequisite_report_json": "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                            "produced_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                            "target_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                        },
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_blocked_prerequisite_report_jsons": [
                         "/tmp/sq-20260511T1354Z-live-refresh-family.json"
                     ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
                     "prior_family_recovery_reconstruction_script_path": str(root / "sq-refresh-live-guard-reconstruction.sh"),
                     "prior_family_recovery_document_path": str(root / "sq-refresh-live-guard-recovery.md"),
+                    "prior_family_recovery_blocked_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_diagnostics_source": "inspection.blocked_report_diagnostics",
                     "prior_family_recovery_blocked_report_merge_status": "single_source",
                     "prior_family_recovery_blocked_report_merge_summary": "single-source blocked-report diagnostics from inspection.blocked_report_diagnostics",
                     "prior_family_recovery_blocked_report_selected_source_names": [
@@ -2974,6 +3003,7 @@ class ResolveHelperTests(unittest.TestCase):
 
         self.assertEqual(payload["summary_json_path"], str(summary_path))
         self.assertEqual(payload["requested_prior_family_report_json"], str(prior_family_report_json))
+        self.assertFalse(payload["requested_prior_family_report_exists"])
         self.assertEqual(payload["checkpoint_status"], "missing_prerequisite_report")
         self.assertEqual(payload["segment_index"], 1)
         self.assertEqual(payload["source"], "prior_family_recovery")
@@ -3016,6 +3046,30 @@ class ResolveHelperTests(unittest.TestCase):
             "/tmp/sq-20260511T1354Z-live-refresh-family.json",
         )
         self.assertEqual(payload["executable_command_count"], 1)
+        self.assertEqual(payload["step_handoff_count"], 2)
+        self.assertEqual(
+            payload["step_handoffs"],
+            [
+                {
+                    "step_index": 1,
+                    "source": "prior_family_recovery",
+                    "source_names": ["prior_family_recovery"],
+                    "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out",
+                    "prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "produced_report_json": "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                    "target_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "blocked_prerequisite_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                },
+                {
+                    "step_index": 2,
+                    "source": "prior_family_recovery",
+                    "source_names": ["prior_family_recovery"],
+                    "prerequisite_report_json": "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                    "produced_report_json": "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                    "target_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                },
+            ],
+        )
         self.assertEqual(
             payload["primary_blocked_prerequisite_report_json"],
             "/tmp/sq-20260511T1354Z-live-refresh-family.json",
@@ -3027,6 +3081,14 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(
             payload["recovery_document_path"],
             str(root / "sq-refresh-live-guard-recovery.md"),
+        )
+        self.assertEqual(
+            payload["blocked_report_json"],
+            "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+        )
+        self.assertEqual(
+            payload["blocked_report_diagnostics_source"],
+            "inspection.blocked_report_diagnostics",
         )
         self.assertEqual(payload["blocked_report_merge_status"], "single_source")
         self.assertEqual(
