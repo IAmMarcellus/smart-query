@@ -2818,6 +2818,58 @@ class ResolveHelperTests(unittest.TestCase):
             ],
         )
 
+    def test_summarize_first_prior_family_reconstruction_manual_intervention_records_chain_details(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            missing_root = root / "sq-20260511T1354Z-live-refresh-family.json"
+            report_0248 = root / "sq-20260512T0248Z-live-refresh-family.json"
+            report_0245 = root / "sq-20260512T0245Z-live-refresh-family.json"
+            report_0455 = root / "sq-20260512T0455Z-candidate-limit-live-refresh-family.json"
+            report_1319 = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
+            report_0433 = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+
+            manual_intervention = MODULE.summarize_first_prior_family_reconstruction_manual_intervention(
+                [
+                    {
+                        "source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                        "ambiguous": True,
+                        "manual_intervention_required": True,
+                        "manual_intervention_reasons": ["manual_choice_required"],
+                        "command_count": 5,
+                        "executable_commands": [
+                            "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778 /tmp/root /tmp/out"
+                        ],
+                        "report_json_chain": [
+                            str(missing_root.resolve()),
+                            str(report_0248.resolve()),
+                            str(report_0245.resolve()),
+                            str(report_0455.resolve()),
+                            str(report_1319.resolve()),
+                            str(report_0433.resolve()),
+                        ],
+                    }
+                ]
+            )
+
+        assert manual_intervention is not None
+        self.assertEqual(manual_intervention["report_json_chain_count"], 6)
+        self.assertEqual(manual_intervention["root_report_json"], str(missing_root.resolve()))
+        self.assertFalse(manual_intervention["root_report_json_exists"])
+        self.assertEqual(manual_intervention["first_candidate_limit_report_json_index"], 4)
+        self.assertEqual(
+            manual_intervention["first_candidate_limit_report_json"],
+            str(report_0455.resolve()),
+        )
+        self.assertTrue(manual_intervention["bundle_summary_detour_present"])
+        self.assertEqual(
+            manual_intervention["bundle_summary_detour_report_jsons"],
+            [str(report_1319.resolve())],
+        )
+        self.assertEqual(
+            manual_intervention["first_non_monotonic_report_json_pair"],
+            [str(report_0248.resolve()), str(report_0245.resolve())],
+        )
+
     def test_collect_prior_family_reconstruction_segments_marks_missing_start_report_as_manual_intervention(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -4611,6 +4663,25 @@ class MainFlowTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain"
                 ],
             )
+            self.assertEqual(
+                checkpoint_summary["report_json_chain_count"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_count"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["root_report_json"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["root_report_json_exists"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json_exists"
+                ],
+            )
+            self.assertFalse(checkpoint_summary["bundle_summary_detour_present"])
             self.assertEqual(
                 checkpoint_summary["prerequisite_report_json_count"],
                 summary[

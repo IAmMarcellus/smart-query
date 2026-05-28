@@ -961,6 +961,63 @@ def render_report_json_chain(chain: Sequence[object]) -> str | None:
     return " -> ".join(normalized_chain[:2]) + " -> ... -> " + " -> ".join(normalized_chain[-2:])
 
 
+def extract_sq_report_timestamp(report_json: str) -> datetime.datetime | None:
+    match = SQ_TIMESTAMP_TOKEN_RE.search(pathlib.Path(report_json).name)
+    if match is None:
+        return None
+
+    try:
+        return datetime.datetime.strptime(match.group("timestamp"), "%Y%m%dT%H%MZ").replace(
+            tzinfo=datetime.timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def summarize_manual_intervention_report_json_chain_details(
+    report_json_chain: Sequence[object],
+) -> dict[str, object]:
+    normalized_chain = [str(report_json) for report_json in report_json_chain if isinstance(report_json, str) and report_json]
+    if not normalized_chain:
+        return {}
+
+    details: dict[str, object] = {
+        "report_json_chain_count": len(normalized_chain),
+        "root_report_json": normalized_chain[0],
+        "root_report_json_exists": pathlib.Path(normalized_chain[0]).expanduser().exists(),
+    }
+
+    for index, report_json in enumerate(normalized_chain, start=1):
+        if "candidate-limit" not in pathlib.Path(report_json).name:
+            continue
+        details["first_candidate_limit_report_json_index"] = index
+        details["first_candidate_limit_report_json"] = report_json
+        break
+
+    bundle_summary_detour_report_jsons = [
+        report_json
+        for report_json in normalized_chain
+        if "bundle-summary" in pathlib.Path(report_json).name
+    ]
+    details["bundle_summary_detour_present"] = bool(bundle_summary_detour_report_jsons)
+    if bundle_summary_detour_report_jsons:
+        details["bundle_summary_detour_report_jsons"] = bundle_summary_detour_report_jsons
+
+    for previous_report_json, current_report_json in zip(normalized_chain, normalized_chain[1:]):
+        previous_timestamp = extract_sq_report_timestamp(previous_report_json)
+        current_timestamp = extract_sq_report_timestamp(current_report_json)
+        if previous_timestamp is None or current_timestamp is None:
+            continue
+        if current_timestamp < previous_timestamp:
+            details["first_non_monotonic_report_json_pair"] = [
+                previous_report_json,
+                current_report_json,
+            ]
+            break
+
+    return details
+
+
 def annotate_recovery_progress(progress: dict[str, object] | None) -> dict[str, object] | None:
     if not isinstance(progress, dict):
         return progress
@@ -1592,6 +1649,11 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                     manual_intervention_summary[
                         "report_json_chain_summary"
                     ] = report_json_chain_summary
+                manual_intervention_summary.update(
+                    summarize_manual_intervention_report_json_chain_details(
+                        report_json_chain_values
+                    )
+                )
             target_report_json = segment.get("target_report_json")
             if isinstance(target_report_json, str) and target_report_json:
                 manual_intervention_summary["target_report_json"] = target_report_json
@@ -1738,6 +1800,62 @@ def copy_prior_family_reconstruction_summary_fields(
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain"
                 ] = normalized_report_json_chain
+        report_json_chain_count = first_manual_intervention.get("report_json_chain_count")
+        if report_json_chain_count is not None:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_count"
+            ] = int(report_json_chain_count or 0)
+        root_report_json = first_manual_intervention.get("root_report_json")
+        if isinstance(root_report_json, str) and root_report_json:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json"
+            ] = root_report_json
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json_exists"
+            ] = bool(first_manual_intervention.get("root_report_json_exists"))
+        first_candidate_limit_report_json_index = first_manual_intervention.get(
+            "first_candidate_limit_report_json_index"
+        )
+        if first_candidate_limit_report_json_index is not None:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_first_candidate_limit_report_json_index"
+            ] = int(first_candidate_limit_report_json_index or 0)
+        first_candidate_limit_report_json = first_manual_intervention.get(
+            "first_candidate_limit_report_json"
+        )
+        if isinstance(first_candidate_limit_report_json, str) and first_candidate_limit_report_json:
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_first_candidate_limit_report_json"
+            ] = first_candidate_limit_report_json
+        summary[
+            "prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_present"
+        ] = bool(first_manual_intervention.get("bundle_summary_detour_present"))
+        bundle_summary_detour_report_jsons = first_manual_intervention.get(
+            "bundle_summary_detour_report_jsons"
+        )
+        if isinstance(bundle_summary_detour_report_jsons, list) and bundle_summary_detour_report_jsons:
+            normalized_bundle_summary_detour_report_jsons = [
+                report_json
+                for report_json in bundle_summary_detour_report_jsons
+                if isinstance(report_json, str) and report_json
+            ]
+            if normalized_bundle_summary_detour_report_jsons:
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_report_jsons"
+                ] = normalized_bundle_summary_detour_report_jsons
+        first_non_monotonic_report_json_pair = first_manual_intervention.get(
+            "first_non_monotonic_report_json_pair"
+        )
+        if isinstance(first_non_monotonic_report_json_pair, list) and first_non_monotonic_report_json_pair:
+            normalized_first_non_monotonic_report_json_pair = [
+                report_json
+                for report_json in first_non_monotonic_report_json_pair
+                if isinstance(report_json, str) and report_json
+            ]
+            if normalized_first_non_monotonic_report_json_pair:
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_first_non_monotonic_report_json_pair"
+                ] = normalized_first_non_monotonic_report_json_pair
         prerequisite_report_json_count = first_manual_intervention.get(
             "prerequisite_report_json_count"
         )
@@ -2112,6 +2230,62 @@ def render_prior_family_first_manual_intervention_summary(
         ]
         if normalized_report_json_chain:
             payload["report_json_chain"] = normalized_report_json_chain
+    report_json_chain_count = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_count"
+    )
+    if report_json_chain_count is not None:
+        payload["report_json_chain_count"] = int(report_json_chain_count or 0)
+    root_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json"
+    )
+    if isinstance(root_report_json, str) and root_report_json:
+        payload["root_report_json"] = root_report_json
+        payload["root_report_json_exists"] = bool(
+            summary.get(
+                "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json_exists"
+            )
+        )
+    first_candidate_limit_report_json_index = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_first_candidate_limit_report_json_index"
+    )
+    if first_candidate_limit_report_json_index is not None:
+        payload["first_candidate_limit_report_json_index"] = int(
+            first_candidate_limit_report_json_index or 0
+        )
+    first_candidate_limit_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_first_candidate_limit_report_json"
+    )
+    if isinstance(first_candidate_limit_report_json, str) and first_candidate_limit_report_json:
+        payload["first_candidate_limit_report_json"] = first_candidate_limit_report_json
+    payload["bundle_summary_detour_present"] = bool(
+        summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_present"
+        )
+    )
+    bundle_summary_detour_report_jsons = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_report_jsons"
+    )
+    if isinstance(bundle_summary_detour_report_jsons, list) and bundle_summary_detour_report_jsons:
+        normalized_bundle_summary_detour_report_jsons = [
+            report_json
+            for report_json in bundle_summary_detour_report_jsons
+            if isinstance(report_json, str) and report_json
+        ]
+        if normalized_bundle_summary_detour_report_jsons:
+            payload["bundle_summary_detour_report_jsons"] = normalized_bundle_summary_detour_report_jsons
+    first_non_monotonic_report_json_pair = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_first_non_monotonic_report_json_pair"
+    )
+    if isinstance(first_non_monotonic_report_json_pair, list) and first_non_monotonic_report_json_pair:
+        normalized_first_non_monotonic_report_json_pair = [
+            report_json
+            for report_json in first_non_monotonic_report_json_pair
+            if isinstance(report_json, str) and report_json
+        ]
+        if normalized_first_non_monotonic_report_json_pair:
+            payload[
+                "first_non_monotonic_report_json_pair"
+            ] = normalized_first_non_monotonic_report_json_pair
     prerequisite_report_json_count = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
     )
@@ -2419,6 +2593,56 @@ def render_prior_family_reconstruction_script(
         report_json_chain_summary = first_manual_intervention.get("report_json_chain_summary")
         if isinstance(report_json_chain_summary, str) and report_json_chain_summary:
             lines.append("# Manual intervention report chain: " + report_json_chain_summary)
+        report_json_chain_count = first_manual_intervention.get("report_json_chain_count")
+        if report_json_chain_count is not None:
+            lines.append(
+                "# Manual intervention report chain count: "
+                f"{int(report_json_chain_count or 0)}"
+            )
+        root_report_json = first_manual_intervention.get("root_report_json")
+        if isinstance(root_report_json, str) and root_report_json:
+            lines.append(f"# Manual intervention root report: {root_report_json}")
+            lines.append(
+                "# Manual intervention root report exists: "
+                f"{str(bool(first_manual_intervention.get('root_report_json_exists'))).lower()}"
+            )
+        first_candidate_limit_report_json_index = first_manual_intervention.get(
+            "first_candidate_limit_report_json_index"
+        )
+        first_candidate_limit_report_json = first_manual_intervention.get(
+            "first_candidate_limit_report_json"
+        )
+        if (
+            first_candidate_limit_report_json_index is not None
+            and isinstance(first_candidate_limit_report_json, str)
+            and first_candidate_limit_report_json
+        ):
+            lines.append(
+                "# First candidate-limit report entry: "
+                f"step {int(first_candidate_limit_report_json_index or 0)} ({first_candidate_limit_report_json})"
+            )
+        bundle_summary_detour_report_jsons = first_manual_intervention.get(
+            "bundle_summary_detour_report_jsons"
+        )
+        if isinstance(bundle_summary_detour_report_jsons, list) and bundle_summary_detour_report_jsons:
+            lines.append(
+                "# Bundle-summary detour reports: " + ", ".join(
+                    str(report_json)
+                    for report_json in bundle_summary_detour_report_jsons
+                    if isinstance(report_json, str) and report_json
+                )
+            )
+        first_non_monotonic_report_json_pair = first_manual_intervention.get(
+            "first_non_monotonic_report_json_pair"
+        )
+        if (
+            isinstance(first_non_monotonic_report_json_pair, list)
+            and len(first_non_monotonic_report_json_pair) >= 2
+        ):
+            lines.append(
+                "# First non-monotonic report pair: "
+                f"{first_non_monotonic_report_json_pair[0]} -> {first_non_monotonic_report_json_pair[1]}"
+            )
         reasons = first_manual_intervention.get("reasons")
         if isinstance(reasons, list) and reasons:
             lines.append("# Manual intervention reason(s): " + ", ".join(str(reason) for reason in reasons))
@@ -2847,6 +3071,70 @@ def render_prior_family_recovery_document(
         for report_json in first_manual_intervention_report_json_chain:
             if isinstance(report_json, str) and report_json:
                 lines.append(f"  - `{report_json}`")
+    first_manual_intervention_report_json_chain_count = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_count"
+    )
+    if first_manual_intervention_report_json_chain_count is not None:
+        lines.append(
+            "- First manual intervention report chain count: "
+            f"`{int(first_manual_intervention_report_json_chain_count or 0)}`"
+        )
+    first_manual_intervention_root_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json"
+    )
+    if (
+        isinstance(first_manual_intervention_root_report_json, str)
+        and first_manual_intervention_root_report_json
+    ):
+        lines.append(
+            "- First manual intervention root report: "
+            f"`{first_manual_intervention_root_report_json}`"
+        )
+        lines.append(
+            "- First manual intervention root report exists: "
+            f"`{str(bool(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_root_report_json_exists'))).lower()}`"
+        )
+    first_candidate_limit_report_json_index = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_first_candidate_limit_report_json_index"
+    )
+    first_candidate_limit_report_json = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_first_candidate_limit_report_json"
+    )
+    if (
+        first_candidate_limit_report_json_index is not None
+        and isinstance(first_candidate_limit_report_json, str)
+        and first_candidate_limit_report_json
+    ):
+        lines.append(
+            "- First candidate-limit report entry: "
+            f"`{int(first_candidate_limit_report_json_index or 0)}` (`{first_candidate_limit_report_json}`)"
+        )
+    if summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_present"
+    ) is not None:
+        lines.append(
+            "- Bundle-summary detour present: "
+            f"`{str(bool(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_present'))).lower()}`"
+        )
+    bundle_summary_detour_report_jsons = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_bundle_summary_detour_report_jsons"
+    )
+    if isinstance(bundle_summary_detour_report_jsons, list) and bundle_summary_detour_report_jsons:
+        lines.append("- Bundle-summary detour report(s):")
+        for report_json in bundle_summary_detour_report_jsons:
+            if isinstance(report_json, str) and report_json:
+                lines.append(f"  - `{report_json}`")
+    first_non_monotonic_report_json_pair = summary.get(
+        "prior_family_recovery_reconstruction_first_manual_intervention_first_non_monotonic_report_json_pair"
+    )
+    if (
+        isinstance(first_non_monotonic_report_json_pair, list)
+        and len(first_non_monotonic_report_json_pair) >= 2
+    ):
+        lines.append(
+            "- First non-monotonic report pair: "
+            f"`{first_non_monotonic_report_json_pair[0]} -> {first_non_monotonic_report_json_pair[1]}`"
+        )
 
     step_source_counts = summary.get("prior_family_recovery_step_source_counts")
     if isinstance(step_source_counts, dict) and step_source_counts:
