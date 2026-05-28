@@ -34,8 +34,10 @@ PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_GLOBS = (
     "sq-*-summary.json",
     "sq-*-first-manual-intervention.json",
     "sq-*.first-manual-intervention.json",
+    "sq-*-recovery.md",
+    "sq-*-reconstruction.sh",
 )
-PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_MAX_PATHS = 64
+PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_MAX_PATHS = 128
 RECOVERY_REBUILD_HELPER = "scripts/rebuild_query_expand_broader_family_reports.py"
 RECOVERY_REFRESH_HELPER = "scripts/refresh_query_expand_broader_family_from_live_guard.py"
 RECOVERY_COMMAND_ARGUMENT_OFFSETS = {
