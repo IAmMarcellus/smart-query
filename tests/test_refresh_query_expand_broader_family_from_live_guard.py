@@ -2343,9 +2343,11 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["command"], refresh_command)
         self.assertEqual(records[0]["prior_family_report_json"], str(refresh_prior.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(refresh_output.resolve()))
+        self.assertEqual(records[0]["source_path"], str(summary_path.resolve()))
         self.assertEqual(records[1]["command"], rebuild_command)
         self.assertEqual(records[1]["prior_family_report_json"], str(rebuild_prior.resolve()))
         self.assertEqual(records[1]["output_prefix"], str(rebuild_output.resolve()))
+        self.assertEqual(records[1]["source_path"], str(summary_path.resolve()))
 
     def test_collect_recorded_recovery_command_records_reads_summary_root_first_manual_handoff_fields(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2390,9 +2392,11 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["command"], first_command)
         self.assertEqual(records[0]["prior_family_report_json"], str(first_prior.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(first_output.resolve()))
+        self.assertEqual(records[0]["source_path"], str(summary_path.resolve()))
         self.assertEqual(records[1]["command"], second_command)
         self.assertEqual(records[1]["prior_family_report_json"], str(second_prior.resolve()))
         self.assertEqual(records[1]["output_prefix"], str(second_output.resolve()))
+        self.assertEqual(records[1]["source_path"], str(summary_path.resolve()))
 
     def test_collect_recorded_recovery_command_records_follows_summary_referenced_companion_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2470,6 +2474,10 @@ class ResolveHelperTests(unittest.TestCase):
             str(summary_path.resolve()),
         )
         self.assertEqual(
+            records_by_command[recovery_command]["source_path"],
+            str(recovery_path.resolve()),
+        )
+        self.assertEqual(
             records_by_command[rebuild_command]["prior_family_report_json"],
             str(rebuild_prior.resolve()),
         )
@@ -2484,6 +2492,10 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(
             records_by_command[rebuild_command]["search_path"],
             str(summary_path.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["source_path"],
+            str(reconstruction_path.resolve()),
         )
 
     def test_collect_recorded_recovery_command_records_scans_dynamic_first_manual_intervention_jsons(self) -> None:
@@ -2531,6 +2543,7 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
         self.assertEqual(records[0]["search_path"], str(checkpoint_path.resolve()))
+        self.assertEqual(records[0]["source_path"], str(checkpoint_path.resolve()))
 
     def test_collect_recorded_recovery_command_records_scans_dynamic_summary_jsons(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2580,11 +2593,82 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(refresh_prior.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(refresh_output.resolve()))
         self.assertEqual(records[0]["search_path"], str(summary_path.resolve()))
+        self.assertEqual(records[0]["source_path"], str(summary_path.resolve()))
         self.assertEqual(records[1]["command"], rebuild_command)
         self.assertEqual(records[1]["prior_family_report_json"], str(rebuild_prior.resolve()))
         self.assertEqual(records[1]["output_prefix"], str(rebuild_output.resolve()))
         self.assertEqual(records[1]["bundle_label"], "1778646876245304719-4143695")
         self.assertEqual(records[1]["search_path"], str(summary_path.resolve()))
+        self.assertEqual(records[1]["source_path"], str(summary_path.resolve()))
+
+    def test_collect_recorded_recovery_command_records_scans_dynamic_annotated_report_jsons(self) -> None:
+        for report_suffix in ("-pair.json", "-family.json", "-family-current-code-reread.json"):
+            with self.subTest(report_suffix=report_suffix):
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    root = pathlib.Path(temp_dir)
+                    refresh_prior = root / "sq-20260511T1354Z-live-refresh-family.json"
+                    refresh_output = root / "sq-20260511T1405Z-live-refresh"
+                    rebuild_prior = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+                    rebuild_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+                    refresh_command = (
+                        "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                        f"{refresh_prior} {refresh_output} --selection-mode require-command-capture-compatible"
+                    )
+                    rebuild_command = (
+                        "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                        f"1778646876245304719-4143695 {rebuild_prior} {rebuild_output} "
+                        "--selection-mode require-command-capture-compatible"
+                    )
+                    summary_path = root / "archived-live-guard-summary.json"
+                    summary_path.write_text(
+                        json.dumps(
+                            {
+                                "prior_family_recovery_commands": [refresh_command],
+                                "prior_family_recovery_reconstruction_executable_commands": [
+                                    rebuild_command
+                                ],
+                            },
+                            indent=2,
+                        ),
+                        encoding="utf-8",
+                    )
+                    report_path = root / f"sq-20260515T1608Z-candidate-limit-live-refresh-next57{report_suffix}"
+                    report_path.write_text(
+                        json.dumps(
+                            {
+                                "live_guard_summary_path": str(summary_path),
+                            },
+                            indent=2,
+                        ),
+                        encoding="utf-8",
+                    )
+
+                    empty_search_paths: tuple[pathlib.Path, ...] = ()
+                    with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", empty_search_paths):
+                        with mock.patch.object(
+                            MODULE,
+                            "DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS",
+                            empty_search_paths,
+                        ):
+                            with mock.patch.object(
+                                MODULE,
+                                "PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS",
+                                (root,),
+                            ):
+                                records = MODULE.collect_recorded_recovery_command_records()
+
+                self.assertEqual(len(records), 2)
+                self.assertEqual(records[0]["command"], refresh_command)
+                self.assertEqual(records[0]["prior_family_report_json"], str(refresh_prior.resolve()))
+                self.assertEqual(records[0]["output_prefix"], str(refresh_output.resolve()))
+                self.assertEqual(records[0]["search_path"], str(report_path.resolve()))
+                self.assertEqual(records[0]["source_path"], str(summary_path.resolve()))
+                self.assertEqual(records[1]["command"], rebuild_command)
+                self.assertEqual(records[1]["prior_family_report_json"], str(rebuild_prior.resolve()))
+                self.assertEqual(records[1]["output_prefix"], str(rebuild_output.resolve()))
+                self.assertEqual(records[1]["bundle_label"], "1778646876245304719-4143695")
+                self.assertEqual(records[1]["search_path"], str(report_path.resolve()))
+                self.assertEqual(records[1]["source_path"], str(summary_path.resolve()))
 
     def test_collect_recorded_recovery_command_records_dynamic_summary_can_follow_nonstandard_companion_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2674,6 +2758,10 @@ class ResolveHelperTests(unittest.TestCase):
             str(summary_path.resolve()),
         )
         self.assertEqual(
+            records_by_command[recovery_command]["source_path"],
+            str(recovery_path.resolve()),
+        )
+        self.assertEqual(
             records_by_command[rebuild_command]["prior_family_report_json"],
             str(rebuild_prior.resolve()),
         )
@@ -2688,6 +2776,10 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(
             records_by_command[rebuild_command]["search_path"],
             str(summary_path.resolve()),
+        )
+        self.assertEqual(
+            records_by_command[rebuild_command]["source_path"],
+            str(reconstruction_path.resolve()),
         )
 
     def test_collect_recorded_recovery_command_records_reads_recovery_markdown_and_reconstruction_script_commands(self) -> None:
@@ -2728,11 +2820,13 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(markdown_prior.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(markdown_output.resolve()))
         self.assertEqual(records[0]["search_path"], str(recovery_path.resolve()))
+        self.assertEqual(records[0]["source_path"], str(recovery_path.resolve()))
         self.assertEqual(records[1]["command"], script_command)
         self.assertEqual(records[1]["prior_family_report_json"], str(script_prior.resolve()))
         self.assertEqual(records[1]["output_prefix"], str(script_output.resolve()))
         self.assertEqual(records[1]["bundle_label"], "1778646876245304719-4143695")
         self.assertEqual(records[1]["search_path"], str(reconstruction_path.resolve()))
+        self.assertEqual(records[1]["source_path"], str(reconstruction_path.resolve()))
 
     def test_collect_recorded_recovery_command_records_scans_dynamic_recovery_docs_and_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2784,6 +2878,7 @@ class ResolveHelperTests(unittest.TestCase):
         )
         self.assertEqual(recovery_record["output_prefix"], str(recovery_output.resolve()))
         self.assertTrue(recovery_record["search_path"].endswith("-live-guard-recovery.md"))
+        self.assertTrue(recovery_record["source_path"].endswith("-live-guard-recovery.md"))
 
         reconstruction_record = records_by_command[reconstruction_command]
         self.assertEqual(
@@ -2798,6 +2893,9 @@ class ResolveHelperTests(unittest.TestCase):
         )
         self.assertTrue(
             reconstruction_record["search_path"].endswith("-live-guard-reconstruction.sh")
+        )
+        self.assertTrue(
+            reconstruction_record["source_path"].endswith("-live-guard-reconstruction.sh")
         )
 
     def test_find_recorded_bundle_labels_for_output_prefix_reads_checkpoint_json_rebuild_bundle_labels(self) -> None:

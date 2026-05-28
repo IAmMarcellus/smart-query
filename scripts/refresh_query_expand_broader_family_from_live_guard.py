@@ -33,6 +33,9 @@ DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS = PRIOR_FAMILY_RECOVERY_SEARCH_PATHS
 PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS = (pathlib.Path("/tmp"),)
 PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_GLOBS = (
     "sq-*-summary.json",
+    "sq-*-pair.json",
+    "sq-*-family.json",
+    "sq-*-family-current-code-reread.json",
     "sq-*-first-manual-intervention.json",
     "sq-*.first-manual-intervention.json",
     "sq-*-recovery.md",
@@ -469,14 +472,18 @@ def iter_referenced_recovery_artifact_paths(
 
 
 def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
-    return _collect_recovery_command_strings(search_path, seen_paths=set())
+    return [command for command, _ in collect_recovery_command_entries(search_path)]
 
 
-def _collect_recovery_command_strings(
+def collect_recovery_command_entries(search_path: pathlib.Path) -> list[tuple[str, str]]:
+    return _collect_recovery_command_entries(search_path, seen_paths=set())
+
+
+def _collect_recovery_command_entries(
     search_path: pathlib.Path,
     *,
     seen_paths: set[str],
-) -> list[str]:
+) -> list[tuple[str, str]]:
     resolved_search_path = search_path.expanduser().resolve(strict=False)
     search_path_key = str(resolved_search_path)
     if search_path_key in seen_paths:
@@ -488,15 +495,15 @@ def _collect_recovery_command_strings(
     except OSError:
         return []
 
-    commands: list[str] = []
+    command_entries: list[tuple[str, str]] = []
     seen_commands: set[str] = set()
 
-    def append_command(command: str) -> None:
+    def append_command(command: str, *, source_path: pathlib.Path) -> None:
         normalized_command = command.strip()
         if not normalized_command or normalized_command in seen_commands:
             return
         seen_commands.add(normalized_command)
-        commands.append(normalized_command)
+        command_entries.append((normalized_command, str(source_path.resolve(strict=False))))
 
     if resolved_search_path.suffix.lower() == ".json":
         try:
@@ -505,26 +512,26 @@ def _collect_recovery_command_strings(
             payload = None
         if payload is not None:
             for command in iter_summary_json_recorded_command_strings(payload):
-                append_command(command)
+                append_command(command, source_path=resolved_search_path)
             for command in iter_first_manual_intervention_command_strings(payload):
-                append_command(command)
+                append_command(command, source_path=resolved_search_path)
             for referenced_path in iter_referenced_recovery_artifact_paths(
                 payload,
                 relative_to=resolved_search_path.parent,
             ):
-                for command in _collect_recovery_command_strings(
+                for command, source_path in _collect_recovery_command_entries(
                     referenced_path,
                     seen_paths=seen_paths,
                 ):
-                    append_command(command)
-            return commands
+                    append_command(command, source_path=pathlib.Path(source_path))
+            return command_entries
 
     for line in raw_text.splitlines():
         for command in extract_backtick_commands(line):
-            append_command(command)
+            append_command(command, source_path=resolved_search_path)
         if RECOVERY_REBUILD_HELPER in line or RECOVERY_REFRESH_HELPER in line:
-            append_command(line)
-    return commands
+            append_command(line, source_path=resolved_search_path)
+    return command_entries
 
 
 def build_recovery_search_path_cache_entry(
@@ -539,13 +546,13 @@ def build_recovery_search_path_cache_entry(
 
 
 @functools.lru_cache(maxsize=512)
-def _collect_recovery_command_strings_cached(
+def _collect_recovery_command_entries_cached(
     search_path: str,
     mtime_ns: int | None,
     size: int | None,
-) -> tuple[str, ...]:
+) -> tuple[tuple[str, str], ...]:
     del mtime_ns, size
-    return tuple(collect_recovery_command_strings(pathlib.Path(search_path)))
+    return tuple(collect_recovery_command_entries(pathlib.Path(search_path)))
 
 
 @functools.lru_cache(maxsize=128)
@@ -558,7 +565,11 @@ def _collect_recorded_recovery_command_records_cached(
     for search_path, mtime_ns, size in search_path_entries:
         if mtime_ns is None:
             continue
-        for command in _collect_recovery_command_strings_cached(search_path, mtime_ns, size):
+        for command, source_path in _collect_recovery_command_entries_cached(
+            search_path,
+            mtime_ns,
+            size,
+        ):
             if command in seen_commands:
                 continue
             command_details = extract_recorded_recovery_command_details(command)
@@ -592,6 +603,7 @@ def _collect_recorded_recovery_command_records_cached(
                         "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
                         "source": "recorded",
                         "search_path": search_path,
+                        "source_path": source_path,
                         **(
                             {"bundle_label": str(command_details["bundle_label"])}
                             if isinstance(command_details.get("bundle_label"), str)
