@@ -4103,6 +4103,152 @@ def has_meaningful_blocked_report_diagnostics_command_evidence(
     return False
 
 
+def normalize_blocked_report_diagnostics_list_field(
+    field_name: str,
+    values: object,
+) -> list[str]:
+    if not isinstance(values, list):
+        return []
+
+    normalized_values: list[str] = []
+    seen_values: set[str] = set()
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        stripped_value = value.strip()
+        if not stripped_value:
+            continue
+        normalized_value = stripped_value
+        if field_name == "dependency_chain_lines":
+            normalized_value = value
+        if normalized_value in seen_values:
+            continue
+        seen_values.add(normalized_value)
+        normalized_values.append(normalized_value)
+
+    return normalized_values
+
+
+def merge_blocked_report_diagnostics_list_field(
+    field_name: str,
+    primary_values: object,
+    fallback_values: object,
+) -> list[str]:
+    merged_values: list[str] = []
+    seen_values: set[str] = set()
+
+    for value_list in (primary_values, fallback_values):
+        for value in normalize_blocked_report_diagnostics_list_field(field_name, value_list):
+            if value in seen_values:
+                continue
+            seen_values.add(value)
+            merged_values.append(value)
+
+    return merged_values
+
+
+def finalize_blocked_report_diagnostics_command_evidence(
+    diagnostics: dict[str, object] | None,
+) -> dict[str, object] | None:
+    if not isinstance(diagnostics, dict):
+        return diagnostics
+
+    finalized_diagnostics = dict(diagnostics)
+
+    normalized_recorded_recovery_command_records = merge_recorded_recovery_command_records(
+        finalized_diagnostics.get("recorded_recovery_command_records"),
+        [],
+        relative_to=REPO_ROOT,
+    )
+    if normalized_recorded_recovery_command_records or isinstance(
+        finalized_diagnostics.get("recorded_recovery_command_records"),
+        list,
+    ):
+        finalized_diagnostics["recorded_recovery_command_records"] = (
+            normalized_recorded_recovery_command_records
+        )
+
+    recorded_commands_from_records = [
+        command
+        for command in (
+            record.get("command") for record in normalized_recorded_recovery_command_records
+        )
+        if isinstance(command, str) and command.strip()
+    ]
+    recorded_recovery_commands = merge_blocked_report_diagnostics_list_field(
+        "recorded_recovery_commands",
+        finalized_diagnostics.get("recorded_recovery_commands"),
+        recorded_commands_from_records,
+    )
+    inferred_local_rebuild_commands = normalize_blocked_report_diagnostics_list_field(
+        "inferred_local_rebuild_commands",
+        finalized_diagnostics.get("inferred_local_rebuild_commands"),
+    )
+    dependency_chain_lines = normalize_blocked_report_diagnostics_list_field(
+        "dependency_chain_lines",
+        finalized_diagnostics.get("dependency_chain_lines"),
+    )
+
+    for field_name, normalized_values in (
+        ("recorded_recovery_commands", recorded_recovery_commands),
+        ("inferred_local_rebuild_commands", inferred_local_rebuild_commands),
+        ("dependency_chain_lines", dependency_chain_lines),
+    ):
+        if normalized_values or isinstance(finalized_diagnostics.get(field_name), list):
+            finalized_diagnostics[field_name] = normalized_values
+
+    def normalize_nonnegative_int(value: object) -> int:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return max(0, int(value))
+        return 0
+
+    current_recorded_recovery_command_count = normalize_nonnegative_int(
+        finalized_diagnostics.get("recorded_recovery_command_count")
+    )
+    current_inferred_local_rebuild_command_count = normalize_nonnegative_int(
+        finalized_diagnostics.get("inferred_local_rebuild_command_count")
+    )
+    current_recovery_command_candidate_count = normalize_nonnegative_int(
+        finalized_diagnostics.get("recovery_command_candidate_count")
+    )
+
+    recorded_recovery_command_count = max(
+        current_recorded_recovery_command_count,
+        len(recorded_recovery_commands),
+        len(normalized_recorded_recovery_command_records),
+    )
+    inferred_local_rebuild_command_count = max(
+        current_inferred_local_rebuild_command_count,
+        len(inferred_local_rebuild_commands),
+    )
+    recovery_command_candidate_count = max(
+        current_recovery_command_candidate_count,
+        recorded_recovery_command_count + inferred_local_rebuild_command_count,
+    )
+
+    for field_name, current_value, finalized_value in (
+        (
+            "recorded_recovery_command_count",
+            finalized_diagnostics.get("recorded_recovery_command_count"),
+            recorded_recovery_command_count,
+        ),
+        (
+            "inferred_local_rebuild_command_count",
+            finalized_diagnostics.get("inferred_local_rebuild_command_count"),
+            inferred_local_rebuild_command_count,
+        ),
+        (
+            "recovery_command_candidate_count",
+            finalized_diagnostics.get("recovery_command_candidate_count"),
+            recovery_command_candidate_count,
+        ),
+    ):
+        if current_value is not None or finalized_value > 0:
+            finalized_diagnostics[field_name] = finalized_value
+
+    return finalized_diagnostics
+
+
 def normalize_recorded_recovery_command_records_list(
     records: object,
     *,
@@ -4361,6 +4507,9 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
 ) -> dict[str, object] | None:
     if not isinstance(blocked_report_diagnostics, dict):
         return blocked_report_diagnostics
+    blocked_report_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
+        blocked_report_diagnostics
+    )
     if has_meaningful_blocked_report_diagnostics_command_evidence(
         blocked_report_diagnostics
     ) and has_complete_blocked_report_record_provenance(blocked_report_diagnostics):
@@ -4402,13 +4551,15 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
         for field_name in (
             "recorded_recovery_commands",
             "inferred_local_rebuild_commands",
+            "dependency_chain_lines",
         ):
-            current_value = promoted_diagnostics.get(field_name)
-            fallback_value = evidence.get(field_name)
-            if isinstance(current_value, list) and current_value:
-                continue
-            if isinstance(fallback_value, list) and fallback_value:
-                promoted_diagnostics[field_name] = list(fallback_value)
+            merged_list = merge_blocked_report_diagnostics_list_field(
+                field_name,
+                promoted_diagnostics.get(field_name),
+                evidence.get(field_name),
+            )
+            if merged_list or isinstance(promoted_diagnostics.get(field_name), list):
+                promoted_diagnostics[field_name] = merged_list
 
         merged_record_list = merge_recorded_recovery_command_records(
             promoted_diagnostics.get("recorded_recovery_command_records"),
@@ -4417,6 +4568,10 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
         )
         if merged_record_list:
             promoted_diagnostics["recorded_recovery_command_records"] = merged_record_list
+
+        promoted_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
+            promoted_diagnostics
+        )
 
         if has_meaningful_blocked_report_diagnostics_command_evidence(
             promoted_diagnostics
@@ -4508,17 +4663,24 @@ def merge_blocked_report_diagnostics_candidates_for_summary(
     primary_diagnostics: dict[str, object],
     fallback_diagnostics_candidates: Sequence[tuple[str, dict[str, object]]],
 ) -> tuple[dict[str, object], dict[str, object]]:
-    merged_diagnostics = dict(primary_diagnostics)
+    merged_diagnostics = finalize_blocked_report_diagnostics_command_evidence(primary_diagnostics) or {}
     contributed_field_names_by_source: dict[str, set[str]] = {}
 
     for fallback_source_name, fallback_diagnostics in fallback_diagnostics_candidates:
         if not isinstance(fallback_diagnostics, dict):
             continue
+        fallback_diagnostics = (
+            finalize_blocked_report_diagnostics_command_evidence(fallback_diagnostics) or {}
+        )
 
         contributed_field_names = contributed_field_names_by_source.setdefault(
             fallback_source_name,
             set(),
         )
+        command_evidence_field_snapshot_before = {
+            field_name: json.dumps(merged_diagnostics.get(field_name), sort_keys=True)
+            for field_name in BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS
+        }
 
         for field_name in BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS:
             current_value = merged_diagnostics.get(field_name)
@@ -4531,17 +4693,32 @@ def merge_blocked_report_diagnostics_candidates_for_summary(
                 if isinstance(fallback_value, (int, float)) and not isinstance(fallback_value, bool) and fallback_value > 0:
                     merged_diagnostics[field_name] = fallback_value
                     contributed_field_names.add(field_name)
+                    continue
+            if (
+                field_name in BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS
+                and isinstance(current_value, (int, float))
+                and not isinstance(current_value, bool)
+                and isinstance(fallback_value, (int, float))
+                and not isinstance(fallback_value, bool)
+                and fallback_value > current_value
+            ):
+                merged_diagnostics[field_name] = fallback_value
+                contributed_field_names.add(field_name)
 
         for field_name in BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS:
-            current_value = merged_diagnostics.get(field_name)
-            fallback_value = fallback_diagnostics.get(field_name)
-            if isinstance(current_value, list) and current_value:
-                continue
-            if isinstance(fallback_value, list) and fallback_value:
-                merged_diagnostics[field_name] = list(fallback_value)
-                contributed_field_names.add(field_name)
-            elif field_name not in merged_diagnostics and isinstance(fallback_value, list):
-                merged_diagnostics[field_name] = list(fallback_value)
+            merged_list = merge_blocked_report_diagnostics_list_field(
+                field_name,
+                merged_diagnostics.get(field_name),
+                fallback_diagnostics.get(field_name),
+            )
+            normalized_current_value = normalize_blocked_report_diagnostics_list_field(
+                field_name,
+                merged_diagnostics.get(field_name),
+            )
+            if merged_list != normalized_current_value or (
+                field_name not in merged_diagnostics and isinstance(fallback_diagnostics.get(field_name), list)
+            ):
+                merged_diagnostics[field_name] = merged_list
                 contributed_field_names.add(field_name)
 
         for field_name in BLOCKED_REPORT_DIAGNOSTICS_NESTED_PROGRESS_FIELDS:
@@ -4571,6 +4748,15 @@ def merge_blocked_report_diagnostics_candidates_for_summary(
                 merged_diagnostics[field_name] = merged_record_list
                 contributed_field_names.add(field_name)
 
+        merged_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
+            merged_diagnostics
+        ) or {}
+        for field_name in BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS:
+            if json.dumps(merged_diagnostics.get(field_name), sort_keys=True) != command_evidence_field_snapshot_before.get(
+                field_name
+            ):
+                contributed_field_names.add(field_name)
+
         if not contributed_field_names:
             contributed_field_names_by_source.pop(fallback_source_name, None)
 
@@ -4598,6 +4784,9 @@ def select_preferred_blocked_report_diagnostics_for_summary(
         primary_diagnostics,
         candidates[1:],
     )
+    merged_diagnostics = finalize_blocked_report_diagnostics_command_evidence(merged_diagnostics)
+    if not isinstance(merged_diagnostics, dict):
+        return None
     return primary_source_name, merged_diagnostics, merge_metadata
 
 
