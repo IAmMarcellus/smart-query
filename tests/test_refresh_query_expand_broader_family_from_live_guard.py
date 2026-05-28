@@ -2440,6 +2440,60 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
         self.assertEqual(records[0]["search_path"], str(checkpoint_path.resolve()))
 
+    def test_collect_recorded_recovery_command_records_scans_dynamic_summary_jsons(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            refresh_prior = root / "sq-20260511T1354Z-live-refresh-family.json"
+            refresh_output = root / "sq-20260511T1405Z-live-refresh"
+            rebuild_prior = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+            rebuild_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            refresh_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{refresh_prior} {refresh_output} --selection-mode require-command-capture-compatible"
+            )
+            rebuild_command = (
+                "python3 scripts/rebuild_query_expand_broader_family_reports.py "
+                f"1778646876245304719-4143695 {rebuild_prior} {rebuild_output} "
+                "--selection-mode require-command-capture-compatible"
+            )
+            summary_path = root / "sq-20260528T1407Z-candidate-limit-live-refresh-next114-live-guard-summary.json"
+            summary_path.write_text(
+                json.dumps(
+                    {
+                        "prior_family_recovery_commands": [refresh_command],
+                        "prior_family_recovery_reconstruction_executable_commands": [rebuild_command],
+                        "prior_family_recovery_blocked_report_recorded_recovery_commands": [refresh_command],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            empty_search_paths: tuple[pathlib.Path, ...] = ()
+            with mock.patch.object(MODULE, "PRIOR_FAMILY_RECOVERY_SEARCH_PATHS", empty_search_paths):
+                with mock.patch.object(
+                    MODULE,
+                    "DEFAULT_PRIOR_FAMILY_RECOVERY_SEARCH_PATHS",
+                    empty_search_paths,
+                ):
+                    with mock.patch.object(
+                        MODULE,
+                        "PRIOR_FAMILY_RECOVERY_DYNAMIC_SEARCH_ROOTS",
+                        (root,),
+                    ):
+                        records = MODULE.collect_recorded_recovery_command_records()
+
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["command"], refresh_command)
+        self.assertEqual(records[0]["prior_family_report_json"], str(refresh_prior.resolve()))
+        self.assertEqual(records[0]["output_prefix"], str(refresh_output.resolve()))
+        self.assertEqual(records[0]["search_path"], str(summary_path.resolve()))
+        self.assertEqual(records[1]["command"], rebuild_command)
+        self.assertEqual(records[1]["prior_family_report_json"], str(rebuild_prior.resolve()))
+        self.assertEqual(records[1]["output_prefix"], str(rebuild_output.resolve()))
+        self.assertEqual(records[1]["bundle_label"], "1778646876245304719-4143695")
+        self.assertEqual(records[1]["search_path"], str(summary_path.resolve()))
+
     def test_collect_recorded_recovery_command_records_reads_recovery_markdown_and_reconstruction_script_commands(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
