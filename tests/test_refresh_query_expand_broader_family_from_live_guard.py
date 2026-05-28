@@ -2738,9 +2738,19 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
                     "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
                     "prior_family_recovery_reconstruction_first_manual_intervention_command_count": 2,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain": [
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                        "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary": "/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json (2 command(s))",
                     "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count": 1,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_jsons": [
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json"
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count": 1,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_jsons": [
+                        "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json"
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
                         "manual_choice_required"
                     ],
@@ -2846,6 +2856,9 @@ class ResolveHelperTests(unittest.TestCase):
             "First manual intervention report chain: `/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json (2 command(s))`",
             document_text,
         )
+        self.assertIn("First manual intervention report chain entries:", document_text)
+        self.assertIn("  - `/tmp/sq-20260511T1354Z-live-refresh-family.json`", document_text)
+        self.assertIn("  - `/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json`", document_text)
         self.assertIn("Primary blocked prerequisite report: `/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json`", document_text)
         self.assertIn("Reason(s): `manual_choice_required`", document_text)
         self.assertIn(
@@ -2854,6 +2867,8 @@ class ResolveHelperTests(unittest.TestCase):
         )
         self.assertIn("Manual choice required: `True`", document_text)
         self.assertIn("Prerequisite report count: `1`", document_text)
+        self.assertIn("Prerequisite reports:", document_text)
+        self.assertIn("Produced reports:", document_text)
         self.assertIn("Produced report count: `1`", document_text)
         self.assertIn("Checkpoint executable command count: `2`", document_text)
         self.assertIn("Checkpoint executable command(s):", document_text)
@@ -2892,9 +2907,22 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
                     "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
                     "prior_family_recovery_reconstruction_first_manual_intervention_command_count": 3,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain": [
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                        "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                        "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain_summary": "/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json (3 command(s))",
                     "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count": 3,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_jsons": [
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                        "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count": 3,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_jsons": [
+                        "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                        "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+                    ],
                     "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
                         "missing_prerequisite_report"
                     ],
@@ -2956,8 +2984,30 @@ class ResolveHelperTests(unittest.TestCase):
             payload["report_json_chain_summary"],
             "/tmp/sq-20260511T1354Z-live-refresh-family.json -> /tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json (3 command(s))",
         )
+        self.assertEqual(
+            payload["report_json_chain"],
+            [
+                "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+                "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+            ],
+        )
         self.assertEqual(payload["prerequisite_report_json_count"], 3)
+        self.assertEqual(
+            payload["prerequisite_report_jsons"],
+            [
+                "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                "/tmp/sq-20260512T1025Z-candidate-limit-live-refresh-family.json",
+            ],
+        )
         self.assertEqual(payload["produced_report_json_count"], 3)
+        self.assertEqual(
+            payload["produced_report_jsons"],
+            [
+                "/tmp/sq-20260512T1115Z-candidate-limit-live-refresh-family.json",
+                "/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json",
+            ],
+        )
         self.assertFalse(payload["manual_choice_required"])
         self.assertEqual(payload["auto_runnable_command_count_before"], 0)
         self.assertEqual(payload["reasons"], ["missing_prerequisite_report"])
@@ -3878,8 +3928,16 @@ class MainFlowTests(unittest.TestCase):
                 f"First manual intervention report chain: `{(root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()} -> {missing_prior.resolve()} (2 command(s))`",
                 recovery_document,
             )
+            self.assertIn("First manual intervention report chain entries:", recovery_document)
+            self.assertIn(
+                f"  - `{(root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()}`",
+                recovery_document,
+            )
+            self.assertIn(f"  - `{missing_prior.resolve()}`", recovery_document)
             self.assertIn("Prerequisite report count: `1`", recovery_document)
+            self.assertIn("Prerequisite reports:", recovery_document)
             self.assertIn("Produced report count: `1`", recovery_document)
+            self.assertIn("Produced reports:", recovery_document)
             self.assertIn("Checkpoint executable command count: `2`", recovery_document)
             self.assertIn(
                 str(missing_prior.resolve()),
@@ -3932,15 +3990,33 @@ class MainFlowTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(
+                checkpoint_summary["report_json_chain"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_report_json_chain"
+                ],
+            )
+            self.assertEqual(
                 checkpoint_summary["prerequisite_report_json_count"],
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_json_count"
                 ],
             )
             self.assertEqual(
+                checkpoint_summary["prerequisite_report_jsons"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_prerequisite_report_jsons"
+                ],
+            )
+            self.assertEqual(
                 checkpoint_summary["produced_report_json_count"],
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_json_count"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["produced_report_jsons"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_produced_report_jsons"
                 ],
             )
             self.assertEqual(
