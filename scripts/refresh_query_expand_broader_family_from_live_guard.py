@@ -1879,6 +1879,146 @@ def build_prior_family_first_manual_intervention_summary_path(
     return summary_path.with_name(summary_name + ".first-manual-intervention.json")
 
 
+def normalize_recovery_progress_summary_payload(
+    summary: dict[str, object],
+    *,
+    prefix: str,
+    source_key: str,
+    candidate_sources_key: str | None = None,
+) -> dict[str, object] | None:
+    payload: dict[str, object] = {}
+
+    source = summary.get(source_key)
+    if isinstance(source, str) and source:
+        payload["source"] = source
+
+    if candidate_sources_key is not None:
+        candidate_sources = summary.get(candidate_sources_key)
+        if isinstance(candidate_sources, list):
+            normalized_candidate_sources = [
+                source_name
+                for source_name in candidate_sources
+                if isinstance(source_name, str) and source_name
+            ]
+            if normalized_candidate_sources:
+                payload["candidate_sources"] = normalized_candidate_sources
+
+    for field_name in (
+        "status",
+        "start_report_json",
+        "configured_max_depth",
+        "existing_root_report_json",
+        "blocked_report_json",
+        "loop_report_json",
+        "next_missing_report_json",
+        "required_depth",
+        "error_message",
+        "terminal_state",
+        "terminal_status",
+        "terminal_report_json",
+        "terminal_existing_root_report_json",
+        "terminal_blocked_report_json",
+        "terminal_loop_report_json",
+        "terminal_probe_limit_report_json",
+        "terminal_error_message",
+        "terminal_iterations",
+    ):
+        value = summary.get(f"{prefix}{field_name}")
+        if value is not None:
+            payload[field_name] = value
+
+    report_json_chain = summary.get(f"{prefix}report_json_chain")
+    if isinstance(report_json_chain, list) and report_json_chain:
+        normalized_report_json_chain = [
+            report_json
+            for report_json in report_json_chain
+            if isinstance(report_json, str) and report_json
+        ]
+        if normalized_report_json_chain:
+            payload["report_json_chain"] = normalized_report_json_chain
+
+    report_json_chain_summary = summary.get(f"{prefix}report_json_chain_summary")
+    if isinstance(report_json_chain_summary, str) and report_json_chain_summary:
+        payload["report_json_chain_summary"] = report_json_chain_summary
+
+    commands = summary.get(f"{prefix}commands")
+    if isinstance(commands, list) and commands:
+        normalized_commands = [command for command in commands if isinstance(command, str) and command]
+        if normalized_commands:
+            payload["commands"] = normalized_commands
+            payload["command_count"] = len(normalized_commands)
+
+    plan_step_count = summary.get(f"{prefix}plan_step_count")
+    if plan_step_count is not None:
+        payload["plan_step_count"] = int(plan_step_count or 0)
+
+    step_source_counts = summary.get(f"{prefix}step_source_counts")
+    if isinstance(step_source_counts, dict) and step_source_counts:
+        normalized_step_source_counts: dict[str, int] = {}
+        for source_name, count in step_source_counts.items():
+            if not isinstance(source_name, str) or not source_name:
+                continue
+            try:
+                normalized_step_source_counts[source_name] = int(count or 0)
+            except (TypeError, ValueError):
+                continue
+        if normalized_step_source_counts:
+            payload["step_source_counts"] = normalized_step_source_counts
+
+    for field_name in (
+        "recorded_target_family_report_jsons",
+        "inferred_target_family_report_jsons",
+    ):
+        values = summary.get(f"{prefix}{field_name}")
+        if isinstance(values, list) and values:
+            normalized_values = [value for value in values if isinstance(value, str) and value]
+            if normalized_values:
+                payload[field_name] = normalized_values
+
+    raw_plan_steps = summary.get(f"{prefix}plan_steps")
+    if isinstance(raw_plan_steps, list) and raw_plan_steps:
+        normalized_plan_steps: list[dict[str, object]] = []
+        for raw_step in raw_plan_steps:
+            if not isinstance(raw_step, dict):
+                continue
+            normalized_step: dict[str, object] = {}
+            for field_name in (
+                "source",
+                "helper_name",
+                "command",
+                "prior_family_report_json",
+                "output_prefix",
+                "target_family_report_json",
+            ):
+                value = raw_step.get(field_name)
+                if isinstance(value, str) and value:
+                    normalized_step[field_name] = value
+            if normalized_step:
+                normalized_plan_steps.append(normalized_step)
+        if normalized_plan_steps:
+            payload["plan_steps"] = normalized_plan_steps
+
+    return payload or None
+
+
+def normalize_blocked_report_diagnostics_summary_payload(
+    summary: dict[str, object],
+) -> dict[str, object] | None:
+    payload: dict[str, object] = {}
+
+    for field_name in BLOCKED_REPORT_DIAGNOSTICS_SCALAR_FIELDS:
+        value = summary.get(f"prior_family_recovery_blocked_report_{field_name}")
+        if value is not None:
+            payload[field_name] = value
+
+    for field_name in BLOCKED_REPORT_DIAGNOSTICS_LIST_FIELDS:
+        value = summary.get(f"prior_family_recovery_blocked_report_{field_name}")
+        if isinstance(value, list):
+            payload[field_name] = list(value)
+
+    return payload or None
+
+
 def render_prior_family_first_manual_intervention_summary(
     *,
     summary_path: pathlib.Path,
@@ -2128,6 +2268,17 @@ def render_prior_family_first_manual_intervention_summary(
             for source_name in blocked_report_recovery_progress_candidate_sources
             if isinstance(source_name, str) and source_name
         ]
+    blocked_report_diagnostics_payload = normalize_blocked_report_diagnostics_summary_payload(summary)
+    if blocked_report_diagnostics_payload is not None:
+        payload["blocked_report_diagnostics"] = blocked_report_diagnostics_payload
+    blocked_report_recovery_progress_payload = normalize_recovery_progress_summary_payload(
+        summary,
+        prefix="prior_family_recovery_blocked_report_recovery_",
+        source_key="prior_family_recovery_blocked_report_recovery_progress_source",
+        candidate_sources_key="prior_family_recovery_blocked_report_recovery_progress_candidate_sources",
+    )
+    if blocked_report_recovery_progress_payload is not None:
+        payload["blocked_report_recovery_progress"] = blocked_report_recovery_progress_payload
 
     blocked_report_merge_status = summary.get("prior_family_recovery_blocked_report_merge_status")
     if isinstance(blocked_report_merge_status, str) and blocked_report_merge_status:
@@ -2923,6 +3074,73 @@ def render_prior_family_recovery_document(
             lines.append("")
             for command in commands:
                 lines.append(f"- `{command}`")
+
+    blocked_report_recovery_progress = normalize_recovery_progress_summary_payload(
+        summary,
+        prefix="prior_family_recovery_blocked_report_recovery_",
+        source_key="prior_family_recovery_blocked_report_recovery_progress_source",
+        candidate_sources_key="prior_family_recovery_blocked_report_recovery_progress_candidate_sources",
+    )
+    if isinstance(blocked_report_recovery_progress, dict) and blocked_report_recovery_progress:
+        lines.append("")
+        lines.append("## Blocked report recovery progress")
+        lines.append("")
+        for label, field_name in (
+            ("Source", "source"),
+            ("Status", "status"),
+            ("Start report", "start_report_json"),
+            ("Blocked report", "blocked_report_json"),
+            ("Existing root report", "existing_root_report_json"),
+            ("Next missing report", "next_missing_report_json"),
+            ("Report chain summary", "report_json_chain_summary"),
+        ):
+            value = blocked_report_recovery_progress.get(field_name)
+            if value is not None and (not isinstance(value, str) or value):
+                lines.append(f"- {label}: `{value}`")
+        candidate_sources = blocked_report_recovery_progress.get("candidate_sources")
+        if isinstance(candidate_sources, list) and candidate_sources:
+            lines.append(
+                "- Candidate sources: `"
+                + " | ".join(
+                    str(source_name)
+                    for source_name in candidate_sources
+                    if isinstance(source_name, str) and source_name
+                )
+                + "`"
+            )
+        if "plan_step_count" in blocked_report_recovery_progress:
+            lines.append(
+                "- Recovery plan step count: "
+                f"`{int(blocked_report_recovery_progress.get('plan_step_count') or 0)}`"
+            )
+        report_json_chain = blocked_report_recovery_progress.get("report_json_chain")
+        if isinstance(report_json_chain, list) and report_json_chain:
+            lines.append("- Recovery report chain:")
+            for report_json in report_json_chain:
+                if isinstance(report_json, str) and report_json:
+                    lines.append(f"  - `{report_json}`")
+        step_source_counts = blocked_report_recovery_progress.get("step_source_counts")
+        if isinstance(step_source_counts, dict) and step_source_counts:
+            lines.append("- Recovery step source counts:")
+            for source_name, count in step_source_counts.items():
+                if isinstance(source_name, str) and source_name:
+                    lines.append(f"  - `{source_name}`: `{int(count or 0)}`")
+        plan_steps = blocked_report_recovery_progress.get("plan_steps")
+        if isinstance(plan_steps, list) and plan_steps:
+            lines.append("- Recovery plan steps:")
+            for index, raw_step in enumerate(plan_steps, start=1):
+                step = raw_step if isinstance(raw_step, dict) else {}
+                source = step.get("source")
+                target_report_json = step.get("target_family_report_json")
+                label_parts = [f"  - {index}."]
+                if isinstance(source, str) and source:
+                    label_parts.append(f"[{source}]")
+                if isinstance(target_report_json, str) and target_report_json:
+                    label_parts.append(f"target `{target_report_json}`")
+                lines.append(" ".join(label_parts))
+                command = step.get("command")
+                if isinstance(command, str) and command:
+                    lines.append(f"    - command: `{command}`")
 
     reconstruction_segments = summary.get("prior_family_recovery_reconstruction_segments")
     if isinstance(reconstruction_segments, list) and reconstruction_segments:

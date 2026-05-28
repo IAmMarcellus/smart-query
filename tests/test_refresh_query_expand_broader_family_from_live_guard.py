@@ -2998,6 +2998,26 @@ class ResolveHelperTests(unittest.TestCase):
                         "selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress",
                         "inspection.blocked_report_diagnostics.selected_recovery_progress",
                     ],
+                    "prior_family_recovery_blocked_report_recovery_status": "existing_root",
+                    "prior_family_recovery_blocked_report_recovery_start_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_blocked_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_existing_root_report_json": "/tmp/sq-20260510T2330Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_report_json_chain_summary": "/tmp/sq-20260510T2330Z-live-refresh-family.json -> /tmp/sq-20260511T1354Z-live-refresh-family.json (1 command(s))",
+                    "prior_family_recovery_blocked_report_recovery_report_json_chain": [
+                        "/tmp/sq-20260510T2330Z-live-refresh-family.json",
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    ],
+                    "prior_family_recovery_blocked_report_recovery_plan_step_count": 1,
+                    "prior_family_recovery_blocked_report_recovery_step_source_counts": {
+                        "recorded": 1,
+                    },
+                    "prior_family_recovery_blocked_report_recovery_plan_steps": [
+                        {
+                            "source": "recorded",
+                            "target_family_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                            "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/upstream /tmp/recovery --selection-mode require-command-capture-compatible",
+                        }
+                    ],
                     "prior_family_recovery_blocked_report_merge_field_sources": {
                         "recorded_recovery_commands": "inspection.blocked_report_diagnostics",
                         "selected_recovery_progress": "selected_recovery_progress.blocked_report_diagnostics",
@@ -3143,6 +3163,23 @@ class ResolveHelperTests(unittest.TestCase):
             "Blocked report recovery progress source: `selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress`",
             document_text,
         )
+        self.assertIn("## Blocked report recovery progress", document_text)
+        self.assertIn("- Status: `existing_root`", document_text)
+        self.assertIn(
+            "- Candidate sources: `selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress | inspection.blocked_report_diagnostics.selected_recovery_progress`",
+            document_text,
+        )
+        self.assertIn("- Recovery plan step count: `1`", document_text)
+        self.assertIn("- Recovery report chain:", document_text)
+        self.assertIn("  - `/tmp/sq-20260510T2330Z-live-refresh-family.json`", document_text)
+        self.assertIn("  - `/tmp/sq-20260511T1354Z-live-refresh-family.json`", document_text)
+        self.assertIn("- Recovery step source counts:", document_text)
+        self.assertIn("  - `recorded`: `1`", document_text)
+        self.assertIn("- Recovery plan steps:", document_text)
+        self.assertIn(
+            "    - command: `python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/upstream /tmp/recovery --selection-mode require-command-capture-compatible`",
+            document_text,
+        )
         self.assertIn("Blocked report mixed-source merge present: `True`", document_text)
         self.assertIn("## Blocked report merge field sources", document_text)
         self.assertIn(
@@ -3283,9 +3320,46 @@ class ResolveHelperTests(unittest.TestCase):
                     "prior_family_recovery_blocked_report_diagnostics_candidate_sources": [
                         "inspection.blocked_report_diagnostics"
                     ],
+                    "prior_family_recovery_blocked_report_missing_prior_family_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_command_candidate_count": 1,
+                    "prior_family_recovery_blocked_report_recorded_recovery_command_count": 1,
+                    "prior_family_recovery_blocked_report_inferred_local_rebuild_command_count": 0,
+                    "prior_family_recovery_blocked_report_recorded_recovery_commands": [
+                        "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out"
+                    ],
+                    "prior_family_recovery_blocked_report_dependency_chain_lines": [
+                        "  - blocked on /tmp/sq-20260511T1354Z-live-refresh-family.json"
+                    ],
                     "prior_family_recovery_blocked_report_recovery_progress_source": "selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress",
                     "prior_family_recovery_blocked_report_recovery_progress_candidate_sources": [
                         "selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress"
+                    ],
+                    "prior_family_recovery_blocked_report_recovery_status": "blocked",
+                    "prior_family_recovery_blocked_report_recovery_start_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_blocked_report_json": "/tmp/sq-20260510T2330Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_existing_root_report_json": "/tmp/sq-20260510T0100Z-live-refresh-family.json",
+                    "prior_family_recovery_blocked_report_recovery_required_depth": 1,
+                    "prior_family_recovery_blocked_report_recovery_report_json_chain_summary": "/tmp/sq-20260510T0100Z-live-refresh-family.json -> /tmp/sq-20260511T1354Z-live-refresh-family.json (1 command(s))",
+                    "prior_family_recovery_blocked_report_recovery_report_json_chain": [
+                        "/tmp/sq-20260510T0100Z-live-refresh-family.json",
+                        "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    ],
+                    "prior_family_recovery_blocked_report_recovery_plan_step_count": 1,
+                    "prior_family_recovery_blocked_report_recovery_step_source_counts": {
+                        "recorded": 1,
+                    },
+                    "prior_family_recovery_blocked_report_recovery_commands": [
+                        "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/upstream /tmp/recovered"
+                    ],
+                    "prior_family_recovery_blocked_report_recovery_plan_steps": [
+                        {
+                            "source": "recorded",
+                            "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                            "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/upstream /tmp/recovered",
+                            "prior_family_report_json": "/tmp/sq-20260510T0100Z-live-refresh-family.json",
+                            "output_prefix": "/tmp/recovered",
+                            "target_family_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                        }
                     ],
                     "prior_family_recovery_blocked_report_merge_status": "single_source",
                     "prior_family_recovery_blocked_report_merge_summary": "single-source blocked-report diagnostics from inspection.blocked_report_diagnostics",
@@ -3423,6 +3497,56 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(
             payload["blocked_report_recovery_progress_candidate_sources"],
             ["selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress"],
+        )
+        self.assertEqual(
+            payload["blocked_report_diagnostics"],
+            {
+                "missing_prior_family_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                "recovery_command_candidate_count": 1,
+                "recorded_recovery_command_count": 1,
+                "inferred_local_rebuild_command_count": 0,
+                "recorded_recovery_commands": [
+                    "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out"
+                ],
+                "dependency_chain_lines": [
+                    "  - blocked on /tmp/sq-20260511T1354Z-live-refresh-family.json"
+                ],
+            },
+        )
+        self.assertEqual(
+            payload["blocked_report_recovery_progress"],
+            {
+                "source": "selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress",
+                "candidate_sources": [
+                    "selected_recovery_progress.blocked_report_diagnostics.selected_recovery_progress"
+                ],
+                "status": "blocked",
+                "start_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                "existing_root_report_json": "/tmp/sq-20260510T0100Z-live-refresh-family.json",
+                "blocked_report_json": "/tmp/sq-20260510T2330Z-live-refresh-family.json",
+                "required_depth": 1,
+                "report_json_chain": [
+                    "/tmp/sq-20260510T0100Z-live-refresh-family.json",
+                    "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                ],
+                "report_json_chain_summary": "/tmp/sq-20260510T0100Z-live-refresh-family.json -> /tmp/sq-20260511T1354Z-live-refresh-family.json (1 command(s))",
+                "commands": [
+                    "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/upstream /tmp/recovered"
+                ],
+                "command_count": 1,
+                "plan_step_count": 1,
+                "step_source_counts": {"recorded": 1},
+                "plan_steps": [
+                    {
+                        "source": "recorded",
+                        "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                        "command": "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/upstream /tmp/recovered",
+                        "prior_family_report_json": "/tmp/sq-20260510T0100Z-live-refresh-family.json",
+                        "output_prefix": "/tmp/recovered",
+                        "target_family_report_json": "/tmp/sq-20260511T1354Z-live-refresh-family.json",
+                    }
+                ],
+            },
         )
         self.assertEqual(payload["blocked_report_merge_status"], "single_source")
         self.assertEqual(
@@ -4430,6 +4554,49 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 checkpoint_summary["recovery_document_path"],
                 summary["prior_family_recovery_document_path"],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["missing_prior_family_report_json"],
+                str(missing_prior.resolve()),
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["recovery_command_candidate_count"],
+                2,
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["inferred_local_rebuild_command_count"],
+                2,
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["recorded_recovery_commands"],
+                [],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_diagnostics"]["dependency_chain_lines"],
+                [],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_recovery_progress"]["source"],
+                "shared_candidate_prior_family_recovery_progress",
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_recovery_progress"]["status"],
+                "existing_root",
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_recovery_progress"]["existing_root_report_json"],
+                str(existing_prior.resolve()),
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_recovery_progress"]["report_json_chain"],
+                [
+                    str(existing_prior.resolve()),
+                    str((root / 'sq-20260512T1439Z-candidate-limit-live-refresh-family.json').resolve()),
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_recovery_progress"]["plan_step_count"],
+                1,
             )
             self.assertIn(
                 summary[
