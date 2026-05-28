@@ -2194,6 +2194,71 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertEqual(records[0]["prior_family_report_json"], str(prior_report.resolve()))
         self.assertEqual(records[0]["output_prefix"], str(output_prefix.resolve()))
 
+    def test_collect_recorded_recovery_command_records_reuses_cached_file_parse_until_mtime_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            first_prior = root / "sq-20260513T0345Z-candidate-limit-live-refresh-family.json"
+            first_output = root / "sq-20260513T0433Z-candidate-limit-live-refresh"
+            first_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{first_prior} {first_output} --selection-mode require-command-capture-compatible"
+            )
+            docs_path = root / "STATUS.md"
+            docs_path.write_text(f"- Refresh with `{first_command}`\n", encoding="utf-8")
+
+            original_read_text = pathlib.Path.read_text
+            read_count = 0
+
+            def counting_read_text(
+                path_self: pathlib.Path,
+                *args: object,
+                **kwargs: object,
+            ) -> str:
+                nonlocal read_count
+                if path_self.resolve(strict=False) == docs_path.resolve(strict=False):
+                    read_count += 1
+                return original_read_text(path_self, *args, **kwargs)
+
+            with mock.patch.object(
+                pathlib.Path,
+                "read_text",
+                autospec=True,
+                side_effect=counting_read_text,
+            ):
+                first_records = MODULE.collect_recorded_recovery_command_records(search_paths=(docs_path,))
+                second_records = MODULE.collect_recorded_recovery_command_records(search_paths=(docs_path,))
+
+            self.assertEqual(read_count, 1)
+            self.assertEqual(second_records, first_records)
+            self.assertEqual(first_records[0]["command"], first_command)
+
+            second_prior = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            second_output = root / "sq-20260513T0505Z-candidate-limit-live-refresh"
+            second_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{second_prior} {second_output} --selection-mode require-command-capture-compatible"
+            )
+            docs_path.write_text(
+                f"- Refresh with `{first_command}`\n- Refresh with `{second_command}`\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(
+                pathlib.Path,
+                "read_text",
+                autospec=True,
+                side_effect=counting_read_text,
+            ):
+                refreshed_records = MODULE.collect_recorded_recovery_command_records(search_paths=(docs_path,))
+
+        self.assertEqual(read_count, 2)
+        self.assertEqual(len(refreshed_records), 2)
+        self.assertEqual(refreshed_records[1]["command"], second_command)
+        self.assertEqual(
+            refreshed_records[1]["output_prefix"],
+            str(second_output.resolve()),
+        )
+
     def test_collect_recorded_recovery_command_records_reads_first_manual_intervention_summary_commands(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)

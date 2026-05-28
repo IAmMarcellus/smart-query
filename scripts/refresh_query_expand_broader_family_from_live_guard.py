@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import datetime
+import functools
 import json
 import os
 import pathlib
@@ -372,17 +373,38 @@ def collect_recovery_command_strings(search_path: pathlib.Path) -> list[str]:
     return commands
 
 
-def collect_recorded_recovery_command_records(
-    *, search_paths: Sequence[pathlib.Path] | None = None
-) -> list[dict[str, str]]:
-    resolved_search_paths = iter_prior_family_recovery_search_paths(search_paths)
-    records: list[dict[str, str]] = []
+def build_recovery_search_path_cache_entry(
+    search_path: pathlib.Path,
+) -> tuple[str, int | None, int | None]:
+    resolved_path = search_path.expanduser().resolve(strict=False)
+    try:
+        stat_result = resolved_path.stat()
+    except OSError:
+        return (str(resolved_path), None, None)
+    return (str(resolved_path), stat_result.st_mtime_ns, stat_result.st_size)
+
+
+@functools.lru_cache(maxsize=512)
+def _collect_recovery_command_strings_cached(
+    search_path: str,
+    mtime_ns: int | None,
+    size: int | None,
+) -> tuple[str, ...]:
+    del mtime_ns, size
+    return tuple(collect_recovery_command_strings(pathlib.Path(search_path)))
+
+
+@functools.lru_cache(maxsize=128)
+def _collect_recorded_recovery_command_records_cached(
+    search_path_entries: tuple[tuple[str, int | None, int | None], ...],
+) -> tuple[tuple[tuple[str, str], ...], ...]:
+    records: list[tuple[tuple[str, str], ...]] = []
     seen_commands: set[str] = set()
     seen_command_targets: set[tuple[str, ...]] = set()
-    for search_path in resolved_search_paths:
-        if not search_path.exists():
+    for search_path, mtime_ns, size in search_path_entries:
+        if mtime_ns is None:
             continue
-        for command in collect_recovery_command_strings(search_path):
+        for command in _collect_recovery_command_strings_cached(search_path, mtime_ns, size):
             if command in seen_commands:
                 continue
             command_details = extract_recorded_recovery_command_details(command)
@@ -407,23 +429,36 @@ def collect_recorded_recovery_command_records(
             seen_command_targets.add(command_target_key)
             _, target_family_report_json, _ = build_report_paths(output_prefix)
             records.append(
-                {
-                    "command": command,
-                    "helper_name": helper_name,
-                    "prior_family_report_json": prior_family_report_json,
-                    "output_prefix": str(output_prefix),
-                    "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
-                    "source": "recorded",
-                    "search_path": str(search_path),
-                    **(
-                        {"bundle_label": str(command_details["bundle_label"])}
-                        if isinstance(command_details.get("bundle_label"), str)
-                        and command_details["bundle_label"]
-                        else {}
-                    ),
-                }
+                tuple(
+                    {
+                        "command": command,
+                        "helper_name": helper_name,
+                        "prior_family_report_json": prior_family_report_json,
+                        "output_prefix": str(output_prefix),
+                        "target_family_report_json": str(target_family_report_json.resolve(strict=False)),
+                        "source": "recorded",
+                        "search_path": search_path,
+                        **(
+                            {"bundle_label": str(command_details["bundle_label"])}
+                            if isinstance(command_details.get("bundle_label"), str)
+                            and command_details["bundle_label"]
+                            else {}
+                        ),
+                    }.items()
+                )
             )
-    return records
+    return tuple(records)
+
+
+def collect_recorded_recovery_command_records(
+    *, search_paths: Sequence[pathlib.Path] | None = None
+) -> list[dict[str, str]]:
+    resolved_search_paths = iter_prior_family_recovery_search_paths(search_paths)
+    search_path_entries = tuple(
+        build_recovery_search_path_cache_entry(search_path) for search_path in resolved_search_paths
+    )
+    cached_records = _collect_recorded_recovery_command_records_cached(search_path_entries)
+    return [dict(record_items) for record_items in cached_records]
 
 
 def find_recorded_bundle_labels_for_output_prefix(
