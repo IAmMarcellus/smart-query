@@ -152,6 +152,58 @@ def extract_backtick_commands(line: str) -> list[str]:
     return [match.group(1).strip() for match in re.finditer(r"`([^`]+)`", line)]
 
 
+SUMMARY_RECORDED_COMMAND_LIST_FIELDS = (
+    "recorded_recovery_commands",
+    "prior_family_recovery_commands",
+    "prior_family_recovery_reconstruction_commands",
+    "prior_family_recovery_reconstruction_executable_commands",
+    "prior_family_recovery_reconstruction_auto_runnable_commands",
+    "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands",
+    "prior_family_recovery_blocked_report_recorded_recovery_commands",
+)
+SUMMARY_RECORDED_STEP_HANDOFF_FIELDS = (
+    "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs",
+)
+FIRST_MANUAL_INTERVENTION_COMMAND_LIST_FIELDS = (
+    "commands",
+    "executable_commands",
+    "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands",
+)
+FIRST_MANUAL_INTERVENTION_STEP_HANDOFF_FIELDS = (
+    "step_handoffs",
+    "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs",
+)
+
+
+def append_normalized_command(
+    commands: list[str],
+    seen_commands: set[str],
+    command: object,
+) -> None:
+    if not isinstance(command, str):
+        return
+    normalized_command = command.strip()
+    if not normalized_command or normalized_command in seen_commands:
+        return
+    seen_commands.add(normalized_command)
+    commands.append(normalized_command)
+
+
+def iter_step_handoff_command_strings(step_handoffs: object) -> list[str]:
+    commands: list[str] = []
+    seen_commands: set[str] = set()
+
+    if not isinstance(step_handoffs, list):
+        return commands
+
+    for step_handoff in step_handoffs:
+        if not isinstance(step_handoff, dict):
+            continue
+        append_normalized_command(commands, seen_commands, step_handoff.get("command"))
+
+    return commands
+
+
 def extract_recorded_recovery_command_details(command: str) -> dict[str, str] | None:
     try:
         argv = shlex.split(command)
@@ -269,11 +321,7 @@ def iter_summary_json_recorded_command_strings(payload: object) -> list[str]:
     seen_commands: set[str] = set()
 
     def append_command(command: str) -> None:
-        normalized_command = command.strip()
-        if not normalized_command or normalized_command in seen_commands:
-            return
-        seen_commands.add(normalized_command)
-        commands.append(normalized_command)
+        append_normalized_command(commands, seen_commands, command)
 
     def visit(node: object) -> None:
         if isinstance(node, dict):
@@ -281,11 +329,16 @@ def iter_summary_json_recorded_command_strings(payload: object) -> list[str]:
             command = node.get("command")
             if source == "recorded" and isinstance(command, str):
                 append_command(command)
-            recorded_recovery_commands = node.get("recorded_recovery_commands")
-            if isinstance(recorded_recovery_commands, list):
+            for field_name in SUMMARY_RECORDED_COMMAND_LIST_FIELDS:
+                recorded_recovery_commands = node.get(field_name)
+                if not isinstance(recorded_recovery_commands, list):
+                    continue
                 for recorded_command in recorded_recovery_commands:
                     if isinstance(recorded_command, str):
                         append_command(recorded_command)
+            for field_name in SUMMARY_RECORDED_STEP_HANDOFF_FIELDS:
+                for step_handoff_command in iter_step_handoff_command_strings(node.get(field_name)):
+                    append_command(step_handoff_command)
             dependency_chain_lines = node.get("dependency_chain_lines")
             if isinstance(dependency_chain_lines, list):
                 for chain_line in dependency_chain_lines:
@@ -307,35 +360,60 @@ def iter_summary_json_recorded_command_strings(payload: object) -> list[str]:
 def iter_first_manual_intervention_command_strings(payload: object) -> list[str]:
     if not isinstance(payload, dict):
         return []
-    if not isinstance(payload.get("requested_prior_family_report_json"), str):
-        return []
-    if not isinstance(payload.get("checkpoint_status"), str):
-        return []
 
     commands: list[str] = []
     seen_commands: set[str] = set()
 
     def append_command(command: object) -> None:
-        if not isinstance(command, str):
+        append_normalized_command(commands, seen_commands, command)
+
+    def is_first_manual_intervention_payload(node: object) -> bool:
+        if not isinstance(node, dict):
+            return False
+
+        has_manual_checkpoint_identity = any(
+            isinstance(node.get(field_name), str) and str(node.get(field_name)).strip()
+            for field_name in ("requested_prior_family_report_json", "summary_json_path", "checkpoint_status")
+        )
+        has_manual_handoff_fields = any(
+            isinstance(node.get(field_name), list) and bool(node.get(field_name))
+            for field_name in (
+                *FIRST_MANUAL_INTERVENTION_COMMAND_LIST_FIELDS,
+                *FIRST_MANUAL_INTERVENTION_STEP_HANDOFF_FIELDS,
+            )
+        )
+        has_manual_summary_fields = any(
+            field_name in node
+            for field_name in (
+                "prior_family_recovery_reconstruction_first_manual_intervention_segment_index",
+                "prior_family_recovery_reconstruction_first_manual_intervention_source",
+                "prior_family_recovery_reconstruction_first_manual_intervention_status",
+            )
+        )
+        return (has_manual_checkpoint_identity and has_manual_handoff_fields) or (
+            has_manual_handoff_fields and has_manual_summary_fields
+        )
+
+    def visit(node: object) -> None:
+        if isinstance(node, dict):
+            if is_first_manual_intervention_payload(node):
+                for field_name in FIRST_MANUAL_INTERVENTION_COMMAND_LIST_FIELDS:
+                    executable_commands = node.get(field_name)
+                    if not isinstance(executable_commands, list):
+                        continue
+                    for command in executable_commands:
+                        append_command(command)
+                for field_name in FIRST_MANUAL_INTERVENTION_STEP_HANDOFF_FIELDS:
+                    for step_handoff_command in iter_step_handoff_command_strings(node.get(field_name)):
+                        append_command(step_handoff_command)
+            for value in node.values():
+                visit(value)
             return
-        normalized_command = command.strip()
-        if not normalized_command or normalized_command in seen_commands:
-            return
-        seen_commands.add(normalized_command)
-        commands.append(normalized_command)
+        if isinstance(node, list):
+            for value in node:
+                visit(value)
 
-    executable_commands = payload.get("executable_commands")
-    if isinstance(executable_commands, list):
-        for command in executable_commands:
-            append_command(command)
-
-    step_handoffs = payload.get("step_handoffs")
-    if isinstance(step_handoffs, list):
-        for step_handoff in step_handoffs:
-            if not isinstance(step_handoff, dict):
-                continue
-            append_command(step_handoff.get("command"))
-
+    visit(payload)
     return commands
 
 
@@ -3736,6 +3814,139 @@ BLOCKED_REPORT_DIAGNOSTICS_COMMAND_EVIDENCE_FIELDS = (
 )
 
 
+def has_meaningful_blocked_report_diagnostics_command_evidence(
+    diagnostics: dict[str, object] | None,
+) -> bool:
+    if not isinstance(diagnostics, dict):
+        return False
+
+    for field_name in (
+        "recovery_command_candidate_count",
+        "recorded_recovery_command_count",
+        "inferred_local_rebuild_command_count",
+    ):
+        if is_meaningful_blocked_report_diagnostics_scalar(diagnostics.get(field_name)):
+            return True
+
+    for field_name in (
+        "recorded_recovery_commands",
+        "inferred_local_rebuild_commands",
+        "dependency_chain_lines",
+    ):
+        field_value = diagnostics.get(field_name)
+        if isinstance(field_value, list) and field_value:
+            return True
+
+    return False
+
+
+def extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
+    progress: dict[str, object] | None,
+) -> dict[str, object] | None:
+    if not isinstance(progress, dict):
+        return None
+
+    recorded_recovery_commands: list[str] = []
+    inferred_local_rebuild_commands: list[str] = []
+    seen_commands: set[str] = set()
+    for step in normalize_recovery_progress_plan_steps(progress):
+        command = step.get("command")
+        if not isinstance(command, str):
+            continue
+        normalized_command = command.strip()
+        if not normalized_command or normalized_command in seen_commands:
+            continue
+        seen_commands.add(normalized_command)
+        if str(step.get("source") or "recorded") == "inferred_local_split_bundle":
+            inferred_local_rebuild_commands.append(normalized_command)
+        else:
+            recorded_recovery_commands.append(normalized_command)
+
+    recovery_command_candidate_count = (
+        len(recorded_recovery_commands) + len(inferred_local_rebuild_commands)
+    )
+    if recovery_command_candidate_count <= 0:
+        return None
+
+    evidence: dict[str, object] = {
+        "recovery_command_candidate_count": recovery_command_candidate_count,
+        "recorded_recovery_command_count": len(recorded_recovery_commands),
+        "inferred_local_rebuild_command_count": len(inferred_local_rebuild_commands),
+        "recorded_recovery_commands": recorded_recovery_commands,
+        "inferred_local_rebuild_commands": inferred_local_rebuild_commands,
+    }
+    missing_prior_family_report_json = progress.get("blocked_report_json")
+    if not isinstance(missing_prior_family_report_json, str) or not missing_prior_family_report_json:
+        missing_prior_family_report_json = progress.get("terminal_blocked_report_json")
+    if isinstance(missing_prior_family_report_json, str) and missing_prior_family_report_json:
+        resolved_missing_prior_family_report_json = pathlib.Path(
+            missing_prior_family_report_json
+        ).expanduser().resolve(strict=False)
+        evidence["missing_prior_family_report_json"] = str(resolved_missing_prior_family_report_json)
+        evidence["missing_prior_family_report_exists"] = resolved_missing_prior_family_report_json.exists()
+
+    return evidence
+
+
+def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
+    blocked_report_diagnostics: dict[str, object] | None,
+    *progress_candidates: dict[str, object] | None,
+) -> dict[str, object] | None:
+    if not isinstance(blocked_report_diagnostics, dict):
+        return blocked_report_diagnostics
+    if has_meaningful_blocked_report_diagnostics_command_evidence(blocked_report_diagnostics):
+        return blocked_report_diagnostics
+
+    promoted_diagnostics = dict(blocked_report_diagnostics)
+    for progress in progress_candidates:
+        evidence = extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(progress)
+        if evidence is None:
+            continue
+
+        for field_name in (
+            "missing_prior_family_report_json",
+            "missing_prior_family_report_exists",
+        ):
+            if promoted_diagnostics.get(field_name) is None and evidence.get(field_name) is not None:
+                promoted_diagnostics[field_name] = evidence[field_name]
+
+        for field_name in (
+            "recovery_command_candidate_count",
+            "recorded_recovery_command_count",
+            "inferred_local_rebuild_command_count",
+        ):
+            current_value = promoted_diagnostics.get(field_name)
+            fallback_value = evidence.get(field_name)
+            if current_value is None and fallback_value is not None:
+                promoted_diagnostics[field_name] = fallback_value
+                continue
+            if (
+                isinstance(current_value, (int, float))
+                and not isinstance(current_value, bool)
+                and current_value <= 0
+                and isinstance(fallback_value, (int, float))
+                and not isinstance(fallback_value, bool)
+                and fallback_value > 0
+            ):
+                promoted_diagnostics[field_name] = fallback_value
+
+        for field_name in (
+            "recorded_recovery_commands",
+            "inferred_local_rebuild_commands",
+        ):
+            current_value = promoted_diagnostics.get(field_name)
+            fallback_value = evidence.get(field_name)
+            if isinstance(current_value, list) and current_value:
+                continue
+            if isinstance(fallback_value, list) and fallback_value:
+                promoted_diagnostics[field_name] = list(fallback_value)
+
+        if has_meaningful_blocked_report_diagnostics_command_evidence(promoted_diagnostics):
+            break
+
+    return promoted_diagnostics
+
+
 def summarize_blocked_report_diagnostics_merge_metadata(
     primary_source_name: str,
     contributed_field_names_by_source: dict[str, set[str]],
@@ -4433,15 +4644,29 @@ def write_prior_family_recovery_failure_summary(
         prior_family_recovery_diagnostics,
         preferred_recovery_progress_for_summary,
     )
+    blocked_report_diagnostics: dict[str, object] | None = None
+    blocked_report_diagnostics_source: str | None = None
     blocked_report_diagnostics_merge_metadata: dict[str, object] | None = None
     blocked_report_recovery_progress_for_summary: tuple[str, dict[str, object]] | None = None
     if blocked_report_diagnostics_for_summary is not None:
-        _, blocked_report_diagnostics, blocked_report_diagnostics_merge_metadata = (
-            blocked_report_diagnostics_for_summary
-        )
+        (
+            blocked_report_diagnostics_source,
+            blocked_report_diagnostics,
+            blocked_report_diagnostics_merge_metadata,
+        ) = blocked_report_diagnostics_for_summary
         blocked_report_recovery_progress_for_summary = (
             select_preferred_blocked_report_recovery_progress_for_summary(
                 blocked_report_diagnostics,
+            )
+        )
+        blocked_report_recovery_progress = None
+        if blocked_report_recovery_progress_for_summary is not None:
+            _, blocked_report_recovery_progress = blocked_report_recovery_progress_for_summary
+        blocked_report_diagnostics = (
+            promote_recovery_progress_command_evidence_into_blocked_report_diagnostics(
+                blocked_report_diagnostics,
+                blocked_report_recovery_progress,
+                preferred_recovery_progress,
             )
         )
     summary = {
@@ -4475,12 +4700,7 @@ def write_prior_family_recovery_failure_summary(
             preferred_recovery_progress,
             prefix="prior_family_recovery_",
         )
-    if blocked_report_diagnostics_for_summary is not None:
-        (
-            blocked_report_diagnostics_source,
-            blocked_report_diagnostics,
-            blocked_report_diagnostics_merge_metadata,
-        ) = blocked_report_diagnostics_for_summary
+    if blocked_report_diagnostics_for_summary is not None and blocked_report_diagnostics is not None:
         summary["prior_family_recovery_blocked_report_diagnostics_source"] = (
             blocked_report_diagnostics_source
         )
