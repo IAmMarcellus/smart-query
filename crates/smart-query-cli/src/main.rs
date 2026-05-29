@@ -1205,7 +1205,7 @@ impl QueryMergedHit {
         no_rerank: bool,
         score_mode: QueryDisplayScoreMode,
     ) -> Option<QueryRoutedHit> {
-        let sort_score = self.fused_score(lexical_total, vector_total);
+        let sort_score = self.sort_score(lexical_total, vector_total, no_rerank, score_mode);
         match (self.lexical_hit, self.vector_hit) {
             (Some(mut lexical_hit), Some(vector_hit)) => {
                 lexical_hit.hit_source = HitSource::Hybrid;
@@ -1296,7 +1296,13 @@ impl QueryMergedHit {
         }
     }
 
-    fn fused_score(&self, lexical_total: usize, vector_total: usize) -> f32 {
+    fn sort_score(
+        &self,
+        lexical_total: usize,
+        vector_total: usize,
+        _no_rerank: bool,
+        _score_mode: QueryDisplayScoreMode,
+    ) -> f32 {
         let lexical_score = self
             .lexical_rank
             .map(|rank| rank_fraction(rank, lexical_total))
@@ -2101,11 +2107,32 @@ fn rerank_expand_single_term_hits(
 
     let term = &query_tokens[0];
     hits.sort_by(|left, right| {
-        expand_single_term_bucket(right, term, candidate_limited)
-            .cmp(&expand_single_term_bucket(left, term, candidate_limited))
+        let left_bucket = if no_rerank {
+            expand_single_term_no_rerank_bucket(left, term)
+        } else {
+            expand_single_term_bucket(left, term, candidate_limited)
+        };
+        let right_bucket = if no_rerank {
+            expand_single_term_no_rerank_bucket(right, term)
+        } else {
+            expand_single_term_bucket(right, term, candidate_limited)
+        };
+        let left_quality = if no_rerank {
+            expand_single_term_no_rerank_quality(left, term)
+        } else {
+            expand_single_term_quality(left, term, candidate_limited)
+        };
+        let right_quality = if no_rerank {
+            expand_single_term_no_rerank_quality(right, term)
+        } else {
+            expand_single_term_quality(right, term, candidate_limited)
+        };
+
+        right_bucket
+            .cmp(&left_bucket)
             .then_with(|| {
-                expand_single_term_quality(right, term, candidate_limited)
-                    .partial_cmp(&expand_single_term_quality(left, term, candidate_limited))
+                right_quality
+                    .partial_cmp(&left_quality)
                     .unwrap_or(Ordering::Equal)
             })
             .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
@@ -2132,18 +2159,36 @@ fn rerank_expand_single_term_hits(
     }
 
     hits.sort_by(|left, right| {
+        let left_bucket = if no_rerank {
+            expand_single_term_no_rerank_bucket(left, term)
+        } else {
+            expand_single_term_bucket(left, term, candidate_limited)
+        };
+        let right_bucket = if no_rerank {
+            expand_single_term_no_rerank_bucket(right, term)
+        } else {
+            expand_single_term_bucket(right, term, candidate_limited)
+        };
+        let left_quality = if no_rerank {
+            expand_single_term_no_rerank_quality(left, term)
+        } else {
+            expand_single_term_quality(left, term, candidate_limited)
+        };
+        let right_quality = if no_rerank {
+            expand_single_term_no_rerank_quality(right, term)
+        } else {
+            expand_single_term_quality(right, term, candidate_limited)
+        };
+
         right
             .routing_score
             .unwrap_or(right.score)
             .partial_cmp(&left.routing_score.unwrap_or(left.score))
             .unwrap_or(Ordering::Equal)
+            .then_with(|| right_bucket.cmp(&left_bucket))
             .then_with(|| {
-                expand_single_term_bucket(right, term, candidate_limited)
-                    .cmp(&expand_single_term_bucket(left, term, candidate_limited))
-            })
-            .then_with(|| {
-                expand_single_term_quality(right, term, candidate_limited)
-                    .partial_cmp(&expand_single_term_quality(left, term, candidate_limited))
+                right_quality
+                    .partial_cmp(&left_quality)
                     .unwrap_or(Ordering::Equal)
             })
             .then_with(|| source_priority(right.hit_source).cmp(&source_priority(left.hit_source)))
@@ -2304,6 +2349,132 @@ fn expand_single_term_quality(hit: &RawHit, term: &str, candidate_limited: bool)
             0.0
         }
         - if has_topic_family { 0.05 } else { 0.0 })
+    .clamp(0.0, 1.0)
+}
+
+fn expand_single_term_no_rerank_bucket(hit: &RawHit, term: &str) -> u8 {
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    if line_tokens.is_empty() {
+        return 0;
+    }
+
+    let term_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == term).then_some(index))
+        .collect::<Vec<_>>();
+    if term_positions.is_empty() {
+        return 0;
+    }
+
+    let early_primary = term_positions
+        .first()
+        .copied()
+        .is_some_and(|index| index <= 1);
+    let definition_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == "definition").then_some(index))
+        .collect::<Vec<_>>();
+    let definition_lead = definition_positions
+        .first()
+        .copied()
+        .is_some_and(|index| index == 0)
+        && line_tokens.get(1).is_some_and(|token| token == "of")
+        && term_positions
+            .iter()
+            .any(|term_index| *term_index > 1 && *term_index <= 4);
+    let near_definition = definition_positions.iter().any(|definition_index| {
+        term_positions
+            .iter()
+            .any(|term_index| *definition_index < *term_index && term_index - definition_index <= 3)
+    });
+    let has_importance_family = line_tokens.iter().any(|token| token == "importance")
+        && line_tokens.iter().any(|token| token == "effective");
+    let has_topic_family = line_tokens.iter().any(|token| token == "topic")
+        || line_tokens.iter().any(|token| token == "debates")
+        || line_tokens.iter().any(|token| token == "state");
+
+    if definition_lead && !has_importance_family {
+        6
+    } else if near_definition && early_primary && has_importance_family {
+        5
+    } else if near_definition && early_primary && !has_importance_family {
+        4
+    } else if early_primary && !has_topic_family && !has_importance_family {
+        3
+    } else if has_topic_family {
+        2
+    } else if has_importance_family {
+        1
+    } else {
+        0
+    }
+}
+
+fn expand_single_term_no_rerank_quality(hit: &RawHit, term: &str) -> f32 {
+    let line_tokens = compatibility_tokens(&hit.snippet);
+    if line_tokens.is_empty() {
+        return 0.0;
+    }
+
+    let term_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == term).then_some(index))
+        .collect::<Vec<_>>();
+    if term_positions.is_empty() {
+        return 0.0;
+    }
+
+    let early_primary = term_positions
+        .first()
+        .copied()
+        .is_some_and(|index| index <= 1);
+    let definition_positions = line_tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token == "definition").then_some(index))
+        .collect::<Vec<_>>();
+    let definition_lead = definition_positions
+        .first()
+        .copied()
+        .is_some_and(|index| index == 0)
+        && line_tokens.get(1).is_some_and(|token| token == "of")
+        && term_positions
+            .iter()
+            .any(|term_index| *term_index > 1 && *term_index <= 4);
+    let near_definition = definition_positions.iter().any(|definition_index| {
+        term_positions
+            .iter()
+            .any(|term_index| *definition_index < *term_index && term_index - definition_index <= 3)
+    });
+    let has_importance_family = line_tokens.iter().any(|token| token == "importance")
+        && line_tokens.iter().any(|token| token == "effective");
+    let has_topic_family = line_tokens.iter().any(|token| token == "topic")
+        || line_tokens.iter().any(|token| token == "debates")
+        || line_tokens.iter().any(|token| token == "state");
+    let compactness = term_positions.len() as f32 / line_tokens.len() as f32;
+
+    (hit.score * 0.22
+        + compactness * 0.28
+        + if definition_lead { 0.24 } else { 0.0 }
+        + if near_definition && early_primary {
+            0.16
+        } else {
+            0.0
+        }
+        + if early_primary && !near_definition {
+            0.12
+        } else {
+            0.0
+        }
+        - if has_importance_family && !definition_lead {
+            0.05
+        } else {
+            0.0
+        }
+        - if has_topic_family { 0.04 } else { 0.0 })
     .clamp(0.0, 1.0)
 }
 
