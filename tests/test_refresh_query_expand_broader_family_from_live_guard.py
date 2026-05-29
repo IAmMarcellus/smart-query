@@ -6646,6 +6646,29 @@ class MainFlowTests(unittest.TestCase):
                     "recovery_command_candidate_count",
                 ],
             )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources"
+                ],
+                ["prior_family_recovery_progress.inspection"],
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources"
+                ],
+                [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_merge_field_sources"],
+                {
+                    "inferred_local_rebuild_command_count": "prior_family_recovery_progress.inspection",
+                    "inferred_local_rebuild_commands": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_command_count": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_command_records": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_commands": "prior_family_recovery_progress.inspection",
+                    "recovery_command_candidate_count": "prior_family_recovery_progress.inspection",
+                },
+            )
             checkpoint_summary_path = pathlib.Path(
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
@@ -6675,6 +6698,25 @@ class MainFlowTests(unittest.TestCase):
                     "recorded_recovery_commands",
                     "recovery_command_candidate_count",
                 ],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_mixed_source_command_merge_sources"],
+                ["prior_family_recovery_progress.inspection"],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_mixed_source_recovery_progress_merge_sources"],
+                [],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_merge_field_sources"],
+                {
+                    "inferred_local_rebuild_command_count": "prior_family_recovery_progress.inspection",
+                    "inferred_local_rebuild_commands": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_command_count": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_command_records": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_commands": "prior_family_recovery_progress.inspection",
+                    "recovery_command_candidate_count": "prior_family_recovery_progress.inspection",
+                },
             )
 
     def test_write_prior_family_recovery_failure_summary_merges_partial_blocked_report_command_fields_from_fallback_source(self) -> None:
