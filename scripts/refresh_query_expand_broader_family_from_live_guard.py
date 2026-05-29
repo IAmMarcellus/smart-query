@@ -1390,6 +1390,12 @@ def extract_sq_report_timestamp(report_json: str) -> datetime.datetime | None:
         return None
 
 
+def report_json_path_exists(report_json: object) -> bool | None:
+    if not isinstance(report_json, str) or not report_json:
+        return None
+    return pathlib.Path(report_json).expanduser().exists()
+
+
 def summarize_manual_intervention_report_json_chain_details(
     report_json_chain: Sequence[object],
 ) -> dict[str, object]:
@@ -1400,7 +1406,7 @@ def summarize_manual_intervention_report_json_chain_details(
     details: dict[str, object] = {
         "report_json_chain_count": len(normalized_chain),
         "root_report_json": normalized_chain[0],
-        "root_report_json_exists": pathlib.Path(normalized_chain[0]).expanduser().exists(),
+        "root_report_json_exists": bool(report_json_path_exists(normalized_chain[0])),
     }
 
     for index, report_json in enumerate(normalized_chain, start=1):
@@ -2179,6 +2185,9 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
             target_report_json = segment.get("target_report_json")
             if isinstance(target_report_json, str) and target_report_json:
                 manual_intervention_summary["target_report_json"] = target_report_json
+                target_report_json_exists = report_json_path_exists(target_report_json)
+                if target_report_json_exists is not None:
+                    manual_intervention_summary["target_report_json_exists"] = target_report_json_exists
             blocked_prerequisite_report_jsons = segment.get("blocked_prerequisite_report_jsons")
             if (
                 isinstance(blocked_prerequisite_report_jsons, list)
@@ -2195,6 +2204,13 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
                 manual_intervention_summary[
                     "primary_blocked_prerequisite_report_json"
                 ] = normalized_blocked_prerequisite_report_jsons[0]
+                primary_blocked_prerequisite_report_json_exists = report_json_path_exists(
+                    normalized_blocked_prerequisite_report_jsons[0]
+                )
+                if primary_blocked_prerequisite_report_json_exists is not None:
+                    manual_intervention_summary[
+                        "primary_blocked_prerequisite_report_json_exists"
+                    ] = primary_blocked_prerequisite_report_json_exists
             step_handoffs = collect_prior_family_reconstruction_segment_step_handoffs(segment)
             if step_handoffs:
                 manual_intervention_summary["step_handoffs"] = step_handoffs
@@ -2426,6 +2442,9 @@ def copy_prior_family_reconstruction_summary_fields(
             summary[
                 "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json"
             ] = target_report_json
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json_exists"
+            ] = bool(first_manual_intervention.get("target_report_json_exists"))
         executable_commands = first_manual_intervention.get("executable_commands")
         if isinstance(executable_commands, list) and executable_commands:
             normalized_executable_commands = [
@@ -2499,6 +2518,9 @@ def copy_prior_family_reconstruction_summary_fields(
             summary[
                 "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json"
             ] = primary_blocked_prerequisite_report_json
+            summary[
+                "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json_exists"
+            ] = bool(first_manual_intervention.get("primary_blocked_prerequisite_report_json_exists"))
 
 
 def build_prior_family_reconstruction_script_path(summary_path: pathlib.Path) -> pathlib.Path:
@@ -2676,6 +2698,53 @@ def normalize_blocked_report_diagnostics_summary_payload(
             payload[field_name] = normalized_records
 
     return payload or None
+
+
+def resolve_blocked_report_mixed_source_merge_present(summary: dict[str, object]) -> bool:
+    explicit_value = summary.get("prior_family_recovery_blocked_report_mixed_source_merge_present")
+    if explicit_value is not None:
+        return bool(explicit_value)
+
+    selected_source_names = summary.get("prior_family_recovery_blocked_report_selected_source_names")
+    if isinstance(selected_source_names, list):
+        normalized_selected_source_names = [
+            source_name
+            for source_name in selected_source_names
+            if isinstance(source_name, str) and source_name
+        ]
+        if len(normalized_selected_source_names) > 1:
+            return True
+
+    merge_status = summary.get("prior_family_recovery_blocked_report_merge_status")
+    if isinstance(merge_status, str) and merge_status and merge_status != "single_source":
+        return True
+
+    for field_name in (
+        "prior_family_recovery_blocked_report_mixed_source_command_merge_sources",
+        "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources",
+    ):
+        merge_sources = summary.get(field_name)
+        if isinstance(merge_sources, list) and any(
+            isinstance(source_name, str) and source_name for source_name in merge_sources
+        ):
+            return True
+
+    merge_field_names_by_source = summary.get(
+        "prior_family_recovery_blocked_report_merge_field_names_by_source"
+    )
+    if isinstance(merge_field_names_by_source, dict):
+        normalized_source_names = [
+            source_name
+            for source_name, field_names in merge_field_names_by_source.items()
+            if isinstance(source_name, str)
+            and source_name
+            and isinstance(field_names, list)
+            and any(isinstance(field_name, str) and field_name for field_name in field_names)
+        ]
+        if len(normalized_source_names) > 1:
+            return True
+
+    return False
 
 
 def render_prior_family_first_manual_intervention_summary(
@@ -2865,6 +2934,13 @@ def render_prior_family_first_manual_intervention_summary(
     )
     if isinstance(target_report_json, str) and target_report_json:
         payload["target_report_json"] = target_report_json
+        target_report_json_exists = summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json_exists"
+        )
+        if target_report_json_exists is None:
+            target_report_json_exists = report_json_path_exists(target_report_json)
+        if target_report_json_exists is not None:
+            payload["target_report_json_exists"] = bool(target_report_json_exists)
 
     executable_commands = summary.get(
         "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands"
@@ -2940,6 +3016,17 @@ def render_prior_family_first_manual_intervention_summary(
         payload[
             "primary_blocked_prerequisite_report_json"
         ] = primary_blocked_prerequisite_report_json
+        primary_blocked_prerequisite_report_json_exists = summary.get(
+            "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json_exists"
+        )
+        if primary_blocked_prerequisite_report_json_exists is None:
+            primary_blocked_prerequisite_report_json_exists = report_json_path_exists(
+                primary_blocked_prerequisite_report_json
+            )
+        if primary_blocked_prerequisite_report_json_exists is not None:
+            payload["primary_blocked_prerequisite_report_json_exists"] = bool(
+                primary_blocked_prerequisite_report_json_exists
+            )
 
     reconstruction_script_path = summary.get("prior_family_recovery_reconstruction_script_path")
     if isinstance(reconstruction_script_path, str) and reconstruction_script_path:
@@ -3065,8 +3152,8 @@ def render_prior_family_first_manual_intervention_summary(
             payload["blocked_report_merge_field_names_by_source"] = (
                 normalized_blocked_report_merge_field_names_by_source
             )
-    payload["blocked_report_mixed_source_merge_present"] = bool(
-        summary.get("prior_family_recovery_blocked_report_mixed_source_merge_present")
+    payload["blocked_report_mixed_source_merge_present"] = (
+        resolve_blocked_report_mixed_source_merge_present(summary)
     )
 
     return payload
@@ -3190,6 +3277,10 @@ def render_prior_family_reconstruction_script(
         target_report_json = first_manual_intervention.get("target_report_json")
         if isinstance(target_report_json, str) and target_report_json:
             lines.append(f"# Manual intervention target report: {target_report_json}")
+            lines.append(
+                "# Manual intervention target report exists: "
+                f"{str(bool(first_manual_intervention.get('target_report_json_exists'))).lower()}"
+            )
         executable_commands = first_manual_intervention.get("executable_commands")
         if isinstance(executable_commands, list) and executable_commands:
             normalized_executable_commands = [
@@ -3222,6 +3313,10 @@ def render_prior_family_reconstruction_script(
             lines.append(
                 "# Primary blocked prerequisite report: "
                 f"{primary_blocked_prerequisite_report_json}"
+            )
+            lines.append(
+                "# Primary blocked prerequisite report exists: "
+                f"{str(bool(first_manual_intervention.get('primary_blocked_prerequisite_report_json_exists'))).lower()}"
             )
         blocked_prerequisite_report_jsons = first_manual_intervention.get(
             "blocked_prerequisite_report_jsons"
@@ -3513,7 +3608,7 @@ def render_prior_family_recovery_document(
     )
     lines.append(
         "- Blocked report mixed-source merge present: "
-        f"`{bool(summary.get('prior_family_recovery_blocked_report_mixed_source_merge_present'))}`"
+        f"`{resolve_blocked_report_mixed_source_merge_present(summary)}`"
     )
 
     blocked_report_merge_field_sources = summary.get(
@@ -3843,6 +3938,10 @@ def render_prior_family_recovery_document(
             lines.append(
                 f"- Target report: `{first_manual_intervention_target_report_json}`"
             )
+            lines.append(
+                "- Target report exists: "
+                f"`{str(bool(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_target_report_json_exists'))).lower()}`"
+            )
         if (
             isinstance(first_manual_intervention_executable_commands, list)
             and first_manual_intervention_executable_commands
@@ -3862,6 +3961,10 @@ def render_prior_family_recovery_document(
             lines.append(
                 "- Primary blocked prerequisite report: "
                 f"`{first_manual_intervention_primary_blocked_prerequisite_report_json}`"
+            )
+            lines.append(
+                "- Primary blocked prerequisite report exists: "
+                f"`{str(bool(summary.get('prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json_exists'))).lower()}`"
             )
         if (
             isinstance(first_manual_intervention_blocked_prerequisite_report_jsons, list)

@@ -697,20 +697,21 @@
 
 ## Current focus
 
-- Keep `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json` authoritative and keep bundle `1778717417107061349-1816889` / `/tmp/sq-20260514T0008Z-candidate-limit-live-refresh-next23-pair.json` as the newest comparable local read.
-- Use the newest-local qmd-internal aliases to read the active split honestly: local runtime reopening is currently `default_order + replay_order + after_reset_order`, qmd default and qmd replay have collapsed together on the newest local row, smart-query default is still red later at `#4`, smart-query replay is still red immediately at `#1`, and the newest-local qmd-internal bucket set still includes `after_reset_order` on the same `qmd-state-typed-plan` query shape.
-- Keep compare/helper work scoped to evidence surfaces that directly protect this broader `expand:` family read; do not spend the lane on polish-only cleanup while the checked-family parity seam is still open.
-- Preserve the adjacent green retrieval/test lanes and keep smart-query runtime fixed until a mismatch survives across the checked qmd default / replay / reset family instead of branch-flipping between sibling rows.
+- Keep `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json` authoritative and keep bundle `1778861423839549523-1450207` plus `/tmp/sq-20260515T1608Z-candidate-limit-live-refresh-next57-{pair,family,family-current-code-reread}.json` as the newest checked comparable local read.
+- Treat `/tmp/sq-20260529T1019Z-candidate-limit-live-refresh-next122-live-guard-summary.json` plus its companion first-manual checkpoint JSON as the newest direct blocked-root authority handoff toward the missing `/tmp/sq-20260511T1354Z-live-refresh-family.json` root.
+- Keep compare/helper work scoped to evidence surfaces that directly protect this broader `expand:` blocked-root handoff read; do not spend the lane on polish-only cleanup while the checked-family parity seam is still open.
+- Preserve the adjacent green retrieval/test lanes, carry forward that live authority data now exercises `mixed_source_command_handoff`, and keep smart-query runtime fixed until a mismatch survives across the checked qmd default / replay / reset family.
 
 ## Blocked / watch
 
 - No hard toolchain blocker is active.
-- Runtime retarget remains intentionally blocked by checked-family evidence: `/tmp/sq-20260514T0008Z-candidate-limit-live-refresh-next23-family.json` still hardens to `contract_changed` / `blocked_on_contract_change`, while the 04:33 checked family still carries runtime-only `default_order + replay_order + after_reset_order + query_two + later_query_drift`.
-- Live broader qmd reruns are still the expensive step, so focused helper/compare slices remain the preferred iteration path unless the next move is explicitly another pair/family refresh.
-- The active watch item is now whether newest-local `default_order + replay_order + after_reset_order` persist while the newest bundle stays the active latest local red anchor on the same typed-plan shape, and whether the broader family keeps the same five-bucket runtime-only blocker set.
+- Runtime retarget remains intentionally blocked by checked-family evidence: `/tmp/sq-20260515T1608Z-candidate-limit-live-refresh-next57-family.json` still hardens to `contract_changed` / `blocked_on_contract_change`, while the 04:33 checked family still carries runtime-only `default_order + replay_order + after_reset_order + query_two + later_query_drift`.
+- Missing-root continuity remains the active practical blocker: next122 still bottoms out on absent `/tmp/sq-20260511T1354Z-live-refresh-family.json`, and the first-manual checkpoint now makes that stop explicit as a 51-command `manual_choice_required` handoff with `target_report_json_exists=false`.
+- Live broader qmd reruns are still the expensive step, so focused helper/compare slices remain the preferred iteration path unless missing-root continuity or the unchecked mixed-source live branch actually changes.
+- The active watch item is now whether live authority keeps `mixed_source_command_handoff` on future blocked-root refreshes, while recovery-progress-side mixed-source live variants and the ignored broader live-qmd `expand:` order/hit-set tests remain unchecked.
 - The runnable implementation is still narrower than qmd overall: no persistent postings index, no broad vector backend/model parity, no reranker-backed hybrid retrieval, and no qmd-like CLI `bench` surface even though the in-repo Criterion harness exists.
 - Benchmark watch items remain noisy rather than confirmed regressions. Use `make bench-watch` before treating them as tuning priorities.
 
 ## Next useful milestone
 
-Refresh one more comparable ignored-live sibling/family against `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json`, read it through the newest-local qmd-internal aliases, and decide whether latest-local `default_order + replay_order + after_reset_order` truly persist while the newest bundle stays the active latest local red anchor and `query_two + later_query_drift` stay family-only runtime blockers. Only if that checked-family evidence stabilizes should any narrower-target freeze or runtime conversation advance.
+Keep `/tmp/sq-20260529T1019Z-candidate-limit-live-refresh-next122-live-guard-summary.json` plus its companion first-manual checkpoint JSON as the active blocked-root authority pair, preserve the verified mixed-source/manual-choice handoff contract in script/tests, and only spend another live rerun once missing-root continuity toward `/tmp/sq-20260511T1354Z-live-refresh-family.json` or the unchecked mixed-source live branch actually changes. Only if that authority state moves should any narrower-target freeze or runtime conversation advance.

@@ -3469,6 +3469,8 @@ class ResolveHelperTests(unittest.TestCase):
             report_0455 = root / "sq-20260512T0455Z-candidate-limit-live-refresh-family.json"
             report_1319 = root / "sq-20260512T1319Z-candidate-limit-live-refresh-bundle-summary-family.json"
             report_0433 = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            target_report = root / "sq-20260513T0500Z-candidate-limit-live-refresh-family.json"
+            target_report.write_text("{}\n", encoding="utf-8")
 
             manual_intervention = MODULE.summarize_first_prior_family_reconstruction_manual_intervention(
                 [
@@ -3489,6 +3491,8 @@ class ResolveHelperTests(unittest.TestCase):
                             str(report_1319.resolve()),
                             str(report_0433.resolve()),
                         ],
+                        "target_report_json": str(target_report.resolve()),
+                        "blocked_prerequisite_report_jsons": [str(missing_root.resolve())],
                     }
                 ]
             )
@@ -3511,6 +3515,13 @@ class ResolveHelperTests(unittest.TestCase):
             manual_intervention["first_non_monotonic_report_json_pair"],
             [str(report_0248.resolve()), str(report_0245.resolve())],
         )
+        self.assertEqual(manual_intervention["target_report_json"], str(target_report.resolve()))
+        self.assertTrue(manual_intervention["target_report_json_exists"])
+        self.assertEqual(
+            manual_intervention["primary_blocked_prerequisite_report_json"],
+            str(missing_root.resolve()),
+        )
+        self.assertFalse(manual_intervention["primary_blocked_prerequisite_report_json_exists"])
 
     def test_collect_prior_family_reconstruction_segments_marks_missing_start_report_as_manual_intervention(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -4136,6 +4147,40 @@ class ResolveHelperTests(unittest.TestCase):
         self.assertIn("  - `/tmp/sq-root.json`", blocked_report_progress_section)
         self.assertIn("  - `/tmp/sq-blocked.json`", blocked_report_progress_section)
 
+    def test_write_prior_family_recovery_document_derives_mixed_source_merge_presence_when_flag_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+
+            document_path = MODULE.write_prior_family_recovery_document(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                summary={
+                    "status": "missing_prior_family_report",
+                    "prior_family_report_exists": False,
+                    "restore_missing_prior_family_chain_requested": True,
+                    "restore_missing_prior_family_chain_max_depth": 1,
+                    "prior_family_recovery_status": "blocked",
+                    "prior_family_recovery_start_report_json": "/tmp/sq-start.json",
+                    "prior_family_recovery_blocked_report_json": "/tmp/sq-blocked.json",
+                    "prior_family_recovery_blocked_report_diagnostics_source": "inspection.blocked_report_diagnostics",
+                    "prior_family_recovery_blocked_report_merge_status": "mixed_source_command_handoff",
+                    "prior_family_recovery_blocked_report_selected_source_names": [
+                        "inspection.blocked_report_diagnostics",
+                        "prior_family_recovery_progress.selected_recovery_progress",
+                    ],
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources": [
+                        "prior_family_recovery_progress.selected_recovery_progress"
+                    ],
+                    "prior_family_recovery_error": "blocked on /tmp/sq-blocked.json",
+                },
+            )
+
+            document_text = document_path.read_text(encoding="utf-8")
+
+        self.assertIn("Blocked report mixed-source merge present: `True`", document_text)
+
     def test_write_prior_family_first_manual_intervention_summary_records_checkpoint_handoff(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -4339,6 +4384,7 @@ class ResolveHelperTests(unittest.TestCase):
             payload["target_report_json"],
             "/tmp/sq-20260511T1354Z-live-refresh-family.json",
         )
+        self.assertFalse(payload["target_report_json_exists"])
         self.assertEqual(payload["executable_command_count"], 1)
         self.assertEqual(payload["step_handoff_count"], 2)
         self.assertEqual(
@@ -4368,6 +4414,7 @@ class ResolveHelperTests(unittest.TestCase):
             payload["primary_blocked_prerequisite_report_json"],
             "/tmp/sq-20260511T1354Z-live-refresh-family.json",
         )
+        self.assertFalse(payload["primary_blocked_prerequisite_report_json_exists"])
         self.assertEqual(
             payload["reconstruction_script_path"],
             str(root / "sq-refresh-live-guard-reconstruction.sh"),
@@ -4536,6 +4583,60 @@ class ResolveHelperTests(unittest.TestCase):
                 "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
             ],
         )
+
+    def test_write_prior_family_first_manual_intervention_summary_derives_mixed_source_merge_presence_when_flag_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-family.json"
+
+            summary_json_path = MODULE.write_prior_family_first_manual_intervention_summary(
+                summary_path=summary_path,
+                prior_family_report_json=prior_family_report_json,
+                summary={
+                    "prior_family_recovery_reconstruction_requires_manual_choice": True,
+                    "prior_family_recovery_reconstruction_requires_manual_intervention": True,
+                    "prior_family_recovery_reconstruction_auto_runnable_command_count": 0,
+                    "prior_family_recovery_reconstruction_executable_command_count": 2,
+                    "prior_family_recovery_reconstruction_segments": [
+                        {
+                            "source": "prior_family_recovery_blocked_report_command_candidates",
+                            "command_count": 2,
+                        }
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_segment_index": 1,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source": "prior_family_recovery_blocked_report_command_candidates",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_source_names": [
+                        "inspection.blocked_report_diagnostics",
+                        "prior_family_recovery_progress.selected_recovery_progress",
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_manual_choice_required": True,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_auto_runnable_command_count_before": 0,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_status": "blocked",
+                    "prior_family_recovery_reconstruction_first_manual_intervention_command_count": 2,
+                    "prior_family_recovery_reconstruction_first_manual_intervention_reasons": [
+                        "manual_choice_required"
+                    ],
+                    "prior_family_recovery_reconstruction_first_manual_intervention_executable_commands": [
+                        "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py /tmp/root /tmp/out-a",
+                        "python3 scripts/rebuild_query_expand_broader_family_reports.py 1778 /tmp/root /tmp/out-b",
+                    ],
+                    "prior_family_recovery_blocked_report_merge_status": "mixed_source_command_handoff",
+                    "prior_family_recovery_blocked_report_selected_source_names": [
+                        "inspection.blocked_report_diagnostics",
+                        "prior_family_recovery_progress.selected_recovery_progress",
+                    ],
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources": [
+                        "prior_family_recovery_progress.selected_recovery_progress"
+                    ],
+                },
+            )
+
+            self.assertIsNotNone(summary_json_path)
+            assert summary_json_path is not None
+            payload = json.loads(summary_json_path.read_text(encoding="utf-8"))
+
+        self.assertTrue(payload["blocked_report_mixed_source_merge_present"])
 
     def test_build_missing_prior_family_recovery_diagnostics_uses_recent_summary_json_records(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -5429,6 +5530,18 @@ class MainFlowTests(unittest.TestCase):
                 checkpoint_summary["root_report_json_exists"],
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_root_report_json_exists"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["target_report_json_exists"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_target_report_json_exists"
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["primary_blocked_prerequisite_report_json_exists"],
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_primary_blocked_prerequisite_report_json_exists"
                 ],
             )
             self.assertFalse(checkpoint_summary["bundle_summary_detour_present"])
