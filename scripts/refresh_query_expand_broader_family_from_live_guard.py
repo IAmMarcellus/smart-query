@@ -9,7 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
-from typing import Sequence
+from typing import Iterator, Sequence
 
 
 DEFAULT_TEST_NAME = (
@@ -4103,6 +4103,19 @@ def has_meaningful_blocked_report_diagnostics_command_evidence(
     return False
 
 
+def has_complete_blocked_report_diagnostics_context_metadata(
+    diagnostics: dict[str, object] | None,
+) -> bool:
+    if not isinstance(diagnostics, dict):
+        return False
+
+    missing_prior_family_report_json = diagnostics.get("missing_prior_family_report_json")
+    if not isinstance(missing_prior_family_report_json, str) or not missing_prior_family_report_json:
+        return False
+
+    return isinstance(diagnostics.get("missing_prior_family_report_exists"), bool)
+
+
 def normalize_blocked_report_diagnostics_list_field(
     field_name: str,
     values: object,
@@ -4367,6 +4380,31 @@ def has_complete_blocked_report_record_provenance(
     return len(normalized_records) >= expected_record_count
 
 
+def iter_blocked_report_diagnostics_recovery_progress_steps(
+    progress: dict[str, object] | None,
+) -> Iterator[dict[str, object]]:
+    if not isinstance(progress, dict):
+        return
+
+    blocked_report_targets: set[str] = set()
+    for field_name in ("blocked_report_json", "terminal_blocked_report_json"):
+        field_value = progress.get(field_name)
+        if isinstance(field_value, str) and field_value.strip():
+            blocked_report_targets.add(
+                str(pathlib.Path(field_value).expanduser().resolve(strict=False))
+            )
+
+    for step in normalize_recovery_progress_plan_steps(progress):
+        target_family_report_json = step.get("target_family_report_json")
+        if blocked_report_targets and isinstance(target_family_report_json, str) and target_family_report_json.strip():
+            resolved_target_family_report_json = str(
+                pathlib.Path(target_family_report_json).expanduser().resolve(strict=False)
+            )
+            if resolved_target_family_report_json not in blocked_report_targets:
+                continue
+        yield step
+
+
 def collect_recorded_recovery_command_records_for_recovery_progress(
     progress: dict[str, object] | None,
     *,
@@ -4408,7 +4446,7 @@ def collect_recorded_recovery_command_records_for_recovery_progress(
 
     matched_records: list[dict[str, str]] = []
     seen_keys: set[tuple[str, str, str, str, str]] = set()
-    for step in normalize_recovery_progress_plan_steps(progress):
+    for step in iter_blocked_report_diagnostics_recovery_progress_steps(progress):
         if str(step.get("source") or "recorded") == "inferred_local_split_bundle":
             continue
         command = step.get("command")
@@ -4456,7 +4494,7 @@ def extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
     recorded_recovery_commands: list[str] = []
     inferred_local_rebuild_commands: list[str] = []
     seen_commands: set[str] = set()
-    for step in normalize_recovery_progress_plan_steps(progress):
+    for step in iter_blocked_report_diagnostics_recovery_progress_steps(progress):
         command = step.get("command")
         if not isinstance(command, str):
             continue
@@ -4526,10 +4564,6 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_w
     blocked_report_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
         blocked_report_diagnostics
     )
-    if has_meaningful_blocked_report_diagnostics_command_evidence(
-        blocked_report_diagnostics
-    ) and has_complete_blocked_report_record_provenance(blocked_report_diagnostics):
-        return blocked_report_diagnostics, {}
 
     promoted_diagnostics = dict(blocked_report_diagnostics)
     contributed_field_names_by_source: dict[str, set[str]] = {}
@@ -4568,10 +4602,9 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_w
             if (
                 isinstance(current_value, (int, float))
                 and not isinstance(current_value, bool)
-                and current_value <= 0
                 and isinstance(fallback_value, (int, float))
                 and not isinstance(fallback_value, bool)
-                and fallback_value > 0
+                and fallback_value > current_value
             ):
                 promoted_diagnostics[field_name] = fallback_value
 
@@ -4593,7 +4626,9 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_w
             evidence.get("recorded_recovery_command_records"),
             relative_to=REPO_ROOT,
         )
-        if merged_record_list:
+        if merged_record_list or isinstance(
+            promoted_diagnostics.get("recorded_recovery_command_records"), list
+        ):
             promoted_diagnostics["recorded_recovery_command_records"] = merged_record_list
 
         promoted_diagnostics = finalize_blocked_report_diagnostics_command_evidence(
@@ -4610,11 +4645,6 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_w
                 contributed_field_names.add(field_name)
         if not contributed_field_names:
             contributed_field_names_by_source.pop(progress_source_name, None)
-
-        if has_meaningful_blocked_report_diagnostics_command_evidence(
-            promoted_diagnostics
-        ) and has_complete_blocked_report_record_provenance(promoted_diagnostics):
-            break
 
     return promoted_diagnostics, contributed_field_names_by_source
 
@@ -4905,20 +4935,92 @@ def copy_blocked_report_diagnostics_summary_fields(
             summary[f"prior_family_recovery_blocked_report_{field_name}"] = normalized_records
 
 
+def apply_blocked_report_target_context_to_recovery_progress(
+    blocked_report_diagnostics: dict[str, object],
+    recovery_progress: dict[str, object] | None,
+) -> dict[str, object] | None:
+    if not isinstance(recovery_progress, dict):
+        return recovery_progress
+
+    missing_prior_family_report_json = blocked_report_diagnostics.get(
+        "missing_prior_family_report_json"
+    )
+    if not isinstance(missing_prior_family_report_json, str) or not missing_prior_family_report_json:
+        return recovery_progress
+    if isinstance(recovery_progress.get("blocked_report_json"), str) and recovery_progress.get(
+        "blocked_report_json"
+    ):
+        return recovery_progress
+    if isinstance(recovery_progress.get("terminal_blocked_report_json"), str) and recovery_progress.get(
+        "terminal_blocked_report_json"
+    ):
+        return recovery_progress
+
+    contextualized_progress = dict(recovery_progress)
+    recovery_plan_steps = contextualized_progress.get("recovery_plan_steps")
+    if isinstance(recovery_plan_steps, list):
+        normalized_missing_report = str(
+            pathlib.Path(missing_prior_family_report_json).expanduser().resolve(strict=False)
+        )
+        matching_step_present = False
+        for step in recovery_plan_steps:
+            if not isinstance(step, dict):
+                continue
+            target_family_report_json = step.get("target_family_report_json")
+            if not isinstance(target_family_report_json, str) or not target_family_report_json.strip():
+                continue
+            if (
+                str(pathlib.Path(target_family_report_json).expanduser().resolve(strict=False))
+                == normalized_missing_report
+            ):
+                matching_step_present = True
+                break
+        if not matching_step_present:
+            return recovery_progress
+
+    contextualized_progress["blocked_report_json"] = missing_prior_family_report_json
+    return contextualized_progress
+
 
 def select_preferred_blocked_report_recovery_progress_for_summary(
     blocked_report_diagnostics: dict[str, object],
 ) -> tuple[str, dict[str, object]] | None:
-    return select_preferred_recovery_progress_candidate(
-        (
-            "selected_recovery_progress",
-            blocked_report_diagnostics.get("selected_recovery_progress"),
-        ),
-        (
-            "shared_candidate_prior_family_recovery_progress",
-            blocked_report_diagnostics.get("shared_candidate_prior_family_recovery_progress"),
-        ),
+    blocked_report_missing_prior_family_report_json = blocked_report_diagnostics.get(
+        "missing_prior_family_report_json"
     )
+    recovery_progress_candidates: list[tuple[str, dict[str, object]]] = []
+    for source_name in (
+        "selected_recovery_progress",
+        "shared_candidate_prior_family_recovery_progress",
+    ):
+        recovery_progress = blocked_report_diagnostics.get(source_name)
+        if not is_selectable_recovery_progress_candidate(recovery_progress):
+            continue
+        contextualized_progress = apply_blocked_report_target_context_to_recovery_progress(
+            blocked_report_diagnostics,
+            recovery_progress,
+        )
+        if not isinstance(contextualized_progress, dict):
+            continue
+        progress_blocked_report_json = contextualized_progress.get("blocked_report_json")
+        progress_terminal_blocked_report_json = contextualized_progress.get(
+            "terminal_blocked_report_json"
+        )
+        if isinstance(blocked_report_missing_prior_family_report_json, str) and blocked_report_missing_prior_family_report_json:
+            if progress_blocked_report_json != blocked_report_missing_prior_family_report_json and progress_terminal_blocked_report_json != blocked_report_missing_prior_family_report_json:
+                recovery_progress_candidates.append((source_name, contextualized_progress))
+                continue
+        if has_meaningful_blocked_report_diagnostics_command_evidence(
+            extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
+                contextualized_progress
+            )
+        ):
+            return source_name, contextualized_progress
+        recovery_progress_candidates.append((source_name, contextualized_progress))
+
+    if recovery_progress_candidates:
+        return recovery_progress_candidates[0]
+    return None
 
 
 def collect_blocked_report_recovery_progress_candidate_sources(
@@ -5558,6 +5660,20 @@ def write_prior_family_recovery_failure_summary(
     summary[
         "prior_family_recovery_blocked_report_recovery_progress_present"
     ] = bool(blocked_report_recovery_progress_candidate_sources)
+    blocked_report_recovery_progress_evidence = None
+    if blocked_report_recovery_progress_for_summary is not None:
+        _, blocked_report_recovery_progress = blocked_report_recovery_progress_for_summary
+        blocked_report_recovery_progress_evidence = (
+            extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
+                blocked_report_recovery_progress
+            )
+        )
+    if blocked_report_recovery_progress_for_summary is not None and has_meaningful_blocked_report_diagnostics_command_evidence(
+        blocked_report_diagnostics
+    ) and has_meaningful_blocked_report_diagnostics_command_evidence(
+        blocked_report_recovery_progress_evidence
+    ):
+        blocked_report_recovery_progress_for_summary = None
     if blocked_report_recovery_progress_for_summary is not None:
         blocked_report_recovery_progress_source, blocked_report_recovery_progress = (
             blocked_report_recovery_progress_for_summary
