@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-expand-runtime-routing-family-unified
+- current_stage: broader-expand-parity-structured-multi-lex-fix-with-no-rerank-blocker
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -21,9 +21,9 @@
 ## Current state
 
 - Latest authoritative same-mode family refresh: **2026-05-13 04:33 UTC**.
-- Latest builder/testing follow-through: **2026-05-29 15:30 UTC**.
-- Latest code-facing parity follow-through keeps the blocked-root handoff honest without changing runtime semantics: helper-facing reconstruction headers now surface first-manual `source_names` plus an explicit mixed-source handoff flag, and the recovery markdown now mirrors `Source names` / `Mixed-source handoff` while still preserving the older same-target `Combined source names` wording.
-- Latest focused verification slice for this lane is now `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py && python3 -m unittest -q tests.test_refresh_query_expand_broader_family_from_live_guard.ResolveHelperTests.test_write_prior_family_reconstruction_script_keeps_ambiguous_segments_commented tests.test_refresh_query_expand_broader_family_from_live_guard.ResolveHelperTests.test_write_prior_family_recovery_document_summarizes_chain_and_reconstruction_handoff && python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py -k 'write_prior_family_reconstruction_script_keeps_ambiguous_segments_commented or write_prior_family_recovery_document_summarizes_chain_and_reconstruction_handoff' && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`; those focused checks stayed green (`Ran 2 tests in 0.001s`, `OK`; `2 passed, 135 deselected in 0.04s`; `1 passed`).
+- Latest builder/testing follow-through: **2026-05-29 16:35 UTC**.
+- Latest code-facing parity follow-through landed one contained retrieval fix while keeping the broader no-rerank live-qmd blocker explicit: structured multi-line lexical queries now route through `run_structured_lexical_query_variants(...)` and share `run_lexical_query_variants(...)` with `expand:` lexical expansion instead of sending newline-joined `lex:` lines through one impossible cross-line lexical query.
+- Latest focused verification slice for this lane is now `cargo test -q -p smart-query-cli 'tests::structured_multi_lexical_query_variants_merge_hits_instead_of_requiring_cross_line_coverage' -- --exact --nocapture && cargo test -q -p smart-query-cli 'tests::query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact --nocapture`; those focused checks stayed green (`1 passed`; `1 passed`).
 - Active last trustworthy same-mode family reference: `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json`.
 - Active prior same-mode family reference: `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json`.
 - That authoritative same-mode family reference is still missing in local `/tmp`; the maintained real-rerun authority artifact is now `/tmp/sq-20260529T1411Z-candidate-limit-live-refresh-next124-live-guard-summary.json`, and it still bottoms out on missing root `/tmp/sq-20260511T1354Z-live-refresh-family.json`. The maintained next124 handoff keeps the live blocked-root semantics from the earlier next122 rerun while adding real-data-backed target/prerequisite existence facts: summary plus compact first-manual checkpoint keep `prior_family_recovery_blocked_report_merge_status='mixed_source_command_handoff'`, `prior_family_recovery_blocked_report_selected_source_names=['inspection.blocked_report_diagnostics', 'prior_family_recovery_progress.selected_recovery_progress']`, `prior_family_recovery_blocked_report_mixed_source_command_merge_sources=['prior_family_recovery_progress.selected_recovery_progress']`, `prior_family_recovery_blocked_report_mixed_source_merge_present=True`, `target_report_json_exists=False`, and `primary_blocked_prerequisite_report_json_exists=False`.

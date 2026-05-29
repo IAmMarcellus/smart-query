@@ -314,6 +314,10 @@ fn route_query_hits(
             run_expand_lexical_query_variants(documents, query, lexical_retrieval_limit)
                 .map_err(|error| error.to_string())?
         }
+        Some(query) if query_plan.is_structured && multi_line_query(query) => {
+            run_structured_lexical_query_variants(documents, query, lexical_retrieval_limit)
+                .map_err(|error| error.to_string())?
+        }
         Some(query) => lexical_search(
             documents,
             &SearchRequest::new(SearchMode::Query, query).with_limit(lexical_retrieval_limit),
@@ -478,7 +482,34 @@ fn run_expand_lexical_query_variants(
     limit: usize,
 ) -> SmartQueryResult<Vec<RawHit>> {
     let variants = expand_lexical_query_variants_for_execution(query, documents.len());
-    if variants.len() <= 1 {
+    run_lexical_query_variants(documents, variants, limit)
+}
+
+fn run_structured_lexical_query_variants(
+    documents: &[TextDocument],
+    query: &str,
+    limit: usize,
+) -> SmartQueryResult<Vec<RawHit>> {
+    let variants = query
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+
+    run_lexical_query_variants(documents, variants, limit)
+}
+
+fn run_lexical_query_variants(
+    documents: &[TextDocument],
+    variants: Vec<String>,
+    limit: usize,
+) -> SmartQueryResult<Vec<RawHit>> {
+    if variants.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    if variants.len() == 1 {
         return lexical_search(
             documents,
             &SearchRequest::new(SearchMode::Query, &variants[0]).with_limit(limit),

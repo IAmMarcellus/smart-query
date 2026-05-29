@@ -4053,6 +4053,68 @@ fn query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default
 }
 
 #[test]
+fn structured_multi_lexical_query_variants_merge_hits_instead_of_requiring_cross_line_coverage() {
+    let repo = tempdir().unwrap();
+    fs::create_dir_all(repo.path().join("fixtures/corpus")).unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/alpha.md"),
+        "# Alpha\nretrieval setup basics for local projects.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/beta.md"),
+        "# Beta\nretrieval configuration guide for local projects.\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.path().join("fixtures/corpus/gamma.md"),
+        "# Gamma\nsetup and configuration guide for local projects.\n",
+    )
+    .unwrap();
+
+    let mut registry = CollectionRegistry::load(repo.path()).unwrap();
+    registry
+        .add("sq-fixtures", "fixtures/corpus", ".", "*.md")
+        .unwrap();
+    registry.save().unwrap();
+
+    let output = render_search_mode_from(
+        repo.path(),
+        SearchArgs {
+            query: "lex: retrieval setup\nlex: retrieval configuration".to_owned(),
+            limit: Some(10),
+            all: false,
+            min_score: None,
+            full: false,
+            candidate_limit: None,
+            no_rerank: false,
+            line_numbers: false,
+            explain: false,
+            chunk_strategy: None,
+            max_docs_per_batch: None,
+            max_batch_mb: None,
+            json: true,
+            files: false,
+            csv: false,
+            md: false,
+            xml: false,
+            corpus: CorpusArgs {
+                corpus_root: "fixtures/corpus".into(),
+                collection: Some("sq-fixtures".to_owned()),
+            },
+        },
+        SearchMode::Query,
+    )
+    .unwrap();
+
+    let parsed: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(
+        broader_query_shaped_hit_files(&parsed),
+        vec!["qmd://sq-fixtures/alpha.md", "qmd://sq-fixtures/beta.md"]
+    );
+}
+
+#[test]
 fn query_typed_single_term_lex_on_broader_query_shaped_corpus_tracks_qmd_like_order_and_scores() {
     let repo = setup_broader_query_shaped_repo();
     let parsed =
