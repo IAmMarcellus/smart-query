@@ -189,6 +189,61 @@ FIRST_MANUAL_INTERVENTION_STEP_HANDOFF_FIELDS = (
     "step_handoffs",
     "prior_family_recovery_reconstruction_first_manual_intervention_step_handoffs",
 )
+LEADING_COMMENTED_COMMAND_PREFIX_RE = re.compile(r"^(?:#\s+)+")
+SHELL_ASSIGNMENT_PREFIX_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+COMMAND_TEXT_PREFIX_HINTS = (
+    "python ",
+    "python3 ",
+    "cargo ",
+    "bash ",
+    "sh ",
+    "node ",
+    "bun ",
+    "uv ",
+    "pytest ",
+    "py.test ",
+    "openclaw ",
+    "./",
+    "scripts/",
+)
+COMMAND_TEXT_SUBSTRING_HINTS = (
+    RECOVERY_REFRESH_HELPER,
+    RECOVERY_REBUILD_HELPER,
+    "python3 -m ",
+    "python -m ",
+    "cargo test",
+)
+
+
+def looks_like_shell_command_text(command: str) -> bool:
+    normalized_command = command.strip()
+    if not normalized_command:
+        return False
+    if SHELL_ASSIGNMENT_PREFIX_RE.match(normalized_command):
+        return True
+    if normalized_command.startswith(COMMAND_TEXT_PREFIX_HINTS):
+        return True
+    return any(hint in normalized_command for hint in COMMAND_TEXT_SUBSTRING_HINTS)
+
+
+def normalize_recovery_command_text(command: object) -> str | None:
+    if not isinstance(command, str):
+        return None
+
+    normalized_command = command.strip()
+    if not normalized_command:
+        return None
+
+    if normalized_command.startswith("#"):
+        uncommented_command = LEADING_COMMENTED_COMMAND_PREFIX_RE.sub("", normalized_command)
+        normalized_uncommented_command = uncommented_command.strip()
+        if normalized_uncommented_command and looks_like_shell_command_text(
+            normalized_uncommented_command
+        ):
+            return normalized_uncommented_command
+        return None
+
+    return normalized_command
 
 
 def append_normalized_command(
@@ -196,9 +251,7 @@ def append_normalized_command(
     seen_commands: set[str],
     command: object,
 ) -> None:
-    if not isinstance(command, str):
-        return
-    normalized_command = command.strip()
+    normalized_command = normalize_recovery_command_text(command)
     if not normalized_command or normalized_command in seen_commands:
         return
     seen_commands.add(normalized_command)
@@ -247,11 +300,11 @@ def normalize_recorded_recovery_command_record(
     if not isinstance(record, dict):
         return None
 
-    command = record.get("command")
-    if not isinstance(command, str) or not command.strip():
+    command = normalize_recovery_command_text(record.get("command"))
+    if not command:
         return None
 
-    normalized_record: dict[str, str] = {"command": command.strip()}
+    normalized_record: dict[str, str] = {"command": command}
 
     for field_name in ("helper_name", "source", "bundle_label"):
         field_value = record.get(field_name)
@@ -275,8 +328,12 @@ def normalize_recorded_recovery_command_record(
 
 
 def extract_recorded_recovery_command_details(command: str) -> dict[str, str] | None:
+    normalized_command = normalize_recovery_command_text(command)
+    if not normalized_command:
+        return None
+
     try:
-        argv = shlex.split(command)
+        argv = shlex.split(normalized_command)
     except ValueError:
         return None
 
@@ -530,9 +587,7 @@ def iter_summary_json_recorded_command_source_entries(
     seen_commands: set[str] = set()
 
     def append_entry(command: object, source_path: object) -> None:
-        if not isinstance(command, str):
-            return
-        normalized_command = command.strip()
+        normalized_command = normalize_recovery_command_text(command)
         if not normalized_command or normalized_command in seen_commands:
             return
         resolved_source_path = resolve_referenced_recovery_artifact_path(
@@ -591,7 +646,7 @@ def _collect_recovery_command_entries(
     command_indexes_by_text: dict[str, int] = {}
 
     def append_command(command: str, *, source_path: pathlib.Path) -> None:
-        normalized_command = command.strip()
+        normalized_command = normalize_recovery_command_text(command)
         if not normalized_command:
             return
         normalized_source_path = str(source_path.resolve(strict=False))
@@ -1169,7 +1224,10 @@ def normalize_recovery_progress_plan_steps(progress: dict[str, object] | None) -
             continue
 
         normalized_step: dict[str, str] = {}
-        for key in ("command", "helper_name", "source"):
+        command = normalize_recovery_command_text(step.get("command"))
+        if command:
+            normalized_step["command"] = command
+        for key in ("helper_name", "source"):
             value = step.get(key)
             if isinstance(value, str) and value:
                 normalized_step[key] = value
@@ -1198,7 +1256,7 @@ def build_executable_recovery_command(
     helper_name: str | None = None,
     restore_missing_prior_family_chain_max_depth: int,
 ) -> str:
-    normalized_command = command.strip()
+    normalized_command = normalize_recovery_command_text(command)
     if not normalized_command:
         return command
 
@@ -1506,6 +1564,7 @@ def collect_prior_family_reconstruction_segments(
     blocked_report_diagnostics: dict[str, object] | None,
     blocked_report_recovery_progress: dict[str, object] | None,
     *,
+    current_target_report_json: pathlib.Path | str | None = None,
     restore_missing_prior_family_chain_max_depth: int,
 ) -> list[dict[str, object]]:
     segments: list[dict[str, object]] = []
@@ -1525,7 +1584,22 @@ def collect_prior_family_reconstruction_segments(
     def append_progress_segment(source: str, progress: dict[str, object] | None) -> None:
         if not isinstance(progress, dict):
             return
-        commands = filter_new_commands(extract_recovery_progress_commands(progress))
+        progress_commands = extract_recovery_progress_commands(progress)
+        if source == "prior_family_recovery" and isinstance(blocked_report_diagnostics, dict):
+            blocked_report_target_report_json = blocked_report_diagnostics.get(
+                "missing_prior_family_report_json"
+            )
+            if should_fold_preferred_progress_into_blocked_report_candidates(
+                blocked_report_target_report_json
+            ):
+                folded_commands = collect_preferred_progress_follow_on_recorded_commands(
+                    blocked_report_target_report_json
+                )
+                if folded_commands:
+                    progress_commands = [
+                        command for command in progress_commands if command not in set(folded_commands)
+                    ]
+        commands = filter_new_commands(progress_commands)
         if not commands:
             return
         executable_commands = [
@@ -1594,6 +1668,78 @@ def collect_prior_family_reconstruction_segments(
                 pathlib.Path(target_report_json).expanduser().resolve(strict=False)
             )
         segments.append(segment)
+
+    def collect_preferred_progress_follow_on_recorded_commands(
+        target_report_json: object,
+    ) -> list[str]:
+        if not isinstance(preferred_recovery_progress, dict):
+            return []
+        if not isinstance(target_report_json, str) or not target_report_json:
+            return []
+
+        resolved_target_report_json = str(
+            pathlib.Path(target_report_json).expanduser().resolve(strict=False)
+        )
+        resolved_current_target_report_json = (
+            str(pathlib.Path(current_target_report_json).expanduser().resolve(strict=False))
+            if isinstance(current_target_report_json, (str, pathlib.Path))
+            else None
+        )
+        if not resolved_current_target_report_json:
+            return []
+        preferred_start_report_json = preferred_recovery_progress.get("start_report_json")
+        if (
+            not isinstance(preferred_start_report_json, str)
+            or str(pathlib.Path(preferred_start_report_json).expanduser().resolve(strict=False))
+            != resolved_current_target_report_json
+        ):
+            return []
+
+        follow_on_commands: list[str] = []
+        for step in normalize_recovery_progress_plan_steps(preferred_recovery_progress):
+            if str(step.get("source") or "recorded") == "inferred_local_split_bundle":
+                continue
+            command = step.get("command")
+            if not isinstance(command, str) or not command:
+                continue
+
+            prerequisite_report_json = step.get("prior_family_report_json")
+            if not isinstance(prerequisite_report_json, str) or not prerequisite_report_json:
+                command_details = extract_recorded_recovery_command_details(command)
+                if not isinstance(command_details, dict):
+                    continue
+                prerequisite_report_json = str(command_details.get("prior_family_report_json") or "")
+            if not prerequisite_report_json:
+                continue
+
+            resolved_prerequisite_report_json = str(
+                pathlib.Path(prerequisite_report_json).expanduser().resolve(strict=False)
+            )
+            if resolved_prerequisite_report_json != resolved_target_report_json:
+                continue
+            target_family_report_json = step.get("target_family_report_json")
+            if not isinstance(target_family_report_json, str) or not target_family_report_json:
+                continue
+            resolved_step_target_family_report_json = str(
+                pathlib.Path(target_family_report_json).expanduser().resolve(strict=False)
+            )
+            if resolved_step_target_family_report_json != resolved_current_target_report_json:
+                continue
+
+            if resolved_target_report_json == resolved_current_target_report_json:
+                continue
+            follow_on_commands.append(command)
+
+        return follow_on_commands
+
+    def should_fold_preferred_progress_into_blocked_report_candidates(
+        target_report_json: object,
+    ) -> bool:
+        return has_same_target_progress_handoff_shape(
+            blocked_report_diagnostics,
+            preferred_recovery_progress,
+            current_target_report_json=current_target_report_json,
+        )
 
     def merge_consecutive_candidate_segments_by_target_report() -> None:
         merged_segments: list[dict[str, object]] = []
@@ -1679,15 +1825,33 @@ def collect_prior_family_reconstruction_segments(
         blocked_report_recovery_progress,
     )
     if isinstance(blocked_report_diagnostics, dict):
+        blocked_report_target_report_json = blocked_report_diagnostics.get(
+            "missing_prior_family_report_json"
+        )
         append_candidate_command_segment(
             "prior_family_recovery_blocked_report_recorded_recovery_commands",
-            blocked_report_diagnostics.get("recorded_recovery_commands"),
-            target_report_json=blocked_report_diagnostics.get("missing_prior_family_report_json"),
+            [
+                *(
+                    blocked_report_diagnostics.get("recorded_recovery_commands")
+                    if isinstance(blocked_report_diagnostics.get("recorded_recovery_commands"), list)
+                    else []
+                ),
+                *(
+                    collect_preferred_progress_follow_on_recorded_commands(
+                        blocked_report_target_report_json
+                    )
+                    if should_fold_preferred_progress_into_blocked_report_candidates(
+                        blocked_report_target_report_json
+                    )
+                    else []
+                ),
+            ],
+            target_report_json=blocked_report_target_report_json,
         )
         append_candidate_command_segment(
             "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
             blocked_report_diagnostics.get("inferred_local_rebuild_commands"),
-            target_report_json=blocked_report_diagnostics.get("missing_prior_family_report_json"),
+            target_report_json=blocked_report_target_report_json,
         )
     append_progress_segment("prior_family_recovery", preferred_recovery_progress)
 
@@ -2048,6 +2212,7 @@ def summarize_first_prior_family_reconstruction_manual_intervention(
 
 def copy_prior_family_reconstruction_summary_fields(
     summary: dict[str, object],
+    prior_family_report_json: pathlib.Path,
     preferred_recovery_progress: dict[str, object] | None,
     blocked_report_diagnostics: dict[str, object] | None,
     blocked_report_recovery_progress: dict[str, object] | None,
@@ -2058,6 +2223,7 @@ def copy_prior_family_reconstruction_summary_fields(
         preferred_recovery_progress,
         blocked_report_diagnostics,
         blocked_report_recovery_progress,
+        current_target_report_json=prior_family_report_json,
         restore_missing_prior_family_chain_max_depth=restore_missing_prior_family_chain_max_depth,
     )
     summary["prior_family_recovery_reconstruction_segments"] = reconstruction_segments
@@ -4186,7 +4352,7 @@ def finalize_blocked_report_diagnostics_command_evidence(
         for command in (
             record.get("command") for record in normalized_recorded_recovery_command_records
         )
-        if isinstance(command, str) and command.strip()
+        if isinstance(command, str) and normalize_recovery_command_text(command)
     ]
     recorded_recovery_commands = merge_blocked_report_diagnostics_list_field(
         "recorded_recovery_commands",
@@ -4298,10 +4464,13 @@ def build_recorded_recovery_command_record_key(
         )
     ):
         return None
+    normalized_command = normalize_recovery_command_text(command)
+    if not normalized_command:
+        return None
     bundle_label = record.get("bundle_label")
     normalized_bundle_label = bundle_label.strip() if isinstance(bundle_label, str) else ""
     return (
-        command.strip(),
+        normalized_command,
         helper_name.strip(),
         str(pathlib.Path(prior_family_report_json).expanduser().resolve(strict=False)),
         str(pathlib.Path(output_prefix).expanduser().resolve(strict=False)),
@@ -4367,9 +4536,12 @@ def has_complete_blocked_report_record_provenance(
             expected_record_count,
             len(
                 {
-                    command.strip()
+                    normalized_command
                     for command in recorded_recovery_commands
-                    if isinstance(command, str) and command.strip()
+                    if (
+                        isinstance(command, str)
+                        and (normalized_command := normalize_recovery_command_text(command))
+                    )
                 }
             ),
         )
@@ -4434,9 +4606,12 @@ def collect_recorded_recovery_command_records_for_recovery_progress(
         normalized_record = normalize_recorded_recovery_command_record(record, relative_to=REPO_ROOT)
         if normalized_record is None:
             continue
+        normalized_command = normalize_recovery_command_text(command)
+        if not normalized_command:
+            continue
         normalized_records_by_step[
             (
-                command.strip(),
+                normalized_command,
                 helper_name.strip(),
                 str(pathlib.Path(prior_family_report_json).expanduser().resolve(strict=False)),
                 str(pathlib.Path(output_prefix).expanduser().resolve(strict=False)),
@@ -4446,7 +4621,7 @@ def collect_recorded_recovery_command_records_for_recovery_progress(
 
     matched_records: list[dict[str, str]] = []
     seen_keys: set[tuple[str, str, str, str, str]] = set()
-    for step in iter_blocked_report_diagnostics_recovery_progress_steps(progress):
+    for step in normalize_recovery_progress_plan_steps(progress):
         if str(step.get("source") or "recorded") == "inferred_local_split_bundle":
             continue
         command = step.get("command")
@@ -4465,8 +4640,11 @@ def collect_recorded_recovery_command_records_for_recovery_progress(
             )
         ):
             continue
+        normalized_command = normalize_recovery_command_text(command)
+        if not normalized_command:
+            continue
         step_key = (
-            command.strip(),
+            normalized_command,
             helper_name.strip(),
             str(pathlib.Path(prior_family_report_json).expanduser().resolve(strict=False)),
             str(pathlib.Path(output_prefix).expanduser().resolve(strict=False)),
@@ -4495,10 +4673,7 @@ def extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
     inferred_local_rebuild_commands: list[str] = []
     seen_commands: set[str] = set()
     for step in iter_blocked_report_diagnostics_recovery_progress_steps(progress):
-        command = step.get("command")
-        if not isinstance(command, str):
-            continue
-        normalized_command = command.strip()
+        normalized_command = normalize_recovery_command_text(step.get("command"))
         if not normalized_command or normalized_command in seen_commands:
             continue
         seen_commands.add(normalized_command)
@@ -4510,20 +4685,24 @@ def extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
     recovery_command_candidate_count = (
         len(recorded_recovery_commands) + len(inferred_local_rebuild_commands)
     )
-    if recovery_command_candidate_count <= 0:
-        return None
-
-    evidence: dict[str, object] = {
-        "recovery_command_candidate_count": recovery_command_candidate_count,
-        "recorded_recovery_command_count": len(recorded_recovery_commands),
-        "inferred_local_rebuild_command_count": len(inferred_local_rebuild_commands),
-        "recorded_recovery_commands": recorded_recovery_commands,
-        "inferred_local_rebuild_commands": inferred_local_rebuild_commands,
-    }
     recorded_recovery_command_records = collect_recorded_recovery_command_records_for_recovery_progress(
         progress,
         search_paths=search_paths,
     )
+    if recovery_command_candidate_count <= 0 and not recorded_recovery_command_records:
+        return None
+
+    evidence: dict[str, object] = {}
+    if recovery_command_candidate_count > 0:
+        evidence.update(
+            {
+                "recovery_command_candidate_count": recovery_command_candidate_count,
+                "recorded_recovery_command_count": len(recorded_recovery_commands),
+                "inferred_local_rebuild_command_count": len(inferred_local_rebuild_commands),
+                "recorded_recovery_commands": recorded_recovery_commands,
+                "inferred_local_rebuild_commands": inferred_local_rebuild_commands,
+            }
+        )
     if recorded_recovery_command_records:
         evidence["recorded_recovery_command_records"] = recorded_recovery_command_records
     missing_prior_family_report_json = progress.get("blocked_report_json")
@@ -4574,6 +4753,10 @@ def promote_recovery_progress_command_evidence_into_blocked_report_diagnostics_w
     )
 
     for progress_source_name, progress in progress_candidates:
+        if progress_source_name.startswith("blocked_report_recovery_progress.") and has_meaningful_blocked_report_diagnostics_command_evidence(
+            promoted_diagnostics
+        ):
+            continue
         evidence = extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(progress)
         if evidence is None:
             continue
@@ -4980,6 +5163,55 @@ def apply_blocked_report_target_context_to_recovery_progress(
 
     contextualized_progress["blocked_report_json"] = missing_prior_family_report_json
     return contextualized_progress
+
+
+def has_same_target_progress_handoff_shape(
+    blocked_report_diagnostics: dict[str, object],
+    recovery_progress: dict[str, object] | None,
+    *,
+    current_target_report_json: pathlib.Path | str | None = None,
+) -> bool:
+    if not isinstance(blocked_report_diagnostics, dict):
+        return False
+    if not isinstance(recovery_progress, dict):
+        return False
+
+    missing_prior_family_report_json = blocked_report_diagnostics.get(
+        "missing_prior_family_report_json"
+    )
+    if not isinstance(missing_prior_family_report_json, str) or not missing_prior_family_report_json:
+        return False
+    if not isinstance(current_target_report_json, (str, pathlib.Path)):
+        return False
+
+    resolved_missing_report = str(
+        pathlib.Path(missing_prior_family_report_json).expanduser().resolve(strict=False)
+    )
+    resolved_current_target_report_json = str(
+        pathlib.Path(current_target_report_json).expanduser().resolve(strict=False)
+    )
+    if resolved_missing_report == resolved_current_target_report_json:
+        return False
+
+    start_report_json = recovery_progress.get("start_report_json")
+    if (
+        not isinstance(start_report_json, str)
+        or str(pathlib.Path(start_report_json).expanduser().resolve(strict=False))
+        != resolved_current_target_report_json
+    ):
+        return False
+
+    has_recorded_commands = bool(
+        blocked_report_diagnostics.get("recorded_recovery_commands")
+        if isinstance(blocked_report_diagnostics.get("recorded_recovery_commands"), list)
+        else []
+    )
+    has_inferred_commands = bool(
+        blocked_report_diagnostics.get("inferred_local_rebuild_commands")
+        if isinstance(blocked_report_diagnostics.get("inferred_local_rebuild_commands"), list)
+        else []
+    )
+    return has_recorded_commands and has_inferred_commands
 
 
 def select_preferred_blocked_report_recovery_progress_for_summary(
@@ -5419,14 +5651,18 @@ def build_executable_recorded_recovery_command(
     helper_name: str,
     restore_missing_prior_family_chain_max_depth: int,
 ) -> str:
-    helper_basename = pathlib.Path(helper_name).name
-    if helper_basename != pathlib.Path(RECOVERY_REFRESH_HELPER).name:
-        return command
-    if "--restore-missing-prior-family-chain" in command:
+    normalized_command = normalize_recovery_command_text(command)
+    if not normalized_command:
         return command
 
-    executable_command = f"{command} --restore-missing-prior-family-chain"
-    if "--restore-missing-prior-family-chain-max-depth" not in command:
+    helper_basename = pathlib.Path(helper_name).name
+    if helper_basename != pathlib.Path(RECOVERY_REFRESH_HELPER).name:
+        return normalized_command
+    if "--restore-missing-prior-family-chain" in normalized_command:
+        return normalized_command
+
+    executable_command = f"{normalized_command} --restore-missing-prior-family-chain"
+    if "--restore-missing-prior-family-chain-max-depth" not in normalized_command:
         executable_command += (
             f" --restore-missing-prior-family-chain-max-depth {max(1, restore_missing_prior_family_chain_max_depth)}"
         )
@@ -5535,9 +5771,21 @@ def write_prior_family_recovery_failure_summary(
                 blocked_report_diagnostics,
             )
         )
+        if blocked_report_recovery_progress_for_summary is not None and has_same_target_progress_handoff_shape(
+            blocked_report_diagnostics,
+            blocked_report_recovery_progress_for_summary[1],
+            current_target_report_json=prior_family_report_json,
+        ):
+            blocked_report_recovery_progress_for_summary = None
         blocked_report_recovery_progress = None
+        blocked_report_recovery_progress_evidence = None
         if blocked_report_recovery_progress_for_summary is not None:
             _, blocked_report_recovery_progress = blocked_report_recovery_progress_for_summary
+            blocked_report_recovery_progress_evidence = (
+                extract_blocked_report_diagnostics_command_evidence_from_recovery_progress(
+                    blocked_report_recovery_progress
+                )
+            )
         promotion_progress_candidates: list[tuple[str, dict[str, object] | None]] = []
         if blocked_report_recovery_progress_for_summary is not None:
             blocked_report_recovery_progress_source, _ = blocked_report_recovery_progress_for_summary
@@ -5549,12 +5797,18 @@ def write_prior_family_recovery_failure_summary(
             )
         if preferred_recovery_progress_for_summary is not None:
             preferred_recovery_progress_source, _ = preferred_recovery_progress_for_summary
-            promotion_progress_candidates.append(
-                (
-                    f"prior_family_recovery_progress.{preferred_recovery_progress_source}",
-                    preferred_recovery_progress,
+            if not (
+                blocked_report_recovery_progress_for_summary is not None
+                and has_meaningful_blocked_report_diagnostics_command_evidence(
+                    blocked_report_recovery_progress_evidence
                 )
-            )
+            ):
+                promotion_progress_candidates.append(
+                    (
+                        f"prior_family_recovery_progress.{preferred_recovery_progress_source}",
+                        preferred_recovery_progress,
+                    )
+                )
         (
             blocked_report_diagnostics,
             promoted_blocked_report_merge_fields_by_source,
@@ -5668,12 +5922,6 @@ def write_prior_family_recovery_failure_summary(
                 blocked_report_recovery_progress
             )
         )
-    if blocked_report_recovery_progress_for_summary is not None and has_meaningful_blocked_report_diagnostics_command_evidence(
-        blocked_report_diagnostics
-    ) and has_meaningful_blocked_report_diagnostics_command_evidence(
-        blocked_report_recovery_progress_evidence
-    ):
-        blocked_report_recovery_progress_for_summary = None
     if blocked_report_recovery_progress_for_summary is not None:
         blocked_report_recovery_progress_source, blocked_report_recovery_progress = (
             blocked_report_recovery_progress_for_summary
@@ -5693,6 +5941,7 @@ def write_prior_family_recovery_failure_summary(
         )
     copy_prior_family_reconstruction_summary_fields(
         summary,
+        prior_family_report_json,
         preferred_recovery_progress,
         blocked_report_diagnostics if blocked_report_diagnostics_for_summary is not None else None,
         blocked_report_recovery_progress if blocked_report_recovery_progress_for_summary is not None else None,
