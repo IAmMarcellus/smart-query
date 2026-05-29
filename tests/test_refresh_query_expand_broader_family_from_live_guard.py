@@ -6186,6 +6186,28 @@ class MainFlowTests(unittest.TestCase):
                     "recovery_command_candidate_count",
                 ],
             )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources"
+                ],
+                ["prior_family_recovery_progress.inspection"],
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources"
+                ],
+                [],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_merge_field_sources"],
+                {
+                    "inferred_local_rebuild_command_count": "prior_family_recovery_progress.inspection",
+                    "inferred_local_rebuild_commands": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_command_count": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_commands": "prior_family_recovery_progress.inspection",
+                    "recovery_command_candidate_count": "prior_family_recovery_progress.inspection",
+                },
+            )
             checkpoint_summary_path = pathlib.Path(
                 summary[
                     "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
@@ -6214,6 +6236,24 @@ class MainFlowTests(unittest.TestCase):
                     "recorded_recovery_commands",
                     "recovery_command_candidate_count",
                 ],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_mixed_source_command_merge_sources"],
+                ["prior_family_recovery_progress.inspection"],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_mixed_source_recovery_progress_merge_sources"],
+                [],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_merge_field_sources"],
+                {
+                    "inferred_local_rebuild_command_count": "prior_family_recovery_progress.inspection",
+                    "inferred_local_rebuild_commands": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_command_count": "prior_family_recovery_progress.inspection",
+                    "recorded_recovery_commands": "prior_family_recovery_progress.inspection",
+                    "recovery_command_candidate_count": "prior_family_recovery_progress.inspection",
+                },
             )
 
     def test_write_prior_family_recovery_failure_summary_merges_partial_blocked_report_command_fields_from_fallback_source(self) -> None:
@@ -6459,6 +6499,142 @@ class MainFlowTests(unittest.TestCase):
                 ],
             )
             self.assertTrue(checkpoint_summary["blocked_report_mixed_source_merge_present"])
+
+    def test_write_prior_family_recovery_failure_summary_keeps_metadata_only_mixed_source_handoff_in_summary_and_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            summary_path = root / "sq-refresh-live-guard-summary.json"
+            prior_family_report_json = root / "sq-20260513T0433Z-candidate-limit-live-refresh-family.json"
+            blocked_report = root / "sq-20260511T1354Z-live-refresh-family.json"
+            next_output = root / "sq-20260511T1405Z-live-refresh"
+            recovery_path = root / "sq-20260528T2012Z-candidate-limit-live-refresh-next118-live-guard-recovery.md"
+            recorded_command = (
+                "python3 scripts/refresh_query_expand_broader_family_from_live_guard.py "
+                f"{blocked_report} {next_output} --selection-mode require-command-capture-compatible"
+            )
+            recorded_command_record = {
+                "command": recorded_command,
+                "helper_name": "scripts/refresh_query_expand_broader_family_from_live_guard.py",
+                "prior_family_report_json": str(blocked_report.resolve()),
+                "output_prefix": str(next_output.resolve()),
+                "target_family_report_json": str(
+                    (root / 'sq-20260511T1405Z-live-refresh-family.json').resolve()
+                ),
+                "source": "recorded",
+                "search_path": str(summary_path.resolve()),
+                "source_path": str(recovery_path.resolve()),
+            }
+            diagnostics = {
+                "inspection": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 1,
+                    "recovery_plan_steps": [],
+                    "blocked_report_diagnostics": {
+                        "recovery_command_candidate_count": 1,
+                        "recorded_recovery_command_count": 1,
+                        "inferred_local_rebuild_command_count": 0,
+                        "recorded_recovery_commands": [recorded_command],
+                        "recorded_recovery_command_records": [recorded_command_record],
+                        "inferred_local_rebuild_commands": [],
+                        "dependency_chain_lines": [],
+                    },
+                },
+                "selected_recovery_progress": {
+                    "status": "blocked",
+                    "start_report_json": str(prior_family_report_json.resolve()),
+                    "configured_max_depth": 1,
+                    "blocked_report_json": str(blocked_report.resolve()),
+                    "recovery_plan_steps": [
+                        {
+                            "command": recorded_command,
+                            "target_family_report_json": str(blocked_report.resolve()),
+                            "source": "recorded",
+                        }
+                    ],
+                },
+            }
+
+            with mock.patch.object(
+                MODULE,
+                "build_missing_prior_family_recovery_diagnostics",
+                return_value=diagnostics,
+            ):
+                MODULE.write_prior_family_recovery_failure_summary(
+                    summary_path=summary_path,
+                    prior_family_report_json=prior_family_report_json,
+                    restore_missing_prior_family_chain_requested=True,
+                    restore_missing_prior_family_chain_max_depth=1,
+                    restored_prior_family_recovery_steps=[],
+                    error_message="missing prior family report json",
+                )
+
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_missing_prior_family_report_json"],
+                str(blocked_report.resolve()),
+            )
+            self.assertFalse(
+                summary["prior_family_recovery_blocked_report_missing_prior_family_report_exists"]
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_selected_source_names"],
+                [
+                    "inspection.blocked_report_diagnostics",
+                    "prior_family_recovery_progress.selected_recovery_progress",
+                ],
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_merge_status"],
+                "mixed_source_metadata_handoff",
+            )
+            self.assertEqual(
+                summary["prior_family_recovery_blocked_report_merge_field_names_by_source"][
+                    "prior_family_recovery_progress.selected_recovery_progress"
+                ],
+                [
+                    "missing_prior_family_report_exists",
+                    "missing_prior_family_report_json",
+                ],
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_blocked_report_mixed_source_command_merge_sources"
+                ],
+                [],
+            )
+            self.assertEqual(
+                summary[
+                    "prior_family_recovery_blocked_report_mixed_source_recovery_progress_merge_sources"
+                ],
+                [],
+            )
+            checkpoint_summary_path = pathlib.Path(
+                summary[
+                    "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
+                ]
+            )
+            checkpoint_summary = json.loads(checkpoint_summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                checkpoint_summary["blocked_report_selected_source_names"],
+                [
+                    "inspection.blocked_report_diagnostics",
+                    "prior_family_recovery_progress.selected_recovery_progress",
+                ],
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_merge_status"],
+                "mixed_source_metadata_handoff",
+            )
+            self.assertEqual(
+                checkpoint_summary["blocked_report_merge_field_names_by_source"][
+                    "prior_family_recovery_progress.selected_recovery_progress"
+                ],
+                [
+                    "missing_prior_family_report_exists",
+                    "missing_prior_family_report_json",
+                ],
+            )
 
     def test_write_prior_family_recovery_failure_summary_ignores_empty_blocked_report_progress_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
