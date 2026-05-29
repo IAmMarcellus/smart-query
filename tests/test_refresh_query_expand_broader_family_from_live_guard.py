@@ -3589,6 +3589,10 @@ class ResolveHelperTests(unittest.TestCase):
                     },
                     {
                         "source": "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                        "source_names": [
+                            "prior_family_recovery_blocked_report_recorded_recovery_commands",
+                            "prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+                        ],
                         "command_count": 2,
                         "ambiguous": True,
                         "executable_commands": [ambiguous_command_one, ambiguous_command_two],
@@ -3619,6 +3623,11 @@ class ResolveHelperTests(unittest.TestCase):
         )
         self.assertIn("# Auto-runnable commands before checkpoint: 1", script_text)
         self.assertIn("# Manual intervention reason(s): manual_choice_required", script_text)
+        self.assertIn(
+            "# Manual intervention source names: prior_family_recovery_blocked_report_recorded_recovery_commands, prior_family_recovery_blocked_report_inferred_local_rebuild_commands",
+            script_text,
+        )
+        self.assertIn("# Manual intervention mixed-source handoff: true", script_text)
         self.assertIn("# Manual intervention target report: /tmp/c", script_text)
         self.assertIn("# Manual intervention checkpoint executable command count: 2", script_text)
         self.assertIn("# Manual intervention checkpoint command(s):", script_text)
@@ -4023,6 +4032,11 @@ class ResolveHelperTests(unittest.TestCase):
             "Combined source names: `prior_family_recovery_blocked_report_recorded_recovery_commands | prior_family_recovery_blocked_report_inferred_local_rebuild_commands`",
             document_text,
         )
+        self.assertIn(
+            "Source names: `prior_family_recovery_blocked_report_recorded_recovery_commands | prior_family_recovery_blocked_report_inferred_local_rebuild_commands`",
+            document_text,
+        )
+        self.assertIn("Mixed-source handoff: `True`", document_text)
         self.assertIn("Manual choice required: `True`", document_text)
         self.assertIn("Prerequisite report count: `1`", document_text)
         self.assertIn("Prerequisite reports:", document_text)

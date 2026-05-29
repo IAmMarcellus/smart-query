@@ -3274,6 +3274,20 @@ def render_prior_family_reconstruction_script(
             lines.append("# Manual intervention reason(s): " + ", ".join(str(reason) for reason in reasons))
         if bool(first_manual_intervention.get("manual_choice_required")):
             lines.append("# Manual choice required: true")
+        source_names = first_manual_intervention.get("source_names")
+        normalized_source_names: list[str] = []
+        if isinstance(source_names, list) and source_names:
+            normalized_source_names = [
+                source_name for source_name in source_names if isinstance(source_name, str) and source_name
+            ]
+        if normalized_source_names:
+            lines.append(
+                "# Manual intervention source names: " + ", ".join(normalized_source_names)
+            )
+            lines.append(
+                "# Manual intervention mixed-source handoff: "
+                + str(len(normalized_source_names) > 1).lower()
+            )
         target_report_json = first_manual_intervention.get("target_report_json")
         if isinstance(target_report_json, str) and target_report_json:
             lines.append(f"# Manual intervention target report: {target_report_json}")
@@ -3845,18 +3859,13 @@ def render_prior_family_recovery_document(
         first_manual_intervention_source_names = summary.get(
             "prior_family_recovery_reconstruction_first_manual_intervention_source_names"
         )
+        normalized_first_manual_intervention_source_names: list[str] = []
         if isinstance(first_manual_intervention_source_names, list):
             normalized_first_manual_intervention_source_names = [
                 source_name
                 for source_name in first_manual_intervention_source_names
                 if isinstance(source_name, str) and source_name
             ]
-            if len(normalized_first_manual_intervention_source_names) > 1:
-                lines.append(
-                    "- Combined source names: `"
-                    + " | ".join(normalized_first_manual_intervention_source_names)
-                    + "`"
-                )
         first_manual_intervention_summary_path = summary.get(
             "prior_family_recovery_reconstruction_first_manual_intervention_summary_path"
         )
@@ -3889,6 +3898,23 @@ def render_prior_family_recovery_document(
                 + ", ".join(
                     str(reason) for reason in first_manual_intervention_reasons if isinstance(reason, str) and reason
                 )
+                + "`"
+            )
+        if normalized_first_manual_intervention_source_names:
+            if len(normalized_first_manual_intervention_source_names) > 1:
+                lines.append(
+                    "- Combined source names: `"
+                    + " | ".join(normalized_first_manual_intervention_source_names)
+                    + "`"
+                )
+            lines.append(
+                "- Source names: `"
+                + " | ".join(normalized_first_manual_intervention_source_names)
+                + "`"
+            )
+            lines.append(
+                "- Mixed-source handoff: `"
+                + str(len(normalized_first_manual_intervention_source_names) > 1)
                 + "`"
             )
         lines.append(
