@@ -2376,14 +2376,6 @@ fn expand_single_term_no_rerank_bucket(hit: &RawHit, term: &str) -> u8 {
         .enumerate()
         .filter_map(|(index, token)| (token == "definition").then_some(index))
         .collect::<Vec<_>>();
-    let definition_lead = definition_positions
-        .first()
-        .copied()
-        .is_some_and(|index| index == 0)
-        && line_tokens.get(1).is_some_and(|token| token == "of")
-        && term_positions
-            .iter()
-            .any(|term_index| *term_index > 1 && *term_index <= 4);
     let near_definition = definition_positions.iter().any(|definition_index| {
         term_positions
             .iter()
@@ -2394,14 +2386,18 @@ fn expand_single_term_no_rerank_bucket(hit: &RawHit, term: &str) -> u8 {
     let has_topic_family = line_tokens.iter().any(|token| token == "topic")
         || line_tokens.iter().any(|token| token == "debates")
         || line_tokens.iter().any(|token| token == "state");
+    let blended_definition_and_importance =
+        near_definition && early_primary && has_importance_family;
 
-    if definition_lead && !has_importance_family {
+    if near_definition && early_primary && !has_importance_family {
+        7
+    } else if near_definition && !early_primary && !has_importance_family {
         6
-    } else if near_definition && early_primary && has_importance_family {
+    } else if blended_definition_and_importance {
         5
-    } else if near_definition && early_primary && !has_importance_family {
+    } else if near_definition && !early_primary && has_importance_family {
         4
-    } else if early_primary && !has_topic_family && !has_importance_family {
+    } else if early_primary && !has_importance_family {
         3
     } else if has_topic_family {
         2
@@ -2436,14 +2432,6 @@ fn expand_single_term_no_rerank_quality(hit: &RawHit, term: &str) -> f32 {
         .enumerate()
         .filter_map(|(index, token)| (token == "definition").then_some(index))
         .collect::<Vec<_>>();
-    let definition_lead = definition_positions
-        .first()
-        .copied()
-        .is_some_and(|index| index == 0)
-        && line_tokens.get(1).is_some_and(|token| token == "of")
-        && term_positions
-            .iter()
-            .any(|term_index| *term_index > 1 && *term_index <= 4);
     let near_definition = definition_positions.iter().any(|definition_index| {
         term_positions
             .iter()
@@ -2454,27 +2442,42 @@ fn expand_single_term_no_rerank_quality(hit: &RawHit, term: &str) -> f32 {
     let has_topic_family = line_tokens.iter().any(|token| token == "topic")
         || line_tokens.iter().any(|token| token == "debates")
         || line_tokens.iter().any(|token| token == "state");
+    let blended_definition_and_importance =
+        near_definition && early_primary && has_importance_family;
     let compactness = term_positions.len() as f32 / line_tokens.len() as f32;
 
-    (hit.score * 0.22
-        + compactness * 0.28
-        + if definition_lead { 0.24 } else { 0.0 }
-        + if near_definition && early_primary {
-            0.16
+    (hit.score * 0.30
+        + compactness * 0.40
+        + if near_definition && !early_primary {
+            0.18
         } else {
             0.0
         }
-        + if early_primary && !near_definition {
+        + if near_definition && early_primary {
             0.12
         } else {
             0.0
         }
-        - if has_importance_family && !definition_lead {
-            0.05
+        + if early_primary && !near_definition {
+            0.10
         } else {
             0.0
         }
-        - if has_topic_family { 0.04 } else { 0.0 })
+        + if blended_definition_and_importance {
+            0.20
+        } else {
+            0.0
+        }
+        - if has_importance_family {
+            if blended_definition_and_importance {
+                0.08
+            } else {
+                0.12
+            }
+        } else {
+            0.0
+        }
+        - if has_topic_family { 0.06 } else { 0.0 })
     .clamp(0.0, 1.0)
 }
 

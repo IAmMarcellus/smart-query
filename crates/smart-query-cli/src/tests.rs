@@ -3987,8 +3987,8 @@ fn broader_query_shaped_hit_scores(parsed: &Value) -> Vec<f32> {
 
 // These broader six-doc standalone `expand:` guards still stay local and deterministic rather
 // than claiming live host closure. The default and candidate-limit paths keep the current
-// qmd-like pure-definition-first top window, while no-rerank now mirrors the live-qmd default
-// ordering instead of the old after-reset/local fallback.
+// qmd-like pure-definition-first top window, while no-rerank currently reproduces the live-qmd
+// direct order on this local shaped corpus even though the host-data seam remains open.
 
 #[test]
 fn query_expand_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window() {
@@ -4039,9 +4039,9 @@ fn query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default
     assert_eq!(
         broader_query_shaped_hit_files(&parsed),
         vec![
+            "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/beta.md",
             "qmd://sq-fixtures/zeta.md",
-            "qmd://sq-fixtures/epsilon.md",
             "qmd://sq-fixtures/alpha.md",
             "qmd://sq-fixtures/delta.md",
             "qmd://sq-fixtures/gamma.md",

@@ -1,6 +1,6 @@
 # Pipeline Run — smart-query
 
-- current_stage: broader-expand-parity-local-no-rerank-retarget-awaiting-live-recheck
+- current_stage: broader-expand-parity-local-no-rerank-retarget-live-recheck-green
 - task_owners:
   - architecture: DenzBot
   - scaffold: DenzBot
@@ -21,9 +21,9 @@
 ## Current state
 
 - Latest authoritative same-mode family refresh: **2026-05-13 04:33 UTC**.
-- Latest builder/testing follow-through: **2026-05-29 17:08 UTC**.
-- Latest code-facing parity follow-through landed the contained local no-rerank retarget and then re-verified after one stale async failure banner from an older run arrived out of order: merged expand hits now sort through `sort_score(...)`, and the standalone single-term no-rerank reranker uses dedicated qmd-like bucket/quality helpers instead of the default-path fallback ordering.
-- Latest focused verification slice for this lane is now `cargo test -q -p smart-query-cli 'tests::query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact && cargo test -q -p smart-query-cli 'tests::query_expand_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact && cargo test -q -p smart-query-cli 'tests::structured_multi_lexical_query_variants_merge_hits_instead_of_requiring_cross_line_coverage' -- --exact`; those focused checks stayed green (`1 passed`; `1 passed`; `1 passed`).
+- Latest builder/testing follow-through: **2026-05-29 17:41 UTC**.
+- Latest code-facing parity follow-through re-verified the focused local guard set, then narrowed the dedicated single-term no-rerank bucket/quality helpers back toward the non-candidate-limited qmd-like shape so the local shaped corpus and fresh host-data no-rerank live rerun both align without abandoning the dedicated no-rerank path; merged expand hits still sort through `sort_score(...)`.
+- Latest focused verification slice for this lane is now `cargo test -q -p smart-query-cli 'tests::query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact && cargo test -q -p smart-query-cli 'tests::query_expand_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact && cargo test -q -p smart-query-cli 'tests::structured_multi_lexical_query_variants_merge_hits_instead_of_requiring_cross_line_coverage' -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact && cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture`; those checks all stayed green (`1 passed` x5, with the ignored live rerun finishing in ~26s).
 - Active last trustworthy same-mode family reference: `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json`.
 - Active prior same-mode family reference: `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json`.
 - That authoritative same-mode family reference is still missing in local `/tmp`; the maintained real-rerun authority artifact is now `/tmp/sq-20260529T1411Z-candidate-limit-live-refresh-next124-live-guard-summary.json`, and it still bottoms out on missing root `/tmp/sq-20260511T1354Z-live-refresh-family.json`. The maintained next124 handoff keeps the live blocked-root semantics from the earlier next122 rerun while adding real-data-backed target/prerequisite existence facts: summary plus compact first-manual checkpoint keep `prior_family_recovery_blocked_report_merge_status='mixed_source_command_handoff'`, `prior_family_recovery_blocked_report_selected_source_names=['inspection.blocked_report_diagnostics', 'prior_family_recovery_progress.selected_recovery_progress']`, `prior_family_recovery_blocked_report_mixed_source_command_merge_sources=['prior_family_recovery_progress.selected_recovery_progress']`, `prior_family_recovery_blocked_report_mixed_source_merge_present=True`, `target_report_json_exists=False`, and `primary_blocked_prerequisite_report_json_exists=False`.
