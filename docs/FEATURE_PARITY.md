@@ -7,6 +7,14 @@ Legend:
 - [~] partially implemented or fixture-only
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-05-29 18:05 UTC
+
+- Fresh 2026-05-29 18:05 UTC testing/review follow-through kept the slice narrow on the same broader query-shaped-corpus standalone `expand:` seam and re-ran only the repaired direct parity gates so stale red notes could be replaced with fresh evidence.
+- [x] Focused verification for this slice stayed explicit and parity-backed: `cargo test -q -p smart-query-cli 'tests::query_expand_no_rerank_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact` (`1 passed`), `cargo test -q -p smart-query-cli 'tests::query_expand_on_broader_query_shaped_corpus_tracks_qmd_like_default_top_window' -- --exact` (`1 passed`), `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`), `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture` (`1 passed`, `29.23s`), `...candidate_limit_matches_live_qmd_order` (`1 passed`, `28.49s`), and `...no_rerank_matches_live_qmd_order_and_scores` (`1 passed`, `26.14s`).
+- [x] Broader live-qmd `expand:` parity on this query-shaped corpus is fully green again on the direct slice: default, candidate-limit, and no-rerank all matched live qmd on fresh bundles `1780078074693107605-3951188`, `1780078103278823813-3951651`, and `1780078129483470941-3952269`.
+- [x] The repaired no-rerank seam is now explicitly evidenced instead of inferred. `target/probe-artifacts/query-expand-side-by-side/1780078129483470941-3952269/summary.json` shows smart-query and live qmd matching on `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`; `qmd_replay_order` still differs (`beta.md, epsilon.md, zeta.md, ...`), while `qmd_after_llm_cache_reset_order` matches the direct order again.
+- [ ] The broader family-style parity gap remains separate and still open: no newer pair/family/current-code artifacts were emitted in this run, so next57 / bundle `1778861423839549523-1450207` still remains the newest checked family-style evidence reopening `default_order + replay_order + after_reset_order` on the `qmd-state-typed-plan` shape, with `query_two` and `later_query_drift` still carried in project state.
+
 ## Evidence gathered on 2026-04-15
 
 - Fresh 2026-05-29 16:05 UTC testing/review follow-through kept the slice narrow on the same broader maintained-corpus standalone `expand:` seam and finished the still-ignored live-qmd comparison trio instead of broadening back into family refresh work.
