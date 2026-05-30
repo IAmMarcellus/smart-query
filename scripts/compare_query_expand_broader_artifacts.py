@@ -626,6 +626,12 @@ def enrich_direct_local_order_aliases(report: dict[str, Any] | None) -> dict[str
         status_prefix="qmd",
         divergence_prefix="after_reset_vs_qmd",
     )
+    replay_head_witness = summarize_split_replay_head_witness(
+        local_qmd_replay_order,
+        local_smart_query_replay_order,
+        local_smart_query_replay_lex_only_order,
+        local_smart_query_replay_vec_only_order,
+    )
 
     enriched_report = dict(report)
     derived_fields = {
@@ -670,6 +676,36 @@ def enrich_direct_local_order_aliases(report: dict[str, Any] | None) -> dict[str
         "replay_vs_smart_query_replay_shared_prefix_length": shared_prefix_length(
             local_qmd_replay_order, local_smart_query_replay_order
         ),
+        "replay_head_witness_status": replay_head_witness["status"],
+        "replay_head_witness_summary": replay_head_witness["summary"],
+        "replay_head_witness_qmd_replay_head": replay_head_witness["qmd_replay_head"],
+        "replay_head_witness_smart_query_replay_head": replay_head_witness[
+            "smart_query_replay_head"
+        ],
+        "replay_head_witness_smart_query_replay_lex_only_head": replay_head_witness[
+            "smart_query_replay_lex_only_head"
+        ],
+        "replay_head_witness_smart_query_replay_vec_only_head": replay_head_witness[
+            "smart_query_replay_vec_only_head"
+        ],
+        "replay_head_witness_smart_query_replay_head_rank": replay_head_witness[
+            "smart_query_replay_head_rank"
+        ],
+        "replay_head_witness_smart_query_replay_lex_only_head_rank": replay_head_witness[
+            "smart_query_replay_lex_only_head_rank"
+        ],
+        "replay_head_witness_smart_query_replay_vec_only_head_rank": replay_head_witness[
+            "smart_query_replay_vec_only_head_rank"
+        ],
+        "replay_head_witness_smart_query_replay_head_qmd_rank": replay_head_witness[
+            "smart_query_replay_head_qmd_rank"
+        ],
+        "replay_head_witness_smart_query_replay_lex_only_head_qmd_rank": replay_head_witness[
+            "smart_query_replay_lex_only_head_qmd_rank"
+        ],
+        "replay_head_witness_smart_query_replay_vec_only_head_qmd_rank": replay_head_witness[
+            "smart_query_replay_vec_only_head_qmd_rank"
+        ],
         "after_reset_row_relation": after_reset_smart_query_relation["status"],
         "after_reset_matching_smart_query_rows": after_reset_smart_query_relation[
             "matching_smart_query_rows"
@@ -711,6 +747,203 @@ def render_shared_qmd_replay_rank_count(prefix_length: int) -> str:
         f"{prefix_length} shared qmd replay rank"
         f"{'s' if prefix_length != 1 else ''}"
     )
+
+
+def find_rank(order: list[str], item: str | None) -> int | None:
+    if item is None:
+        return None
+    try:
+        return order.index(item) + 1
+    except ValueError:
+        return None
+
+
+def render_rank_label(rank: int | None) -> str:
+    if isinstance(rank, int) and rank > 0:
+        return f"rank {rank}"
+    return "absent"
+
+
+def summarize_split_replay_head_witness(
+    qmd_replay_order: list[str],
+    smart_query_replay_order: list[str],
+    smart_query_replay_lex_only_order: list[str],
+    smart_query_replay_vec_only_order: list[str],
+) -> dict[str, Any]:
+    qmd_replay_head = qmd_replay_order[0] if qmd_replay_order else None
+    smart_query_replay_head = (
+        smart_query_replay_order[0] if smart_query_replay_order else None
+    )
+    smart_query_replay_lex_only_head = (
+        smart_query_replay_lex_only_order[0]
+        if smart_query_replay_lex_only_order
+        else None
+    )
+    smart_query_replay_vec_only_head = (
+        smart_query_replay_vec_only_order[0]
+        if smart_query_replay_vec_only_order
+        else None
+    )
+
+    smart_query_replay_head_rank = find_rank(
+        smart_query_replay_order, qmd_replay_head
+    )
+    smart_query_replay_lex_only_head_rank = find_rank(
+        smart_query_replay_lex_only_order, qmd_replay_head
+    )
+    smart_query_replay_vec_only_head_rank = find_rank(
+        smart_query_replay_vec_only_order, qmd_replay_head
+    )
+
+    smart_query_replay_head_qmd_rank = find_rank(
+        qmd_replay_order, smart_query_replay_head
+    )
+    smart_query_replay_lex_only_head_qmd_rank = find_rank(
+        qmd_replay_order, smart_query_replay_lex_only_head
+    )
+    smart_query_replay_vec_only_head_qmd_rank = find_rank(
+        qmd_replay_order, smart_query_replay_vec_only_head
+    )
+
+    summary = ""
+    status = "split_replay_head_witness_unavailable"
+    if qmd_replay_head and (
+        smart_query_replay_order
+        or smart_query_replay_lex_only_order
+        or smart_query_replay_vec_only_order
+    ):
+        head_rank_parts = []
+        if smart_query_replay_order:
+            head_rank_parts.append(
+                "smart-query replay "
+                f"{render_rank_label(smart_query_replay_head_rank)}"
+            )
+        if smart_query_replay_lex_only_order:
+            head_rank_parts.append(
+                "lexical-only replay "
+                f"{render_rank_label(smart_query_replay_lex_only_head_rank)}"
+            )
+        if smart_query_replay_vec_only_order:
+            head_rank_parts.append(
+                "vector-only replay "
+                f"{render_rank_label(smart_query_replay_vec_only_head_rank)}"
+            )
+
+        promoted_head_labels_by_document: dict[str, list[str]] = {}
+        for branch_label, branch_head in (
+            ("smart-query replay", smart_query_replay_head),
+            ("lexical-only replay", smart_query_replay_lex_only_head),
+            ("vector-only replay", smart_query_replay_vec_only_head),
+        ):
+            if not branch_head or branch_head == qmd_replay_head:
+                continue
+            promoted_head_labels_by_document.setdefault(branch_head, []).append(
+                branch_label
+            )
+
+        promoted_head_parts = []
+        promoted_head_qmd_ranks: list[int] = []
+        for branch_head, branch_labels in promoted_head_labels_by_document.items():
+            branch_head_qmd_rank = find_rank(qmd_replay_order, branch_head)
+            if isinstance(branch_head_qmd_rank, int):
+                promoted_head_qmd_ranks.append(branch_head_qmd_rank)
+            promote_verb = "promote" if len(branch_labels) != 1 else "promotes"
+            promoted_head_parts.append(
+                f"{render_surface_list(branch_labels)} {promote_verb} {branch_head} "
+                f"(qmd replay {render_rank_label(branch_head_qmd_rank)})"
+            )
+
+        head_ranks = [
+            rank
+            for rank in (
+                smart_query_replay_head_rank,
+                smart_query_replay_lex_only_head_rank,
+                smart_query_replay_vec_only_head_rank,
+            )
+            if isinstance(rank, int)
+        ]
+        if head_ranks and all(rank == 1 for rank in head_ranks) and not promoted_head_parts:
+            return {
+                "qmd_replay_head": qmd_replay_head,
+                "smart_query_replay_head": smart_query_replay_head,
+                "smart_query_replay_lex_only_head": smart_query_replay_lex_only_head,
+                "smart_query_replay_vec_only_head": smart_query_replay_vec_only_head,
+                "smart_query_replay_head_rank": smart_query_replay_head_rank,
+                "smart_query_replay_lex_only_head_rank": smart_query_replay_lex_only_head_rank,
+                "smart_query_replay_vec_only_head_rank": smart_query_replay_vec_only_head_rank,
+                "smart_query_replay_head_qmd_rank": smart_query_replay_head_qmd_rank,
+                "smart_query_replay_lex_only_head_qmd_rank": smart_query_replay_lex_only_head_qmd_rank,
+                "smart_query_replay_vec_only_head_qmd_rank": smart_query_replay_vec_only_head_qmd_rank,
+                "status": "qmd_replay_head_already_exact_at_rank_one",
+                "summary": "",
+            }
+        qmd_head_missing_from_any_branch = any(
+            rank is None
+            for rank in (
+                smart_query_replay_head_rank
+                if smart_query_replay_order
+                else 1,
+                smart_query_replay_lex_only_head_rank
+                if smart_query_replay_lex_only_order
+                else 1,
+                smart_query_replay_vec_only_head_rank
+                if smart_query_replay_vec_only_order
+                else 1,
+            )
+        )
+        qmd_head_not_first_everywhere = bool(head_ranks) and all(rank > 1 for rank in head_ranks)
+        promoted_heads_stay_within_qmd_top_three = bool(promoted_head_parts) and all(
+            rank <= 3 for rank in promoted_head_qmd_ranks
+        )
+        qmd_head_stays_within_branch_top_three = bool(head_ranks) and all(
+            rank <= 3 for rank in head_ranks
+        )
+
+        summary = (
+            f"qmd replay head {qmd_replay_head} still appears at "
+            f"{render_surface_list(head_rank_parts)}"
+        )
+        if promoted_head_parts:
+            summary += ", while " + render_surface_list(promoted_head_parts)
+
+        if qmd_head_missing_from_any_branch:
+            status = "qmd_replay_head_missing_from_some_replay_branches"
+            summary += ", so at least one replay branch still drops the qmd replay head entirely."
+        elif (
+            qmd_head_not_first_everywhere
+            and qmd_head_stays_within_branch_top_three
+            and promoted_heads_stay_within_qmd_top_three
+        ):
+            status = (
+                "qmd_replay_head_rotates_within_qmd_top_three_across_replay_branches"
+            )
+            summary += (
+                ", so the zero-prefix seam is a head-order rotation among qmd's top three docs "
+                "rather than a missing-head document."
+            )
+        elif qmd_head_not_first_everywhere:
+            status = "qmd_replay_head_present_but_not_first_across_replay_branches"
+            summary += (
+                ", so the qmd replay head survives across the replay branches but not at rank 1."
+            )
+        else:
+            status = "qmd_replay_head_alignment_mixed_across_replay_branches"
+            summary += "."
+
+    return {
+        "qmd_replay_head": qmd_replay_head,
+        "smart_query_replay_head": smart_query_replay_head,
+        "smart_query_replay_lex_only_head": smart_query_replay_lex_only_head,
+        "smart_query_replay_vec_only_head": smart_query_replay_vec_only_head,
+        "smart_query_replay_head_rank": smart_query_replay_head_rank,
+        "smart_query_replay_lex_only_head_rank": smart_query_replay_lex_only_head_rank,
+        "smart_query_replay_vec_only_head_rank": smart_query_replay_vec_only_head_rank,
+        "smart_query_replay_head_qmd_rank": smart_query_replay_head_qmd_rank,
+        "smart_query_replay_lex_only_head_qmd_rank": smart_query_replay_lex_only_head_qmd_rank,
+        "smart_query_replay_vec_only_head_qmd_rank": smart_query_replay_vec_only_head_qmd_rank,
+        "status": status,
+        "summary": summary,
+    }
 
 
 def summarize_split_replay_branch_prefix_comparison(
@@ -14936,6 +15169,7 @@ def render_human_report(report: dict[str, Any]) -> str:
         f"split qmd-replay vs smart-query replay lexical-only divergence: {split.get('replay_vs_smart_query_replay_lex_only_first_divergence', '<none>')}",
         f"split qmd-replay vs smart-query replay vector-only divergence: {split.get('replay_vs_smart_query_replay_vec_only_first_divergence', '<none>')}",
         f"split qmd-replay vs smart-query-replay shared prefix length: {split.get('replay_vs_smart_query_replay_shared_prefix_length', 0)}",
+        f"split replay head witness: {split.get('replay_head_witness_summary') or '<none>'}",
         f"split qmd-after-reset order: {', '.join(split_reset_order) or '<none>'}",
         f"split qmd vs qmd-after-reset divergence: {split_cache_reset.get('order_first_divergence', '<none>')}",
         f"split query count: {split['query_count'] or '<none>'}",
@@ -16951,6 +17185,12 @@ def evaluate_local_split_bundle_report(
         smart_query_replay_lex_only_order,
         smart_query_replay_vec_only_order,
     )
+    local_replay_head_witness = summarize_split_replay_head_witness(
+        replay_order,
+        smart_query_replay_order,
+        smart_query_replay_lex_only_order,
+        smart_query_replay_vec_only_order,
+    )
 
     evaluated_report = {
         "bundle_label": bundle_label,
@@ -16995,6 +17235,38 @@ def evaluate_local_split_bundle_report(
         "local_replay_vec_only_shared_prefix_length": local_replay_vec_only_shared_prefix_length,
         "local_replay_branch_prefix_comparison_status": local_replay_branch_prefix_comparison_status,
         "local_replay_branch_prefix_comparison_summary": local_replay_branch_prefix_comparison_summary,
+        "local_replay_head_witness_status": local_replay_head_witness["status"],
+        "local_replay_head_witness_summary": local_replay_head_witness["summary"],
+        "local_replay_head_witness_qmd_replay_head": local_replay_head_witness[
+            "qmd_replay_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_head": local_replay_head_witness[
+            "smart_query_replay_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_lex_only_head": local_replay_head_witness[
+            "smart_query_replay_lex_only_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_vec_only_head": local_replay_head_witness[
+            "smart_query_replay_vec_only_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_head_rank": local_replay_head_witness[
+            "smart_query_replay_head_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_lex_only_head_rank": local_replay_head_witness[
+            "smart_query_replay_lex_only_head_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_vec_only_head_rank": local_replay_head_witness[
+            "smart_query_replay_vec_only_head_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_head_qmd_rank": local_replay_head_witness[
+            "smart_query_replay_head_qmd_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_lex_only_head_qmd_rank": local_replay_head_witness[
+            "smart_query_replay_lex_only_head_qmd_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_vec_only_head_qmd_rank": local_replay_head_witness[
+            "smart_query_replay_vec_only_head_qmd_rank"
+        ],
         "qmd_internal_bucket_keys": qmd_internal_bucket_keys,
         "qmd_internal_bucket_labels": [
             compatibility_target_bucket_label(bucket_key)
@@ -19169,6 +19441,12 @@ def summarize_latest_local_smart_query_red_anchor(
         local_smart_query_replay_lex_only_order,
         local_smart_query_replay_vec_only_order,
     )
+    local_replay_head_witness = summarize_split_replay_head_witness(
+        local_qmd_replay_order,
+        local_smart_query_replay_order,
+        local_smart_query_replay_lex_only_order,
+        local_smart_query_replay_vec_only_order,
+    )
     local_cache_reset_checkpoint_summary = ""
     local_reset_divergence = str(anchor.get("reset_divergence") or "").strip()
     if (
@@ -20264,6 +20542,38 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_replay_vec_only_shared_prefix_length": local_replay_vec_only_shared_prefix_length,
         "local_replay_branch_prefix_comparison_status": local_replay_branch_prefix_comparison_status,
         "local_replay_branch_prefix_comparison_summary": local_replay_branch_prefix_comparison_summary,
+        "local_replay_head_witness_status": local_replay_head_witness["status"],
+        "local_replay_head_witness_summary": local_replay_head_witness["summary"],
+        "local_replay_head_witness_qmd_replay_head": local_replay_head_witness[
+            "qmd_replay_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_head": local_replay_head_witness[
+            "smart_query_replay_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_lex_only_head": local_replay_head_witness[
+            "smart_query_replay_lex_only_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_vec_only_head": local_replay_head_witness[
+            "smart_query_replay_vec_only_head"
+        ],
+        "local_replay_head_witness_smart_query_replay_head_rank": local_replay_head_witness[
+            "smart_query_replay_head_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_lex_only_head_rank": local_replay_head_witness[
+            "smart_query_replay_lex_only_head_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_vec_only_head_rank": local_replay_head_witness[
+            "smart_query_replay_vec_only_head_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_head_qmd_rank": local_replay_head_witness[
+            "smart_query_replay_head_qmd_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_lex_only_head_qmd_rank": local_replay_head_witness[
+            "smart_query_replay_lex_only_head_qmd_rank"
+        ],
+        "local_replay_head_witness_smart_query_replay_vec_only_head_qmd_rank": local_replay_head_witness[
+            "smart_query_replay_vec_only_head_qmd_rank"
+        ],
         "local_cache_reset_checkpoint_summary": local_cache_reset_checkpoint_summary,
         "local_query_family_summary": (
             anchor.get("_lineage_query_family_summary")
@@ -31113,6 +31423,17 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
             lines.append(
                 "- anchor replay split-branch prefix comparison: "
                 f"{local_replay_branch_prefix_comparison_summary}"
+            )
+        local_replay_head_witness_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "local_replay_head_witness_summary"
+            )
+            or ""
+        ).strip()
+        if local_replay_head_witness_summary:
+            lines.append(
+                "- anchor replay head witness: "
+                f"{local_replay_head_witness_summary}"
             )
         local_cache_reset_checkpoint_summary = str(
             latest_local_smart_query_red_anchor.get(

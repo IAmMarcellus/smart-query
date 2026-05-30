@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-05-30 — Treat surviving qmd replay heads as first-class evidence on zero-prefix replay seams
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When the active live-root replay seam still spans both lexical-only and vector-only replay branches and preserves no qmd replay prefix on either branch, do not stop at the zero-prefix fact alone.
+- Carry an explicit replay-head witness forward so the next pass can distinguish a dropped-head document from a head-order rotation among qmd's surviving top replay docs before proposing any runtime retarget.
+
 ## 2026-05-30 — Treat active-vs-frozen different-bundle anchor shifts as first-class continuity evidence
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When the active comparable refresh and the explicit frozen-subset reread no longer land on the same bundle label, keep that handoff explicit as a continuity signal instead of silently dropping back to two disconnected stories.

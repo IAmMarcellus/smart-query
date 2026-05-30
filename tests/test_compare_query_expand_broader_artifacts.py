@@ -1212,6 +1212,14 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                 3,
             )
             self.assertEqual(
+                rendered_report["replay_head_witness_status"],
+                "qmd_replay_head_already_exact_at_rank_one",
+            )
+            self.assertEqual(
+                rendered_report["replay_head_witness_summary"],
+                "",
+            )
+            self.assertEqual(
                 rendered_report["after_reset_row_relation"],
                 "matches_neither_smart_query_row",
             )
@@ -1253,6 +1261,14 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             self.assertEqual(
                 written_report["replay_vs_smart_query_replay_vec_only_shared_prefix_length"],
                 3,
+            )
+            self.assertEqual(
+                written_report["replay_head_witness_status"],
+                "qmd_replay_head_already_exact_at_rank_one",
+            )
+            self.assertEqual(
+                written_report["replay_head_witness_summary"],
+                "",
             )
             self.assertEqual(
                 written_report["after_reset_vs_qmd_default_first_divergence"],
@@ -13251,6 +13267,30 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "lexical-only and vector-only replay are tied at 0 shared qmd replay ranks, so neither branch currently preserves a longer qmd replay prefix",
         )
         self.assertEqual(
+            anchor_summary["local_replay_head_witness_status"],
+            "qmd_replay_head_rotates_within_qmd_top_three_across_replay_branches",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_qmd_replay_head"],
+            "epsilon.md",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_smart_query_replay_head_rank"],
+            2,
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_smart_query_replay_lex_only_head_rank"],
+            2,
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_smart_query_replay_vec_only_head_rank"],
+            3,
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_summary"],
+            "qmd replay head epsilon.md still appears at smart-query replay rank 2, lexical-only replay rank 2, and vector-only replay rank 3, while smart-query replay and lexical-only replay promote beta.md (qmd replay rank 2) and vector-only replay promotes zeta.md (qmd replay rank 3), so the zero-prefix seam is a head-order rotation among qmd's top three docs rather than a missing-head document.",
+        )
+        self.assertEqual(
             anchor_summary["local_replay_alignment_summary"],
             "smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md), and neither lexical-only replay (#1: epsilon.md != beta.md) nor vector-only replay (#1: epsilon.md != zeta.md) exact-matches qmd replay, so the replay seam still spans both replay branches",
         )
@@ -13268,6 +13308,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- anchor replay split-branch prefix comparison: lexical-only and vector-only replay are tied at 0 shared qmd replay ranks, so neither branch currently preserves a longer qmd replay prefix",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay head witness: qmd replay head epsilon.md still appears at smart-query replay rank 2, lexical-only replay rank 2, and vector-only replay rank 3, while smart-query replay and lexical-only replay promote beta.md (qmd replay rank 2) and vector-only replay promotes zeta.md (qmd replay rank 3), so the zero-prefix seam is a head-order rotation among qmd's top three docs rather than a missing-head document.",
             rendered,
         )
 
