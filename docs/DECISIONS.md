@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-05-30 — Treat active-vs-frozen different-bundle anchor shifts as first-class continuity evidence
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When the active comparable refresh and the explicit frozen-subset reread no longer land on the same bundle label, keep that handoff explicit as a continuity signal instead of silently dropping back to two disconnected stories.
+- If the frozen-subset reread anchor is already `exact_match`, render that as `different_bundle_exact_match_anchor_shift` and carry both the replay summary and query-document handoff wording forward so the next pass can judge whether the split is expected qmd continuity behavior or an open parity gap.
+
+## 2026-05-30 — Only treat same-bundle replay contrast as meaningful when the query-document is still the same
+- The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
+- When an active comparable refresh and an explicit frozen-subset reread land on the same bundle label, only render that as a replay-only same-bundle contrast if their query-document source/signature still match.
+- If the same bundle is reached through a different query-document source/shape handoff, keep that boundary explicit as a query-document relation (`same_bundle_query_document_changed`) instead of smoothing it into misleading replay-only continuity.
+
 ## 2026-05-15 — Keep active-anchor handoffs explicit when the query-document shape flips
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When the newest checked sibling flips the query-document source/shape (for example from `qmd-state-typed-plan` to `qmd-output-revealed-typed-query`) and also becomes the new active latest local red anchor, treat that as a real checked handoff rather than smoothing it into the prior greener-sibling story.

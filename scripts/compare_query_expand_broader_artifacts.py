@@ -10641,6 +10641,203 @@ def resolve_prior_family_report_reference_render_fields(
     prior_family_report_selection_relation: dict[str, Any] | None = None,
     prior_family_report_summary: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    def render_signature_list(value: list[str]) -> str:
+        return " | ".join(str(item).strip() for item in value if str(item).strip())
+
+    def normalized_signature_list(value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [str(item).strip() for item in value if str(item).strip()]
+
+    def local_query_family_summary_from_report(report: dict[str, Any] | None) -> dict[str, Any]:
+        if not isinstance(report, dict):
+            return {}
+
+        for candidate in (
+            (report.get("latest_local_smart_query_red_anchor") or {}).get(
+                "local_query_family_summary"
+            ),
+            (report.get("newest_emitted_split_bundle") or {}).get(
+                "local_query_family_summary"
+            ),
+            report.get("newest_emitted_split_bundle_local_query_family_summary"),
+        ):
+            if isinstance(candidate, dict):
+                return candidate
+        return {}
+
+    def query_document_identity_from_summary(
+        query_family_summary: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        if not isinstance(query_family_summary, dict):
+            return {}
+        return {
+            "query_document_source": str(
+                query_family_summary.get("query_document_source") or ""
+            ).strip(),
+            "query_document_signature": normalized_signature_list(
+                query_family_summary.get("query_document_signature")
+            ),
+            "revealed_typed_query_signature": normalized_signature_list(
+                query_family_summary.get("revealed_typed_query_signature")
+            ),
+            "typed_plan_signature": normalized_signature_list(
+                query_family_summary.get("typed_plan_signature")
+            ),
+        }
+
+    def summarize_query_document_relation(
+        *,
+        current_bundle_label: str,
+        previous_bundle_label: str,
+        current_identity: dict[str, Any] | None,
+        previous_identity: dict[str, Any] | None,
+    ) -> tuple[str, str, bool]:
+        current_identity = current_identity if isinstance(current_identity, dict) else {}
+        previous_identity = previous_identity if isinstance(previous_identity, dict) else {}
+
+        current_query_document_source = str(
+            current_identity.get("query_document_source") or ""
+        ).strip()
+        previous_query_document_source = str(
+            previous_identity.get("query_document_source") or ""
+        ).strip()
+        current_query_document_signature = normalized_signature_list(
+            current_identity.get("query_document_signature")
+        )
+        previous_query_document_signature = normalized_signature_list(
+            previous_identity.get("query_document_signature")
+        )
+        current_revealed_typed_query_signature = normalized_signature_list(
+            current_identity.get("revealed_typed_query_signature")
+        )
+        previous_revealed_typed_query_signature = normalized_signature_list(
+            previous_identity.get("revealed_typed_query_signature")
+        )
+        current_typed_plan_signature = normalized_signature_list(
+            current_identity.get("typed_plan_signature")
+        )
+        previous_typed_plan_signature = normalized_signature_list(
+            previous_identity.get("typed_plan_signature")
+        )
+
+        same_bundle = bool(previous_bundle_label) and previous_bundle_label == current_bundle_label
+        query_document_changed = False
+        relation_details: list[str] = []
+        changed_signature_labels: list[str] = []
+        changed_signature_keys: list[str] = []
+
+        query_document_source_changed = (
+            current_query_document_source
+            and previous_query_document_source
+            and current_query_document_source != previous_query_document_source
+        )
+        if query_document_source_changed:
+            query_document_changed = True
+            relation_details.append(
+                "active comparable refresh uses "
+                f"{current_query_document_source}; explicit frozen-subset reread uses {previous_query_document_source}"
+            )
+
+        for signature_key, signature_label in (
+            ("query_document_signature", "query-document signature"),
+            ("revealed_typed_query_signature", "revealed typed-query signature"),
+            ("typed_plan_signature", "typed-plan signature"),
+        ):
+            current_signature = normalized_signature_list(current_identity.get(signature_key))
+            previous_signature = normalized_signature_list(previous_identity.get(signature_key))
+            if current_signature and previous_signature and current_signature != previous_signature:
+                query_document_changed = True
+                changed_signature_keys.append(signature_key)
+                changed_signature_labels.append(signature_label)
+
+        same_query_document_source = (
+            current_query_document_source
+            and previous_query_document_source
+            and current_query_document_source == previous_query_document_source
+        )
+        same_revealed_typed_query_signature = (
+            current_revealed_typed_query_signature
+            and previous_revealed_typed_query_signature
+            and current_revealed_typed_query_signature
+            == previous_revealed_typed_query_signature
+        )
+        query_signature_split = (
+            not query_document_source_changed
+            and same_query_document_source
+            and same_revealed_typed_query_signature
+            and bool(changed_signature_keys)
+            and set(changed_signature_keys).issubset(
+                {"query_document_signature", "typed_plan_signature"}
+            )
+        )
+
+        if changed_signature_labels and not query_signature_split:
+            relation_details.append(
+                "the "
+                f"{render_surface_list(changed_signature_labels)} "
+                f"change{'s' if len(changed_signature_labels) == 1 else ''} across "
+                f"{'those same-bundle modes' if same_bundle else 'the active-vs-frozen bundle handoff'}"
+            )
+
+        shared_surface_present = any(
+            (
+                current_query_document_source and previous_query_document_source,
+                current_query_document_signature and previous_query_document_signature,
+                current_revealed_typed_query_signature and previous_revealed_typed_query_signature,
+                current_typed_plan_signature and previous_typed_plan_signature,
+            )
+        )
+        if not shared_surface_present:
+            return "", "", False
+
+        if query_document_changed:
+            relation_prefix = (
+                f"bundle {previous_bundle_label}:"
+                if same_bundle
+                else "active comparable refresh bundle "
+                f"{current_bundle_label or '<unknown>'}; explicit frozen-subset reread bundle {previous_bundle_label or '<unknown>'}:"
+            )
+            if query_signature_split:
+                relation_status = (
+                    "same_bundle_query_signature_split"
+                    if same_bundle
+                    else "different_bundle_query_signature_split"
+                )
+                relation_summary = (
+                    f"{relation_prefix} both still use {current_query_document_source} and keep the same revealed typed-query signature, but the {render_surface_list(changed_signature_labels)} change{'s' if len(changed_signature_labels) == 1 else ''} beyond those shared revealed steps"
+                )
+                return relation_status, relation_summary, True
+
+            relation_status = (
+                "same_bundle_query_document_changed"
+                if same_bundle
+                else "different_bundle_query_document_changed"
+            )
+            relation_summary = (
+                f"{relation_prefix} {'; '.join(relation_details)}"
+                if relation_details
+                else (
+                    f"bundle {previous_bundle_label}: the active comparable refresh and explicit frozen-subset reread no longer share the same query-document shape"
+                    if same_bundle
+                    else "the active comparable refresh and explicit frozen-subset reread no longer share the same query-document shape"
+                )
+            )
+            return relation_status, relation_summary, True
+
+        relation_status = (
+            "same_bundle_same_query_document"
+            if same_bundle
+            else "different_bundle_same_query_document"
+        )
+        relation_summary = (
+            f"bundle {previous_bundle_label}: the active comparable refresh and explicit frozen-subset reread still share the same query-document source/shape"
+            if same_bundle
+            else "active comparable refresh bundle "
+            f"{current_bundle_label or '<unknown>'} and explicit frozen-subset reread bundle {previous_bundle_label or '<unknown>'} still share the same query-document source/shape"
+        )
+        return relation_status, relation_summary, False
+
     def coerce_non_negative_int(value: Any) -> int | None:
         try:
             normalized_value = int(value)
@@ -10702,12 +10899,47 @@ def resolve_prior_family_report_reference_render_fields(
                 "frozen_subset_reread_local_replay_alignment_summary"
             ] = previous_replay_alignment_summary
 
+        previous_query_document_identity = query_document_identity_from_summary(
+            local_query_family_summary_from_report(previous_summary)
+        )
+        previous_query_document_source = str(
+            previous_query_document_identity.get("query_document_source") or ""
+        ).strip()
+        previous_query_document_signature = normalized_signature_list(
+            previous_query_document_identity.get("query_document_signature")
+        )
+        previous_revealed_typed_query_signature = normalized_signature_list(
+            previous_query_document_identity.get("revealed_typed_query_signature")
+        )
+        previous_typed_plan_signature = normalized_signature_list(
+            previous_query_document_identity.get("typed_plan_signature")
+        )
+        if previous_query_document_source:
+            replay_reference[
+                "frozen_subset_reread_local_query_document_source"
+            ] = previous_query_document_source
+        if previous_query_document_signature:
+            replay_reference[
+                "frozen_subset_reread_local_query_document_signature"
+            ] = previous_query_document_signature
+        if previous_revealed_typed_query_signature:
+            replay_reference[
+                "frozen_subset_reread_local_revealed_typed_query_signature"
+            ] = previous_revealed_typed_query_signature
+        if previous_typed_plan_signature:
+            replay_reference[
+                "frozen_subset_reread_local_typed_plan_signature"
+            ] = previous_typed_plan_signature
+
         current_local_anchor = current_summary.get("latest_local_smart_query_red_anchor")
         if not isinstance(current_local_anchor, dict):
             current_local_anchor = {}
         current_bundle_label = str(
             current_local_anchor.get("bundle_label") or ""
         ).strip()
+        current_query_document_identity = query_document_identity_from_summary(
+            local_query_family_summary_from_report(current_summary)
+        )
         current_replay_alignment_summary = str(
             current_local_anchor.get("local_replay_alignment_summary") or ""
         ).strip()
@@ -10715,11 +10947,123 @@ def resolve_prior_family_report_reference_render_fields(
             current_local_anchor.get("local_replay_alignment_status") or ""
         ).strip()
 
+        query_document_relation_status = ""
+        query_document_relation_summary = ""
+        query_document_changed = False
+        if previous_bundle_label:
+            (
+                query_document_relation_status,
+                query_document_relation_summary,
+                query_document_changed,
+            ) = summarize_query_document_relation(
+                current_bundle_label=current_bundle_label,
+                previous_bundle_label=previous_bundle_label,
+                current_identity=current_query_document_identity,
+                previous_identity=previous_query_document_identity,
+            )
+
+        if query_document_relation_status:
+            replay_reference[
+                "frozen_subset_reread_current_anchor_query_document_relation_status"
+            ] = query_document_relation_status
+        if query_document_relation_summary:
+            replay_reference[
+                "frozen_subset_reread_current_anchor_query_document_relation_summary"
+            ] = query_document_relation_summary
+
+        if (
+            current_bundle_label
+            and previous_bundle_label
+            and previous_bundle_label != current_bundle_label
+        ):
+            anchor_shift_status = "different_bundle_anchor_shift"
+            if previous_replay_alignment_status == "exact_match":
+                anchor_shift_status = "different_bundle_exact_match_anchor_shift"
+
+            current_anchor_phrase = (
+                current_replay_alignment_summary
+                or f"replay is {current_replay_alignment_status.replace('_', '-') or '<unknown>'}"
+            )
+            previous_anchor_phrase = (
+                previous_replay_alignment_summary
+                or f"replay is {previous_replay_alignment_status.replace('_', '-') or '<unknown>'}"
+            )
+            anchor_shift_summary = (
+                f"active comparable refresh bundle {current_bundle_label}: {current_anchor_phrase}; "
+                f"explicit frozen-subset reread bundle {previous_bundle_label}: {previous_anchor_phrase}"
+            )
+            if query_document_relation_status == "different_bundle_same_query_document":
+                anchor_shift_summary = append_summary_sentence(
+                    anchor_shift_summary,
+                    "Both still share the same query-document source/shape",
+                )
+            elif query_document_relation_status == "different_bundle_query_signature_split":
+                anchor_shift_summary = append_summary_sentence(
+                    anchor_shift_summary,
+                    "The query-document source and revealed typed-query signature stay aligned, but the query-document/typed-plan signatures still split beyond those shared revealed steps",
+                )
+            elif query_document_relation_status == "different_bundle_query_document_changed":
+                anchor_shift_summary = append_summary_sentence(
+                    anchor_shift_summary,
+                    "The query-document source/shape also changes across that handoff",
+                )
+            replay_reference[
+                "frozen_subset_reread_current_anchor_shift_status"
+            ] = anchor_shift_status
+            replay_reference[
+                "frozen_subset_reread_current_anchor_shift_summary"
+            ] = anchor_shift_summary
+
+            replay_contrast_allowed = (
+                query_document_relation_status != "different_bundle_query_document_changed"
+            )
+            current_replay_label = current_replay_alignment_status.replace("_", "-")
+            previous_replay_label = previous_replay_alignment_status.replace("_", "-")
+            replay_contrast_status = ""
+            if (
+                replay_contrast_allowed
+                and current_replay_alignment_status
+                and previous_replay_alignment_status
+            ):
+                if current_replay_alignment_status == previous_replay_alignment_status:
+                    replay_contrast_status = "different_bundle_same_replay_alignment"
+                elif (
+                    current_replay_alignment_status != "exact_match"
+                    and previous_replay_alignment_status == "exact_match"
+                ):
+                    replay_contrast_status = (
+                        "different_bundle_live_root_replay_divergence_only"
+                    )
+                else:
+                    replay_contrast_status = "different_bundle_replay_alignment_changed"
+            if replay_contrast_status:
+                replay_reference[
+                    "frozen_subset_reread_current_anchor_replay_contrast_status"
+                ] = replay_contrast_status
+            if replay_contrast_allowed and (
+                current_replay_alignment_summary
+                or previous_replay_alignment_summary
+                or current_replay_label
+                or previous_replay_label
+            ):
+                replay_reference[
+                    "frozen_subset_reread_current_anchor_replay_contrast_summary"
+                ] = (
+                    f"active comparable refresh bundle {current_bundle_label}: "
+                    f"{current_replay_alignment_summary or current_replay_label or '<unknown>'}; "
+                    f"explicit frozen-subset reread bundle {previous_bundle_label}: "
+                    f"{previous_replay_alignment_summary or previous_replay_label or '<unknown>'}"
+                )
+
         if previous_bundle_label and previous_bundle_label == current_bundle_label:
             current_replay_label = current_replay_alignment_status.replace("_", "-")
             previous_replay_label = previous_replay_alignment_status.replace("_", "-")
             replay_contrast_status = ""
-            if current_replay_alignment_status and previous_replay_alignment_status:
+            if (
+                not query_document_changed
+                and current_replay_alignment_status
+                and previous_replay_alignment_status
+            ):
                 if current_replay_alignment_status == previous_replay_alignment_status:
                     replay_contrast_status = "same_bundle_same_replay_alignment"
                 elif (
@@ -10735,13 +11079,19 @@ def resolve_prior_family_report_reference_render_fields(
                 replay_reference[
                     "frozen_subset_reread_current_anchor_replay_contrast_status"
                 ] = replay_contrast_status
-            if current_replay_alignment_summary and previous_replay_alignment_summary:
+            if (
+                not query_document_changed
+                and current_replay_alignment_summary
+                and previous_replay_alignment_summary
+            ):
                 replay_reference[
                     "frozen_subset_reread_current_anchor_replay_contrast_summary"
                 ] = (
                     f"bundle {previous_bundle_label}: active comparable refresh -> {current_replay_alignment_summary}; explicit frozen-subset reread -> {previous_replay_alignment_summary}"
                 )
-            elif current_replay_label or previous_replay_label:
+            elif not query_document_changed and (
+                current_replay_label or previous_replay_label
+            ):
                 replay_reference[
                     "frozen_subset_reread_current_anchor_replay_contrast_summary"
                 ] = (
@@ -10788,8 +11138,26 @@ def resolve_prior_family_report_reference_render_fields(
     sanitized_reference.pop("frozen_subset_reread_bundle_count", None)
     sanitized_reference.pop("frozen_subset_reread_summary", None)
     sanitized_reference.pop("frozen_subset_reread_local_bundle_label", None)
+    sanitized_reference.pop("frozen_subset_reread_local_query_document_source", None)
+    sanitized_reference.pop("frozen_subset_reread_local_query_document_signature", None)
+    sanitized_reference.pop(
+        "frozen_subset_reread_local_revealed_typed_query_signature", None
+    )
+    sanitized_reference.pop("frozen_subset_reread_local_typed_plan_signature", None)
     sanitized_reference.pop("frozen_subset_reread_local_replay_alignment_status", None)
     sanitized_reference.pop("frozen_subset_reread_local_replay_alignment_summary", None)
+    sanitized_reference.pop(
+        "frozen_subset_reread_current_anchor_query_document_relation_status", None
+    )
+    sanitized_reference.pop(
+        "frozen_subset_reread_current_anchor_query_document_relation_summary", None
+    )
+    sanitized_reference.pop(
+        "frozen_subset_reread_current_anchor_shift_status", None
+    )
+    sanitized_reference.pop(
+        "frozen_subset_reread_current_anchor_shift_summary", None
+    )
     sanitized_reference.pop(
         "frozen_subset_reread_current_anchor_replay_contrast_status", None
     )
@@ -29801,6 +30169,62 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                         "- frozen-subset reread local anchor: "
                         f"{frozen_subset_reread_local_bundle_label}"
                     )
+                frozen_subset_reread_local_query_document_source = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_local_query_document_source"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_local_query_document_source:
+                    lines.append(
+                        "- frozen-subset reread query-document source: "
+                        f"{frozen_subset_reread_local_query_document_source}"
+                    )
+                frozen_subset_reread_local_query_document_signature = [
+                    str(value).strip()
+                    for value in (
+                        prior_family_report_reference.get(
+                            "frozen_subset_reread_local_query_document_signature"
+                        )
+                        or []
+                    )
+                    if str(value).strip()
+                ]
+                if frozen_subset_reread_local_query_document_signature:
+                    lines.append(
+                        "- frozen-subset reread query-document signature: "
+                        f"{' | '.join(frozen_subset_reread_local_query_document_signature)}"
+                    )
+                frozen_subset_reread_local_revealed_typed_query_signature = [
+                    str(value).strip()
+                    for value in (
+                        prior_family_report_reference.get(
+                            "frozen_subset_reread_local_revealed_typed_query_signature"
+                        )
+                        or []
+                    )
+                    if str(value).strip()
+                ]
+                if frozen_subset_reread_local_revealed_typed_query_signature:
+                    lines.append(
+                        "- frozen-subset reread revealed typed-query signature: "
+                        f"{' | '.join(frozen_subset_reread_local_revealed_typed_query_signature)}"
+                    )
+                frozen_subset_reread_local_typed_plan_signature = [
+                    str(value).strip()
+                    for value in (
+                        prior_family_report_reference.get(
+                            "frozen_subset_reread_local_typed_plan_signature"
+                        )
+                        or []
+                    )
+                    if str(value).strip()
+                ]
+                if frozen_subset_reread_local_typed_plan_signature:
+                    lines.append(
+                        "- frozen-subset reread typed-plan signature: "
+                        f"{' | '.join(frozen_subset_reread_local_typed_plan_signature)}"
+                    )
                 frozen_subset_reread_local_replay_alignment_status = str(
                     prior_family_report_reference.get(
                         "frozen_subset_reread_local_replay_alignment_status"
@@ -29822,6 +30246,50 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     lines.append(
                         "- frozen-subset reread replay summary: "
                         f"{frozen_subset_reread_local_replay_alignment_summary}"
+                    )
+                frozen_subset_reread_current_anchor_query_document_relation_status = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_current_anchor_query_document_relation_status"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_current_anchor_query_document_relation_status:
+                    lines.append(
+                        "- frozen-subset query-document relation status: "
+                        f"{frozen_subset_reread_current_anchor_query_document_relation_status.replace('_', '-')}"
+                    )
+                frozen_subset_reread_current_anchor_query_document_relation_summary = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_current_anchor_query_document_relation_summary"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_current_anchor_query_document_relation_summary:
+                    lines.append(
+                        "- frozen-subset query-document relation: "
+                        f"{frozen_subset_reread_current_anchor_query_document_relation_summary}"
+                    )
+                frozen_subset_reread_current_anchor_shift_status = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_current_anchor_shift_status"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_current_anchor_shift_status:
+                    lines.append(
+                        "- frozen-subset anchor shift status: "
+                        f"{frozen_subset_reread_current_anchor_shift_status.replace('_', '-')}"
+                    )
+                frozen_subset_reread_current_anchor_shift_summary = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_current_anchor_shift_summary"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_current_anchor_shift_summary:
+                    lines.append(
+                        "- frozen-subset anchor shift: "
+                        f"{frozen_subset_reread_current_anchor_shift_summary}"
                     )
                 frozen_subset_reread_current_anchor_replay_contrast_status = str(
                     prior_family_report_reference.get(

@@ -22465,6 +22465,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bundle_label": "1780078678729209623-3959418",
                     "local_replay_alignment_status": "replay_divergent",
                     "local_replay_alignment_summary": "smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md)",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-output-revealed-typed-query",
+                        "query_document_signature": ["query #1", "query #2"],
+                    },
                 },
             },
             prior_family_report_selection_relation={
@@ -22490,6 +22494,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "bundle_label": "1780078678729209623-3959418",
                     "local_replay_alignment_status": "exact_match",
                     "local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the current red anchor",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-output-revealed-typed-query",
+                        "query_document_signature": ["query #1", "query #2"],
+                    },
                 }
             },
         )
@@ -22503,6 +22511,16 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "1780078678729209623-3959418",
         )
         self.assertEqual(
+            resolved["frozen_subset_reread_local_query_document_source"],
+            "qmd-output-revealed-typed-query",
+        )
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_status"
+            ],
+            "same_bundle_same_query_document",
+        )
+        self.assertEqual(
             resolved["frozen_subset_reread_local_replay_alignment_status"],
             "exact_match",
         )
@@ -22514,9 +22532,306 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             resolved["frozen_subset_reread_current_anchor_replay_contrast_status"],
             "same_bundle_live_root_replay_divergence_only",
         )
+        self.assertNotIn(
+            "frozen_subset_reread_current_anchor_shift_status",
+            resolved,
+        )
         self.assertEqual(
             resolved["frozen_subset_reread_current_anchor_replay_contrast_summary"],
             "bundle 1780078678729209623-3959418: active comparable refresh -> smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md); explicit frozen-subset reread -> smart-query replay already exact-matches qmd replay on the current red anchor",
+        )
+
+    def test_resolve_prior_family_report_reference_render_fields_keeps_same_bundle_query_document_handoff_explicit(self) -> None:
+        resolved = MODULE.resolve_prior_family_report_reference_render_fields(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "replay_divergent",
+                    "local_replay_alignment_summary": "smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md)",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-output-revealed-typed-query",
+                        "query_document_signature": ["query #1", "query #2"],
+                    },
+                },
+            },
+            prior_family_report_selection_relation={
+                "status": "selection_mode_match",
+                "allow_continuity_comparison": True,
+                "current_selection_mode": "require-command-capture-compatible",
+                "previous_selection_mode": "require-command-capture-compatible",
+                "current_requested_selection_mode": "require-command-capture-compatible",
+                "previous_requested_selection_mode": "require-command-capture-compatible",
+                "current_selected_bundle_count": 712,
+                "previous_selected_bundle_count": 220,
+                "added_selected_bundle_count": 492,
+                "removed_selected_bundle_count": 0,
+                "prior_selected_bundle_reuse_resolution": {
+                    "status": "resolved_exact_paths",
+                    "allow_reuse": True,
+                    "exact_path_match_count": 220,
+                    "bundle_label_match_count": 0,
+                },
+            },
+            prior_family_report_summary={
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "exact_match",
+                    "local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the prior red anchor",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": ["query #1", "query #2"],
+                    },
+                }
+            },
+        )
+
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_query_document_source"],
+            "qmd-state-typed-plan",
+        )
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_status"
+            ],
+            "same_bundle_query_document_changed",
+        )
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_summary"
+            ],
+            "bundle 1780078678729209623-3959418: active comparable refresh uses qmd-output-revealed-typed-query; explicit frozen-subset reread uses qmd-state-typed-plan",
+        )
+        self.assertNotIn(
+            "frozen_subset_reread_current_anchor_replay_contrast_status",
+            resolved,
+        )
+        self.assertNotIn(
+            "frozen_subset_reread_current_anchor_replay_contrast_summary",
+            resolved,
+        )
+
+    def test_resolve_prior_family_report_reference_render_fields_treats_same_bundle_typed_plan_signature_split_as_query_signature_split(self) -> None:
+        resolved = MODULE.resolve_prior_family_report_reference_render_fields(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "replay_divergent",
+                    "local_replay_alignment_summary": "smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md)",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:retrieval+data+speculative",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:retrieval+data+speculative",
+                        ],
+                    },
+                },
+            },
+            prior_family_report_selection_relation={
+                "status": "selection_mode_match",
+                "allow_continuity_comparison": True,
+                "current_selection_mode": "require-command-capture-compatible",
+                "previous_selection_mode": "require-command-capture-compatible",
+                "current_requested_selection_mode": "require-command-capture-compatible",
+                "previous_requested_selection_mode": "require-command-capture-compatible",
+                "current_selected_bundle_count": 712,
+                "previous_selected_bundle_count": 220,
+                "added_selected_bundle_count": 492,
+                "removed_selected_bundle_count": 0,
+                "prior_selected_bundle_reuse_resolution": {
+                    "status": "resolved_exact_paths",
+                    "allow_reuse": True,
+                    "exact_path_match_count": 220,
+                    "bundle_label_match_count": 0,
+                },
+            },
+            prior_family_report_summary={
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "exact_match",
+                    "local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the prior red anchor",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:definition+importance+retrieval+speculative",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:definition+importance+retrieval+speculative",
+                        ],
+                    },
+                }
+            },
+        )
+
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_status"
+            ],
+            "same_bundle_query_signature_split",
+        )
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_summary"
+            ],
+            "bundle 1780078678729209623-3959418: both still use qmd-state-typed-plan and keep the same revealed typed-query signature, but the query-document signature and typed-plan signature change beyond those shared revealed steps",
+        )
+        self.assertNotIn(
+            "frozen_subset_reread_current_anchor_replay_contrast_status",
+            resolved,
+        )
+        self.assertNotIn(
+            "frozen_subset_reread_current_anchor_replay_contrast_summary",
+            resolved,
+        )
+
+    def test_resolve_prior_family_report_reference_render_fields_surfaces_different_bundle_query_signature_handoff(self) -> None:
+        resolved = MODULE.resolve_prior_family_report_reference_render_fields(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "replay_seam_still_spans_lexical_and_vector_branches",
+                    "local_replay_alignment_summary": "smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md)",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:retrieval+data+speculative",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:retrieval+data+speculative",
+                        ],
+                    },
+                },
+            },
+            prior_family_report_selection_relation={
+                "status": "selection_mode_match",
+                "allow_continuity_comparison": True,
+                "current_selection_mode": "require-command-capture-compatible",
+                "previous_selection_mode": "require-command-capture-compatible",
+                "current_requested_selection_mode": "require-command-capture-compatible",
+                "previous_requested_selection_mode": "require-command-capture-compatible",
+                "current_selected_bundle_count": 712,
+                "previous_selected_bundle_count": 220,
+                "added_selected_bundle_count": 492,
+                "removed_selected_bundle_count": 0,
+                "prior_selected_bundle_reuse_resolution": {
+                    "status": "resolved_exact_paths",
+                    "allow_reuse": True,
+                    "exact_path_match_count": 220,
+                    "bundle_label_match_count": 0,
+                },
+            },
+            prior_family_report_summary={
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1777543646516152741-4033114",
+                    "local_replay_alignment_status": "exact_match",
+                    "local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on this anchor",
+                    "local_query_family_summary": {
+                        "query_document_source": "qmd-state-typed-plan",
+                        "query_document_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:definition+importance+retrieval+speculative",
+                        ],
+                        "revealed_typed_query_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                        ],
+                        "typed_plan_signature": [
+                            "lex:definition+retrieval",
+                            "vec:definition+importance+retrieval",
+                            "hyde:definition+importance+retrieval+speculative",
+                        ],
+                    },
+                }
+            },
+        )
+
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_bundle_label"],
+            "1777543646516152741-4033114",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_query_document_source"],
+            "qmd-state-typed-plan",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_query_document_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+                "hyde:definition+importance+retrieval+speculative",
+            ],
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_revealed_typed_query_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+            ],
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_typed_plan_signature"],
+            [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+                "hyde:definition+importance+retrieval+speculative",
+            ],
+        )
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_status"
+            ],
+            "different_bundle_query_signature_split",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_current_anchor_shift_status"],
+            "different_bundle_exact_match_anchor_shift",
+        )
+        self.assertEqual(
+            resolved[
+                "frozen_subset_reread_current_anchor_query_document_relation_summary"
+            ],
+            "active comparable refresh bundle 1780078678729209623-3959418; explicit frozen-subset reread bundle 1777543646516152741-4033114: both still use qmd-state-typed-plan and keep the same revealed typed-query signature, but the query-document signature and typed-plan signature change beyond those shared revealed steps",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_current_anchor_shift_summary"],
+            "active comparable refresh bundle 1780078678729209623-3959418: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md); explicit frozen-subset reread bundle 1777543646516152741-4033114: smart-query replay already exact-matches qmd replay on this anchor. The query-document source and revealed typed-query signature stay aligned, but the query-document/typed-plan signatures still split beyond those shared revealed steps",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_current_anchor_replay_contrast_status"],
+            "different_bundle_live_root_replay_divergence_only",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_current_anchor_replay_contrast_summary"],
+            "active comparable refresh bundle 1780078678729209623-3959418: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md); explicit frozen-subset reread bundle 1777543646516152741-4033114: smart-query replay already exact-matches qmd replay on this anchor",
         )
 
     def test_render_split_bundle_branch_selector_summary_reports_available_frozen_subset_replay_contrast(self) -> None:
@@ -22530,8 +22845,11 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
                     "frozen_subset_reread_bundle_count": 220,
                     "frozen_subset_reread_summary": "the prior frozen subset still resolves on the current compatible bundle root by exact path, so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
                     "frozen_subset_reread_local_bundle_label": "1780078678729209623-3959418",
+                    "frozen_subset_reread_local_query_document_source": "qmd-output-revealed-typed-query",
                     "frozen_subset_reread_local_replay_alignment_status": "exact_match",
                     "frozen_subset_reread_local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the current red anchor",
+                    "frozen_subset_reread_current_anchor_query_document_relation_status": "same_bundle_same_query_document",
+                    "frozen_subset_reread_current_anchor_query_document_relation_summary": "bundle 1780078678729209623-3959418: the active comparable refresh and explicit frozen-subset reread still share the same query-document source/shape",
                     "frozen_subset_reread_current_anchor_replay_contrast_status": "same_bundle_live_root_replay_divergence_only",
                     "frozen_subset_reread_current_anchor_replay_contrast_summary": "bundle 1780078678729209623-3959418: active comparable refresh -> smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md); explicit frozen-subset reread -> smart-query replay already exact-matches qmd replay on the current red anchor",
                 },
@@ -22540,6 +22858,14 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
  
         self.assertIn(
             "- frozen-subset reread local anchor: 1780078678729209623-3959418",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset reread query-document source: qmd-output-revealed-typed-query",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset query-document relation status: same-bundle-same-query-document",
             rendered,
         )
         self.assertIn(
@@ -22556,6 +22882,114 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- frozen-subset replay contrast: bundle 1780078678729209623-3959418: active comparable refresh -> smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md); explicit frozen-subset reread -> smart-query replay already exact-matches qmd replay on the current red anchor",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_keeps_same_bundle_query_document_handoff_explicit(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_reference": {
+                    "status": "comparable_family_refresh",
+                    "summary": "the active comparable refresh changes the selected bundle set",
+                    "frozen_subset_reread_status": "available",
+                    "frozen_subset_reread_bundle_count": 220,
+                    "frozen_subset_reread_local_bundle_label": "1780078678729209623-3959418",
+                    "frozen_subset_reread_local_query_document_source": "qmd-state-typed-plan",
+                    "frozen_subset_reread_current_anchor_query_document_relation_status": "same_bundle_query_document_changed",
+                    "frozen_subset_reread_current_anchor_query_document_relation_summary": "bundle 1780078678729209623-3959418: active comparable refresh uses qmd-output-revealed-typed-query; explicit frozen-subset reread uses qmd-state-typed-plan",
+                    "frozen_subset_reread_local_replay_alignment_status": "exact_match",
+                    "frozen_subset_reread_local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the prior red anchor",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- frozen-subset reread query-document source: qmd-state-typed-plan",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset query-document relation status: same-bundle-query-document-changed",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset query-document relation: bundle 1780078678729209623-3959418: active comparable refresh uses qmd-output-revealed-typed-query; explicit frozen-subset reread uses qmd-state-typed-plan",
+            rendered,
+        )
+        self.assertNotIn("- frozen-subset replay contrast status:", rendered)
+        self.assertNotIn("- frozen-subset replay contrast:", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_surfaces_frozen_subset_query_signatures_and_handoff(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_reference": {
+                    "status": "comparable_family_refresh",
+                    "summary": "the active comparable refresh changes the selected bundle set",
+                    "frozen_subset_reread_status": "available",
+                    "frozen_subset_reread_bundle_count": 220,
+                    "frozen_subset_reread_local_bundle_label": "1777543646516152741-4033114",
+                    "frozen_subset_reread_local_query_document_source": "qmd-state-typed-plan",
+                    "frozen_subset_reread_local_query_document_signature": [
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                        "hyde:definition+importance+retrieval+speculative",
+                    ],
+                    "frozen_subset_reread_local_revealed_typed_query_signature": [
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                    ],
+                    "frozen_subset_reread_local_typed_plan_signature": [
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                        "hyde:definition+importance+retrieval+speculative",
+                    ],
+                    "frozen_subset_reread_current_anchor_query_document_relation_status": "different_bundle_query_signature_split",
+                    "frozen_subset_reread_current_anchor_query_document_relation_summary": "active comparable refresh bundle 1780078678729209623-3959418; explicit frozen-subset reread bundle 1777543646516152741-4033114: both still use qmd-state-typed-plan and keep the same revealed typed-query signature, but the query-document signature and typed-plan signature change beyond those shared revealed steps",
+                    "frozen_subset_reread_current_anchor_shift_status": "different_bundle_exact_match_anchor_shift",
+                    "frozen_subset_reread_current_anchor_shift_summary": "active comparable refresh bundle 1780078678729209623-3959418: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md); explicit frozen-subset reread bundle 1777543646516152741-4033114: smart-query replay already exact-matches qmd replay on this anchor. The query-document source and revealed typed-query signature stay aligned, but the query-document/typed-plan signatures still split beyond those shared revealed steps",
+                    "frozen_subset_reread_current_anchor_replay_contrast_status": "different_bundle_live_root_replay_divergence_only",
+                    "frozen_subset_reread_current_anchor_replay_contrast_summary": "active comparable refresh bundle 1780078678729209623-3959418: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md); explicit frozen-subset reread bundle 1777543646516152741-4033114: smart-query replay already exact-matches qmd replay on this anchor",
+                    "frozen_subset_reread_local_replay_alignment_status": "exact_match",
+                    "frozen_subset_reread_local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on this anchor",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- frozen-subset reread query-document signature: lex:definition+retrieval | vec:definition+importance+retrieval | hyde:definition+importance+retrieval+speculative",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset reread revealed typed-query signature: lex:definition+retrieval | vec:definition+importance+retrieval",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset reread typed-plan signature: lex:definition+retrieval | vec:definition+importance+retrieval | hyde:definition+importance+retrieval+speculative",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset query-document relation status: different-bundle-query-signature-split",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset query-document relation: active comparable refresh bundle 1780078678729209623-3959418; explicit frozen-subset reread bundle 1777543646516152741-4033114: both still use qmd-state-typed-plan and keep the same revealed typed-query signature, but the query-document signature and typed-plan signature change beyond those shared revealed steps",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset anchor shift status: different-bundle-exact-match-anchor-shift",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset anchor shift: active comparable refresh bundle 1780078678729209623-3959418: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md); explicit frozen-subset reread bundle 1777543646516152741-4033114: smart-query replay already exact-matches qmd replay on this anchor. The query-document source and revealed typed-query signature stay aligned, but the query-document/typed-plan signatures still split beyond those shared revealed steps",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset replay contrast status: different-bundle-live-root-replay-divergence-only",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset replay contrast: active comparable refresh bundle 1780078678729209623-3959418: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md); explicit frozen-subset reread bundle 1777543646516152741-4033114: smart-query replay already exact-matches qmd replay on this anchor",
             rendered,
         )
 
