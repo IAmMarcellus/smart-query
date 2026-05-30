@@ -1589,6 +1589,122 @@ def canonicalize_filesystem_path(path_text: str) -> str:
     return str(path)
 
 
+def resolve_prior_selected_bundle_dirs_for_reread(
+    previous_selected_bundle_dirs: list[str] | None,
+    current_candidate_bundle_dirs: list[str] | list[pathlib.Path] | None,
+) -> dict[str, Any]:
+    previous_selected_bundle_dirs = [
+        canonicalize_filesystem_path(str(bundle_dir))
+        for bundle_dir in (previous_selected_bundle_dirs or [])
+        if str(bundle_dir).strip()
+    ]
+    current_candidate_bundle_dirs = [
+        pathlib.Path(str(bundle_dir))
+        for bundle_dir in (current_candidate_bundle_dirs or [])
+        if str(bundle_dir).strip()
+    ]
+
+    resolution: dict[str, Any] = {
+        "status": "missing_prior_selected_bundle_dirs",
+        "allow_reuse": False,
+        "previous_selected_bundle_count": len(previous_selected_bundle_dirs),
+        "current_candidate_bundle_count": len(current_candidate_bundle_dirs),
+        "resolved_selected_bundle_dirs": [],
+        "exact_path_match_count": 0,
+        "bundle_label_match_count": 0,
+        "unresolved_selected_bundle_dirs": [],
+        "ambiguous_bundle_label_matches": [],
+        "summary": "the prior family report does not record a frozen selected bundle subset to reuse",
+    }
+    if not previous_selected_bundle_dirs:
+        return resolution
+
+    current_records = []
+    current_records_by_canonical_dir = {}
+    current_records_by_bundle_label: dict[str, list[dict[str, Any]]] = {}
+    for bundle_dir in current_candidate_bundle_dirs:
+        canonical_dir = str(bundle_dir.resolve(strict=False))
+        record = {
+            "bundle_dir": canonical_dir,
+            "bundle_label": bundle_dir.name,
+        }
+        current_records.append(record)
+        current_records_by_canonical_dir[canonical_dir] = record
+        current_records_by_bundle_label.setdefault(bundle_dir.name, []).append(record)
+
+    resolution["status"] = "unresolved"
+    resolution["summary"] = (
+        "the prior frozen selected bundle subset could not be resolved against the current compatible bundle root"
+    )
+
+    resolved_selected_bundle_dirs: list[str] = []
+    unresolved_selected_bundle_dirs: list[str] = []
+    ambiguous_bundle_label_matches: list[dict[str, Any]] = []
+    exact_path_match_count = 0
+    bundle_label_match_count = 0
+
+    for previous_bundle_dir in previous_selected_bundle_dirs:
+        exact_match = current_records_by_canonical_dir.get(previous_bundle_dir)
+        if exact_match is not None:
+            resolved_selected_bundle_dirs.append(exact_match["bundle_dir"])
+            exact_path_match_count += 1
+            continue
+
+        bundle_label = pathlib.Path(previous_bundle_dir).name
+        label_matches = current_records_by_bundle_label.get(bundle_label) or []
+        if len(label_matches) == 1:
+            resolved_selected_bundle_dirs.append(str(label_matches[0]["bundle_dir"]))
+            bundle_label_match_count += 1
+            continue
+        if len(label_matches) > 1:
+            ambiguous_bundle_label_matches.append(
+                {
+                    "previous_selected_bundle_dir": previous_bundle_dir,
+                    "bundle_label": bundle_label,
+                    "candidate_bundle_dirs": [
+                        str(record["bundle_dir"]) for record in label_matches
+                    ],
+                }
+            )
+            continue
+        unresolved_selected_bundle_dirs.append(previous_bundle_dir)
+
+    resolution["resolved_selected_bundle_dirs"] = resolved_selected_bundle_dirs
+    resolution["exact_path_match_count"] = exact_path_match_count
+    resolution["bundle_label_match_count"] = bundle_label_match_count
+    resolution["unresolved_selected_bundle_dirs"] = unresolved_selected_bundle_dirs
+    resolution["ambiguous_bundle_label_matches"] = ambiguous_bundle_label_matches
+
+    if unresolved_selected_bundle_dirs or ambiguous_bundle_label_matches:
+        ambiguous_count = len(ambiguous_bundle_label_matches)
+        unresolved_count = len(unresolved_selected_bundle_dirs)
+        status_parts = []
+        if unresolved_count:
+            status_parts.append("missing_bundle_labels")
+        if ambiguous_count:
+            status_parts.append("ambiguous_bundle_labels")
+        resolution["status"] = "+".join(status_parts) or "unresolved"
+        resolution["summary"] = (
+            "the prior frozen selected bundle subset did not map cleanly onto the current compatible bundle root "
+            f"(resolved={len(resolved_selected_bundle_dirs)}, missing={unresolved_count}, ambiguous={ambiguous_count})"
+        )
+        return resolution
+
+    resolution["allow_reuse"] = True
+    if bundle_label_match_count:
+        resolution["status"] = "resolved_by_bundle_label"
+        resolution["summary"] = (
+            "the prior frozen selected bundle subset was remapped onto the current compatible bundle root by unique bundle label "
+            f"(exact={exact_path_match_count}, label-remapped={bundle_label_match_count})"
+        )
+    else:
+        resolution["status"] = "resolved_exact_paths"
+        resolution["summary"] = (
+            "the prior frozen selected bundle subset still resolves on the same exact bundle paths"
+        )
+    return resolution
+
+
 def summarize_runtime_path_resolution(
     snapshot: Snapshot,
     path_value: str,
@@ -29225,36 +29341,59 @@ def summarize_prior_family_report_selection_relation(
         )
 
     if previous_selected_bundle_dirs and current_selected_bundle_dirs:
-        if sorted(previous_selected_bundle_dirs) == sorted(current_selected_bundle_dirs):
-            relation["reuse_prior_selected_bundle_dirs"] = True
-            relation["reused_selected_bundle_count"] = len(previous_selected_bundle_dirs)
-            relation["summary"] = append_summary_sentence(
-                relation["summary"],
-                "The selected bundle set also matches exactly, so a current-tree reread can safely reuse the same frozen subset.",
-            )
-        else:
-            previous_selected_bundle_dir_set = set(previous_selected_bundle_dirs)
-            current_selected_bundle_dir_set = set(current_selected_bundle_dirs)
-            added_bundle_dirs = [
-                bundle_dir
-                for bundle_dir in current_selected_bundle_dirs
-                if bundle_dir not in previous_selected_bundle_dir_set
+        reuse_resolution = resolve_prior_selected_bundle_dirs_for_reread(
+            previous_selected_bundle_dirs,
+            current_selected_bundle_dirs,
+        )
+        relation["prior_selected_bundle_reuse_resolution"] = reuse_resolution
+
+        if reuse_resolution.get("allow_reuse"):
+            resolved_selected_bundle_dirs = [
+                canonicalize_filesystem_path(str(bundle_dir))
+                for bundle_dir in (
+                    reuse_resolution.get("resolved_selected_bundle_dirs") or []
+                )
+                if str(bundle_dir).strip()
             ]
-            removed_bundle_dirs = [
-                bundle_dir
-                for bundle_dir in previous_selected_bundle_dirs
-                if bundle_dir not in current_selected_bundle_dir_set
-            ]
-            relation["added_selected_bundle_dirs"] = added_bundle_dirs
-            relation["removed_selected_bundle_dirs"] = removed_bundle_dirs
-            relation["added_selected_bundle_count"] = len(added_bundle_dirs)
-            relation["removed_selected_bundle_count"] = len(removed_bundle_dirs)
-            relation["summary"] = append_summary_sentence(
-                relation["summary"],
-                "The live selected bundle list changed "
-                f"(added={len(added_bundle_dirs)}, removed={len(removed_bundle_dirs)}), "
-                "so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root.",
-            )
+            if sorted(resolved_selected_bundle_dirs) == sorted(current_selected_bundle_dirs):
+                relation["reuse_prior_selected_bundle_dirs"] = True
+                relation["reused_selected_bundle_count"] = len(
+                    resolved_selected_bundle_dirs
+                )
+                if reuse_resolution.get("bundle_label_match_count"):
+                    relation["summary"] = append_summary_sentence(
+                        relation["summary"],
+                        "The selected bundle set still matches after remapping the prior frozen subset by unique bundle label, so a current-tree reread can safely reuse the same frozen subset across roots.",
+                    )
+                else:
+                    relation["summary"] = append_summary_sentence(
+                        relation["summary"],
+                        "The selected bundle set also matches exactly, so a current-tree reread can safely reuse the same frozen subset.",
+                    )
+                return relation
+
+        previous_selected_bundle_dir_set = set(previous_selected_bundle_dirs)
+        current_selected_bundle_dir_set = set(current_selected_bundle_dirs)
+        added_bundle_dirs = [
+            bundle_dir
+            for bundle_dir in current_selected_bundle_dirs
+            if bundle_dir not in previous_selected_bundle_dir_set
+        ]
+        removed_bundle_dirs = [
+            bundle_dir
+            for bundle_dir in previous_selected_bundle_dirs
+            if bundle_dir not in current_selected_bundle_dir_set
+        ]
+        relation["added_selected_bundle_dirs"] = added_bundle_dirs
+        relation["removed_selected_bundle_dirs"] = removed_bundle_dirs
+        relation["added_selected_bundle_count"] = len(added_bundle_dirs)
+        relation["removed_selected_bundle_count"] = len(removed_bundle_dirs)
+        relation["summary"] = append_summary_sentence(
+            relation["summary"],
+            "The live selected bundle list changed "
+            f"(added={len(added_bundle_dirs)}, removed={len(removed_bundle_dirs)}), "
+            "so a current-tree reread should reuse the prior frozen subset instead of rescanning the expanded root.",
+        )
 
     return relation
 
@@ -29472,6 +29611,32 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     lines.append(
                         "- selected bundle delta: "
                         f"added={added_selected_bundle_count}, removed={removed_selected_bundle_count}"
+                    )
+            prior_selected_bundle_reuse_resolution = (
+                prior_family_report_selection_relation.get(
+                    "prior_selected_bundle_reuse_resolution"
+                )
+                or {}
+            )
+            if prior_selected_bundle_reuse_resolution and (
+                prior_selected_bundle_reuse_resolution.get("bundle_label_match_count")
+                or not prior_selected_bundle_reuse_resolution.get("allow_reuse", True)
+            ):
+                exact_path_match_count = int(
+                    prior_selected_bundle_reuse_resolution.get("exact_path_match_count") or 0
+                )
+                bundle_label_match_count = int(
+                    prior_selected_bundle_reuse_resolution.get("bundle_label_match_count") or 0
+                )
+                lines.append(
+                    "- prior frozen subset resolution: "
+                    f"{prior_selected_bundle_reuse_resolution.get('status', '<none>')} "
+                    f"(exact={exact_path_match_count}, label-remapped={bundle_label_match_count})"
+                )
+                if prior_selected_bundle_reuse_resolution.get("summary"):
+                    lines.append(
+                        "- prior frozen subset resolution summary: "
+                        f"{prior_selected_bundle_reuse_resolution.get('summary')}"
                     )
             if prior_family_report_selection_relation.get("summary"):
                 lines.append(
@@ -33963,10 +34128,44 @@ def main() -> int:
                 args.reuse_prior_selected_bundle_dirs
                 and prior_family_report_selection_relation.get("previous_selected_bundle_dirs")
             ):
+                reuse_resolution = resolve_prior_selected_bundle_dirs_for_reread(
+                    prior_family_report_selection_relation.get("previous_selected_bundle_dirs") or [],
+                    selected_split_bundle_dirs,
+                )
+                prior_family_report_selection_relation[
+                    "prior_selected_bundle_reuse_resolution"
+                ] = reuse_resolution
+                if not reuse_resolution.get("allow_reuse"):
+                    unresolved_bundle_dirs = reuse_resolution.get(
+                        "unresolved_selected_bundle_dirs"
+                    ) or []
+                    ambiguous_bundle_label_matches = reuse_resolution.get(
+                        "ambiguous_bundle_label_matches"
+                    ) or []
+                    unresolved_details = ""
+                    if unresolved_bundle_dirs:
+                        unresolved_details = (
+                            "; missing prior bundle labels: "
+                            + ", ".join(unresolved_bundle_dirs)
+                        )
+                    ambiguous_details = ""
+                    if ambiguous_bundle_label_matches:
+                        ambiguous_details = (
+                            "; ambiguous bundle labels: "
+                            + ", ".join(
+                                f"{match.get('bundle_label') or '<none>'} -> {', '.join(match.get('candidate_bundle_dirs') or [])}"
+                                for match in ambiguous_bundle_label_matches
+                            )
+                        )
+                    parser.error(
+                        "--reuse-prior-selected-bundle-dirs could not resolve the prior frozen selected bundle subset "
+                        "against the current compatible bundle root by exact path or unique bundle label"
+                        f"{unresolved_details}{ambiguous_details}"
+                    )
                 selected_split_bundle_dirs = [
                     pathlib.Path(bundle_dir)
                     for bundle_dir in (
-                        prior_family_report_selection_relation.get("previous_selected_bundle_dirs") or []
+                        reuse_resolution.get("resolved_selected_bundle_dirs") or []
                     )
                 ]
                 input_split_bundle_compatibility["selected_bundle_count"] = len(selected_split_bundle_dirs)
@@ -33979,12 +34178,14 @@ def main() -> int:
                 ]
                 selection_metadata["selected_bundle_source"] = "prior-family-report"
                 selection_metadata["selected_bundle_source_reason"] = (
-                    "reuse prior frozen selected bundle subset for selection-mode-comparable continuity"
+                    "reuse prior frozen selected bundle subset via bundle-label remap for selection-mode-comparable continuity"
+                    if reuse_resolution.get("bundle_label_match_count")
+                    else "reuse prior frozen selected bundle subset for selection-mode-comparable continuity"
                 )
                 input_split_bundle_compatibility["selected_bundle_source"] = "prior-family-report"
-                input_split_bundle_compatibility["selected_bundle_source_reason"] = (
-                    "reuse prior frozen selected bundle subset for selection-mode-comparable continuity"
-                )
+                input_split_bundle_compatibility["selected_bundle_source_reason"] = selection_metadata[
+                    "selected_bundle_source_reason"
+                ]
         reports = [
             enrich_direct_local_order_aliases(
                 build_report(args.maintained_report_dir, split_bundle_dir)

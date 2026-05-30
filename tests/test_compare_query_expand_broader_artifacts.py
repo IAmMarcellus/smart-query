@@ -788,6 +788,182 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
         self.assertEqual(relation["previous_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b"])
         self.assertEqual(relation["current_selected_bundle_dirs"], ["/tmp/modern-bundle-a", "/tmp/modern-bundle-b", "/tmp/newer-bundle-c"])
 
+    def test_main_reuses_prior_selected_bundle_dirs_via_bundle_label_remap_for_comparable_rereads(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/repo/current/modern-bundle-a",
+                "/repo/current/modern-bundle-b",
+                "/repo/current/newer-bundle-c",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/repo/current/modern-bundle-a",
+                "/repo/current/modern-bundle-b",
+                "/repo/current/newer-bundle-c",
+            ],
+            "compatible_bundle_count": 3,
+            "provided_bundle_count": 3,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [],
+        }
+        prior_report_path = pathlib.Path("/tmp/prior-family-report.json")
+        prior_summary = {
+            "selection_mode": "require-command-capture-compatible",
+            "requested_selection_mode": "require-command-capture-compatible",
+            "selected_bundle_dirs": [
+                "/tmp/older-root/modern-bundle-a",
+                "/tmp/older-root/modern-bundle-b",
+            ],
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "read_json", return_value=prior_summary), \
+             mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name, "split_bundle_dir": str(split)}) as build_report, \
+             mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports, previous_summary=None: {"bundle_labels": [report["bundle"] for report in reports], "previous_summary": previous_summary}) as summarize_reports, \
+             mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/repo/current",
+                    "--require-command-capture-compatible",
+                    "--prior-family-report-json",
+                    str(prior_report_path),
+                    "--reuse-prior-selected-bundle-dirs",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            [call.args[1] for call in build_report.call_args_list],
+            [
+                pathlib.Path("/repo/current/modern-bundle-a"),
+                pathlib.Path("/repo/current/modern-bundle-b"),
+            ],
+        )
+        self.assertEqual(
+            summarize_reports.call_args.kwargs.get("previous_summary"),
+            prior_summary,
+        )
+        rendered_summary = render_summary.call_args.args[0]
+        self.assertEqual(rendered_summary["selected_bundle_source"], "prior-family-report")
+        self.assertEqual(
+            rendered_summary["selected_bundle_source_reason"],
+            "reuse prior frozen selected bundle subset via bundle-label remap for selection-mode-comparable continuity",
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_reference"]["status"],
+            "frozen_subset_reread",
+        )
+        relation = rendered_summary["prior_family_report_selection_relation"]
+        self.assertEqual(relation["added_selected_bundle_count"], 3)
+        self.assertEqual(relation["removed_selected_bundle_count"], 2)
+        self.assertEqual(
+            relation["prior_selected_bundle_reuse_resolution"]["status"],
+            "resolved_by_bundle_label",
+        )
+        self.assertTrue(
+            relation["prior_selected_bundle_reuse_resolution"]["allow_reuse"]
+        )
+        self.assertEqual(
+            relation["prior_selected_bundle_reuse_resolution"]["exact_path_match_count"],
+            0,
+        )
+        self.assertEqual(
+            relation["prior_selected_bundle_reuse_resolution"]["bundle_label_match_count"],
+            2,
+        )
+        self.assertEqual(
+            relation["prior_selected_bundle_reuse_resolution"]["resolved_selected_bundle_dirs"],
+            [
+                "/repo/current/modern-bundle-a",
+                "/repo/current/modern-bundle-b",
+            ],
+        )
+
+    def test_main_records_bundle_label_remapped_prior_subset_reuse_for_comparable_refresh(self) -> None:
+        compatibility = {
+            "compatible_bundle_dirs": [
+                "/repo/current/modern-bundle-a",
+                "/repo/current/modern-bundle-b",
+            ],
+            "command_capture_compatible_bundle_dirs": [
+                "/repo/current/modern-bundle-a",
+                "/repo/current/modern-bundle-b",
+            ],
+            "compatible_bundle_count": 2,
+            "provided_bundle_count": 2,
+            "incompatible_bundle_summaries": [],
+            "command_capture_incompatible_bundle_summaries": [],
+        }
+        prior_report_path = pathlib.Path("/tmp/prior-family-report.json")
+        prior_summary = {
+            "selection_mode": "require-command-capture-compatible",
+            "requested_selection_mode": "require-command-capture-compatible",
+            "selected_bundle_dirs": [
+                "/tmp/older-root/modern-bundle-a",
+                "/tmp/older-root/modern-bundle-b",
+            ],
+        }
+
+        with mock.patch.object(MODULE, "summarize_multi_split_bundle_input_compatibility", return_value=compatibility), \
+             mock.patch.object(MODULE, "read_json", return_value=prior_summary), \
+             mock.patch.object(MODULE, "build_report", side_effect=lambda maintained, split: {"bundle": split.name, "split_bundle_dir": str(split)}) as build_report, \
+             mock.patch.object(MODULE, "summarize_split_bundle_branch_selector_reports", side_effect=lambda reports, previous_summary=None: {"bundle_labels": [report["bundle"] for report in reports], "previous_summary": previous_summary}) as summarize_reports, \
+             mock.patch.object(MODULE, "render_split_bundle_branch_selector_summary", return_value="ok") as render_summary:
+            stdout = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "compare_query_expand_broader_artifacts.py",
+                    "/tmp/maintained",
+                    "/repo/current",
+                    "--require-command-capture-compatible",
+                    "--prior-family-report-json",
+                    str(prior_report_path),
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            [call.args[1] for call in build_report.call_args_list],
+            [
+                pathlib.Path("/repo/current/modern-bundle-a"),
+                pathlib.Path("/repo/current/modern-bundle-b"),
+            ],
+        )
+        self.assertEqual(
+            summarize_reports.call_args.kwargs.get("previous_summary"),
+            prior_summary,
+        )
+        rendered_summary = render_summary.call_args.args[0]
+        relation = rendered_summary["prior_family_report_selection_relation"]
+        self.assertTrue(relation["reuse_prior_selected_bundle_dirs"])
+        self.assertEqual(relation["reused_selected_bundle_count"], 2)
+        self.assertEqual(
+            relation["prior_selected_bundle_reuse_resolution"]["status"],
+            "resolved_by_bundle_label",
+        )
+        self.assertEqual(
+            relation["prior_selected_bundle_reuse_resolution"]["bundle_label_match_count"],
+            2,
+        )
+        self.assertEqual(
+            relation["summary"],
+            "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The selected bundle set still matches after remapping the prior frozen subset by unique bundle label, so a current-tree reread can safely reuse the same frozen subset across roots.",
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_reference"]["status"],
+            "comparable_family_refresh",
+        )
+
     def test_main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted(self) -> None:
         compatibility = {
             "compatible_bundle_dirs": [
@@ -22181,6 +22357,97 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn("- selected bundle counts: current=3, prior=2", rendered)
         self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
+
+    def test_render_split_bundle_branch_selector_summary_reports_bundle_label_remapped_frozen_subset_reread_reference(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "selected_bundle_source": "prior-family-report",
+                "selected_bundle_source_reason": "reuse prior frozen selected bundle subset via bundle-label remap for selection-mode-comparable continuity",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/repo/current/modern-bundle-a",
+                        "/repo/current/modern-bundle-b",
+                        "/repo/current/newer-bundle-c",
+                    ],
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/older-root/modern-bundle-a",
+                        "/tmp/older-root/modern-bundle-b",
+                    ],
+                    "prior_selected_bundle_reuse_resolution": {
+                        "status": "resolved_by_bundle_label",
+                        "allow_reuse": True,
+                        "exact_path_match_count": 0,
+                        "bundle_label_match_count": 2,
+                        "summary": "the prior frozen selected bundle subset was remapped onto the current compatible bundle root by unique bundle label (exact=0, label-remapped=2)",
+                    },
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        self.assertIn(
+            "- comparison summary: reuse prior frozen selected bundle subset via bundle-label remap for selection-mode-comparable continuity",
+            rendered,
+        )
+        self.assertIn(
+            "- prior frozen subset resolution: resolved_by_bundle_label (exact=0, label-remapped=2)",
+            rendered,
+        )
+        self.assertIn(
+            "- prior frozen subset resolution summary: the prior frozen selected bundle subset was remapped onto the current compatible bundle root by unique bundle label (exact=0, label-remapped=2)",
+            rendered,
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_bundle_label_remapped_comparable_refresh_reuse(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_dirs": [
+                        "/repo/current/modern-bundle-a",
+                        "/repo/current/modern-bundle-b",
+                    ],
+                    "previous_selected_bundle_dirs": [
+                        "/tmp/older-root/modern-bundle-a",
+                        "/tmp/older-root/modern-bundle-b",
+                    ],
+                    "reuse_prior_selected_bundle_dirs": True,
+                    "reused_selected_bundle_count": 2,
+                    "prior_selected_bundle_reuse_resolution": {
+                        "status": "resolved_by_bundle_label",
+                        "allow_reuse": True,
+                        "exact_path_match_count": 0,
+                        "bundle_label_match_count": 2,
+                        "summary": "the prior frozen selected bundle subset was remapped onto the current compatible bundle root by unique bundle label (exact=0, label-remapped=2)",
+                    },
+                    "summary": "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The selected bundle set still matches after remapping the prior frozen subset by unique bundle label, so a current-tree reread can safely reuse the same frozen subset across roots.",
+                },
+            }
+        )
+
+        self.assertIn("- comparison kind: comparable_family_refresh", rendered)
+        self.assertIn("- prior frozen subset reuse: yes (2 bundles)", rendered)
+        self.assertIn(
+            "- prior frozen subset resolution: resolved_by_bundle_label (exact=0, label-remapped=2)",
+            rendered,
+        )
+        self.assertIn(
+            "- summary: the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The selected bundle set still matches after remapping the prior frozen subset by unique bundle label, so a current-tree reread can safely reuse the same frozen subset across roots.",
+            rendered,
+        )
 
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_mismatch(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
