@@ -13151,6 +13151,70 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_replay_seam_spanning_both_branches_on_current_red_anchor(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md", "delta.md", "alpha.md", "gamma.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md", "delta.md", "alpha.md", "gamma.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-current",
+                default_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md", "delta.md", "alpha.md", "gamma.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_lex_only_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["zeta.md", "beta.md", "epsilon.md", "alpha.md", "delta.md", "gamma.md"],
+                reset_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertFalse(anchor_summary["local_replay_exact_match"])
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_status"],
+            "replay_seam_still_spans_lexical_and_vector_branches",
+        )
+        self.assertFalse(anchor_summary["local_replay_lex_only_exact_match"])
+        self.assertFalse(anchor_summary["local_replay_vec_only_exact_match"])
+        self.assertEqual(
+            anchor_summary["local_replay_lex_only_divergence"],
+            "#1: epsilon.md != beta.md",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_vec_only_divergence"],
+            "#1: epsilon.md != zeta.md",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_summary"],
+            "smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md), and neither lexical-only replay (#1: epsilon.md != beta.md) nor vector-only replay (#1: epsilon.md != zeta.md) exact-matches qmd replay, so the replay seam still spans both replay branches",
+        )
+        self.assertIn(
+            "- anchor replay alignment: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md), and neither lexical-only replay (#1: epsilon.md != beta.md) nor vector-only replay (#1: epsilon.md != zeta.md) exact-matches qmd replay, so the replay seam still spans both replay branches",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay lexical-only branch: diverges at #1: epsilon.md != beta.md",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay vector-only branch: diverges at #1: epsilon.md != zeta.md",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_anchor_and_lineage_query_families(self) -> None:
         reports = [
             self._report(
