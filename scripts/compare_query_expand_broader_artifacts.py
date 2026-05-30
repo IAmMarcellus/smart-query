@@ -10639,6 +10639,7 @@ def resolve_prior_family_report_reference_render_fields(
     summary: dict[str, Any] | None,
     *,
     prior_family_report_selection_relation: dict[str, Any] | None = None,
+    prior_family_report_summary: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     def coerce_non_negative_int(value: Any) -> int | None:
         try:
@@ -10648,6 +10649,106 @@ def resolve_prior_family_report_reference_render_fields(
         if normalized_value < 0:
             return None
         return normalized_value
+
+    def summarize_frozen_subset_reread_replay_reference(
+        *,
+        current_summary: dict[str, Any],
+        previous_summary: dict[str, Any] | None,
+        frozen_subset_reread_status: str,
+    ) -> dict[str, Any]:
+        if frozen_subset_reread_status != "available" or not isinstance(previous_summary, dict):
+            return {}
+
+        previous_local_anchor = previous_summary.get("latest_local_smart_query_red_anchor")
+        if not isinstance(previous_local_anchor, dict):
+            previous_local_anchor = {}
+        previous_newest_emitted = previous_summary.get("newest_emitted_split_bundle")
+        if not isinstance(previous_newest_emitted, dict):
+            previous_newest_emitted = {}
+
+        previous_bundle_label = str(
+            previous_local_anchor.get("bundle_label")
+            or previous_newest_emitted.get("bundle_label")
+            or ""
+        ).strip()
+        previous_replay_alignment_status = str(
+            previous_local_anchor.get("local_replay_alignment_status")
+            or previous_newest_emitted.get("local_replay_alignment_status")
+            or previous_summary.get("newest_emitted_split_bundle_local_replay_alignment_status")
+            or ""
+        ).strip()
+        previous_replay_alignment_summary = str(
+            previous_local_anchor.get("local_replay_alignment_summary")
+            or previous_newest_emitted.get("local_replay_alignment_summary")
+            or previous_summary.get("newest_emitted_split_bundle_local_replay_alignment_summary")
+            or ""
+        ).strip()
+        if not (
+            previous_bundle_label
+            or previous_replay_alignment_status
+            or previous_replay_alignment_summary
+        ):
+            return {}
+
+        replay_reference = {}
+        if previous_bundle_label:
+            replay_reference["frozen_subset_reread_local_bundle_label"] = previous_bundle_label
+        if previous_replay_alignment_status:
+            replay_reference[
+                "frozen_subset_reread_local_replay_alignment_status"
+            ] = previous_replay_alignment_status
+        if previous_replay_alignment_summary:
+            replay_reference[
+                "frozen_subset_reread_local_replay_alignment_summary"
+            ] = previous_replay_alignment_summary
+
+        current_local_anchor = current_summary.get("latest_local_smart_query_red_anchor")
+        if not isinstance(current_local_anchor, dict):
+            current_local_anchor = {}
+        current_bundle_label = str(
+            current_local_anchor.get("bundle_label") or ""
+        ).strip()
+        current_replay_alignment_summary = str(
+            current_local_anchor.get("local_replay_alignment_summary") or ""
+        ).strip()
+        current_replay_alignment_status = str(
+            current_local_anchor.get("local_replay_alignment_status") or ""
+        ).strip()
+
+        if previous_bundle_label and previous_bundle_label == current_bundle_label:
+            current_replay_label = current_replay_alignment_status.replace("_", "-")
+            previous_replay_label = previous_replay_alignment_status.replace("_", "-")
+            replay_contrast_status = ""
+            if current_replay_alignment_status and previous_replay_alignment_status:
+                if current_replay_alignment_status == previous_replay_alignment_status:
+                    replay_contrast_status = "same_bundle_same_replay_alignment"
+                elif (
+                    current_replay_alignment_status == "replay_divergent"
+                    and previous_replay_alignment_status == "exact_match"
+                ):
+                    replay_contrast_status = (
+                        "same_bundle_live_root_replay_divergence_only"
+                    )
+                else:
+                    replay_contrast_status = "same_bundle_replay_alignment_changed"
+            if replay_contrast_status:
+                replay_reference[
+                    "frozen_subset_reread_current_anchor_replay_contrast_status"
+                ] = replay_contrast_status
+            if current_replay_alignment_summary and previous_replay_alignment_summary:
+                replay_reference[
+                    "frozen_subset_reread_current_anchor_replay_contrast_summary"
+                ] = (
+                    f"bundle {previous_bundle_label}: active comparable refresh -> {current_replay_alignment_summary}; explicit frozen-subset reread -> {previous_replay_alignment_summary}"
+                )
+            elif current_replay_label or previous_replay_label:
+                replay_reference[
+                    "frozen_subset_reread_current_anchor_replay_contrast_summary"
+                ] = (
+                    f"bundle {previous_bundle_label}: active comparable refresh -> {current_replay_label or '<unknown>'}; explicit frozen-subset reread -> {previous_replay_label or '<unknown>'}"
+                )
+
+        return replay_reference
 
     summary = summary if isinstance(summary, dict) else {}
     stored_reference = summary.get("prior_family_report_reference")
@@ -10686,8 +10787,18 @@ def resolve_prior_family_report_reference_render_fields(
     sanitized_reference.pop("frozen_subset_reread_status", None)
     sanitized_reference.pop("frozen_subset_reread_bundle_count", None)
     sanitized_reference.pop("frozen_subset_reread_summary", None)
+    sanitized_reference.pop("frozen_subset_reread_local_bundle_label", None)
+    sanitized_reference.pop("frozen_subset_reread_local_replay_alignment_status", None)
+    sanitized_reference.pop("frozen_subset_reread_local_replay_alignment_summary", None)
+    sanitized_reference.pop(
+        "frozen_subset_reread_current_anchor_replay_contrast_status", None
+    )
+    sanitized_reference.pop(
+        "frozen_subset_reread_current_anchor_replay_contrast_summary", None
+    )
 
     frozen_subset_reread_fields: dict[str, Any] = {}
+    frozen_subset_reread_replay_reference: dict[str, Any] = {}
     if relation.get("allow_continuity_comparison"):
         current_selected_bundle_count = coerce_non_negative_int(
             relation.get("current_selected_bundle_count")
@@ -10774,6 +10885,13 @@ def resolve_prior_family_report_reference_render_fields(
                 "frozen_subset_reread_status": "available",
                 "frozen_subset_reread_summary": frozen_subset_reread_summary,
             }
+            frozen_subset_reread_replay_reference = (
+                summarize_frozen_subset_reread_replay_reference(
+                    current_summary=summary,
+                    previous_summary=prior_family_report_summary,
+                    frozen_subset_reread_status="available",
+                )
+            )
             if frozen_subset_reread_bundle_count is not None:
                 frozen_subset_reread_fields["frozen_subset_reread_bundle_count"] = (
                     frozen_subset_reread_bundle_count
@@ -10807,6 +10925,7 @@ def resolve_prior_family_report_reference_render_fields(
             return {
                 **reference,
                 **frozen_subset_reread_fields,
+                **frozen_subset_reread_replay_reference,
                 "status": "comparable_family_refresh",
                 "summary": summary_text,
                 "selected_bundle_source": selected_bundle_source,
@@ -29671,6 +29790,61 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                         "- frozen-subset reread summary: "
                         f"{prior_family_report_reference.get('frozen_subset_reread_summary')}"
                     )
+                frozen_subset_reread_local_bundle_label = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_local_bundle_label"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_local_bundle_label:
+                    lines.append(
+                        "- frozen-subset reread local anchor: "
+                        f"{frozen_subset_reread_local_bundle_label}"
+                    )
+                frozen_subset_reread_local_replay_alignment_status = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_local_replay_alignment_status"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_local_replay_alignment_status:
+                    lines.append(
+                        "- frozen-subset reread replay alignment: "
+                        f"{frozen_subset_reread_local_replay_alignment_status.replace('_', '-')}"
+                    )
+                frozen_subset_reread_local_replay_alignment_summary = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_local_replay_alignment_summary"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_local_replay_alignment_summary:
+                    lines.append(
+                        "- frozen-subset reread replay summary: "
+                        f"{frozen_subset_reread_local_replay_alignment_summary}"
+                    )
+                frozen_subset_reread_current_anchor_replay_contrast_status = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_current_anchor_replay_contrast_status"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_current_anchor_replay_contrast_status:
+                    lines.append(
+                        "- frozen-subset replay contrast status: "
+                        f"{frozen_subset_reread_current_anchor_replay_contrast_status.replace('_', '-')}"
+                    )
+                frozen_subset_reread_current_anchor_replay_contrast_summary = str(
+                    prior_family_report_reference.get(
+                        "frozen_subset_reread_current_anchor_replay_contrast_summary"
+                    )
+                    or ""
+                ).strip()
+                if frozen_subset_reread_current_anchor_replay_contrast_summary:
+                    lines.append(
+                        "- frozen-subset replay contrast: "
+                        f"{frozen_subset_reread_current_anchor_replay_contrast_summary}"
+                    )
         if prior_family_report_selection_relation:
             lines.append(
                 "- selection relation: "
@@ -34343,6 +34517,7 @@ def main() -> int:
                 resolve_prior_family_report_reference_render_fields(
                     report,
                     prior_family_report_selection_relation=prior_family_report_selection_relation,
+                    prior_family_report_summary=previous_summary,
                 )
             )
         rendered = render_split_bundle_branch_selector_summary(report)

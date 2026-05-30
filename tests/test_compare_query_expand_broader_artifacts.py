@@ -22457,6 +22457,108 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_resolve_prior_family_report_reference_render_fields_surfaces_available_frozen_subset_replay_contrast(self) -> None:
+        resolved = MODULE.resolve_prior_family_report_reference_render_fields(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "replay_divergent",
+                    "local_replay_alignment_summary": "smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md)",
+                },
+            },
+            prior_family_report_selection_relation={
+                "status": "selection_mode_match",
+                "allow_continuity_comparison": True,
+                "current_selection_mode": "require-command-capture-compatible",
+                "previous_selection_mode": "require-command-capture-compatible",
+                "current_requested_selection_mode": "require-command-capture-compatible",
+                "previous_requested_selection_mode": "require-command-capture-compatible",
+                "current_selected_bundle_count": 712,
+                "previous_selected_bundle_count": 220,
+                "added_selected_bundle_count": 492,
+                "removed_selected_bundle_count": 0,
+                "prior_selected_bundle_reuse_resolution": {
+                    "status": "resolved_exact_paths",
+                    "allow_reuse": True,
+                    "exact_path_match_count": 220,
+                    "bundle_label_match_count": 0,
+                },
+            },
+            prior_family_report_summary={
+                "latest_local_smart_query_red_anchor": {
+                    "bundle_label": "1780078678729209623-3959418",
+                    "local_replay_alignment_status": "exact_match",
+                    "local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the current red anchor",
+                }
+            },
+        )
+
+        self.assertEqual(
+            resolved["frozen_subset_reread_status"],
+            "available",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_bundle_label"],
+            "1780078678729209623-3959418",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_replay_alignment_status"],
+            "exact_match",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_local_replay_alignment_summary"],
+            "smart-query replay already exact-matches qmd replay on the current red anchor",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_current_anchor_replay_contrast_status"],
+            "same_bundle_live_root_replay_divergence_only",
+        )
+        self.assertEqual(
+            resolved["frozen_subset_reread_current_anchor_replay_contrast_summary"],
+            "bundle 1780078678729209623-3959418: active comparable refresh -> smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md); explicit frozen-subset reread -> smart-query replay already exact-matches qmd replay on the current red anchor",
+        )
+
+    def test_render_split_bundle_branch_selector_summary_reports_available_frozen_subset_replay_contrast(self) -> None:
+        rendered = MODULE.render_split_bundle_branch_selector_summary(
+            {
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_reference": {
+                    "status": "comparable_family_refresh",
+                    "summary": "the active comparable refresh changes the selected bundle set",
+                    "frozen_subset_reread_status": "available",
+                    "frozen_subset_reread_bundle_count": 220,
+                    "frozen_subset_reread_summary": "the prior frozen subset still resolves on the current compatible bundle root by exact path, so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
+                    "frozen_subset_reread_local_bundle_label": "1780078678729209623-3959418",
+                    "frozen_subset_reread_local_replay_alignment_status": "exact_match",
+                    "frozen_subset_reread_local_replay_alignment_summary": "smart-query replay already exact-matches qmd replay on the current red anchor",
+                    "frozen_subset_reread_current_anchor_replay_contrast_status": "same_bundle_live_root_replay_divergence_only",
+                    "frozen_subset_reread_current_anchor_replay_contrast_summary": "bundle 1780078678729209623-3959418: active comparable refresh -> smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md); explicit frozen-subset reread -> smart-query replay already exact-matches qmd replay on the current red anchor",
+                },
+            }
+        )
+ 
+        self.assertIn(
+            "- frozen-subset reread local anchor: 1780078678729209623-3959418",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset reread replay alignment: exact-match",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset reread replay summary: smart-query replay already exact-matches qmd replay on the current red anchor",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset replay contrast status: same-bundle-live-root-replay-divergence-only",
+            rendered,
+        )
+        self.assertIn(
+            "- frozen-subset replay contrast: bundle 1780078678729209623-3959418: active comparable refresh -> smart-query replay still diverges from qmd replay (#2: delta.md != alpha.md); explicit frozen-subset reread -> smart-query replay already exact-matches qmd replay on the current red anchor",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_prior_family_report_selection_mismatch(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -24555,7 +24657,7 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "- runtime-only blocker next action: runtime-only blockers already have narrowed-target representatives, so focus next review on carried drift (after-reset order and later-query drift) or the surviving family mismatch instead",
             rendered,
         )
-    
+
     def test_render_split_bundle_branch_selector_summary_prefers_line_backed_blocking_and_changed_bucket_keys_over_stale_top_level_arrays(self) -> None:
         rendered = MODULE.render_split_bundle_branch_selector_summary(
             {
@@ -34124,7 +34226,7 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
             "- prior-family posture gate summary: the narrower target is no longer freeze-ready, so freeze review must reopen before any narrower-target carry can be trusted and smart-query runtime still stays fixed on the checked family",
             rendered,
         )
-    
+
 
 if __name__ == "__main__":
     unittest.main()
