@@ -285,12 +285,19 @@ fn route_query_hits(
     let pure_structured_primary_single_term_hyde = structured_primary_single_term_vector
         && query_plan.lexical_query.is_none()
         && query_plan.vector_query.is_some();
+    let structured_mixed_vec_primary_multi_term = query_plan.is_structured
+        && query_plan.mixed_vector_kinds
+        && !query_plan.primary_vector_is_hyde
+        && query_plan.vector_queries.len() == 2
+        && effective_primary_vector_query.is_some_and(|query| multi_term_query(query));
     let score_mode = if query_plan.is_expand_query {
         QueryDisplayScoreMode::ExpandHybrid
     } else if hyde_primary_then_vec_mixed {
         QueryDisplayScoreMode::HydePrimaryThenVecMixed
     } else if structured_multi_term_hybrid_multi_lexical {
         QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical
+    } else if structured_mixed_vec_primary_multi_term {
+        QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm
     } else if structured_multi_term_hybrid {
         QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
     } else if structured_primary_multi_term_vector {
@@ -386,6 +393,12 @@ fn route_query_hits(
             branch_limit
         };
 
+    let vector_merge_mode = if structured_mixed_vec_primary_multi_term {
+        VectorVariantMergeMode::StructuredMixedVecPrimaryMultiTerm
+    } else {
+        VectorVariantMergeMode::Standard
+    };
+
     let mut vector_hits = run_vector_query_variants_with_metadata(
         documents,
         &state,
@@ -393,7 +406,7 @@ fn route_query_hits(
         vector_retrieval_limit,
         hyde_primary_exact_witness_fallback
             || query_plan.normalize_secondary_vector_hits_to_document_start,
-        VectorVariantMergeMode::Standard,
+        vector_merge_mode,
     )?;
 
     if should_prune_secondary_only_vector_tails(query_plan, &options) {
@@ -425,7 +438,9 @@ fn route_query_hits(
         }
     }
 
-    if structured_primary_multi_term_vector || structured_multi_term_hybrid {
+    if (structured_primary_multi_term_vector || structured_multi_term_hybrid)
+        && !structured_mixed_vec_primary_multi_term
+    {
         if let Some(primary_query) = effective_primary_vector_query {
             vector_hits =
                 rerank_structured_primary_multi_term_vector_hits(vector_hits, primary_query);
@@ -919,7 +934,8 @@ fn merge_vector_variant_hits(
         .map(|candidate| {
             let average_rank_score = candidate.total_rank_score / candidate.appearances as f32;
             let sort_score = match merge_mode {
-                VectorVariantMergeMode::Standard => average_rank_score,
+                VectorVariantMergeMode::Standard
+                | VectorVariantMergeMode::StructuredMixedVecPrimaryMultiTerm => average_rank_score,
                 VectorVariantMergeMode::DefaultVsearch => {
                     let corroborating_rank_score =
                         (candidate.total_rank_score - candidate.primary_rank_score).max(0.0);
@@ -1038,6 +1054,7 @@ struct VectorVariantMergedHit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum VectorVariantMergeMode {
     Standard,
+    StructuredMixedVecPrimaryMultiTerm,
     DefaultVsearch,
 }
 
@@ -1048,6 +1065,7 @@ enum QueryDisplayScoreMode {
     HydePrimaryThenVecMixed,
     StructuredHybridPrimaryMultiTerm,
     StructuredHybridPrimaryMultiTermMultiLexical,
+    StructuredHybridMixedVecPrimaryMultiTerm,
     StructuredVectorPrimaryMultiTerm,
     IntentStructuredSingleTermHybrid,
     IntentStructuredSingleTermHybridMixedVectorKinds,
@@ -1142,6 +1160,16 @@ fn merge_query_hits_with_mode(
             .iter()
             .all(|candidate| matches!(candidate.hit.hit_source, HitSource::Hybrid));
 
+    if has_lexical_hits
+        && has_vector_hits
+        && matches!(
+            score_mode,
+            QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm
+        )
+    {
+        prioritize_structured_mixed_vec_primary_multi_term_hits(&mut merged_hits);
+    }
+
     if structured_hybrid_all_sources
         && merged_hits
             .iter()
@@ -1165,6 +1193,7 @@ fn merge_query_hits_with_mode(
                 score_mode,
                 QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
                     | QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical
+                    | QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm
             ) {
                 structured_multi_term_hybrid_display_score(rank, score_mode)
             } else {
@@ -1342,7 +1371,8 @@ fn structured_hybrid_all_sources_display_score(
 ) -> f32 {
     let score = match score_mode {
         QueryDisplayScoreMode::ExpandHybrid => EXPAND_HYBRID_ALL_SOURCES_TOP_RANK_SCORES.get(rank),
-        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm => {
+        QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm
+        | QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm => {
             STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES.get(rank)
         }
         QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical => {
@@ -1370,12 +1400,49 @@ fn structured_multi_term_hybrid_display_score(
         QueryDisplayScoreMode::StructuredHybridPrimaryMultiTermMultiLexical => {
             STRUCTURED_MULTI_TERM_MULTI_LEX_HYBRID_TOP_RANK_SCORES.get(rank)
         }
+        QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm
+        | QueryDisplayScoreMode::StructuredHybridPrimaryMultiTerm => {
+            STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES.get(rank)
+        }
         _ => STRUCTURED_MULTI_TERM_HYBRID_TOP_RANK_SCORES.get(rank),
     };
 
     score.copied().unwrap_or_else(|| {
         round_routed_query_score((0.30 + 0.36 * reciprocal_rank_score(rank)).max(0.30))
     })
+}
+
+fn prioritize_structured_mixed_vec_primary_multi_term_hits(hits: &mut [QueryRoutedHit]) {
+    let Some(lexical_head_rank) = hits.iter().filter_map(|candidate| candidate.lexical_rank).min()
+    else {
+        return;
+    };
+
+    hits.sort_by(|left, right| {
+        structured_mixed_vec_primary_multi_term_promoted(right, lexical_head_rank)
+            .cmp(&structured_mixed_vec_primary_multi_term_promoted(
+                left,
+                lexical_head_rank,
+            ))
+            .then_with(|| match (left.lexical_rank, right.lexical_rank) {
+                (Some(left_rank), Some(right_rank)) => left_rank.cmp(&right_rank),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => Ordering::Equal,
+            })
+            .then_with(|| compare_query_hits(left, right))
+    });
+}
+
+fn structured_mixed_vec_primary_multi_term_promoted(
+    candidate: &QueryRoutedHit,
+    lexical_head_rank: usize,
+) -> bool {
+    candidate.hit.hit_source == HitSource::Hybrid
+        && candidate.vector_rank == Some(0)
+        && candidate
+            .lexical_rank
+            .is_some_and(|rank| rank <= lexical_head_rank.saturating_add(1))
 }
 
 fn prioritize_top_structured_hybrid_quality_hit(hits: &mut [QueryRoutedHit]) {
@@ -2832,6 +2899,33 @@ fn compare_vector_variant_hits(
                 right
                     .sort_score
                     .partial_cmp(&left.sort_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+            .then_with(|| left.hit.source.path.cmp(&right.hit.source.path)),
+        VectorVariantMergeMode::StructuredMixedVecPrimaryMultiTerm => right
+            .sort_score
+            .partial_cmp(&left.sort_score)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| {
+                (right.primary_rank_score > 0.0).cmp(&(left.primary_rank_score > 0.0))
+            })
+            .then_with(|| {
+                right
+                    .primary_rank_score
+                    .partial_cmp(&left.primary_rank_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| {
+                right
+                    .total_rank_score
+                    .partial_cmp(&left.total_rank_score)
+                    .unwrap_or(Ordering::Equal)
+            })
+            .then_with(|| {
+                right
+                    .primary_raw_score
+                    .partial_cmp(&left.primary_raw_score)
                     .unwrap_or(Ordering::Equal)
             })
             .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))

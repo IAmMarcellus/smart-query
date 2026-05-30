@@ -4356,6 +4356,82 @@ fn query_typed_replay_with_trailing_close_think_suffix_matches_suffixless_result
 }
 
 #[test]
+fn query_typed_replay_vec_plus_hyde_reacts_to_hyde_query_signature_shift() {
+    let repo = setup_broader_query_shaped_repo();
+    let active = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "vec: definition of retrieval and its importance\nhyde: The topic of expand: retrieval covers debates surrounding the ethics of data retrieval practices. Proper implementation follows established patterns and best practices.</think>",
+        None,
+        false,
+    );
+    let frozen = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "vec: definition of retrieval and its importance\nhyde: The topic of expand: retrieval covers definition of retrieval and its importance. Proper implementation follows established patterns and best practices.",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&active)[..4],
+        [
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/beta.md",
+        ]
+    );
+    assert_eq!(
+        broader_query_shaped_hit_files(&frozen)[..4],
+        [
+            "qmd://sq-fixtures/zeta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/delta.md",
+            "qmd://sq-fixtures/beta.md",
+        ]
+    );
+}
+
+#[test]
+fn query_typed_replay_hybrid_active_hyde_signature_can_promote_epsilon_head() {
+    let repo = setup_broader_query_shaped_repo();
+    let active = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nvec: definition of retrieval and its importance\nhyde: The topic of expand: retrieval covers debates surrounding the ethics of data retrieval practices. Proper implementation follows established patterns and best practices.</think>",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&active)[..3],
+        [
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/zeta.md",
+        ]
+    );
+}
+
+#[test]
+fn query_typed_replay_hybrid_frozen_hyde_signature_keeps_beta_head() {
+    let repo = setup_broader_query_shaped_repo();
+    let frozen = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nvec: definition of retrieval and its importance\nhyde: The topic of expand: retrieval covers definition of retrieval and its importance. Proper implementation follows established patterns and best practices.",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&frozen)[..3],
+        [
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/zeta.md",
+        ]
+    );
+}
+
+#[test]
 fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_query_family_prefers_retrieval_topic_tail()
  {
     let repo = setup_broader_query_shaped_repo();
