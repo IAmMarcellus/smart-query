@@ -7,6 +7,15 @@ Legend:
 - [~] partially implemented or fixture-only
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-05-30 18:05 UTC
+
+- Fresh 2026-05-30 18:05 UTC testing/review follow-through kept the slice narrow on the same broader family-style `expand:` continuity seam and answered the next runtime-facing parity question only: after the active-vs-frozen handoff stopped being the issue and the seam still spanned both split replay branches, does either branch at least share a longer qmd replay prefix?
+- [x] Focused verification for this slice stayed explicit and parity-backed: `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py` (`PY_COMPILE_OK`), a focused 4-test compare-script shard that now also locks split-branch prefix comparison (`Ran 4 tests in 0.009s`, `OK`), and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`).
+- [x] The family-level carry-forward evidence still points at the same open seam: `/tmp/sq-20260530T1549Z-current-comparable-family-rerun.json` still carries `newest_emitted_split_bundle_local_replay_alignment_status=replay_seam_still_spans_lexical_and_vector_branches` on the active live-root side while keeping the active-vs-frozen query handoff explicit as `different_bundle_query_signature_split`.
+- [x] The fresh active local-qmd pair now answers the prefix question directly instead of only re-proving branch span: `/tmp/sq-20260530T1805Z-current-active-anchor-pair-rerun.json` keeps qmd replay diverging from smart-query replay at `#1: epsilon.md != beta.md`, from smart-query lexical-only replay at `#1: epsilon.md != beta.md`, and from smart-query vector-only replay at `#1: epsilon.md != zeta.md`, with shared-prefix lengths now explicit at full replay `0`, lexical-only replay `0`, and vector-only replay `0`.
+- [x] The frozen exact-match control stayed stable while that active branch-prefix evidence reproduced: `/tmp/sq-20260530T1805Z-current-frozen-anchor-pair-rerun.json` still keeps replay exact-match on bundle `1777543646516152741-4033114`, so the newly refreshed gap is still confined to the active live-root bundle rather than the frozen-subset continuity path.
+- [~] Remaining parity gap for this boundary: the active live-root replay divergence on `1780078678729209623-3959418` is now better explained but still open. Fresh evidence says the seam not only still spans both replay branches, but also preserves no qmd replay prefix on either split branch; the frozen-subset control remains replay-exact on `1777543646516152741-4033114`.
+
 ## Evidence gathered on 2026-05-30 16:24 UTC
 
 - Fresh 2026-05-30 16:24 UTC testing/review follow-through kept the slice narrow on the same broader family-style `expand:` continuity seam and answered the next runtime-facing parity question only: after the active-vs-frozen handoff stopped being the issue, does the remaining active live-root replay seam now isolate to one split replay branch or still span both lexical and vector branches?

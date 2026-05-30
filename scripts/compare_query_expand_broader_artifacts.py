@@ -654,12 +654,18 @@ def enrich_direct_local_order_aliases(report: dict[str, Any] | None) -> dict[str
             if local_qmd_replay_order and local_smart_query_replay_lex_only_order
             else None
         ),
+        "replay_vs_smart_query_replay_lex_only_shared_prefix_length": shared_prefix_length(
+            local_qmd_replay_order, local_smart_query_replay_lex_only_order
+        ),
         "replay_vs_smart_query_replay_vec_only_first_divergence": (
             first_divergence(
                 local_qmd_replay_order, local_smart_query_replay_vec_only_order
             )
             if local_qmd_replay_order and local_smart_query_replay_vec_only_order
             else None
+        ),
+        "replay_vs_smart_query_replay_vec_only_shared_prefix_length": shared_prefix_length(
+            local_qmd_replay_order, local_smart_query_replay_vec_only_order
         ),
         "replay_vs_smart_query_replay_shared_prefix_length": shared_prefix_length(
             local_qmd_replay_order, local_smart_query_replay_order
@@ -698,6 +704,79 @@ def shared_prefix_length(left: list[str], right: list[str]) -> int:
             break
         prefix += 1
     return prefix
+
+
+def render_shared_qmd_replay_rank_count(prefix_length: int) -> str:
+    return (
+        f"{prefix_length} shared qmd replay rank"
+        f"{'s' if prefix_length != 1 else ''}"
+    )
+
+
+def summarize_split_replay_branch_prefix_comparison(
+    qmd_replay_order: list[str],
+    smart_query_replay_lex_only_order: list[str],
+    smart_query_replay_vec_only_order: list[str],
+) -> tuple[int, int, str, str]:
+    lex_only_shared_prefix_length = shared_prefix_length(
+        qmd_replay_order, smart_query_replay_lex_only_order
+    )
+    vec_only_shared_prefix_length = shared_prefix_length(
+        qmd_replay_order, smart_query_replay_vec_only_order
+    )
+
+    if smart_query_replay_lex_only_order and smart_query_replay_vec_only_order:
+        if lex_only_shared_prefix_length > vec_only_shared_prefix_length:
+            return (
+                lex_only_shared_prefix_length,
+                vec_only_shared_prefix_length,
+                "lexical_only_replay_has_longer_qmd_prefix",
+                "lexical-only replay shares the longer qmd replay prefix "
+                f"({render_shared_qmd_replay_rank_count(lex_only_shared_prefix_length)} vs "
+                f"{render_shared_qmd_replay_rank_count(vec_only_shared_prefix_length)})",
+            )
+        if vec_only_shared_prefix_length > lex_only_shared_prefix_length:
+            return (
+                lex_only_shared_prefix_length,
+                vec_only_shared_prefix_length,
+                "vector_only_replay_has_longer_qmd_prefix",
+                "vector-only replay shares the longer qmd replay prefix "
+                f"({render_shared_qmd_replay_rank_count(vec_only_shared_prefix_length)} vs "
+                f"{render_shared_qmd_replay_rank_count(lex_only_shared_prefix_length)})",
+            )
+        return (
+            lex_only_shared_prefix_length,
+            vec_only_shared_prefix_length,
+            "split_replay_branches_tie_on_qmd_prefix",
+            "lexical-only and vector-only replay are tied at "
+            f"{render_shared_qmd_replay_rank_count(lex_only_shared_prefix_length)}, "
+            "so neither branch currently preserves a longer qmd replay prefix",
+        )
+
+    if smart_query_replay_lex_only_order:
+        return (
+            lex_only_shared_prefix_length,
+            vec_only_shared_prefix_length,
+            "only_lexical_only_replay_prefix_available",
+            "only lexical-only replay prefix evidence is available "
+            f"({render_shared_qmd_replay_rank_count(lex_only_shared_prefix_length)})",
+        )
+
+    if smart_query_replay_vec_only_order:
+        return (
+            lex_only_shared_prefix_length,
+            vec_only_shared_prefix_length,
+            "only_vector_only_replay_prefix_available",
+            "only vector-only replay prefix evidence is available "
+            f"({render_shared_qmd_replay_rank_count(vec_only_shared_prefix_length)})",
+        )
+
+    return (
+        lex_only_shared_prefix_length,
+        vec_only_shared_prefix_length,
+        "split_replay_branch_prefix_evidence_missing",
+        "",
+    )
 
 
 def digest_result_text(value: Any) -> str | None:
@@ -13911,11 +13990,17 @@ def build_report(maintained_dir: pathlib.Path, split_dir: pathlib.Path) -> dict[
             )
             if split_replay_order and split_smart_query_replay_lex_only_order
             else None,
+            "replay_vs_smart_query_replay_lex_only_shared_prefix_length": shared_prefix_length(
+                split_replay_order, split_smart_query_replay_lex_only_order
+            ),
             "replay_vs_smart_query_replay_vec_only_first_divergence": first_divergence(
                 split_replay_order, split_smart_query_replay_vec_only_order
             )
             if split_replay_order and split_smart_query_replay_vec_only_order
             else None,
+            "replay_vs_smart_query_replay_vec_only_shared_prefix_length": shared_prefix_length(
+                split_replay_order, split_smart_query_replay_vec_only_order
+            ),
             "replay_vs_smart_query_replay_shared_prefix_length": shared_prefix_length(split_replay_order, split_smart_query_replay_order),
             "query_count": split.summary.get("qmd_structured_query_count"),
             "expansion_signature": split_signature,
@@ -16856,6 +16941,16 @@ def evaluate_local_split_bundle_report(
         reopened_local_bucket_keys,
         qmd_internal_bucket_keys,
     )
+    (
+        local_replay_lex_only_shared_prefix_length,
+        local_replay_vec_only_shared_prefix_length,
+        local_replay_branch_prefix_comparison_status,
+        local_replay_branch_prefix_comparison_summary,
+    ) = summarize_split_replay_branch_prefix_comparison(
+        replay_order,
+        smart_query_replay_lex_only_order,
+        smart_query_replay_vec_only_order,
+    )
 
     evaluated_report = {
         "bundle_label": bundle_label,
@@ -16893,9 +16988,13 @@ def evaluate_local_split_bundle_report(
         "local_replay_lex_only_divergence": str(
             replay_lex_only_divergence or ""
         ).strip(),
+        "local_replay_lex_only_shared_prefix_length": local_replay_lex_only_shared_prefix_length,
         "local_replay_vec_only_divergence": str(
             replay_vec_only_divergence or ""
         ).strip(),
+        "local_replay_vec_only_shared_prefix_length": local_replay_vec_only_shared_prefix_length,
+        "local_replay_branch_prefix_comparison_status": local_replay_branch_prefix_comparison_status,
+        "local_replay_branch_prefix_comparison_summary": local_replay_branch_prefix_comparison_summary,
         "qmd_internal_bucket_keys": qmd_internal_bucket_keys,
         "qmd_internal_bucket_labels": [
             compatibility_target_bucket_label(bucket_key)
@@ -17109,8 +17208,20 @@ def summarize_newest_emitted_split_bundle(
         "local_replay_lex_only_divergence": str(
             newest_report.get("local_replay_lex_only_divergence") or ""
         ).strip(),
+        "local_replay_lex_only_shared_prefix_length": int(
+            newest_report.get("local_replay_lex_only_shared_prefix_length") or 0
+        ),
         "local_replay_vec_only_divergence": str(
             newest_report.get("local_replay_vec_only_divergence") or ""
+        ).strip(),
+        "local_replay_vec_only_shared_prefix_length": int(
+            newest_report.get("local_replay_vec_only_shared_prefix_length") or 0
+        ),
+        "local_replay_branch_prefix_comparison_status": str(
+            newest_report.get("local_replay_branch_prefix_comparison_status") or ""
+        ).strip(),
+        "local_replay_branch_prefix_comparison_summary": str(
+            newest_report.get("local_replay_branch_prefix_comparison_summary") or ""
         ).strip(),
         "local_shape_summary": str(newest_report.get("local_shape_summary") or "").strip(),
         "local_qmd_internal_shape_summary": str(
@@ -19048,6 +19159,16 @@ def summarize_latest_local_smart_query_red_anchor(
     local_replay_vec_only_exact_match = bool(local_qmd_replay_order) and bool(
         local_smart_query_replay_vec_only_order
     ) and local_replay_vec_only_divergence in (None, "none")
+    (
+        local_replay_lex_only_shared_prefix_length,
+        local_replay_vec_only_shared_prefix_length,
+        local_replay_branch_prefix_comparison_status,
+        local_replay_branch_prefix_comparison_summary,
+    ) = summarize_split_replay_branch_prefix_comparison(
+        local_qmd_replay_order,
+        local_smart_query_replay_lex_only_order,
+        local_smart_query_replay_vec_only_order,
+    )
     local_cache_reset_checkpoint_summary = ""
     local_reset_divergence = str(anchor.get("reset_divergence") or "").strip()
     if (
@@ -20136,9 +20257,13 @@ def summarize_latest_local_smart_query_red_anchor(
         "local_replay_lex_only_divergence": str(
             local_replay_lex_only_divergence or ""
         ).strip(),
+        "local_replay_lex_only_shared_prefix_length": local_replay_lex_only_shared_prefix_length,
         "local_replay_vec_only_divergence": str(
             local_replay_vec_only_divergence or ""
         ).strip(),
+        "local_replay_vec_only_shared_prefix_length": local_replay_vec_only_shared_prefix_length,
+        "local_replay_branch_prefix_comparison_status": local_replay_branch_prefix_comparison_status,
+        "local_replay_branch_prefix_comparison_summary": local_replay_branch_prefix_comparison_summary,
         "local_cache_reset_checkpoint_summary": local_cache_reset_checkpoint_summary,
         "local_query_family_summary": (
             anchor.get("_lineage_query_family_summary")
@@ -30977,6 +31102,17 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     if local_replay_vec_only_exact_match
                     else f"diverges at {local_replay_vec_only_divergence}"
                 )
+            )
+        local_replay_branch_prefix_comparison_summary = str(
+            latest_local_smart_query_red_anchor.get(
+                "local_replay_branch_prefix_comparison_summary"
+            )
+            or ""
+        ).strip()
+        if local_replay_branch_prefix_comparison_summary:
+            lines.append(
+                "- anchor replay split-branch prefix comparison: "
+                f"{local_replay_branch_prefix_comparison_summary}"
             )
         local_cache_reset_checkpoint_summary = str(
             latest_local_smart_query_red_anchor.get(

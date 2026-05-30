@@ -1200,6 +1200,14 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
                 "none",
             )
             self.assertEqual(
+                rendered_report["replay_vs_smart_query_replay_lex_only_shared_prefix_length"],
+                1,
+            )
+            self.assertEqual(
+                rendered_report["replay_vs_smart_query_replay_vec_only_shared_prefix_length"],
+                3,
+            )
+            self.assertEqual(
                 rendered_report["replay_vs_smart_query_replay_shared_prefix_length"],
                 3,
             )
@@ -1237,6 +1245,14 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             self.assertEqual(
                 written_report["replay_vs_smart_query_replay_vec_only_first_divergence"],
                 "none",
+            )
+            self.assertEqual(
+                written_report["replay_vs_smart_query_replay_lex_only_shared_prefix_length"],
+                1,
+            )
+            self.assertEqual(
+                written_report["replay_vs_smart_query_replay_vec_only_shared_prefix_length"],
+                3,
             )
             self.assertEqual(
                 written_report["after_reset_vs_qmd_default_first_divergence"],
@@ -13131,8 +13147,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "#2: zeta.md != epsilon.md",
         )
         self.assertEqual(
+            anchor_summary["local_replay_lex_only_shared_prefix_length"],
+            1,
+        )
+        self.assertEqual(
             anchor_summary["local_replay_vec_only_divergence"],
             "none",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_vec_only_shared_prefix_length"],
+            4,
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_branch_prefix_comparison_status"],
+            "vector_only_replay_has_longer_qmd_prefix",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_branch_prefix_comparison_summary"],
+            "vector-only replay shares the longer qmd replay prefix (4 shared qmd replay ranks vs 1 shared qmd replay rank)",
         )
         self.assertEqual(
             anchor_summary["local_replay_alignment_summary"],
@@ -13148,6 +13180,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- anchor replay vector-only branch: exact-match",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay split-branch prefix comparison: vector-only replay shares the longer qmd replay prefix (4 shared qmd replay ranks vs 1 shared qmd replay rank)",
             rendered,
         )
 
@@ -13195,8 +13231,24 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             "#1: epsilon.md != beta.md",
         )
         self.assertEqual(
+            anchor_summary["local_replay_lex_only_shared_prefix_length"],
+            0,
+        )
+        self.assertEqual(
             anchor_summary["local_replay_vec_only_divergence"],
             "#1: epsilon.md != zeta.md",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_vec_only_shared_prefix_length"],
+            0,
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_branch_prefix_comparison_status"],
+            "split_replay_branches_tie_on_qmd_prefix",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_branch_prefix_comparison_summary"],
+            "lexical-only and vector-only replay are tied at 0 shared qmd replay ranks, so neither branch currently preserves a longer qmd replay prefix",
         )
         self.assertEqual(
             anchor_summary["local_replay_alignment_summary"],
@@ -13212,6 +13264,10 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             "- anchor replay vector-only branch: diverges at #1: epsilon.md != zeta.md",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay split-branch prefix comparison: lexical-only and vector-only replay are tied at 0 shared qmd replay ranks, so neither branch currently preserves a longer qmd replay prefix",
             rendered,
         )
 
