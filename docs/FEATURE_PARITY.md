@@ -7,6 +7,15 @@ Legend:
 - [~] partially implemented or fixture-only
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-05-30 12:24 UTC
+
+- Fresh 2026-05-30 12:24 UTC testing/review follow-through kept the slice narrow on the same broader family-style `expand:` continuity seam and answered the next explicit parity question: does the fresh explicit active-vs-frozen different-bundle anchor split still hold when both bundles are re-checked directly against local qmd?
+- [x] Focused verification for this slice stayed explicit and parity-backed: `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py` (`PY_COMPILE_OK`), the focused 9-test compare-script shard (`Ran 9 tests in 0.002s`, `OK`), and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`).
+- [x] The fresh active live-root local-qmd comparison stayed explicit: `/tmp/sq-20260530T1224Z-current-active-anchor-pair-rerun.json` still shows bundle `1780078678729209623-3959418` matching local qmd on default plus after-reset while replay alone diverges.
+- [x] The fresh frozen-subset control stayed explicit too: `/tmp/sq-20260530T1224Z-current-frozen-anchor-pair-rerun.json` confirms bundle `1777543646516152741-4033114` matching local qmd on default plus replay while after-reset remains the only local seam there.
+- [x] The active-vs-frozen continuity handoff remains a checked split, not an inferred one: `/tmp/sq-20260530T1224Z-current-comparable-family-rerun.json` still surfaces replay-divergent live-root bundle `1780078678729209623-3959418`, while `/tmp/sq-20260530T1224Z-current-comparable-family-rerun-with-reuse.json` still re-anchors the explicit frozen `220`-bundle reread on exact-match bundle `1777543646516152741-4033114` under the same `qmd-state-typed-plan` source but a different HYDE/typed-plan signature.
+- [~] Remaining parity call for this boundary: the split is now well-evidenced on both bundles, but it is still unresolved whether this active-live-root versus explicit-frozen-subset re-anchor is expected qmd continuity behavior or an open parity gap that smart-query should eventually absorb.
+
 ## Evidence gathered on 2026-05-30 10:05 UTC
 
 - Fresh 2026-05-30 10:05 UTC testing/review follow-through kept the slice narrow on the same broader family-style `expand:` continuity seam and answered the next explicit parity question: on a fresh rerun, does the explicit frozen-subset reread still provide a real same-bundle replay-only contrast for the active live-root anchor, or has the exact-match control moved again?
