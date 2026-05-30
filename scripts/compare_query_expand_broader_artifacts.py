@@ -10640,6 +10640,15 @@ def resolve_prior_family_report_reference_render_fields(
     *,
     prior_family_report_selection_relation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    def coerce_non_negative_int(value: Any) -> int | None:
+        try:
+            normalized_value = int(value)
+        except (TypeError, ValueError):
+            return None
+        if normalized_value < 0:
+            return None
+        return normalized_value
+
     summary = summary if isinstance(summary, dict) else {}
     stored_reference = summary.get("prior_family_report_reference")
     reference = dict(stored_reference) if isinstance(stored_reference, dict) else {}
@@ -10674,6 +10683,101 @@ def resolve_prior_family_report_reference_render_fields(
     sanitized_reference = dict(reference)
     sanitized_reference.pop("selected_bundle_source", None)
     sanitized_reference.pop("selected_bundle_source_reason", None)
+    sanitized_reference.pop("frozen_subset_reread_status", None)
+    sanitized_reference.pop("frozen_subset_reread_bundle_count", None)
+    sanitized_reference.pop("frozen_subset_reread_summary", None)
+
+    frozen_subset_reread_fields: dict[str, Any] = {}
+    if relation.get("allow_continuity_comparison"):
+        current_selected_bundle_count = coerce_non_negative_int(
+            relation.get("current_selected_bundle_count")
+        )
+        previous_selected_bundle_count = coerce_non_negative_int(
+            relation.get("previous_selected_bundle_count")
+        )
+        added_selected_bundle_count = coerce_non_negative_int(
+            relation.get("added_selected_bundle_count")
+        )
+        removed_selected_bundle_count = coerce_non_negative_int(
+            relation.get("removed_selected_bundle_count")
+        )
+        reused_selected_bundle_count = coerce_non_negative_int(
+            relation.get("reused_selected_bundle_count")
+        )
+        prior_selected_bundle_reuse_resolution = (
+            relation.get("prior_selected_bundle_reuse_resolution") or {}
+        )
+        bundle_label_match_count = coerce_non_negative_int(
+            prior_selected_bundle_reuse_resolution.get("bundle_label_match_count")
+        ) or 0
+        reuse_resolution_allows_reuse = bool(
+            prior_selected_bundle_reuse_resolution.get("allow_reuse")
+        )
+        has_count_delta_evidence = bool(
+            (added_selected_bundle_count or 0)
+            or (removed_selected_bundle_count or 0)
+        )
+        has_count_mismatch_evidence = (
+            current_selected_bundle_count is not None
+            and previous_selected_bundle_count is not None
+            and current_selected_bundle_count != previous_selected_bundle_count
+        )
+
+        if relation.get("reuse_prior_selected_bundle_dirs"):
+            frozen_subset_reread_bundle_count = (
+                reused_selected_bundle_count
+                or previous_selected_bundle_count
+                or current_selected_bundle_count
+            )
+            frozen_subset_reread_summary = (
+                "the active comparable refresh already matches the prior frozen subset after remapping by unique bundle label, so a current-tree reread can reuse the same bundle set across roots"
+                if bundle_label_match_count
+                else "the active comparable refresh already matches the prior frozen subset exactly, so a current-tree reread can reuse the same bundle set"
+            )
+            frozen_subset_reread_fields = {
+                "frozen_subset_reread_status": "same_as_current_selection",
+                "frozen_subset_reread_summary": frozen_subset_reread_summary,
+            }
+            if frozen_subset_reread_bundle_count is not None:
+                frozen_subset_reread_fields["frozen_subset_reread_bundle_count"] = (
+                    frozen_subset_reread_bundle_count
+                )
+        elif has_count_delta_evidence or has_count_mismatch_evidence:
+            frozen_subset_reread_bundle_count = previous_selected_bundle_count
+            if bundle_label_match_count:
+                frozen_subset_reread_prefix = (
+                    "the prior frozen subset still remaps onto the current compatible bundle root by unique bundle label"
+                )
+            elif reuse_resolution_allows_reuse:
+                frozen_subset_reread_prefix = (
+                    "the prior frozen subset still resolves on the current compatible bundle root by exact path"
+                )
+            else:
+                frozen_subset_reread_prefix = (
+                    "the prior frozen subset remains the checked continuity anchor"
+                )
+
+            if has_count_delta_evidence:
+                delta_summary = (
+                    f"the active comparable refresh changes the selected bundle set (current={current_selected_bundle_count or 0}, prior={previous_selected_bundle_count or 0}, added={added_selected_bundle_count or 0}, removed={removed_selected_bundle_count or 0})"
+                )
+            else:
+                delta_summary = (
+                    f"the active comparable refresh uses a different selected bundle count (current={current_selected_bundle_count or 0}, prior={previous_selected_bundle_count or 0})"
+                )
+
+            frozen_subset_reread_summary = append_summary_sentence(
+                frozen_subset_reread_prefix,
+                f"{delta_summary}, so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
+            )
+            frozen_subset_reread_fields = {
+                "frozen_subset_reread_status": "available",
+                "frozen_subset_reread_summary": frozen_subset_reread_summary,
+            }
+            if frozen_subset_reread_bundle_count is not None:
+                frozen_subset_reread_fields["frozen_subset_reread_bundle_count"] = (
+                    frozen_subset_reread_bundle_count
+                )
 
     if relation:
         if relation.get("allow_continuity_comparison"):
@@ -10695,8 +10799,14 @@ def resolve_prior_family_report_reference_render_fields(
                 summary_text = (
                     "this report still uses the current selected bundle set as the comparable family refresh; that set just happens to match the prior frozen subset exactly, so a reread could reuse the same bundle set"
                 )
+            elif frozen_subset_reread_fields.get("frozen_subset_reread_summary"):
+                summary_text = append_summary_sentence(
+                    summary_text,
+                    str(frozen_subset_reread_fields.get("frozen_subset_reread_summary") or ""),
+                )
             return {
                 **reference,
+                **frozen_subset_reread_fields,
                 "status": "comparable_family_refresh",
                 "summary": summary_text,
                 "selected_bundle_source": selected_bundle_source,
@@ -29538,6 +29648,29 @@ def render_split_bundle_branch_selector_summary(summary: dict[str, Any]) -> str:
                     "- comparison summary: "
                     f"{prior_family_report_reference.get('summary')}"
                 )
+            frozen_subset_reread_status = str(
+                prior_family_report_reference.get("frozen_subset_reread_status") or ""
+            ).strip()
+            if frozen_subset_reread_status:
+                frozen_subset_reread_bundle_count = int(
+                    prior_family_report_reference.get("frozen_subset_reread_bundle_count")
+                    or 0
+                )
+                frozen_subset_reread_label = frozen_subset_reread_status.replace("_", "-")
+                if frozen_subset_reread_bundle_count:
+                    lines.append(
+                        "- frozen-subset reread: "
+                        f"{frozen_subset_reread_label} ({frozen_subset_reread_bundle_count} bundle{'s' if frozen_subset_reread_bundle_count != 1 else ''})"
+                    )
+                else:
+                    lines.append(
+                        f"- frozen-subset reread: {frozen_subset_reread_label}"
+                    )
+                if prior_family_report_reference.get("frozen_subset_reread_summary"):
+                    lines.append(
+                        "- frozen-subset reread summary: "
+                        f"{prior_family_report_reference.get('frozen_subset_reread_summary')}"
+                    )
         if prior_family_report_selection_relation:
             lines.append(
                 "- selection relation: "

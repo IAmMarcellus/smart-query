@@ -963,6 +963,14 @@ class SplitBundleInputCompatibilityTests(unittest.TestCase):
             rendered_summary["prior_family_report_reference"]["status"],
             "comparable_family_refresh",
         )
+        self.assertEqual(
+            rendered_summary["prior_family_report_reference"]["frozen_subset_reread_status"],
+            "same_as_current_selection",
+        )
+        self.assertEqual(
+            rendered_summary["prior_family_report_reference"]["frozen_subset_reread_bundle_count"],
+            2,
+        )
 
     def test_main_reused_current_code_reread_auto_detects_qmd_dist_root_when_flag_is_omitted(self) -> None:
         compatibility = {
@@ -22628,7 +22636,12 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
-            "- comparison summary: this report uses the current selected bundle set as the active comparable family refresh against the prior family report",
+            "- comparison summary: this report uses the current selected bundle set as the active comparable family refresh against the prior family report. the prior frozen subset still resolves on the current compatible bundle root by exact path. the active comparable refresh changes the selected bundle set (current=3, prior=2, added=1, removed=0), so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
+            rendered,
+        )
+        self.assertIn("- frozen-subset reread: available (2 bundles)", rendered)
+        self.assertIn(
+            "- frozen-subset reread summary: the prior frozen subset still resolves on the current compatible bundle root by exact path. the active comparable refresh changes the selected bundle set (current=3, prior=2, added=1, removed=0), so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
             rendered,
         )
         self.assertIn(
@@ -22665,6 +22678,15 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             }
         )
 
+        self.assertIn(
+            "- comparison summary: this report uses the current selected bundle set as the active comparable family refresh against the prior family report. the prior frozen subset remains the checked continuity anchor. the active comparable refresh changes the selected bundle set (current=484, prior=483, added=1, removed=0), so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
+            rendered,
+        )
+        self.assertIn("- frozen-subset reread: available (483 bundles)", rendered)
+        self.assertIn(
+            "- frozen-subset reread summary: the prior frozen subset remains the checked continuity anchor. the active comparable refresh changes the selected bundle set (current=484, prior=483, added=1, removed=0), so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
+            rendered,
+        )
         self.assertIn("- selected bundle counts: current=484, prior=483", rendered)
         self.assertIn("- selected bundle delta: added=1, removed=0", rendered)
         self.assertIn(
@@ -32466,6 +32488,37 @@ class CompatibilityTargetPostureTransitionTests(unittest.TestCase):
         self.assertEqual(
             relation["summary"],
             "the prior family report used the same selected bundle-subset mode, so continuity comparison remains selection-mode comparable. The stored selected bundle counts still show a comparable-subset delta (added=1, removed=0), so a current-tree reread should reuse the prior frozen subset instead of rescanning the changed root.",
+        )
+
+    def test_finalize_split_bundle_branch_selector_summary_fields_derives_available_frozen_subset_reread_reference_for_count_only_delta(self) -> None:
+        summary = MODULE.finalize_split_bundle_branch_selector_summary_fields(
+            {
+                "selection_mode": "require-command-capture-compatible",
+                "requested_selection_mode": "require-command-capture-compatible",
+                "prior_family_report_json": "/tmp/sq-family-previous.json",
+                "prior_family_report_selection_relation": {
+                    "status": "selection_mode_match",
+                    "allow_continuity_comparison": True,
+                    "current_selection_mode": "require-command-capture-compatible",
+                    "previous_selection_mode": "require-command-capture-compatible",
+                    "current_requested_selection_mode": "require-command-capture-compatible",
+                    "previous_requested_selection_mode": "require-command-capture-compatible",
+                    "current_selected_bundle_count": 484,
+                    "previous_selected_bundle_count": 483,
+                    "added_selected_bundle_count": 1,
+                    "removed_selected_bundle_count": 0,
+                    "summary": "stale selection summary",
+                },
+            }
+        )
+
+        reference = summary["prior_family_report_reference"]
+        self.assertEqual(reference["status"], "comparable_family_refresh")
+        self.assertEqual(reference["frozen_subset_reread_status"], "available")
+        self.assertEqual(reference["frozen_subset_reread_bundle_count"], 483)
+        self.assertEqual(
+            reference["frozen_subset_reread_summary"],
+            "the prior frozen subset remains the checked continuity anchor. the active comparable refresh changes the selected bundle set (current=484, prior=483, added=1, removed=0), so a current-tree reread can reuse the prior frozen subset instead of rescanning the changed root",
         )
 
     def test_finalize_split_bundle_branch_selector_summary_fields_drops_zero_only_count_delta_evidence(self) -> None:
