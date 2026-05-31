@@ -2,6 +2,14 @@
 
 ## Current state
 
+- Fresh 2026-05-31 04:22 UTC implementation/testing follow-through stayed on the same broader standalone `expand:` lane and added a narrow cross-bundle replay-sensitivity guard for the active live-root replay blocker instead of retargeting runtime.
+- Done: added `scripts/summarize_query_expand_replay_sensitivity.py`, which summarizes active/frozen pair reruns into one compact qmd-vs-smart-query replay-sensitivity report.
+- Done: added `tests/test_summarize_query_expand_replay_sensitivity.py`, then re-ran `python3 -m py_compile scripts/summarize_query_expand_replay_sensitivity.py tests/test_summarize_query_expand_replay_sensitivity.py` and `python3 -m unittest -q tests.test_summarize_query_expand_replay_sensitivity` (`Ran 3 tests`, `OK`).
+- Done: wrote `/tmp/sq-20260531T0422Z-active-vs-frozen-replay-sensitivity-guard.json`, which now keeps the active/frozen split explicit as `qmd_changes_top_three_while_smart_query_branches_stay_fixed`.
+- Done: the remaining blocker is sharper again, not broader. Active bundle `1780078678729209623-3959418` still keeps qmd replay top-three `epsilon.md, beta.md, zeta.md` while frozen control `1777543646516152741-4033114` keeps `beta.md, epsilon.md, zeta.md`; smart-query full replay top-three stays `beta.md, epsilon.md, zeta.md` on both bundles, with lexical/vector replay top-three also unchanged across the split.
+- Next: keep smart-query runtime fixed and use the new guard either to feed the broader family-refresh workflow or to justify the smallest direct runtime change around active replay head-promotion/weighting behavior on bundle `1780078678729209623-3959418`.
+- Blocked: no small safe runtime fix is justified yet; the new guard proves the active-vs-frozen split is still a qmd-only top-three shift while smart-query replay branches stay fixed, but it does not yet prove which narrow runtime change would close that seam without collateral drift.
+
 - Fresh 2026-05-31 04:14 UTC testing/review follow-through stayed on the same broader standalone `expand:` lane after the archived-bundle rerun helper landed and re-checked the still-live active replay seam directly against the frozen exact-match control.
 - Done: re-ran `python3 -m py_compile scripts/compare_query_expand_broader_artifacts.py tests/test_compare_query_expand_broader_artifacts.py`, the focused 4-test compare-script shard (`Ran 4 tests in 0.009s`, `OK`), `cargo test -q -p smart-query-cli query_typed_replay_ -- --nocapture` (`8 passed`), and the maintained active/frozen live-qmd replay guards (`1 passed` each).
 - Done: refreshed `/tmp/sq-20260531T0412Z-current-active-anchor-pair-rerun.json`, `/tmp/sq-20260531T0412Z-current-frozen-anchor-pair-rerun.json`, and `/tmp/sq-20260531T0412Z-active-vs-frozen-replay-sensitivity.json`.
